@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from regime_models import smoothed_probs
 from research.sandbox.sandbox_strategy_yeh_hmm import (
     _blend_regime_moments,
     _build_daily_execution,
@@ -11,7 +12,6 @@ from research.sandbox.sandbox_strategy_yeh_hmm import (
     _mean_variance_weights,
     _monthly_inputs,
 )
-from regime_models import smoothed_probs
 
 
 def test_month_ends_are_actual_last_observations():
