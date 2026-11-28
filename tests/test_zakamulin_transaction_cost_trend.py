@@ -16,7 +16,9 @@ def test_sma_crossover_matches_fast_minus_slow_price_averages():
     price = pd.Series(np.linspace(100.0, 120.0, len(idx)), index=idx)
     signal = sma_crossover_position(price, fast=5, slow=25)
     expected = price.rolling(5).mean() > price.rolling(25).mean()
-    pd.testing.assert_series_equal(signal.dropna(), expected.loc[signal.notna()].astype(float).rename("position_signal"))
+    pd.testing.assert_series_equal(
+        signal.dropna(), expected.loc[signal.notna()].astype(float).rename("position_signal")
+    )
 
 
 def test_sma_25_is_close_price_above_trailing_average():
@@ -67,22 +69,16 @@ def test_backtest_grid_selects_only_allowed_fast_windows_and_reports_holdout():
         full_scores = {}
         training_scores = {}
         for fast in range(1, 14):
-            result = apply_position_and_costs(
-                risky, rf, sma_crossover_position(price, fast, 25), tau
-            )
+            result = apply_position_and_costs(risky, rf, sma_crossover_position(price, fast, 25), tau)
             full_scores[fast] = performance_stats(result["net_return"], rf)["excess_sharpe"]
             training = result.loc[:"1986-12-31", "net_return"]
-            training_scores[fast] = performance_stats(
-                training, rf.reindex(training.index)
-            )["excess_sharpe"]
+            training_scores[fast] = performance_stats(training, rf.reindex(training.index))["excess_sharpe"]
         expected_full = max(full_scores, key=full_scores.get)
         expected_training = max(training_scores, key=training_scores.get)
         actual_full = full.loc[
             (full["cost"] == tau) & full["strategy"].str.startswith("sma_crossover"),
             "selected_fast_window",
         ].iloc[0]
-        actual_training = holdout.loc[
-            holdout["cost"] == tau, "training_selected_fast_window"
-        ].iloc[0]
+        actual_training = holdout.loc[holdout["cost"] == tau, "training_selected_fast_window"].iloc[0]
         assert actual_full == expected_full
         assert actual_training == expected_training
