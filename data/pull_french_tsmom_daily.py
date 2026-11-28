@@ -103,15 +103,21 @@ def parse_value_weighted_daily_archive(
     if marker is None or marker + 1 >= len(lines):
         raise ValueError("French archive has no Average Value Weighted Returns -- Daily section.")
     header = [column.strip() for column in lines[marker + 1].split(",")[1:]]
+    while header and not header[-1]:
+        header.pop()
     rows = []
     for line in lines[marker + 2:]:
         date_text = line[:8].strip()
         if date_text.isdigit():
             parts = line.split(",")
             date = pd.to_datetime(date_text, format="%Y%m%d")
-            values = [float(value) for value in parts[1:1 + len(header)]]
-            if len(values) != len(header):
+            raw_values = parts[1:1 + len(header)]
+            if len(raw_values) != len(header):
                 raise ValueError(f"Malformed daily row for {date.date()}: {line!r}")
+            values = [
+                float(value) if value.strip() else np.nan
+                for value in raw_values
+            ]
             rows.append((date, values))
         elif rows:
             # The next section marker or a blank line terminates this return block.
