@@ -275,31 +275,51 @@ def estimate_full_sample_gma_coefficients(
     point-in-time tradable. Each realized return r[t] is paired with the
     signal eta[t-1] known before that return.
 
-    If conditional_variance is supplied, v1=E[h[t]], v2=v12=E[eta[t-1]h[t]]
-    for a binary signal. Otherwise the constant-volatility simplification
-    v1=Var(r), v2=v12=E[eta]*v1 is used.
+    For time-varying variance, v1=E[h[t]], v2=v12=E[eta[t-1]h[t]]
+    for a binary signal. m1 and v1 use every valid return/variance
+    observation, including MA warm-up dates; only m2, p and v2 require a
+    valid lagged signal. With constant variance, v2=v12=E[eta]*v1.
     """
     r = pd.to_numeric(excess_returns, errors="coerce").astype(float)
     eta = pd.to_numeric(signal, errors="coerce").shift(1).astype(float)
-    values = {"r": r, "eta": eta}
-    if conditional_variance is not None:
-        values["h"] = pd.to_numeric(conditional_variance, errors="coerce").astype(float)
-    paired = pd.DataFrame(values).replace([np.inf, -np.inf], np.nan).dropna()
-    if paired.empty:
-        raise ValueError("No complete full-sample return/signal observations.")
-    if not paired["eta"].isin([0.0, 1.0]).all():
-        raise ValueError("The paper's GMA signal must be binary (0 or 1).")
-    m1 = float(paired["r"].mean())
-    m2 = float((paired["eta"] * paired["r"]).mean())
-    p = float(paired["eta"].mean())
+    valid_r = r.replace([np.inf, -np.inf], np.nan).dropna()
+    if valid_r.empty:
+        raise ValueError("No valid full-sample excess returns.")
+
     if conditional_variance is None:
-        v1 = float(paired["r"].var(ddof=1))
+        m1 = float(valid_r.mean())
+        v1 = float(valid_r.var(ddof=1))
+        paired = pd.DataFrame({"r": r, "eta": eta}).replace(
+            [np.inf, -np.inf], np.nan
+        ).dropna()
+        p = float(paired["eta"].mean())
+        m2 = float((paired["eta"] * paired["r"]).mean())
         v2 = p * v1
     else:
+        h = pd.to_numeric(conditional_variance, errors="coerce").reindex(r.index).astype(float)
+        valid_h = h.replace([np.inf, -np.inf], np.nan).dropna()
+        if valid_h.empty or (valid_h <= 0.0).any():
+            raise ValueError("Conditional variances must be positive.")
+        common = pd.concat({"r": r, "h": h}, axis=1).replace(
+            [np.inf, -np.inf], np.nan
+        ).dropna()
+        if common.empty:
+            raise ValueError("No overlapping returns and conditional variances.")
+        m1 = float(common["r"].mean())
+        v1 = float(common["h"].mean())
+        paired = pd.concat({"r": r, "eta": eta, "h": h}, axis=1).replace(
+            [np.inf, -np.inf], np.nan
+        ).dropna()
+        if paired.empty:
+            raise ValueError("No complete full-sample return/signal/variance observations.")
         if (paired["h"] <= 0.0).any():
             raise ValueError("Conditional variances must be positive.")
-        v1 = float(paired["h"].mean())
+        p = float(paired["eta"].mean())
+        m2 = float((paired["eta"] * paired["r"]).mean())
         v2 = float((paired["eta"] * paired["h"]).mean())
+
+    if not paired["eta"].isin([0.0, 1.0]).all():
+        raise ValueError("The paper's GMA signal must be binary (0 or 1).")
     v12 = v2
     determinant = v1 * v2 - v12**2
     if not np.isfinite(determinant) or determinant <= 1e-14:
@@ -317,7 +337,6 @@ def estimate_full_sample_gma_coefficients(
         "fixed_weight_unit_gamma": m1 / v1,
         "observations": float(len(paired)),
     }
-
 
 def full_sample_gma_weights(
     panel: pd.DataFrame,
