@@ -116,6 +116,17 @@ def build_monthly_series(
     return panel
 
 
+def next_month_target(log_rv2: pd.Series) -> pd.Series:
+    """Align realized log variance at t+1 to predictors dated t, without gap skipping."""
+    values = pd.to_numeric(log_rv2, errors="coerce").astype(float)
+    periods = values.index.to_period("M")
+    by_period = pd.Series(values.to_numpy(), index=periods)
+    target = by_period.reindex(periods + 1)
+    target.index = values.index
+    target.name = "target_log_rv2"
+    return target
+
+
 def build_predictors(
     monthly_excess: pd.Series,
     log_rv2: pd.Series,
@@ -158,7 +169,7 @@ def fit_in_sample_models(
     import statsmodels.api as sm
 
     predictors = build_predictors(monthly_excess, log_rv2)
-    target = log_rv2.shift(-1).rename("target_log_rv2")
+    target = next_month_target(log_rv2)
     sample = predictors.join(target).dropna()
     results: dict[str, object] = {}
     rows = []
@@ -203,6 +214,8 @@ def recursive_oos_forecasts(
     r = pd.to_numeric(monthly_excess, errors="coerce").astype(float)
     rv = pd.to_numeric(log_rv2, errors="coerce").reindex(r.index).astype(float)
     periods = r.index.to_period("M")
+    predictor_periods = pd.Series(periods, index=r.index)
+    target_periods = pd.Series(periods + 1, index=r.index)
     records = []
 
     for origin_pos in range(len(r) - 1):
@@ -214,18 +227,17 @@ def recursive_oos_forecasts(
             mean_return=mu,
             epsilon_squared_floor=epsilon_squared_floor,
         )
-        target = rv.shift(-1)
-        target_period = pd.Series(periods, index=r.index).shift(-1)
+        target = next_month_target(rv)
         train_mask = (
-            (pd.Series(periods, index=r.index) < periods[origin_pos])
-            & (target_period <= periods[origin_pos])
+            (predictor_periods < periods[origin_pos])
+            & (target_periods <= periods[origin_pos])
             & target.notna()
         )
         train = predictors.loc[train_mask].join(target.rename("target")).dropna()
         current = predictors.loc[[origin_date]]
         if len(train) < initial_observations or current.isna().any(axis=None):
             continue
-        actual = rv.iloc[origin_pos + 1]
+        actual = target.loc[origin_date]
         if not np.isfinite(actual):
             continue
 
@@ -238,7 +250,7 @@ def recursive_oos_forecasts(
             records.append(
                 {
                     "origin": origin_date,
-                    "target_date": r.index[origin_pos + 1],
+                    "target_date": (periods[origin_pos] + 1).to_timestamp("M"),
                     "model": model,
                     "forecast": forecast,
                     "actual": float(actual),
