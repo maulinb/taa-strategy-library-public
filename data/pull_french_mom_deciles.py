@@ -27,6 +27,8 @@ import argparse
 import os
 import sys
 
+import pandas as pd
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "french_mom_deciles_monthly.parquet")
 URL = "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/10_Portfolios_Prior_12_2_CSV.zip"
@@ -58,8 +60,6 @@ def main() -> int:
         return 0
 
     sys.path.insert(0, HERE)
-    import pandas as pd
-
     from pull_french_panels import (
         atomic_write_parquet,
         build_frame,
