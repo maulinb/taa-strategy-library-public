@@ -472,7 +472,10 @@ def _sample_metrics(
     stats = monthly_stats_v2(equity_window)
     gross_exposure = held_weights.abs().sum(axis=1)
     excess_returns = (held_weights * sample_industry_excess).sum(axis=1)
-    total_returns = excess_returns.add(rf.loc[actual_start:SAMPLE_END], fill_value=np.nan)
+    sample_rf = rf.reindex(excess_returns.index)
+    if sample_rf.isna().any():
+        raise ValueError("Missing monthly RF observations inside evaluation sample.")
+    total_returns = excess_returns + sample_rf
     mean_excess = float(excess_returns.mean() * ANNUALIZATION)
     volatility = float(total_returns.std(ddof=1) * np.sqrt(ANNUALIZATION))
     vol_excess = float(excess_returns.std(ddof=1) * np.sqrt(ANNUALIZATION))
