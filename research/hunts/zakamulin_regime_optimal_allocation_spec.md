@@ -60,7 +60,7 @@ Before coding, inspect the existing root strategy files for TSMOM, trend, and re
 - Keep any code in `research/sandbox/` until paper equations and data parity are verified.
 - Implement 2-state and 4-state variants as separate modes only if the paper defines both fully.
 - Start with the U.S. market series because it has the longest history and the clearest training/evaluation split.
-- Preserve expanding-window estimation; do not estimate regime Sharpe using the full sample or a rolling window unless the paper says so.
+- Re-estimate only at the paper's fixed training cutoffs (five-year increments for the U.S. market experiment); hold each fitted regime-weight vector fixed for its OOS period. Do not update weights monthly inside an OOS window.
 - Compare against buy-and-hold, conventional TSMOM, the relevant existing library trend strategies, and fixed long/cash or long/short baselines.
 - Report CAGR, volatility, Sharpe, max drawdown, turnover, exposure by regime, and walk-forward results.
 - Add future-perturbation tests for regime labels, Sharpe estimates, and exposure weights.
@@ -69,7 +69,7 @@ Before coding, inspect the existing root strategy files for TSMOM, trend, and re
 
 ## Status
 
-High-priority second candidate. The abstract and independent technical summary establish a clear investable concept and useful training windows, but the exact allocation equation and regime detector have not yet been verified from the 33-page PDF. No implementation has been started. Do not invent the missing formula or promote an independent proxy as paper-faithful.
+High-priority second candidate. Full-text formulas and timing are verified. A sandbox implementation now exists at `research/sandbox/zakamulin_regime_optimal_fulltext.py`, with focused tests at `tests/test_zakamulin_regime_optimal_fulltext.py`. It uses the French daily 48-industry VW panel, daily Mkt-RF, and RF; compounds to actual last-trading-day monthly labels; estimates the paper's m/q score from lagged regime/return pairs; and supports the paper's U.S. five-year training cutoffs from 1968 through 2003. The 48-industry equal-weighted composite is explicitly an investable extension, not the paper's total-market or 18-characteristic-portfolio experiment. Backtest and data-vintage validation remain pending.
 
 ## Full-text correction (2026-11-28)
 
