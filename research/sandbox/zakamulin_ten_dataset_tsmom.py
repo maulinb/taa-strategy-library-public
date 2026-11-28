@@ -268,8 +268,16 @@ def load_ff6_factors() -> pd.DataFrame:
     momentum = pd.read_parquet(DATA_DIR / "french_mom_monthly.parquet")
     ff5 = ff5.replace([-99.99, -999.0, -99.9], np.nan) / 100.0
     momentum = momentum.replace([-99.99, -999.0, -99.9], np.nan) / 100.0
-    ff5.index = pd.DatetimeIndex(ff5.index).to_period("M")
-    momentum.index = pd.DatetimeIndex(momentum.index).to_period("M")
+    ff5.index = (
+        ff5.index.asfreq("M")
+        if isinstance(ff5.index, pd.PeriodIndex)
+        else pd.DatetimeIndex(ff5.index).to_period("M")
+    )
+    momentum.index = (
+        momentum.index.asfreq("M")
+        if isinstance(momentum.index, pd.PeriodIndex)
+        else pd.DatetimeIndex(momentum.index).to_period("M")
+    )
     momentum_column = "Mom" if "Mom" in momentum.columns else "UMD"
     factors = ff5[["Mkt-RF", "SMB", "HML", "RMW", "CMA"]].join(
         momentum[[momentum_column]].rename(columns={momentum_column: "UMD"}),
