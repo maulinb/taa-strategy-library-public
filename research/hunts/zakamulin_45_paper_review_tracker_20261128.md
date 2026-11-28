@@ -104,3 +104,12 @@ The next implementation candidate after full-text extraction should be selected 
 4. Does Momentum Time Risk Rather Than Returns?
 
 These are separate hypotheses and should not be collapsed into one blended strategy.
+
+
+## Implementation progress (2026-11-28)
+
+- Started `research/sandbox/sandbox_strategy_zak_state_similarity.py` for SSRN 6792618.
+- Added pure functions for monthly compounding, three-variable state construction, trailing 120-month standardization, analogue selection over the trailing 480-month window with the latest 36 months excluded, next-month industry-return forecasts, and an explicitly provisional equal-weight long/short portfolio.
+- Added `tests/test_zak_state_similarity.py` for future-data perturbation, rolling-window causality, portfolio exposure, and registry construction.
+- **Not yet paper-faithful:** the local data path currently uses the equal-weight average of the 48 French industry portfolios as a market-return proxy because the dedicated French market-excess series is not yet wired in; Euclidean distance and 50/50 gross long/short sizing are placeholders pending full-text confirmation. No transaction costs are included. These assumptions are called out in code and must not be presented as the paper's exact implementation.
+- No tests have been executed in a local Python environment in this session. The code and tests are committed to the research branch only; no production registry or paper map changes were made.
