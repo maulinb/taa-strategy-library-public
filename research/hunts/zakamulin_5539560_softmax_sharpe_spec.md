@@ -44,3 +44,10 @@ The module uses sample standard deviation (ddof=1) for rolling Sharpe. Confirm t
 - Production registry: unchanged.
 
 This is a cross-sectional allocator within each French characteristic-sorted universe, not a single-asset SPY timing rule. Report all 12 datasets separately and summarize across datasets exactly as the paper does; do not pool the universes.
+
+
+## Data cache plan (added 2026-11-28)
+
+The exact 12 monthly value-weighted French portfolio panels are built by `data/pull_french_softmax_monthly.py`; the coverage matrix is `research/hunts/zakamulin_5539560_data_coverage_manifest.md`. Existing exact outputs are reused if readable and dimensionally valid. Daily French panels are deliberately not aggregated as substitutes because daily-formed and monthly-formed portfolios differ in formation/reconstitution timing. Existing 6-portfolio size/BM is also not a substitute for the paper's 25-portfolio size/BM universe. Existing FF3/FF5 monthly factor caches supply the RF series, subject to unit/date/vintage parity checks.
+
+A focused parser test and a separate data-builder workflow were added. Current local ignored-cache coverage cannot be inferred from GitHub's tracked tree; the workflow reports the actual cache reuse/download decisions and uploads the resulting panels as an artifact. No full repository CI is required for this data step.
