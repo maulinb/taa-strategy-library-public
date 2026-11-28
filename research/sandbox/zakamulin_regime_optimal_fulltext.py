@@ -350,7 +350,7 @@ def main():
             benchmark_vol = float(benchmark_oos.std(ddof=1) * np.sqrt(12.0))
             benchmark_sharpe = benchmark_mean_excess / benchmark_vol if benchmark_vol > 0 else np.nan
             print(
-                f"Passive equal-weight industry benchmark: "
+                f"Passive equal-weight matched-universe benchmark: "
                 f"CAGR={benchmark_stats['CAGR']:.2%} "
                 f"MeanExcess={benchmark_mean_excess:.2%} "
                 f"Vol={benchmark_vol:.2%} "
