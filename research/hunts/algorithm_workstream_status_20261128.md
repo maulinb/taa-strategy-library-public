@@ -45,3 +45,11 @@ This is an execution ledger, not a claim that every candidate is production-read
 - 7116239 dedicated focused tests and full data/forecast build passed on run 46195648447. Its 21-series OOS score artifacts are available for the next paper-table comparison.
 - Added full-text specifications for SSRN 4282126 and 4217513. Started the 4282126 Lo 20 daily SMA-crossover implementation and focused tests; workflow validation is queued. The 4217513 empirical pipeline is intentionally blocked until the pre-1926 U.S. series is sourced.
 - Zhou GMA proxy rebuild and focused tests are running separately. The proxy is not CRSP-identical and must remain labeled accordingly.
+
+
+## New implementation round
+
+- SSRN 4282126: daily Lo 20 crossover/cost code and focused tests are in place. The paper-style full-sample search is kept separate from a 1952-1986 selection / 1987-2021 holdout robustness check.
+- SSRN 4217513: the ESMSM theory and 100-lag constrained weight optimizer are implemented. The empirical U.S. path uses Schwert 1875-1925, instrumented pre-1920 RF, observed 1920-1933 Treasury yields, and French CRSP-based monthly market/RF data from July 1926. January-June 1926 remain a disclosed gap.
+- Schwert source data are restricted from redistribution. The builder writes a git-ignored local cache; no source data are included in workflow artifacts.
+- Latest focused CI, 7116239+4282126 full validation, and 4217513 empirical jobs are queued/pending as of this ledger update. Do not mark the new round validated until their runs complete.
