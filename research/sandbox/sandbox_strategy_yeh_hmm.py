@@ -51,9 +51,10 @@ YEH REGIME-SWITCHING TACTICAL ASSET ALLOCATION (2026)
    are smoothed with span 3. Costs are 10bp on turnover.
    Deviations: shared library HMM EM replaces hmmlearn (different local
    optima are possible); source code's resample("ME") calendar labels are
-   replaced by true last-trading-day labels; synthetic daily cash returns
-   are derived from prior-close IRX; strategy is delivered in the library's
-   decision-date B convention, with one execution lag applied by framework.
+   replaced by true last-trading-day labels; missing daily macro rows are
+   preserved separately from prices; smoothed probabilities are recomputed
+   from final HMM parameters; synthetic daily cash returns are derived from
+   prior-close IRX; the library applies one execution lag to decision-date B.
 
 5. DRAWDOWN ANATOMY
    Not yet independently reproduced in this library. Authors report OOS
