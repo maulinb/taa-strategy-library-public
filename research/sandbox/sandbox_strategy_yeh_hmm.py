@@ -425,6 +425,7 @@ class YehHMMTactical(Algo):
             target = target.ewm(span=span, adjust=True).mean()
             target = target.div(target.sum(axis=1), axis=0)
 
+        self._last_monthly_targets = target.copy()
         X, B, manual_fees = _build_daily_execution(
             prices, macro, target, cost_bps=float(self.params["cost_bps"])
         )
@@ -563,7 +564,7 @@ def main():
     print(f"Annual vol:    {annual_vol:.2%}")
     print(f"Sharpe:        {sharpe:.3f}")
     print(f"Max drawdown:  {drawdown.min():.2%}")
-    print(f"Turnover days: {result.count_weight_change_days():.2f}%")
+    print(f"Monthly target dates: {len(strategy._last_monthly_targets):,}")
 
     # Same monthly frequency and risk-free convention as the paper. This
     # compounds our framework's daily returns; its HMM engine and fee timing
