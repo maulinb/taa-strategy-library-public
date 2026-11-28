@@ -245,18 +245,30 @@ def run_factor_sensitivity(
     return pd.DataFrame(rows).set_index(["asset", "lookback"])
 
 
-def performance(returns: pd.Series) -> dict[str, float]:
-    r = pd.to_numeric(returns, errors="coerce").dropna()
+def performance(
+    returns: pd.Series,
+    risk_free_returns: pd.Series | None = None,
+) -> dict[str, float]:
+    r = pd.to_numeric(returns, errors="coerce")
+    if risk_free_returns is None:
+        excess = r
+    else:
+        rf = pd.to_numeric(risk_free_returns, errors="coerce").reindex(r.index)
+        excess = r - rf
+    valid = pd.concat(
+        [r.rename("return"), excess.rename("excess")], axis=1
+    ).dropna()
+    r = valid["return"]
+    excess = valid["excess"]
     if r.empty:
         return {"cagr": np.nan, "vol_ann": np.nan, "sharpe": np.nan, "maxdd": np.nan}
     wealth = (1.0 + r).cumprod()
     years = len(r) / 252.0
     cagr = float(wealth.iloc[-1] ** (1.0 / years) - 1.0) if wealth.iloc[-1] > 0 else np.nan
     vol = float(r.std(ddof=1) * np.sqrt(252.0)) if len(r) > 1 else np.nan
-    sharpe = float(r.mean() * 252.0 / vol) if vol > 0 else np.nan
+    sharpe = float(excess.mean() * 252.0 / vol) if vol > 0 else np.nan
     dd = wealth / wealth.cummax().clip(lower=1.0) - 1.0
     return {"cagr": cagr, "vol_ann": vol, "sharpe": sharpe, "maxdd": float(dd.min())}
-
 
 class VolatilityDecileMATiming(Algo):
     """One selected paper-style volatility decile versus the T-bill index."""
