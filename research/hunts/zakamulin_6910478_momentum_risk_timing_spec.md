@@ -80,8 +80,24 @@ Do not use a generic inverse-volatility target as a substitute for the paper's f
 
 ## Status
 
-The full-text sandbox implementation now exists at `research/sandbox/zakamulin_momentum_risk_timing.py`, with focused tests at `tests/test_zakamulin_momentum_risk_timing.py`. It implements the daily-to-monthly market excess/RV construction, 12-month momentum, log-GARCH-X volatility forecast, annual expanding re-estimation, and the paper's three directional benchmarks. The strategy-only CI and French-data backtest workflow now include it. The full OOS run is pending; keep it in `research/sandbox/` until its measured results and data-vintage parity are reviewed.
+The full-text sandbox implementation exists at `research/sandbox/zakamulin_momentum_risk_timing.py`, with focused tests at `tests/test_zakamulin_momentum_risk_timing.py`. It implements daily-to-monthly market excess/RV construction, 12-month momentum, the log-GARCH-X volatility forecast, annual expanding re-estimation, and the three directional benchmarks. The French-data OOS backtest completed successfully in GitHub Actions run 46185314200 (commit `c3b2359d`). The strategy-only test run on that earlier commit had two test-assertion failures (31 passed); both assertions were corrected in commit `3b28b068`, and the focused rerun is queued. Keep the implementation in `research/sandbox/` until that test rerun and the 100% exposure-calibration assumption are signed off.
 
 ## Full-text verification (2026-11-28)
 
 The 48-page PDF is now extracted and read. Momentum is the sum of the current and prior 11 monthly market excess returns; realized monthly volatility is the square root of summed squared daily market excess returns within the calendar month. The trading volatility model is realized log-GARCH-X: `log RV²_(t+1)=c+rho log RV²_t+alpha log z²_t+beta_M M_t+beta_r r_t`, with `z_t=(r_t-mu_hat)/RV_t`. OOS is Jan 1995-Dec 2025 after initial training Jan 1927-Dec 1994; model is re-estimated annually using an expanding window. Long-only Momentum has weight 1{M_t>0}; long-short has sign(M_t). Model-implied volatility weight is inverse forecast variance, scaled to target average exposure, clipped to [0,1.5]. Paper-reported OOS Sharpe: volatility timing 0.757; long-only Momentum 0.735; long-short Momentum 0.551; buy-and-hold 0.610. See [four-paper full-text audit](zakamulin_four_papers_fulltext_audit_20261128.md).
+
+
+## First full OOS backtest (2026-11-28)
+
+The French daily-data workflow completed OOS Jan 1995-Dec 2025. Metrics below use monthly simple excess returns for the paper-comparable mean, volatility, and Sharpe; CAGR and MaxDD are additional repository diagnostics and are not reported in the paper's Table 5.
+
+| Variant | CAGR | Mean excess | Volatility | Sharpe | MaxDD |
+|---|---:|---:|---:|---:|---:|
+| Buy-and-hold | 11.21% | 9.50% | 15.55% | 0.611 | -50.14% |
+| Long-short momentum | 10.23% | 8.60% | 15.59% | 0.552 | -38.79% |
+| Long-only momentum | 11.22% | 9.05% | 12.31% | 0.735 | -20.06% |
+| Log-GARCH-X volatility timing | 9.54% | 7.20% | 9.48% | 0.759 | -17.33% |
+
+Paper Table 5 reports respectively: buy-and-hold 9.49% / 15.55% / 0.610; long-short momentum 8.60% / 15.59% / 0.551; long-only momentum 9.04% / 12.31% / 0.735; volatility timing 7.18% / 9.48% / 0.757. The measured replication is very close on all three paper-reported statistics. The strategy's lower CAGR but substantially smaller drawdown is a useful extra finding, not a paper-reported drawdown claim.
+
+Replication assumptions still to disclose: the extracted paper specifies scaling to a target average exposure but the text available here does not state its numeric value; implementation uses 1.0. The paper also does not state a numeric floor for z²; implementation uses 1e-8. The OOS output is from run 46185314200, artifact 15279123363.
