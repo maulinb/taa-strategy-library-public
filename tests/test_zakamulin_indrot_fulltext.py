@@ -188,3 +188,45 @@ def test_daily_industry_compounding_uses_last_trading_day_and_requires_complete_
     incomplete.loc[idx[0], "A"] = np.nan
     monthly_incomplete = compound_daily_returns(incomplete)
     assert np.isnan(monthly_incomplete.loc[idx[1], "A"])
+
+def test_factor_warmup_trimming_preserves_industry_specific_missing_history():
+    from research.sandbox.zakamulin_indrot_fulltext import (
+        align_factor_history_preserve_industries,
+    )
+
+    idx = pd.date_range("1926-07-31", periods=4, freq="ME")
+    industries = pd.DataFrame(
+        {"A": [np.nan, 0.01, 0.02, 0.03], "B": [np.nan, np.nan, 0.01, 0.02]},
+        index=idx,
+    )
+    factors = pd.DataFrame(
+        {"Mkt-RF": [np.nan, 0.01, 0.02, 0.03], "RF": [np.nan, 0.001, 0.001, 0.001]},
+        index=idx,
+    )
+    kept_industries, kept_factors = align_factor_history_preserve_industries(
+        industries, factors
+    )
+    assert kept_industries.index[0] == idx[1]
+    assert kept_industries.index[-1] == idx[-1]
+    assert pd.isna(kept_industries.loc[idx[1], "B"])
+    assert len(kept_industries) == len(kept_factors) == 3
+
+
+def test_factor_history_rejects_interior_market_factor_gaps():
+    from research.sandbox.zakamulin_indrot_fulltext import (
+        align_factor_history_preserve_industries,
+    )
+
+    idx = pd.date_range("1926-07-31", periods=4, freq="ME")
+    industries = pd.DataFrame({"A": [0.01, 0.02, 0.03, 0.04]}, index=idx)
+    factors = pd.DataFrame(
+        {"Mkt-RF": [0.01, 0.02, np.nan, 0.04], "RF": [0.001, 0.001, 0.001, 0.001]},
+        index=idx,
+    )
+    try:
+        align_factor_history_preserve_industries(industries, factors)
+    except ValueError as exc:
+        assert "missing month after warm-up" in str(exc)
+    else:
+        raise AssertionError("Interior factor gap should fail explicitly.")
+
