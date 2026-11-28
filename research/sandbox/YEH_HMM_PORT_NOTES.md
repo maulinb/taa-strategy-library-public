@@ -2,10 +2,10 @@
 
 ## Status
 
-**Reproducibility corrections staged on `research/yeh-hmm-reproducibility`; not yet executed.** The standalone entry point now defaults to the author's pinned CSV snapshot and reports monthly-frequency metrics alongside the published reference figures.  
+**Reproducibility run completed on `research/yeh-hmm-reproducibility` (GitHub Actions run 46163545500).** Seven sandbox tests passed; the original upstream pipeline and our full snapshot backtest both ran successfully. The port does **not** reproduce the paper's strategy metrics, so this remains research-only and is not registered with the production runner.  
 Code: [sandbox_strategy_yeh_hmm.py](./sandbox_strategy_yeh_hmm.py)
 
-The implementation is committed on `main` under `research/sandbox/`. It is not registered with the production runner. It now has a `main()` and can be launched directly from the repository root.
+The implementation remains under `research/sandbox/` and is not registered with the production runner. It has a `main()` and can be launched directly from the repository root.
 
 ## Author dataset inspected
 
@@ -61,8 +61,8 @@ Metadata: 5,434 daily rows, 2004-11-18 through 2026-06-26; Yahoo Finance/yfinanc
 - The shared HMM implementation uses a different EM implementation and initialization strategy from hmmlearn. State labels are sorted by the SPY-return feature, but local optima may differ.
 - The source reports 223 OOS months (Dec 2007–Jun 2026). The monthly diagnostic excludes AlgoResult's synthetic flat first signal-date row so the comparison starts on the first actual holding month.
 - The authors' README reports the regime strategy's lower drawdown, but no statistically significant Sharpe improvement. The port must be compared on the exact common OOS dates against the supplied baseline definitions.
-- The sandbox implementation and new tests have not yet been executed in a Python runtime. No performance claim is made for this port.
-- The standalone default loads the upstream data files from the exact source commit `eef9180c96705df65bfc1bf2dcef255eeb577317`, not current Yahoo data. It compounds our daily framework returns to monthly frequency and uses the author's monthly IRX/1200 risk-free convention. This normalizes frequency and sample, but it does not make the custom HMM fit or framework fee accounting identical to the upstream `hmmlearn` monthly backtest.
+- GitHub Actions executed the sandbox tests and the full author-snapshot backtest successfully. Seven tests passed; the reproducibility workflow also ran the original upstream pipeline.
+- The standalone default loads the upstream data files from exact source commit `eef9180c96705df65bfc1bf2dcef255eeb577317`. The original upstream `hmmlearn` pipeline reproduced its reported results closely: 223 OOS months; 8.14% annual return, 9.92% vol, 0.704 Sharpe, 1.190 Sortino, -18.62% max drawdown, 0.437 Calmar. The port's same-sample monthly diagnostic returned 5.23% annual return, 10.46% vol, 0.4125 Sharpe, 0.5152 Sortino, -30.71% max drawdown, 0.1702 Calmar. The large gap means the port is **not validated as a faithful implementation**. Differences likely remain in HMM fitting/local optimum, features, optimizer inputs, or execution/fee semantics; these need to be isolated before production promotion.
 
 ## Next validation steps
 
@@ -70,7 +70,8 @@ Metadata: 5,434 daily rows, 2004-11-18 through 2026-06-26; Yahoo Finance/yfinanc
 2. Load the authors' two CSV snapshots locally and compare monthly features against the source `build_monthly`.
 3. Compare shared-HMM outputs with the original hmmlearn implementation, documenting local-optimum differences.
 4. Reproduce the paper's OOS window and benchmark results with identical 10 bp costs.
-5. Compare the port against existing `strategy_verma_hmm.py`, `strategy_breadth_hmm.py`, and `strategy_shu_jump.py` only on identical dates, assets, and execution assumptions.
+5. Diagnose the material gap between the upstream reference and this port before any production promotion. Compare fitted HMM states/posteriors, monthly features, conditional moments, target weights, and turnover/costs step-by-step.
+6. Only after the port matches the upstream monthly targets and OOS performance should it be considered for production registration. Until then, retain it in `research/sandbox/`.
 
 
 ## Direct execution and comparison
@@ -87,4 +88,4 @@ There are no command-line arguments or interactive prompts. Edit the constants a
 - `DATA_SOURCE = "yahoo"`: downloads refreshed adjusted Yahoo data from `START_DATE` through the latest available date (or `END_DATE`).
 - `OUTPUT_CSV`: optionally saves daily equity, returns, and target weights.
 
-The script prints daily statistics and monthly-frequency statistics on the same sample/risk-free convention as the paper, followed by the author's published OOS reference table. A GitHub Actions workflow runs the six sandbox tests and the full snapshot backtest on every branch push/PR update. This is a diagnostic comparison, not a claim of exact replication: our HMM EM engine and daily framework fee accounting differ from the author's original `hmmlearn` monthly implementation. The first run must confirm the actual monthly observation count and dates before comparing headline metrics.
+The script prints daily statistics and monthly-frequency statistics on the same sample/risk-free convention as the paper, followed by the author's published OOS reference table. GitHub Actions runs the sandbox tests, the original upstream reference pipeline, and the full snapshot port backtest. Current verified outcome: the upstream pipeline matches the README table closely, while the port materially underperforms it. This script is therefore a reproducibility diagnostic, not a validated replication.
