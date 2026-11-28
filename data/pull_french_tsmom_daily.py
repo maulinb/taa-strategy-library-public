@@ -17,7 +17,7 @@ from pathlib import Path
 import numpy as np
 
 from atomic_io import atomic_write_parquet
-from pull_french_industry_daily import _fetch, _parse_industry_sections
+from pull_french_industry_daily import _fetch
 
 BASE_URL = "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/"
 DATA_DIR = Path(__file__).resolve().parent
@@ -90,9 +90,35 @@ def parse_value_weighted_daily_archive(
         if len(csv_names) != 1:
             raise ValueError(f"Expected one CSV in French archive, found {csv_names!r}")
         raw_text = archive.read(csv_names[0]).decode("utf-8", errors="replace")
-    value_weighted, _ = _parse_industry_sections(raw_text)
-    if value_weighted.empty:
+
+    lines = raw_text.replace("\\r", "").splitlines()
+    marker = next(
+        (i for i, line in enumerate(lines) if "Average Value Weighted Returns -- Daily" in line),
+        None,
+    )
+    if marker is None or marker + 1 >= len(lines):
+        raise ValueError("French archive has no Average Value Weighted Returns -- Daily section.")
+    header = [column.strip() for column in lines[marker + 1].split(",")[1:]]
+    rows = []
+    for line in lines[marker + 2:]:
+        date_text = line[:8].strip()
+        if date_text.isdigit():
+            parts = line.split(",")
+            date = pd.to_datetime(date_text, format="%Y%m%d")
+            values = [float(value) for value in parts[1:1 + len(header)]]
+            if len(values) != len(header):
+                raise ValueError(f"Malformed daily row for {date.date()}: {line!r}")
+            rows.append((date, values))
+        elif rows:
+            # The next section marker or a blank line terminates this return block.
+            break
+    if not rows:
         raise ValueError("French daily value-weighted section parsed as empty.")
+    value_weighted = pd.DataFrame(
+        [row[1] for row in rows],
+        index=[row[0] for row in rows],
+        columns=header,
+    )
     if value_weighted.shape[1] != expected_portfolios:
         raise ValueError(
             f"Expected {expected_portfolios} portfolios, parsed {value_weighted.shape[1]} "
