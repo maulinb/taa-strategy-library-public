@@ -182,47 +182,73 @@ def build_decision_weights(
     return weights
 
 
+def compound_daily_returns(daily_returns: pd.DataFrame) -> pd.DataFrame:
+    """Compound daily simple returns; incomplete months remain missing."""
+    frame = daily_returns.sort_index().astype(float)
+    periods = frame.index.to_period("M")
+    complete = frame.notna().groupby(periods).all()
+    monthly = (1.0 + frame).groupby(periods).prod(min_count=1) - 1.0
+    monthly = monthly.where(complete)
+    last_days = frame.groupby(periods, sort=True).tail(1).index
+    monthly.index = last_days
+    return monthly
+
+
+
 class ZakamulinIndustryRotationFullText(Algo):
     """Research-sandbox full-text implementation of SSRN 6792618."""
 
     PRICE_TYPE = "absolute"
     SELF_LOADING = True
 
-    def __init__(self, mode="zakamulin_indrot_paper_longshort", **kwargs):
+    def __init__(self, mode="zakamulin_indrot_paper_longshort", universe="30", **kwargs):
         super().__init__(**kwargs)
         if mode not in MODE_REGISTRY:
             raise ValueError(f"Unknown mode: {mode}")
+        if universe not in ("30", "48"):
+            raise ValueError("universe must be '30' or '48'")
         self.mode = mode
+        self.universe = universe
 
     @staticmethod
-    def load_inputs():
-        """Load the 1926-start French monthly panels through the cache registry.
+    def load_inputs(universe="30"):
+        """Load French data for the 30-industry baseline or 48-industry robustness.
 
-        Monthly French files carry month-start labels. Convert them to the
-        actual final trading date in each month using the daily French RF
-        calendar, so signals and returns follow the repository's month-end
-        convention without inventing calendar-month-end dates.
+        Monthly panels are labeled with the actual last trading date of each
+        month. The daily RF calendar supplies that date mapping for the
+        month-start monthly industry and FF3 files.
         """
         from data.ensure_cache import ensure_cache
 
-        industry_path = ensure_cache("french_48_industry_vw.parquet")
+        if universe not in ("30", "48"):
+            raise ValueError("universe must be '30' or '48'")
+        if universe == "30":
+            industry_path = ensure_cache("french_30_industry_vw_daily.parquet")
+            daily_industries = pd.read_parquet(industry_path)
+            industries = compound_daily_returns(
+                daily_industries.replace([-99.99, -999.0, -99.9], np.nan) / 100.0
+            )
+        else:
+            industry_path = ensure_cache("french_48_industry_vw.parquet")
+            industries = pd.read_parquet(industry_path).sort_index()
+            industries = industries.replace([-99.99, -999.0, -99.9], np.nan) / 100.0
+            industries.index = industries.index.to_period("M")
+
         factor_path = ensure_cache("french_ff3_monthly.parquet")
         rf_daily_path = ensure_cache("french_rf_daily.parquet")
-
-        industries = pd.read_parquet(industry_path).sort_index()
         factors = pd.read_parquet(factor_path).sort_index()
         daily_rf = pd.read_parquet(rf_daily_path)
         if daily_rf.empty:
             raise ValueError("french_rf_daily.parquet is empty; cannot map month-end trading dates.")
 
-        industries.index = industries.index.to_period("M")
         factors.index = factors.index.to_period("M")
         month_end = pd.Series(daily_rf.index, index=daily_rf.index.to_period("M")).groupby(level=0).last()
-        common = industries.index.intersection(factors.index).intersection(month_end.index)
+        common = industries.index.to_period("M").intersection(factors.index).intersection(month_end.index)
         if common.empty:
             raise ValueError("French industry, FF3, and daily RF panels have no common months.")
 
-        industries = industries.loc[common].replace([-99.99, -999.0, -99.9], np.nan) / 100.0
+        industries.index = industries.index.to_period("M")
+        industries = industries.loc[common]
         factors = factors.loc[common].replace([-99.99, -999.0, -99.9], np.nan) / 100.0
         trading_dates = pd.DatetimeIndex(month_end.loc[common].to_numpy())
         industries.index = trading_dates
@@ -231,11 +257,11 @@ class ZakamulinIndustryRotationFullText(Algo):
         valid = industries.notna().all(axis=1) & factors[["Mkt-RF", "RF"]].notna().all(axis=1)
         valid_positions = np.flatnonzero(valid.to_numpy())
         if len(valid_positions) == 0:
-            raise ValueError("No complete month exists across French industry and FF3 inputs.")
+            raise ValueError(f"No complete month exists across French {universe}-industry and FF3 inputs.")
         first_valid = int(valid_positions[0])
         if not valid.iloc[first_valid:].all():
             bad_date = valid.index[first_valid:][~valid.iloc[first_valid:].to_numpy()][0]
-            raise ValueError(f"French input panel has a missing month after warm-up: {bad_date}.")
+            raise ValueError(f"French {universe}-industry input has a missing month after warm-up: {bad_date}.")
         industries = industries.iloc[first_valid:]
         factors = factors.iloc[first_valid:]
 
@@ -245,7 +271,7 @@ class ZakamulinIndustryRotationFullText(Algo):
 
     def run_daily_direct(self, prices_daily=None):
         """Base-runner hook; this paper forms and executes signals monthly."""
-        industries, market_excess, rf = self.load_inputs()
+        industries, market_excess, rf = self.load_inputs(self.universe)
         states = market_state_features(market_excess)
         industry_excess = industries.sub(rf, axis=0)
         weights = build_decision_weights(industry_excess, states, self.mode)
@@ -257,7 +283,7 @@ class ZakamulinIndustryRotationFullText(Algo):
         relatives = relatives.reindex(columns=weights.columns)
         result = AlgoResult(relatives, weights)
         result.fee = COST_BPS
-        result.mode = self.mode
+        result.mode = f"{self.mode}_{self.universe}industry"
         return result
 
 
@@ -265,26 +291,28 @@ def main():
     """Direct Spyder/script entry point; no command-line arguments required."""
     from taa_common.metrics import monthly_stats_v2
 
-    print("Zakamulin SSRN 6792618 — 48-industry robustness universe; OOS 1990-01 through 2025-12.")
-    for mode in MODE_REGISTRY:
-        algo = ZakamulinIndustryRotationFullText(mode=mode)
-        result = algo.run(None, log_progress=False)
-        oos_equity = result.equity.loc[OOS_START:OOS_END]
-        stats = monthly_stats_v2(oos_equity)
-        print(
-            f"{mode:42s} {stats['Start']} -> {stats['End']} "
-            f"CAGR={stats['CAGR']:.2%} Vol={stats['Vol']:.2%} "
-            f"Sharpe={stats['Sharpe']:.2f} MaxDD={stats['MaxDD']:.2%}"
-        )
+    print("Zakamulin SSRN 6792618 — 30-industry paper baseline and 48-industry robustness; OOS 1990-01 through 2025-12.")
+    for universe in ("30", "48"):
+        for mode in MODE_REGISTRY:
+            algo = ZakamulinIndustryRotationFullText(mode=mode, universe=universe)
+            result = algo.run(None, log_progress=False)
+            oos_equity = result.equity.loc[OOS_START:OOS_END]
+            stats = monthly_stats_v2(oos_equity)
+            print(
+                f"{result.mode:52s} {stats['Start']} -> {stats['End']} "
+                f"CAGR={stats['CAGR']:.2%} Vol={stats['Vol']:.2%} "
+                f"Sharpe={stats['Sharpe']:.2f} MaxDD={stats['MaxDD']:.2%}"
+            )
 
-    industries, _, _ = ZakamulinIndustryRotationFullText.load_inputs()
-    passive_equity = (1.0 + industries.mean(axis=1)).cumprod().loc[OOS_START:OOS_END]
-    passive = monthly_stats_v2(passive_equity)
-    print(
-        f"{'passive_equal_weight_industries':42s} {passive['Start']} -> {passive['End']} "
-        f"CAGR={passive['CAGR']:.2%} Vol={passive['Vol']:.2%} "
-        f"Sharpe={passive['Sharpe']:.2f} MaxDD={passive['MaxDD']:.2%}"
-    )
+        industries, _, _ = ZakamulinIndustryRotationFullText.load_inputs(universe)
+        passive_equity = (1.0 + industries.mean(axis=1)).cumprod().loc[OOS_START:OOS_END]
+        passive = monthly_stats_v2(passive_equity)
+        print(
+            f"{'passive_equal_weight_' + universe + 'industries':52s} "
+            f"{passive['Start']} -> {passive['End']} "
+            f"CAGR={passive['CAGR']:.2%} Vol={passive['Vol']:.2%} "
+            f"Sharpe={passive['Sharpe']:.2f} MaxDD={passive['MaxDD']:.2%}"
+        )
 
 
 if __name__ == "__main__":
