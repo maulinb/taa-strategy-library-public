@@ -6,13 +6,13 @@ Scope: the 201 'not implemented' papers from the 2026-11-28 upload plus the 3 pa
 
 | Class | Meaning | Count (files) |
 |---|---|---|
-| A | Deterministic allocation/timing rule, runnable on bundled public data | 25 (21 unique papers after 4 duplicates) |
+| A | Deterministic allocation/timing rule, runnable on bundled public data | 25 (23 unique papers after 2 duplicates) |
 | A-ML | Same, but the strategy is ML/RL; deferred until the owner decides on the standing ML gate | 4 |
-| B | Tradable or timing rule, but needs data not in the repo | 92 (about 80 unique after duplicates) |
+| B | Tradable or timing rule, but needs data not in the repo | 92 (84 unique after 8 duplicates) |
 | C | Diagnostic, asset-pricing, theory or survey; no implementable portfolio rule | 83 |
 | Total | | 204 |
 
-Honest read: only 21 unique papers have a rule that is both mechanical and runnable on bundled data. Most of today's upload is asset-pricing and cross-sectional work built on CRSP/Compustat/I/B/E/S, options, intraday or text data. So there are fewer, smaller batches than the 4-8 x 5-12 you asked for; group sizes below are 4-8 papers. G6 is a class-B batch that becomes runnable after one shared data-build task.
+Honest read: only 23 unique papers have a rule that is both mechanical and runnable on bundled data. Most of today's upload is asset-pricing and cross-sectional work built on CRSP/Compustat/I/B/E/S, options, intraday or text data. So there are fewer, smaller batches than the 4-8 x 5-12 you asked for; group sizes below are 4-8 papers. G6 is a class-B batch that becomes runnable after one shared data-build task.
 
 ## Groups (implementation batches)
 
