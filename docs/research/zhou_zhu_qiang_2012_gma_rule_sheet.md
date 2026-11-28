@@ -65,8 +65,13 @@ The causal adaptation should estimate m1, m2, v1, v2, and v12 using only complet
 
 ## Implementation status
 
-**Causal constant-volatility adaptation implemented** in research/sandbox/sandbox_strategy_zhou_zhu_qiang_2012.py. It estimates the simplified closed-form moments from expanding, completed return / prior-signal pairs, uses the close-t arithmetic-MA signal for the next session, and applies the paper's [0,1] equity constraint by default.
+Two causal variants are available in research/sandbox/sandbox_strategy_zhou_zhu_qiang_2012.py:
 
-This is **not an exact empirical replication**: the paper's reported application uses GARCH(1,1) conditional volatility and full-sample moment estimates. The sandbox intentionally avoids full-sample look-ahead and labels the constant-volatility estimator as an adaptation. A GARCH-based causal variant and historical performance comparison remain future work.
+1. `volatility_method="constant"` retains the simplified constant-conditional-variance closed form as a baseline adaptation.
+2. `volatility_method="garch11"` estimates a point-in-time GARCH(1,1) variance forecast and uses the paper's general conditional-moment equations. Since eta is binary and known at the decision time, the conditional variance of eta*R and conditional covariance of R with eta*R both equal eta*h; therefore v2=v12=E[eta*h].
 
-Dedicated tests are in tests/test_zhou_zhu_qiang_2012_sandbox.py; they cover the closed-form coefficients, lagged signal pairing, future-data invariance, warm-up, bounds, and unshifted decision weights.
+For the GARCH path, the current defaults are a 1,260-session rolling estimation window and parameter refit every 21 sessions. These are transparent engineering choices, not parameters established by the paper; change them only as a documented sensitivity test. Parameters for a forecast dated t are fitted using observations strictly before t. The current signal at close t is then used to set the next-session allocation; the base Algo runner applies the execution lag.
+
+This remains a **causal live-trading adaptation**, not an exact replication of the paper's full-sample empirical tables. The paper's reported full-sample moment estimates and its historical data construction need a separate descriptive reconstruction. In particular, SPY does not provide the 1926–2011 history required by the paper; an appropriate long-run ex-dividend price, total-return, and Treasury-bill dataset is still needed.
+
+Dedicated tests cover the constant-volatility closed form, the GARCH conditional-moment coefficients, positive point-in-time variance forecasts, future-data invariance, lagged signal pairing, warm-up, bounds, and unshifted decision weights. Focused GitHub Actions tests are configured separately from full repository CI.
