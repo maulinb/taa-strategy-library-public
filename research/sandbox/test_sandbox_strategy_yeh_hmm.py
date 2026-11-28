@@ -5,11 +5,11 @@ import pandas as pd
 import pytest
 
 from research.sandbox.sandbox_strategy_yeh_hmm import (
-    _last_trading_month_ends,
     _blend_regime_moments,
+    _build_daily_execution,
+    _last_trading_month_ends,
     _mean_variance_weights,
     _monthly_inputs,
-    _build_daily_execution,
 )
 from regime_models import smoothed_probs
 
@@ -61,7 +61,6 @@ def test_monthly_features_use_last_trading_day_index():
     assert (features["term"] == 1.0).all()
 
 
-
 def test_monthly_features_survive_missing_macro_daily_rows():
     dates = pd.bdate_range("2023-01-02", "2023-04-28")
     n = len(dates)
@@ -90,7 +89,6 @@ def test_smoothed_probabilities_are_recomputed_and_normalized():
     assert probs.shape == (4, 2)
     assert np.all(probs >= 0.0)
     assert np.allclose(probs.sum(axis=1), 1.0)
-
 
 
 def test_daily_weights_drift_and_fees_only_follow_monthly_rebalances():
