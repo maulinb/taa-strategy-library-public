@@ -138,7 +138,9 @@ def estimate_parameters_from_states(
     next_states = s.iloc[1:].to_numpy()[pair_mask]
     if len(prior_states) == 0:
         raise ValueError("No adjacent valid state observations for transition estimation.")
-    transitions = pd.crosstab(prior_states, next_states)
+    transitions = pd.crosstab(prior_states, next_states).reindex(
+        index=[bull_label, bear_label], columns=[bull_label, bear_label], fill_value=0
+    )
     bull_exits = int(np.sum(prior_states == bull_label))
     bear_exits = int(np.sum(prior_states == bear_label))
     alpha = float(transitions.loc[bull_label, bear_label] / bull_exits) if bull_exits else np.nan
