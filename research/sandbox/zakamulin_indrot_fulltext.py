@@ -309,7 +309,7 @@ def main():
         for mode in MODE_REGISTRY:
             algo = ZakamulinIndustryRotationFullText(mode=mode, universe=universe)
             result = algo.run(None, log_progress=False)
-            industries, _, rf = algo.load_inputs(universe)
+            _, _, rf = algo.load_inputs(universe)
             oos_returns = result.r.loc[OOS_START:OOS_END] - 1.0
             oos_rf = rf.reindex(oos_returns.index)
             excess_returns = oos_returns - oos_rf
