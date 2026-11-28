@@ -25,7 +25,7 @@ SAMPLE_START = "1952-01-01"
 SAMPLE_END = "2021-12-31"
 SLOW_WINDOW = 25
 FAST_WINDOWS = tuple(range(1, 14))
-COST_GRID = tuple(np.round(np.arange(0.0, 0.01001, 0.001), 6))
+COST_GRID = tuple(sorted(set(np.round(np.arange(0.0, 0.01001, 0.001), 6).tolist()) | {0.0025, 0.0065, 0.0095}))
 
 
 def sma_position(price: pd.Series, window: int) -> pd.Series:
@@ -142,7 +142,7 @@ def run_backtest_grid(
     rf: pd.Series,
     costs: tuple[float, ...] = COST_GRID,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Report paper's full-sample search and a 1952-1986 / 1987-2021 holdout."""
+    """Report the paper's full-sample search and a separate chronological holdout."""
     price = build_price_index(risky)
     signals = {
         "buy_hold": pd.Series(1.0, index=risky.index),
@@ -157,18 +157,21 @@ def run_backtest_grid(
     test_start = pd.Timestamp("1987-01-01")
     for tau in costs:
         full_candidates = []
-        holdout_training_candidates = []
+        training_candidates = []
         for fast in FAST_WINDOWS:
-            result = apply_position_and_costs(risky, rf, signals[f"sma_crossover_{fast}_25"], tau)
+            result = apply_position_and_costs(
+                risky, rf, signals[f"sma_crossover_{fast}_25"], tau
+            )
             full_stats = performance_stats(result["net_return"], rf)
             full_candidates.append((full_stats["excess_sharpe"], fast))
-            train = result.loc[:train_end, "net_return"]
-            train_rf = rf.loc[train.index]
-            train_stats = performance_stats(train, train_rf)
-            holdout_training_candidates.append((train_stats["excess_sharpe"], fast))
-        selected_full_fast = max(full_candidates, key=lambda item: item[0])[1]
-        selected_holdout_fast = max(holdout_training_candidates, key=lambda item: item[0])[1]
 
+            training = result.loc[:train_end, "net_return"]
+            training_stats = performance_stats(training, rf.reindex(training.index))
+            training_candidates.append((training_stats["excess_sharpe"], fast))
+
+        # Paper-style historical optimization: select s on the entire 1952-2021
+        # sample, then report the full-sample result (explicitly in-sample).
+        selected_full_fast = max(full_candidates, key=lambda item: item[0])[1]
         for name in ("buy_hold", "sma_25", f"sma_crossover_{selected_full_fast}_25"):
             result = apply_position_and_costs(risky, rf, signals[name], tau)
             stats = performance_stats(result["net_return"], rf)
@@ -176,21 +179,28 @@ def run_backtest_grid(
                 {
                     "cost": tau,
                     "strategy": name,
-                    "selected_fast_window": selected_full_fast if name.startswith("sma_crossover") else np.nan,
+                    "selected_fast_window": (
+                        selected_full_fast if name.startswith("sma_crossover") else np.nan
+                    ),
+                    "selection_sample": "full_1952_2021" if name.startswith("sma_crossover") else "not_applicable",
                     **stats,
                     "average_daily_turnover": float(result["turnover"].mean()),
                     "cumulative_cost_drag": float(result["cost_fraction"].sum()),
                 }
             )
 
-        holdout = apply_position_and_costs(risky, rf, signals[f"sma_crossover_{selected_holdout_fast}_25"], tau).loc[
-            test_start:
-        ]
+        # Separate chronological robustness: choose s on 1952-1986 only,
+        # freeze it, and evaluate 1987-2021 without re-optimizing.
+        selected_training_fast = max(training_candidates, key=lambda item: item[0])[1]
+        holdout = apply_position_and_costs(
+            risky, rf, signals[f"sma_crossover_{selected_training_fast}_25"], tau
+        ).loc[test_start:]
         holdout_rows.append(
             {
                 "cost": tau,
                 "strategy": "chronological_holdout_crossover",
-                "training_selected_fast_window": selected_holdout_fast,
+                "training_selected_fast_window": selected_training_fast,
+                "selection_sample": "1952_1986",
                 **performance_stats(holdout["net_return"], rf.loc[holdout.index]),
                 "average_daily_turnover": float(holdout["turnover"].mean()),
                 "cumulative_cost_drag": float(holdout["cost_fraction"].sum()),
