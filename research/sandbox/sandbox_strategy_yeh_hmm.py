@@ -81,14 +81,14 @@ YEH REGIME-SWITCHING TACTICAL ASSET ALLOCATION (2026)
 import sys
 from pathlib import Path
 
+import numpy as np
+import pandas as pd
+from scipy.optimize import minimize
+
 # Allow direct execution from the repository root or from another working directory.
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
-
-import numpy as np
-import pandas as pd
-from scipy.optimize import minimize
 
 from algo import Algo
 from regime_models import fit_gaussian_hmm, forward_filter, smoothed_probs
@@ -375,7 +375,6 @@ class YehHMMTactical(Algo):
             raise ValueError("Asset prices must be strictly positive.")
 
         monthly_returns, features, _ = _monthly_inputs(prices, macro)
-        n_states = int(self.params["n_states"])
         init_window = int(self.params["init_window"])
         refit_freq = int(self.params["refit_freq"])
         if len(features) <= init_window:
