@@ -5,8 +5,10 @@
 Rule reconstruction, not a numerical replication. The paper forms ten
 NYSE/Amex volatility deciles annually from prior-year daily volatility,
 equal-weights constituents, and applies 10/20/50/100/200-day moving averages.
-This module consumes a prepared decile total-return index and a 30-day T-bill
-total-return index. It does not fabricate CRSP deciles or claim replication.
+This module consumes prepared decile total-return indices and a 30-day T-bill
+total-return index. Optional PRICE_DECILE_n columns supply separate ex-dividend
+signal prices; the total-return indices remain the performance series. It does
+not fabricate CRSP deciles or claim replication.
 
 At close t, hold the decile if P[t] exceeds the mean of the latest L closes;
 otherwise hold RF. Returned weights are close-t decisions; AlgoResult applies
@@ -147,7 +149,7 @@ def holding_diagnostics(signal: pd.Series) -> dict[str, float]:
     )
     return {
         "average_holding_days": float(in_market_lengths.mean()) if not in_market_lengths.empty else np.nan,
-        "trading_frequency": switches / len(state),
+        "trading_frequency": switches / len(signal),
         "switches": switches,
     }
 
