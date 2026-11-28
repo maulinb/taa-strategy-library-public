@@ -1,0 +1,106 @@
+# Zakamulin 45-PDF Review Tracker
+
+Review started: 2026-11-28  
+Source author page: https://papers.ssrn.com/sol3/cf_dev/AbsByAuth.cfm?per_id=356177  
+PDF folder: [docs/literature/zakamulin](../../docs/literature/zakamulin)
+
+## Review protocol
+
+For each uploaded SSRN ID, record: verified title, author list, date/version, research question, exact investable rule, data/universe, rebalance/execution timing, costs, reported benchmarks, out-of-sample design, reproducibility, and overlap with the existing library.
+
+A paper is **not** considered implementation-ready from its abstract alone. The SSRN PDF landing pages for some papers return HTTP 403 in this environment; where full text cannot be extracted from the committed PDF, the row remains explicitly marked *full text not yet audited*. Do not infer formulas or claim a replication from an abstract or secondary summary.
+
+Candidate code stays in `research/sandbox/`. Do not modify the production registry or `data/paper_algorithm_map.csv` until a paper has passed full-text review and the implementation has tests.
+
+## First-pass shortlist
+
+| Priority | SSRN | Verified title | Initial assessment | Existing overlap / next action |
+|---:|---:|---|---|---|
+| 1 | [6792618](https://ssrn.com/abstract=6792618) | Industry Rotation Using Market-State Similarity | High novelty potential; non-parametric historical analogue selection using a 3-variable price-based market state. | Compare with `strategy_industrytrend.py`, `strategy_industry_trends.py`, and `research/sandbox/sandbox_strategy_industrytrend.py`. Not the same as per-industry trend following. Full-text rule extraction is a blocker before coding. |
+| 2 | [6376479](https://ssrn.com/abstract=6376479) | Rethinking Trend Following: Optimal Regime-Dependent Allocation | High priority; regime-conditional exposures derived from Sharpe maximization rather than imposed fixed exposures. | Compare with `strategy_regimeswitch.py`, `strategy_optregime.py`, and existing trend/volatility allocation strategies. Need exact regime definition, estimation windows, constraints, and OOS protocol. |
+| 3 | [7318318](https://ssrn.com/abstract=7318318) | Rethinking Time-Series Momentum in Equity Portfolios: Common Signals, Long-Only Positioning, and No Need for Volatility Timing | High priority; common market-level momentum vs portfolio-specific signals and long-only vs long-short positioning. | Compare with `strategy_volweightedmom.py`, `strategy_fko_voltime.py`, `strategy_volmanaged.py`, and momentum strategies. Likely suitable for a controlled signal/positioning horse race. |
+| 4 | [6910478](https://ssrn.com/abstract=6910478) | Does Momentum Time Risk Rather Than Returns? | High priority; tests whether momentum's primary role is forecasting volatility rather than excess returns. | Compare with volatility-managed and trend/volatility strategies. Can potentially be tested as a clean SPY/market exposure-sizing experiment after exact formulas are extracted. |
+| 5 | [7116239](https://ssrn.com/abstract=7116239) | Beyond Current News: A Momentum-Augmented Model of Future Volatility | Medium-high; momentum-augmented volatility forecasting, with nonlinear state dependence. | Compare with `strategy_volmanaged.py`, `strategy_targetvol.py`, `strategy_fko_voltime.py`. Need exact forecasting regression and recursive estimation protocol. |
+| 6 | [4282126](https://ssrn.com/abstract=4282126) | Optimal Trend-Following With Transaction Costs | High practical relevance; explicit transaction-cost-aware trend rule. | Compare with existing SMA/EMA/TSMOM and cost-aware strategies. Need exact optimization and calibration details. |
+| 7 | [4217513](https://ssrn.com/abstract=4217513) | Optimal Trend Following Rules in Two-State Regime-Switching Models | High theoretical relevance; optimal EMA / MACD-like rules under Markov and semi-Markov regimes. | Compare with existing moving-average, MACD, and regime models. Check whether this is distinct from the 2022 shorter paper/version. |
+| 8 | [3997837](https://ssrn.com/abstract=3997837) | A Regime-Switching Model of Stock Returns with Momentum and Mean Reversion | Medium-high; regime/duration-dependent momentum and mean reversion. | Compare with `strategy_regimeswitch.py`, `strategy_regimes.py`, `strategy_regimev2.py`, and existing mean-reversion strategies. |
+| 9 | [5602050](https://ssrn.com/abstract=5602050) | Expected Utility Loss in Mean-Variance Portfolios with Transaction Costs | Medium; may inform turnover-aware portfolio optimization rather than standalone timing. | Compare with `strategy_maxsharpe.py` and other optimizer/transaction-cost work. |
+| 10 | [531362](https://ssrn.com/abstract=531362) | A Unified Approach to Portfolio Optimization with Linear Transaction Costs | Methodology / optimizer candidate; continuous-time utility maximization with piecewise-linear trading costs. | Likely not a plug-in TAA signal. Consider only if a concrete tractable discrete-time allocation rule can be extracted. |
+| 11 | [5519958](https://ssrn.com/abstract=5519958) | Mean-Variance Strikes Back: Reassessing the Superiority of 1/N Diversification | Medium; portfolio construction and estimation-risk comparison. | Compare with equal-weight and max-Sharpe baselines; likely research/evaluation method, not a standalone timing strategy. |
+| 12 | [6125726](https://ssrn.com/abstract=6125726) | The Fragility of Optimization: How Estimation Risk Undermines Active Investing with Autoregressive Forecasts | Medium; important robustness test for forecast-driven allocation. | Compare with existing optimizer/regime strategies; determine whether a reproducible allocation rule is disclosed. |
+| 13 | [5539560](https://ssrn.com/abstract=5539560) | Entropy-Regularized Portfolio Selection via Softmax Sharpe Allocation | Medium-high; potentially implementable robust allocation rule. | Compare with `strategy_maxsharpe.py` and other portfolio optimizers; extract exact objective, temperature/regularization, constraints, and estimation windows. |
+| 14 | [6376479](https://ssrn.com/abstract=6376479) | Rethinking Trend Following: Optimal Regime-Dependent Allocation | Track one SSRN version only; do not count alternate file/version copies as separate strategies. | Already ranked #2. |
+| 15 | [6792618](https://ssrn.com/abstract=6792618) | Industry Rotation Using Market-State Similarity | Track one SSRN version only; do not count alternate file/version copies as separate strategies. | Already ranked #1. |
+
+## Initial overlap inventory
+
+The repository already contains:
+- Industry trend systems: `strategy_industrytrend.py`, `strategy_industry_trends.py`, `research/sandbox/sandbox_strategy_industrytrend.py`.
+- Volatility-managed / volatility-targeting systems: `strategy_volmanaged.py`, `strategy_volmanaged_multifactor.py`, `strategy_volweightedmom.py`, `strategy_targetvol.py`, `strategy_trendvoltarget.py`, `strategy_fko_voltime.py`, `strategy_rangevoltiming.py`, and related variants.
+- Regime systems: `strategy_regimes.py`, `strategy_regimeswitch.py`, `strategy_regimev2.py`, `strategy_kmeansregime.py`, `strategy_corrregime.py`, `strategy_macroregime_taa.py`, `strategy_brodt_regime.py`, plus sandbox regime candidates.
+
+This inventory is a first-pass filename/code-doc scan, not a full equivalence audit. Each candidate must be compared at the level of signal, estimation, allocation, and execution rules.
+
+## Complete uploaded SSRN-ID inventory
+
+All 45 unique PDF files are present in `docs/literature/zakamulin/`. The following IDs are tracked; title/author verification is still required unless noted above.
+
+| SSRN ID | Title / metadata status | Review status |
+|---:|---|---|
+| 3997837 | A Regime-Switching Model of Stock Returns with Momentum and Mean Reversion | Abstract/title verified; full text pending |
+| 4217513 | Optimal Trend Following Rules in Two-State Regime-Switching Models | Abstract/title verified; full text pending |
+| 4282126 | Optimal Trend-Following With Transaction Costs | Abstract/title verified; full text pending |
+| 6376479 | Rethinking Trend Following: Optimal Regime-Dependent Allocation | Abstract/title verified; full text pending |
+| 6792618 | Industry Rotation Using Market-State Similarity | Abstract/title verified; full text pending |
+| 6910478 | Does Momentum Time Risk Rather Than Returns? | Abstract/title verified; full text pending |
+| 7116239 | Beyond Current News: A Momentum-Augmented Model of Future Volatility | Abstract/title verified; full text pending |
+| 7318318 | Rethinking Time-Series Momentum in Equity Portfolios: Common Signals, Long-Only Positioning, and No Need for Volatility Timing | Abstract/title verified; full text pending |
+| 531362 | A Unified Approach to Portfolio Optimization with Linear Transaction Costs | Abstract/title verified; full text pending |
+| 5602050 | Expected Utility Loss in Mean-Variance Portfolios with Transaction Costs | Abstract/title verified; full text pending |
+| 471701 | Metadata not yet verified | Pending |
+| 473681 | Metadata not yet verified | Pending |
+| 839106 | Metadata not yet verified | Pending |
+| 860205 | Metadata not yet verified | Pending |
+| 889563 | Metadata not yet verified | Pending |
+| 938933 | Metadata not yet verified | Pending |
+| 1114771 | Metadata not yet verified | Pending |
+| 1138632 | Metadata not yet verified | Pending |
+| 1403246 | Metadata not yet verified | Pending |
+| 1479495 | Metadata not yet verified | Pending |
+| 1531094 | Metadata not yet verified | Pending |
+| 1806447 | Metadata not yet verified | Pending |
+| 1951931 | Metadata not yet verified | Pending |
+| 2080404 | Metadata not yet verified | Pending |
+| 2209048 | Metadata not yet verified | Pending |
+| 2773134 | Metadata not yet verified | Pending |
+| 2786291 | Metadata not yet verified | Pending |
+| 2847059 | Metadata not yet verified | Pending |
+| 2854180 | Metadata not yet verified | Pending |
+| 3126321 | Metadata not yet verified | Pending |
+| 3237746 | Metadata not yet verified | Pending |
+| 3350362 | Metadata not yet verified | Pending |
+| 3370828 | Metadata not yet verified | Pending |
+| 3585714 | Metadata not yet verified | Pending |
+| 3601611 | Metadata not yet verified | Pending |
+| 3678004 | Metadata not yet verified | Pending |
+| 4092437 | Metadata not yet verified | Pending |
+| 4418018 | Metadata not yet verified | Pending |
+| 4471421 | Metadata not yet verified | Pending |
+| 5519958 | Mean-Variance Strikes Back: Reassessing the Superiority of 1/N Diversification | Title verified from author page; full text pending |
+| 5527080 | Metadata not yet verified | Pending |
+| 5539560 | Entropy-Regularized Portfolio Selection via Softmax Sharpe Allocation | Title verified from author page; full text pending |
+| 5618712 | Metadata not yet verified | Pending |
+| 6125726 | The Fragility of Optimization: How Estimation Risk Undermines Active Investing with Autoregressive Forecasts | Title verified from author page; full text pending |
+| 6513421 | Metadata not yet verified | Pending |
+
+## First-pass decision
+
+Do not code the Industry Rotation strategy yet. Its SSRN abstract explicitly describes a three-variable market-state vector (current excess return, 12-month momentum, and change in momentum). A secondary summary previously described a one-variable implementation. The full paper must resolve this discrepancy and specify the distance metric, standardization, neighbour selection, forward-return horizon, portfolio weights, and costs.
+
+The next implementation candidate after full-text extraction should be selected from:
+1. Industry Rotation Using Market-State Similarity;
+2. Rethinking Trend Following: Optimal Regime-Dependent Allocation;
+3. Rethinking Time-Series Momentum in Equity Portfolios;
+4. Does Momentum Time Risk Rather Than Returns?
+
+These are separate hypotheses and should not be collapsed into one blended strategy.
