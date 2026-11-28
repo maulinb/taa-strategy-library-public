@@ -152,6 +152,9 @@ BUILDERS = {
     "french_48_industry_ew_daily.parquet": "pull_french_industry_daily.py",
     "french_rf_daily.parquet": "pull_french_industry_daily.py",
     "french_mkt_rf_daily.parquet": "pull_french_industry_daily.py",
+    # --- SSRN 4217513: local-only Schwert history and historical U.S. RF ---
+    "schwert_monthly_private.parquet": "pull_schwert_monthly.py",
+    "historical_us_rf_monthly.parquet": "pull_historical_us_rf.py",
     # --- SSRN 7116239: daily size/B-M quintiles and ten value-weighted industries ---
     "french_7116239_size_vw_daily.parquet": "pull_french_7116239_daily.py",
     "french_7116239_beme_vw_daily.parquet": "pull_french_7116239_daily.py",
