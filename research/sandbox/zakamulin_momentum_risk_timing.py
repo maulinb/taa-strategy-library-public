@@ -240,7 +240,13 @@ def build_decision_weights(
             decision_mask &= r.index < next_cutoff
         else:
             decision_mask &= r.index <= pd.Timestamp(OOS_END)
-        decision_mask &= predictors.notna().all(axis=1)
+        if mode == "zakamulin_6910478_volatility_timing":
+            signal_available = predictors.notna().all(axis=1)
+        elif mode == "zakamulin_6910478_buy_hold":
+            signal_available = r.notna()
+        else:
+            signal_available = predictors["momentum_12m"].notna()
+        decision_mask &= signal_available
         decision_dates = r.index[decision_mask]
         if len(decision_dates) == 0:
             continue
