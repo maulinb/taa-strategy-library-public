@@ -409,9 +409,24 @@ def main() -> None:
     ).run(panel, log_progress=False)
     total_returns = (result.r - 1.0).rename("gma_return")
     rf_returns = panel["RF"].pct_change()
-    stats = performance(total_returns, risk_free_returns=rf_returns)
+    asset_returns = panel["ASSET_TR"].pct_change()
+    ma_signal = arithmetic_ma_signal(panel["PRICE"], lookback=200).shift(1).fillna(0.0)
+    ma_returns = (ma_signal * asset_returns + (1.0 - ma_signal) * rf_returns).rename("ma200_return")
+    comparisons = {
+        "GMA constant-vol": performance(total_returns, risk_free_returns=rf_returns),
+        "200-day MA": performance(ma_returns, risk_free_returns=rf_returns),
+        "Buy and hold": performance(asset_returns, risk_free_returns=rf_returns),
+        "Risk-free": performance(rf_returns, risk_free_returns=rf_returns),
+    }
     print("Loaded %s (%s rows)" % (path, len(panel)))
-    print("CAGR={cagr:.2%} Sharpe={sharpe:.3f} MaxDD={maxdd:.2%} Vol={vol_ann:.2%}".format(**stats))
+    print("Proxy-data comparators; GMA is the implemented 2012 rule, MA/BH/RF are reference baselines.")
+    print("Strategy,CAGR,Sharpe,MaxDD,Volatility")
+    for name, stats in comparisons.items():
+        print(
+            "{},{:.2%},{:.3f},{:.2%},{:.2%}".format(
+                name, stats["cagr"], stats["sharpe"], stats["maxdd"], stats["vol_ann"]
+            )
+        )
 
 
 if __name__ == "__main__":
