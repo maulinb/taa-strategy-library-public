@@ -179,9 +179,9 @@ def run_backtest_grid(
                 }
             )
 
-        holdout = apply_position_and_costs(
-            risky, rf, signals[f"sma_crossover_{selected_fast}_25"], tau
-        ).loc[test_start:]
+        holdout = apply_position_and_costs(risky, rf, signals[f"sma_crossover_{selected_fast}_25"], tau).loc[
+            test_start:
+        ]
         holdout_rows.append(
             {
                 "cost": tau,
@@ -202,10 +202,7 @@ def main() -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     full.to_csv(out_dir / "zakamulin_4282126_full_sample.csv", index=False)
     holdout.to_csv(out_dir / "zakamulin_4282126_holdout.csv", index=False)
-    print(
-        f"Lo 20 / RF: {risky.index[0].date()} -> {risky.index[-1].date()}, "
-        f"{len(risky)} daily observations"
-    )
+    print(f"Lo 20 / RF: {risky.index[0].date()} -> {risky.index[-1].date()}, {len(risky)} daily observations")
     print("FULL-SAMPLE PAPER-STYLE SEARCH (in-sample s selection)")
     print(full.to_string(index=False, float_format=lambda value: f"{value:.4f}"))
     print("CHRONOLOGICAL ROBUSTNESS (s selected on 1952-1986, held 1987-2021)")
