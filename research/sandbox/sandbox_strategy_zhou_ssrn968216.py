@@ -122,7 +122,8 @@ def gma_weights(
     coeff = estimate_gma_coefficients(excess, signal, min_observations=min_observations)
     coeff = coeff.reindex(data.index)
     risky = coeff["xi_fix"] + coeff["xi_mv"] * signal
-    risky = risky.where(signal.notna() & coeff["xi_fix"].notna())
+    risky = risky.where(signal.notna() & coeff["xi_fix"].notna(), 0.0)
+    # Cash is the explicit warm-up allocation until both signal and moments exist.
     return pd.DataFrame({asset_col: risky, "RF": 1.0 - risky}, index=data.index)
 
 
@@ -164,8 +165,9 @@ def main() -> None:
         return
     panel = pd.read_csv(path, parse_dates=["Date"]).set_index("Date")
     result = EstimatedGeneralizedMATiming().run(panel, log_progress=False)
+    stats = performance(daily_strategy_returns(panel))
     print("Loaded %s (%s rows)" % (path, len(panel)))
-    print(result.summary())
+    print("CAGR={cagr:.2%} Sharpe={sharpe:.3f} MaxDD={maxdd:.2%} Vol={vol_ann:.2%}".format(**stats))
 
 
 if __name__ == "__main__":
