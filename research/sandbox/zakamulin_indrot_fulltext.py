@@ -8,7 +8,7 @@ SOURCE
   docs/literature/zakamulin/zakamulin_2026_industry_rotation_market_state_similarity_ssrn6792618.pdf
   Exact method extracted in research/hunts/zakamulin_four_papers_fulltext_audit_20261128.md.
   Data: Kenneth French 48 value-weighted industry monthly returns, French FF5
-  monthly Mkt-RF and RF. 48 industries are the paper's robustness universe;
+  monthly FF3 Mkt-RF and RF. 48 industries are the paper's robustness universe;
   the paper's baseline is 30 industries.
 
 ALGORITHM INTUITION
@@ -54,17 +54,11 @@ MAINTENANCE NOTE
 from __future__ import annotations
 
 import math
-from pathlib import Path
-
 import numpy as np
 import pandas as pd
 
 from algo import Algo
 from result import AlgoResult
-
-ROOT = Path(__file__).resolve().parents[2]
-INDUSTRY_PATH = ROOT / "data" / "french_48_industry_vw.parquet"
-FACTOR_PATH = ROOT / "data" / "french_ff5_monthly.parquet"
 
 Z_WINDOW = 120
 SIM_WINDOW = 480
@@ -193,6 +187,7 @@ class ZakamulinIndustryRotationFullText(Algo):
     """Research-sandbox full-text implementation of SSRN 6792618."""
 
     PRICE_TYPE = "absolute"
+    SELF_LOADING = True
 
     def __init__(self, mode="zakamulin_indrot_paper_longshort", **kwargs):
         super().__init__(**kwargs)
