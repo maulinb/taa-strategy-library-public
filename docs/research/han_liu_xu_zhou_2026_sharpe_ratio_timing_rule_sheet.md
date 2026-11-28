@@ -82,12 +82,12 @@ Section 5.1.1 / Table 2 reports:
 | Strategy | Annual mean excess return | Annual volatility | Sharpe | Maximum drawdown |
 |---|---:|---:|---:|---:|
 | Buy and hold | 3.10% | 15.5% | 0.20 | -66% |
-| Volatility timing | 0.37% | 9.47% | 0.04 | — |
+| Volatility timing | 0.36% | 9.47% | 0.04 | -59% |
 | Sharpe-ratio timing | 2.11% | 8.45% | 0.25 | -38% |
 | Sharpe timing + stop | 1.26% | 2.67% | 0.47 | -9% |
 | Sharpe timing + stop + reentry | 2.06% | 3.61% | 0.57 | -15% |
 
-The paper describes the volatility-timing benchmark only as investing when the previous month's volatility is below a threshold. The inspected text does not specify how that benchmark threshold is calibrated; do not invent a calibration and claim an exact replication.
+The paper describes the volatility-timing benchmark as investing when the previous month's volatility is below a threshold and says the threshold parameters are estimated on rolling five-year training windows and updated every five years. The inspected text does not provide the volatility-threshold search grid or full selection details; do not invent those and claim an exact replication.
 
 ## Implementation in this repository
 
