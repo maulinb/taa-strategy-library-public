@@ -62,4 +62,4 @@ jobs:
           name: zakamulin-pdf-text
           path: zakamulin_pdf_text/
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 90
