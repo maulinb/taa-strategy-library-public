@@ -34,22 +34,28 @@ PAPER_DECILES = tuple("DECILE_%d" % i for i in range(1, 11))
 RF_COLUMN = "RF"
 
 
-def validate_price_panel(panel: pd.DataFrame, asset_col: str) -> pd.DataFrame:
+def validate_price_panel(
+    panel: pd.DataFrame,
+    asset_col: str,
+    price_col: str | None = None,
+) -> pd.DataFrame:
+    """Validate total-return indices, RF, and optional ex-dividend signal prices."""
     required = [asset_col, RF_COLUMN]
-    missing = [c for c in required if c not in panel.columns]
+    if price_col and price_col != asset_col:
+        required.append(price_col)
+    missing = [column for column in required if column not in panel.columns]
     if missing:
         raise ValueError("Panel missing required columns: %s" % missing)
     out = panel.loc[:, required].copy().sort_index()
     out.index = pd.to_datetime(out.index)
     if out.index.has_duplicates:
         raise ValueError("Price panel index must not contain duplicate dates.")
-    for col in required:
-        out[col] = pd.to_numeric(out[col], errors="coerce")
+    for column in required:
+        out[column] = pd.to_numeric(out[column], errors="coerce")
     out = out.dropna()
     if (out <= 0).any().any():
         raise ValueError("Price indices must be positive.")
     return out
-
 
 def moving_average_signal(prices: pd.Series, lookback: int = 10) -> pd.Series:
     """Close-t signal: 1 iff P[t] > mean of the latest L closes."""
@@ -60,9 +66,15 @@ def moving_average_signal(prices: pd.Series, lookback: int = 10) -> pd.Series:
     return (close > ma).astype(float).where(ma.notna()).rename("asset_signal")
 
 
-def timing_weights(panel: pd.DataFrame, asset_col: str, lookback: int = 10) -> pd.DataFrame:
-    data = validate_price_panel(panel, asset_col)
-    signal = moving_average_signal(data[asset_col], lookback).fillna(0.0)
+def timing_weights(
+    panel: pd.DataFrame,
+    asset_col: str,
+    lookback: int = 10,
+    price_col: str | None = None,
+) -> pd.DataFrame:
+    data = validate_price_panel(panel, asset_col, price_col)
+    signal_prices = data[price_col] if price_col else data[asset_col]
+    signal = moving_average_signal(signal_prices, lookback).fillna(0.0)
     # Until the MA is defined, remain in the T-bill asset rather than emitting
     # NaN weights; this also keeps AlgoResult fully invested through warm-up.
     return pd.DataFrame({asset_col: signal, RF_COLUMN: 1.0 - signal}, index=data.index)
@@ -73,6 +85,7 @@ def timing_strategy_frame(
     asset_col: str,
     lookback: int = 10,
     one_way_cost: float = 0.0,
+    price_col: str | None = None,
 ) -> pd.DataFrame:
     """Return prior-close MA timing, switch costs, and MAP spread components.
 
@@ -81,8 +94,9 @@ def timing_strategy_frame(
     """
     if not np.isfinite(one_way_cost) or one_way_cost < 0.0 or one_way_cost >= 1.0:
         raise ValueError("one_way_cost must be in [0, 1).")
-    data = validate_price_panel(panel, asset_col)
-    signal = moving_average_signal(data[asset_col], lookback)
+    data = validate_price_panel(panel, asset_col, price_col)
+    signal_prices = data[price_col] if price_col else data[asset_col]
+    signal = moving_average_signal(signal_prices, lookback)
     position = signal.shift(1).fillna(0.0)
     asset_returns = data[asset_col].pct_change()
     rf_returns = data[RF_COLUMN].pct_change()
@@ -112,10 +126,11 @@ def daily_strategy_returns(
     asset_col: str,
     lookback: int = 10,
     one_way_cost: float = 0.0,
+    price_col: str | None = None,
 ) -> pd.Series:
     """Daily returns using prior-close decisions and transition-only costs."""
     return timing_strategy_frame(
-        panel, asset_col, lookback, one_way_cost=one_way_cost
+        panel, asset_col, lookback, one_way_cost=one_way_cost, price_col=price_col
     )["net_return"].rename("timing_return")
 
 
@@ -170,6 +185,7 @@ def run_factor_sensitivity(
     asset_col: str = "DECILE_10",
     one_way_cost: float = 0.0,
     hac_maxlags: int = 5,
+    price_col: str | None = None,
 ) -> pd.DataFrame:
     """Paper-style MAP, CAPM, FF3 and FF3+UMD results for all five horizons."""
     factor_sets = {
@@ -182,7 +198,9 @@ def run_factor_sensitivity(
         raise ValueError(f"Panel missing factor columns required for MAP regressions: {missing}")
     rows = []
     for lookback in PAPER_LOOKBACKS:
-        frame = timing_strategy_frame(panel, asset_col, lookback, one_way_cost)
+        frame = timing_strategy_frame(
+            panel, asset_col, lookback, one_way_cost, price_col=price_col
+        )
         stats = performance(frame["net_return"])
         diag = holding_diagnostics(frame["signal"])
         row = {
@@ -242,7 +260,12 @@ class VolatilityDecileMATiming(Algo):
     PRICE_TYPE = "absolute"
     REPLACE_MISSING = False
 
-    def __init__(self, asset_col: str = "DECILE_10", lookback: int = 10):
+    def __init__(
+        self,
+        asset_col: str = "DECILE_10",
+        lookback: int = 10,
+        price_col: str | None = None,
+    ):
         super().__init__()
         if asset_col not in PAPER_DECILES:
             raise ValueError("asset_col must be a volatility decile column.")
@@ -250,24 +273,34 @@ class VolatilityDecileMATiming(Algo):
             raise ValueError("lookback must be one of %s" % (PAPER_LOOKBACKS,))
         self.asset_col = asset_col
         self.lookback = lookback
+        self.price_col = price_col
 
     def prepare_panel(self, panel: pd.DataFrame) -> pd.DataFrame:
         return panel
 
     def run_daily_direct(self, prices: pd.DataFrame) -> AlgoResult:
-        data = validate_price_panel(prices, self.asset_col)
-        weights = timing_weights(data, self.asset_col, self.lookback)
-        result = AlgoResult(self._convert_prices(data, "ratio"), weights)
+        data = validate_price_panel(prices, self.asset_col, self.price_col)
+        weights = timing_weights(
+            data, self.asset_col, self.lookback, price_col=self.price_col
+        )
+        result = AlgoResult(
+            self._convert_prices(data[[self.asset_col, RF_COLUMN]], "ratio"),
+            weights,
+        )
         self._last_result = result
         return result
 
 
-def run_sensitivity(panel: pd.DataFrame, asset_col: str = "DECILE_10") -> pd.DataFrame:
-    data = validate_price_panel(panel, asset_col)
+def run_sensitivity(
+    panel: pd.DataFrame,
+    asset_col: str = "DECILE_10",
+    price_col: str | None = None,
+) -> pd.DataFrame:
+    data = validate_price_panel(panel, asset_col, price_col)
     bh = data[asset_col].pct_change()
     rows = []
     for lookback in PAPER_LOOKBACKS:
-        timing = daily_strategy_returns(data, asset_col, lookback)
+        timing = daily_strategy_returns(data, asset_col, lookback, price_col=price_col)
         idx = timing.dropna().index
         map_returns = timing.loc[idx] - bh.loc[idx]
         t = performance(timing)
@@ -302,10 +335,20 @@ def main() -> None:
     print("Loaded %s (%s rows)" % (path, len(panel)))
     print("SOURCE CLASSIFICATION: %s" % source_label)
     for decile in PAPER_DECILES:
-        print("\n%s\n%s" % (decile, run_sensitivity(panel, decile).round(4).to_string()))
+        signal_price_col = (
+            f"PRICE_{decile}" if f"PRICE_{decile}" in panel.columns else decile
+        )
+        print(
+            "\n%s\n%s"
+            % (decile, run_sensitivity(panel, decile, price_col=signal_price_col).round(4).to_string())
+        )
         if all(column in panel.columns for column in ["Mkt-RF", "SMB", "HML", "Mom"]):
             print("\nFACTOR / HAC / COST DIAGNOSTICS: %s" % decile)
-            print(run_factor_sensitivity(panel, decile).round(4).to_string())
+            print(
+                run_factor_sensitivity(
+                    panel, decile, price_col=signal_price_col
+                ).round(4).to_string()
+            )
 
 
 if __name__ == "__main__":
