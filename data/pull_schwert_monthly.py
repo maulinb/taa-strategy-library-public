@@ -44,7 +44,7 @@ def parse_schwert_monthly_archive(payload: bytes) -> pd.DataFrame:
     frame["yyyymm"] = pd.to_numeric(frame["yyyymm"], errors="coerce")
     frame = frame.dropna(subset=["yyyymm"])
     frame["yyyymm"] = frame["yyyymm"].astype(int).astype(str).str.zfill(6)
-    frame.index = pd.PeriodIndex(frame["yyyymm"], freq="M").to_timestamp("M")
+    frame.index = pd.to_datetime(frame["yyyymm"], format="%Y%m").dt.to_period("M").dt.to_timestamp("M")
     frame.index.name = "date"
     frame = frame.drop(columns=["yyyymm"])
     frame = frame.apply(pd.to_numeric, errors="coerce")
