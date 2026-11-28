@@ -19,6 +19,9 @@ on:
       - "tests/test_zakamulin_transaction_cost_trend.py"
       - "research/sandbox/zakamulin_two_state_optimal_trend.py"
       - "tests/test_zakamulin_two_state_optimal_trend.py"
+      - "data/pull_schwert_monthly.py"
+      - "data/pull_historical_us_rf.py"
+      - "tests/test_schwert_historical_data.py"
       - "research/sandbox/zakamulin_ten_dataset_tsmom.py"
       - "data/pull_french_tsmom_daily.py"
       - "data/ensure_cache.py"
@@ -71,6 +74,8 @@ jobs:
           python -m py_compile research/sandbox/zakamulin_common_signal_tsmom.py
           python -m py_compile research/sandbox/zakamulin_transaction_cost_trend.py
           python -m py_compile research/sandbox/zakamulin_two_state_optimal_trend.py
+          python -m py_compile data/pull_schwert_monthly.py
+          python -m py_compile data/pull_historical_us_rf.py
           python -m py_compile research/sandbox/zakamulin_ten_dataset_tsmom.py
           python -m py_compile data/pull_french_tsmom_daily.py
       - name: Run Zakamulin strategy unit tests
