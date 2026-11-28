@@ -165,3 +165,10 @@ Added from legal open-access sources. See `docs/LITERATURE_GAPS.md` for the full
 | Lewis / Dorsey Wright (Dec 2016), The Ups and Downs of Sector Rotation | strategy_sector_dorsey.py | lewis_2016_ups_downs_sector_rotation.pdf | https://docs.pro.dorseywright.us-east-1.aws.nasdaq.com/X/j/f/Xjfmu27UfLzGUoP5.pdf |
 | Rules Based Investment, Sector Rotation factsheet (9/30/2025) | strategy_sector_rbi.py | rulesbased_2025_sector_rotation_factsheet.pdf | https://static.fmgsuite.com/media/documents/e99f9ab2-d4d4-411f-a2c2-7748adea3402.pdf |
 | O'Shaughnessy Asset Mgmt, Market Leaders Value factsheet (1Q 2024) | strategy_oshaughnessy_mlv.py | osam_2024_market_leaders_value_factsheet.pdf | https://www.osam.com/factsheets/ |
+
+## Added 2026-11-28 — SSRN papers staged for implementation
+
+| Authors | Year | Title | Algorithms | Status | Local PDF | Source |
+|---|---:|---|---|---|---|---|
+| Han, Liu, Xu & Zhou | 2026 | Sharpe Ratio Timing with Stop Loss and Reentry (SSRN 5511318) | sandbox implementation pending source-rule extraction | PDF present; full equations and stop/reentry rules to be verified before replication | `literature/ssrn-5511318.pdf` | https://ssrn.com/abstract=5511318 |
+| Feng, Huang & Li | 2026 | Momentum Timing and Leverage: Crash Signals, Exposure Caps, and Portfolio Performance (SSRN 7681385) | sandbox implementation pending source-rule extraction | PDF present; full exposure, warning, and cost rules to be verified before replication | `literature/ssrn-7681385.pdf` | https://ssrn.com/abstract=7681385 |

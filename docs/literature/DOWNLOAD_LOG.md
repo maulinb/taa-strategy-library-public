@@ -251,3 +251,14 @@ Note: 1885293 and 92589 skipped (citation-only, no paper exists) per prior findi
 - Ahn, Black, Huang, Lord, Rizova & Saito (2026) "Profit Growth and Expected Stock Returns" (Dimensional Fund Advisors; SSRN 7549838, 44 pp, posted 2 Oct 2026, rev. 9 Oct 2026) — full text NOT obtained 2026-10-23: SSRN Delivery.cfm returned HTML (login/paywall gate), not a PDF. Abstract verbatim + signal definition (YoY change in quarterly operating profits scaled by book equity; US Jul 1974–Dec 2024, intl Jan 2005–Dec 2024; strongest in small caps) saved at docs/literature/ahn_profit_growth_2026/source.md. Headline portfolio numbers are full-text-only — candidate held as PROVISIONAL pending a logged-in/manual download.
 - Moskowitz, Sabbatucci, Tamoni & Uhl (2025) "Nonlinear Time Series Momentum" (AFA 2027 program; version 17 Dec 2025) — PDF SAVED 2026-10-23 from Lancaster FoFI 2026 mirror (wp.lancs.ac.uk/fofi2026/files/2026/03/FoFI-2026-056-Bjorn-Uhl.pdf) as docs/literature/moskowitz_sabbatucci_tamoni_uhl_nonlinear_tsmom_2025.pdf, %PDF header verified (489,896 bytes).
 - Arnott, Brightman, Harvey, Nguyen & Shakernia (2026) "Fundamental Growth" (Financial Analysts Journal 82(2), 46–68; DOI 10.1080/0015198X.2026.2627219; open access CC BY-NC-ND) — PDF SAVED 2026-10-23 from Duke (people.duke.edu/~charvey/Research/Published_Papers/P179_Fundamental_growth.pdf) as docs/literature/arnott_brightman_harvey_nguyen_shakernia_fundamental_growth_2026.pdf, %PDF header verified (1,703,947 bytes).
+
+## Staged 2026-11-28 — SSRN 5511318 and 7681385
+
+The two PDFs are present in `docs/literature/` under canonical names:
+
+- `ssrn-5511318.pdf` — Han, Liu, Xu & Zhou, “Sharpe Ratio Timing with Stop Loss and Reentry.”
+  Git blob SHA: `eb9ef90f75a08729a47003d1cacb57e6466ab4bb`.
+- `ssrn-7681385.pdf` — Feng, Huang & Li, “Momentum Timing and Leverage: Crash Signals, Exposure Caps, and Portfolio Performance.”
+  Git blob SHA: `04f2d1b374f9213181ed47a68395b58e3c1ffc55`.
+
+The filenames with the ` (1)` suffix were duplicate browser-download names; these canonical files have matching Git blob hashes and the suffix-free names are the indexed repository copies. This entry records repository presence only; it does not claim that the papers' equations have been extracted or that implementations are validated.
