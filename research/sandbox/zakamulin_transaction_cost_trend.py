@@ -156,23 +156,27 @@ def run_backtest_grid(
     train_end = pd.Timestamp("1986-12-31")
     test_start = pd.Timestamp("1987-01-01")
     for tau in costs:
-        candidates = []
+        full_candidates = []
+        holdout_training_candidates = []
         for fast in FAST_WINDOWS:
             result = apply_position_and_costs(risky, rf, signals[f"sma_crossover_{fast}_25"], tau)
+            full_stats = performance_stats(result["net_return"], rf)
+            full_candidates.append((full_stats["excess_sharpe"], fast))
             train = result.loc[:train_end, "net_return"]
             train_rf = rf.loc[train.index]
-            stats = performance_stats(train, train_rf)
-            candidates.append((stats["excess_sharpe"], fast))
-        selected_fast = max(candidates, key=lambda item: item[0])[1]
+            train_stats = performance_stats(train, train_rf)
+            holdout_training_candidates.append((train_stats["excess_sharpe"], fast))
+        selected_full_fast = max(full_candidates, key=lambda item: item[0])[1]
+        selected_holdout_fast = max(holdout_training_candidates, key=lambda item: item[0])[1]
 
-        for name in ("buy_hold", "sma_25", f"sma_crossover_{selected_fast}_25"):
+        for name in ("buy_hold", "sma_25", f"sma_crossover_{selected_full_fast}_25"):
             result = apply_position_and_costs(risky, rf, signals[name], tau)
             stats = performance_stats(result["net_return"], rf)
             full_rows.append(
                 {
                     "cost": tau,
                     "strategy": name,
-                    "selected_fast_window": selected_fast if name.startswith("sma_crossover") else np.nan,
+                    "selected_fast_window": selected_full_fast if name.startswith("sma_crossover") else np.nan,
                     **stats,
                     "average_daily_turnover": float(result["turnover"].mean()),
                     "cumulative_cost_drag": float(result["cost_fraction"].sum()),
@@ -186,7 +190,7 @@ def run_backtest_grid(
             {
                 "cost": tau,
                 "strategy": "chronological_holdout_crossover",
-                "training_selected_fast_window": selected_fast,
+                "training_selected_fast_window": selected_holdout_fast,
                 **performance_stats(holdout["net_return"], rf.loc[holdout.index]),
                 "average_daily_turnover": float(holdout["turnover"].mean()),
                 "cumulative_cost_drag": float(holdout["cost_fraction"].sum()),
