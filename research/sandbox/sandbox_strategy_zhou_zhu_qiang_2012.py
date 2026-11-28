@@ -157,7 +157,7 @@ def estimate_garch11_variance(
             eps = (sample - mu) * 100.0
             var = max(float(np.var(eps, ddof=1)), 1e-8)
 
-            def objective(theta):
+            def objective(theta, eps=eps, var=var):
                 omega, alpha, beta = theta
                 h = np.empty(len(eps), dtype=float)
                 h[0] = var
