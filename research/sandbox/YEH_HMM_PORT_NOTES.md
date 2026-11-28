@@ -2,10 +2,10 @@
 
 ## Status
 
-**Sandbox implementation created; not yet locally executed or validated.**  
+**Sandbox implementation created; standalone entry point added, but not yet locally executed or validated.**  
 Code: [sandbox_strategy_yeh_hmm.py](./sandbox_strategy_yeh_hmm.py)
 
-The implementation is on branch `research/new-paper-algorithms-2026-11-28`, under `research/sandbox/`. It is not registered with the production runner.
+The implementation is committed on `main` under `research/sandbox/`. It is not registered with the production runner. It now has a `main()` and can be launched directly from the repository root.
 
 ## Author dataset inspected
 
@@ -70,3 +70,19 @@ Metadata: 5,434 daily rows, 2004-11-18 through 2026-06-26; Yahoo Finance/yfinanc
 3. Compare shared-HMM outputs with the original hmmlearn implementation, documenting local-optimum differences.
 4. Reproduce the paper's OOS window and benchmark results with identical 10 bp costs.
 5. Compare the port against existing `strategy_verma_hmm.py`, `strategy_breadth_hmm.py`, and `strategy_shu_jump.py` only on identical dates, assets, and execution assumptions.
+
+
+## Direct execution
+
+From the repository root, install the strategy's dependencies (including `yfinance`) and run:
+
+```bash
+python research/sandbox/sandbox_strategy_yeh_hmm.py --start 2004-11-18
+```
+
+Optional arguments:
+
+- `--end YYYY-MM-DD`: exclusive Yahoo Finance end date.
+- `--output results/yeh_hmm_standalone.csv`: save daily equity, returns, and target weights.
+
+The standalone entry point downloads adjusted Yahoo prices for SPY, TLT, GLD, ^VIX, ^TNX, and ^IRX, calls the same `YehHMMTactical.run()` used by the library, and prints CAGR, annualized volatility, Sharpe, maximum drawdown, final wealth, and weight-change frequency. It does not apply a second signal shift; `AlgoResult` handles the one-day execution lag. The standalone output is a convenience harness, not a substitute for validating against the authors' committed CSV snapshots and exact benchmark conventions.
