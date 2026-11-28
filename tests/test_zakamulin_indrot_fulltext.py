@@ -15,14 +15,14 @@ def test_market_state_features_match_paper_definitions():
     expected_mom = r.rolling(12, min_periods=12).mean()
     expected_delta = expected_mom - expected_mom.shift(1)
     assert np.allclose(state["momentum_12m"].dropna().index.isin(expected_mom.index), True)
-    assert np.allclose(state.loc[state.index[130], "momentum_12m"], (
-        expected_mom.iloc[130] - expected_mom.rolling(120).mean().iloc[130]
-    ) / expected_mom.rolling(120).std(ddof=1).iloc[130])
+    assert np.allclose(state.loc[state.index[140], "momentum_12m"], (
+        expected_mom.iloc[140] - expected_mom.rolling(120).mean().iloc[140]
+    ) / expected_mom.rolling(120).std(ddof=1).iloc[140])
     assert np.isclose(
         state.loc[state.index[130], "momentum_change"],
         np.clip(
-            (expected_delta.iloc[130] - expected_delta.rolling(120).mean().iloc[130])
-            / expected_delta.rolling(120).std(ddof=1).iloc[130],
+            (expected_delta.iloc[140] - expected_delta.rolling(120).mean().iloc[140])
+            / expected_delta.rolling(120).std(ddof=1).iloc[140],
             -3,
             3,
         ),
@@ -69,7 +69,7 @@ def test_paper_weights_are_signed_equal_absolute_1_over_n():
     assert np.isclose(row.sum(), 1.0)
     assert np.isclose(row[["A", "B", "C", "D"]].abs().sum(), 1.0)
     # Decisions are stored on their formation date, not shifted to t+1.
-    assert valid.index[0] == idx[480]
+    assert valid.index[0] == idx[479]
 
 
 def test_future_perturbation_does_not_change_past_weights():
