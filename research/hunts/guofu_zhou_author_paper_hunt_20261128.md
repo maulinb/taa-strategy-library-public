@@ -40,5 +40,13 @@ This is not Valeriy Zakamulin. Do not attribute Zakamulin's moving-average paper
 3. Implement the highest-fidelity candidate first in `research/sandbox/sandbox_strategy_zhou_*.py`, with a dedicated test file and report.
 4. Add the remaining papers incrementally, committing each completed source/rule-sheet/code/test/report unit to `main`.
 
-## Status
-Research inventory copied to `main`. No new algorithm implementation is claimed by this inventory commit. The first new implementation must follow full-paper rule extraction and source-data validation.
+## Current SSRN 5511318 audit status
+
+- The 64-page November 2026 paper text is present at `research/paper_text/ssrn-5511318.txt`; the PDF is `docs/literature/ssrn-5511318.pdf`.
+- The S&P 500 sandbox implementation and tests are already on `main`: `research/sandbox/sandbox_strategy_ssrn5511318.py` and `tests/test_ssrn5511318_sandbox.py`.
+- An equation-referenced rule sheet is now at `docs/research/han_liu_xu_zhou_2026_sharpe_ratio_timing_rule_sheet.md`.
+- The backtest workflow now runs from `main`, not the stale research branch.
+- The implementation now includes January 1965 lookback data for the first January 1966 training signal, filters incomplete training months, and reports both the paper's same-day equation convention and the repository's causal next-session convention.
+- Remaining validation: original S&P return-series match, maximum-drawdown definition, volatility-timing benchmark threshold, and CRSP/French portfolio robustness. No new performance results are claimed until the main-branch backtest completes.
+
+The current S&P implementation is a **rule reconstruction using Yahoo/French public data**, not yet a verified paper replication. Continue auditing it before moving to the next candidate paper.
