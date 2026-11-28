@@ -95,7 +95,7 @@ def parse_value_weighted_daily_archive(
             raise ValueError(f"Expected one CSV in French archive, found {csv_names!r}")
         raw_text = archive.read(csv_names[0]).decode("utf-8", errors="replace")
 
-    lines = raw_text.replace("\\r", "").splitlines()
+    lines = raw_text.replace("\r", "").splitlines()
     marker = next(
         (i for i, line in enumerate(lines) if "Average Value Weighted Returns -- Daily" in line),
         None,
