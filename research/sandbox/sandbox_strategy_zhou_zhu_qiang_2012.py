@@ -32,8 +32,13 @@ from algo import Algo  # noqa: E402
 from result import AlgoResult  # noqa: E402
 
 
-def validate_panel(panel: pd.DataFrame, asset_col: str = "SPY") -> pd.DataFrame:
+def validate_panel(
+    panel: pd.DataFrame, asset_col: str = "SPY", price_col: str | None = None
+) -> pd.DataFrame:
+    """Validate return indices while allowing gaps in the separate price signal."""
     required = [asset_col, "RF"]
+    if price_col and price_col not in required:
+        required.append(price_col)
     missing = [c for c in required if c not in panel.columns]
     if missing:
         raise ValueError("Panel missing columns: %s" % missing)
@@ -41,11 +46,15 @@ def validate_panel(panel: pd.DataFrame, asset_col: str = "SPY") -> pd.DataFrame:
     out.index = pd.to_datetime(out.index)
     if out.index.has_duplicates:
         raise ValueError("Panel dates must be unique.")
-    for col in required:
+    for col in [asset_col, "RF"]:
         out[col] = pd.to_numeric(out[col], errors="coerce")
-    out = out.dropna()
-    if (out <= 0).any().any():
+    out = out.dropna(subset=[asset_col, "RF"])
+    if (out[[asset_col, "RF"]] <= 0).any().any():
         raise ValueError("Asset and RF total-return indices must be positive.")
+    if price_col:
+        out[price_col] = pd.to_numeric(out[price_col], errors="coerce")
+        if (out[price_col].dropna() <= 0).any():
+            raise ValueError("Non-missing ex-dividend prices must be positive.")
     return out
 
 
@@ -242,6 +251,7 @@ def gma_weights(
     volatility_method: str = "constant",
     garch_window: int = 1260,
     garch_refit_every: int = 21,
+    price_col: str | None = None,
 ) -> pd.DataFrame:
     """Return close-date risky/cash weights; no extra execution shift.
 
@@ -251,8 +261,9 @@ def gma_weights(
     """
     if not np.isfinite(gamma) or gamma <= 0:
         raise ValueError("gamma must be positive and finite.")
-    data = validate_panel(panel, asset_col)
-    signal = arithmetic_ma_signal(data[asset_col], lookback)
+    data = validate_panel(panel, asset_col, price_col)
+    signal_prices = data[price_col] if price_col else data[asset_col]
+    signal = arithmetic_ma_signal(signal_prices, lookback)
     asset_ret = data[asset_col].pct_change()
     rf_ret = data["RF"].pct_change()
     excess = (asset_ret - rf_ret).rename("excess")
@@ -288,14 +299,16 @@ def daily_strategy_returns(
     volatility_method: str = "constant",
     garch_window: int = 1260,
     garch_refit_every: int = 21,
+    price_col: str | None = None,
 ) -> pd.Series:
     """Daily returns with prior-close weights applied to the next session."""
-    data = validate_panel(panel, asset_col)
+    data = validate_panel(panel, asset_col, price_col)
     held = gma_weights(
         data, asset_col, lookback, min_observations, gamma, constrain,
         volatility_method, garch_window, garch_refit_every,
+        price_col=price_col,
     ).shift(1)
-    returns = data.pct_change()
+    returns = data[[asset_col, "RF"]].pct_change()
     return (returns.mul(held).sum(axis=1, min_count=2)).rename("gma_return")
 
 
@@ -323,6 +336,7 @@ class ZhouZhuQiang2012GMA(Algo):
         min_observations: int = 252, gamma: float = 4.0,
         constrain: bool = True, volatility_method: str = "constant",
         garch_window: int = 1260, garch_refit_every: int = 21,
+        price_col: str | None = None,
     ):
         super().__init__()
         if lookback < 2 or min_observations < 2:
@@ -337,16 +351,18 @@ class ZhouZhuQiang2012GMA(Algo):
         self.volatility_method = volatility_method
         self.garch_window = garch_window
         self.garch_refit_every = garch_refit_every
+        self.price_col = price_col
 
     def prepare_panel(self, panel: pd.DataFrame) -> pd.DataFrame:
         return panel
 
     def run_daily_direct(self, prices: pd.DataFrame) -> AlgoResult:
-        data = validate_panel(prices, self.asset_col)
+        data = validate_panel(prices, self.asset_col, self.price_col)
         weights = gma_weights(
             data, self.asset_col, self.lookback, self.min_observations,
             self.gamma, self.constrain, self.volatility_method,
             self.garch_window, self.garch_refit_every,
+            price_col=self.price_col,
         )
         result = AlgoResult(self._convert_prices(data, "ratio"), weights)
         self._last_result = result
@@ -360,12 +376,16 @@ def main() -> None:
     ]
     path = next((p for p in candidates if os.path.exists(p)), None)
     if path is None:
-        print("Missing CSV: Date, SPY (ex-dividend price index), RF (total-return index).")
-        print("See docs/research/zhou_zhu_qiang_2012_gma_rule_sheet.md.")
+        print("Missing CSV: Date, ASSET_TR (total-return index), PRICE (ex-dividend index), RF (total-return index).")
+        print("Run research/sandbox/prepare_zhou_zhu_qiang_2012_data.py first.")
         return
     panel = pd.read_csv(path, parse_dates=["Date"]).set_index("Date")
-    ZhouZhuQiang2012GMA().run(panel, log_progress=False)
-    stats = performance(daily_strategy_returns(panel))
+    ZhouZhuQiang2012GMA(
+        asset_col="ASSET_TR", price_col="PRICE"
+    ).run(panel, log_progress=False)
+    stats = performance(daily_strategy_returns(
+        panel, asset_col="ASSET_TR", price_col="PRICE"
+    ))
     print("Loaded %s (%s rows)" % (path, len(panel)))
     print("CAGR={cagr:.2%} Sharpe={sharpe:.3f} MaxDD={maxdd:.2%} Vol={vol_ann:.2%}".format(**stats))
 
