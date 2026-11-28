@@ -53,6 +53,7 @@ This simplified form is useful for independent implementation tests. The full pa
 - Transaction costs are ignored.
 - Rebalancing can be daily; the authors note monthly or quarterly rebalancing has little effect because signals persist.
 - For γ=4, the 200-day MA works best among the reported windows for GMA and pure MA. The GMA's annual CE return is about 2 percentage points above fixed allocation; sample Sharpe is reported as 0.63 versus 0.46 for fixed allocation.
+- The reported Sharpe is consistent with annualized mean excess return (net of T-bill RF) divided by annualized standard deviation of total portfolio returns. The code reports total-return volatility and excess-return volatility separately, and uses the former as the Sharpe denominator.
 - During the recent financial crisis, γ=4 CE loss is reported as 36.39% for fixed allocation versus 8.51% for the strategy incorporating technical signals.
 
 ## Replication and adaptation boundaries
