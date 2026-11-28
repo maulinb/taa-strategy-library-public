@@ -1,0 +1,362 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Build a local, documented daily proxy panel for Zhou, Zhu & Qiang (2012).
+
+The raw inputs are downloaded directly from their publishers/authors and kept
+outside version control. This is a best-available public-data reconstruction,
+not a CRSP-identical replication:
+- Schwert daily Dow/S&P composite data supplies total and capital-gain returns
+  through 1962-07-02.
+- Yahoo Finance ^GSPC close supplies the S&P price index from 1962-07-03 onward.
+- Shiller monthly dividends are accrued evenly across each month's trading days
+  to estimate daily S&P total returns after 1962-07-02.
+- Kenneth French daily RF supplies the daily Treasury-bill proxy from 1926-07-01.
+
+Schwert's source explicitly requests academic citation, no redistribution, and
+no commercial use without permission. Yahoo data are not redistributed either.
+"""
+
+from __future__ import annotations
+
+import csv
+import io
+import os
+import urllib.request
+import zipfile
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[2]
+DATA_DIR = ROOT / "research" / "sandbox" / "data"
+OUTPUT = DATA_DIR / "zhou_zhu_qiang_2012_daily.csv"
+
+SCHWERT_URL = "https://www.billschwert.com/stkdatd.zip"
+FRENCH_URL = (
+    "https://mba.tuck.dartmouth.edu/pages/Faculty/ken.french/ftp/"
+    "F-F_Research_Data_Factors_daily_CSV.zip"
+)
+SHILLER_URL = "https://www.econ.yale.edu/~shiller/data/ie_data.xls"
+
+SCHWERT_CACHE = DATA_DIR / "stkdatd.zip"
+FRENCH_CACHE = DATA_DIR / "F-F_Research_Data_Factors_daily_CSV.zip"
+SHILLER_CACHE = DATA_DIR / "shiller_ie_data.xls"
+
+SAMPLE_END = pd.Timestamp("2011-03-31")
+SCHWERT_END = pd.Timestamp("1962-07-02")
+SCHWERT_INDEX_SWITCH = pd.Timestamp("1928-01-04")
+
+
+def download_if_missing(url: str, destination: Path) -> Path:
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    if destination.exists() and destination.stat().st_size:
+        return destination
+    request = urllib.request.Request(
+        url, headers={"User-Agent": "TAA-strategy-library academic research"}
+    )
+    with urllib.request.urlopen(request, timeout=90) as response:
+        payload = response.read()
+    if not payload:
+        raise RuntimeError("Downloaded an empty file from %s" % url)
+    destination.write_bytes(payload)
+    return destination
+
+
+def _zip_text(path: Path) -> str:
+    with zipfile.ZipFile(path) as archive:
+        members = [name for name in archive.namelist() if not name.endswith("/")]
+        if not members:
+            raise ValueError("ZIP contains no files: %s" % path)
+        # The source archives contain one data file; prefer a .dat/.csv member.
+        member = next(
+            (name for name in members if name.lower().endswith((".dat", ".csv", ".txt"))),
+            members[0],
+        )
+        return archive.read(member).decode("latin1")
+
+
+def parse_schwert_text(source: str) -> pd.DataFrame:
+    """Parse STKDATD.DAT: YYYYMMDD, total return, capital gain, dividend yield."""
+    rows = []
+    for line in source.splitlines():
+        fields = line.split()
+        if len(fields) < 4 or len(fields[0]) != 8 or not fields[0].isdigit():
+            continue
+        try:
+            rows.append(
+                (
+                    pd.to_datetime(fields[0], format="%Y%m%d"),
+                    float(fields[1]),
+                    float(fields[2]),
+                    float(fields[3]),
+                )
+            )
+        except ValueError:
+            continue
+    if not rows:
+        raise ValueError("No dated Schwert observations found in STKDATD.")
+    frame = pd.DataFrame(
+        rows,
+        columns=["Date", "total_return", "capital_gain_return", "dividend_yield"],
+    ).set_index("Date").sort_index()
+    if frame.index.has_duplicates:
+        raise ValueError("Schwert source contains duplicate dates.")
+    return frame
+
+
+def parse_schwert_file(path: Path) -> pd.DataFrame:
+    return parse_schwert_text(_zip_text(path))
+
+
+def parse_french_text(source: str) -> pd.DataFrame:
+    """Parse French daily factors; convert percent returns to decimal returns."""
+    lines = source.splitlines()
+    header = next(
+        (i for i, line in enumerate(lines) if line.strip().startswith(",Mkt-RF")),
+        None,
+    )
+    if header is None:
+        raise ValueError("Could not find the Fama/French daily factor header.")
+    rows = []
+    for row in csv.reader(lines[header + 1 :]):
+        if not row or not row[0].strip().isdigit() or len(row[0].strip()) != 8:
+            if rows:
+                break
+            continue
+        if len(row) < 4:
+            continue
+        try:
+            date = pd.to_datetime(row[0].strip(), format="%Y%m%d")
+            market_excess, _smb, _hml, rf = map(float, row[1:5])
+        except (ValueError, TypeError):
+            continue
+        rows.append((date, (market_excess + rf) / 100.0, rf / 100.0))
+    if not rows:
+        raise ValueError("No daily Fama/French observations found.")
+    return pd.DataFrame(
+        rows, columns=["Date", "market_return", "rf_return"]
+    ).set_index("Date").sort_index()
+
+
+def parse_french_file(path: Path) -> pd.DataFrame:
+    return parse_french_text(_zip_text(path))
+
+
+def _month_key(value) -> str | None:
+    if pd.isna(value):
+        return None
+    if isinstance(value, (pd.Timestamp, np.datetime64)):
+        return pd.Timestamp(value).strftime("%Y-%m")
+    if isinstance(value, str):
+        value = value.strip()
+        try:
+            return pd.to_datetime(value).strftime("%Y-%m")
+        except (ValueError, TypeError):
+            try:
+                value = float(value)
+            except ValueError:
+                return None
+    try:
+        number = float(value)
+        year = int(number)
+        fraction = number - year
+        if fraction < 0:
+            return None
+        # Shiller workbooks have appeared with both YYYY.MM and decimal-year dates.
+        if 0 < fraction <= 0.12 and abs(fraction * 100 - round(fraction * 100)) < 0.02:
+            month = int(round(fraction * 100))
+        else:
+            month = int(round(fraction * 12)) + 1
+        if not 1 <= month <= 12:
+            return None
+        return "%04d-%02d" % (year, month)
+    except (ValueError, TypeError, OverflowError):
+        return None
+
+
+def parse_shiller_file(path: Path) -> pd.Series:
+    """Read the monthly annualized dividend column D from Shiller's Excel file."""
+    raw = pd.read_excel(path, sheet_name=0, header=None)
+    header_row = None
+    for i in range(min(20, len(raw))):
+        values = {str(v).strip().lower() for v in raw.iloc[i].dropna().tolist()}
+        if "d" in values and ("date" in values or "date fraction" in values):
+            header_row = i
+            break
+    if header_row is None:
+        raise ValueError("Could not locate Date and D columns in Shiller workbook.")
+    frame = pd.read_excel(path, sheet_name=0, header=header_row)
+    columns = {str(c).strip().lower(): c for c in frame.columns}
+    date_col = columns.get("date") or columns.get("date fraction")
+    dividend_col = columns.get("d")
+    if date_col is None or dividend_col is None:
+        raise ValueError("Shiller workbook must contain Date and D columns.")
+    keys = frame[date_col].map(_month_key)
+    dividends = pd.to_numeric(frame[dividend_col], errors="coerce")
+    out = pd.Series(dividends.to_numpy(), index=keys, name="annualized_dividend")
+    out = out[~out.index.isna()].dropna()
+    out = out[~out.index.duplicated(keep="last")].sort_index()
+    if out.empty:
+        raise ValueError("No monthly Shiller dividend observations found.")
+    return out
+
+
+def download_sp500_close(start: str, end: str) -> pd.Series:
+    try:
+        import yfinance as yf
+    except ImportError as exc:
+        raise ImportError(
+            "Install yfinance to download ^GSPC prices: pip install yfinance"
+        ) from exc
+    quotes = yf.download(
+        "^GSPC", start=start, end=end, auto_adjust=False,
+        actions=False, progress=False, threads=False,
+    )
+    if quotes.empty:
+        raise RuntimeError("Yahoo Finance returned no ^GSPC observations.")
+    close = quotes["Close"]
+    if isinstance(close, pd.DataFrame):
+        close = close.iloc[:, 0]
+    close = pd.to_numeric(close, errors="coerce").dropna()
+    close.index = pd.to_datetime(close.index).tz_localize(None)
+    close = close[~close.index.duplicated(keep="last")].sort_index()
+    return close.rename("sp500_close")
+
+
+def build_panel(
+    schwert: pd.DataFrame,
+    french: pd.DataFrame,
+    shiller_dividends: pd.Series,
+    sp500_close: pd.Series,
+    sample_end: pd.Timestamp = SAMPLE_END,
+) -> pd.DataFrame:
+    """Build ASSET_TR, PRICE (ex-dividend), and RF total-return indices."""
+    start = french.index.min()
+    dates = french.index[(french.index >= start) & (french.index <= sample_end)]
+    if dates.empty:
+        raise ValueError("French RF data do not overlap the requested sample.")
+    sch = schwert.loc[
+        (schwert.index >= start) & (schwert.index <= SCHWERT_END)
+    ].copy()
+    if sch.empty or sch.index.min() > start:
+        raise ValueError("Schwert daily data do not cover the French sample start.")
+    if SCHWERT_END not in sch.index:
+        raise ValueError("Schwert data must include 1962-07-02 for a clean splice.")
+
+    # Reconstruct two price-index regimes: Dow Composite through 1928-01-03,
+    # then S&P Composite. Reset the MA warm-up after the index-family change.
+    price_schwert = pd.Series(index=sch.index, dtype=float, name="PRICE")
+    dow_dates = sch.index[sch.index < SCHWERT_INDEX_SWITCH]
+    sp_dates = sch.index[sch.index >= SCHWERT_INDEX_SWITCH]
+    if len(dow_dates):
+        price_schwert.loc[dow_dates] = (
+            100.0 * (1.0 + sch.loc[dow_dates, "capital_gain_return"]).cumprod()
+        )
+    if len(sp_dates):
+        sp_returns = sch.loc[sp_dates, "capital_gain_return"].copy()
+        sp_levels = pd.Series(index=sp_dates, dtype=float)
+        sp_levels.iloc[0] = 100.0
+        if len(sp_dates) > 1:
+            sp_levels.iloc[1:] = 100.0 * (
+                1.0 + sp_returns.iloc[1:]
+            ).cumprod().to_numpy()
+        price_schwert.loc[sp_dates] = sp_levels
+        # The first 199 sessions after the Dow/S&P source change are warm-up.
+        price_schwert.loc[sp_dates[: min(199, len(sp_dates))]] = np.nan
+
+    close = pd.to_numeric(sp500_close, errors="coerce").dropna().sort_index()
+    close.index = pd.to_datetime(close.index).tz_localize(None)
+    close = close[~close.index.duplicated(keep="last")]
+    overlap = close.index.intersection(pd.DatetimeIndex([SCHWERT_END]))
+    if len(overlap) == 0:
+        prior = close.index[close.index <= SCHWERT_END]
+        if len(prior) == 0:
+            raise ValueError("Yahoo ^GSPC has no close on or before the Schwert endpoint.")
+        anchor = prior[-1]
+    else:
+        anchor = SCHWERT_END
+    scale = float(price_schwert.loc[SCHWERT_END] / close.loc[anchor])
+    close_scaled = close * scale
+
+    price = price_schwert.copy()
+    after = close_scaled.loc[close_scaled.index > SCHWERT_END]
+    price = pd.concat([price, after]).sort_index()
+    price = price[~price.index.duplicated(keep="last")].reindex(dates)
+
+    # Schwert total returns end on 1962-07-02. Thereafter, reconstruct daily
+    # S&P total returns from ^GSPC price changes plus Shiller monthly dividends.
+    asset_returns = pd.Series(index=dates, dtype=float, name="asset_return")
+    early_dates = dates[dates <= SCHWERT_END]
+    early_returns = sch["total_return"].reindex(early_dates)
+    asset_returns.loc[early_dates] = early_returns
+
+    later_dates = dates[dates > SCHWERT_END]
+    if len(later_dates):
+        close_daily = close.reindex(close.index.union(later_dates)).sort_index()
+        price_return = close_daily.pct_change()
+        month_keys = pd.Series(
+            close_daily.index.to_period("M").astype(str), index=close_daily.index
+        )
+        trading_days = month_keys.value_counts()
+        daily_dividend_yield = pd.Series(0.0, index=close_daily.index)
+        for month, month_dates in month_keys.groupby(month_keys).groups.items():
+            annualized_dividend = shiller_dividends.get(month, np.nan)
+            if not np.isfinite(annualized_dividend):
+                continue
+            month_count = int(trading_days.loc[month])
+            previous_close = close_daily.shift(1).reindex(month_dates)
+            daily_dividend_yield.loc[month_dates] = (
+                (float(annualized_dividend) / 12.0 / month_count)
+                / previous_close
+            )
+        total_return_later = price_return + daily_dividend_yield
+        asset_returns.loc[later_dates] = total_return_later.reindex(later_dates)
+
+    rf_returns = french["rf_return"].reindex(dates)
+    asset_returns = asset_returns.replace([np.inf, -np.inf], np.nan)
+    valid = asset_returns.notna() & rf_returns.notna()
+    if not valid.all():
+        missing = int((~valid).sum())
+        raise ValueError(
+            "Missing aligned market/RF returns on %d sessions; inspect source coverage."
+            % missing
+        )
+    asset_tr = 100.0 * (1.0 + asset_returns).cumprod()
+    rf_index = 100.0 * (1.0 + rf_returns).cumprod()
+    panel = pd.DataFrame(
+        {"ASSET_TR": asset_tr, "PRICE": price, "RF": rf_index}, index=dates
+    )
+    if panel["PRICE"].notna().sum() < 1000:
+        raise ValueError("Insufficient daily ex-dividend price history after splicing.")
+    return panel
+
+
+def main() -> None:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    print("Downloading/reading source data (raw files remain local and gitignored)...")
+    schwert_path = download_if_missing(SCHWERT_URL, SCHWERT_CACHE)
+    french_path = download_if_missing(FRENCH_URL, FRENCH_CACHE)
+    shiller_path = download_if_missing(SHILLER_URL, SHILLER_CACHE)
+
+    schwert = parse_schwert_file(schwert_path)
+    french = parse_french_file(french_path)
+    dividends = parse_shiller_file(shiller_path)
+    close = download_sp500_close("1962-06-29", "2011-04-01")
+    panel = build_panel(schwert, french, dividends, close)
+    panel.to_csv(OUTPUT, index_label="Date", float_format="%.12g")
+
+    print("Wrote %s" % OUTPUT)
+    print("Rows: %d | start: %s | end: %s" % (
+        len(panel), panel.index.min().date(), panel.index.max().date()
+    ))
+    print("Price-signal observations: %d" % panel["PRICE"].notna().sum())
+    print(
+        "IMPORTANT: this is a proxy reconstruction. The early daily index changes "
+        "from Dow Composite to S&P Composite; post-1962 daily dividends are "
+        "reconstructed from Shiller monthly data. It is not a CRSP-exact replication."
+    )
+
+
+if __name__ == "__main__":
+    main()
