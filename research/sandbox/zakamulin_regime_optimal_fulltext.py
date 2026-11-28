@@ -105,7 +105,9 @@ def monthly_compound_daily(daily_returns: pd.DataFrame | pd.Series) -> pd.DataFr
     frame = frame.sort_index().astype(float)
     periods = frame.index.to_period("M")
     last_days = frame.groupby(periods, sort=True).tail(1).index
+    complete = frame.notna().groupby(periods, sort=True).all()
     monthly = (1.0 + frame).groupby(periods, sort=True).prod(min_count=1) - 1.0
+    monthly = monthly.where(complete)
     monthly.index = last_days
     monthly.index.name = frame.index.name
     if is_series:

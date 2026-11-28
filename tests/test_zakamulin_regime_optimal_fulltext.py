@@ -18,6 +18,14 @@ def test_monthly_compounding_uses_actual_last_trading_day_labels():
     assert np.isclose(monthly.iloc[1, 0], 0.99 * 1.03 - 1.0)
 
 
+def test_monthly_compounding_rejects_incomplete_months():
+    idx = pd.to_datetime(["2020-01-30", "2020-01-31", "2020-02-27", "2020-02-28"])
+    daily = pd.DataFrame({"A": [np.nan, 0.02, -0.01, 0.03]}, index=idx)
+    monthly = monthly_compound_daily(daily)
+    assert np.isnan(monthly.loc[pd.Timestamp("2020-01-31"), "A"])
+    assert np.isclose(monthly.loc[pd.Timestamp("2020-02-28"), "A"], 0.99 * 1.03 - 1.0)
+
+
 def test_two_and_four_state_regimes_use_only_trailing_market_data():
     idx = pd.date_range("2000-01-31", periods=16, freq="ME")
     r = pd.Series([0.01] * 12 + [-0.02, 0.01, -0.01, 0.02], index=idx)
@@ -94,3 +102,19 @@ def test_oos_weights_start_on_training_end_decision_date_and_keep_cash_residual(
     assert np.isclose(weights.loc[idx[12]].sum(), 1.0)
     assert np.isclose(weights.loc[idx[12], ["A", "B"]].abs().sum(), 0.75)
     assert weights.loc[idx[13], "A"] == -0.5
+
+def test_monthly_compounding_rejects_incomplete_daily_months():
+    idx = pd.to_datetime(["2020-01-30", "2020-01-31", "2020-02-27", "2020-02-28"])
+    daily = pd.DataFrame(
+        {"A": [0.01, np.nan, 0.02, 0.03], "B": [0.02, 0.01, 0.01, 0.02]},
+        index=idx,
+    )
+    monthly = monthly_compound_daily(daily)
+    assert pd.isna(monthly.loc[pd.Timestamp("2020-01-31"), "A"])
+    assert np.isclose(monthly.loc[pd.Timestamp("2020-01-31"), "B"], 1.02 * 1.01 - 1.0)
+    assert np.isclose(monthly.loc[pd.Timestamp("2020-02-28"), "A"], 1.02 * 1.03 - 1.0)
+
+    series = monthly_compound_daily(daily["A"])
+    assert pd.isna(series.loc[pd.Timestamp("2020-01-31")])
+    assert np.isclose(series.loc[pd.Timestamp("2020-02-28")], 1.02 * 1.03 - 1.0)
+

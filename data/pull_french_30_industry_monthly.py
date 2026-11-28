@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import argparse
 import os
-import zipfile
 
 from pull_french_panels import (
     atomic_write_parquet,
