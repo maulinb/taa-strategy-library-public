@@ -1,0 +1,80 @@
+# Zakamulin Paper 1 — Industry Rotation Using Market-State Similarity
+
+Source: Valeriy Zakamulin (2026), “Industry Rotation Using Market-State Similarity”
+- SSRN: https://ssrn.com/abstract=6792618
+- Current SSRN revision: 26 Aug 2026, 34 pages
+- Author page: https://papers.ssrn.com/sol3/cf_dev/AbsByAuth.cfm?per_id=356177
+
+## Why this is the first candidate
+
+It is not a conventional sector momentum or fixed-regime strategy. It uses historical analogues of the current market state to estimate which industries tend to do well or poorly after similar states. The paper abstract says the market state contains current market excess return, 12-month market momentum, and change in momentum. The secondary technical review describes the strategy's state matching as standardized market excess return; that apparent distinction must be reconciled against the full paper before coding.
+
+The paper reports out-of-sample improvements in risk-adjusted returns versus passive industry investment and conventional timing/volatility-managed/momentum benchmarks, with lower volatility and smaller drawdowns. Treat these as author-reported claims, not reproduced results.
+
+## Recovered implementation details (provisional; secondary review, not a substitute for the paper)
+
+CXO Advisory's June 29, 2026 review reports:
+- Data: monthly Kenneth French U.S. market/industry portfolio returns and risk-free rate.
+- Sample: July 1926–December 2025.
+- 30-industry base classification; robustness classifications with 10, 12, 17, 38, and 48 industries.
+- Standardize market excess return with a rolling 120-month window.
+- Find the 20% most similar historical market states within a 480-month rolling history, excluding the latest 36 months.
+- Estimate each industry's subsequent return after those similar market states.
+- Each month, long industries with positive estimated expected returns and short industries with negative estimated expected returns.
+- Robustness to alternative industry classifications and similarity parameters is reported.
+
+Secondary source: https://www.cxoadvisory.com/equity-premium/picking-industries-according-to-market-state/
+
+A separate abstract-level description from SSRN says the market-state vector includes:
+1. Current market excess return.
+2. 12-month market momentum.
+3. Change in momentum.
+
+**Do not assume the 1D summary above is the complete 3D model.** Read the current 34-page PDF and determine whether the three-variable vector applies to the main strategy, a separate analysis, or an alternative specification. Also establish exact standardization, distance metric, neighbor selection, forward return horizon, industry weighting, and execution lag.
+
+## Existing repository overlap
+
+Main branch already has:
+- `strategy_industrytrend.py`
+- `strategy_industry_trends.py`
+
+Sandbox also has:
+- `research/sandbox/sandbox_strategy_industrytrend.py`
+
+These must be read and compared. The candidate is only novel if it uses the paper's historical market-state analogue method, rather than merely reusing existing industry momentum/trend ranks.
+
+## Data feasibility
+
+The paper uses Kenneth French monthly industry portfolios and market/risk-free series, not ETF histories. First inspect the repository's existing data sources/caches and determine whether the French industry portfolios are already present. If not, acquire the public French monthly files and preserve source/version metadata. An ETF-only proxy should be a separately labeled adaptation, not called a replication.
+
+## Proposed sandbox module (not created until full paper read)
+
+`research/sandbox/sandbox_strategy_zak_state_similarity.py`
+
+Expected requirements:
+- Implement exact monthly signal timing; use only information available at formation.
+- Respect the 36-month exclusion gap from the recent history if confirmed by the paper.
+- Recompute rolling standardization using past data only.
+- Keep 1D and 3D state variants separate if both are actually in the paper.
+- Make the number of analogues / quantile and history length explicit registry modes only when paper-supported.
+- Long and short legs separately reported; include long-only variant only as a labeled adaptation.
+- Include transaction costs and turnover; match paper's baseline cost assumptions first.
+- Compare to equal-weight industry, market, 12-1 industry momentum, and existing library industry strategies.
+- Walk-forward and no-lookahead tests, including future-data perturbation tests.
+- Direct `main()`, hard-coded defaults, no CLI prompts.
+- Remain in `research/sandbox/`; do not add to production registry until reviewed.
+
+## Exact information still required from full text
+
+1. Reconcile 3-variable market state from abstract with 1-variable standardized return described in secondary review.
+2. Formula for momentum and change-in-momentum.
+3. Distance function / variable scaling / weighting.
+4. Similarity cutoff and historical sample construction (including overlap control).
+5. Forward industry return horizon and any overlapping observation treatment.
+6. Portfolio weight formula (equal-weight? signal strength? gross/net exposure?).
+7. Execution lag, turnover, shorting assumptions, and transaction-cost levels.
+8. Exact reported table/figure benchmarks and out-of-sample split.
+
+## Status
+
+Candidate verified and selected as first Zakamulin implementation target. **No code has been written** because the full 34-page current revision could not be retrieved from SSRN (403 / download denied). The paper PDF must be attached or supplied through an accessible source before a faithful implementation is started.
