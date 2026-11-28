@@ -130,3 +130,5 @@ A separate audit records that SSRN 6792618 and 6376479 already have production-p
 - The 6792618 sandbox three-variable prototype is retained only as a research comparator. Do not duplicate or promote it until the full paper resolves the market-state definition.
 - SSRN 7318318 is now the next distinct candidate. A detailed extraction/implementation specification is recorded in [the common-signal TSMOM spec](zakamulin_7318318_common_signal_tsmom_spec.md). It is specification-only; no formulas have been invented and no code has been started.
 - Current research branch HEAD after these documentation commits: `12c95f0eb69615df4462625e2696ebdc9d328928`.
+
+- SSRN 6910478 now also has a focused extraction specification: [Momentum as volatility / risk timing](zakamulin_6910478_momentum_risk_timing_spec.md). It remains specification-only pending full-text formula extraction.
