@@ -109,6 +109,19 @@ class TestZhouSSRN1656460(unittest.TestCase):
         self.assertEqual(out["switches"], 4.0)
         self.assertAlmostEqual(out["trading_frequency"], 4.0 / 9.0)
 
+    def test_holding_diagnostics_use_executed_position_after_warmup(self):
+        p = panel(50)
+        p["DECILE_10"] = np.linspace(100.0, 150.0, len(p))
+        frame = timing_strategy_frame(p, "DECILE_10", lookback=10)
+        # The close-t signal first turns positive at index 9, but the position
+        # is entered on index 10 under the paper's prior-close convention.
+        self.assertEqual(frame["position"].iloc[:10].sum(), 0.0)
+        self.assertTrue((frame["position"].iloc[10:] == 1.0).all())
+        out = holding_diagnostics(frame["position"])
+        self.assertAlmostEqual(out["average_holding_days"], 40.0)
+        self.assertEqual(out["switches"], 1.0)
+        self.assertAlmostEqual(out["trading_frequency"], 1.0 / 50.0)
+
     def test_hac_alpha_recovers_synthetic_intercept(self):
         rng = np.random.default_rng(1656460)
         idx = pd.bdate_range("2000-01-03", periods=1200)
