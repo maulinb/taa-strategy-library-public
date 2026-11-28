@@ -169,7 +169,7 @@ def _fetch_json(url, tries=3):
             # 404 = series does not exist in this dataset: do NOT retry,
             # the caller falls through to the next candidate key.
             if e.code == 404:
-                raise RuntimeError(f"DBnomics 404 (no such series): {url}")
+                raise RuntimeError(f"DBnomics 404 (no such series): {url}") from e
             last = f"HTTPError {e.code}: {str(e)[:140]}"
             time.sleep(5 * (a + 1))
         except Exception as e:  # noqa: BLE001 - retry then raise
@@ -211,7 +211,7 @@ def _dbnomics_series(code):
     periods = doc.get("period", [])
     values = doc.get("value", [])
     pairs = []
-    for p, v in zip(periods, values):
+    for p, v in zip(periods, values, strict=True):
         if v is None:
             continue
         try:
