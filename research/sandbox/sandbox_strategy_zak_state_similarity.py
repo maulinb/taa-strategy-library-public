@@ -211,10 +211,9 @@ def estimate_industry_forecasts(
 
 def forecasts_to_weights(forecasts: pd.DataFrame) -> pd.DataFrame:
     """
-    Convert valid forecasts into a transparent equal-weight long/short portfolio.
+    Convert forecasts into a transparent equal-weight long/short portfolio.
 
-    Rows with no usable forecast remain NaN (no decision), rather than being
-    zero-filled as an implicit cash position.
+    Rows with no usable forecasts remain NaN (no decision), not zero weights.
 
     Prototype sizing: allocate 50% gross to positive-forecast industries and
     50% gross to negative-forecast industries when both sides exist. If only
@@ -226,7 +225,7 @@ def forecasts_to_weights(forecasts: pd.DataFrame) -> pd.DataFrame:
         valid = row.dropna()
         if valid.empty:
             continue
-        weights.loc[date, valid.index] = 0.0
+        weights.loc[date, :] = 0.0
         longs = valid[valid > 0].index
         shorts = valid[valid < 0].index
         if len(longs) and len(shorts):
@@ -275,13 +274,15 @@ class ZakStateSimilarity(Algo):
             raise ValueError(f"Unknown Zakamulin state-similarity mode: {mode}")
         return cls(mode=mode, **kwargs)
 
-    def run(self, price_df: pd.DataFrame = None):
+    def run_daily_direct(self, price_df: pd.DataFrame):
+        """Load the French research panels and return decision-date monthly weights."""
         monthly_ind, market_excess = _load_monthly_inputs()
         forecasts, counts = estimate_industry_forecasts(market_excess, monthly_ind)
         weights = forecasts_to_weights(forecasts)
         # AlgoResult expects price relatives and decision-date weights. The
         # runner applies the sole execution lag; do not shift weights here.
-        relatives = (1.0 + monthly_ind).reindex(weights.index).fillna(1.0)
+        # Preserve missing source returns; do not manufacture flat returns.
+        relatives = (1.0 + monthly_ind).reindex(weights.index)
         result = AlgoResult(relatives, weights)
         result._diag = {
             "neighbour_count": counts,
@@ -316,7 +317,7 @@ def _stats(returns: pd.Series) -> Tuple[float, float, float, float]:
 
 def main():
     """Direct Spyder/terminal entry point; no command-line arguments."""
-    monthly_ind, market_proxy = _load_monthly_inputs()
+    monthly_ind, market_excess = _load_monthly_inputs()
     forecasts, counts = estimate_industry_forecasts(market_excess, monthly_ind)
     weights = forecasts_to_weights(forecasts)
     next_returns = monthly_ind.shift(-1)
