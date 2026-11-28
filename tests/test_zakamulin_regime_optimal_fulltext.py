@@ -49,6 +49,24 @@ def test_optimal_exposure_uses_mean_over_second_moment_and_clips_short_at_minus_
     assert np.isclose(exposure.loc["A", 1], -0.9)
 
 
+def test_incomplete_industry_history_is_excluded_using_training_data_only():
+    idx = pd.date_range("1960-01-31", periods=8, freq="ME")
+    regimes = pd.Series([0, 0, 0, 1, 1, 1, 1, 1], index=idx, dtype=float)
+    returns = pd.DataFrame(
+        {
+            "A": [0.0, 0.10, 0.20, 0.10, -0.10, -0.20, -0.10, -0.20],
+            "B": [0.0, np.nan, np.nan, np.nan, 0.01, 0.02, 0.01, 0.02],
+        },
+        index=idx,
+    )
+    exposures, counts = estimate_regime_exposures(
+        returns, regimes, train_start=idx[1], train_end=idx[-1], n_regimes=2
+    )
+    assert list(exposures.index) == ["A"]
+    assert counts.loc["B", 0] == 0
+    assert counts.loc["B", 1] == 4
+
+
 def test_training_estimates_are_frozen_and_future_returns_do_not_leak():
     idx = pd.date_range("1960-01-31", periods=30, freq="ME")
     regimes = pd.Series(([0, 1] * 15), index=idx, dtype=float)
