@@ -16,10 +16,15 @@ from research.sandbox.sandbox_strategy_yeh_hmm import (
 
 
 def test_month_ends_are_actual_last_observations():
-    idx = pd.to_datetime([
-        "2024-01-30", "2024-01-31", "2024-02-28",
-        "2024-03-27", "2024-03-28",
-    ])
+    idx = pd.to_datetime(
+        [
+            "2024-01-30",
+            "2024-01-31",
+            "2024-02-28",
+            "2024-03-27",
+            "2024-03-28",
+        ]
+    )
     got = _last_trading_month_ends(idx)
     assert list(got) == list(pd.to_datetime(["2024-01-31", "2024-02-28", "2024-03-28"]))
 
@@ -47,16 +52,26 @@ def test_mean_variance_weights_are_feasible():
 def test_monthly_features_use_last_trading_day_index():
     dates = pd.bdate_range("2023-01-02", "2023-04-28")
     n = len(dates)
-    prices = pd.DataFrame({
-        "SPY": 100 * np.exp(np.arange(n) * 0.0002),
-        "TLT": 100 * np.exp(np.arange(n) * 0.0001),
-        "GLD": 100 * np.exp(np.arange(n) * 0.00015),
-    }, index=dates)
-    macro = pd.DataFrame({
-        "^VIX": 20.0, "^TNX": 4.0, "^IRX": 3.0,
-    }, index=dates)
+    prices = pd.DataFrame(
+        {
+            "SPY": 100 * np.exp(np.arange(n) * 0.0002),
+            "TLT": 100 * np.exp(np.arange(n) * 0.0001),
+            "GLD": 100 * np.exp(np.arange(n) * 0.00015),
+        },
+        index=dates,
+    )
+    macro = pd.DataFrame(
+        {
+            "^VIX": 20.0,
+            "^TNX": 4.0,
+            "^IRX": 3.0,
+        },
+        index=dates,
+    )
     returns, features, _ = _monthly_inputs(prices, macro)
-    expected = pd.to_datetime(["2023-02-28", "2023-03-31", "2023-04-28"])
+    expected = pd.to_datetime(
+        ["2023-02-28", "2023-03-31", "2023-04-28"]
+    )
     assert list(returns.index) == list(expected)
     assert list(features.index) == list(expected)
     assert (features["term"] == 1.0).all()
@@ -102,12 +117,18 @@ def test_reference_filtered_and_smoothed_probabilities_are_normalized():
 
 def test_daily_weights_drift_and_fees_only_follow_monthly_rebalances():
     dates = pd.to_datetime(["2024-01-02", "2024-01-03", "2024-01-04", "2024-01-05"])
-    prices = pd.DataFrame({
-        "SPY": [100.0, 110.0, 110.0, 121.0],
-        "TLT": [100.0, 100.0, 100.0, 100.0],
-        "GLD": [100.0, 100.0, 100.0, 100.0],
-    }, index=dates)
-    macro = pd.DataFrame({"^IRX": 0.0}, index=dates)
+    prices = pd.DataFrame(
+        {
+            "SPY": [100.0, 110.0, 110.0, 121.0],
+            "TLT": [100.0, 100.0, 100.0, 100.0],
+            "GLD": [100.0, 100.0, 100.0, 100.0],
+        },
+        index=dates,
+    )
+    macro = pd.DataFrame(
+        {"^IRX": 0.0},
+        index=dates,
+    )
     targets = pd.DataFrame(
         [[0.5, 0.3, 0.2, 0.0], [0.4, 0.4, 0.2, 0.0]],
         index=pd.to_datetime(["2024-01-02", "2024-01-04"]),
