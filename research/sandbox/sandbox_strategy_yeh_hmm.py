@@ -250,6 +250,68 @@ def _fit_and_signal(train_features, train_returns, params):
     return mu, cov, current_p, hmm_params, (mean, std), regime_means, regime_covs
 
 
+def _build_daily_execution(prices, macro, monthly_targets, cost_bps=10.0):
+    """Expand monthly targets into buy-and-hold daily weights and rebalance fees.
+
+    B[t] is the close-t allocation. Between monthly signals, weights drift
+    with realized daily relatives rather than being reset to constant targets.
+    Fees are charged on the first return interval after each rebalance, matching
+    the author's monthly turnover-cost timing.
+    """
+    cols = ["SPY", "TLT", "GLD", "_CASH"]
+    daily_index = prices.index[prices.index >= monthly_targets.index[0]]
+    if len(daily_index) < 2:
+        raise ValueError("Need at least two daily observations after first signal.")
+
+    asset_x = prices[["SPY", "TLT", "GLD"]].pct_change(fill_method=None).add(1.0)
+    annual_cash_yield = (
+        macro["^IRX"].reindex(prices.index).ffill().shift(1) / 100.0
+    )
+    cash_x = (1.0 + annual_cash_yield).clip(lower=0.0) ** (1.0 / 252.0)
+    cash_x.iloc[0] = 1.0
+    cash_x = cash_x.fillna(1.0)
+
+    X = asset_x.copy()
+    X["_CASH"] = cash_x
+    X = X.reindex(daily_index).replace([np.inf, -np.inf], np.nan)
+    X.iloc[0] = 1.0
+    X = X[cols]
+    if X.isna().any().any():
+        raise RuntimeError("Non-finite price relatives in Yeh HMM execution panel.")
+
+    targets = monthly_targets.reindex(columns=cols)
+    B = pd.DataFrame(index=daily_index, columns=cols, dtype=float)
+    fees = pd.DataFrame(0.0, index=daily_index, columns=cols)
+    B.iloc[0] = targets.iloc[0].to_numpy(dtype=float)
+
+    # Initial deployment from cash: turnover is sum(abs(target)) == 1.
+    fees.iloc[1] = B.iloc[0].abs() * (float(cost_bps) / 10000.0)
+
+    for i in range(1, len(daily_index)):
+        date = daily_index[i]
+        previous = B.iloc[i - 1].to_numpy(dtype=float)
+        relatives = X.iloc[i].to_numpy(dtype=float)
+        grown = previous * relatives
+        total = float(grown.sum())
+        if not np.isfinite(total) or total <= 0.0:
+            raise RuntimeError(f"Invalid portfolio value while drifting weights on {date}.")
+        drifted = grown / total
+
+        if date in targets.index:
+            desired = targets.loc[date].to_numpy(dtype=float)
+            turnover_by_asset = np.abs(desired - drifted)
+            B.iloc[i] = desired
+            # Trade at today's close; charge the cost on the next held interval.
+            if i + 1 < len(daily_index):
+                fees.iloc[i + 1] += turnover_by_asset * (float(cost_bps) / 10000.0)
+        else:
+            B.iloc[i] = drifted
+
+    if not np.allclose(B.sum(axis=1).to_numpy(dtype=float), 1.0, atol=1e-8):
+        raise RuntimeError("Daily drifted portfolio weights do not sum to one.")
+    return X, B, fees
+
+
 class YehHMMTactical(Algo):
     """Monthly HMM-regime conditional mean-variance allocation (Yeh 2026)."""
 
@@ -363,30 +425,19 @@ class YehHMMTactical(Algo):
             target = target.ewm(span=span, adjust=True).mean()
             target = target.div(target.sum(axis=1), axis=0)
 
-        daily_index = prices.index[prices.index >= target.index[0]]
-        B = target.reindex(daily_index).ffill()
-        B = B.reindex(columns=["SPY", "TLT", "GLD", "_CASH"])
-        if B.isna().any().any():
-            raise RuntimeError("Unexpected NaN in post-warmup daily target weights.")
-
-        # Price relatives: the framework applies the single B.shift(1) lag.
-        asset_x = prices.pct_change(fill_method=None).add(1.0)
-        # Cash yield known at the prior close earns the following daily interval.
-        annual_cash_yield = (
-            macro["^IRX"].reindex(prices.index).ffill().shift(1) / 100.0
+        X, B, manual_fees = _build_daily_execution(
+            prices, macro, target, cost_bps=float(self.params["cost_bps"])
         )
-        cash_x = (1.0 + annual_cash_yield).clip(lower=0.0) ** (1.0 / 252.0)
-        cash_x.iloc[0] = 1.0
-        cash_x = cash_x.fillna(1.0)
-        X = asset_x.rename(columns={"SPY": "SPY", "TLT": "TLT", "GLD": "GLD"})
-        X["_CASH"] = cash_x
-        X = X.reindex(B.index).replace([np.inf, -np.inf], np.nan)
-        X.iloc[0] = 1.0
-        if X.isna().any().any():
-            raise RuntimeError("Non-finite price relatives in Yeh HMM output.")
 
+        # The framework's scalar fee would charge daily turnover because B
+        # contains daily drifted weights. Disable that generic fee and apply
+        # explicit 10bp costs only on actual monthly target changes.
         result = AlgoResult(X, B, initial_wealth=1.0)
-        result.fee = float(self.params["cost_bps"]) / 10000.0
+        result.fee = 0.0
+        result.fees = manual_fees
+        result.asset_r = result.asset_r - manual_fees
+        result.r = np.maximum(result.r - manual_fees.sum(axis=1), 1e-10)
+        result.r_log = np.log(result.r)
         self._last_result = result
         return result
 
