@@ -77,6 +77,15 @@ YEH REGIME-SWITCHING TACTICAL ASSET ALLOCATION (2026)
    methodological deviation or validation result.
 """
 
+import argparse
+import sys
+from pathlib import Path
+
+# Allow direct execution from the repository root or from another working directory.
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
 import numpy as np
 import pandas as pd
 from scipy.optimize import minimize
@@ -368,3 +377,101 @@ class YehHMMTactical(Algo):
         result.fee = float(self.params["cost_bps"]) / 10000.0
         self._last_result = result
         return result
+
+
+
+def _download_yahoo_panel(start="2004-11-18", end=None):
+    """Download the six required Yahoo series for a standalone run."""
+    try:
+        import yfinance as yf
+    except ImportError as exc:
+        raise ImportError(
+            "Standalone mode requires yfinance. Install it with: pip install yfinance"
+        ) from exc
+
+    tickers = ["SPY", "TLT", "GLD", "^VIX", "^TNX", "^IRX"]
+    raw = yf.download(
+        tickers, start=start, end=end, auto_adjust=True,
+        progress=False, group_by="column", threads=True,
+    )
+    if raw.empty:
+        raise RuntimeError("Yahoo Finance returned no data for the requested dates.")
+
+    if isinstance(raw.columns, pd.MultiIndex):
+        if "Close" in raw.columns.get_level_values(0):
+            panel = raw["Close"].copy()
+        elif "Close" in raw.columns.get_level_values(1):
+            panel = raw.xs("Close", axis=1, level=1).copy()
+        else:
+            raise RuntimeError("Yahoo response has no Close price field.")
+    else:
+        panel = raw[["Close"]].rename(columns={"Close": tickers[0]})
+
+    missing = [ticker for ticker in tickers if ticker not in panel.columns]
+    if missing:
+        raise RuntimeError(
+            f"Yahoo Finance did not return required series {missing}. "
+            "Check ticker availability or download the author CSV files manually."
+        )
+    return panel[tickers].sort_index().dropna(how="any")
+
+
+def main(argv=None):
+    """Run the Yeh HMM strategy directly, outside the library runner.
+
+    Example:
+        python research/sandbox/sandbox_strategy_yeh_hmm.py --start 2004-11-18
+    """
+    parser = argparse.ArgumentParser(
+        description="Standalone backtest for Yeh (2026) HMM tactical allocation."
+    )
+    parser.add_argument("--start", default="2004-11-18",
+                        help="Yahoo data start date (YYYY-MM-DD).")
+    parser.add_argument("--end", default=None,
+                        help="Yahoo data end date, exclusive (YYYY-MM-DD).")
+    parser.add_argument("--output", default=None,
+                        help="Optional CSV path for daily weights and equity.")
+    args = parser.parse_args(argv)
+
+    panel = _download_yahoo_panel(start=args.start, end=args.end)
+    strategy = YehHMMTactical.from_registry("yeh_hmm_mv")
+    result = strategy.run(panel)
+
+    daily_returns = result.r.dropna()
+    if daily_returns.empty:
+        raise RuntimeError("Backtest produced no daily returns.")
+
+    equity = result.r.cumprod() * result.initial_wealth
+    equity = equity.replace([np.inf, -np.inf], np.nan).dropna()
+    years = (equity.index[-1] - equity.index[0]).days / 365.25
+    cagr = (equity.iloc[-1] / result.initial_wealth) ** (1.0 / years) - 1.0 if years > 0 else np.nan
+    annual_vol = daily_returns.std(ddof=1) * np.sqrt(252.0)
+    sharpe = (
+        daily_returns.mean() / daily_returns.std(ddof=1) * np.sqrt(252.0)
+        if daily_returns.std(ddof=1) > 0 else np.nan
+    )
+    drawdown = equity / equity.cummax() - 1.0
+
+    print("\nYeh HMM Tactical Allocation — standalone run")
+    print(f"Data:          {panel.index[0].date()} to {panel.index[-1].date()}")
+    print(f"Observations:  {len(panel):,} daily rows")
+    print(f"Final wealth:  {equity.iloc[-1]:.4f}x")
+    print(f"CAGR:          {cagr:.2%}")
+    print(f"Annual vol:    {annual_vol:.2%}")
+    print(f"Sharpe:        {sharpe:.3f}")
+    print(f"Max drawdown:  {drawdown.min():.2%}")
+    print(f"Turnover days: {result.count_weight_change_days():.2f}%")
+
+    if args.output:
+        output = pd.DataFrame({
+            "equity": equity,
+            "daily_return": result.r.reindex(equity.index),
+        }).join(result.B.add_prefix("weight_"))
+        output.to_csv(args.output, index_label="Date")
+        print(f"Saved daily equity/weights to: {args.output}")
+
+    return result
+
+
+if __name__ == "__main__":
+    main()
