@@ -83,7 +83,7 @@ Only implement modes that are actually specified and evaluated in the paper. Kee
 
 ## Status
 
-**Specification only; no code started.** The abstract establishes a strong and distinct investable hypothesis, but the exact trading and risk-scaling formulas must be extracted from the 34-page PDF before a paper-faithful implementation. Keep all work in `research/sandbox/` until full-text review, tests, and benchmark comparisons are complete.
+A full-text research sandbox now exists at `research/sandbox/zakamulin_common_signal_tsmom.py`, with unit tests at `tests/test_zakamulin_common_signal_tsmom.py`. It implements the eight-way Own/Market × Long-Short/Long-Only × Vol-Scaled/Unscaled factorial on the French daily 30-industry dataset. The daily EWMA uses delta=60/61, annualization=261, a 10-year truncation, and the paper's uncapped 10% target-vol multiplier. The 30-industry run is one of the paper's 18 datasets, not a reproduction of the full 18-dataset average. Strategy-only CI and the French-data backtest workflow now include this sandbox; results are pending.
 
 ## Full-text verification (2026-11-28)
 
