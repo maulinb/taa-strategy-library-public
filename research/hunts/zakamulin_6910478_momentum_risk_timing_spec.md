@@ -80,7 +80,7 @@ Do not use a generic inverse-volatility target as a substitute for the paper's f
 
 ## Status
 
-The full-text sandbox implementation exists at `research/sandbox/zakamulin_momentum_risk_timing.py`, with focused tests at `tests/test_zakamulin_momentum_risk_timing.py`. It implements daily-to-monthly market excess/RV construction, 12-month momentum, the log-GARCH-X volatility forecast, annual expanding re-estimation, and the three directional benchmarks. The French-data OOS backtest completed successfully in GitHub Actions run 46185314200 (commit `c3b2359d`). The strategy-only test run on that earlier commit had two test-assertion failures (31 passed); both assertions were corrected in commit `3b28b068`, and the focused rerun is queued. Keep the implementation in `research/sandbox/` until that test rerun and the 100% exposure-calibration assumption are signed off.
+The full-text sandbox implementation exists at `research/sandbox/zakamulin_momentum_risk_timing.py`, with focused tests at `tests/test_zakamulin_momentum_risk_timing.py`. It implements daily-to-monthly market excess/RV construction, 12-month momentum, the log-GARCH-X volatility forecast, annual expanding re-estimation, and the three directional benchmarks. The French-data OOS backtest completed successfully in GitHub Actions run 46185314200 (commit `c3b2359d`). The strategy-only test run on the earlier commit had two test-assertion failures (31 passed); both assertions were corrected in commit `3b28b068`. The focused rerun, GitHub Actions run 46185316271, passed all compile and unit-test steps. Keep the implementation in `research/sandbox/` until the 100% exposure-calibration assumption is signed off.
 
 ## Full-text verification (2026-11-28)
 
