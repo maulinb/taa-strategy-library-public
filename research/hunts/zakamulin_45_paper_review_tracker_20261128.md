@@ -105,6 +105,8 @@ After full-text extraction and validation of the current prototype, the next imp
 
 These are separate hypotheses and should not be collapsed into one blended strategy.
 
+A detailed second-candidate specification is now recorded in `research/hunts/zakamulin_regime_optimal_allocation_spec.md`. Accessible sources establish the Sharpe-optimal regime exposure concept, 2-state / 4-state variants, and expanding-window training cutoffs, but the exact exposure equation and regime detector still require the paper PDF. No code has been started for this candidate.
+
 
 ## Implementation progress (2026-11-28)
 
