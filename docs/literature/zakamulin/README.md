@@ -65,3 +65,16 @@ This folder consolidates the complete batch uploaded for the Valeriy Zakamulin a
 - [SSRN 7318318](https://ssrn.com/abstract=7318318)
 
 The files are source material only. Paper-specific title/author metadata, strategy extraction, overlap screening, and implementation status should be recorded separately as the papers are reviewed.
+
+
+## Implementation and validation
+
+The 45-paper collection has been consolidated on `main`. Full-text reviews and implementation status are tracked in:
+
+- [45-paper review tracker](../../../research/hunts/zakamulin_45_paper_review_tracker_20261128.md)
+- [Four-paper full-text audit](../../../research/hunts/zakamulin_four_papers_fulltext_audit_20261128.md)
+- [Industry-rotation specification and validation](../../../research/hunts/zakamulin_industry_state_similarity_spec.md)
+
+SSRN 6792618 is implemented in the research sandbox with the 30-industry paper baseline and a 48-industry robustness run. The focused tests passed (26 tests). The 30-industry 1990-2025 backtest produced 9.99% annualized mean excess return, 12.16% volatility, 0.82 excess Sharpe, and -23.75% max drawdown; paper-reported values are 9.85%, 12.17%, 0.81, and -20.92%. The passive equal-weight benchmark closely reproduces the paper's reported results.
+
+The French-data workflow also uploads the regenerated monthly/daily Parquet caches and backtest reports as a 90-day Actions artifact. Generated caches remain rebuildable and are not committed as source files.
