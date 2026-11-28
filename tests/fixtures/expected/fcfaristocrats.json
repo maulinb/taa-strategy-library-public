@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_fcfaristocrats",
+ "mode": "fcfaristocrats",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.16690181465509157,
+ "sharpe": 0.9075014629372524,
+ "maxdd": -0.33478122101967944,
+ "final_equity": 5.062818147509075,
+ "n_periods": 2648
+}

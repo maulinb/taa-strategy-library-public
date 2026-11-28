@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_inflationcompass",
+ "mode": "inflationcompass_standard",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.04291758251376376,
+ "sharpe": 0.3813920977368202,
+ "maxdd": -0.23343313204270988,
+ "final_equity": 1.1903632734523577,
+ "n_periods": 1045
+}

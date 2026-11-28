@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_cboe_optidx",
+ "mode": "optidx_bxm",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.017698817844878256,
+ "sharpe": 0.19781267424784885,
+ "maxdd": -0.3025742344122264,
+ "final_equity": 1.1331891736043556,
+ "n_periods": 1796
+}

@@ -1,0 +1,13 @@
+# Source: Salience Theory and Stock Prices — Cosemans & Frehen (JFE 2021)
+
+- Paper: Cosemans, Mathijs & Frehen, Rik, "Salience theory and stock prices: Empirical evidence", Journal of Financial Economics 140(2), 2021, pp. 460–483.
+- DOI: 10.1016/j.jfineco.2020.12.012
+- SSRN: abstract 2887956 — https://papers.ssrn.com/sol3/papers.cfm?abstract_id=2887956
+- RePEc: https://ideas.repec.org/a/eee/jfinec/v140y2021i2p460-483.html
+- File: `cosemans_frehen_salience_2021.pdf` (805,274 bytes, 70 pages, LaTeX/MiKTeX, created Mar 1 2020, modified Apr 19 2020 — the SSRN version of the published paper).
+- Retrieved: 2026-10-28, via the SSRN cookie-jar trick: seed cookies from the abstract page, then `curl -L -b cookies.txt -e <abstract URL> "https://papers.ssrn.com/sol3/Delivery.cfm?abstractid=2887956&mirid=1"` (the unadorned Delivery.cfm fetch returns an "Object Moved" page; following the redirect lands on the S3 download URL). The `Delivery.cfm/<id>.pdf` form 404s as of Oct 28, 2026.
+- Key numbers verified in the PDF text (Table 1, pp. 14–15 and abstract): EW high-minus-low ST decile −1.28%/mo (t=−10.73), VW −0.60%/mo (t=−4.08); FF5 alphas −1.44% EW (t=−12.50) / −0.80% VW; FF6 alphas −1.32% EW (t=−11.01) / −0.64% VW (t=−3.91). Parameters θ = 0.1, δ = 0.7 (BGS 2012 calibration). Sample CRSP 1926–2015; price ≥ $5; ≥ 15 daily obs/month. Table 9 subperiods: ST H-L spread 92 bps (1980–1999) → 98 bps (2000–2015), no weakening, unlike short-term reversal (227 → 54 bps).
+- Theory source: Bordalo, Gennaioli & Shleifer (2012 QJE; 2013a). Salience function σ = |x − x̄| / (|x| + |x̄| + θ); decision weights ω_is = δ^{k_is} / Σ_{s'} δ^{k_{is'}} π_{s'} (Eq. 3); ST = cov(ω, r) = salience-weighted minus equal-weighted past-month return (Eq. 9); E[r] = −ST (Eq. 7).
+- Independent replication (Kim, Donghoon — replication of Cosemans & Frehen; found via web search 2026-10-28, https://iksa.or.kr/homepage/boardMedia/128384): 1927–2020 EW H-L −1.21% (t=−8.97), VW −0.46% (t=−3.15); 1962–2020 VW H-L −0.07% (t=−0.40), VW alpha −0.28% (t=−1.64) — the value-weighted effect vanishes in the modern sample. This caveat is carried prominently in the strategy docstring and spec; it was not hidden.
+- Build: `research/sandbox/sandbox_strategy_salience.py` (modes st_ew / st_vw / st_longonly). Spec: `docs/specs/salience.md`. Test: `tests/test_salience.py`.
+- Verdict on the repo's S&P 500 panel (2015–2026, 140 holding months): honest NEGATIVE — st_ew −0.16%/mo (t=−0.57), st_vw −0.25%/mo (t=−0.66); decile means flat (D1 +1.00% … D10 +1.15%/mo); sign flips after 2019. See the strategy docstring for the full ours-vs-published table.

@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_adts",
+ "mode": "adts_select",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.031639303769904537,
+ "sharpe": 2.8415467590551957,
+ "maxdd": -0.07068223263890172,
+ "final_equity": 1.1683843102777551,
+ "n_periods": 1259
+}

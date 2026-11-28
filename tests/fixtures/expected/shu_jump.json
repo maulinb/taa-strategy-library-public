@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_shu_jump",
+ "mode": "jm_01_sp500",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.013048348470754645,
+ "sharpe": 13.135570723710453,
+ "maxdd": 0.0,
+ "final_equity": 1.0669118097965133,
+ "n_periods": 1259
+}

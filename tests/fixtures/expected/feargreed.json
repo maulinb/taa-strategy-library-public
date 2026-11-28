@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_feargreed",
+ "mode": "feargreed_trend",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.053322542548598806,
+ "sharpe": 0.7685779977402009,
+ "maxdd": -0.09379494789606002,
+ "final_equity": 1.2963353517501437,
+ "n_periods": 1259
+}

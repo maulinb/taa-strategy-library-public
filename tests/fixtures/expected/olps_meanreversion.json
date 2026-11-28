@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_olps_meanreversion",
+ "mode": "pamr",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.14344114341097924,
+ "sharpe": 0.5180768388910497,
+ "maxdd": -0.784226024220499,
+ "final_equity": 4.830725123406453,
+ "n_periods": 2961
+}

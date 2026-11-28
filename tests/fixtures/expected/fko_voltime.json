@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_fko_voltime",
+ "mode": "fko_voltime",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.09658045289926931,
+ "sharpe": 0.7434477628951728,
+ "maxdd": -0.4438465015867017,
+ "final_equity": 22.310373585936247,
+ "n_periods": 8487
+}

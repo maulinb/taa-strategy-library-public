@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_prepeak",
+ "mode": "prepeak_top3",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.03019032217904538,
+ "sharpe": 0.33695131361139685,
+ "maxdd": -0.1397298933008725,
+ "final_equity": 1.1840028607566184,
+ "n_periods": 1431
+}

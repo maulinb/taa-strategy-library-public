@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_regimeswitch",
+ "mode": "regimeswitch",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.07907283906226414,
+ "sharpe": 0.5085264006682251,
+ "maxdd": -0.24851831621504372,
+ "final_equity": 1.2102893470728748,
+ "n_periods": 632
+}

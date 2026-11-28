@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_regimev2",
+ "mode": "gt_4state",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.07677426902067652,
+ "sharpe": 0.5599810808794082,
+ "maxdd": -0.20963067721440276,
+ "final_equity": 1.3104124671576378,
+ "n_periods": 921
+}

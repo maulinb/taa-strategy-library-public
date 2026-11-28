@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_oshaughnessy_mlv",
+ "mode": "oshaughnessy_mlv",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.07957728085660665,
+ "sharpe": 0.48442553970522106,
+ "maxdd": -0.3622005117433418,
+ "final_equity": 1.8112582484406972,
+ "n_periods": 1955
+}

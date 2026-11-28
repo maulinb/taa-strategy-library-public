@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_sector_rbi",
+ "mode": "rbi_sector",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.005604438019941149,
+ "sharpe": 3.8232329516326002,
+ "maxdd": -0.001647605555324727,
+ "final_equity": 1.0413277288620235,
+ "n_periods": 1826
+}

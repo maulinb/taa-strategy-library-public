@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_dmrebound",
+ "mode": "dm_rebound",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": -0.011349037375183557,
+ "sharpe": -0.08695864303421959,
+ "maxdd": -0.18926042980049707,
+ "final_equity": 0.9597513041783954,
+ "n_periods": 907
+}

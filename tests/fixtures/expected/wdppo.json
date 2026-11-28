@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_wdppo",
+ "mode": "wdppo_spy",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.07212629065727993,
+ "sharpe": 0.565298424080108,
+ "maxdd": -0.17667464609384687,
+ "final_equity": 1.2877204399378157,
+ "n_periods": 915
+}

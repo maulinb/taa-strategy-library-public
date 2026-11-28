@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_commsat_defrot",
+ "mode": "commsat_defrot_5050",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": -0.02464398427799197,
+ "sharpe": -0.36003356893606314,
+ "maxdd": -0.058922136896458865,
+ "final_equity": 0.9789359761566069,
+ "n_periods": 215
+}

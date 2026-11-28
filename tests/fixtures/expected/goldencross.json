@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_goldencross",
+ "mode": "goldencross_50_200",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.12253291452851833,
+ "sharpe": 0.7456160051463205,
+ "maxdd": -0.5607253520994421,
+ "final_equity": 35.56250431482068,
+ "n_periods": 7786
+}

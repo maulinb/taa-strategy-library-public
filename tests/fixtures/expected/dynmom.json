@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_dynmom",
+ "mode": "dyn_longshort",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.015938180941626356,
+ "sharpe": 0.1878654200178987,
+ "maxdd": -0.24504812030786505,
+ "final_equity": 1.1838740825968703,
+ "n_periods": 2690
+}

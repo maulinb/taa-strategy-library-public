@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_spillover",
+ "mode": "spillover_credit",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": -0.029778468721444296,
+ "sharpe": -0.47720753641302865,
+ "maxdd": -0.20252797937812383,
+ "final_equity": 0.8863144551659886,
+ "n_periods": 1006
+}

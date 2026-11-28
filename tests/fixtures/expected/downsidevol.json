@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_downsidevol",
+ "mode": "downside_vmm",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.007867281637392809,
+ "sharpe": 0.22276780215531644,
+ "maxdd": -0.06757054166739318,
+ "final_equity": 1.0220066966683115,
+ "n_periods": 700
+}

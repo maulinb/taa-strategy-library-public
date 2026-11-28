@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_ma_adaptive",
+ "mode": "kama_trend",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.0661500302370217,
+ "sharpe": 0.613957416404454,
+ "maxdd": -0.16077358337055825,
+ "final_equity": 1.3736539076092016,
+ "n_periods": 1249
+}

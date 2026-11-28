@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_nordea",
+ "mode": "nordea_duration_only",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.8669096265707514,
+ "sharpe": 1.9199194365212164,
+ "maxdd": -0.21604728544632423,
+ "final_equity": 2.051195082172018,
+ "n_periods": 290
+}

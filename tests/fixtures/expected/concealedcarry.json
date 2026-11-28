@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_concealedcarry",
+ "mode": "concealedcarry",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.010349865703025651,
+ "sharpe": 0.29853536954520904,
+ "maxdd": -0.1408832140237285,
+ "final_equity": 1.2909968645052328,
+ "n_periods": 6251
+}

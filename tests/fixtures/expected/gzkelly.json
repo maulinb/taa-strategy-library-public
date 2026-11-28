@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_gzkelly",
+ "mode": "gz_kelly_30",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.09182115397879409,
+ "sharpe": 0.576102977387164,
+ "maxdd": -0.25539678321608517,
+ "final_equity": 1.5509797499183695,
+ "n_periods": 1259
+}

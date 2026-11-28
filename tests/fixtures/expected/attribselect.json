@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_attribselect",
+ "mode": "attrib_select",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.017208736813561387,
+ "sharpe": 0.9544862281405733,
+ "maxdd": -0.12158080915399938,
+ "final_equity": 1.08898275733299,
+ "n_periods": 1259
+}

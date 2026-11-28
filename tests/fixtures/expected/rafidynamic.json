@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_rafidynamic",
+ "mode": "rafidynamic",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.15311780978836298,
+ "sharpe": 1.1272186416756678,
+ "maxdd": -0.17077547585351704,
+ "final_equity": 2.1930161525491503,
+ "n_periods": 1389
+}

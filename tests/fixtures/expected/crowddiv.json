@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_crowddiv",
+ "mode": "crowddiv",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.03761507617109028,
+ "sharpe": 0.36414649397215165,
+ "maxdd": -0.4628143499968066,
+ "final_equity": 3.698409370187216,
+ "n_periods": 8926
+}

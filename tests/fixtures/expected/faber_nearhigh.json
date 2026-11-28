@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_faber_nearhigh",
+ "mode": "faber_nearhigh_ath",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.038202157065141185,
+ "sharpe": 0.44514672318991066,
+ "maxdd": -0.13375176244411757,
+ "final_equity": 1.306294307746189,
+ "n_periods": 1796
+}

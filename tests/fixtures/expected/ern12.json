@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_ern12",
+ "mode": "ern12_base",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.0427853534098912,
+ "sharpe": 0.6152241407519089,
+ "maxdd": -0.10590933955526316,
+ "final_equity": 1.281733384221687,
+ "n_periods": 1493
+}

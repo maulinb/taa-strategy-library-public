@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_fastslow",
+ "mode": "fastslow",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": -0.001928958105414158,
+ "sharpe": 0.07419456689867943,
+ "maxdd": -0.36163258664297326,
+ "final_equity": 0.9861141819920349,
+ "n_periods": 1825
+}

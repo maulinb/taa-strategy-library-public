@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_weekend",
+ "mode": "weekend_avoid",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.11848302603242877,
+ "sharpe": 0.6928396122318531,
+ "maxdd": -0.21093919679607898,
+ "final_equity": 1.7496614154049774,
+ "n_periods": 1259
+}

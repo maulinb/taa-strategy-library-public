@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_creditime",
+ "mode": "credit_hyg_lqd_3m",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.03060311665712434,
+ "sharpe": 0.29781603470534207,
+ "maxdd": -0.28281967547528253,
+ "final_equity": 1.1569838559314483,
+ "n_periods": 1219
+}

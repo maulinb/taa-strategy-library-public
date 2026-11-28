@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_vixbottom",
+ "mode": "vixbottom_quantile",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.06314549234358124,
+ "sharpe": 0.5924063994589958,
+ "maxdd": -0.14545751234039117,
+ "final_equity": 1.2654799578339557,
+ "n_periods": 969
+}

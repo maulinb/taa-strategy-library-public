@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_freefincal_dmma",
+ "mode": "dmma_6_12",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.06530198477221649,
+ "sharpe": 0.5522329723098985,
+ "maxdd": -0.21143021156550346,
+ "final_equity": 1.5696316764168692,
+ "n_periods": 1796
+}

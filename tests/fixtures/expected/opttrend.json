@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_opttrend",
+ "mode": "opttrend",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": -0.010810620157111539,
+ "sharpe": -0.3200204241483905,
+ "maxdd": -0.04213568287391434,
+ "final_equity": 0.9830220345238374,
+ "n_periods": 397
+}

@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_faa2",
+ "mode": "faa2",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": -0.004527119808231284,
+ "sharpe": -0.003911971440968919,
+ "maxdd": -0.15562603852501,
+ "final_equity": 0.9762667682058425,
+ "n_periods": 1334
+}

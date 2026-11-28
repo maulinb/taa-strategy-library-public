@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_bnpmom5",
+ "mode": "bnpmom5",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.02642920531540338,
+ "sharpe": 0.5024945615341768,
+ "maxdd": -0.14779851077645534,
+ "final_equity": 1.5621290904471792,
+ "n_periods": 4309
+}

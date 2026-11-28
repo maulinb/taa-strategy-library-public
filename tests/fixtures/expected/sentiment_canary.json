@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_sentiment_canary",
+ "mode": "sentiment_vote",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": -0.0012007609538170483,
+ "sharpe": -0.011654109543602562,
+ "maxdd": -0.062138886722223896,
+ "final_equity": 0.9972765409236103,
+ "n_periods": 572
+}

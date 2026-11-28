@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_industry_trends",
+ "mode": "indtrend_vw",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.17403789610958342,
+ "sharpe": 1.4033101550704765,
+ "maxdd": -0.3025853073474696,
+ "final_equity": 18229125.171019055,
+ "n_periods": 26258
+}

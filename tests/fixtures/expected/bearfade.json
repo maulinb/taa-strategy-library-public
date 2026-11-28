@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_bearfade",
+ "mode": "rsi2_rsi70_10",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.022323928594066844,
+ "sharpe": 2.1443083809504597,
+ "maxdd": -0.026190270728663978,
+ "final_equity": 1.8448771361181855,
+ "n_periods": 6990
+}

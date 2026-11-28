@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_adaptive_canary",
+ "mode": "adaptive_canary",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": -0.0026590877300708415,
+ "sharpe": 0.010825534091687973,
+ "maxdd": -0.13683956401780362,
+ "final_equity": 0.9939744806343335,
+ "n_periods": 572
+}

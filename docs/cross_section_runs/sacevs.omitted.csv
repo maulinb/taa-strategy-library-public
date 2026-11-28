@@ -1,0 +1,2 @@
+label,reason,kind
+strategy_sacevs,import: FileNotFoundError: Data cache not found: /workspace/wt-cross/data/sacevs_earnings.csv (offline test-data mode; rebuild the snapshot with to,unexpected

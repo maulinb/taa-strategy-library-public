@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_bab",
+ "mode": "longshort",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": -0.11735086586540622,
+ "sharpe": -0.25426574222120035,
+ "maxdd": -0.820538612106176,
+ "final_equity": 0.2559686352878316,
+ "n_periods": 2751
+}

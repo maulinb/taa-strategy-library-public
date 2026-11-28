@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_kalmantrend",
+ "mode": "kalmantrend",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.0736294083554605,
+ "sharpe": 0.6115136204145942,
+ "maxdd": -0.21143021156550335,
+ "final_equity": 1.426098610741736,
+ "n_periods": 1259
+}

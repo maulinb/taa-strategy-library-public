@@ -1,0 +1,7 @@
+# Gitleaks config: default rules. One reviewed false positive (prose, no secret).
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "false positive: prose line, not a credential"
+paths = ['''docs/specs/strategy_trendycmacro\.md''']

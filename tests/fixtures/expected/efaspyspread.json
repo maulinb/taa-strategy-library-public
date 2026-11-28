@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_efaspyspread",
+ "mode": "efaspy_roc",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.015175262486956775,
+ "sharpe": 0.2330399108277438,
+ "maxdd": -0.11619936599597291,
+ "final_equity": 1.058231688123067,
+ "n_periods": 947
+}

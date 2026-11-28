@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_gemvolcap",
+ "mode": "gemvolcap_base",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.041044687234849775,
+ "sharpe": 0.488406307048002,
+ "maxdd": -0.1664177746182286,
+ "final_equity": 1.256611638202873,
+ "n_periods": 1431
+}

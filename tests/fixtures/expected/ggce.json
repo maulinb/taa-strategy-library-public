@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_ggce",
+ "mode": "ggce_standard",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.07825811339773692,
+ "sharpe": 1.0713113105905812,
+ "maxdd": -0.07445664482712211,
+ "final_equity": 1.3273026435235196,
+ "n_periods": 947
+}

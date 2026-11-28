@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_rangevoltiming",
+ "mode": "rangevol_timing",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.060654073212855986,
+ "sharpe": 0.5502430790249231,
+ "maxdd": -0.16847995538079918,
+ "final_equity": 1.5321747701088941,
+ "n_periods": 1826
+}

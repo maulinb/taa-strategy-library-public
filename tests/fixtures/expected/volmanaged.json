@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_volmanaged",
+ "mode": "moreiramuir",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.001829550096157373,
+ "sharpe": 0.08913552778841717,
+ "maxdd": -0.22496961581620023,
+ "final_equity": 1.0091739642561393,
+ "n_periods": 1259
+}

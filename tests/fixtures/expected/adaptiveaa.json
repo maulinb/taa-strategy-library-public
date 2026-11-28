@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_adaptiveaa",
+ "mode": "adaptiveaa_standard",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.05275385870140248,
+ "sharpe": 0.6535073597037463,
+ "maxdd": -0.11449852589618537,
+ "final_equity": 1.263637687891713,
+ "n_periods": 1147
+}

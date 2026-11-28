@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_dogsofthedow",
+ "mode": "dogs10",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 4.973845429864676,
+ "sharpe": 2.9930927556261886,
+ "maxdd": -0.18763378091030614,
+ "final_equity": 1.92041155585735,
+ "n_periods": 92
+}

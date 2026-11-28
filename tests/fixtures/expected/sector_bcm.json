@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_sector_bcm",
+ "mode": "bcm_sector",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.023158559404096613,
+ "sharpe": 0.6206266533136185,
+ "maxdd": -0.0626828259583656,
+ "final_equity": 1.1804480298467306,
+ "n_periods": 1826
+}

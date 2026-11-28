@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_olps_tco",
+ "mode": "tco1_trend",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-31",
+ "cagr": 0.12139970867983196,
+ "sharpe": 0.49774509632553776,
+ "maxdd": -0.9391049889510708,
+ "final_equity": 3.8431307268032926,
+ "n_periods": 2961
+}

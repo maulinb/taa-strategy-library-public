@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_cvarconc",
+ "mode": "cvar_conc",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": -0.013368456408777818,
+ "sharpe": -0.0723704047998074,
+ "maxdd": -0.2651181000275943,
+ "final_equity": 0.9349710748420427,
+ "n_periods": 1259
+}

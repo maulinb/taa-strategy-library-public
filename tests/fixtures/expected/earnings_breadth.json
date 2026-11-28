@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_earnings_breadth",
+ "mode": "earnings_breadth",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.0824211176733396,
+ "sharpe": 0.6757780551289797,
+ "maxdd": -0.2447645688952499,
+ "final_equity": 1.520833852896089,
+ "n_periods": 1334
+}

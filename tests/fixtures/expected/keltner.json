@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_keltner",
+ "mode": "kc_revert",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.03663904118743311,
+ "sharpe": 0.3283965390015263,
+ "maxdd": -0.5384519218271424,
+ "final_equity": 3.3598038732902125,
+ "n_periods": 8487
+}

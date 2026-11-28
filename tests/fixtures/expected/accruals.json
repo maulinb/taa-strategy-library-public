@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_accruals",
+ "mode": "accruals_ls",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.0392487844446372,
+ "sharpe": 0.8391271377512061,
+ "maxdd": -0.07361384871799126,
+ "final_equity": 1.4007550371689352,
+ "n_periods": 2206
+}

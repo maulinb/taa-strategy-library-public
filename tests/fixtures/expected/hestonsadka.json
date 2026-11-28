@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_hestonsadka",
+ "mode": "hs_ls",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": -0.0007967676249280853,
+ "sharpe": 0.024795504153079777,
+ "maxdd": -0.43772231959708396,
+ "final_equity": 0.9789872818858449,
+ "n_periods": 6714
+}

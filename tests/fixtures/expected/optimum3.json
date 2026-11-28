@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_optimum3",
+ "mode": "optimum3_reconstruction",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.035730123755362886,
+ "sharpe": 0.37812920152609086,
+ "maxdd": -0.23671592793893936,
+ "final_equity": 1.2003797528871192,
+ "n_periods": 1311
+}

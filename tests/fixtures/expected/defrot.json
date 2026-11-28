@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_defrot",
+ "mode": "4tier",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": -0.01348946206311763,
+ "sharpe": -0.0007939085787824934,
+ "maxdd": -0.35807488715290237,
+ "final_equity": 0.95157543677118,
+ "n_periods": 921
+}

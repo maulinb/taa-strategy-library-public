@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_rbreaker",
+ "mode": "rbreaker_spy",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": -0.05827267189801,
+ "sharpe": -0.2337393994018971,
+ "maxdd": -0.8835613514419571,
+ "final_equity": 0.13238448536324665,
+ "n_periods": 8487
+}

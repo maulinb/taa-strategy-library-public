@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_xsmom",
+ "mode": "xsmom_1m_ls",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": -0.021698203570713392,
+ "sharpe": -0.14555896871864657,
+ "maxdd": -0.6288055416376576,
+ "final_equity": 0.5105321876549052,
+ "n_periods": 7723
+}

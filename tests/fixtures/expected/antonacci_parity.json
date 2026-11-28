@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_antonacci_parity",
+ "mode": "antonacci_parity_base",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.024264520375625764,
+ "sharpe": 0.45286017868777123,
+ "maxdd": -0.08178621591774637,
+ "final_equity": 1.0971980433661421,
+ "n_periods": 975
+}

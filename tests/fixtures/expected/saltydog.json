@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_saltydog",
+ "mode": "saltydog_4wk",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.04202189887315888,
+ "sharpe": 0.3328363839021577,
+ "maxdd": -0.39659307735561533,
+ "final_equity": 1.215352333848764,
+ "n_periods": 1194
+}

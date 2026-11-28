@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_skewtrade",
+ "mode": "skewtrade",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.06479544763617962,
+ "sharpe": 0.5231601579211957,
+ "maxdd": -0.12570490321842864,
+ "final_equity": 1.3551986569365069,
+ "n_periods": 1220
+}

@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_bondclass_mom",
+ "mode": "credit_mom",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.036840567488245934,
+ "sharpe": 0.4491091016585503,
+ "maxdd": -0.20853576714683564,
+ "final_equity": 1.2110825348719303,
+ "n_periods": 1334
+}

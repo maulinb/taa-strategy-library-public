@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_inflationthreshold",
+ "mode": "inflationthreshold",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.07095940612556784,
+ "sharpe": 0.5122997432956629,
+ "maxdd": -0.24561236320807622,
+ "final_equity": 1.629572246930903,
+ "n_periods": 1795
+}

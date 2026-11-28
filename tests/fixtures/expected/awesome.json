@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_awesome",
+ "mode": "awesome_cross",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.04932992128727509,
+ "sharpe": 0.49583034537220877,
+ "maxdd": -0.168091306087377,
+ "final_equity": 1.2719712630425548,
+ "n_periods": 1259
+}

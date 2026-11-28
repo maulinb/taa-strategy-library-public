@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_gtaa13",
+ "mode": "gtaa13",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.0451466751623153,
+ "sharpe": 0.9377375964305342,
+ "maxdd": -0.042184312639971244,
+ "final_equity": 1.192770179879462,
+ "n_periods": 1006
+}

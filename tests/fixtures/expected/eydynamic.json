@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_eydynamic",
+ "mode": "eey_valuation",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.04245906299175628,
+ "sharpe": 0.8159525880380306,
+ "maxdd": -0.07921703789511114,
+ "final_equity": 1.2415089263614976,
+ "n_periods": 1311
+}

@@ -1,0 +1,2 @@
+label,reason,kind
+strategy_naaim,import: FileNotFoundError: Data cache not found: /workspace/wt-cross/data/naaim_exposure.csv (offline test-data mode; rebuild the snapshot with too,unexpected

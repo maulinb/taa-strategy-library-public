@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_earnrev",
+ "mode": "earnrev_long_6m",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.1759828468522766,
+ "sharpe": 1.0116806298818932,
+ "maxdd": -0.3934305365780272,
+ "final_equity": 10.204728288822846,
+ "n_periods": 3611
+}

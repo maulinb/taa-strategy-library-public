@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_ma_hull",
+ "mode": "hull16_trend",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.025275024405514657,
+ "sharpe": 0.2551348403880698,
+ "maxdd": -0.2262161021848288,
+ "final_equity": 1.130796773300763,
+ "n_periods": 1241
+}

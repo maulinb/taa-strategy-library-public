@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_gem_em",
+ "mode": "gem_em",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.08568035826283937,
+ "sharpe": 0.7414658165840069,
+ "maxdd": -0.13405337851778376,
+ "final_equity": 1.3447466482966821,
+ "n_periods": 908
+}

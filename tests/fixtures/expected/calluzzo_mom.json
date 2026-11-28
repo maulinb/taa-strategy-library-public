@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_calluzzo_mom",
+ "mode": "calluzzo_11_1_6m",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.11189339056135905,
+ "sharpe": 0.8618349187352139,
+ "maxdd": -0.19590568792959173,
+ "final_equity": 1.4897122465627368,
+ "n_periods": 947
+}

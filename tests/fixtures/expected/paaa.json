@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_paaa",
+ "mode": "paaa_base",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 4.360416985728125,
+ "sharpe": 3.586429721858478,
+ "maxdd": -0.21981909952619982,
+ "final_equity": 5.396251965165453,
+ "n_periods": 253
+}

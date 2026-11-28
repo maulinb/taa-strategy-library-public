@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_bollinger",
+ "mode": "bb_revert",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.05652930833836578,
+ "sharpe": 0.5284382441033899,
+ "maxdd": -0.3638398367624539,
+ "final_equity": 6.345938514560584,
+ "n_periods": 8468
+}

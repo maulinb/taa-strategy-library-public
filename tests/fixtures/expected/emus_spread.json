@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_emus_spread",
+ "mode": "sma_ls_comp",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.015176872917171735,
+ "sharpe": 0.18343325455136736,
+ "maxdd": -0.2027224168524142,
+ "final_equity": 1.0742987403013347,
+ "n_periods": 1199
+}

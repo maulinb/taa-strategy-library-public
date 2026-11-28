@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_trendbonds",
+ "mode": "trendbonds_top3",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.02430083496187674,
+ "sharpe": 0.4508995552429537,
+ "maxdd": -0.14755689239831904,
+ "final_equity": 1.1095441043473466,
+ "n_periods": 1091
+}

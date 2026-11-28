@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_gayedlrs",
+ "mode": "gayedlrs_sso",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.06080027789978515,
+ "sharpe": 0.4309862647223623,
+ "maxdd": -0.29579689508476703,
+ "final_equity": 1.4286329980110428,
+ "n_periods": 1523
+}

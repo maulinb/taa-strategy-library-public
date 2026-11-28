@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_sector_andreu",
+ "mode": "andreu_jk12_3",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.21200852245598067,
+ "sharpe": 0.8226739921517657,
+ "maxdd": -0.46936235805690096,
+ "final_equity": 2.9798399104461595,
+ "n_periods": 1431
+}

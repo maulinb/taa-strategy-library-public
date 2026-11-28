@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_sgtrend",
+ "mode": "sgtrend",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.0712057904415817,
+ "sharpe": 0.5387777258137163,
+ "maxdd": -0.36376492752875134,
+ "final_equity": 9.795395778579513,
+ "n_periods": 8360
+}

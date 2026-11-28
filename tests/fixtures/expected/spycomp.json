@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_spycomp",
+ "mode": "spycomp_standard",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.03828566710303449,
+ "sharpe": 0.36862916849163857,
+ "maxdd": -0.21796335804437827,
+ "final_equity": 1.1661560578646957,
+ "n_periods": 1031
+}

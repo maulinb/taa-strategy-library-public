@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_zakamulin_indrot",
+ "mode": "zakamulin_indrot_longonly",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 8.785784341075669,
+ "sharpe": 3.447926003378236,
+ "maxdd": -0.5295196780659013,
+ "final_equity": 12.270690935978864,
+ "n_periods": 277
+}

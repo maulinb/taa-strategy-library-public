@@ -1,0 +1,20 @@
+# Install: pip install -r requirements-dev.txt && pre-commit install
+# Hooks only check files staged in each commit. See docs/CODE_QUALITY.md.
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.1
+    hooks:
+      - id: ruff-check          # lint (uses ruff.toml)
+      - id: ruff-format         # format check only, never rewrites
+        args: [--check]
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.24.2
+    hooks:
+      - id: gitleaks
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: check-yaml
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: [--maxkb=15000]   # literature PDFs go up to ~9 MB

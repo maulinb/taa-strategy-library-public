@@ -1,0 +1,921 @@
+# Full code-quality sweep: files not covered by the passed-files sweep (report only)
+
+Branch reviewed: `origin/fix-exit1` @ `b707c3a` (main + all fix branches), fresh clone in `/workspace/quality-sweep-full`.
+Generated 2026-10-15 ~8:10 PM PT, after `strategy_study_merged.csv` was written (517 strategies: 399 pass, 110 fail, 8 timeout).
+Nothing in the repo was modified. Not committed or pushed.
+
+**Scope (291 files):** the 235 `strategy_*.py` files NOT in the 282-file passed sweep (`/tmp/passed.txt`, see `PASSED_FILES_QUALITY.md`), plus the 31 non-strategy root modules (runner `run_all_strategies.py`, `data_loader.py`, `utils.py`, `utils_plotting.py`, `stock_pit.py`, `generate_dashboard.py`, `lazy_portfolios.py`, ...), `tools/`, `tests/` and the 17 `research/**/*.py` scripts. There is no `scripts/` directory. Method: AST scan + Ruff 0.17.1 (repo `ruff.toml`, plus a strict rule set E,W,F,B,BLE,UP,SIM,PL,RUF,I,C4,PTH,DTZ,S). Automated findings; the High items below were spot-checked by reading the code.
+
+## Counts
+| Category | Hits | Files |
+|---|---|---|
+| Silently swallowed exceptions (handler is only pass/continue/return const) | 72 | 32 |
+| Broad `except Exception`/bare (non-silent) | 193 | 123 |
+| Hardcoded absolute paths | 16 | 8 |
+| `run()` ignores its price input | 114 | 114 |
+| `run()` signature variants | 8 | - |
+| Calendar month-end (`resample('ME')`/`freq='M'`) | 230 | 109 |
+| Cross-file duplicated functions (identical bodies) | 64 groups | - |
+| `print()` calls | 1725 | 281 |
+| Import-time mutation (sys.path/registry/env/matplotlib) | 138 | 80 |
+| Shallow registry copies (`.copy()`/`dict()`) | 162 | 154 |
+| Duplicate dict keys (F601, silent overwrite) | 58 | 1 (`lazy_portfolios.py`) |
+| Unused code (F401/F841/B007/RUF059) | 258 | - |
+| Ruff, repo config | 740 | - |
+| Ruff, strict set | 6,129 | - |
+
+## HIGH
+1. **Runner swallows per-strategy data failures, so strategies run on fewer tickers and still pass.** `run_all_strategies.py:799` (missing-ticker download for a strategy: `except Exception: pass`, then `cols = [t for t in tk if t in prices.columns]`). Also `:162/:172/:179` (weights tracking for composition, so a strategy's composition column silently goes blank), `:203` (`compute_stats` fingerprint), `:371` (registry discovery `from_registry` failure silently skipped, so a broken strategy can just vanish from the run), `:552` (lazy_portfolios import failure drops their tickers from the shared download), `:702`, `:267/:274`. Fix: log with strategy/ticker context; at `:799` record missing tickers in the study row and fail if a required ticker is absent.
+2. **`lazy_portfolios.py`: 58 repeated dict keys (F601)** at lines 495-789 and 825-1234 (e.g. `'Robust'`, `'Ivy Portfolio'`, `'7Twelve'`, `'60/40 Variation'`). Later definitions silently overwrite earlier ones, so some portfolio definitions are lost and the run's lazy-portfolio set differs from what the file appears to define. Fix: dedupe or rename; add a test asserting unique keys.
+3. **`data_loader.py:94`** `except Exception: pass` when merging with an unreadable existing cache: it then overwrites the cache with only the new columns, which can silently drop previously cached tickers. Log it and keep a `.bak`.
+4. **Silent swallows in strategy files (31 in 21 files).** Worst (blind `Exception` with pass/continue): `strategy_carry.py:222,243`, `strategy_consensus_canary.py:228,234`, `strategy_robeco_dsa.py:251,259`, `strategy_stockpick.py:333,432`, `strategy_pead.py:264`, `strategy_earnrev.py:240`, `strategy_overnight.py:266`, `strategy_bac.py:147`, `strategy_ivol.py:131`, `strategy_profitability.py:138`, `strategy_lean_examples.py:221`. Plus `stock_pit.py:91,189,212` (point-in-time universe builder: silently missing constituents = survivorship error) and `utils_plotting.py:70,81,96`. Full list in Appendix A.
+5. **Hardcoded paths on one machine:** `utils.py:84` (`/Users/maulin/Desktop/.../IndexC.csv`, default data for `quickrun`), `strategy_erptiming.py:401` (`/home/hatch/workspace/taa-repo/data/...`), `strategy_nrtz.py:426` (`/tmp/taa_prices_frozen.csv`, same pattern as the 3 passed files), `strategy_tlh_stock.py:1241` (`/tmp/sp100_prices.csv`), `generate_dashboard.py:71`, `holdings_combiner.py:120` (`/home/hatch/...`), and `research/fp_cleanup/{build_framework,test_refinements}.py` (`/home/hatch/...`, `/tmp/*.csv`, 10 hits).
+6. **`run()` ignores the runner's shared prices in 114 of these files** (vs 23 in the passed set). Many are single-stock/fundamentals strategies that load their own universe, which is by design, but it bypasses the runner's date window, the one-day shift checks and ensure_cache. Examples: `strategy_52wkhigh.py:311`, `strategy_accruals.py:350`, `strategy_atrtiming.py:231`, `strategy_bab.py:455`, `strategy_commdualmom.py:222`, `strategy_erptiming.py:269`, `strategy_mlrank.py:916`. Full list in Appendix B. Needs a documented contract (e.g. `requires_own_data = True`) rather than silently ignoring `S`.
+7. **`run()` signature drift: 8 variants** (198 use `self,S,n_jobs,log_progress`). Outliers:
+- `self,S,n_jobs,log_progress,opens` (19): strategy_hrp.py, strategy_lean_examples.py, strategy_mlrank.py, strategy_olps_classic.py, strategy_olps_extended.py, strategy_olps_finol.py, strategy_olps_ftl.py, strategy_olps_ktpt_scrp.py, strategy_olps_meanreversion.py, strategy_olps_meta.py, strategy_olps_modern.py, strategy_olps_modern2.py
+- `self,price_df` (9): strategy_caa.py, strategy_commdualmom.py, strategy_lmms.py, strategy_pragmatic_aa.py, strategy_reitseas.py, strategy_sepplucic.py, strategy_sigdays.py, strategy_tqxdiversifier.py, strategy_treasurymedian.py
+- `self,S,n_jobs,log_progress,ohlcv` (1): strategy_ensemble_goc.py
+- `self,prices,econ_dict,n_jobs,log_progress` (1): strategy_gtt.py
+- `self,prices,initial_wealth` (1): strategy_profitability.py
+- `self,S,initial_wealth` (1): strategy_turbulence.py
+- `self,prices,initial_wealth,**kwargs` (1): strategy_vaa8.py
+8. **Closure-over-loop-variable bugs (B023):** `strategy_canslim.py:256` (`members`), `strategy_defcyc.py:538` (`peak`); the function sees the last loop value, not the current one. Possible wrong signals.
+9. **Broad `except Exception` (non-silent) 193 in 123 files**; heaviest: `run_all_strategies.py` (12), `strategy_sentiment_canary.py` (6), `strategy_vrba.py` (5), `data_loader.py` (5), `generate_dashboard.py` (5), `strategy_stockpick.py` (4), `strategy_carry.py` (3), `strategy_conover.py` (3).
+
+## MEDIUM
+10. **Calendar month-ends: 196 hits in 92 strategy files** (all `resample('ME')`, plus `freq='M'`/`'ME'`). Where used for rebalance dates these land on weekends/holidays instead of the last trading day (Convention: last trading day). Top: `strategy_sectordef.py` (8), `strategy_52wkhigh.py` (6), `strategy_canslim.py` (6), `strategy_darvas.py` (6), `strategy_idiomom.py` (6), `strategy_fxcondmom.py` (5), `strategy_sector_miao.py` (5), `strategy_tqqquptrend.py` (5), `strategy_earnrev.py` (4), `strategy_elder.py` (4), `strategy_liqmom.py` (4), `strategy_oshaughnessy_mlv.py` (4). Non-strategy uses (34, e.g. `run_all_strategies.py:212`, `utils_plotting.py:89,100`) are reporting-only monthly stats and are Low. Full list in Appendix C.
+11. **Copy-paste: 64 groups of byte-identical functions across files.** Biggest:
+- `run_daily_direct()` x11: strategy_52wkhigh.py:298, strategy_earnrev.py:349, strategy_idiomom.py:404, strategy_liqmom.py:292, strategy_madistance.py:277, strategy_msci_condrebal.py:412, strategy_pead.py:372, strategy_qmj.py:503 ...
+- `_metrics()` x11: strategy_accruals.py:375, strategy_assetgrowth.py:327, strategy_canslim.py:378, strategy_darvas.py:371, strategy_elder.py:439, strategy_fxhedge.py:304, strategy_netnet.py:321, strategy_oshaughnessy.py:406 ...
+- `_load_ohlcv()` x11: strategy_hrp.py:251, strategy_olps_extended.py:613, strategy_olps_finol.py:341, strategy_olps_ftl.py:267, strategy_olps_ktpt_scrp.py:240, strategy_olps_meanreversion.py:338, strategy_olps_meta.py:323, strategy_olps_modern2.py:335 ...
+- `_universe()` x8: strategy_hrp.py:260, strategy_olps_classic.py:525, strategy_olps_extended.py:622, strategy_olps_ftl.py:276, strategy_olps_meanreversion.py:347, strategy_olps_meta.py:332, strategy_olps_modern2.py:344, strategy_olps_pattern.py:363
+- `from_registry()` x7: strategy_olps_finol.py:335, strategy_olps_ftl.py:260, strategy_olps_ktpt_scrp.py:234, strategy_olps_meta.py:316, strategy_olps_modern2.py:328, strategy_olps_pattern.py:347, strategy_olps_relp.py:325
+- `_load_ohlc()` x5: strategy_holygrail.py:169, strategy_oops.py:178, strategy_taylor3day.py:174, strategy_turtle_multi.py:184, strategy_turtlesoup.py:179
+- `__init__()` x4: strategy_accruals.py:189, strategy_assetgrowth.py:175, strategy_elder.py:224, strategy_weinstein.py:190
+- `run()` x4: strategy_acquirers_multiple.py:218, strategy_gscore.py:271, strategy_magicquality.py:268, strategy_trending_value.py:257
+- `monthly_stats()` x4: strategy_bac.py:152, strategy_dogsofthedow.py:134, strategy_ivol.py:136, strategy_longterm_reversal.py:138
+- `__init__()` x4: strategy_bac.py:177, strategy_dogsofthedow.py:156, strategy_industry_trends.py:203, strategy_ivol.py:159
+- `_load_prices()` x4: strategy_bll1992.py:194, strategy_prefomc.py:162, strategy_preholiday.py:153, strategy_turntuesday.py:154
+- `load_stock_panel()` x4: strategy_divstreak.py:134, strategy_goldencross.py:127, strategy_qvm.py:149, strategy_waffr.py:216
+- `_load_rf()` x4: strategy_holygrail.py:178, strategy_oops.py:187, strategy_taylor3day.py:183, strategy_turtle_multi.py:193
+- `_ohlc_from_closes()` x4: strategy_ichimoku.py:119, strategy_keltner.py:122, strategy_momentumseq.py:147, strategy_parabolicsar.py:104
+- `run_daily_direct()` x4: strategy_ixtsm.py:280, strategy_sbg.py:387, strategy_vixbackward.py:289, strategy_vixterm.py:297
+- `_universe()` x4: strategy_olps_finol.py:350, strategy_olps_ktpt_scrp.py:249, strategy_olps_relp.py:341, strategy_olps_tco.py:280
+- `load_broad_prices()` x4: strategy_sector_bcm.py:174, strategy_sector_dns.py:197, strategy_sector_finimize.py:165, strategy_sector_rbi.py:165
+- `_stats()` x3: strategy_commdualmom.py:270, research/sandbox/sandbox_strategy_micromom.py:244, research/sandbox/sandbox_strategy_commdualmom.py:258
+- `_load_ohlcv()` x3: strategy_olps_classic.py:516, strategy_olps_modern.py:543, strategy_olps_recent.py:317
+- `monthly_stats()` x3: strategy_sector_blacklitterman.py:157, strategy_sector_dorsey.py:127, strategy_sector_zarattini.py:210
+12. **No logging: 1725 `print()` calls in 281 files.** Heaviest: `run_all_strategies.py` (48), `strategy_bearfade.py` (27), `research/sahm_faber/test_sahm_faber.py` (25), `data_loader.py` (22), `research/crisis_detection/analyze_10_algos.py` (19), `strategy_sacevs.py` (18), `strategy_stockpick.py` (17), `loaderTicker.py` (17).
+13. **Import-time mutation:** 76 `sys.path.insert/append` at import (e.g. `strategy_accruals.py:128`, `strategy_bab.py:211,215`, `crp.py:10`); registry mutation at import: `strategy_commdualmom.py:164`, `strategy_commdualmom.py:174`, `strategy_mlrank.py:1019`, `strategy_qlib_tra.py:610`, `strategy_stockmom2.py:164`, `strategy_stockmom2.py:180`, `strategy_stockmom2.py:184`, `strategy_stockmom3.py:177`, `strategy_vaa8.py:206`, `research/sandbox/sandbox_strategy_commdualmom.py:152`, `research/sandbox/sandbox_strategy_commdualmom.py:162`; global state: `run_all_strategies.py:23,27` and `compare_spy200.py:13,15,31,32` (env / warnings / sys.modules), `matplotlib.use` at import in `strategy_sector_compass.py:154`, `sector_graph.py:166`, `sector_salotra.py:131`, `sector_varadi.py:164`.
+14. **Shallow registry copies: 162 in 154 files** (`REGISTRY[key].copy()` per AGENT_PROCEDURES). Nested `tickers` lists/dicts remain shared; risky where code mutates them, e.g. `strategy_atrtiming.py:208`, `strategy_donchian_ma.py:180`, `strategy_brodt_regime.py:203` (`dict(...)` of the whole registry). Suggest `copy.deepcopy`.
+15. **B904 raise-without-from (14)**, e.g. `crp.py:72`, `strategy_divstreak.py:200`, `strategy_goldencross.py:184`, `strategy_qvm.py:268`; **B905 zip without strict (38)**; **B006 mutable default** `utils.py:58`.
+16. **Redefinitions (F811):** `strategy_yieldcurve.py:143` (`ensure_cache` imported twice), `strategy_qlib_tra_daily.py:347` (`F` shadowed), `strategy_stockmom.py:399`, `utils_plotting.py:24,26`.
+
+## LOW
+17. **Unused code: 258** (F401 117, F841 63, RUF059 53, B007 25). Appendix D.
+18. **Style/lint (repo config, 740):** I001 242, W293 66, W291 38, E702 23, E701 15, F541 14, W292 11, E401 5, E722 1 (`research/crisis_detection/get_remaining.py:47`). 482 auto-fixable.
+19. **Strict set (6,129):** PLR2004 937, E501 737, PTH* ~1,400 (os.path), PLC0415 373 (imports inside functions), UP009 253, BLE001 220, C420/C408 193, S101 85 (asserts in prod code), PLR0913/0915/0912 complexity ~300, E402 73, RUF100 82 unused noqa.
+20. Reporting-only calendar month-ends in non-strategy files (34).
+
+## Appendix A: swallowed exceptions
+### Core (runner, loader, utils)
+- `data_loader.py:94` except Exception: pass
+- `generate_dashboard.py:51` except (ValueError, TypeError): return None
+- `generate_dashboard.py:123` except OSError: continue
+- `generate_dashboard.py:202` except Exception: pass
+- `generate_dashboard.py:218` except Exception: pass
+- `generate_dashboard.py:231` except Exception: pass
+- `generate_dashboard.py:253` except Exception: pass
+- `generate_dashboard.py:452` except (TypeError, ValueError): continue
+- `generate_dashboard.py:487` except OSError: return 0
+- `generate_dashboard.py:517` except (TypeError, ValueError, IndexError): continue
+- `run_all_strategies.py:126` except (KeyError, ValueError): continue
+- `run_all_strategies.py:128` except FileNotFoundError: pass
+- `run_all_strategies.py:162` except Exception: pass
+- `run_all_strategies.py:172` except Exception: pass
+- `run_all_strategies.py:179` except Exception: pass
+- `run_all_strategies.py:203` except Exception: pass
+- `run_all_strategies.py:267` except Exception: pass
+- `run_all_strategies.py:274` except Exception: pass
+- `run_all_strategies.py:289` except (OSError, TypeError): pass
+- `run_all_strategies.py:295` except (OSError, TypeError): pass
+- `run_all_strategies.py:371` except Exception: continue
+- `run_all_strategies.py:552` except Exception: pass
+- `run_all_strategies.py:608` except NameError: pass
+- `run_all_strategies.py:702` except Exception: pass
+- `run_all_strategies.py:799` except Exception: pass
+- `stock_pit.py:91` except Exception: continue
+- `stock_pit.py:189` except Exception: pass
+- `stock_pit.py:212` except Exception: pass
+- `utils_plotting.py:70` except Exception: pass
+- `utils_plotting.py:81` except Exception: pass
+- `utils_plotting.py:96` except Exception: pass
+### Strategy files
+- `strategy_bac.py:147` except Exception: continue
+- `strategy_carry.py:222` except Exception: pass
+- `strategy_carry.py:243` except Exception: pass
+- `strategy_consensus_canary.py:228` except Exception: pass
+- `strategy_consensus_canary.py:234` except Exception: pass
+- `strategy_consensus_canary.py:381` except KeyError: pass
+- `strategy_earnrev.py:240` except Exception: pass
+- `strategy_earnrev.py:283` except ValueError: return None
+- `strategy_ivol.py:131` except Exception: continue
+- `strategy_lean_examples.py:221` except Exception: pass
+- `strategy_libmeta.py:202` except (ValueError, KeyError): continue
+- `strategy_minervini.py:245` except KeyError: continue
+- `strategy_multifactor_risk.py:222` except np.linalg.LinAlgError: continue
+- `strategy_olps_classic.py:257` except LinAlgError: pass
+- `strategy_olps_classic.py:465` except LinAlgError: pass
+- `strategy_overnight.py:266` except Exception: return None
+- `strategy_overnight.py:286` except KeyError: pass
+- `strategy_pead.py:264` except Exception: pass
+- `strategy_pead.py:313` except ValueError: return None
+- `strategy_profitability.py:138` except Exception: continue
+- `strategy_profitability.py:303` except FileNotFoundError: continue
+- `strategy_qlib_tra.py:531` except KeyError: continue
+- `strategy_rangevoltiming.py:199` except KeyError: pass
+- `strategy_robeco_dsa.py:251` except Exception: pass
+- `strategy_robeco_dsa.py:259` except Exception: pass
+- `strategy_stockpick.py:333` except Exception: pass
+- `strategy_stockpick.py:432` except Exception: pass
+- `strategy_supplychain.py:245` except KeyError: continue
+- `strategy_tlh_stock.py:868` except KeyError: continue
+- `strategy_turbulence.py:211` except np.linalg.LinAlgError: continue
+- `strategy_zweig.py:272` except KeyError: pass
+### Tests / tools / research / other
+- `SPYtop.py:47` except Exception: pass
+- `research/sandbox/sandbox_strategy_maxreversal.py:253` except ValueError: continue
+- `test_timing_convention.py:81` except Exception: return ''
+- `tests/test_regression.py:107` except Exception: pass
+- `tests/test_regression.py:111` except Exception: pass
+- `tests/test_regression.py:200` except Exception: pass
+- `tests/test_regression.py:204` except Exception: pass
+- `tests/test_smoke.py:128` except Exception: continue
+- `tools/scan_prices_daily.py:56` except Exception: return '?'
+- `tools/scan_prices_daily.py:190` except SyntaxError: continue
+
+## Appendix B: run() ignores input
+- `strategy_52wkhigh.py:311` run() never uses `S`
+- `strategy_accruals.py:350` run() never uses `S`
+- `strategy_acquirers_multiple.py:218` run() never uses `S`
+- `strategy_assetgrowth.py:302` run() never uses `S`
+- `strategy_atrtiming.py:231` run() never uses `S`
+- `strategy_bab.py:455` run() never uses `S`
+- `strategy_babcrash.py:240` run() never uses `S`
+- `strategy_bac.py:273` run() never uses `S`
+- `strategy_bearfade.py:714` run() never uses `S`
+- `strategy_blitzvv.py:443` run() never uses `S`
+- `strategy_bll1992.py:347` run() never uses `S`
+- `strategy_bollinger.py:281` run() never uses `S`
+- `strategy_breadth_hmm.py:505` run() never uses `S`
+- `strategy_breakdown.py:559` run() never uses `S`
+- `strategy_brodt_regime.py:443` run() never uses `S`
+- `strategy_buffetteffect.py:253` run() never uses `S`
+- `strategy_canslim.py:356` run() never uses `S`
+- `strategy_carrymom2.py:347` run() never uses `S`
+- `strategy_commdualmom.py:222` run() never uses `price_df`
+- `strategy_conservative.py:263` run() never uses `S`
+- `strategy_crisisrot.py:325` run() never uses `S`
+- `strategy_darvas.py:350` run() never uses `S`
+- `strategy_defabsret.py:318` run() never uses `S`
+- `strategy_divstreak.py:253` run() never uses `S`
+- `strategy_dogsofthedow.py:257` run() never uses `S`
+- `strategy_donchian_ma.py:204` run() never uses `S`
+- `strategy_dualthrust.py:303` run() never uses `S`
+- `strategy_dynmom.py:353` run() never uses `S`
+- `strategy_earnrev.py:360` run() never uses `S`
+- `strategy_econmoat.py:303` run() never uses `S`
+- `strategy_elder.py:411` run() never uses `S`
+- `strategy_electiondrift.py:363` run() never uses `S`
+- `strategy_erptiming.py:269` run() never uses `S`
+- `strategy_fcfaristocrats.py:390` run() never uses `S`
+- `strategy_fidcycle.py:346` run() never uses `S`
+- `strategy_finrl.py:187` run() never uses `S`
+- `strategy_flexshort.py:442` run() never uses `S`
+- `strategy_fxcondmom.py:386` run() never uses `S`
+- `strategy_fxhedge.py:264` run() never uses `S`
+- `strategy_goldencross.py:234` run() never uses `S`
+- `strategy_gscore.py:271` run() never uses `S`
+- `strategy_hestonsadka.py:345` run() never uses `S`
+- `strategy_holygrail.py:331` run() never uses `S`
+- `strategy_ichimoku.py:247` run() never uses `S`
+- `strategy_idiomom.py:416` run() never uses `S`
+- `strategy_indmom.py:261` run() never uses `S`
+- `strategy_industry_trends.py:320` run() never uses `S`
+- `strategy_istec.py:405` run() never uses `S`
+- `strategy_ivol.py:266` run() never uses `S`
+- `strategy_jetsholiday.py:289` run() never uses `S`
+- `strategy_keltner.py:255` run() never uses `S`
+- `strategy_lean_examples.py:175` run() never uses `S`
+- `strategy_lethalcombo.py:484` run() never uses `S`
+- `strategy_liqmom.py:303` run() never uses `S`
+- `strategy_longterm_reversal.py:269` run() never uses `S`
+- `strategy_madistance.py:288` run() never uses `S`
+- `strategy_mag7_regime.py:279` run() never uses `S`
+- `strategy_magicquality.py:268` run() never uses `S`
+- `strategy_minervini.py:313` run() never uses `S`
+- `strategy_mlrank.py:916` run() never uses `S`
+- `strategy_momentumseq.py:367` run() never uses `S`
+- `strategy_msci_condrebal.py:423` run() never uses `S`
+- `strategy_netnet.py:299` run() never uses `S`
+- `strategy_nightmom.py:249` run() never uses `S`
+- `strategy_olps_finol.py:442` run() never uses `S`
+- `strategy_olps_ktpt_scrp.py:335` run() never uses `S`
+- `strategy_oops.py:283` run() never uses `S`
+- `strategy_oshaughnessy.py:383` run() never uses `S`
+- `strategy_oshaughnessy_mlv.py:309` run() never uses `S`
+- `strategy_parabolicsar.py:258` run() never uses `S`
+- `strategy_pead.py:384` run() never uses `S`
+- `strategy_physmom.py:336` run() never uses `S`
+- `strategy_piotroski.py:506` run() never uses `S`
+- `strategy_prefomc.py:255` run() never uses `S`
+- `strategy_preholiday.py:252` run() never uses `S`
+- `strategy_qlib_tra_daily.py:858` run() never uses `S`
+- `strategy_qmj.py:514` run() never uses `S`
+- `strategy_quantmom_fip.py:242` run() never uses `S`
+- `strategy_qvm.py:332` run() never uses `S`
+- `strategy_rafidynamic.py:564` run() never uses `S`
+- `strategy_rbreaker.py:316` run() never uses `S`
+- `strategy_reliefgate.py:420` run() never uses `S`
+- `strategy_riskconscious.py:496` run() never uses `S`
+- `strategy_secmom.py:384` run() never uses `S`
+- `strategy_sector_blacklitterman.py:327` run() never uses `S`
+- `strategy_sector_dorsey.py:234` run() never uses `S`
+- `strategy_sector_mg99.py:288` run() never uses `S`
+- `strategy_sector_zarattini.py:331` run() never uses `S`
+- `strategy_sepplucic.py:355` run() never uses `price_df`
+- `strategy_sgtrend.py:322` run() never uses `S`
+- `strategy_shareholder_yield.py:224` run() never uses `S`
+- `strategy_shootingstar.py:259` run() never uses `S`
+- `strategy_shortinterest.py:440` run() never uses `S`
+- `strategy_sop.py:356` run() never uses `S`
+- `strategy_spectralarb.py:437` run() never uses `S`
+- `strategy_stockmom.py:376` run() never uses `S`
+- `strategy_stockmom3.py:304` run() never uses `S`
+- `strategy_stockpick.py:645` run() never uses `S`
+- `strategy_stockpick_pit.py:405` run() never uses `S`
+- `strategy_streversal.py:339` run() never uses `S`
+- `strategy_sts.py:301` run() never uses `S`
+- `strategy_taylor3day.py:295` run() never uses `S`
+- `strategy_tdseq.py:311` run() never uses `S`
+- `strategy_tfbeta.py:367` run() never uses `S`
+- `strategy_trending_value.py:257` run() never uses `S`
+- `strategy_ttmsqueeze.py:257` run() never uses `S`
+- `strategy_uis.py:319` run() never uses `S`
+- `strategy_vapswitch.py:241` run() never uses `S`
+- `strategy_vcp.py:421` run() never uses `S`
+- `strategy_vixburst.py:211` run() never uses `S`
+- `strategy_waffr.py:438` run() never uses `S`
+- `strategy_weinstein.py:330` run() never uses `S`
+- `strategy_xsmom.py:502` run() never uses `S`
+- `strategy_zakamulin_indrot.py:313` run() never uses `S`
+
+## Appendix C: calendar month-end sites
+- `attribution_analyzer.py:252` resample('ME')
+- `attribution_analyzer.py:253` resample('ME')
+- `attribution_analyzer.py:254` resample('ME')
+- `compare_spy200.py:131` resample('ME')
+- `compare_spy200.py:132` resample('ME')
+- `compare_spy200.py:276` resample('ME')
+- `generate_dashboard.py:547` resample('ME')
+- `research/algo_ranking/refine.py:72` resample('ME')
+- `research/beargate_reentry/analyze.py:33` resample('ME')
+- `research/beargate_reentry/analyze.py:40` resample('ME')
+- `research/beargate_reentry/analyze.py:44` resample('ME')
+- `research/beargate_reentry/analyze.py:57` resample('ME')
+- `research/beargate_reentry/analyze.py:84` resample('ME')
+- `research/beargate_reentry/analyze.py:85` resample('ME')
+- `research/crisis_detection/analyze_10_algos.py:98` resample('ME')
+- `research/crisis_detection/analyze_10_algos.py:131` freq='ME'
+- `research/crisis_detection/get_remaining.py:59` resample('ME')
+- `research/fp_cleanup/build_framework.py:30` resample('ME')
+- `research/fp_cleanup/build_framework.py:93` resample('ME')
+- `research/fp_cleanup/build_framework.py:120` resample('ME')
+- `research/fp_cleanup/test_refinements.py:153` resample('ME')
+- `research/fp_cleanup/test_refinements.py:174` resample('ME')
+- `research/fp_cleanup/test_refinements.py:186` resample('ME')
+- `research/fp_cleanup/test_refinements.py:196` resample('ME')
+- `research/sahm_faber/test_sahm_faber.py:159` resample('ME')
+- `research/sahm_faber/test_sahm_faber.py:180` resample('ME')
+- `research/sandbox/sandbox_strategy_commdualmom.py:220` resample('ME')
+- `research/sandbox/sandbox_strategy_micromom.py:202` resample('ME')
+- `run_all_strategies.py:212` resample('ME')
+- `run_bestfolio_long.py:177` resample('ME')
+- `stock_pit.py:69` resample('ME')
+- `strategy_52wkhigh.py:248` resample('ME')
+- `strategy_52wkhigh.py:252` resample('ME')
+- `strategy_52wkhigh.py:291` resample('ME')
+- `strategy_52wkhigh.py:295` resample('ME')
+- `strategy_52wkhigh.py:348` resample('ME')
+- `strategy_52wkhigh.py:349` resample('ME')
+- `strategy_accruals.py:199` resample('ME')
+- `strategy_acquirers_multiple.py:222` resample('ME')
+- `strategy_assetgrowth.py:185` resample('ME')
+- `strategy_bac.py:192` resample('ME')
+- `strategy_canslim.py:221` resample('ME')
+- `strategy_canslim.py:223` resample('ME')
+- `strategy_canslim.py:225` resample('ME')
+- `strategy_canslim.py:226` resample('ME')
+- `strategy_canslim.py:227` resample('ME')
+- `strategy_canslim.py:228` resample('ME')
+- `strategy_carry.py:217` resample('ME')
+- `strategy_carry.py:224` resample('ME')
+- `strategy_carry.py:404` resample('ME')
+- `strategy_carrymom2.py:291` resample('ME')
+- `strategy_commdualmom.py:232` resample('ME')
+- `strategy_conover.py:133` resample('ME')
+- `strategy_consensus_canary.py:223` resample('ME')
+- `strategy_consensus_canary.py:244` resample('ME')
+- `strategy_consensus_canary.py:542` resample('ME')
+- `strategy_conservative.py:229` resample('ME')
+- `strategy_conservative.py:267` resample('ME')
+- `strategy_crisisrot.py:236` resample('ME')
+- `strategy_darvas.py:230` resample('ME')
+- `strategy_darvas.py:232` resample('ME')
+- `strategy_darvas.py:233` resample('ME')
+- `strategy_darvas.py:234` resample('ME')
+- `strategy_darvas.py:235` resample('ME')
+- `strategy_darvas.py:236` resample('ME')
+- `strategy_defabsret.py:259` resample('ME')
+- `strategy_defcyc.py:185` resample('ME')
+- `strategy_defcyc.py:218` resample('ME')
+- `strategy_dogsofthedow.py:124` resample('ME')
+- `strategy_dynmom.py:356` resample('ME')
+- `strategy_dynmom.py:367` resample('ME')
+- `strategy_dynmom.py:377` resample('ME')
+- `strategy_earnrev.py:302` resample('ME')
+- `strategy_earnrev.py:340` resample('ME')
+- `strategy_earnrev.py:399` resample('ME')
+- `strategy_earnrev.py:401` resample('ME')
+- `strategy_econmoat.py:319` resample('ME')
+- `strategy_elder.py:275` resample('ME')
+- `strategy_elder.py:308` resample('ME')
+- `strategy_elder.py:310` resample('ME')
+- `strategy_elder.py:311` resample('ME')
+- `strategy_fcfaristocrats.py:402` resample('ME')
+- `strategy_fidcycle.py:261` resample('ME')
+- `strategy_fxcondmom.py:251` resample('ME')
+- `strategy_fxcondmom.py:282` resample('ME')
+- `strategy_fxcondmom.py:425` resample('ME')
+- `strategy_fxcondmom.py:480` resample('ME')
+- `strategy_fxcondmom.py:484` resample('ME')
+- `strategy_fxhedge.py:241` resample('ME')
+- `strategy_fxhedge.py:242` resample('ME')
+- `strategy_growthcycle.py:234` resample('ME')
+- `strategy_gscore.py:275` resample('ME')
+- `strategy_hymom.py:216` resample('ME')
+- `strategy_idiomom.py:248` freq='M'
+- `strategy_idiomom.py:293` freq='M'
+- `strategy_idiomom.py:354` resample('ME')
+- `strategy_idiomom.py:394` resample('ME')
+- `strategy_idiomom.py:401` resample('ME')
+- `strategy_idiomom.py:425` resample('ME')
+- `strategy_indmom.py:208` resample('ME')
+- `strategy_indmom.py:241` resample('ME')
+- `strategy_indmom.py:312` resample('ME')
+- `strategy_istec.py:201` resample('ME')
+- `strategy_istec.py:284` resample('ME')
+- `strategy_ivol.py:174` resample('ME')
+- `strategy_ivy.py:179` resample('M')
+- `strategy_lean_examples.py:166` resample('ME')
+- `strategy_lethalcombo.py:412` resample('ME')
+- `strategy_lethalcombo.py:420` resample('ME')
+- `strategy_libmeta.py:183` resample('ME')
+- `strategy_libmeta.py:214` resample('ME')
+- `strategy_liqmom.py:241` resample('ME')
+- `strategy_liqmom.py:247` resample('ME')
+- `strategy_liqmom.py:286` resample('ME')
+- `strategy_liqmom.py:288` resample('ME')
+- `strategy_longterm_reversal.py:134` resample('ME')
+- `strategy_madistance.py:274` resample('ME')
+- `strategy_mag7_regime.py:185` resample('ME')
+- `strategy_magicquality.py:272` resample('ME')
+- `strategy_minervini.py:207` resample('ME')
+- `strategy_msci_condrebal.py:246` resample('ME')
+- `strategy_msci_condrebal.py:409` resample('ME')
+- `strategy_netnet.py:201` resample('ME')
+- `strategy_netnet.py:203` resample('ME')
+- `strategy_oshaughnessy.py:238` resample('ME')
+- `strategy_oshaughnessy.py:240` resample('ME')
+- `strategy_oshaughnessy.py:300` resample('ME')
+- `strategy_oshaughnessy_mlv.py:282` resample('ME')
+- `strategy_oshaughnessy_mlv.py:283` resample('ME')
+- `strategy_oshaughnessy_mlv.py:284` resample('ME')
+- `strategy_oshaughnessy_mlv.py:285` resample('ME')
+- `strategy_pead.py:330` resample('ME')
+- `strategy_pead.py:363` resample('ME')
+- `strategy_physmom.py:237` resample('ME')
+- `strategy_piotroski.py:210` resample('ME')
+- `strategy_piotroski.py:509` resample('ME')
+- `strategy_piotroski.py:543` resample('ME')
+- `strategy_piotroski.py:586` resample('ME')
+- `strategy_pragmatic_aa.py:338` resample('ME')
+- `strategy_pragmaticaa.py:324` resample('ME')
+- `strategy_pragmaticaa.py:325` resample('ME')
+- `strategy_profitability.py:288` resample('ME')
+- `strategy_qmj.py:305` freq='ME'
+- `strategy_qmj.py:341` resample('ME')
+- `strategy_qmj.py:500` resample('ME')
+- `strategy_quantmom_fip.py:202` resample('ME')
+- `strategy_quantmom_fip.py:203` resample('ME')
+- `strategy_quantmom_fip.py:245` resample('ME')
+- `strategy_qvm.py:242` resample('ME')
+- `strategy_rafidynamic.py:491` resample('ME')
+- `strategy_rafidynamic.py:516` resample('ME')
+- `strategy_rafidynamic.py:538` freq='ME'
+- `strategy_regimes.py:220` resample('ME')
+- `strategy_robeco_dsa.py:281` resample('ME')
+- `strategy_robeco_dsa.py:282` resample('ME')
+- `strategy_sacevs.py:246` resample('ME')
+- `strategy_sacevs.py:256` resample('ME')
+- `strategy_secmom.py:289` resample('ME')
+- `strategy_secmom.py:356` resample('ME')
+- `strategy_secmom.py:370` resample('ME')
+- `strategy_sector_andreu.py:149` resample('ME')
+- `strategy_sector_andreu.py:348` resample('ME')
+- `strategy_sector_andreu.py:357` resample('ME')
+- `strategy_sector_asalpha.py:156` freq='ME'
+- `strategy_sector_asalpha.py:262` resample('ME')
+- `strategy_sector_asalpha.py:321` resample('ME')
+- `strategy_sector_bcm.py:218` resample('ME')
+- `strategy_sector_blacklitterman.py:154` resample('ME')
+- `strategy_sector_blacklitterman.py:232` resample('ME')
+- `strategy_sector_dns.py:241` resample('ME')
+- `strategy_sector_finimize.py:242` resample('ME')
+- `strategy_sector_hec.py:362` resample('ME')
+- `strategy_sector_miao.py:254` resample('ME')
+- `strategy_sector_miao.py:265` resample('ME')
+- `strategy_sector_miao.py:266` resample('ME')
+- `strategy_sector_miao.py:267` resample('ME')
+- `strategy_sector_miao.py:269` resample('ME')
+- `strategy_sector_rbi.py:215` resample('ME')
+- `strategy_sector_sarwar.py:185` freq='ME'
+- `strategy_sector_sarwar.py:242` resample('ME')
+- `strategy_sector_sarwar.py:345` resample('ME')
+- `strategy_sector_sassetti.py:192` freq='ME'
+- `strategy_sector_sassetti.py:415` resample('ME')
+- `strategy_sector_zarattini.py:206` resample('ME')
+- `strategy_sectordef.py:194` resample('ME')
+- `strategy_sectordef.py:200` resample('ME')
+- `strategy_sectordef.py:203` resample('ME')
+- `strategy_sectordef.py:211` resample('ME')
+- `strategy_sectordef.py:364` resample('ME')
+- `strategy_sectordef.py:382` resample('ME')
+- `strategy_sectordef.py:383` resample('ME')
+- `strategy_sectordef.py:466` resample('ME')
+- `strategy_sentiment_canary.py:293` resample('ME')
+- `strategy_sentiment_canary.py:309` resample('ME')
+- `strategy_sentiment_canary.py:316` freq='M'
+- `strategy_sgtrend.py:235` resample('ME')
+- `strategy_sgtrend.py:236` resample('ME')
+- `strategy_sgtrend.py:237` resample('ME')
+- `strategy_shareholder_yield.py:197` resample('ME')
+- `strategy_shareholder_yield.py:228` resample('ME')
+- `strategy_sinalittle.py:211` resample('ME')
+- `strategy_sop.py:206` resample('ME')
+- `strategy_stockmom.py:187` resample('ME')
+- `strategy_stockmom.py:256` resample('ME')
+- `strategy_stockmom3.py:209` resample('ME')
+- `strategy_stockpick.py:514` resample('ME')
+- `strategy_stockpick.py:617` resample('ME')
+- `strategy_stockpick_pit.py:313` resample('ME')
+- `strategy_tacticalyield.py:216` resample('ME')
+- `strategy_tacticalyield.py:217` resample('ME')
+- `strategy_tacticalyield.py:218` resample('ME')
+- `strategy_tfbeta.py:269` resample('ME')
+- `strategy_tqqquptrend.py:200` resample('ME')
+- `strategy_tqqquptrend.py:204` resample('ME')
+- `strategy_tqqquptrend.py:208` resample('ME')
+- `strategy_tqqquptrend.py:209` resample('ME')
+- `strategy_tqqquptrend.py:212` resample('ME')
+- `strategy_treasurymedian.py:269` resample('ME')
+- `strategy_trending_value.py:261` resample('ME')
+- `strategy_turbulence.py:229` resample('ME')
+- `strategy_vapswitch.py:210` resample('ME')
+- `strategy_vcp.py:406` resample('ME')
+- `strategy_virag.py:158` resample('ME')
+- `strategy_weinstein.py:219` resample('ME')
+- `strategy_weinstein.py:221` resample('ME')
+- `strategy_weinstein.py:222` resample('ME')
+- `strategy_weinstein.py:223` resample('ME')
+- `synthetic_leveraged.py:145` resample('ME')
+- `utils_plotting.py:89` resample('ME')
+- `utils_plotting.py:100` resample('ME')
+
+## Appendix D: unused code (Ruff)
+- algo.py:3:20: F401 [*] `typing.Optional` imported but unused
+- algo.py:5:8: F401 [*] `itertools` imported but unused
+- algo.py:6:8: F401 [*] `copy` imported but unused
+- algo.py:7:27: F401 [*] `scipy.special.comb` imported but unused
+- algo.py:750:13: F841 Local variable `year_list` is assigned to but never used
+- attribution_analyzer.py:72:9: F841 Local variable `cum_excess` is assigned to but never used
+- attribution_analyzer.py:177:13: B007 Loop control variable `key` not used within loop body
+- compare_spy200.py:17:17: F401 [*] `numpy` imported but unused
+- compare_spy200.py:37:5: F401 [*] `universe8.ACA` imported but unused
+- compare_spy200.py:37:10: F401 [*] `universe8.BAA` imported but unused
+- compare_spy200.py:37:15: F401 [*] `universe8.CAA` imported but unused
+- compare_spy200.py:37:40: F401 [*] `universe8.GPM` imported but unused
+- compare_spy200.py:37:45: F401 [*] `universe8.GPMV` imported but unused
+- compare_spy200.py:37:51: F401 [*] `universe8.HAA` imported but unused
+- compare_spy200.py:38:5: F401 [*] `universe8.VANGUARD_DUAL` imported but unused
+- compare_spy200.py:38:20: F401 [*] `universe8.VIRAG` imported but unused
+- compare_spy200.py:52:26: F401 [*] `strategy_dm3.DM_MODE_REGISTRY` imported but unused
+- crp.py:14:8: F401 [*] `logging` imported but unused
+- crp.py:85:13: RUF059 Unpacked variable `fig` is never used
+- generate_dashboard.py:395:19: RUF059 Unpacked variable `lazy_src` is never used
+- holdings_combiner.py:27:17: F401 [*] `numpy` imported but unused
+- loaderTicker.py:13:8: F401 [*] `os` imported but unused
+- lp_algo.py:9:17: F401 [*] `numpy` imported but unused
+- lp_algo.py:10:22: F401 [*] `datetime.datetime` imported but unused
+- lp_algo.py:10:32: F401 [*] `datetime.timedelta` imported but unused
+- lp_algo.py:11:8: F401 [*] `calendar` imported but unused
+- lp_algo.py:15:20: F401 [*] `result.AlgoResult` imported but unused
+- lp_algo.py:42:18: RUF059 Unpacked variable `first_valid` is never used
+- regime_models.py:137:13: B007 Loop control variable `it` not used within loop body
+- regime_models.py:310:8: RUF059 Unpacked variable `D` is never used
+- regime_models.py:323:13: B007 Loop control variable `it` not used within loop body
+- research/beargate_reentry/goal1_beargate.py:11:17: F401 [*] `numpy` imported but unused
+- research/beargate_reentry/goal3_combined.py:14:17: F401 [*] `numpy` imported but unused
+- research/beargate_reentry/goal3_combined.py:19:41: F401 [*] `goal1_beargate.blend_weights` imported but unused
+- research/crisis_detection/analyze_10_algos.py:130:9: B007 Loop control variable `cname` not used within loop body
+- research/crisis_detection/get_remaining.py:2:17: F401 [*] `time` imported but unused
+- research/crisis_detection/get_remaining.py:7:17: F401 [*] `numpy` imported but unused
+- research/fp_cleanup/test_refinements.py:157:8: F401 [*] `os` imported but unused
+- research/sahm_faber/test_sahm_faber.py:87:5: F841 Local variable `eq_base` is assigned to but never used
+- research/sahm_faber/test_sahm_faber.py:88:5: F841 Local variable `eq_gate` is assigned to but never used
+- research/sandbox/sandbox_strategy_commdualmom.py:246:9: F841 Local variable `rets` is assigned to but never used
+- result.py:91:12: RUF059 Unpacked variable `m` is never used
+- result.py:726:9: RUF059 Unpacked variable `is_valid` is never used
+- result.py:726:19: RUF059 Unpacked variable `computed_wealth` is never used
+- result.py:726:36: RUF059 Unpacked variable `expected_wealth` is never used
+- result.py:726:53: RUF059 Unpacked variable `weight_valid` is never used
+- result.py:726:67: RUF059 Unpacked variable `rebalance_valid` is never used
+- run_all_strategies.py:506:17: RUF059 Unpacked variable `reg_name` is never used
+- run_bestfolio_long.py:28:17: F401 [*] `numpy` imported but unused
+- strategy_bac.py:125:5: F841 Local variable `ohlcv` is assigned to but never used
+- strategy_blitzvv.py:327:13: RUF059 Unpacked variable `val` is never used
+- strategy_blitzvv.py:373:19: RUF059 Unpacked variable `C` is never used
+- strategy_breadth_hmm.py:160:61: F401 [*] `regime_models._stationary` imported but unused
+- strategy_breadth_hmm.py:480:17: B007 Loop control variable `j` not used within loop body
+- strategy_breakdown.py:325:9: B007 Loop control variable `k` not used within loop body
+- strategy_breakdown.py:403:9: F841 Local variable `px` is assigned to but never used
+- strategy_breakdown.py:569:5: F841 Local variable `s` is assigned to but never used
+- strategy_buffetteffect.py:140:8: F401 [*] `os` imported but unused
+- strategy_buffetteffect.py:144:26: F401 [*] `typing.List` imported but unused
+- strategy_capitalmind_chase.py:160:17: F401 [*] `numpy` imported but unused
+- strategy_carlsonvanguard.py:313:17: B007 Loop control variable `role` not used within loop body
+- strategy_carrymom2.py:310:17: B007 Loop control variable `cls` not used within loop body
+- strategy_commdualmom.py:258:9: F841 Local variable `rets` is assigned to but never used
+- strategy_commodityvalue.py:289:13: B007 Loop control variable `sec` not used within loop body
+- strategy_darvas.py:228:9: RUF059 Unpacked variable `box_top_d` is never used
+- strategy_defabsret.py:370:34: RUF059 Unpacked variable `years` is never used
+- strategy_defcyc.py:346:9: F841 Local variable `sectors` is assigned to but never used
+- strategy_defcyc.py:471:13: F841 Local variable `peak_val` is assigned to but never used
+- strategy_dmsblends.py:117:17: F401 [*] `numpy` imported but unused
+- strategy_dmsglobalnav.py:101:17: F401 [*] `numpy` imported but unused
+- strategy_dogsofthedow.py:237:9: RUF059 Unpacked variable `dy` is never used
+- strategy_dogsofthedow.py:237:13: RUF059 Unpacked variable `mem` is never used
+- strategy_dynmom.py:340:13: F841 Local variable `d` is assigned to but never used
+- strategy_dynmom.py:399:28: RUF059 Unpacked variable `vols` is never used
+- strategy_earnings_breadth.py:104:17: F401 [*] `numpy` imported but unused
+- strategy_earnrev.py:140:17: F401 [*] `numpy` imported but unused
+- strategy_erptiming.py:122:8: F401 [*] `os` imported but unused
+- strategy_finrl.py:102:17: F401 [*] `numpy` imported but unused
+- strategy_flexshort.py:348:29: RUF059 Unpacked variable `bil` is never used
+- strategy_fx_safehaven.py:317:9: F841 Local variable `rets_m` is assigned to but never used
+- strategy_hestonsadka.py:146:17: F401 [*] `numpy` imported but unused
+- strategy_holygrail.py:284:13: F841 Local variable `d` is assigned to but never used
+- strategy_holygrail.py:285:13: F841 Local variable `nxt` is assigned to but never used
+- strategy_holygrail.py:351:9: F841 Local variable `entries` is assigned to but never used
+- strategy_hymom.py:110:17: F401 [*] `numpy` imported but unused
+- strategy_hymom.py:114:20: F401 [*] `result.AlgoResult` imported but unused
+- strategy_indmom.py:111:8: F401 [*] `sys` imported but unused
+- strategy_industry_trends.py:331:9: RUF059 Unpacked variable `ew` is never used
+- strategy_industry_trends.py:331:13: RUF059 Unpacked variable `rf` is never used
+- strategy_ivy.py:103:17: F401 [*] `numpy` imported but unused
+- strategy_ixtsm.py:169:17: F401 [*] `numpy` imported but unused
+- strategy_lean_examples.py:192:9: F841 Local variable `rets` is assigned to but never used
+- strategy_libmeta.py:183:9: F841 Local variable `px_m` is assigned to but never used
+- strategy_madistance.py:309:5: F841 Local variable `px` is assigned to but never used
+- strategy_mattei_mom.py:138:13: B007 Loop control variable `i` not used within loop body
+- strategy_mlrank.py:111:35: F401 [*] `sklearn.preprocessing.StandardScaler` imported but unused
+- strategy_mlrank.py:830:37: B007 Loop control variable `Barr` not used within loop body
+- strategy_mlrank.py:830:43: B007 Loop control variable `tag` not used within loop body
+- strategy_multifactor_risk.py:326:5: F841 Local variable `t` is assigned to but never used
+- strategy_naaim.py:149:17: F401 [*] `numpy` imported but unused
+- strategy_nightmom.py:306:31: RUF059 Unpacked variable `avg_gross` is never used
+- strategy_nrtz.py:286:20: B007 Loop control variable `c` not used within loop body
+- strategy_nrtz.py:312:17: F841 Local variable `r_ex_full` is assigned to but never used
+- strategy_olps_classic.py:217:5: F841 Local variable `m` is assigned to but never used
+- strategy_olps_modern2.py:121:19: F401 [*] `utils.simplex_proj` imported but unused
+- strategy_olps_pattern.py:201:13: F841 Local variable `var` is assigned to but never used
+- strategy_olps_recent2.py:188:9: RUF059 Unpacked variable `assign` is never used
+- strategy_olps_relp.py:225:5: RUF059 Unpacked variable `n` is never used
+- strategy_olps_relp.py:417:9: F841 Local variable `kappas` is assigned to but never used
+- strategy_pragmatic_aa.py:281:9: F841 Local variable `use_cash` is assigned to but never used
+- strategy_pragmaticaa.py:469:21: F841 Local variable `old` is assigned to but never used
+- strategy_pragmaticaa.py:484:30: B007 Loop control variable `exe` not used within loop body
+- strategy_prefomc.py:241:9: F841 Local variable `first` is assigned to but never used
+- strategy_preholiday.py:180:5: F841 Local variable `is_hol` is assigned to but never used
+- strategy_profitability.py:349:9: F841 Local variable `common_idx` is assigned to but never used
+- strategy_qlib_tra.py:422:9: F841 Local variable `F` is assigned to but never used
+- strategy_qlib_tra.py:508:9: F841 Local variable `m` is assigned to but never used
+- strategy_qlib_tra.py:599:17: RUF059 Unpacked variable `elig` is never used
+- strategy_qlib_tra.py:662:15: RUF059 Unpacked variable `kte` is never used
+- strategy_qlib_tra.py:668:19: RUF059 Unpacked variable `ds` is never used
+- strategy_qlib_tra.py:668:23: RUF059 Unpacked variable `bic` is never used
+- strategy_qlib_tra.py:709:13: F841 Local variable `compute_stats` is assigned to but never used
+- strategy_qlib_tra.py:720:13: F841 Local variable `n` is assigned to but never used
+- strategy_qlib_tra_daily.py:145:20: F401 [*] `torch.nn` imported but unused
+- strategy_qlib_tra_daily.py:146:31: F401 [*] `torch.nn.functional` imported but unused
+- strategy_qlib_tra_daily.py:312:5: F841 Local variable `win_v` is assigned to but never used
+- strategy_qlib_tra_daily.py:551:35: RUF059 Unpacked variable `memb` is never used
+- strategy_qlib_tra_daily.py:616:10: RUF059 Unpacked variable `opens` is never used
+- strategy_qlib_tra_daily.py:616:17: RUF059 Unpacked variable `closes` is never used
+- strategy_qlib_tra_daily.py:686:10: RUF059 Unpacked variable `opens` is never used
+- strategy_qlib_tra_daily.py:686:17: RUF059 Unpacked variable `closes` is never used
+- strategy_qlib_tra_daily.py:686:38: RUF059 Unpacked variable `zfeat` is never used
+- strategy_qlib_tra_daily.py:687:10: RUF059 Unpacked variable `elig` is never used
+- strategy_qlib_tra_daily.py:734:38: RUF059 Unpacked variable `zfeat` is never used
+- strategy_qlib_tra_daily.py:922:36: RUF059 Unpacked variable `yrs` is never used
+- strategy_qmj.py:270:27: F841 Local variable `meta_rows` is assigned to but never used
+- strategy_quantpedia_gtaa.py:297:9: RUF059 Unpacked variable `perf` is never used
+- strategy_ramp.py:359:28: B007 Loop control variable `d` not used within loop body
+- strategy_ramp.py:385:26: B007 Loop control variable `f` not used within loop body
+- strategy_ramp.py:385:29: B007 Loop control variable `r` not used within loop body
+- strategy_ramp.py:396:29: B007 Loop control variable `entry` not used within loop body
+- strategy_rebalflow.py:117:17: F401 [*] `numpy` imported but unused
+- strategy_regimes.py:336:13: B007 Loop control variable `i` not used within loop body
+- strategy_regimes.py:370:9: RUF059 Unpacked variable `factors` is never used
+- strategy_regimes.py:370:18: RUF059 Unpacked variable `z` is never used
+- strategy_regimeswitch.py:407:13: B007 Loop control variable `mi` not used within loop body
+- strategy_reliefgate.py:323:9: F841 Local variable `first` is assigned to but never used
+- strategy_robeco_dsa.py:451:9: RUF059 Unpacked variable `eq_b` is never used
+- strategy_robeco_dsa.py:452:9: RUF059 Unpacked variable `eq_s` is never used
+- strategy_saltydog.py:167:17: F401 [*] `numpy` imported but unused
+- strategy_sbg.py:299:19: RUF059 Unpacked variable `v` is never used
+- strategy_secmom.py:326:21: B007 Loop control variable `sec` not used within loop body
+- strategy_sector_asalpha.py:316:5: F841 Local variable `ff5` is assigned to but never used
+- strategy_sector_miao.py:295:9: F841 Local variable `n_models` is assigned to but never used
+- strategy_sector_miao.py:311:17: F841 Local variable `tr` is assigned to but never used
+- strategy_sector_sarwar.py:405:5: F841 Local variable `ff5` is assigned to but never used
+- strategy_sectordef.py:524:15: B007 Loop control variable `fn` not used within loop body
+- strategy_sgtrend.py:245:17: B007 Loop control variable `cls` not used within loop body
+- strategy_shortinterest.py:460:5: F841 Local variable `bil_eq` is assigned to but never used
+- strategy_shu_jump.py:402:17: F841 Local variable `init` is assigned to but never used
+- strategy_soxlsoxspair.py:372:27: RUF059 Unpacked variable `n` is never used
+- strategy_stockmom.py:100:8: F401 [*] `warnings` imported but unused
+- strategy_stockmom.py:263:9: F841 Local variable `bil_m` is assigned to but never used
+- strategy_stockmom.py:401:32: F401 [*] `utils_plotting.compute_stats` imported but unused
+- strategy_stockmom2.py:107:5: F401 [*] `strategy_stockmom.W13612` imported but unused
+- strategy_stockmom2.py:108:5: F401 [*] `strategy_stockmom.load_stock_panel` imported but unused
+- strategy_stockmom2.py:109:5: F401 [*] `strategy_stockmom.load_bil_monthly` imported but unused
+- strategy_stockmom2.py:168:5: F841 Local variable `af` is assigned to but never used
+- strategy_stockmom3.py:125:48: F401 [*] `strategy_stockmom2.run_modes` imported but unused
+- strategy_stockpick.py:118:8: F401 [*] `warnings` imported but unused
+- strategy_stockpick.py:345:12: F401 [*] `hashlib` imported but unused
+- strategy_stockpick.py:550:21: RUF059 Unpacked variable `pb` is never used
+- strategy_stockpick.py:568:21: F841 Local variable `valid` is assigned to but never used
+- strategy_stockpick.py:713:5: F841 Local variable `panel` is assigned to but never used
+- strategy_stockpick_pit.py:135:8: F401 [*] `warnings` imported but unused
+- strategy_stockpick_pit.py:141:20: F401 [*] `result.AlgoResult` imported but unused
+- strategy_stockpick_pit.py:145:50: F401 [*] `data.investable_universe.ever_members` imported but unused
+- strategy_stockpick_pit.py:353:21: RUF059 Unpacked variable `pb` is never used
+- strategy_stockpick_pit.py:426:32: F401 [*] `utils_plotting.compute_stats` imported but unused
+- strategy_stockpick_pit.py:441:13: F841 Local variable `cov` is assigned to but never used
+- strategy_tango_fundtiming.py:348:9: F841 Local variable `act_l` is assigned to but never used
+- strategy_taylor3day.py:130:17: F401 [*] `numpy` imported but unused
+- strategy_taylor3day.py:236:13: F841 Local variable `d` is assigned to but never used
+- strategy_taylor3day.py:237:13: F841 Local variable `nxt` is assigned to but never used
+- strategy_tfbeta.py:390:9: F841 Local variable `days` is assigned to but never used
+- strategy_tlh.py:505:13: F841 Local variable `total` is assigned to but never used
+- strategy_tlh_stock.py:561:9: F841 Local variable `target_w` is assigned to but never used
+- strategy_tlh_stock.py:570:9: F841 Local variable `first_valid` is assigned to but never used
+- strategy_tlh_stock.py:571:9: F841 Local variable `start_i` is assigned to but never used
+- strategy_tlh_stock.py:1161:14: B007 Loop control variable `eff` not used within loop body
+- strategy_tqxdiversifier.py:157:8: F401 [*] `os` imported but unused
+- strategy_tqxdiversifier.py:161:32: F401 [*] `typing.Optional` imported but unused
+- strategy_tqxdiversifier.py:341:9: RUF059 Unpacked variable `score` is never used
+- strategy_trending_value.py:217:13: F841 Local variable `ratios` is assigned to but never used
+- strategy_trending_value.py:233:17: B007 Loop control variable `name` not used within loop body
+- strategy_turbulence.py:275:5: F841 Local variable `yrs` is assigned to but never used
+- strategy_turtle_multi.py:251:13: F841 Local variable `h` is assigned to but never used
+- strategy_uis.py:130:8: F401 [*] `sys` imported but unused
+- strategy_uis.py:187:5: F841 Local variable `E` is assigned to but never used
+- strategy_uis.py:293:12: RUF059 Unpacked variable `E` is never used
+- strategy_vaa8.py:92:8: F401 [*] `os` imported but unused
+- strategy_vaa8.py:96:20: F401 [*] `yfinance` imported but unused
+- strategy_vaa8.py:97:29: F401 [*] `matplotlib.pyplot` imported but unused
+- strategy_virag.py:221:9: RUF059 Unpacked variable `monthly` is never used
+- strategy_virag.py:259:18: RUF059 Unpacked variable `first_valid` is never used
+- strategy_vixbackward.py:152:17: F401 [*] `numpy` imported but unused
+- strategy_vrba.py:735:17: F841 Local variable `last_sell_type` is assigned to but never used
+- strategy_zakamulin_indrot.py:327:10: RUF059 Unpacked variable `mktrf` is never used
+- strategy_zakamulin_indrot.py:327:17: RUF059 Unpacked variable `rf` is never used
+- stress_overlay.py:17:17: F401 [*] `numpy` imported but unused
+- test_bestfolio_october.py:17:17: F401 [*] `numpy` imported but unused
+- test_faa2_paper2.py:10:18: F401 [*] `pandas` imported but unused
+- test_scoreboard_groupA.py:17:59: F401 [*] `strategy_dynamicmacro.DYNAMICMACRO_MODE_REGISTRY` imported but unused
+- test_scoreboard_groupA.py:18:50: F401 [*] `strategy_mamabear.MAMABEAR_MODE_REGISTRY` imported but unused
+- test_scoreboard_groupA.py:19:57: F401 [*] `strategy_inflationcompass.INFLATIONCOMPASS_MODE_REGISTRY` imported but unused
+- test_scoreboard_groupA.py:20:49: F401 [*] `strategy_adaptive6040.ADAPTIVE6040_MODE_REGISTRY` imported but unused
+- test_scoreboard_groupA.py:22:27: F401 [*] `strategy_equitymanagedfutures.EQUITYMF_MODE_REGISTRY` imported but unused
+- test_scoreboard_groupA.py:23:55: F401 [*] `strategy_centurymomentum.CENTURYMOMENTUM_MODE_REGISTRY` imported but unused
+- test_scoreboard_groupB.py:17:54: F401 [*] `strategy_qtaasectors.QTAASECTORS_MODE_REGISTRY` imported but unused
+- test_scoreboard_groupB.py:18:60: F401 [*] `strategy_mctriplet.MCTRIPLET_MODE_REGISTRY` imported but unused
+- test_scoreboard_groupB.py:19:53: F401 [*] `strategy_rpmomentum.RPMOM_MODE_REGISTRY` imported but unused
+- test_scoreboard_groupB.py:20:59: F401 [*] `strategy_compositemomentum.COMPMOM_MODE_REGISTRY` imported but unused
+- test_scoreboard_groupB.py:21:60: F401 [*] `strategy_goldxmomentum.GOLDXMOM_MODE_REGISTRY` imported but unused
+- test_scoreboard_groupB.py:22:43: F401 [*] `strategy_rpgoldscv.RPGOLDSCV_MODE_REGISTRY` imported but unused
+- test_scoreboard_groupB.py:23:45: F401 [*] `strategy_russelldms.RUSSELLDMS_MODE_REGISTRY` imported but unused
+- test_scoreboard_groupC.py:16:43: F401 [*] `strategy_vixshield.VIXSHIELD_MODE_REGISTRY` imported but unused
+- test_scoreboard_groupC.py:17:41: F401 [*] `strategy_tqqqband.TQQQBAND_MODE_REGISTRY` imported but unused
+- test_scoreboard_groupC.py:18:47: F401 [*] `strategy_rvolshifter.RVOLSHIFTER_MODE_REGISTRY` imported but unused
+- test_scoreboard_groupC.py:19:47: F401 [*] `strategy_tqqquptrend.TQQQUPTREND_MODE_REGISTRY` imported but unused
+- test_scoreboard_groupC.py:20:41: F401 [*] `strategy_dualgate.DUALGATE_MODE_REGISTRY` imported but unused
+- test_scoreboard_groupF.py:10:17: F401 [*] `numpy` imported but unused
+- test_scoreboard_groupF.py:21:5: F841 Local variable `have` is assigned to but never used
+- test_timing_convention.py:200:9: F841 Local variable `assignment_text` is assigned to but never used
+- test_timing_convention.py:309:5: F841 Local variable `class_source` is assigned to but never used
+- tests/test_indicators.py:11:8: F401 [*] `pytest` imported but unused
+- tests/test_regression.py:29:17: F401 [*] `numpy` imported but unused
+- tests/test_regression.py:231:23: RUF059 Unpacked variable `actual` is never used
+- tests/test_tier2_smoke.py:21:8: F401 [*] `glob` imported but unused
+- universe8.py:9:20: F401 [*] `typing.Dict` imported but unused
+- utils.py:9:27: F401 [*] `scipy.special.comb` imported but unused
+- utils.py:10:19: F401 [*] `seaborn` imported but unused
+- utils.py:11:8: F401 [*] `pickle` imported but unused
+- utils.py:12:8: F401 [*] `hashlib` imported but unused
+- utils.py:13:8: F401 [*] `warnings` imported but unused
+- utils.py:21:18: F401 [*] `tqdm.tqdm` imported but unused
+- utils.py:22:29: F401 [*] `matplotlib.pyplot` imported but unused
+- utils.py:31:20: F401 [*] `typing.List` imported but unused
+- utils.py:32:19: F401 [*] `numpy.diag` imported but unused
+- utils.py:32:25: F401 [*] `numpy.log` imported but unused
+- utils.py:32:30: F401 [*] `numpy.sqrt` imported but unused
+- utils.py:32:36: F401 [*] `numpy.trace` imported but unused
+- utils.py:33:26: F401 [*] `numpy.linalg.inv` imported but unused
+- utils.py:34:20: F401 [*] `typing.Optional` imported but unused
+- utils.py:35:28: F401 [*] `scipy.optimize.linprog` imported but unused
+- utils.py:36:20: F401 [*] `joblib.Parallel` imported but unused
+- utils.py:36:30: F401 [*] `joblib.delayed` imported but unused
+- utils.py:37:24: F401 [*] `numpy.typing` imported but unused
+- utils_plotting.py:25:22: F401 [*] `datetime.datetime` imported but unused
+
+## Appendix E: hardcoded paths
+- `generate_dashboard.py:71` /home/hatch/workspace/ts-spaces/taa-strategy-library-dynamic/server/data/library
+- `holdings_combiner.py:120` /home/hatch/workspace/user/files
+- `research/fp_cleanup/build_framework.py:21` /home/hatch/workspace/taa-repo/data/taa_prices.csv
+- `research/fp_cleanup/build_framework.py:167` /tmp/algo_stats.csv
+- `research/fp_cleanup/build_framework.py:168` /tmp/algo_signals.csv
+- `research/fp_cleanup/build_framework.py:169` /tmp/crisis.csv
+- `research/fp_cleanup/test_refinements.py:24` /tmp/algo_signals.csv
+- `research/fp_cleanup/test_refinements.py:25` /tmp/algo_stats.csv
+- `research/fp_cleanup/test_refinements.py:26` /tmp/crisis.csv
+- `research/fp_cleanup/test_refinements.py:152` /home/hatch/workspace/taa-repo/data/taa_prices.csv
+- `research/fp_cleanup/test_refinements.py:158` /home/hatch/workspace/regime-dashboard/data
+- `research/fp_cleanup/test_refinements.py:245` /tmp/refinement_results.csv
+- `strategy_erptiming.py:401` /home/hatch/workspace/taa-repo/data/erp_timing_validation_20261010.csv
+- `strategy_nrtz.py:426` /tmp/taa_prices_frozen.csv
+- `strategy_tlh_stock.py:1241` /tmp/sp100_prices.csv
+- `utils.py:84` /Users/maulin/Desktop/Stocks/Algorithm_trading/data/IndexC.csv
+
+## Appendix F: import-time mutation
+- `compare_spy200.py:13` os.environ['MPLBACKEND']
+- `compare_spy200.py:15` warnings.filterwarnings
+- `compare_spy200.py:31` sys.modules.setdefault
+- `compare_spy200.py:32` sys.modules.setdefault
+- `crp.py:10` sys.path.append
+- `research/crisis_detection/analyze_10_algos.py:9` warnings.filterwarnings
+- `research/crisis_detection/analyze_10_algos.py:11` sys.path.insert
+- `research/crisis_detection/get_remaining.py:3` warnings.filterwarnings
+- `research/crisis_detection/get_remaining.py:4` sys.path.insert
+- `research/fp_cleanup/build_framework.py:19` warnings.filterwarnings
+- `research/fp_cleanup/test_refinements.py:19` warnings.filterwarnings
+- `research/fp_cleanup/test_refinements.py:88` results.append
+- `research/fp_cleanup/test_refinements.py:103` results.append
+- `research/fp_cleanup/test_refinements.py:106` results.append
+- `research/fp_cleanup/test_refinements.py:107` results.append
+- `research/fp_cleanup/test_refinements.py:114` results.append
+- `research/fp_cleanup/test_refinements.py:118` results.append
+- `research/fp_cleanup/test_refinements.py:130` results.append
+- `research/fp_cleanup/test_refinements.py:137` results.append
+- `research/fp_cleanup/test_refinements.py:144` results.append
+- `research/fp_cleanup/test_refinements.py:205` results.append
+- `research/fp_cleanup/test_refinements.py:209` results.append
+- `research/fp_cleanup/test_refinements.py:213` results.append
+- `research/fp_cleanup/test_refinements.py:220` results.append
+- `research/fp_cleanup/test_refinements.py:224` results.append
+- `research/fp_cleanup/test_refinements.py:228` results.append
+- `research/olps_extended_validate.py:9` sys.path.insert
+- `research/olps_relp_validate.py:8` sys.path.insert
+- `research/sandbox/sandbox_strategy_commdualmom.py:152` loop: COMM_MODE_REGISTRY[f'commdual_x{_x}_m{_m}_rel']
+- `research/sandbox/sandbox_strategy_commdualmom.py:162` loop: COMM_MODE_REGISTRY[f'commdual_x{_x}_m{_m}_dual']
+- `run_all_strategies.py:23` os.environ['MPLBACKEND']
+- `run_all_strategies.py:27` os.environ.setdefault
+- `run_all_strategies.py:30` warnings.filterwarnings
+- `run_all_strategies.py:43` matplotlib.use
+- `run_all_strategies.py:57` sys.modules.setdefault
+- `run_all_strategies.py:58` sys.modules.setdefault
+- `run_all_strategies.py:60` sys.path.insert
+- `run_bestfolio_long.py:32` sys.path.insert
+- `strategy_accruals.py:128` sys.path.insert
+- `strategy_acquirers_multiple.py:134` sys.path.insert
+- `strategy_acquirers_multiple.py:138` sys.path.insert
+- `strategy_assetgrowth.py:115` sys.path.insert
+- `strategy_atrtiming.py:128` sys.path.insert
+- `strategy_bab.py:211` sys.path.insert
+- `strategy_bab.py:215` sys.path.insert
+- `strategy_babcrash.py:154` sys.path.insert
+- `strategy_canslim.py:137` sys.path.insert
+- `strategy_carrymom2.py:178` sys.path.insert
+- `strategy_commdualmom.py:164` loop: COMM_MODE_REGISTRY[f'commdual_x{_x}_m{_m}_rel']
+- `strategy_commdualmom.py:174` loop: COMM_MODE_REGISTRY[f'commdual_x{_x}_m{_m}_dual']
+- `strategy_conservative.py:175` sys.path.insert
+- `strategy_conservative.py:179` sys.path.insert
+- `strategy_darvas.py:134` sys.path.insert
+- `strategy_defabsret.py:132` sys.path.insert
+- `strategy_defabsret.py:135` sys.path.insert
+- `strategy_donchian_ma.py:122` sys.path.insert
+- `strategy_dynmom.py:218` sys.path.insert
+- `strategy_dynmom.py:222` sys.path.insert
+- `strategy_econmoat.py:183` sys.path.insert
+- `strategy_econmoat.py:186` sys.path.insert
+- `strategy_elder.py:134` sys.path.insert
+- `strategy_fcfaristocrats.py:204` sys.path.insert
+- `strategy_fcfaristocrats.py:208` sys.path.insert
+- `strategy_flexshort.py:194` sys.path.insert
+- `strategy_gscore.py:156` sys.path.insert
+- `strategy_gscore.py:160` sys.path.insert
+- `strategy_hestonsadka.py:153` sys.path.insert
+- `strategy_lethalcombo.py:226` sys.path.insert
+- `strategy_libmeta.py:108` sys.path.insert
+- `strategy_magicquality.py:161` sys.path.insert
+- `strategy_magicquality.py:164` sys.path.insert
+- `strategy_mlrank.py:1019` MODE_REGISTRY.update
+- `strategy_netnet.py:119` sys.path.insert
+- `strategy_nightmom.py:136` sys.path.insert
+- `strategy_oshaughnessy.py:143` sys.path.insert
+- `strategy_oshaughnessy_mlv.py:128` sys.path.insert
+- `strategy_overnight.py:135` sys.path.insert
+- `strategy_piotroski.py:151` sys.path.insert
+- `strategy_profitability.py:107` sys.path.insert
+- `strategy_profitability.py:111` sys.path.insert
+- `strategy_qlib_tra.py:610` MODE_REGISTRY.update
+- `strategy_quantmom_fip.py:142` sys.path.insert
+- `strategy_quantmom_fip.py:146` sys.path.insert
+- `strategy_rebalflow.py:124` sys.path.insert
+- `strategy_sector_compass.py:154` matplotlib.use
+- `strategy_sector_graph.py:166` matplotlib.use
+- `strategy_sector_salotra.py:131` matplotlib.use
+- `strategy_sector_varadi.py:164` matplotlib.use
+- `strategy_sgtrend.py:172` sys.path.insert
+- `strategy_sgtrend.py:175` sys.path.insert
+- `strategy_shareholder_yield.py:138` sys.path.insert
+- `strategy_shareholder_yield.py:142` sys.path.insert
+- `strategy_shortinterest.py:216` sys.path.insert
+- `strategy_stockmom.py:109` sys.path.insert
+- `strategy_stockmom2.py:164` loop: STOCKMOM2_MODE_REGISTRY[_key]
+- `strategy_stockmom2.py:180` loop: STOCKMOM2_MODE_REGISTRY[_key]
+- `strategy_stockmom2.py:184` STOCKMOM2_MODE_REGISTRY['mom2_sp500_lb6_n10_noabs']
+- `strategy_stockmom3.py:177` loop: MODE_REGISTRY[f'mom3_{_cfg}_{_idx}_n{_n}']
+- `strategy_streversal.py:141` sys.path.insert
+- `strategy_tango_fundtiming.py:158` sys.path.insert
+- `strategy_tango_fundtiming.py:160` sys.path.insert
+- `strategy_tfbeta.py:194` sys.path.insert
+- `strategy_trending_value.py:147` sys.path.insert
+- `strategy_trending_value.py:151` sys.path.insert
+- `strategy_vaa8.py:206` loop: VAA_MODE_REGISTRY[_k + '_sahm']
+- `strategy_vapswitch.py:133` sys.path.insert
+- `strategy_vixburst.py:133` sys.path.insert
+- `strategy_volofvol.py:131` sys.path.insert
+- `strategy_waffr.py:164` sys.path.insert
+- `strategy_weinstein.py:135` sys.path.insert
+- `strategy_yieldcurve.py:141` sys.path.insert
+- `test_bestfolio_october.py:21` sys.path.insert
+- `test_faa2_paper2.py:9` os.environ.setdefault
+- `test_groupE.py:4` os.environ.setdefault
+- `test_groupE.py:46` r.update
+- `test_groupE.py:50` rows.append
+- `test_groupE.py:56` r.update
+- `test_groupE.py:60` rows.append
+- `test_groupE.py:65` r.update
+- `test_groupE.py:69` rows.append
+- `test_groupE.py:74` r.update
+- `test_groupE.py:78` rows.append
+- `test_scoreboard_groupA.py:9` os.environ.setdefault
+- `test_scoreboard_groupB.py:10` os.environ.setdefault
+- `test_scoreboard_groupC.py:9` os.environ.setdefault
+- `test_scoreboard_groupD.py:10` os.environ.setdefault
+- `test_scoreboard_groupF.py:8` os.environ.setdefault
+- `test_timing_convention.py:36` os.environ.setdefault
+- `tests/test_import_gate.py:25` sys.path.insert
+- `tests/test_import_gate.py:26` sys.path.insert
+- `tests/test_import_gate.py:50` sys.modules.setdefault
+- `tests/test_registry.py:12` sys.path.insert
+- `tests/test_regression.py:25` sys.path.insert
+- `tests/test_smoke.py:32` sys.path.insert
+- `tests/test_smoke.py:33` sys.path.insert
+- `tests/test_smoke.py:50` sys.modules.setdefault
+- `tests/test_tier2_smoke.py:26` sys.path.insert
+- `tests/test_tier2_smoke.py:27` sys.path.insert

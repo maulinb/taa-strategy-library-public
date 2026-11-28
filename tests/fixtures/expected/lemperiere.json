@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_lemperiere",
+ "mode": "lemp5_ls",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.04064165487015603,
+ "sharpe": 0.6376441896134355,
+ "maxdd": -0.08875964972342842,
+ "final_equity": 1.220217850003274,
+ "n_periods": 1259
+}

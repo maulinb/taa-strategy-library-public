@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_olps_classic",
+ "mode": "anticor_w10",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.31286758924633307,
+ "sharpe": 0.7225876420469368,
+ "maxdd": -0.8201970928774366,
+ "final_equity": 24.49604057145818,
+ "n_periods": 2961
+}

@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_growthcycle",
+ "mode": "ggcem_link_original",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.09239458851725257,
+ "sharpe": 1.33863678129401,
+ "maxdd": -0.05114139334552892,
+ "final_equity": 1.3063285508185147,
+ "n_periods": 762
+}

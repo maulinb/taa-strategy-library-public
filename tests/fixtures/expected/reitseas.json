@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_reitseas",
+ "mode": "reitseas",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.003936725234166216,
+ "sharpe": 0.10082900093938989,
+ "maxdd": -0.33006295928770835,
+ "final_equity": 1.0225618415949298,
+ "n_periods": 1431
+}

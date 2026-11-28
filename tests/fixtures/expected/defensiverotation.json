@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_defensiverotation",
+ "mode": "defrot_default",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.005425811939106628,
+ "sharpe": 0.14742323755536174,
+ "maxdd": -0.07990164409353617,
+ "final_equity": 1.016496867614906,
+ "n_periods": 762
+}

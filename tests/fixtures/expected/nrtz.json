@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_nrtz",
+ "mode": "pooltech_mv",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.010658743034425155,
+ "sharpe": 5.39553948207033,
+ "maxdd": -0.00208538559183713,
+ "final_equity": 1.054397614779735,
+ "n_periods": 1259
+}

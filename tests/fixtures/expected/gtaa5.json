@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_gtaa5",
+ "mode": "gtaa5",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.054842413719456085,
+ "sharpe": 1.0151035284112715,
+ "maxdd": -0.045452299809380925,
+ "final_equity": 1.2375601228556459,
+ "n_periods": 1006
+}

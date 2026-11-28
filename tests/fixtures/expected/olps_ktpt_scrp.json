@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_olps_ktpt_scrp",
+ "mode": "ktpt_w5",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.10419429325881113,
+ "sharpe": 0.6281053489728167,
+ "maxdd": -0.40888245057252204,
+ "final_equity": 3.204679518140293,
+ "n_periods": 2961
+}

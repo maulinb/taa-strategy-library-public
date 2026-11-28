@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_pairedswitch",
+ "mode": "pairedswitch_spy_tlt",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.02606391247985651,
+ "sharpe": 0.24711494815119045,
+ "maxdd": -0.223458097157885,
+ "final_equity": 1.128616378935931,
+ "n_periods": 1185
+}

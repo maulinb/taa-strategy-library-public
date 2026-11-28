@@ -1,0 +1,25 @@
+# Economic Momentum and Currency Returns — Dahlquist & Hasseltoft (2020)
+
+- **Paper:** Magnus Dahlquist & Henrik Hasseltoft, "Economic Momentum and Currency Returns", Journal of Financial Economics 136(1), 152–167 (2020), DOI 10.1016/j.jfineco.2019.09.002.
+- **Working paper:** Swedish House of Finance Research Paper No. 16-14, SSRN 2579666 (Mar 2019 draft, 70pp). The JFE version is paywalled; the working paper circulates freely.
+- **Full-text URLs tried (2026-10-27):**
+  - `https://assets.super.so/e46b77e7-ee08-445e-b43f-4ffd88ae0a0e/files/7f87a876-75db-4ec6-9d90-a7daa19e0a6c.pdf` — HTTP 403 to programmatic fetch (curl and urllib, default UA). **Full text was read in full via browser.open from this mirror** (Sections 2–3, Tables 1/3/4/7, Appendix Tables 1/3/4/5 extracted 2026-10-27).
+  - `https://papers.ssrn.com/sol3/Delivery.cfm/2579666.pdf` — returns an 18KB JS challenge page, not a PDF.
+  - `https://www.zora.uzh.ch/id/eprint/113006/1/DahlquistHasseltoft2015.pdf` — returns an HTML error page.
+- **Captured:** 2026-10-27. **No PDF could be saved** — all three mirrors block programmatic download. This directory holds only this source.md (per the `sandbox_strategy_fxmvfactors.py` precedent: save a source.md instead when the PDF is not downloadable). On promotion, re-attempt the PDF capture and check it into this folder on main.
+
+## Headline claims (our implementation targets)
+
+1. Five OECD fundamentals per country: industrial production, retail sales, unemployment, CPI, PPI. Activity index = equal-weighted average of growth rates of IP, retail sales, inverse of unemployment; inflation index = equal-weighted average of growth rates of CPI, PPI (Sec. 2.2).
+2. Trend measure (Sec. 3.1): `z_{c,i,l,t} = ln(X_{c,i,t}) − ln(X_{c,i,t−l})`, lookbacks l = 1–60 months.
+3. Information lag (fn 6): "The results are based on using three-month-lagged information when forming portfolios to guarantee that investors had access to relevant macro information when rebalancing and to address the fact that macro data are often published with a lag. However, such information lagging has a small impact on the final results. A three-month lag together with a minimum lookback period of one month means that the first portfolio weights are formed in May 1976 (based on the growth rate in the fundamental indices between January and February 1976) and that the monthly returns for the trend strategies start in June 1976."
+4. Portfolio weights (Sec. 3.2, Eq. 1, Asness–Moskowitz–Pedersen rank weighting): `w = κ_t (rank(z) − mean rank)`, κ scales to $1 long / $1 short, dollar-neutral. 120 substrategies (2 indices × 60 lookbacks), aggregated by inverse past volatility — EWMA vol of strategy returns on daily spot returns, RiskMetrics λ=0.94, 3-year burn-in equal-weighted (fn 7). Monthly end-of-month rebalance.
+5. Excess return `R_{c,t+1} = (S_{c,t+1} − F_{c,t})/F_{c,t}` (forward-based). Benchmarks: carry (rank on forward premia), momentum (12m past returns), value (−60m log change in real exchange rate), all rank-weighted dollar-neutral.
+6. Published (21-country combo, 1976–2017): Sharpe **0.70** (activity 0.39, inflation 0.66; short 1–12m 0.43, long 37–60m 0.80; skew −0.65, excess kurtosis 2.92); carry 0.57, momentum 0.25, value 0.42. Combo alpha vs carry/mom/value **1.36%/yr = 58% of mean return (~2.34%/yr)**. Carry alpha 2.83%/yr → **0.99% and insignificant** once combo added (subsumption claim). 10bp spread: combo 0.70 → 0.64. Worst months Oct 2008 −4.46%, Sep 2008 −4.25%, Jul 1977 −3.42%; best Jan 2003 +3.06%, Jun 2003 +2.91%, Dec 2001 +2.91%.
+7. G10 combo (Sec. 4.7 — our target): Sharpe **0.55**, skew −0.61, excess kurtosis 2.48. G10 per Appendix Table 1: Australia, Canada, Germany/Eurozone, Japan, New Zealand, Norway, Sweden, Switzerland, United Kingdom, United States (home); paper G10 begins AUD/NZD Dec 1996, JPY Jun 1978, rest Jan 1976. G10 subperiods (21-ccy combo): first half Sharpe 0.73, second half 0.69.
+
+## Sandbox implementation
+
+`research/sandbox/sandbox_strategy_countrymom.py` — labeled G10 reconstruction (9 traded currencies vs the paper's 21; CIP forward proxy from 3M rates instead of 1M forwards; monthly EWMA vol instead of daily). Modes: `combo`, `activity`, `inflation`, `short`, `medium`, `long`, `carry` (benchmark). Data: `data/countrymom_macro.csv` + `data/countrymom_fx.csv` (builder `data/pull_countrymom_macro.py`, DBnomics OECD MEI + FRED). Spec: `docs/specs/countrymom.md`.
+
+Validation (2026-10-27, lag-3 headline, 1971-02 → 2024-04, n=638): combo Sharpe 0.33 (paper-window 1976–2017: 0.42) vs the paper's G10 0.55; carry control alpha 0.29%/yr (t=0.56) — the subsumption claim does NOT replicate. Lag sensitivity: paper-window Sharpe 0.56 at lag 0, 0.51 at lag 1, 0.42 at lag 3 — the paper's headline numbers behave like a ~0–1 month effective information lag, contrary to fn 6's "small impact" remark. Verdict PARTIAL; promotion NOT recommended on current numbers. See the strategy file's WHERE TO FIND RESULTS section for the full ledger.

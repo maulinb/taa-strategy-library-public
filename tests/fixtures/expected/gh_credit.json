@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_gh_credit",
+ "mode": "gh_credit",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": -0.0017868065450702408,
+ "sharpe": -0.01031290551431793,
+ "maxdd": -0.2175733482667528,
+ "final_equity": 0.9871247663433642,
+ "n_periods": 1826
+}

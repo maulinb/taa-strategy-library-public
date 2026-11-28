@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_cashtranche",
+ "mode": "cashtranche_base",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.0752392734496743,
+ "sharpe": 0.5760038399439145,
+ "maxdd": -0.18333651979445753,
+ "final_equity": 1.5097466239849917,
+ "n_periods": 1431
+}

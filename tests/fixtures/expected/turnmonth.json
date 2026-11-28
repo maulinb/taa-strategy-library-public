@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_turnmonth",
+ "mode": "tom_4d",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.03769802090834773,
+ "sharpe": 0.46935700595516694,
+ "maxdd": -0.27720474529502226,
+ "final_equity": 2.046861320863046,
+ "n_periods": 4878
+}

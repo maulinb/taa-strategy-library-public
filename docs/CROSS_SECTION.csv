@@ -1,0 +1,71 @@
+strategy,family,notes
+strategy_gem4,taa_momentum,BL; classic GEM
+strategy_gtaa5,taa_momentum,BL
+strategy_gtaa4,taa_momentum,BL
+strategy_faber12mhigh,taa_momentum,BL
+strategy_faber_hysteresis,taa_momentum,BL
+strategy_compositedm,taa_momentum,BL
+strategy_compositemomentum,taa_momentum,BL
+strategy_centurymomentum,taa_momentum,BL
+strategy_adaptivemom,taa_momentum,BL
+strategy_dualgate,taa_momentum,BL
+strategy_xsmom,taa_momentum,no BL; XS momentum
+strategy_sgtrend,taa_momentum,no BL; optional light
+strategy_aaa2,allocation,BL
+strategy_haa3,allocation,BL; post-triage
+strategy_daa3,allocation,BL; post-triage
+strategy_baa4,allocation,BL
+strategy_paa2,allocation,BL
+strategy_paaa,allocation,BL
+strategy_adaptive_canary,allocation,BL
+strategy_lazy,allocation,BL
+strategy_aca,allocation,BL
+strategy_defensefirst,allocation,BL
+strategy_crowddiv,allocation,BL; QF-06 approved
+strategy_virag,allocation,BL; last-trading-day approved
+strategy_qvm,factor,BL
+strategy_piotroski,factor,BL
+strategy_oshaughnessy_mlv,factor,BL
+strategy_trendfactor,factor,BL
+strategy_oshaughnessy,factor,no BL; light factor
+strategy_trending_value,factor,no BL
+strategy_canslim,factor,no BL; may need fundamentals
+strategy_dogsofthedow,factor,no BL
+strategy_minervini,factor,no BL
+strategy_olps_classic,olps,BL; light OLPS
+strategy_olps_modern,olps,BL
+strategy_olps_ftl,olps,BL
+strategy_olps_relp,olps,no BL; medium
+strategy_olps_meta,olps,no BL; DEFERRED survivorship — sample mark deferred if fails
+strategy_sentiment_canary,macro,BL
+strategy_regimes,macro,no BL; DEFERRED pre-2006 — mark explained if start issue
+strategy_naaim,macro,no BL; FRED/file
+strategy_rtrc,macro,no BL
+strategy_fidcycle,macro,no BL
+strategy_defcyc,macro,no BL
+strategy_crisisrot,macro,no BL
+strategy_crisisalpha,macro,no BL
+strategy_vixburst,vol,BL
+strategy_vixshield,vol,BL
+strategy_volmanaged,vol,BL
+strategy_vixterm,vol,no BL
+strategy_vixbackward,vol,no BL
+strategy_soxlsoxspair,vol,no BL
+strategy_volcarry,vol,no BL
+strategy_metatrader_nn,ml,BL; HEAVY max1
+strategy_qlib_tra,ml,no BL; HEAVY indep-passed
+strategy_mlrank,ml,no BL; HEAVY
+strategy_fxequity,fx,BL
+strategy_fxxsmr,fx,BL
+strategy_fxcondmom,fx,no BL
+strategy_donchian,file_data,BL
+strategy_turtlesoup,file_data,no BL
+strategy_turtle_multi,file_data,no BL
+strategy_atrtiming,file_data,no BL
+strategy_donchian_ma,file_data,no BL
+strategy_reliefgate,file_data,no BL
+strategy_istec,file_data,no BL
+strategy_vrba,file_data,no BL
+strategy_sacevs,file_data,no BL
+strategy_tango_fundtiming,file_data,no BL
+strategy_commdualmom,file_data,no BL

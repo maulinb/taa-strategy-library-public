@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_herc",
+ "mode": "herc_var",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": -0.012670191794122432,
+ "sharpe": -0.1015230870689979,
+ "maxdd": -0.2026344790075496,
+ "final_equity": 0.9544668254753345,
+ "n_periods": 921
+}

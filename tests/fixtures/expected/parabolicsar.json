@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_parabolicsar",
+ "mode": "sar_longflat",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.028367103177638242,
+ "sharpe": 0.30255840499713066,
+ "maxdd": -0.47692607013199906,
+ "final_equity": 2.565270650481766,
+ "n_periods": 8487
+}

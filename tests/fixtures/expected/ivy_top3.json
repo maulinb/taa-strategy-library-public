@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_ivy_top3",
+ "mode": "ivy_top3_base",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.10514432135938989,
+ "sharpe": 1.2551290776801958,
+ "maxdd": -0.06487697564416328,
+ "final_equity": 1.4722791605361787,
+ "n_periods": 975
+}

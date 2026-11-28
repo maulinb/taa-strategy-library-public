@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_waffr",
+ "mode": "waffr",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.13311452098596632,
+ "sharpe": 0.7845980200685745,
+ "maxdd": -0.5152695351873355,
+ "final_equity": 45.13251830891764,
+ "n_periods": 7682
+}

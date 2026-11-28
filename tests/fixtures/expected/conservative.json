@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_conservative",
+ "mode": "conservative40",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.08842358601261413,
+ "sharpe": 0.5764598572597995,
+ "maxdd": -0.39989216521078463,
+ "final_equity": 2.0569351395567095,
+ "n_periods": 2145
+}

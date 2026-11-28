@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_assetgrowth",
+ "mode": "assetgrowth_ls",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.0009438039257818609,
+ "sharpe": 0.044637006636512246,
+ "maxdd": -0.15496696162022416,
+ "final_equity": 1.0087718048556882,
+ "n_periods": 2333
+}

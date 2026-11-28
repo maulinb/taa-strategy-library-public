@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_anomalyorient",
+ "mode": "anomalyorient_longonly",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.0970175225759673,
+ "sharpe": 1.050181971077963,
+ "maxdd": -0.19165388129848282,
+ "final_equity": 2.589086157608323,
+ "n_periods": 2589
+}

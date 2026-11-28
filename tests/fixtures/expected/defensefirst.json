@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_defensefirst",
+ "mode": "defensefirst_standard",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.09588810123295133,
+ "sharpe": 1.089122058390062,
+ "maxdd": -0.09362482207909917,
+ "final_equity": 1.6819584872153301,
+ "n_periods": 1431
+}

@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_vixbackward",
+ "mode": "vixback_contra",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.047996738033386555,
+ "sharpe": 0.511288444342849,
+ "maxdd": -0.21143021156550357,
+ "final_equity": 1.4045225149604517,
+ "n_periods": 1826
+}

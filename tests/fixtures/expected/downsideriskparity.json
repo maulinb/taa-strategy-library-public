@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_downsideriskparity",
+ "mode": "downside_rp",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.07874958015823608,
+ "sharpe": 1.0143401605423965,
+ "maxdd": -0.10228562335845304,
+ "final_equity": 1.3359920478946337,
+ "n_periods": 963
+}

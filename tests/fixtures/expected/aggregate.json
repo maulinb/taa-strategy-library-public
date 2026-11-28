@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_aggregate",
+ "mode": "bates_granger",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.012454299015801418,
+ "sharpe": 1.1949749271793098,
+ "maxdd": -0.09886014293149892,
+ "final_equity": 1.0637897781061765,
+ "n_periods": 1259
+}

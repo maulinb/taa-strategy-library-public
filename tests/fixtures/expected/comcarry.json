@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_comcarry",
+ "mode": "carry_xs_longonly",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.08645459089819685,
+ "sharpe": 0.5646107187287808,
+ "maxdd": -0.4897586489781218,
+ "final_equity": 9.09062927221005,
+ "n_periods": 6708
+}

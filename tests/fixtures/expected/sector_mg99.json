@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_sector_mg99",
+ "mode": "mg99_longshort",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 2.155799036245858,
+ "sharpe": 1.747424160725064,
+ "maxdd": -0.8971622789600109,
+ "final_equity": 234.838534341597,
+ "n_periods": 1197
+}

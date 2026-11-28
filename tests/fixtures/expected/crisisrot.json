@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_crisisrot",
+ "mode": "crisisrot",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.09115755864777353,
+ "sharpe": 0.7325847520708371,
+ "maxdd": -0.3415203757087597,
+ "final_equity": 11.271417964252134,
+ "n_periods": 6997
+}

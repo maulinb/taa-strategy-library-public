@@ -1,0 +1,31 @@
+name: Data issue
+description: Missing data, blocked downloads, or stale caches.
+title: "[data] "
+labels: ["data-blocked"]
+body:
+  - type: input
+    id: file
+    attributes:
+      label: Affected file or cache
+      placeholder: data/naaim_exposure.csv
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is missing or blocked
+      description: What the strategy needs, what was tried, and the exact error.
+    validations:
+      required: true
+  - type: dropdown
+    id: loud
+    attributes:
+      label: Failure mode
+      options:
+        - Fails loudly (good)
+        - Silently skips or degrades (must be fixed per the no-silent-skip rule)
+  - type: textarea
+    id: workaround
+    attributes:
+      label: Workaround or manual step
+      description: If a human has to do something (e.g. manual download), spell it out.

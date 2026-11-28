@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_uscam",
+ "mode": "uscam_standard",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.04353945335420084,
+ "sharpe": 0.7465790461289746,
+ "maxdd": -0.07445664482712155,
+ "final_equity": 1.1659789281342092,
+ "n_periods": 908
+}

@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_cutlerrsi",
+ "mode": "cutlerrsi_qqq",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.007929725868838444,
+ "sharpe": 0.1397155836547166,
+ "maxdd": -0.2353699227247179,
+ "final_equity": 1.0400542265244976,
+ "n_periods": 1253
+}

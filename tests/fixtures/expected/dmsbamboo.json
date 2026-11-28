@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_dmsbamboo",
+ "mode": "bamboo",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.04721449043230774,
+ "sharpe": 0.6884831309695738,
+ "maxdd": -0.07553507406937898,
+ "final_equity": 1.1893034375719873,
+ "n_periods": 947
+}

@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_rebalflow",
+ "mode": "rebalflow_base",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.04912685902249714,
+ "sharpe": 0.7718890152974723,
+ "maxdd": -0.07675977655081945,
+ "final_equity": 1.2625461149117547,
+ "n_periods": 1225
+}

@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_yieldcurve",
+ "mode": "binary_bil",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.12928097421156126,
+ "sharpe": 1.0073399603232058,
+ "maxdd": -0.18788255454372194,
+ "final_equity": 1.5594763019485411,
+ "n_periods": 921
+}

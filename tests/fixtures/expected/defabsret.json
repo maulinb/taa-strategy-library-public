@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_defabsret",
+ "mode": "defabsret",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.0712756162909498,
+ "sharpe": 0.668216516199576,
+ "maxdd": -0.1932712601847173,
+ "final_equity": 2.085372569811419,
+ "n_periods": 2690
+}

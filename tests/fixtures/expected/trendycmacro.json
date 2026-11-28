@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_trendycmacro",
+ "mode": "trendycmacro_standard",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.060496084681896045,
+ "sharpe": 0.6215804606005413,
+ "maxdd": -0.10872750695452027,
+ "final_equity": 1.2716408964343588,
+ "n_periods": 1031
+}

@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_dualthrust",
+ "mode": "dualthrust_spy_lf",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-31",
+ "cagr": 0.04299201351801463,
+ "sharpe": 0.42833806125804375,
+ "maxdd": -0.3819216655111407,
+ "final_equity": 4.133617445764653,
+ "n_periods": 8496
+}

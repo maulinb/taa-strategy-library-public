@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_compositemomentum",
+ "mode": "composite_standard",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": -0.030853817320251276,
+ "sharpe": -0.39481884978389886,
+ "maxdd": -0.21817143758728552,
+ "final_equity": 0.8924423234834772,
+ "n_periods": 915
+}

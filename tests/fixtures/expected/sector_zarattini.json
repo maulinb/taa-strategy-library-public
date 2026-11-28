@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_sector_zarattini",
+ "mode": "zarattini_dualmom",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 27.894960344837553,
+ "sharpe": 3.8210886199679432,
+ "maxdd": -0.7641527153726342,
+ "final_equity": 8019060.860787904,
+ "n_periods": 1191
+}

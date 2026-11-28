@@ -1,0 +1,16 @@
+a,b,corr
+PortfolioInsurance [cppi_14_daily],PortfolioInsurance [tipp_14_daily],0.9999782491744746
+DMSTriadPlusPlus [triad_135],DMSTriadPlusPlus [triad_plusplus],0.9864910654097391
+DMSTriadPlusPlus [triad],DMSTriadPlusPlus [triad_135],0.9821592593554326
+CDaROptimizer [cdar_90],CDaROptimizer [cdar_95],0.9795459798621454
+AcceleratedDualMomentum [dynamic_bond],AcceleratedDualMomentum [classic],0.9545616374222946
+DMSTriadPlusPlus [triad],DMSTriadPlusPlus [triad_plusplus],0.9503743635875358
+Lazy: MATANA,Lazy: PortfoliosLab Trends,0.9322941466504978
+Lazy: PortfoliosLab Trends,Lazy: FAANG,0.8208662048530373
+Lazy: MATANA,Lazy: FAANG,0.7845552125699538
+CDaROptimizer [cdar_95],Lazy: Gyroscopic Investing Desert,0.7584358844708837
+CDaROptimizer [cdar_90],Lazy: Gyroscopic Investing Desert,0.7543910893495321
+Lazy: Gyroscopic Investing Desert,Adaptive6040 [adaptive6040_standard],0.7001347917329894
+Lazy: PortfoliosLab Trends,Lazy: Gyroscopic Investing Desert,0.6785910225122556
+OvernightMomentum [overnight_mom_top10],OvernightStrategy [overnight_momentum],0.6559514547509241
+Lazy: MATANA,Lazy: Gyroscopic Investing Desert,0.6022189091005801

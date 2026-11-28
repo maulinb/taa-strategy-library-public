@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_bondintl",
+ "mode": "bnd_dualmom",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.01835118321140783,
+ "sharpe": 0.47553576454560453,
+ "maxdd": -0.08898826071922672,
+ "final_equity": 1.1087839444849374,
+ "n_periods": 1431
+}

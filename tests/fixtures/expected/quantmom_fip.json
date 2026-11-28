@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_quantmom_fip",
+ "mode": "qmom_fip",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.1254838837036769,
+ "sharpe": 0.6148883690199866,
+ "maxdd": -0.3625784988420885,
+ "final_equity": 3.4990641190072473,
+ "n_periods": 2670
+}

@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_aapl_earnings",
+ "mode": "aapl_earn_10d",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.0007991690176691879,
+ "sharpe": 0.04418860974029532,
+ "maxdd": -0.31334230362707505,
+ "final_equity": 1.0427224215588307,
+ "n_periods": 13197
+}

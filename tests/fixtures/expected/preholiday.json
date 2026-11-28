@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_preholiday",
+ "mode": "prehol_spy",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.03257046258524987,
+ "sharpe": 1.1592467066609131,
+ "maxdd": -0.05077493032470792,
+ "final_equity": 2.9430356940775897,
+ "n_periods": 8487
+}

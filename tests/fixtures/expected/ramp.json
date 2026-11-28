@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_ramp",
+ "mode": "ramp_base",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.1405716658242826,
+ "sharpe": 0.6621434510138468,
+ "maxdd": -0.31893101705696125,
+ "final_equity": 4.641482962302629,
+ "n_periods": 2941
+}

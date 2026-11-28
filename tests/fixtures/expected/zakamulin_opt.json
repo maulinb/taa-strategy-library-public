@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_zakamulin_opt",
+ "mode": "zakamulin_opt_2regime",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 4.271242269711452,
+ "sharpe": 2.962690000899215,
+ "maxdd": -0.35193110136081185,
+ "final_equity": 8.934941225254576,
+ "n_periods": 332
+}

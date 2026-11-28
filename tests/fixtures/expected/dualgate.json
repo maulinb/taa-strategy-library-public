@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_dualgate",
+ "mode": "dualgate_standard",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": -0.014872567617035481,
+ "sharpe": 0.13247581103212488,
+ "maxdd": -0.4996362071014214,
+ "final_equity": 0.95797736183094,
+ "n_periods": 722
+}

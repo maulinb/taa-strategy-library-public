@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_acquirers_multiple",
+ "mode": "acquirer_ebit",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.08448424890009476,
+ "sharpe": 0.4560154901954066,
+ "maxdd": -0.5279859531137422,
+ "final_equity": 2.5767819882367182,
+ "n_periods": 2941
+}

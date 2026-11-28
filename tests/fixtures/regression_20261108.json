@@ -1,0 +1,188 @@
+{
+  "window": {
+    "start": "2008-01-01",
+    "end": "2024-12-31"
+  },
+  "created": "2026-11-08",
+  "generated_by": "tools/regen_regression_goldens.py",
+  "frozen_manifest": "tests/fixtures/regression_fixtures_manifest.json",
+  "rebased_from": "regression_20261015.json",
+  "n_strategies": 18,
+  "n_succeeded": 17,
+  "strategies": {
+    "strategy_dga:dga": {
+      "cagr": 0.13709535572779719,
+      "sharpe": 0.859831790519442,
+      "maxdd": -0.22417758523719833,
+      "final_equity": 4.6219682607859776,
+      "trading_days": 3109,
+      "actual_start": "2013-01-31",
+      "actual_end": "2024-12-31",
+      "note": "FRED macro + dividend yield [actual window 2013-01-31 to 2024-12-31]"
+    },
+    "strategy_haa3:haa_simple_spy": {
+      "cagr": 0.10567291092715347,
+      "sharpe": 0.9035955218631225,
+      "maxdd": -0.1913861614109521,
+      "final_equity": 4.948156331725239,
+      "trading_days": 4153,
+      "actual_start": "2009-01-30",
+      "actual_end": "2024-12-31",
+      "note": "HAA Simple [actual window 2009-01-30 to 2024-12-31]"
+    },
+    "strategy_haa3:haa_standard": {
+      "cagr": 0.10001650190117628,
+      "sharpe": 0.9300557606620588,
+      "maxdd": -0.13006405179700464,
+      "final_equity": 4.560231177369145,
+      "trading_days": 4153,
+      "actual_start": "2009-01-30",
+      "actual_end": "2024-12-31",
+      "note": "HAA standard [actual window 2009-01-30 to 2024-12-31]"
+    },
+    "strategy_gem4:gem_classic": {
+      "cagr": 0.0782884891016673,
+      "sharpe": 0.5208756017801556,
+      "maxdd": -0.33717268745960105,
+      "final_equity": 3.601405872247426,
+      "trading_days": 4436,
+      "actual_start": "2008-01-01",
+      "actual_end": "2024-12-31",
+      "note": "GEM classic dual momentum [actual window 2008-01-02 to 2024-12-31]"
+    },
+    "strategy_merton_rule:merton1_standard": {
+      "cagr": 0.039516329444595266,
+      "sharpe": 0.6791389661617135,
+      "maxdd": -0.14897370370893692,
+      "final_equity": 1.9325059967082137,
+      "trading_days": 4436,
+      "actual_start": "2008-01-01",
+      "actual_end": "2024-12-31",
+      "note": "Merton rule1 [actual window 2008-01-02 to 2024-12-31]"
+    },
+    "strategy_merton_rule2:merton2_standard": {
+      "cagr": 0.060944292501652564,
+      "sharpe": 0.546374454822706,
+      "maxdd": -0.2693328106648597,
+      "final_equity": 2.733734212207692,
+      "trading_days": 4436,
+      "actual_start": "2008-01-01",
+      "actual_end": "2024-12-31",
+      "note": "Merton rule2 [actual window 2008-01-02 to 2024-12-31]"
+    },
+    "strategy_lazy:MATANA": {
+      "cagr": 0.3944207548216385,
+      "sharpe": 1.4964852453319044,
+      "maxdd": -0.47204112502122486,
+      "final_equity": 124.40768971302423,
+      "trading_days": 3786,
+      "actual_start": "2010-06-29",
+      "actual_end": "2024-12-31",
+      "note": "lazy sample [actual window 2010-06-29 to 2024-12-31]"
+    },
+    "strategy_lazy:S&P 500": {
+      "cagr": 0.10587328000039187,
+      "sharpe": 0.5394536034159221,
+      "maxdd": -0.5229509866620762,
+      "final_equity": 5.533007858573264,
+      "trading_days": 4436,
+      "actual_start": "2008-01-01",
+      "actual_end": "2024-12-31",
+      "note": "lazy sample [actual window 2008-01-02 to 2024-12-31]"
+    },
+    "strategy_lazy:Total Stock Market": {
+      "cagr": 0.10513735457897444,
+      "sharpe": 0.5299680044615378,
+      "maxdd": -0.5253530306545555,
+      "final_equity": 5.4707476284027114,
+      "trading_days": 4436,
+      "actual_start": "2008-01-01",
+      "actual_end": "2024-12-31",
+      "note": "lazy sample [actual window 2008-01-02 to 2024-12-31]"
+    },
+    "strategy_commdualmom:commdual_x3_m3_dual": {
+      "cagr": 0.07318686997990986,
+      "sharpe": 0.45114688303146006,
+      "maxdd": -0.4099563006669429,
+      "final_equity": 3.484337053033045,
+      "trading_days": 4450,
+      "actual_start": "2007-04-30",
+      "actual_end": "2024-12-31",
+      "note": "commodity dual mom X3/M3 [actual window 2007-04-30 to 2024-12-31]"
+    },
+    "strategy_sepplucic:sepplucic_american": {
+      "cagr": 0.12917760427077818,
+      "sharpe": 0.8501357422268321,
+      "maxdd": -0.2323262776210704,
+      "final_equity": 7.050839676358376,
+      "trading_days": 4195,
+      "actual_start": "2008-12-03",
+      "actual_end": "2024-12-31",
+      "note": "Sepp&Lucic american [actual window 2008-12-09 to 2024-12-31]"
+    },
+    "strategy_sepplucic:sepplucic_european": {
+      "cagr": 0.08552938819415412,
+      "sharpe": 0.5607506035430224,
+      "maxdd": -0.282892429165267,
+      "final_equity": 3.7410855968972685,
+      "trading_days": 4195,
+      "actual_start": "2008-12-03",
+      "actual_end": "2024-12-31",
+      "note": "Sepp&Lucic european [actual window 2008-12-09 to 2024-12-31]"
+    },
+    "strategy_sepplucic:sepplucic_tsmom": {
+      "cagr": 0.11181660892988887,
+      "sharpe": 0.7271652089072516,
+      "maxdd": -0.30261677353267236,
+      "final_equity": 5.496160585713026,
+      "trading_days": 4195,
+      "actual_start": "2008-12-03",
+      "actual_end": "2024-12-31",
+      "note": "Sepp&Lucic tsmom [actual window 2008-12-09 to 2024-12-31]"
+    },
+    "strategy_fiveasset:fiveasset_standard": {
+      "cagr": 0.1097834628793044,
+      "sharpe": 0.9731168143748548,
+      "maxdd": -0.19464556769984165,
+      "final_equity": 5.249238638470784,
+      "trading_days": 4153,
+      "actual_start": "2009-01-30",
+      "actual_end": "2024-12-31",
+      "note": "5-asset rotation [actual window 2009-01-30 to 2024-12-31]"
+    },
+    "strategy_fcfaristocrats:fcfaristocrats": {
+      "cagr": 0.14987918714747406,
+      "sharpe": 0.7799223523738736,
+      "maxdd": -0.33478122101967944,
+      "final_equity": 3.3940422553540808,
+      "trading_days": 2203,
+      "actual_start": "2016-04-01",
+      "actual_end": "2024-12-31",
+      "note": "PIT stock picker [actual window 2016-04-01 to 2024-12-31]"
+    },
+    "strategy_accruals:accruals_long": {
+      "cagr": 0.11018826163892426,
+      "sharpe": 0.5268098166872015,
+      "maxdd": -0.3819721375244829,
+      "final_equity": 2.0775855284915488,
+      "trading_days": 1761,
+      "actual_start": "2018-01-02",
+      "actual_end": "2024-12-31",
+      "note": "accruals long [actual window 2018-01-02 to 2024-12-31]"
+    },
+    "strategy_richman2026:richman_base": {
+      "cagr": 0.13714140087455728,
+      "sharpe": 0.8267204840898947,
+      "maxdd": -0.33717268745960105,
+      "final_equity": 7.734766256870389,
+      "trading_days": 4153,
+      "actual_start": "2009-01-30",
+      "actual_end": "2024-12-31",
+      "note": "HAA cap rotation [actual window 2009-01-30 to 2024-12-31]"
+    },
+    "strategy_sentiment_canary:sentiment_vote": {
+      "error": "TypeError: Only valid with DatetimeIndex, TimedeltaIndex or PeriodIndex, but got an instance of 'Index'",
+      "note": "EPU sentiment"
+    }
+  }
+}

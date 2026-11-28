@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_cdaropt",
+ "mode": "cdar_90",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": -0.0024704114282134704,
+ "sharpe": -0.032830944479796696,
+ "maxdd": -0.1284299902148166,
+ "final_equity": 0.9877185163580714,
+ "n_periods": 1259
+}

@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_novelltacticalbond",
+ "mode": "novelltacticalbond_standard",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.023442404290083152,
+ "sharpe": 0.4424597779572234,
+ "maxdd": -0.14755689239831882,
+ "final_equity": 1.1093936132295854,
+ "n_periods": 1129
+}

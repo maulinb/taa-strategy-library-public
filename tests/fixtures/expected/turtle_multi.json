@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_turtle_multi",
+ "mode": "turtle_multi_s2",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.05437014352015557,
+ "sharpe": 0.6150187556018311,
+ "maxdd": -0.17100855322395292,
+ "final_equity": 5.772009991561955,
+ "n_periods": 8344
+}

@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_carlsonadapt6040",
+ "mode": "carlson_adaptive6040",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.11175675973812393,
+ "sharpe": 0.9699947471130491,
+ "maxdd": -0.1257902348229859,
+ "final_equity": 1.7352433812266612,
+ "n_periods": 1311
+}

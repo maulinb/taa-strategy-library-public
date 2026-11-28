@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_diversifieddm",
+ "mode": "ddm_standard",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.07477291012108811,
+ "sharpe": 0.7114895331516318,
+ "maxdd": -0.13351140596344824,
+ "final_equity": 1.3105019388368209,
+ "n_periods": 945
+}

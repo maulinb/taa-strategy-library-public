@@ -1,0 +1,11 @@
+{
+ "strategy": "strategy_stress_ensemble",
+ "mode": "stress_voltarget",
+ "fixture": "market_panel.parquet (2018-2022)",
+ "generated": "2026-10-17",
+ "cagr": 0.04207899864833298,
+ "sharpe": 0.5314433694642882,
+ "maxdd": -0.16041467655124397,
+ "final_equity": 1.3480581647716798,
+ "n_periods": 1826
+}
