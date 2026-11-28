@@ -8,6 +8,9 @@ on:
     paths:
       - "research/sandbox/sandbox_strategy_zhou_zhu_qiang_2012.py"
       - "research/sandbox/prepare_zhou_zhu_qiang_2012_data.py"
+      - "data/ensure_cache.py"
+      - "data/pull_schwert_monthly.py"
+      - "data/pull_historical_us_rf.py"
       - "tests/test_zhou_zhu_qiang_2012_sandbox.py"
       - "tests/test_zhou_zhu_qiang_2012_data_sandbox.py"
       - ".github/workflows/test-zhou-2012-gma.yml"
