@@ -9,12 +9,13 @@ import pandas as pd
 from regime_allocation.features import build_monthly
 from regime_allocation.backtest import walk_forward_regime_weights, run_backtest
 from research.sandbox.sandbox_strategy_yeh_hmm import (
-    YehHMMTactical, _load_author_snapshot, _monthly_inputs,
+    YehHMMTactical, _monthly_inputs,
 )
 
 
 def main():
-    prices, macro = _load_author_snapshot()
+    prices = pd.read_csv("data/prices.csv", index_col=0, parse_dates=True)
+    macro = pd.read_csv("data/macro.csv", index_col=0, parse_dates=True)
     panel = prices.join(macro, how="outer").sort_index()
 
     ref_ret, ref_feat, ref_rf = build_monthly(prices, macro)
