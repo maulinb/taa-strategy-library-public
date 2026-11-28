@@ -11,6 +11,15 @@ from research.sandbox.zakamulin_indrot_fulltext import (
 )
 
 
+def test_month_period_index_accepts_datetime_and_period_indexes():
+    from research.sandbox.zakamulin_indrot_fulltext import month_period_index
+
+    dates = pd.to_datetime(["2020-01-31", "2020-02-28"])
+    expected = pd.PeriodIndex(["2020-01", "2020-02"], freq="M")
+    pd.testing.assert_index_equal(month_period_index(dates), expected)
+    pd.testing.assert_index_equal(month_period_index(expected), expected)
+
+
 def test_market_state_features_match_paper_definitions():
     idx = pd.date_range("2000-01-31", periods=150, freq="ME")
     r = pd.Series(np.linspace(-0.03, 0.04, len(idx)), index=idx)
