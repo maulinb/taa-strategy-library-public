@@ -1,0 +1,72 @@
+name: Process full literature corpus
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/process-literature-corpus.yml"
+      - "docs/literature/**/*.pdf"
+      - "docs/literature/*.pdf"
+      - "research/volume_papers/**/*.pdf"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  extract:
+    name: Extract PDF shard ${{ matrix.shard }}/4
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+      - name: Install PDF tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils
+      - name: Extract assigned PDFs and build manifest
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          python - <<'PY'
+          import csv, hashlib, os, pathlib, subprocess
+          root = pathlib.Path(".")
+          pdfs = sorted(p for p in root.rglob("*") if p.is_file() and p.suffix.lower() == ".pdf" and ".git" not in p.parts)
+          shard = int(os.environ["SHARD"])
+          assigned = pdfs[shard::4]
+          out = pathlib.Path("literature-extracted")
+          out.mkdir(exist_ok=True)
+          rows = []
+          for pdf in assigned:
+              rel = pdf.as_posix()
+              key = hashlib.sha256(rel.encode()).hexdigest()[:16]
+              txt = out / f"{key}.txt"
+              info = subprocess.run(["pdfinfo", str(pdf)], capture_output=True, text=True)
+              pages = ""
+              for line in info.stdout.splitlines():
+                  if line.startswith("Pages:"):
+                      pages = line.split(":", 1)[1].strip()
+                      break
+              result = subprocess.run(["pdftotext", "-layout", str(pdf), str(txt)], capture_output=True, text=True)
+              extracted = txt.read_text(errors="replace") if txt.exists() else ""
+              words = len(extracted.split())
+              status = "ok" if result.returncode == 0 and words >= 100 else ("low_text_or_scan" if result.returncode == 0 else "extract_error")
+              rows.append([rel, key + ".txt", pages, words, status, result.stderr.strip()[:300]])
+          with (out / f"manifest-shard-{shard}.csv").open("w", newline="", encoding="utf-8") as f:
+              w = csv.writer(f)
+              w.writerow(["source_pdf", "text_file", "pages", "word_count", "status", "error"])
+              w.writerows(rows)
+          print(f"Shard {shard}: processed {len(rows)} of {len(pdfs)} PDFs")
+          print("Low text / scan / errors:", sum(r[4] != "ok" for r in rows))
+          PY
+      - name: Upload extracted text and manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: literature-corpus-shard-${{ matrix.shard }}
+          path: literature-extracted/*
+          if-no-files-found: error
+          retention-days: 30
