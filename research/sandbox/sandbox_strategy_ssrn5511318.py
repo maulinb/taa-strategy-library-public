@@ -399,10 +399,14 @@ def walk_forward_weights(
         train_start_calendar = test_start_calendar - pd.DateOffset(years=train_years)
         if test_year == first_oos_year:
             required_history_month = train_start_calendar.to_period("M") - 12
-            if idx[0].to_period("M") > required_history_month:
+            required_history_close = (
+                required_history_month.start_time - pd.offsets.BDay(1)
+            )
+            if idx[0] > required_history_close:
                 raise ValueError(
-                    f"Need at least 12 months of pre-training history through "
-                    f"{required_history_month}; panel begins {idx[0].date()}."
+                    f"Need the prior-month close {required_history_close.date()} "
+                    f"plus 12 full pre-training return months; panel begins "
+                    f"{idx[0].date()}."
                 )
         train_start_pos = int(idx.searchsorted(train_start_calendar))
         train_start = idx[train_start_pos]
@@ -515,7 +519,7 @@ def download_daily_panel(path: str) -> pd.DataFrame:
     from pandas_datareader import data as web
 
     # 1965 is lookback-only warmup; the paper's return sample starts in 1966.
-    start, end = "1965-01-01", "2024-01-01"
+    start, end = "1964-12-30", "2024-01-01"
     ff_daily = web.DataReader(
         "F-F_Research_Data_Factors_daily",
         "famafrench",
@@ -549,9 +553,12 @@ def download_daily_panel(path: str) -> pd.DataFrame:
     close = pd.to_numeric(close, errors="coerce").rename("SP500")
 
     panel = pd.concat([close, rf], axis=1, join="inner").dropna()
-    panel = panel.loc["1965-01-01":"2023-12-31"]
-    if panel.empty or panel.index[0].to_period("M") > pd.Period("1965-01", freq="M"):
-        raise RuntimeError("Downloaded ^GSPC/French RF panel lacks January 1965 lookback history.")
+    panel = panel.loc["1964-12-30":"2023-12-31"]
+    if panel.empty or panel.index[0] > pd.Timestamp("1964-12-31"):
+        raise RuntimeError(
+            "Downloaded ^GSPC/French RF panel lacks the 1964-12-31 anchor "
+            "close required to form the full January 1965 warmup return."
+        )
     os.makedirs(os.path.dirname(path), exist_ok=True)
     panel.to_csv(path, index_label="Date")
     return panel
@@ -573,14 +580,14 @@ def main():
         panel = load_daily_panel(supplied)
     elif os.path.exists(cache):
         panel = load_daily_panel(cache)
-        if panel.index[0].to_period("M") > pd.Period("1965-01", freq="M"):
+        if panel.empty or panel.index[0] > pd.Timestamp("1964-12-31"):
             panel = download_daily_panel(cache)
     else:
         panel = download_daily_panel(cache)
-    if panel.index[0].to_period("M") > pd.Period("1965-01", freq="M"):
+    if panel.empty or panel.index[0] > pd.Timestamp("1964-12-31"):
         raise RuntimeError(
-            "The 1966 training window needs January 1965 daily history for the "
-            "first 12-month Sharpe signal."
+            "The 1966 training window needs the 1964-12-31 anchor close and "
+            "complete January-December 1965 lookback returns."
         )
     oos_start, oos_end = "1971-01-01", "2023-12-31"
     market_daily = daily_excess_log_returns(panel)
