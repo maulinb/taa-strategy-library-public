@@ -33,7 +33,9 @@ class TestZhouSSRN1656460(unittest.TestCase):
         self.assertEqual(moving_average_signal(pd.Series([10., 10., 10.]), 3).iloc[-1], 0.0)
 
     def test_weights_are_binary_and_fully_invested(self):
-        w = timing_weights(panel(40), "DECILE_10", 10).dropna()
+        all_weights = timing_weights(panel(40), "DECILE_10", 10)
+        self.assertTrue((all_weights.iloc[:9]["RF"] == 1.0).all())
+        w = all_weights.dropna()
         np.testing.assert_allclose(w.sum(axis=1), 1.0)
         self.assertTrue(set(w["DECILE_10"].unique()).issubset({0.0, 1.0}))
 
