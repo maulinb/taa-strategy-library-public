@@ -94,7 +94,8 @@ def test_predictor_innovation_and_downside_terms_follow_paper_definitions():
     assert predictors.loc[idx[11], "epsilon"] == -2.0
     assert predictors.loc[idx[11], "downside_epsilon2"] == 4.0
     assert predictors.loc[idx[12], "downside_epsilon2"] == 0.0
-    assert np.isclose(predictors.loc[idx[11], "log_epsilon2"], np.log(4.0 + 1e-8))
+    assert np.isclose(predictors.loc[idx[11], "log_epsilon2"], np.log(4.0))
+    assert np.isclose(predictors.loc[idx[0], "log_epsilon2"], np.log(1e-8))
 
 
 def synthetic_history(n=430):
