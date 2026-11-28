@@ -279,6 +279,7 @@ import pandas as pd
 from algo import Algo  # noqa: E402,F401  (imported for style parity)
 from data.ensure_cache import ensure_cache  # noqa: E402
 from result import AlgoResult  # noqa: E402,F401
+from taa_common.metrics import perf_stats  # noqa: E402
 from trading_calendar import last_trading_days  # noqa: E402
 
 DATA_DIR = os.path.join(REPO_ROOT, "data")
@@ -340,6 +341,9 @@ WK_MODE_REGISTRY = {
 
 MODE_REGISTRY = WK_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"WhiteKnuckle": ["whiteknuckle_standard", "whiteknuckle_vol12m"]}
+
 MOM_MONTHS = 3  # rotation momentum (A2)
 CORE_WEIGHT = 0.50
 ROT_WEIGHT = 0.50
@@ -384,17 +388,14 @@ def _load_panel(tk: dict) -> pd.DataFrame:
 
 
 def _stats(equity: pd.Series) -> dict:
-    yrs = (equity.index[-1] - equity.index[0]).days / 365.25
-    cagr = float(equity.iloc[-1] ** (1.0 / yrs) - 1.0) if yrs > 0 else 0.0
-    r = equity.pct_change().dropna()
-    vol = float(r.std() * np.sqrt(252.0)) if r.std() > 0 else 0.0
-    sharpe = float(r.mean() / r.std() * np.sqrt(252.0)) if r.std() > 0 else 0.0
+    # Canonical definitions, proposal #34
+    s = perf_stats(equity)
     dd = equity / equity.cummax() - 1.0
     return {
-        "cagr": cagr,
-        "vol": vol,
-        "sharpe": sharpe,
-        "maxdd": float(dd.min()),
+        "cagr": s["CAGR"],
+        "vol": s["Vol"],
+        "sharpe": s["Sharpe"],
+        "maxdd": s["MaxDD"],
         "peak": equity.loc[: dd.idxmin()].idxmax(),
         "trough": dd.idxmin(),
     }

@@ -187,12 +187,17 @@ EQUITY_PCT_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"EquityPct": ["kitces_cape", "kingham_continuous", "graham_2575", "ra_contrarian_cape"]}
+
 
 # ============================================================
 # CAPE LOADER
 # ============================================================
 def _refresh_cape_from_multpl(csv_path: str) -> pd.Series | None:
     """Scrape multpl.com Shiller-PE monthly table. Returns month-start series."""
+    if os.environ.get("TAA_OFFLINE", "1").strip().lower() in ("1", "true", "yes", "on"):
+        return None  # offline: use the bundled cache
     try:
         import urllib.request
 

@@ -54,12 +54,16 @@ SOURCE:
     strategy's own daily factor panel. Monthly weights are re-labeled to
     the decision date (end of month t-1) so the runner's B.shift(1) earns
     month t's factor return with month t's weight (previously would have
-    been one month stale). Canonical runner numbers (GROSS of the 30bps
-    one-way cost — the shared runner ignores res.fee; net numbers come
-    from main()): Top-3 EW 9.41% / 1.24 / -15.0%; Proportional 7.74% /
-    1.32 / -10.1%; Long-Short 6.61% / 0.67 / -29.1% (1968-07-01 to
-    2026-08-31). Net-of-cost main(): 8.29% / 1.10 / -17.0%; 6.83% /
-    1.18 / -10.4%; 3.90% / 0.39 / -27.2%.
+    been one month stale). Fee twins (2026-11-20, Maulin's direction):
+    each mode ships twice — the plain mode is GROSS and the `<mode>_net`
+    twin charges the 30bps one-way cost. Canonical runner numbers for
+    the plain (gross) modes: Top-3 EW 9.28% / 1.23 / -16.2%; Proportional
+    7.57% / 1.31 / -10.3%; Long-Short 5.94% / 0.60 / -22.0% (1968-07-01
+    to 2026-08-31). NOTE 2026-11-21: PR #218 (calendar month-end labels
+    mapped to last trading day) moved the gross figures from 9.41/7.74/
+    6.61 to the above (attempt 34, Nov 20, 2026 full-library run); the
+    pre-#218 gross figures are superseded. Net-of-cost (`<mode>_net` twins, matching main()):
+    8.29% / 1.10 / -17.0%; 6.83% / 1.18 / -10.4%; 3.90% / 0.39 / -27.2%.
 
 ALGORITHM INTUITION:
   Factor premiums are not constant — they depend on the macro weather.
@@ -232,7 +236,28 @@ BRODT_MODE_REGISTRY = {
         ),
     },
 }
+
+# Fee twins (2026-11-20, Track 5, Maulin's direction): every fee-charging
+# mode ships as `<mode>_net` with the declared 15bp cost applied; the plain
+# mode is gross (res.fee = 0). The twin shares the base config exactly —
+# only `net_of_fee` / `base_mode` differ — so the rule is identical and
+# only the cost accounting changes. __init__ normalizes to base_mode.
+for _m in list(BRODT_MODE_REGISTRY):
+    BRODT_MODE_REGISTRY[_m + "_net"] = dict(BRODT_MODE_REGISTRY[_m], net_of_fee=True, base_mode=_m)
+
 MODE_REGISTRY = dict(BRODT_MODE_REGISTRY)
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "BrodtRegimeTiming": [
+        "brodt_top3_ew",
+        "brodt_proportional",
+        "brodt_longshort",
+        "brodt_top3_ew_net",
+        "brodt_proportional_net",
+        "brodt_longshort_net",
+    ]
+}
 
 FACTORS = ["Mkt-RF", "SMB", "HML", "RMW", "CMA", "Mom", "ST_Rev", "BAB", "QMJ", "TSMOM"]
 COST_ONE_WAY = 0.0030  # 30bps one-way (Frazzini, Israel & Moskowitz 2018)
@@ -404,7 +429,12 @@ class BrodtRegimeTiming(Algo):
         self.factors = list(FACTORS)
         self.investable = list(FACTORS)
         self.portfolio_type = portfolio_type
-        self.mode = mode
+        # Fee twins (2026-11-20): `<mode>_net` charges the declared 15bp
+        # cost; the plain mode is gross. Normalize to the base mode; the
+        # engine keys off portfolio_type, not the mode string.
+        _entry = BRODT_MODE_REGISTRY.get(mode, {})
+        self.net_of_fee = bool(self.config.get("net_of_fee", _entry.get("net_of_fee", False)))
+        self.mode = self.config.get("base_mode", _entry.get("base_mode", mode))
         self._start_date = None
         self._panel = None
 
@@ -448,6 +478,11 @@ class BrodtRegimeTiming(Algo):
         # the monthly jump days is identical under ffill.
         mw = monthly_weights.copy()
         mw.index = (mw.index.to_period("M") - 1).to_timestamp("M")
+        # #218: map calendar month-end labels to last trading day, so a
+        # weekend month-end no longer delays runner signal application
+        # one trading day.
+        td = prices_daily.index
+        mw.index = pd.DatetimeIndex([td[td <= m].max() for m in mw.index])
 
         px = prices_daily[self.investable].loc[start_date:].sort_index()
         X_d = px.pct_change(fill_method=None).add(1.0).fillna(1.0)
@@ -458,8 +493,9 @@ class BrodtRegimeTiming(Algo):
 
         res = AlgoResult(X_d, B_d, initial_wealth=initial_wealth)
         # fee on |dW| with fee=COST/2 == paper's 30bps one-way on
-        # one-way turnover = sum|dW|/2.
-        res.fee = COST_ONE_WAY / 2.0
+        # one-way turnover = sum|dW|/2. Fee twins (2026-11-20): only
+        # `<mode>_net` charges it; the plain mode is gross (res.fee = 0).
+        res.fee = COST_ONE_WAY / 2.0 if self.net_of_fee else 0.0
         res.mode = self.mode
         return res
 

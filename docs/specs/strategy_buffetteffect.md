@@ -27,9 +27,15 @@ CAGR/Sharpe exists to replicate — stated plainly.
 | `buffetteffect_highrec` | `["highrec"]` (paper Table I ranks 1–12) | 63 trading days | 5 |
 | `buffetteffect_recognized` | `["highrec", "moderate"]` (Table I ranks 1–24) | 63 trading days | 5 |
 | `buffetteffect_control` | `["control"]` (Table II matched funds) | 63 trading days | 5 |
+| `buffetteffect_highrec_bil` | `["highrec"]` (paper Table I ranks 1–12) | 63 trading days | 5 |
+| `buffetteffect_recognized_bil` | `["highrec", "moderate"]` (Table I ranks 1–24) | 63 trading days | 5 |
+| `buffetteffect_control_bil` | `["control"]` (Table II matched funds) | 63 trading days | 5 |
 
 All modes: `holding_days=63`, `min_open=5`, equal-weighted with weights
-reset daily, cash ticker role `BIL` (declared, never loaded — §5).
+reset daily. The three paper modes earn 0% on idle days (the paper's
+Figure IA.5 growth chart is flat there — paper-specified zero); the
+three `_bil` twins (Nov 20, 2026, dual-mode precedent) earn the
+3-month T-bill rate via BIL on idle days (see §5).
 
 ## 2. Universe (exact tickers and roles)
 
@@ -37,9 +43,17 @@ reset daily, cash ticker role `BIL` (declared, never loaded — §5).
   (`data/thirteenf_events.csv`), owned point-in-time by this strategy.
   The traded set is whatever tickers appear in the mode's groups' new-
   position events with price data.
-- **Cash role:** `{"cash": "BIL"}` — declared per the ticker-role
-  convention but **no BIL price data is ever loaded**; idle days earn
-  0% (see §5).
+- **Cash role (dual mode, Nov 20, 2026):** `{"cash": "BIL"}` per the
+  ticker-role convention. Paper modes: idle days earn 0% (the paper's
+  Figure IA.5 chart is flat on idle days — paper-specified zero, kept
+  bit-identical). `_bil` twins: BIL daily returns loaded from the shared
+  `taa_prices.csv` panel via `ensure_cache` (`_load_bil_returns`, raises
+  loudly if missing); the uninvested remainder is an explicit cash
+  position. The cash column is named **TBILL**, not BIL: the 13F universe
+  is dynamic and can itself contain BIL shares (the control leg does),
+  so a "BIL" cash column would overwrite that stock's weights/relatives.
+  `X["TBILL"]` carries BIL's daily returns; a stock BIL column (when
+  present) keeps its own 13F price relatives.
 - `PIT_MANAGED_UNIVERSE = True`: the runner must not apply the common-
   valid-period filter.
 
@@ -55,8 +69,16 @@ reset daily, cash ticker role `BIL` (declared, never loaded — §5).
   `data/cusip_ticker_map.csv`).
 - **Event dating:** entry = first trading day STRICTLY after the filing
   date (`searchsorted(filing.normalize() + 1 day)`); exit = entry + 62
-  trading days (inclusive window = 63 trading days). Filing-day
+  trading days (inclusive HOLDING window = 63 trading days). Filing-day
   information is public on the filing date — no lookahead.
+- **Recording convention (entry-timing fix, Nov 17, 2026):** the window
+  is RECORDED in `B` one trading day earlier — `B[entry−1 .. exit−1]` —
+  so under the runner's Convention-A earning (`B.shift(1)·(X−1)`) the
+  position is held on entry..exit and earns the entry day's
+  close-to-close move: the paper's headline convention. Before the fix
+  the window was recorded at [entry..exit], which under the same shift
+  earned entry+1..exit+1 — the paper's delayed-entry variant,
+  contradicting deviation (3) below.
 - New position = CUSIP absent from the immediately preceding quarter's
   holdings (with the truncated 2013 start, first-ever appearance is
   unknowable; a fund's first observed quarter yields no events).
@@ -73,10 +95,12 @@ reset daily, cash ticker role `BIL` (declared, never loaded — §5).
 ## 4. Signal computation (per day T)
 
 Calendar-time copy portfolio:
-- Each (filing, ticker) event maps to a window [entry, exit] as in §3.
-- `B[entry..exit, ticker] = 1.0` for every open window (overlapping
+- Each (filing, ticker) event maps to a holding window [entry, exit] as
+  in §3, recorded in `B` one trading day earlier:
+  `B[entry−1..exit−1, ticker] = 1.0` for every open window (overlapping
   windows for the same ticker are idempotent — the cell is just 1.0).
-- `n_open(T)` = number of open windows on day T.
+- `n_open(T)` = number of open windows recorded on day T (= positions
+  held on day T+1 under the shift).
 - **Investability rule (paper):** portfolio days require ≥ 5 open
   positions. If `n_open(T) ≥ 5`: each open ticker gets `1/n_open(T)`;
   else all weights are 0.0 (idle day).
@@ -89,22 +113,26 @@ Calendar-time copy portfolio:
 ## 5. Portfolio construction (per day T)
 
 - Long-only, equal-weighted among open positions; sums to 1.0 on
-  investable days, 0.0 on idle days.
-- **Idle days earn 0%** — no BIL prices are loaded despite the declared
-  cash role (the docstring flags this explicitly).
+  investable days, 0.0 on idle days (paper modes).
+- **Idle days:** paper modes earn 0%. `_bil` twins carry an explicit
+  `TBILL` column in B (`1 − stock weights`; 1.0 on idle days, 0.0 when
+  invested) and in X (`1 + BIL daily return`), so B rows sum to 1.0 and
+  the runner credits idle days at the 3-month T-bill rate. Idle shares
+  are small: highrec 2.12%, recognized 1.34%, control 0.12% of days.
 - `X` = daily price gross returns (`pct_change + 1`, NaN → 1.0).
-- Convention: `B[t]` = weights for day t; returns are earned via
+- Convention: `B[t]` = weights decided at day t; returns are earned via
   `B.shift(1)·(X−1)` — the `equity` field returned by `run()` applies
-  this same shift internally. (See the §6 ambiguity note on the
-  docstring's deviation-(3) wording.)
+  this same shift internally. Because windows are recorded one trading
+  day early (§3), the earned holding span is entry..exit and the entry
+  day's move is included.
 
 ## 6. Tie-breaking and comparison-edge summary (normative)
 
 | Decision | Rule |
 |---|---|
-| Entry | First trading day strictly after filing (`searchsorted` + 1 day) |
-| Exit | `min(entry + 62 trading days, last trading day)` — clipped at panel end |
-| Open-position count | `>= 5` investable (inclusive); 4 or fewer = idle day, 0% |
+| Entry | First trading day strictly after filing (`searchsorted` + 1 day); recorded in `B` one trading day earlier so the shift earns it from the entry day |
+| Exit | `min(entry + 62 trading days, last trading day)` — clipped at panel end; recorded one trading day earlier likewise |
+| Open-position count | `>= 5` investable (inclusive); 4 or fewer = idle day, 0% in paper modes / BIL return in `_bil` twins |
 | Duplicate windows (same ticker) | Idempotent — cell stays 1.0 |
 | Ticker without price data | Event dropped (`ev[ticker].isin(prices.columns)`) |
 | Filing after the last trading day | Skipped (`pos >= len(trading)`) |
@@ -118,8 +146,10 @@ names' drawdowns; filing-season clustering gives correlated event risk.
 ## 8. Warmup, validity, and start of track record
 
 - **No warmup** (`min_history_days=0`); the track record starts at the
-  first day with an open position (2013-08-15 control / 2013-11-13
-  recognized / 2013-11-15 highrec in the reference run).
+  first recording day, one trading day before the first entry
+  (2013-08-14 control / 2013-11-12 recognized / 2013-11-14 highrec
+  since the Nov 17, 2026 recording fix; previously the first entry day
+  itself: 2013-08-15 / 2013-11-13 / 2013-11-15).
 - **Panel contract (Oct 18, 2026):** explicitly **exempt** —
   `PIT_MANAGED_UNIVERSE = True`, so `prepare_panel` returns the panel
   untrimmed by contract; the strategy additionally ignores the runner
@@ -132,31 +162,47 @@ names' drawdowns; filing-season clustering gives correlated event risk.
 
 - **Rebalance:** daily — the open set changes as windows enter/expire;
   weights are re-equalized every day among the open positions.
-- **Signal → execution:** the event window's entry day carries the
-  weight in `B`; the runner/shift convention (`B.shift(1)`) applies the
-  one-day execution lag, so the first earned return is the entry→entry+1
-  close-to-close move. (The internal `equity` field uses the identical
-  shift.)
+- **Signal → execution:** the event window is recorded in `B` one
+  trading day before the entry day (the filing date is known before the
+  entry day opens, so the decision is causal); the runner/shift
+  convention (`B.shift(1)`) then earns the position starting with the
+  entry day's close-to-close move — the paper's headline convention.
+  (The internal `equity` field uses the identical shift.) Before
+  Nov 17, 2026 the window was recorded at [entry..exit] and the first
+  earned return was entry→entry+1 — the delayed-entry variant.
 
 ## 10. Worked example (`buffetteffect_highrec`)
 
 Fund X files a 13F on Friday 2024-02-16 disclosing a new position in
 ticker AAA. Entry = Monday 2024-02-19 (first trading day strictly
-after); exit = entry + 62 trading days. On 2024-03-01, 8 windows are
+after); exit = entry + 62 trading days. The window is recorded in `B`
+from Friday 2024-02-16 (one trading day before entry) so AAA is held —
+and earns — from the entry day itself. On 2024-03-01, 8 windows are
 open (≥ 5) → AAA gets 1/8 that day. On a thin day with only 3 open
-windows, all weights are 0.0 and the day earns 0%.
+windows, all weights are 0.0 and the day earns 0% in the paper mode
+(BIL return in the `_bil` twin).
 
 ## 11. Reference results (for validation, not for fitting)
 
-Oct 17, 2026 full-library run (`data/final_summary_report.csv`, File =
-`strategy_buffetteffect.py`):
+Nov 17, 2026 runner trial on the Nov 16 baseline vintage
+(`data/final_summary_report.filtered.csv`, File =
+`strategy_buffetteffect.py`), after the entry-timing fix:
 
-- `buffetteffect_highrec`: **9.25% CAGR / 0.38 Sharpe / −59.23% MaxDD**
-  (2013-11-15 → 2026-10-14).
-- `buffetteffect_recognized`: **14.69% CAGR / 0.62 Sharpe / −55.94% MaxDD**
-  (2013-11-13 → 2026-10-14).
-- `buffetteffect_control`: **11.53% CAGR / 0.59 Sharpe / −37.76% MaxDD**
-  (2013-08-15 → 2026-10-14).
+- `buffetteffect_highrec`: **10.04% CAGR / 0.41 Sharpe / −58.90% MaxDD**
+  (2013-11-14 → 2026-10-14). Pre-fix: 9.25% / 0.38 / −59.23%.
+- `buffetteffect_recognized`: **14.90% CAGR / 0.62 Sharpe / −55.38% MaxDD**
+  (2013-11-12 → 2026-10-14). Pre-fix: 14.69% / 0.62 / −55.95%.
+- `buffetteffect_control`: **11.14% CAGR / 0.57 Sharpe / −37.76% MaxDD**
+  (2013-08-14 → 2026-10-14). Pre-fix: 11.53% / 0.59 / −37.76%.
+
+Dual cash (Nov 20, 2026 runner trial, Nov-20 panel, 0 omitted): the
+three paper modes are BIT-IDENTICAL to the figures above. Twins —
+`buffetteffect_highrec_bil` 10.06% / 0.42 / −58.90% (+0.02pp CAGR),
+`buffetteffect_recognized_bil` 14.91% / 0.62 / −55.38% (+0.01pp),
+`buffetteffect_control_bil` 11.14% / 0.57 / −37.76% (unchanged).
+Idle shares: highrec 2.12%, recognized 1.34%, control 0.12% of days —
+the twins move only modestly because the portfolios are almost always
+invested (filing seasons keep ≥ 5 positions open).
 
 The paper's validation currency is Carhart alpha (see header), not
 CAGR — the highrec-vs-control spread direction is the qualitative
@@ -177,13 +223,17 @@ window — do not compare directly.
    funds).
 6. Amendment unioning per (fund, reportDate); earliest-revealing filing
    dates the event (matches the paper).
-7. **Ambiguity flagged for the reviewer:** the docstring's deviation (3)
-   says headline entry "credits the filing-day close move a real copier
-   may not get", but as coded (`B[entry..]` + `B.shift(1)` earning) the
-   first earned return is entry→entry+1 — the filing-date close move is
-   NOT captured. The code is unambiguous; the docstring wording may
-   describe the paper's convention rather than ours. Marked "needs
-   review" in the code docstring's deviation list.
+7. **Ambiguity flagged for the reviewer — RESOLVED Nov 17, 2026:** the
+   docstring's deviation (3) claims the paper's headline entry, but as
+   originally coded (`B[entry..]` + `B.shift(1)` earning) the first
+   earned return was entry→entry+1 — the paper's delayed-entry variant.
+   The code now records each window one trading day early
+   (`B[entry−1..exit−1]`), so the first earned return is the entry
+   day's move and the code matches deviation (3) as written. (The
+   docstring's "filing-day close move" phrasing refers to the
+   after-filing entry move a same-day copier may not capture in
+   practice; the earned span starts at the entry day, not the filing
+   day.)
 
 ## 13. Pseudocode
 
@@ -194,12 +244,15 @@ for each (filing, ticker) in the mode's groups with price data:
     pos = searchsorted(trading, filing.normalize() + 1 day)   # strictly after
     if pos >= len(trading): skip
     entry = trading[pos]; exit = trading[min(pos+62, len-1)]
-    B[entry..exit, ticker] = 1.0
+    # recorded one trading day early: held (and earning) entry..exit
+    B[trading[max(pos-1,0)] .. trading[min(pos+61, len-1)], ticker] = 1.0
 n_open = B.sum(axis=1)
 investable = (n_open >= 5)
 B = B / n_open on investable days, else 0.0        # equal-weight, reset daily
 B = B trimmed to the first day with weights
 X = price pct_change gross (NaN -> 1.0)
+_bil twins only: B["TBILL"] = 1 - B.sum(axis=1); X["TBILL"] = 1 + BIL daily returns
+    (column named TBILL because the 13F universe can contain BIL shares)
 weights in B[t]; returns earned via B.shift(1) (runner convention);
     run()'s equity field applies the same shift
 ```
@@ -207,7 +260,9 @@ weights in B[t]; returns earned via B.shift(1) (runner convention);
 ---
 
 **Spec metadata:** author batch_006, 2026-10-18. Reviewer: pending
-(independent review per AGENT_PROCEDURES §4.4). Code ambiguities flagged:
-the deviation-(3) docstring wording vs coded timing (§12.7) — code is
-spec'd exactly as written; the docstring sentence is marked "needs
-review".
+(independent review per AGENT_PROCEDURES §4.4). Revised Nov 17, 2026
+(verdict batch C1): the deviation-(3) timing ambiguity (§12.7) is
+resolved — the code now records windows one trading day early so the
+earned span matches the documented headline entry; §§3–6, 8–11, 13
+updated accordingly. Revised Nov 20, 2026 (cash-leg dual mode): three
+`_bil` twins added, paper modes bit-identical; §§1–2, 5–6, 10–11 updated.

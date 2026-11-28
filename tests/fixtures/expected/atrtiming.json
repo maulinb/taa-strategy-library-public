@@ -2,10 +2,10 @@
  "strategy": "strategy_atrtiming",
  "mode": "atrtiming_spy",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.047025749033896336,
- "sharpe": 0.39402174744241114,
- "maxdd": -0.3996860547926948,
- "final_equity": 4.64502137373245,
- "n_periods": 8422
+ "generated": "2026-11-28",
+ "cagr": 0.04702617944321008,
+ "sharpe": 0.3940693675538845,
+ "maxdd": -0.39968669348656605,
+ "final_equity": 4.647627074809782,
+ "n_periods": 8425
 }

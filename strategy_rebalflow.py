@@ -146,6 +146,9 @@ REBALFLOW_MODE_REGISTRY = {
     "rebalflow_base": {"label": "Month-End Rebalancing Flow (base)", "tickers": {"equity": "SPY", "bond": "TLT"}},
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"RebalFlow": ["rebalflow_base"]}
+
 HOLD_DAYS = 5  # trading days held: the last 5 of each month
 DECISION_LAG = 6  # decide at the close of the 6th-to-last trading day
 

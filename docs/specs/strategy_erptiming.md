@@ -90,7 +90,9 @@ shift is a hard `RuntimeError` (warmup leak).
 - w_STOCKS(t) = the shifted signal/scaled weight; w_BONDS(t) = 1 −
   w_STOCKS(t). Weights sum to exactly 1.0 (asserted in `main()`).
 - **Turnover cost:** 2 bps one-way per unit of stock-weight change,
-  applied via the native `res.fee` hook (`TCOST_BPS = 2.0`).
+  applied via the native `res.fee` hook (`TCOST_BPS = 2.0`). Fee twins
+  (2026-11-20): the cost is charged on the `<mode>_net` twins only;
+  the plain modes declare `res.fee = 0` and are GROSS of cost.
 - The 60/40 benchmark used in `benchmark_table()` gets the same 2bp cost
   treatment via monthly rebalancing.
 
@@ -109,7 +111,8 @@ shift is a hard `RuntimeError` (warmup leak).
   mitigates the "expensive for a decade while prices grind higher"
   failure (2013–2021) at the cost of whipsaw.
 - **Turnover cost** is first-class: `res.fee = 2bps` one-way on the
-  rebalance trade; `benchmark_table()` also reports per-mode
+  rebalance trade (on the `<mode>_net` twins; the plain modes are
+  gross); `benchmark_table()` also reports per-mode
   `turnover_1way_yr` and `pct_in_stocks`.
 - **Maio diagnostic** (`maio_gap_predictability()`): correlation between
   month-t gap and the subsequent 12-month stock-minus-bond excess return,
@@ -144,7 +147,7 @@ shift is a hard `RuntimeError` (warmup leak).
   daily next-open timing (documented deviation: signals are monthly on
   index-level data).
 - Turnover cost (2bps one-way) is deducted via the fee hook on each
-  rebalance.
+  rebalance (on the `<mode>_net` twins; the plain modes are gross).
 
 ## 10. Worked example
 
@@ -158,7 +161,10 @@ Dec 2008 mom10 was deeply negative → 0% stocks despite the gap signal.
 ## 11. Reference results (for validation, not for fitting)
 
 From `data/final_summary_report.csv` — the Oct 17, 2026 full-library run
-(file written 2026-10-18):
+(file written 2026-10-18). These are the GROSS figures — the plain
+modes; the `<mode>_net` twins charge the 2bps cost (runner trial
+Nov 20, 2026: 8.73% / 0.953 / −25.46%; 8.55% / 0.901 / −45.69%;
+7.00% / 0.853 / −35.84%; 7.86% / 0.895 / −21.69%):
 
 | Mode | Window | CAGR | Sharpe | MaxDD |
 |---|---|---|---|---|
@@ -210,5 +216,5 @@ w_stocks = sig/w shifted by 1 month on the full 1920-seeded series, sliced to �
 if any NaN: raise RuntimeError                              # warmup leak
 B(t) = {STOCKS: w_stocks(t), BONDS: 1 − w_stocks(t)}        # monthly engine
 X = monthly gross returns of the two synthetic legs (base 100 at 1949-12)
-res.fee = 0.0002 one-way                                    # 2 bps turnover cost
+res.fee = 0.0002 one-way on _net modes, 0 on plain modes          # 2 bps turnover cost
 ```

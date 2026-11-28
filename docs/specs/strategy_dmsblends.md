@@ -153,9 +153,12 @@ builders must reproduce exactly:
   the first month all 5 tickers are valid. Binding ticker: **HFGM**
   (inception 2025); reference track record starts **2025-04-30**.
 - **`quietcompounding`:** the track record starts at the intersection
-  of component active windows — **2025-11-28** in the reference run
+  of component active windows — **2023-10-31** in the reference run
   (component warmups, esp. Catalyst's 8-month SMA and the CLSE/CAOS
-  inception constraints, per A2).
+  inception constraints, per A2). Fixed 2026-11-14 (#6): was
+  **2025-11-28** before the `_DMSBlendBase.prepare_panel` override —
+  the default trim started the panel at HFGM inception (2025-04-15)
+  and Triad's 8-month warmup then bound the start.
 - **`lowkey`:** **2025-04-30** (Carrier + PermPortDMS windows).
 - The blend `run()` subsets to its own tickers before
   `strip_until_all_tickers_valid` (an unrelated ticker can't truncate
@@ -168,14 +171,19 @@ builders must reproduce exactly:
   cannot be honored (the blend hands it a frame starting at the blend's
   own trim). This is a known limitation of the fund-of-funds
   construction, not a blend-level contract change.
-- **Panel contract (Oct 18, 2026):** DEFAULT — trim to the common valid
-  period, for all three modes. The blends compute no rolling
-  indicators on the panel (drift simulation is stateful and
-  self-consistent from the trimmed start; component warmups are
-  internal to each component's `run()` and the blend consumes only the
-  intersection of component active windows, so leading warmup is
-  excluded by construction). No pre-trim history is needed at the
-  blend layer. No `prepare_panel` override; no code follow-up needed.
+- **Panel contract (Oct 18, 2026; OVERRIDDEN Nov 14, 2026, #6):**
+  `_DMSBlendBase.prepare_panel` returns the panel UNTRIMMED for all
+  three modes. The default trim (drop any row where ANY ticker is
+  NaN) fired on the module's 28-ticker panel — including HFGM, which
+  quietcompounding never holds — and started the panel at HFGM
+  inception (2025-04-15), destroying the warmup history the
+  components' rolling indicators need (Triad 8m trend, Catalyst 8m
+  SMA, GPMv 12m momentum) and truncating quietcompounding's runner
+  window to 2025-11-28. The blend subsets to its own tickers and
+  strips per blend in `run()`, and each component enforces its own
+  warmup, so no trim is needed at the blend layer. lowkey /
+  permpor_dms are unaffected (their own strip already lands on HFGM
+  2025-04-15).
 
 ## 9. Rebalance schedule and execution timing
 
@@ -210,8 +218,11 @@ Oct 17, 2026 full-library run (`data/final_summary_report.csv`):
 
 - `permpor_dms`: **19.25% CAGR / 1.79 Sharpe / −7.08% MaxDD**
   (2025-04-30 → 2026-10-16).
-- `quietcompounding`: **19.86% CAGR / 2.29 Sharpe / −6.03% MaxDD**
-  (2025-11-28 → 2026-10-16).
+- `quietcompounding`: **19.82% CAGR / 1.86 Sharpe / −9.28% MaxDD**
+  (2023-10-31 → 2026-11-10) — runner trial on branch
+  fix/dmsblends-qc-trim, frozen Nov 10, 2026 snapshot. Was 19.86% /
+  2.29 / −6.03% (2025-11-28 → 2026-10-16) before the Nov 14, 2026
+  #6 panel-trim fix; the old window was truncated by the trim.
 - `lowkey`: **24.50% CAGR / 2.46 Sharpe / −6.59% MaxDD**
   (2025-04-30 → 2026-10-16).
 
@@ -221,8 +232,10 @@ DMS published (proxy histories, much longer windows): PermPort 10.0%
 3.60 (Jan 1997 → Oct 2026). The file header's validation figures
 (20.96%/1.90/−7.08% for permpor_dms; 22.46%/2.11/−9.14% and
 26.42%/2.61/−6.59% for QC/lowkey) predate the Oct 12–13 timing fixes
-— use the Oct 17 library figures above. All windows are very short
-(HFGM inception 2025); treat as provisional, not as source validation.
+— use the Oct 17 library figures above. All windows are short; treat
+as provisional, not as source validation. SHORT HISTORY: per-mode
+Sharpe SEs — permpor_dms ~1.40, lowkey ~1.67, quietcompounding ~0.95
+— all 95% CIs include zero (flagged Nov 14, 2026, #6).
 
 ## 12. Known deviations from the paper / write-up
 
@@ -238,6 +251,13 @@ DMS published (proxy histories, much longer windows): PermPort 10.0%
    to Convention A (t+1); earlier figures mixed conventions.
 6. **Embedded-component caveat:** see §8 — the embedded Triad's
    full-panel contract is not honored inside `quietcompounding`.
+7. **Nov 14, 2026 (#6) panel-trim fix + SHORT-HISTORY flag:** see §8.
+   `prepare_panel` override in `_DMSBlendBase`; Catalyst warmup-guard
+   fix in `strategy_dmscatalyst.py`. Runner trial before → after:
+   quietcompounding 11.67%/1.21/−7.17% (2025-11-28→2026-11-10) →
+   19.82%/1.86/−9.28% (2023-10-31→2026-11-10); lowkey and
+   permpor_dms unchanged. All three modes flagged SHORT HISTORY
+   (docstring, paper map, dashboard description).
 
 ## 13. Pseudocode
 

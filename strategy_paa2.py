@@ -10,6 +10,16 @@ SOURCE:
   - What we implemented: Breadth crash protection: BF=(N-n)/(N-n1); top good assets; N=12; safe = IEF.
   - Our deviations: Code: avg-12m-momentum<0 → 100% safe (not the count-based BF formula); N=8 not 12; safe = VFISX not IEF. Largest code-vs-paper gap in the suite.
   - Validation: Ours 6.92%/0.6134/-16.98% (PAA, 2008-06-02→2026-10-08) vs SPY B&H 11.85%/0.60/−50.7%, SPY-200D 9.79%/0.78/−24.4% (same window); no paper figure on file (code≠paper trigger)
+  - BUG FIX 2026-11-24 (defensive-extension program; double-warmup defect
+    found in the Nov 24, 2026 audit): run() stripped a 13-month warmup and
+    then run_daily_direct recomputed 12m momentum on the trimmed panel,
+    losing 12 months (window started 2008-02-29 although the universe's
+    latest ticker, DBC, starts Feb 2006). Fixed by computing momentum
+    before trimming (PAABreadth panel contract: prepare_panel returns the
+    panel untrimmed, run() passes trim_warmup=False). Post-Feb-2008
+    signals bit-identical (max |B diff| = 0 vs the pre-fix code). Window
+    now 2007-02-28 -> 2026-11-23: 7.56%/0.65/-16.98% (was 6.43%/-16.98%
+    from 2008-02-29, attempt-37; 6.55% on the Nov 24 panel vintage).
   - NOTE 2026-10-13: removed internal .shift(1) in both run_daily_direct methods (was double-lagging every monthly rebalance by a day under the runner's B.shift(1); B is now decision-aligned per Convention A). main_paa_modes() now uses B.shift(1).
 
 Protective Asset Allocation (PAA) — Keller & Keuning 2016
@@ -214,13 +224,38 @@ class ProtectiveAssetAllocation(Algo):
         self.PANEL_UNIVERSE = list(self.full_universe)
 
     # -------------------------------------------------------------------------
+    # PANEL CONTRACT (Nov 24, 2026 — double-warmup BUG FIX)
+    # -------------------------------------------------------------------------
+    # ProtectiveAssetAllocation computes its 12-month momentum on the FULL
+    # panel first and trims its own track record to the first valid signal
+    # inside run_daily_direct (compute first, trim after — the same contract
+    # PAABreadth declares below). The runner must NOT pre-trim: trimming
+    # before the momentum is computed destroys the warmup history the
+    # signal needs. BUG (found in the Nov 24, 2026 defensive-extension
+    # audit): run() stripped a 13-month warmup and then run_daily_direct
+    # recomputed 12m momentum on the trimmed panel, losing an extra 12
+    # months (window started 2008-02-29 although the universe's latest
+    # ticker, DBC, starts Feb 2006). Post-Feb-2008 signals are
+    # bit-identical — only the window extends (toward Feb 2007).
+    def prepare_panel(self, panel):
+        return panel
+
+    # -------------------------------------------------------------------------
     # DATA VALIDATION & WARMUP TRIMMING
     # -------------------------------------------------------------------------
 
-    def strip_until_all_tickers_valid(self, prices: pd.DataFrame):
+    def strip_until_all_tickers_valid(self, prices: pd.DataFrame, trim_warmup: bool = True):
         """
         Keep only dates where every required PAA ticker has valid data,
-        and trim the 13-month warmup period from the beginning.
+        and (unless trim_warmup=False) trim the 13-month warmup period
+        from the beginning.
+
+        BUG FIX (Nov 24, 2026): run() now passes trim_warmup=False —
+        trimming the warmup here AND recomputing 12m momentum inside
+        run_daily_direct double-counted the warmup and lost 12 months.
+        With trim_warmup=False the 12m momentum is computed on the full
+        all-tickers-valid panel, so the first signal lands at the 13th
+        month-end (Feb 2007); warmup rows simply carry zero weights.
         """
         required = self.full_universe
 
@@ -270,7 +305,8 @@ class ProtectiveAssetAllocation(Algo):
         # The first usable 12-month signal occurs at monthly observation 13.
         first_valid_date = monthly.index[12]
 
-        px = px.loc[px.index >= first_valid_date].copy()
+        if trim_warmup:
+            px = px.loc[px.index >= first_valid_date].copy()
 
         return px, first_valid_date
 
@@ -380,8 +416,14 @@ class ProtectiveAssetAllocation(Algo):
         """
         Run PAA after enforcing common valid history across all required
         tickers.
+
+        BUG FIX (Nov 24, 2026): trim_warmup=False — the 12-month momentum
+        is computed on the full all-tickers-valid panel (compute first,
+        trim after); stripping the 13-month warmup before the momentum
+        computation double-counted the warmup and lost 12 months of
+        history. Post-Feb-2008 signals are bit-identical.
         """
-        S_clean, first_valid = self.strip_until_all_tickers_valid(S)
+        S_clean, first_valid = self.strip_until_all_tickers_valid(S, trim_warmup=False)
 
         res = self.run_daily_direct(S_clean)
 
@@ -542,6 +584,21 @@ PAA_MODE_REGISTRY = {
             "(docs/MUTUAL_FUND_PROXIES.md); first-live ~2003-07-31."
         ),
     },
+}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "PAABreadth": [
+        "paa",
+        "paa_cpr",
+        "paa_mf",
+        "paa_cpr_mf",
+        "paa_sahm",
+        "paa_cpr_sahm",
+        "paa_mf_sahm",
+        "paa_cpr_mf_sahm",
+    ],
+    "ProtectiveAssetAllocation": ["ProtectiveAssetAllocation"],
 }
 
 

@@ -2,10 +2,10 @@
  "strategy": "strategy_carry",
  "mode": "carry_composite",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": -0.06999607875613056,
- "sharpe": -0.5793494854446893,
- "maxdd": -0.1423434071226093,
- "final_equity": 0.9399657178541128,
+ "generated": "2026-11-28",
+ "cagr": 0.024242743445315407,
+ "sharpe": 0.2718856267706164,
+ "maxdd": -0.13109774893797288,
+ "final_equity": 1.020646819206996,
  "n_periods": 215
 }

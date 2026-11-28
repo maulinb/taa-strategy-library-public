@@ -2,10 +2,10 @@
  "strategy": "strategy_overnight",
  "mode": "yz_volmanaged",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.15783032908528183,
- "sharpe": 0.7808429230224491,
- "maxdd": -0.435507815798137,
- "final_equity": 24.239831938391692,
- "n_periods": 5482
+ "generated": "2026-11-19",
+ "cagr": 0.1527888264798083,
+ "sharpe": 0.7585980061819827,
+ "maxdd": -0.4355086415243974,
+ "final_equity": 22.332542760900722,
+ "n_periods": 5505
 }

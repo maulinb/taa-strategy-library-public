@@ -21,6 +21,26 @@ SOURCE:
     lowkey 26.36%/2.60/-6.59% -> 26.42%/2.61/-6.59% (2025-04-30->
     2026-10-12). Tiny — one day of execution on monthly-signal legs.
   - 2026-10-12: execution timing standardized to Convention A (t+1; signal on last tradable day). Figures above pre-date the fix -- re-run before quoting.
+  - 2026-11-14 (#6, SHORT-HISTORY flag + QC panel-trim fix):
+    _DMSBlendBase now overrides prepare_panel to return the panel
+    untrimmed — the default trim on the module's 28-ticker panel
+    (incl. HFGM, which quietcompounding never holds) started the
+    panel at 2025-04-15 and truncated quietcompounding's runner
+    window to 2025-11-28 (238 days) instead of its true 2023-10-31
+    start. Runner trial, frozen Nov 10, 2026 snapshot, before ->
+    after: quietcompounding 11.67%/1.21/-7.17% (2025-11-28->
+    2026-11-10) -> 19.82%/1.86/-9.28% (2023-10-31->2026-11-10);
+    lowkey and permpor_dms UNCHANGED (20.52%/1.98/-6.78% and
+    15.73%/1.46/-7.08%, 2025-04-30->2026-11-10). Catalyst's warmup
+    guard was also fixed (see strategy_dmscatalyst.py) — it changes
+    Catalyst's first 7 months in the blends and standalone.
+    SHORT HISTORY (all three modes): Sharpe not meaningful —
+    permpor_dms window 2025-04-30->2026-11-10 (19 months), Sharpe
+    1.46, SE ~ 1.40; lowkey same window, Sharpe 1.98, SE ~ 1.67;
+    quietcompounding window 2023-10-31->2026-11-10 (37 months),
+    Sharpe 1.86, SE ~ 0.95 (all 95% CIs include zero);
+    bull-market-only windows, no stress episode; not comparable to
+    DMS's 1980-2026 proxy-history figures.
 
 Created on Oct 9 2026
 
@@ -180,6 +200,13 @@ DMSBLEND_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "DMSLowkey": ["DMSLowkey"],
+    "DMSPermanentPortfolio": ["DMSPermanentPortfolio"],
+    "DMSQuietCompounding": ["DMSQuietCompounding"],
+}
+
 
 # ============================================================
 # 1. DMS PERMANENT PORTFOLIO
@@ -263,6 +290,22 @@ def _run_component_daily_returns(algo, prices_daily: pd.DataFrame) -> pd.Series:
 
 class _DMSBlendBase(Algo):
     PRICE_TYPE = "absolute"
+
+    def prepare_panel(self, panel: pd.DataFrame) -> pd.DataFrame:
+        # Issue #6 (2026-11-14): return the panel UNTRIMMED. The default
+        # trim (drop any row where ANY ticker is NaN) fires on the
+        # module's 28-ticker panel — including HFGM, which
+        # quietcompounding never holds — and starts the panel at HFGM's
+        # inception (2025-04-15). The components compute rolling
+        # indicators on full history (Triad 8m trend, Catalyst 8m SMA,
+        # GPMv 12m momentum) and trim their own track records; trimming
+        # BEFORE indicator computation destroys the warmup history and
+        # truncated quietcompounding's runner window to 2025-11-28
+        # (238 days) instead of its true 2023-10-31 start. The blend
+        # already subsets to its own tickers and strips per blend in
+        # run(), so no trim is needed here. lowkey/permpor_dms are
+        # unaffected (their own strip already lands on HFGM 2025-04-15).
+        return panel
 
     def run(self, S, n_jobs=1, log_progress=True):
         # Subset to this blend's own tickers BEFORE stripping, so an

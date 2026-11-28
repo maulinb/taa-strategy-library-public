@@ -2,10 +2,10 @@
  "strategy": "strategy_jump01",
  "mode": "jump01_daily",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.0636695434181469,
- "sharpe": 0.4108554440619496,
- "maxdd": -0.33684970479732246,
- "final_equity": 1.3612166240914874,
+ "generated": "2026-11-28",
+ "cagr": 0.0711362565756295,
+ "sharpe": 0.44632898069478794,
+ "maxdd": -0.33143459361361594,
+ "final_equity": 1.4096301103548516,
  "n_periods": 1259
 }

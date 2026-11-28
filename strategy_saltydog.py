@@ -220,6 +220,9 @@ SALTYDOG_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"Saltydog": ["saltydog_4wk", "saltydog_4wk_12wk"]}
+
 
 def _fridays(idx: pd.DatetimeIndex) -> pd.DatetimeIndex:
     return idx[idx.weekday == FRIDAY]
@@ -242,8 +245,9 @@ class Saltydog(Algo):
         self.mode = mode
         self.confirm = bool(confirm)
         self.config = config if config is not None else {}
-        self.tmap = dict(TIERS)
-        self.tickers = [t for _, t in TIERS]
+        t = self.config.get("tickers") or {}
+        self.tmap = dict(t) if t else dict(TIERS)
+        self.tickers = [v for _, v in self.tmap.items()]
 
     # ---- signal machinery -------------------------------------------
     def _panel(self, prices_daily: pd.DataFrame) -> pd.DataFrame:
@@ -261,7 +265,7 @@ class Saltydog(Algo):
 
     def _compute_weekly_signals(self, prices_daily: pd.DataFrame) -> pd.DataFrame:
         px = self._panel(prices_daily)
-        by_tier = pd.DataFrame({name: px[t] for name, t in TIERS})
+        by_tier = pd.DataFrame({name: px[t] for name, t in self.tmap.items()})
         r4 = by_tier / by_tier.shift(W_4WK) - 1.0
         r12 = by_tier / by_tier.shift(W_12WK) - 1.0
         fris = _fridays(px.index)
@@ -301,10 +305,9 @@ class Saltydog(Algo):
         res.mode = self.mode
         return res
 
-    @staticmethod
-    def _load_prices() -> pd.DataFrame:
+    def _load_prices(self) -> pd.DataFrame:
         px = pd.read_csv(TAA_PRICES, index_col=0, parse_dates=True).sort_index()
-        need = [t for _, t in TIERS]
+        need = list(self.tickers)
         missing = [t for t in need if t not in px.columns]
         if missing:
             raise ValueError(f"taa_prices.csv missing {missing}")
@@ -322,7 +325,7 @@ def main():
     warnings.filterwarnings("ignore")
     from utils_plotting import compute_stats
 
-    px = Saltydog._load_prices()
+    px = Saltydog.from_registry(next(iter(SALTYDOG_MODE_REGISTRY)))._load_prices()
     for mode in SALTYDOG_MODE_REGISTRY:
         algo = Saltydog.from_registry(mode)
         res = algo.run(px)

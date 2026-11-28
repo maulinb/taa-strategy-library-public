@@ -138,6 +138,9 @@ CAPE_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"CapeCountryValue": ["cape_quartile"]}
+
 CAPE_UNIVERSE = ["EWA", "EWG", "EWJ", "EEM", "EWC", "EWS", "EWU", "EWP", "EWI", "EWL"]
 
 

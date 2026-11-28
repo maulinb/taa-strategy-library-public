@@ -87,7 +87,7 @@ Oct 17, 2026 full-library run (`data/final_summary_report.csv`, matched on `File
 - `adts_select`: **5.24% CAGR / 1.08 Sharpe / −8.13% MaxDD** (2012-05-18 → 2026-10-16).
 - `cadts_select`: **5.79% CAGR / 1.09 Sharpe / −7.69% MaxDD** (2012-05-18 → 2026-10-16).
 - `letf_anomaly`: 15.07% / 0.92 / −33.72% — DIAGNOSTIC MODE; this is the 100%-SPY dummy book, not a strategy result. **Anomaly:** the figure does not match a plain SPY total-return book over the same window — treat the row as suspicious/stale, do not cite.
-Caveats: (a) all adts/cadts figures are single random draws of an unseeded Thompson sampler — expect run-to-run variation; (b) the library Sharpe is computed on the geometrically-spread daily series and is deflated; the docstring's monthly Sharpe (adts 1.33, cadts 1.12 on a 2010+ standalone run) is the correct scale.
+Caveats: (a) Thompson sampling is now SEEDED (local `RandomState(42)`, Nov 2026) — figures are the seeded reference and reproduce bit-identically; the §11 library-run figures below predate seeding and refresh on the next full run; (b) the library Sharpe is computed on the geometrically-spread daily series and is deflated; the docstring's monthly Sharpe (adts 1.23, cadts 1.23 on a 2010+ standalone seeded run) is the correct scale.
 
 ## 12. Known deviations
 
@@ -108,7 +108,7 @@ for each pool leg (adaptive/lookback, adaptive/volregime, dmbear/dynamic):
 strat_rets = strat_rets.dropna()                    # common valid months
 α, β = ones(n), ones(n);  γ = 0.95
 for each month t in strat_rets.index (chronological):
-    θ_i ~ Beta(α_i, β_i)   # UNSEEDED — non-deterministic
+    θ_i ~ Beta(α_i, β_i)   # SEEDED — RandomState(42), fresh per call
     adts:    w = softmax(5θ)
     cadts:   w = 0.5 on top-2 θ, 0 elsewhere
     port_rets[t] = w · r_t

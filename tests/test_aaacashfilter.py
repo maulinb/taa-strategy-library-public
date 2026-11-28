@@ -47,7 +47,7 @@ def main():
     # 1. Registry + construction
     assert hasattr(acf, "MODE_REGISTRY"), "MODE_REGISTRY missing"
     modes = list(acf.MODE_REGISTRY.keys())
-    assert set(modes) == {"aaacashfilter", "aaacashfilter_survivors"}, f"unexpected modes: {modes}"
+    assert set(modes) == {"aaacashfilter", "aaacashfilter_survivors", "aaacashfilter_ext", "aaacashfilter_survivors_ext"}, f"unexpected modes: {modes}"
     for mode in modes:
         algo = acf.AAACashFilter.from_registry(mode)
         print(f"{mode}: constructed OK")

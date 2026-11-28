@@ -183,6 +183,18 @@ DMA200DEFENSE_MODE_REGISTRY = {
 
 MODE_REGISTRY = DMA200DEFENSE_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "DMA200Defense": [
+        "dma200_cash",
+        "dma200_gold",
+        "dma200_lowvol",
+        "dma200_mgdfut",
+        "dma200_bestdefense",
+        "dma200_graduated",
+    ],
+}
+
 DEFENSE_UNIVERSE = ["bond_lt", "gold", "cash", "lowvol"]  # roles for bestdefense
 
 

@@ -12,6 +12,16 @@ AllocateSmartly write-up "Protective Asset Allocation"
 100%-to-VFISX gate on negative average momentum) which is preserved unchanged
 and is explicitly OUT of scope for this spec.
 
+NOTE (Nov 24, 2026): the legacy `ProtectiveAssetAllocation` class had a
+double-warmup defect (run() stripped a 13-month warmup, then 12m momentum
+was recomputed on the trimmed panel, losing 12 months). Fixed by computing
+momentum before trimming (same panel contract as §8: prepare_panel returns
+the panel untrimmed, run() passes trim_warmup=False). Post-Feb-2008
+signals bit-identical; window 2008-02-29 → 2007-02-28 — the honest limit
+for this universe (DBC Feb 2006 binds) — 7.56%/0.65/−16.98% (was
+6.43%/−16.98%, attempt-37). The legacy class remains out of scope for the
+breadth-rule sections below.
+
 ## 1. Modes
 
 | Mode | Universe | Crash-protection (CP) sleeve destination | Sahm gate |

@@ -167,25 +167,11 @@ GTAA_AGG3_MODE_REGISTRY = {
     },
 }
 
-
-def _composite_momentum(month_ends: pd.DataFrame, date, periods) -> pd.Series:
-    """Simple average of trailing n-month total returns at `date`."""
-    i = month_ends.index.get_loc(date)
-    scores = {}
-    for t in month_ends.columns:
-        p = month_ends[t].iloc[i]
-        rs = []
-        for n in periods:
-            base = month_ends[t].iloc[i - n]
-            if pd.isna(p) or pd.isna(base) or base == 0:
-                rs = None
-                break
-            rs.append(p / base - 1.0)
-        scores[t] = (sum(rs) / len(rs)) if rs else np.nan
-    return pd.Series(scores)
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"FaberGTAAAgg3": ["gtaa_agg3"]}
 
 
-from taa_common.signals import _above_sma
+from taa_common.signals import _above_sma, _composite_momentum
 
 
 # ============================================================

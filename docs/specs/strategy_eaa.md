@@ -43,7 +43,7 @@ silently drops a ticker).
   which all 8 tickers trade. This self-trim is applied by the strategy
   itself, before any signal computation.
 - **Monthly panel:** the trimmed daily panel is resampled to month-end
-  (`resample("M").last()`); monthly nominal returns = `pct_change()` of the
+  (`resample("ME").last()`); monthly nominal returns = `pct_change()` of the
   month-end closes.
 - **No external data:** signals use only the price panel. (`DATA_SOURCES`
   also lists `./data/vaa_deep_mf_prices.csv` as a csv source, used by the

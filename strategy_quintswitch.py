@@ -9,6 +9,27 @@ SOURCE:
   - What we implemented: Hold best of SPY/QQQ/EFA/EEM/TLT by 3M total return ONLY if all five 3M returns > 0; else 100% IEF. Monthly.
   - Our deviations: None material. Positive = strictly > 0. 63-trading-day momentum variant tested: identical signals.
   - Validation: Ours 8.70% CAGR / 0.76 Sharpe / -23.7% MaxDD (2003-09-11 to 2026-10-08) vs PortfolioDB 12.03% / 0.67 / -26.7% (57y). IEF occupancy 78% vs card ~76%. 1Y knife-edge: ours -0.6% (Sep-26) / +9.9% (Aug-26) vs pub +1.5%; YTD -4.4% vs -6.4%.
+  - EXTENDED MODE 2026-11-25 (low-drawdown audit §2, batch E2; NEW mode
+    only, original untouched): quintswitch_filtered_ext — same-index fund
+    splice EEM→VEIEX (both MSCI Emerging Markets). Seam: VEIEX first
+    valid 1994-05-04; _ext window starts 2002-12-23 (TLT/IEF Jul 2002 +
+    105 trading days; runner-verified). Measured overlap cost (total-return legs,
+    2003-04-14→2026-11-23): VEIEX trails EEM by −0.09pp/yr CAGR,
+    monthly-return corr 0.978. Runner-verified window/figures (paper
+    map): Runner-verified (FILE_FILTER trial run 2, Nov 25, 2026, EXIT=0,
+    79 runs, 0 omitted): quintswitch_filtered_ext 2002-12-23→2026-11-23,
+    10.42%/1.02/MaxDD-d −21.89% (MaxDD-m −20.43%), daily leg. Overlap vs
+    quintswitch_filtered (2003-09-05→2026-11-23) +0.52pp CAGR — FAIL on
+    the literal bar (0.30pp) in the POSITIVE direction (the _ext beats the
+    original). Decomposed by the T3 method (standalone reproduction to
+    0.0 max|diff|): holdings differ in 40/278 overlap months — 28 pure
+    ticker-swap months (EEM↔VEIEX) + 12 true selection flips (e.g. ext
+    QQQ vs orig EEM in 2025-09/11/12; ext VEIEX vs orig EFA in 2007-05
+    and 2009-11). The conditional VEIEX−EEM gap in the months the mode
+    holds EM is −1.62pp/yr (a drag), so the +0.52pp is entirely selection
+    luck in the 12 flips, not the fund. KNOWN DISCREPANCY: the _ext mode
+    outperforms its original on the overlap by 0.52pp/yr — do not read
+    this as VEIEX beating EEM.
 
 Created on Fri Oct  9 2026
 
@@ -102,7 +123,7 @@ from result import AlgoResult
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
 # from the FRED caches; parquet/csv are files.
 DATA_SOURCES = {
-    "yahoo": ["EEM", "EFA", "IEF", "QQQ", "SPY", "TLT"],
+    "yahoo": ["EEM", "EFA", "IEF", "QQQ", "SPY", "TLT", "VEIEX"],
     "fmp": [],
     "fred": [],
     "parquet": [],
@@ -124,6 +145,27 @@ QUINTSWITCH_MODE_REGISTRY = {
         ),
     },
 }
+
+# --- Low-drawdown _ext mode (Nov 25, 2026; lowdd_ext audit §2,
+# batch E2) --- Same-index fund splice: EEM→VEIEX (both track the MSCI
+# Emerging Markets index; VEIEX is the Vanguard index fund, EEM the
+# iShares ETF). Seam: VEIEX first valid 1994-05-04; the _ext window
+# starts 2002-12-23 (next binder TLT/IEF Jul 2002 + 105 trading days
+# via compute_valid_start_date; runner-verified). Measured overlap cost (total-return
+# legs, 2003-04-14→2026-11-23): VEIEX trails EEM by −0.09pp/yr CAGR,
+# monthly-return corr 0.978. Original mode untouched.
+QUINTSWITCH_MODE_REGISTRY["quintswitch_filtered_ext"] = {
+    "tickers": {"defensive": "IEF"},
+    "label": "Quint Switching Filtered (Glenn, unanimity filter) [extended: EEM→VEIEX splice]",
+    "risk_assets": ["SPY", "QQQ", "EFA", "VEIEX", "TLT"],
+    "lookback_months": 3,
+    "citation": (
+        "Glenn (2018) via PortfolioDB: hold best of 5 by 3M return iff all five 3M returns > 0, else 100% IEF; monthly"
+    ),
+}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"QuintSwitchingFiltered": ["quintswitch_filtered", "quintswitch_filtered_ext"]}
 
 
 # ============================================================
@@ -167,6 +209,13 @@ class QuintSwitchingFiltered(Algo):
 
         self.all_assets = self.risk_assets + [self.defensive]
         self.investable = sorted(set(self.all_assets))
+        # PANEL_UNIVERSE (Nov 25, 2026; gem4/haa3 pattern): run() blanket-
+        # strips the handed panel, so without this the runner's file-level
+        # ticker discovery (which scans the whole file, including the
+        # original's EEM) would re-bind the _ext mode to EEM's 2003
+        # inception. For the original this is behavior-neutral: the
+        # declared universe equals its own investable set.
+        self.PANEL_UNIVERSE = set(self.investable)
         self._start_date = None
 
     # --------------------------------------------------------

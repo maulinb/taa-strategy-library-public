@@ -6,18 +6,22 @@ https://www.portfoliodb.com/portfolios/desert-portfolio — "Static 30/60/10
 risk-parity-inspired". Card: 7.37% CAGR, Sharpe 0.46, max DD −17.82% over
 35 years; trailing 1Y +12.0% through Aug 2026; YTD 3.66%.
 **Replication status:** verified replication.
-**Spec scope:** the `DesertPortfolio` class and its single registry mode
-(`desert`).
+**Spec scope:** the `DesertPortfolio` class and its registry modes
+(`desert`, plus the extended-window mode `desert_ext_lbma`, §1).
 
 ## 1. Modes
 
 | Mode | Target weights | Label |
 |---|---|---|
 | `desert` | 60% IEF / 30% VTI / 10% GLD | Desert Portfolio (static 30/60/10) |
+| `desert_ext_lbma` | 60% VFITX / 30% VFINX / 10% GLD (LBMA splice) | Desert Portfolio, extended window (static 30/60/10) |
 
-Single mode. The weights are role-keyed in the registry (`bond: 0.60`,
-`equity: 0.30`, `gold: 0.10`) and resolved to tickers at construction; the
-constructor raises `ValueError` if they do not sum to 1.0 (tolerance 1e-9).
+Single base mode plus one extended-window mode (Nov 25, 2026,
+low-drawdown extension program). The weights are role-keyed in the
+registry (`bond: 0.60`, `equity: 0.30`, `gold: 0.10`) and resolved to
+tickers at construction; the constructor raises `ValueError` if they do
+not sum to 1.0 (tolerance 1e-9). The `_ext_lbma` mode keeps the same
+role weights with the fund stitches of §2; the original is untouched.
 
 ## 2. Universe (exact tickers and roles)
 
@@ -33,10 +37,38 @@ dollar allocation brings bonds closer to parity in risk contribution.
 Target allocation verified against the PortfolioDB detail page (not
 assumed).
 
+**Extended-window mode `desert_ext_lbma` universe** (same roles, fund
+stitches; the LBMA gold leg is a splice, VTI → VFINX is a labeled
+proxy — see §12):
+
+| Role | Ticker | Target | Description |
+|---|---|---|---|
+| `bond` | `VFITX` | 60% | Vanguard Intermediate-Term Treasury Fund (same index as IEF) |
+| `equity` | `VFINX` | 30% | Vanguard 500 Index Fund (S&P 500 — DIFFERENT index from VTI's CRSP Total Market; labeled proxy, never a splice) |
+| `gold` | `GLD` (LBMA splice) | 10% | LBMA daily-fix returns chain-linked into GLD at 2004-11-18 (see §3) |
+
+VFITX binds: first valid 1991-10-28 → track record starts 1991-10-31
+(first month-end). `prepare_panel` subsets to the mode's own legs
+(VFINX/VFITX/GLD) before the default trim: the runner hands the file's
+source-ticker union (IEF/VTI included), and without the subset the trim
+binds on IEF's 2002-07-30 inception (trial run 2 started 2002-07-31 for
+exactly this reason; the `allweather_ext_gcf` precedent).
+
 ## 3. Data inputs and point-in-time timing
 
 - **Prices:** daily total-return closes (Yahoo `auto_adjust=True`) for
   IEF, VTI, GLD.
+- **Extended mode (`desert_ext_lbma`):** daily total-return closes for
+  VFINX, VFITX, and the LBMA-spliced GLD series. The gold leg is
+  `taa_common.ext_splice.splice_gold_lbma_to_gld`: LBMA daily-fix
+  returns (`data/gold_lbma_daily.csv`, daily LBMA fixes 1968-04-01 →
+  2026-11-24, GoldPrice.com, CC BY 4.0, supplied by Maulin) before
+  GLD's first valid date 2004-11-18, GLD's own prices after; bit-identical
+  to GLD from the seam on (verified max|diff| 0.0); pre-seam daily and
+  month-end returns match LBMA to 2.2e-16. The splice runs in
+  `prepare_panel` (before the runner's trim) and in `run()` when the panel
+  still carries raw GLD. FRED deleted the LBMA series Jan 2022 and the
+  LBMA portal needs an IBA licence, so no FRED/portal leg exists.
 - **No signals, no macro, no estimation:** the target weights are constants.
 - **Rebalance dates:** actual last trading day of each calendar month,
   derived from the price index (group daily rows by calendar month, take the
@@ -127,6 +159,17 @@ Docstring validation (standalone, same code): 6.71% / 1.01 / −18.8%
 +3.7% — all exact. Sharpe is not directly comparable (ours is CAGR/vol
 with no risk-free subtraction; the card subtracts ~4.5% avg T-bill).
 
+**Extended-window mode** (runner FILE_FILTER trial run 3, Nov 25, 2026;
+197 ran, 0 omitted; total-return leg, daily basis):
+
+- `desert_ext_lbma`: **7.05% CAGR / 1.165 Sharpe / −15.40% MaxDD-daily /
+  −14.66% MaxDD-monthly** (1991-10-31 → 2026-11-23). Overlap (original's
+  window 2004-11-30 → 2026-11-23): 6.46% vs original 6.63% (**−0.17pp**
+  CAGR, inside the pre-registered 0.3pp bar — better than the −0.27pp
+  expectation); overlap MaxDD −15.40% vs −18.81% (same Oct 2022 episode;
+  trough Oct 14 vs Oct 20 — monthly grid). Original bit-identical to
+  attempt-39 in the same run.
+
 ## 12. Known deviations from the paper / write-up
 
 1. **Rebalance frequency:** monthly here vs "typically annually" on the
@@ -135,6 +178,18 @@ with no risk-free subtraction; the card subtracts ~4.5% avg T-bill).
    0.46 subtracts ~4.5% average T-bill — not comparable.
 3. **Execution timing:** T+1 (library convention); the card assumes its
    own rebalance-day convention.
+4. **Extended mode (`desert_ext_lbma`, KNOWN DISCREPANCY):** VTI →
+   VFINX is a DIFFERENT-index labeled proxy (CRSP Total Market vs S&P
+   500; −0.31pp/yr, TE 2.4%/yr) — never called a splice. IEF → VFITX is
+   a same-index splice (both Bloomberg US Treasury 5–10 Year; ER gap
+   −0.30pp/yr). The pre-seam gold leg is gross spot: +0.41pp/yr vs GLD
+   on the overlap = exactly GLD's 0.40% expense ratio. Monthly-return
+   corr LBMA vs GLD 0.979; daily corr 0.67 — LBMA-fix timing vs the US
+   close, which washes out at monthly frequency (this mode rebalances
+   monthly). The plan assumed FRED's monthly-average LBMA series; the
+   supplied file is daily fixes, so month-end levels are sampled
+   directly from the daily fixes and the returns-space splice is
+   unchanged.
 
 ## 13. Pseudocode
 

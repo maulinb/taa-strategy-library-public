@@ -8,7 +8,16 @@ SOURCE:
   - Status: original research
   - What we implemented: Tutor-student RL applied to Keller strategy family (15 modes).
   - Our deviations: n/a - original research (application of published method)
-  - Validation: Pending standalone validation (open item)
+  - Validation: Standalone trial Nov 18 2026 (#22 fix; 33-ticker yfinance
+    panel 1990-01-02 -> 2026-11-18, OMP_NUM_THREADS=1): faa valid
+    pair-months 152 -> 219, first prediction 2015-12-31 -> 2013-08-30;
+    laa 176 -> 251, first prediction 2013-01-31 -> 2010-12-31.
+    faa_student_bc 4.90%/0.59/-23.69% -> 5.09%/0.69/-13.57%;
+    faa_student_rl 4.77%/0.60/-20.08% -> 4.01%/0.63/-11.86%;
+    laa_student_bc 9.70%/0.98/-19.61% -> 9.74%/0.99/-19.57%;
+    laa_student_rl 8.82%/0.96/-20.25% -> 9.05%/0.95/-22.13%.
+    haa/paa/vaa BC bit-identical (controls). Runner trial still open:
+    file is quarantined (research/sandbox), runner only globs root.
 
 Tutor-student dynamic portfolio selection applied to Keller's other
 algorithms (HAA, PAA, VAA, LAA, FAA).
@@ -33,10 +42,10 @@ Tutor adapters (existing implementations reused untouched):
        -> _compute_monthly_weights (trading-day month-ends)
   laa: strategy_laa2.LethargicAssetAllocation(risky=["QQQ","IWD","GLD"],
        safe="SHY") -> _compute_weights(px, "classic_laa", ue_rate=None)
-       -> (prices_m, B_m) (calendar month-ends; ue_rate=None => no FRED
+       -> (prices_m, B_m) (trading-day month-ends; ue_rate=None => no FRED
        dependency, defensive = SPY/VFINX < 10m SMA only)
   faa: strategy_faa2.FlexibleAssetAllocation()
-       -> compute_monthly_weights (calendar month-ends)
+       -> compute_monthly_weights (trading-day month-ends)
 
 CITATIONS
 - Choi & Kim (2024), Knowl.-Based Syst. 294, 111739.
@@ -100,6 +109,8 @@ import numpy as np
 import pandas as pd
 import yfinance as yf
 
+from algo import Algo, relabel_to_trading_days
+
 # ---- identical pipeline, imported not copied ----
 from strategy_tutor_student import (
     MIN_TRAIN_MONTHS,
@@ -110,8 +121,6 @@ from strategy_tutor_student import (
     rl_finetune,
     train_bc,
 )
-
-from algo import Algo
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
@@ -187,12 +196,41 @@ def _get_keller_tutor(tutor_key: str):
     raise ValueError(f"unknown keller tutor {tutor_key}")
 
 
+def _keller_panel_universe(tutor_key: str):
+    """Per-mode panel tickers for the runner's PANEL_UNIVERSE (#22).
+
+    Derived from the tutor object itself (single source of truth), not
+    literals — mirrors the need_tickers computed in
+    keller_tutor_monthly_weights. The base TutorStudent got this in
+    FX-TUTOR-01; the Keller file never did, so the runner trimmed every
+    mode's panel to the common-valid period of the 33-ticker
+    required_tickers() union instead of the mode's own tutor tickers.
+    """
+    tutor, kind = _get_keller_tutor(tutor_key)
+    if kind in ("haa", "paa", "vaa"):
+        return set(tutor.full_universe)
+    if kind == "laa":
+        # _compute_weights' permanent-core sleeve needs IEF, and the
+        # defensive signal needs SPY/VFINX (laa2 internals; the adapter
+        # already hardcodes the same risky/safe lists when constructing
+        # the tutor, so this stays in sync with _get_keller_tutor).
+        return set(tutor.risky_assets) | {tutor.safe_asset, "SPY", "VFINX", "IEF"}
+    if kind == "faa":
+        return set(tutor.risky_assets) | {tutor.safe_asset}
+    raise ValueError(kind)
+
+
 def keller_tutor_monthly_weights(tutor_key: str, prices_daily: pd.DataFrame):
     """
     Returns (B_monthly, universe, me_convention, need_tickers).
     B_monthly: DataFrame of tutor target weights indexed by the tutor's own
-    month-end dates. me_convention in {"trading", "calendar"} -- the student
-    feature month-ends MUST match, else months silently drop (cf. base file).
+    month-end dates. me_convention is "trading" for every Keller tutor:
+    faa2/laa2 emit last-trading-day labels (month_end "last"), same as
+    haa/paa/vaa. (#22: laa/faa used to be labeled "calendar" here, which
+    made walk_forward_keller build student features on resample("ME")
+    calendar labels; the Xf ∩ B_tutor intersection then silently dropped
+    ~30% of months and delayed faa/laa first predictions 2013-08 -> 2015-11.
+    Same bug class as base-file A10/#98.)
     """
     tutor, kind = _get_keller_tutor(tutor_key)
 
@@ -217,15 +255,20 @@ def keller_tutor_monthly_weights(tutor_key: str, prices_daily: pd.DataFrame):
         return W[universe], universe, "trading", need
 
     if kind == "laa":
-        # _compute_weights returns (prices_m, B_m); calendar month-ends.
+        # _compute_weights returns (prices_m, B_m); trading-day month-ends
+        # (laa2 _get_signals uses month_end "last").
         # Call _prepare_prices first -- same cleaning the tutor's own run()
         # applies (dedup, proxy fallbacks, trim/ffill).
         S_clean = tutor._prepare_prices(prices_daily)
         _pm, Bm = tutor._compute_weights(S_clean, "classic_laa", None)
-        universe = list(Bm.columns)
+        # Sorted (#35): Bm.columns comes from strategy_laa2's list(set(...))
+        # -- hash order varies per process (PYTHONHASHSEED) -- which permuted
+        # the student's feature order and changed trained weights run to run
+        # (verified: Bm.columns differ across PYTHONHASHSEED 0/1/42).
+        universe = sorted(Bm.columns)
         need = sorted(set(universe) | {"SPY", "VFINX"})
         need = [t for t in need if t in prices_daily.columns]
-        return Bm[universe], universe, "calendar", need
+        return Bm[universe], universe, "trading", need
 
     if kind == "faa":
         # NB: compute_monthly_weights ranks over ALL passed columns, so pass
@@ -233,7 +276,7 @@ def keller_tutor_monthly_weights(tutor_key: str, prices_daily: pd.DataFrame):
         need = list(dict.fromkeys(list(tutor.risky_assets) + [tutor.safe_asset]))
         W = tutor.compute_monthly_weights(prices_daily[need])
         universe = list(W.columns)
-        return W[universe], universe, "calendar", need
+        return W[universe], universe, "trading", need
 
     raise ValueError(kind)
 
@@ -254,11 +297,20 @@ del _tk
 def walk_forward_keller(prices_daily: pd.DataFrame, tutor_key: str, do_rl: bool, log=print):
     B_tutor, universe, me, need = keller_tutor_monthly_weights(tutor_key, prices_daily)
     px = prices_daily[universe].sort_index()
-    if me == "trading":
-        me_idx = px[px.notna().any(axis=1)].groupby(px[px.notna().any(axis=1)].index.to_period("M")).tail(1).index
-        prices_m = px.loc[me_idx]
-    else:
-        prices_m = px[px.notna().any(axis=1)].resample("ME").last()
+    # Month-end alignment (#22): B_tutor carries last-trading-day labels for
+    # every Keller tutor, so student features MUST be evaluated on the same
+    # dates. The old calendar branch (resample "ME") labeled months by
+    # calendar month-end; the Xf ∩ B_tutor intersection then silently
+    # dropped every month whose calendar month-end fell on a weekend/holiday
+    # (~30% of months: valid 219 -> 152), delaying faa/laa first predictions
+    # 2013-08 -> 2015-11. Same bug class as base-file A10/#98. Always use
+    # last-trading-day month-ends; `me` is retained for info only.
+    # Track W: the groupby-tail(1) month-ends now come from the shared
+    # algo.relabel_to_trading_days helper applied to the resampled
+    # calendar index, verified identical on the live panel.
+    valid_px = px[px.notna().any(axis=1)]
+    me_idx = relabel_to_trading_days(valid_px.resample("ME").last().dropna(how="all").index, valid_px.index)
+    prices_m = px.loc[me_idx]
 
     feats = compute_features(prices_m)
     Xf = flatten_features(feats, universe)
@@ -344,6 +396,12 @@ class KellerTutorStudent(Algo):
         self.cfg = MODE_REGISTRY[mode]
         self._last_result = None
         self._info = {}
+        # Per-mode panel (#22, FX-TUTOR-01 pattern): the runner trims the
+        # panel to the common-valid period of PANEL_UNIVERSE. Without this,
+        # the 33-ticker required_tickers() union lets one unrelated ticker's
+        # late inception / NaN block truncate all 15 modes. Each mode gets
+        # only its own tutor's need tickers.
+        self.PANEL_UNIVERSE = set(_keller_panel_universe(self.cfg["tutor"]))
 
     @classmethod
     def from_registry(cls, mode="haa_student_bc", **kwargs):

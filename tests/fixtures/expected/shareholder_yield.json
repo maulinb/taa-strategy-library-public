@@ -2,10 +2,10 @@
  "strategy": "strategy_shareholder_yield",
  "mode": "sy_30",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.0961674919161184,
- "sharpe": 0.5097967719594326,
- "maxdd": -0.46089248327779364,
- "final_equity": 2.8340867140150445,
+ "generated": "2026-11-28",
+ "cagr": 0.09430332055199253,
+ "sharpe": 0.504604640675747,
+ "maxdd": -0.45583414042715376,
+ "final_equity": 2.779884284819079,
  "n_periods": 2859
 }

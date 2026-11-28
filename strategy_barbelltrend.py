@@ -118,6 +118,7 @@ import pandas as pd
 
 from algo import Algo
 from result import AlgoResult
+from taa_common.metrics import perf_stats
 from trading_calendar import month_end
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
@@ -274,18 +275,18 @@ class BarbellTrend(Algo):
 
 MODE_REGISTRY = {k: BarbellTrend for k in MODE_PARAMS}
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"BarbellTrend": ["barbelltrend", "barbelltrend_5"]}
+
 
 # ============================================================
 # VALIDATION
 # ============================================================
 def _metrics(equity):
-    rets = equity.pct_change().dropna()
+    # Canonical definitions, proposal #34
+    s = perf_stats(equity)
     years = (equity.index[-1] - equity.index[0]).days / 365.25
-    cagr = (equity.iloc[-1] / equity.iloc[0]) ** (1 / years) - 1 if years > 0 else 0.0
-    sharpe = rets.mean() / rets.std() * np.sqrt(252) if rets.std() > 0 else 0.0
-    maxdd = (equity / equity.cummax() - 1).min()
-    vol = rets.std() * np.sqrt(252)
-    return cagr, sharpe, maxdd, vol, years
+    return s["CAGR"], s["Sharpe"], s["MaxDD"], s["Vol"], years
 
 
 def main():

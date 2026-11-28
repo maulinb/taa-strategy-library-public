@@ -184,11 +184,13 @@ def load_prices(tickers):
     return px[[t for t in tickers if t in px.columns]].astype(float)
 
 
-def load_tb3ms():
+def load_tb3ms(series=None):
     # FRED-MD vintages ship a duplicated header row (row 0 repeats the
     # column names); skip it so the series parses as float.
+    if series is None:
+        series = _TICKERS["us_3m"]
     f = pd.read_csv(ensure_cache("fredmd_current.csv"), index_col=0, parse_dates=True, skiprows=[1]).sort_index()
-    return f[_TICKERS["us_3m"]].astype(float).dropna()
+    return f[series].astype(float).dropna()
 
 
 # ============================================================
@@ -212,6 +214,8 @@ class FXHedge(Algo):
         self.mode = mode
         self.label = label
         self.tickers = dict(tickers or _TICKERS)
+        self.equity = self.tickers["equity"]
+        self.hedged = f"{self.equity}_HEDGED"
         self._hedge_path = None
 
     # --------------------------------------------------------
@@ -272,9 +276,9 @@ class FXHedge(Algo):
             h = h.clip(0.0, 1.0)
         self._hedge_path = h
 
-        B = pd.DataFrame(0.0, index=sig.index, columns=["EFA", "EFA_HEDGED"])
-        B["EFA"] = 1.0 - h
-        B["EFA_HEDGED"] = h
+        B = pd.DataFrame(0.0, index=sig.index, columns=[self.equity, self.hedged])
+        B[self.equity] = 1.0 - h
+        B[self.hedged] = h
         return B
 
     # --------------------------------------------------------
@@ -284,7 +288,7 @@ class FXHedge(Algo):
         px = load_prices(need).dropna(how="any")
         efa_d = px[tk["equity"]]
         fx_d = px[tk["fx_basket"]]
-        tb3 = load_tb3ms()
+        tb3 = load_tb3ms(self.tickers["us_3m"])
 
         # Synthetic hedged-EFA daily price: cumprod(1 + r_EFA - r_FXbasket).
         r_efa = efa_d.pct_change()
@@ -293,7 +297,7 @@ class FXHedge(Algo):
         r_hedged = (r_efa - r_fx).fillna(0.0)
         hedged_px = (1.0 + r_hedged).cumprod()
 
-        synth = pd.DataFrame({"EFA": efa_d, "EFA_HEDGED": hedged_px})
+        synth = pd.DataFrame({self.equity: efa_d, self.hedged: hedged_px})
         B_m = self._monthly_weights(efa_d, fx_d, tb3)
 
         # Convention A: B_m[t] = weights decided at month-end close t,
@@ -307,12 +311,17 @@ class FXHedge(Algo):
         res = AlgoResult(X_d, B_d, initial_wealth=1.0)
         res.mode = self.mode
         res.equity_net = (1 + (B_d.shift(1) * (X_d - 1)).sum(axis=1)).cumprod()
-        res.daily_turnover = pd.Series(0.0, index=X_d.index)
+        # One-way daily turnover from the daily weights (same convention
+        # as the sibling custom-run strategies, e.g. BarbellTrend).
+        res.daily_turnover = B_d.diff().abs().sum(axis=1) / 2.0
         self._last_result = res
         return res
 
 
 MODE_REGISTRY = {k: FXHedge for k in MODE_PARAMS}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"FXHedge": ["fxhedge", "fxhedge_full", "fxhedge_none"]}
 
 
 # ============================================================

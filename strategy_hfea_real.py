@@ -188,6 +188,9 @@ class HFEAReal(Algo):
 
 MODE_REGISTRY = {k: HFEAReal for k in MODE_PARAMS}
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"HFEAReal": ["hfea_55_45", "hfea_40_60", "sso_2x"]}
+
 
 def main():
     from utils_plotting import compute_stats

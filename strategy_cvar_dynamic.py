@@ -193,6 +193,9 @@ CVAR_MODE_REGISTRY = {
 
 MODE_REGISTRY = CVAR_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"CVaRDynamic": ["cvar_base", "cvar_voltarget"]}
+
 
 def min_cvar_weights(R: np.ndarray, alpha: float = 0.95) -> np.ndarray:
     """Rockafellar-Uryasev LP: min_w CVaR_alpha(-R w), long-only, sum w = 1.

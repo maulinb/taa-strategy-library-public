@@ -10,7 +10,7 @@ SOURCE:
     ( Investopedia / quantiacs.com "Intro to Algorithmic Trading with
     Heikin-Ashi").
   - Replication status: LABELED RECONSTRUCTION — faithful port of the
-    repo's signal rules to our framework (daily SPY, next-open execution,
+    repo's signal rules to our framework (daily SPY, Convention-A close execution,
     BIL cash leg). The original backtests on 2015-2018 SPY with same-day
     execution; no published CAGR/Sharpe to validate against.
   - What we implemented: Heikin-Ashi candle construction
@@ -26,7 +26,7 @@ SOURCE:
     (one shift, no lookahead).
   - Validation: run `python3 strategy_heikinashi.py`; per-mode CSV at
     data/heikinashi_validation_20261012.csv.
-  - Our deviations: next-open execution (original: same-day close);
+  - Our deviations: Convention-A close execution (original: same-day close);
     BIL cash leg (original: unspecified cash); SPY only (original also
     SPY); vectorized where possible but the signal loop is inherently
     sequential (kept faithful).
@@ -125,6 +125,9 @@ HA_MODE_REGISTRY = {
     },
 }
 MODE_REGISTRY = HA_MODE_REGISTRY
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"HeikinAshi": ["ha_maru3", "ha_maru1"]}
 
 
 def _heikin_ashi(ohlc: pd.DataFrame) -> pd.DataFrame:

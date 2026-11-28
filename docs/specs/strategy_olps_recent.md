@@ -112,6 +112,18 @@ open execution):
 - `wmmr_w10`: **32.18% / 0.768 / −74.26%**
 No figures recorded for `mamr`, `mamr_symm`, `wmmr`, `mrvol` —
 **not recorded in docstring — re-run before quoting**. Per-mode validation:
+
+Runner after the Nov 14 #100 fill-aware-X fix (Nov 11 data vintage;
+verified to reproduce the honest next-open equity_net to machine
+precision; MaxDD identical to the Oct 12 standalone validation, CAGR
+within 0.07pp):
+
+- `mamr`: **14.88% CAGR / −81.67% MaxDD** (before: 12.50% / −75.59%).
+- `mamr_symm`: **13.99% CAGR / −81.63% MaxDD** (before: 11.92% / −74.27%).
+- `mamr_w10`: **37.94% CAGR / −74.82% MaxDD** (before: 34.39% / −78.28%).
+- `mrvol`: **18.97% CAGR / −82.31% MaxDD** (before: 20.92% / −85.58%).
+- `mrvol_novol`: **36.23% CAGR / −75.97% MaxDD** (before: 30.92% / −80.28%).
+- `wmmr_w10`: **32.12% CAGR / −74.26% MaxDD** (before: 29.54% / −80.37%).
 `research/olps_recent_20261012.csv`.
 
 ## 10. Known deviations from the papers

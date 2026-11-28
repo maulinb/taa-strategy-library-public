@@ -223,6 +223,21 @@ ADAPMOM_MODE_REGISTRY = {
 # Alias expected by the runner's discovery convention
 MODE_REGISTRY = ADAPMOM_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "AdaptiveMomentum": [
+        "adapmom_fixed",
+        "adapmom_vol",
+        "adapmom_crisis",
+        "adapmom_both",
+        "adapmom_13612_fixed",
+        "adapmom_13612_adaptive",
+        "adapmom_full",
+        "adapmom_event",
+        "adapmom_event_full",
+    ],
+}
+
 
 # ============================================================
 # VIX LOADER (frame-first, yfinance fallback with light cache)

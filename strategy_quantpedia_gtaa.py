@@ -186,6 +186,9 @@ QUANTPEDIA_GTAA_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"QuantpediaGTAA": ["gtaa_blend", "gtaa_10wk", "gtaa_25wk"]}
+
 
 def _wednesdays(idx: pd.DatetimeIndex) -> pd.DatetimeIndex:
     return idx[idx.weekday == WEDNESDAY]

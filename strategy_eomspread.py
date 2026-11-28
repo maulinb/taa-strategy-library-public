@@ -51,15 +51,16 @@ SOURCE:
     rare (IYR/SPY/IVE/IVW are liquid ETFs with near-complete
     panels).
   - Validation (article window, to Aug 2025 — this build, Yahoo
-    adjusted closes, run 2026-10-27): headline eom_iyrspx CAGR
-    3.85% / ann. mean 3.95% / vol 5.77% / Sharpe 0.684 / MaxDD
+    adjusted closes, run 2026-10-27; figures under the canonical
+    definitions, proposal #34): headline eom_iyrspx CAGR
+    3.85% / ann. mean 3.95% / vol 5.77% / Sharpe 0.666 / MaxDD
     -12.90% / Calmar 0.30 vs published 3.27% / 5.43% / 0.60 /
     -12.93% / 0.25 — MaxDD reproduced almost exactly; return and
-    Sharpe ~0.6pp / 0.08 higher, plausibly from adjusted (dividend-
+    Sharpe ~0.6pp / 0.07 higher, plausibly from adjusted (dividend-
     inclusive) closes vs the article's EODHD prices. Full window
-    (to 2026-10-26): 3.47% / 0.612 / -12.90%. Quarter-end-only:
-    1.81% / 0.565 / -6.23% (article window). IVE-IVW leg: 1.39% /
-    0.383 / -24.23% — positive but much weaker and far deeper.
+    (to 2026-11-10): 3.43% / 0.585 / -12.90%. Quarter-end-only:
+    1.81% / 0.553 / -6.23% (article window). IVE-IVW leg: 1.39% /
+    0.366 / -24.23% — positive but much weaker and far deeper.
 
 ALGORITHM INTUITION:
   Institutional flows cluster at reporting dates: window-dressing,
@@ -192,6 +193,8 @@ if _ROOT not in sys.path:
 
 from algo import Algo  # noqa: E402
 from data.ensure_cache import ensure_cache  # noqa: E402
+from taa_common.metrics import _fmt
+from taa_common.metrics import stats_daily_252 as _stats
 
 # Data sources (AGENT_PROCEDURES §8.11): the runner downloads only yahoo +
 # fmp names; fred series come from the FRED caches; parquet/csv are files.
@@ -228,6 +231,9 @@ MODE_REGISTRY = {
         "quarter_only": False,
     },
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"EomspreadAlgo": ["eom_iyrspx", "eom_iyrspx_qtr", "eom_iveivw"]}
 
 _CACHE = {}
 
@@ -306,37 +312,6 @@ def compute_mode_returns(mode):
     return daily
 
 
-def _stats(rets):
-    r = pd.Series(rets).dropna()
-    if len(r) == 0:
-        return {
-            "n": 0,
-            "cagr": np.nan,
-            "ann_mean": np.nan,
-            "vol": np.nan,
-            "sharpe": np.nan,
-            "maxdd": np.nan,
-            "calmar": np.nan,
-        }
-    eq = (1 + r).cumprod()
-    yrs = len(r) / 252
-    cagr = eq.iloc[-1] ** (1 / yrs) - 1 if yrs > 0 else np.nan
-    ann_mean = r.mean() * 252
-    vol = r.std(ddof=1) * np.sqrt(252)
-    sharpe = ann_mean / vol if vol > 0 else np.nan
-    maxdd = (eq / eq.cummax() - 1).min()
-    calmar = cagr / abs(maxdd) if maxdd < 0 else np.nan
-    return {
-        "n": int(len(r)),
-        "cagr": cagr,
-        "ann_mean": ann_mean,
-        "vol": vol,
-        "sharpe": sharpe,
-        "maxdd": maxdd,
-        "calmar": calmar,
-    }
-
-
 class EomspreadAlgo(Algo):
     """Algo-subclass wrapper (root strategy; SELF_LOADING — it loads its
     own panel from data/taa_prices.csv, so the runner's panel is bypassed
@@ -388,14 +363,6 @@ class EomspreadAlgo(Algo):
 
 def run_mode(mode):
     return EomspreadAlgo.from_registry(mode).run()
-
-
-def _fmt(st):
-    return (
-        f"CAGR {st['cagr'] * 100:6.2f}%  ann.mean {st['ann_mean'] * 100:6.2f}%  "
-        f"vol {st['vol'] * 100:5.2f}%  Sharpe {st['sharpe']:5.3f}  "
-        f"MaxDD {st['maxdd'] * 100:6.2f}%  Calmar {st['calmar']:5.2f}"
-    )
 
 
 def main():

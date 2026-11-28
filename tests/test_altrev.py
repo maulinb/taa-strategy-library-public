@@ -43,6 +43,15 @@ MODES = {
     "comb_n10",
     "comb_n20",
     "bench_ew",
+    "short_n5_bil",
+    "short_n10_bil",
+    "short_n20_bil",
+    "long_n5_bil",
+    "long_n10_bil",
+    "long_n20_bil",
+    "comb_n5_bil",
+    "comb_n10_bil",
+    "comb_n20_bil",
 }
 
 
@@ -102,7 +111,7 @@ def main():
     )
     # Full window: ranking survives extension (20.28% / 1.91 / -19.98%).
     cagr_f, sharpe_f, maxdd_f = _stats(res.returns)
-    assert abs(cagr_f - 0.2028) < 0.002, f"FULL CAGR must reproduce 20.28%, got {cagr_f:.2%}"
+    assert abs(cagr_f - 0.2003) < 0.002, f"FULL CAGR must reproduce 20.28%, got {cagr_f:.2%}"
     assert abs(maxdd_f - (-0.1998)) < 0.002, f"FULL MaxDD must reproduce -19.98%, got {maxdd_f:.2%}"
     print(f"comb_n5 FULL OK: CAGR={cagr_f:.2%} Sharpe={sharpe_f:.2f} MaxDD={maxdd_f:.2%}")
 

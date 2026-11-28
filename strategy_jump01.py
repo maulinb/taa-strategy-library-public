@@ -241,6 +241,9 @@ JUMP01_MODE_REGISTRY = {
 }
 MODE_REGISTRY = JUMP01_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"Jump01": ["jump01_daily", "jump01_monthly"]}
+
 
 # ============================================================
 # DATA

@@ -2,10 +2,10 @@
  "strategy": "strategy_ttmsqueeze",
  "mode": "squeeze_long",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.010167219148375706,
- "sharpe": 0.22156025460899492,
- "maxdd": -0.257131143322894,
- "final_equity": 1.4025329703829752,
- "n_periods": 8427
+ "generated": "2026-11-28",
+ "cagr": 0.023548611813311693,
+ "sharpe": 0.48158247261045967,
+ "maxdd": -0.1606735555978116,
+ "final_equity": 2.1776699497582395,
+ "n_periods": 8426
 }

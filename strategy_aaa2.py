@@ -9,6 +9,23 @@ SOURCE:
   - What we implemented: 6m momentum top-5 min-variance (Exhibit 5); always fully invested.
   - Our deviations: primer_ex5 verified (never defensive). extended mode (non-paper): multi-horizon risk-adj momentum + Ledoit-Wolf min-var + vol-regime blend + absolute-momentum gate/conviction-scaled safe-asset floor. FIXED 2026-10-09: mo
   - Validation: primer_ex5: Ours 9.34%/0.9038/-23.19% (2008-06-02→2026-10-09). extended (fixed): Ours 6.53%/0.7507/-19.56% (2008-04-30→2026-10-09); defensive 11/223 months (4.9%), incl 80% SHY Oct-2008; pre-fix extended was 100% SHY (1.49% CAGR). LedoitWolf patch (Maulin 2026- NOTE (2026-10-12, CRITICAL): run_daily_direct rebalance engine fixed — signals now fall on the LAST TRADING day of each month (derived from the price index); previously `date in B_m.index` compared trading days to calendar month-end labels so ~30% of rebalances were silently skipped, and wealth collapsed to 0 before the first rebalance when the first month-end label was a weekend (shares all zero). Prior validation figures measured on the buggy engine are SUPERSEDED.
+  - EXTENDED MODE 2026-11-25 (low-drawdown audit §2, batch E2; NEW mode
+    only, originals unchanged): primer_ex5_ext — HYG→VWEHX labeled
+    proxy (same high-yield corporate asset class, different index:
+    Bloomberg U.S. Corporate High Yield vs Markit iBoxx USD Liquid High
+    Yield). Seam: VWEHX first valid 1980-01-02; _ext window starts
+    2006-08-31 (DBC 2006-02-06 + 6m momentum). Measured overlap cost
+    (total-return legs, 2007-04-11→2026-11-23): VWEHX trails HYG by
+    −0.64pp/yr CAGR, monthly-return corr 0.906. Stress throttle: the
+    original primer_ex5 is locked in at 0.5 (Oct-10 test IMPROVED); the
+    _ext mode carries the same 0.5 factor (lowdd trial T3 rule; see
+    throttle_additions_E2.csv). Runner-verified window/figures (paper
+    map): primer_ex5_ext 2006-08-31→2026-11-23, 9.44%/0.99/MaxDD-d −19.42%
+    (MaxDD-m −17.15%), daily leg (FILE_FILTER trial run 2, Nov 25, 2026,
+    EXIT=0, 79 runs, 0 omitted). Overlap vs primer_ex5
+    (2007-10-31→2026-11-23) +0.29pp CAGR — PASS (bar 0.30pp, just inside;
+    opposite sign to the fund-level −0.64pp — min-variance reweighting
+    interaction, not the leg return).
 
 Created on Mon Jan 12 14:35:10 2026
 
@@ -125,6 +142,7 @@ DATA_SOURCES = {
         "TLT",
         "VFIAX",
         "VNQ",
+        "VWEHX",
         "VWO",
     ],
     "fmp": [],
@@ -159,6 +177,31 @@ MODE_REGISTRY = {
     "extended": {"tickers": _TICKERS, "mode": "extended"},
     "primer_ex5": {"tickers": _TICKERS, "mode": "primer_ex5"},
 }
+
+# --- Low-drawdown _ext mode (Nov 25, 2026; lowdd_ext audit §2,
+# batch E2) --- Labeled proxy extension: HYG→VWEHX (Vanguard High-Yield
+# Corporate Fund, in-panel from 1980; same high-yield corporate asset
+# class, different index — VWEHX tracks the Bloomberg U.S. Corporate
+# High Yield index vs HYG's Markit iBoxx USD Liquid High Yield index —
+# so a labeled PROXY, not a same-index splice). Seam: VWEHX first valid
+# 1980-01-02; the _ext window starts 2006-08-31 (next binder DBC
+# 2006-02-06 + 6m momentum). Measured overlap cost (total-return legs,
+# 2007-04-11→2026-11-23): VWEHX trails HYG by −0.64pp/yr CAGR,
+# monthly-return corr 0.906 (daily corr 0.523 — mutual-fund NAV timing
+# noise; monthly modes splice cleanly). Original modes untouched.
+# No PANEL_UNIVERSE needed: self.universe already declares the mode's
+# tickers (column scope via _mode_panel_universe). Throttle: the
+# original primer_ex5 is locked in at 0.5 (Oct-10 test IMPROVED); the
+# _ext mode carries the same 0.5 factor (lowdd trial T3 rule; see
+# throttle_additions_E2.csv).
+MODE_REGISTRY["primer_ex5_ext"] = {
+    "tickers": _TICKERS,
+    "mode": "primer_ex5",
+    "universe": ["VWEHX" if t == "HYG" else t for t in DEFAULT_UNIVERSE],
+}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"AdaptiveAssetAllocation": ["extended", "primer_ex5", "primer_ex5_ext"]}
 
 
 class AdaptiveAssetAllocation(Algo):

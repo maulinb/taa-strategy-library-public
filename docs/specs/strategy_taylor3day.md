@@ -115,7 +115,10 @@ From the code docstring (1993 → 2026, runner convention,
 open-to-close day-trade returns):
 
 - `taylor_long`: **3.35% CAGR / 0.46 Sharpe / −15.42% MaxDD**
-- `taylor_longshort`: **3.07% CAGR / 0.35 Sharpe / −20.81% MaxDD**
+- `taylor_longshort`: **2.30% CAGR / 0.29 Sharpe / −25.70% MaxDD**
+  (1552 longs, 471 shorts; corrected Nov 2026 — see §10 item 5 and §11
+  note 1. The pre-correction 1-day-rally rule gave 3.06% / 0.35 /
+  −20.81%.)
 
 No published figures exist (discretionary method); the honest test
 per the docstring is trade stats and cycle-day hit rates (`main()`
@@ -130,17 +133,23 @@ also prints #longs, #shorts, and % days invested).
    downside/upside objectives from prior high/low/close) — trades are
    taken at the open, not at levels.
 4. **Fixed 1-day holds**, not Taylor's discretionary exits.
-5. Sell-Short trigger simplified to a 1-day rally check (see §11 note 1).
+5. Sell-Short trigger is the strict 2-day rally of variant B (see §11
+   note 1): short on the Sell Short Day (third day of the cycle) only
+   if the Buy Day closed up AND the Sell Day closed up.
 
 ## 11. Notes and ambiguity flags
 
-1. **Sell-Short trigger vs docstring text (follow the CODE):** the
-   docstring describes the Sell Short trigger as "2-day rally after a
-   Buy Day (close_t > buy-day close)", but the code checks
-   `buy_day_up = cl.iloc[i+1] > cl.iloc[i]` — the buy day (i+1) closed
-   above the **trigger** day (i), i.e. a 1-day rally from the trigger
-   low, not a 2-day rally and not measured against the buy-day close.
-   The code's 1-day check is the implemented behavior.
+1. **Sell-Short trigger (CORRECTED Nov 2026):** the docstring
+   describes the Sell Short trigger as "2-day rally after a Buy Day",
+   and the code now implements it literally as variant B: short on the
+   Sell Short Day (day 3 of the cycle) only if the Buy Day closed up
+   AND the Sell Day closed up (`cl[i+1] > cl[i]` and `cl[i+2] >
+   cl[i+1]`). Before Nov 2026 the code shorted on the Sell Day itself
+   after a 1-day rally (`cl[i+1] > cl[i]`), contradicting Raschke's
+   three-consecutive-day-types taxonomy (Buy Day, Sell Day, Sell Short
+   Day) and the docstring. The correction lowers longshort CAGR
+   3.06% -> 2.30%; per the Oct 29 paper-results rule the code was
+   fixed toward the source even though numbers fell.
 2. **The cash column is a rate series, not a ticker:** `CASH_ANN =
    "RF"` and the `B`/`X` cash column is named `"RF"`, sourced from
    `french_rf_daily.parquet`. The registry's `"cash": "RF"` role must

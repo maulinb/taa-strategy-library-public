@@ -31,6 +31,24 @@ each base config copied with `sahm_gate=True` and `" (Sahm-gated)"` appended to
 the label. They are IDENTICAL to their base except the defensive trigger is
 gated by the Sahm Rule (§7). All modes share `top_defensive = 3`.
 
+Plus 4 labeled low-drawdown extension modes (Nov 25, 2026; audit §3) —
+NEW modes only, originals untouched (the `baa_g4` family is not extended
+in this batch):
+
+| Mode | Proxy chain | Seam | Label |
+|---|---|---|---|
+| `baa_g12_ext` | VGK ← VGTSX, EWJ ← PRJPX | 2005-03-10 / 1996-03-18 | PROXY (different index) |
+| `baa_g12_t_ext` | VGK ← VGTSX, EWJ ← PRJPX | 2005-03-10 / 1996-03-18 | PROXY (different index) |
+| `baa_g12_sahm_ext` | VGK ← VGTSX, EWJ ← PRJPX | 2005-03-10 / 1996-03-18 | PROXY (different index) |
+| `baa_g12_t_sahm_ext` | VGK ← VGTSX, EWJ ← PRJPX | 2005-03-10 / 1996-03-18 | PROXY (different index) |
+
+Same parameters as their base modes. The `_ext` modes are NOT
+auto-twinned with `_sahm` — they are added after the Sahm loop in the
+file. Measured overlap costs (panel, total-return legs): VGTSX vs VGK
+−0.21pp/yr (2005-03-10→2026-11-23), PRJPX vs EWJ +0.93pp/yr
+(1996-03-18→2026-11-23). Earliest track start 2005-11-30
+(runner-verified §11a).
+
 ## 2. Universe (exact tickers and roles)
 
 | Role | Tickers |
@@ -186,6 +204,22 @@ Note: the file docstring's Oct-12 standalone post-fix line (baa_g12
 9.42%/0.81/−26.53%, baa_g4 14.74%/1.06/−26.80%) comes from the standalone
 `main()` path and differs from the runner CSV above — the CSV is the
 authoritative reference (flagged for the docstring maintainer).
+
+### 11a. Extension modes (runner-trial verified Nov 25, 2026)
+
+MaxDD is daily-basis unless stated; the monthly-basis figure follows in
+parentheses. All figures total-return legs, window ends 2026-11-23.
+Overlap window reproduces the original to the digit for all four modes
+(max|equity-ratio − 1| ≈ 1e-15).
+
+| Mode | Window | CAGR | Sharpe | MaxDD-d (MaxDD-m) |
+|---|---|---|---|---|
+| `baa_g12_sahm_ext` | 2005-11-30 → 2026-11-23 | 10.42% | 0.89 | −22.79% (−21.49%) |
+| `baa_g12_t_sahm_ext` | 2005-11-30 → 2026-11-23 | 10.18% | 0.87 | −22.79% (−21.49%) |
+| `baa_g12_ext` | 2005-11-30 → 2026-11-23 | 8.72% | 0.89 | −17.36% (−13.19%) |
+| `baa_g12_t_ext` | 2005-11-30 → 2026-11-23 | 8.52% | 0.87 | −17.36% (−13.19%) |
+
+Proxy chain VGK←VGTSX, EWJ←PRJPX (PROXY, seams 2005-03-10 / 1996-03-18).
 
 ## 12. Known deviations from the paper
 

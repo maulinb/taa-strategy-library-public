@@ -61,6 +61,12 @@ SOURCE:
     sample, and monthly vs annual rebalance. Screen verified working:
     Dec-2021 picks' median EV/EBIT 7.1 vs universe 20.8; +39.5% in the
     2021 value rotation. CAGRs are UPPER BOUNDS (survivorship caveat).
+  - FIX 2026-11-14 (#18, MONTHEND): `months` moved from `stock_pit.monthly_index()`
+    (calendar month-ends) to `trading_calendar.last_trading_days(closes.index)`.
+    Runner trial, frozen Nov 10, 2026 snapshot: acquirer_ebit 8.44% -> 8.57% / 0.35 /
+    -52.80% -> -52.67% MaxDD; acquirer_ebitda 8.74% -> 8.96% / 0.35 -> 0.36 /
+    -56.33% -> -55.66% (2015-02-02 -> 2026-10-09). The Oct-11 validation figures above
+    are pre-fix; re-measure at the next validation run.
 
 ALGORITHM INTUITION:
   EV/EBIT is the price a buyer actually pays for a dollar of operating
@@ -130,6 +136,7 @@ import pandas as pd
 
 from algo import Algo
 from result import AlgoResult
+from trading_calendar import last_trading_days, month_end
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import stock_pit as sp  # noqa: E402
@@ -232,9 +239,14 @@ class AcquirersMultiple(Algo):
 
     def run(self, S=None, n_jobs=1, log_progress=True):
         closes, opens = sp.load_ohlcv()
-        months = sp.monthly_index()
+        # Month labels are last TRADING days (§2.2; fixed 2026-11-14, #18):
+        # the old sp.monthly_index() returned calendar month-ends. Same
+        # month coverage as before (Jan 2015 onward), labels moved to the
+        # last trading day of each month.
+        months = last_trading_days(closes.index)
+        months = months[months >= pd.Timestamp("2015-01-01")]
         panels = sp.build_panels(sp.full_panel_specs(), months=months)
-        closes_m = closes[closes.notna().any(axis=1)].resample("ME").last()
+        closes_m = month_end(closes[closes.notna().any(axis=1)], "last")
         B_m = self._monthly_weights(months, panels, closes_m)
         eq, to = sp.execute_next_open(closes, opens, B_m, self.gamma)
         X_d = closes.pct_change(fill_method=None).add(1.0).fillna(1.0)
@@ -248,6 +260,9 @@ class AcquirersMultiple(Algo):
 
 
 MODE_REGISTRY = {k: AcquirersMultiple for k in MODE_PARAMS}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"AcquirersMultiple": ["acquirer_ebit", "acquirer_ebitda"]}
 
 
 # ============================================================

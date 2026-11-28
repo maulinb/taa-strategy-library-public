@@ -243,6 +243,9 @@ SACEVS_MODE_REGISTRY = {
 # Alias expected by the runner's discovery convention
 MODE_REGISTRY = SACEVS_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"Sacevs": ["sacevs_bestvalue", "sacevs_weighted"]}
+
 
 # ============================================================
 # PREMIUM DATA

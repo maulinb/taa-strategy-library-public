@@ -77,6 +77,36 @@ MAINTENANCE NOTE FOR AI AGENTS:
   Do not leave stale documentation. A file whose docs contradict its code
   is worse than a file with no docs. When in doubt, mark a section
   "needs review" rather than leaving it wrong.
+
+EXTENDED MODE — haa_gold_2x_ugl_ext (Nov 24, 2026, defensive-extension
+program, PUSHED to the honest limit per Maulin's Nov 24 amendment; audit
+~/workspace/goals/full-strategy-library-run-and-ranked-results/hidden_files/defensive_extension_audit_2026-11-24.md §5):
+  SOURCE: same BestFolio HAA Leveraged 2x Gold card as the original mode.
+  Labeled proxy mode, NOT a replacement: the original haa_gold_2x_ugl mode
+  (scores GLDM, holds UGL, 2019-06-28, attempt-37 16.60%/-14.85%) is
+  unchanged.
+  Proxies: score GLD in place of GLDM; hold the REAL traded UGL; carries
+  the parent base's pushed proxies (EFA for VEA, VFISX for BIL — the
+  VFISX defensive-leg meaning change applies here too: defensive months
+  hold ~2y duration, not bills). Same -0.30pp/yr scoring cost as the
+  GLD/GLDM expense-ratio gap; the holding is the real instrument, no
+  synthetic.
+  Window: 2009-12-31 → present — UNCHANGED by the push: real UGL
+  (incepted 2008-12-03) still binds. EFA/VFISX change holdings and
+  signals within the window, so figures move vs the GLD-only variant
+  (11.22%/0.90/-15.45%). Does NOT return to the strict Dec-2007 dash
+  set (Dec 2009 start), but covers the post-crash recovery onward.
+  NOT EXTENDABLE further: a synthetic 2x-GLD leg before Dec 2008 was
+  measured and rejected — naive synthetic (2x daily GLD - 0.95%
+  expense, no financing) overstates terminal wealth 1.71x vs real UGL
+  (+3.3pp/yr CAGR) on the Dec 2008 → 2026 overlap, before financing
+  (LIBOR/SOFR + swap spreads). A synthetic is a new reconstruction, not
+  the traded instrument. Do NOT build one as this mode.
+  Validation (runner path, prepare_panel -> algo.run, re-verified
+  Nov 24, 2026): 10.88%/0.87/-15.45% over 2009-12-31 → 2026-11-23.
+  (EFA-only intermediate: 11.07%/0.89/-15.45% same window.)
+  WHERE TO FIND RESULTS: paper map row for this file
+  (haa_gold_2x_ugl_ext row); full library run CSV.
 """
 
 import pandas as pd
@@ -90,6 +120,8 @@ DATA_SOURCES = {
     "yahoo": [
         "BIL",
         "DBC",
+        "EFA",
+        "GLD",
         "GLDM",
         "IEF",
         "IWM",
@@ -99,6 +131,7 @@ DATA_SOURCES = {
         "TLT",
         "UGL",
         "VEA",
+        "VFISX",
         "VNQ",
         "VWO",
     ],
@@ -124,7 +157,33 @@ HAA_GOLD2X_MODE_REGISTRY = {
             "'Scores GLDM and holds UGL through leveraged ETF substitution.'"
         ),
     },
+    "haa_gold_2x_ugl_ext": {
+        "tickers": {"score": "GLD", "hold": "UGL"},
+        "label": "HAA Gold 2x — scores GLD, holds real UGL (extended window, labeled proxy)",
+        "citation": (
+            "Extended-window proxy mode (Nov 24, 2026 defensive-extension "
+            "program, pushed to the honest limit): identical rules to "
+            "haa_gold_2x_ugl with GLD scored in place of GLDM; the holding "
+            "is the real traded UGL, no synthetic. Carries the parent "
+            "base's pushed proxies (EFA for VEA, VFISX for BIL — see "
+            "haa_gold_standard_ext; the VFISX defensive-leg meaning "
+            "change applies here too). Window stays 2009-12-31 — real UGL "
+            "(incepted Dec 2008) still binds — but EFA/VFISX change "
+            "holdings and signals within the window, so figures move vs "
+            "the GLD-only variant. Same -0.30pp/yr scoring cost as the "
+            "GLD/GLDM expense-ratio gap. A synthetic 2x-GLD leg before "
+            "Dec 2008 is explicitly NOT built: measured on the Dec 2008 "
+            "→ 2026 overlap, a naive synthetic (2x daily GLD - 0.95% "
+            "expense, no financing) overstates terminal wealth 1.71x vs "
+            "real UGL (+3.3pp/yr CAGR) before financing costs — NOT "
+            "EXTENDABLE as this mode. The original haa_gold_2x_ugl mode "
+            "is unchanged."
+        ),
+    },
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"HAAGold2x": ["haa_gold_2x_ugl", "haa_gold_2x_ugl_ext"]}
 
 
 # ============================================================
@@ -147,9 +206,14 @@ class HAAGold2x(HAAGold):
     def __init__(self, mode="haa_gold_2x_ugl", config=None, **kwargs):
         own = config if config is not None else HAA_GOLD2X_MODE_REGISTRY["haa_gold_2x_ugl"]
         # Parent chain needs HAA Gold's tickers too; merge both role dicts.
-        parent_cfg = HAA_GOLD_MODE_REGISTRY["haa_gold_standard"].copy()
+        # Extended mode (Nov 24, 2026): score on GLD, so the parent's
+        # offensive pool must carry GLD (not GLDM) — take the matching
+        # HAA Gold registry entry (haa_gold_standard_ext) instead of
+        # the GLDM one, so PANEL_UNIVERSE / scoring follow the proxy.
+        parent_key = "haa_gold_standard_ext" if own["tickers"]["score"] == "GLD" else "haa_gold_standard"
+        parent_cfg = HAA_GOLD_MODE_REGISTRY[parent_key].copy()
         parent_cfg["tickers"] = {**parent_cfg["tickers"], **own["tickers"]}
-        super().__init__(mode="haa_gold_standard", config=parent_cfg, **kwargs)
+        super().__init__(mode=parent_key, config=parent_cfg, **kwargs)
 
         # Execution substitution: score on GLDM, hold UGL.
         tickers = own["tickers"]

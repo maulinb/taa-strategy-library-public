@@ -2,10 +2,10 @@
  "strategy": "strategy_buffetteffect",
  "mode": "buffetteffect_highrec",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.08972387393497971,
- "sharpe": 0.4771833192288351,
- "maxdd": -0.5923305070950227,
- "final_equity": 3.1327373265545306,
- "n_periods": 3349
+ "generated": "2026-11-28",
+ "cagr": 0.09870833008826874,
+ "sharpe": 0.5107301655999938,
+ "maxdd": -0.588978858800328,
+ "final_equity": 3.4965424885778496,
+ "n_periods": 3351
 }

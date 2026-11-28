@@ -160,10 +160,15 @@ turnover ≈ 0.4× (per validation).
 
 ## 11. Reference results (for validation, not for fitting)
 
-Oct 17, 2026 full-library run (`data/final_summary_report.csv`):
+Nov 11, 2026 full-library run (`data/final_summary_report.csv`) and
+single-strategy trial after the Nov 14 #100 fill-aware-X fix — runner
+path now reproduces the honest next-open equity_net exactly (verified
+to machine precision):
 
-- `econmoat`: **12.38% CAGR / 0.79 Sharpe / −24.98% MaxDD**
-  (2021-04-01 → 2026-10-09).
+- `econmoat`: **12.26% CAGR / 0.79 Sharpe / −25.29% MaxDD**
+  (2021-04-01 → 2026-10-09). Before the fix the runner reported
+  12.38% / 0.79 / −24.98% (it credited the new position with the
+  overnight gap and missed the compounding split).
 
 Strategy-specific validation (Oct 13, 2026,
 `data/econmoat_validation_20261013.csv`, price-only, next-open): 12.55% /

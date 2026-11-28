@@ -14,10 +14,35 @@ Oct 9, 2026); BestFolio strategy card (scoreboard Sep 2026).
 |---|---|---|---|---|---|
 | `adaptive6040_standard` | 0.60 | [TLT, GLD, DBC] | [1, 3, 6, 12] | False | SHY |
 | `adaptive6040_cash_filter` | 0.60 | [TLT, GLD, DBC] | [1, 3, 6, 12] | True | SHY |
+| `adaptive6040_standard_ext` | 0.60 | [TLT, GLD, PCRIX] | [1, 3, 6, 12] | False | SHY |
+| `adaptive6040_cash_filter_ext` | 0.60 | [TLT, GLD, PCRIX] | [1, 3, 6, 12] | True | SHY |
 
 Both modes: 60% SPY static + 40% into the best-ranked defensive asset.
 `cash_filter` (bonus variant by the implementer): the 40% sleeve goes to
 SHY when the winning defensive asset's aggregated momentum is ≤ 0.
+
+**Batch E2 `_ext` modes (Nov 25, 2026; low-drawdown audit §2):** the two
+`_ext` modes are the same rules with DBC→PCRIX in the defensive-asset
+list (different commodity index + TIPS collateral — a labeled PROXY, not
+a same-index splice). Seam: PCRIX first valid 2002-07-01; windows start
+2005-11-30 (GLD 2004-11-18 + 252d lookback). Measured overlap cost
+(total-return legs, 2006-02-06→2026-11-23): PCRIX trails DBC by
+−0.53pp/yr CAGR, monthly-return corr 0.907. Stress throttle 0.5
+inherited from the originals (Oct-10 test IMPROVED; see
+`throttle_additions_E2.csv`). Runner-verified (FILE_FILTER trial run 2,
+Nov 25, 2026, EXIT=0, 79 runs, 0 omitted), daily leg:
+`adaptive6040_standard_ext` 2005-11-30→2026-11-23, 11.75%/1.00/MaxDD-d
+−25.46% (MaxDD-m −20.01%); `adaptive6040_cash_filter_ext` same window,
+11.70%/1.00/MaxDD-d −25.46% (MaxDD-m −20.01%). Overlap vs originals
+(2007-02-28→2026-11-23): −1.02pp / −0.93pp CAGR — FAIL (bar 0.30pp).
+Decomposed by the T3 method (standalone reproduction to 0.0
+max|diff|): clean swap gap −1.00pp / −0.92pp, throttle interaction
+−0.02pp / −0.01pp (negligible). Cause: defensive-sleeve SELECTION
+flips — holdings differ in 96/237 and 86/237 overlap months (the mode
+picks one defensive asset by momentum; PCRIX's momentum profile flips
+the winner). KNOWN DISCREPANCY: the `_ext` modes trail their originals
+by ~1pp/yr on the overlap — the PCRIX proxy is a worse defensive sleeve
+in this rule, not just a worse leg.
 
 ## 2. Universe (exact tickers and roles)
 

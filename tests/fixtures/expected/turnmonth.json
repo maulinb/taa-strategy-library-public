@@ -2,10 +2,10 @@
  "strategy": "strategy_turnmonth",
  "mode": "tom_4d",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.03769802090834773,
- "sharpe": 0.46935700595516694,
- "maxdd": -0.27720474529502226,
- "final_equity": 2.046861320863046,
+ "generated": "2026-11-28",
+ "cagr": 0.03698672884448784,
+ "sharpe": 0.4884793567017379,
+ "maxdd": -0.15805968405272341,
+ "final_equity": 2.0198729579545054,
  "n_periods": 4878
 }

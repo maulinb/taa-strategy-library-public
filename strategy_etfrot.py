@@ -328,6 +328,9 @@ ETFROT_MODE_REGISTRY = {
 
 MODE_REGISTRY = ETFROT_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"Etfrot": ["etfrot_3m", "etfrot_1m"]}
+
 
 @dataclass
 class EtfrotResults:

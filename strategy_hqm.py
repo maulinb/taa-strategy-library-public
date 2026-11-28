@@ -42,6 +42,24 @@ PAPER-UNIQUE ITEMS:
     we standardize on the library's monthly month-end convention).
   - QQQ-vs-SMA(10,20,50,200) regime exposure ladder as an explicit
     mode, not a scanner-only banner.
+  - Cash leg (Nov 20, 2026, library cash principle): the repo's README
+    and backtest description say NOTHING about what uninvested cash
+    earns — no T-bill, money-market, or zero-yield statement anywhere
+    in the captured source — so the cash leg earns the 3-month
+    Treasury rate via a synthetic TBILL series from FRED DTB3 (same
+    PIT-fixed construction as strategy_ivy.py /
+    strategy_kalmantrend.py: monthly DTB3/12 spread geometrically
+    across the month's trading days at the prior month-end rate).
+    BIL the fund starts 2007-05-30 and would truncate the 1981
+    start, so the synthetic series preserves the full window. The
+    uninvested remainder is now recorded as an explicit CASH weight
+    (1.0 minus stock weights) on EVERY row — previously empty-pick
+    months and pre-first-pick base months were all-zero B rows that
+    earned 0% by construction and under-charged slippage on cash
+    round-trips (turnover counted half the notional). Rows now sum
+    to 1.0 from the first signal; slippage on entering/exiting cash
+    is charged on the full notional. Measured deltas vs the 0%-cash
+    build are in WHERE TO FIND RESULTS.
   - Repo-excluded items (labeled deviations): RSI(14)<70, SMA10-distance
     <=15%, ATR%<10, max-3-per-sector, min-avg-volume 500k are scanner
     UI defaults, not backtest rules, so they are NOT in this build;
@@ -50,27 +68,51 @@ PAPER-UNIQUE ITEMS:
     banner; no rule for it is specified anywhere in the README, so no
     SPY check is implemented (labeled omission).
 
-DRAWDOWN ANATOMY (observed on ours, 2000+ window):
-  hqm_base MaxDD -58.83% (vs SPY -53.54% same window) — concentrated
+DRAWDOWN ANATOMY (observed on ours, 2000+ window; re-measured 2026-11-20
+after the TBILL cash-leg change — MaxDDs unchanged, GFC episodes
+shallower for the regime mode, recoveries days earlier):
+  hqm_base MaxDD -61.87% (vs SPY -53.54% same window) — concentrated
   8-stock momentum: the quality gate keeps names whose momentum is
   consistent across horizons, which fails exactly when leadership
   inverts (2022-style growth unwind; picks concentrate in the same
-  factor cohort, so all 8 fall together). hqm_regime cuts the worst
-  episode to -48.02% but at a large CAGR cost (7.13% vs 11.01%), i.e.
-  the exposure ladder lags: it de-risks AFTER the QQQ SMAs flip, missing
-  the first crash leg and the first rebound leg. Lesson: the regime
-  ladder is a drawdown dampener, not an alpha add. NOTE the 1981-1999
-  period is mostly cash in our build (taa_prices.csv too sparse for
-  S&P 500 members pre-2000 to clear the 252d history requirement);
-  the honest evaluation window is 2000+.
+  factor cohort, so all 8 fall together). Worst episode: peak
+  2007-10-23 -> trough 2009-07-08 -> recovered 2015-03-18 (GFC).
+  Second: -46.08%, peak 2026-06-18 -> trough 2026-07-29, not yet
+  recovered as of 2026-11-20. hqm_regime cuts the GFC episode to
+  -35.66% (peak 2007-10-23 -> trough 2009-07-08 -> recovered
+  2013-03-26) but its worst episode is now the same 2026 one,
+  -46.08%, at a large CAGR cost (7.87% vs 11.56% on the 2000+
+  standalone slice), i.e. the exposure ladder lags: it de-risks AFTER
+  the QQQ SMAs flip, missing the first crash leg and the first rebound
+  leg. Lesson: the regime ladder is a drawdown dampener, not an alpha
+  add. NOTE the 1981-1999 period is mostly cash in our build (taa_prices.csv too sparse for S&P 500
+  members pre-2000 to clear the 252d history requirement); the honest
+  evaluation window is 2000+.
 
 WHERE TO FIND RESULTS:
-  - Measured 2000-01-01->2026-10-22 (385 monthly signals; 126 pre-2000
-    signals empty on data sparsity, held cash): hqm_base 11.01% CAGR /
-    0.51 Sharpe / -58.83% MaxDD; hqm_regime 7.13% / 0.44 / -48.02%;
-    SPY buy-hold 6.87% / 0.45 / -53.54%. Costs: 0.1% one-way slippage
-    modeled. Verdict: PARTIAL/STRUCTURAL — beats SPY on CAGR and Sharpe
-    (base mode) with deeper drawdown; no published source target exists.
+  - Runner trial Nov 20, 2026 (Nov-20 panel, 0 omitted): hqm_base
+    11.97% CAGR / 0.55 Sharpe / -61.25% MaxDD (1981-01-30 ->
+    2026-11-20); hqm_regime 8.85% / 0.59 / -46.05% (same window).
+    BEFORE the cash-leg change (same panel): base 14.36% / 0.54 /
+    -61.25% (1996-01-31 -> 2026-11-20), regime 5.70% / 0.38 /
+    -46.05%. The base window start moved 1996 -> 1981 because cash
+    is now a recorded position (CASH = 1.0 from the first signal), so
+    the runner no longer trims the 1981-1996 mostly-cash stretch;
+    the 1981-1996 stretch now compounds at T-bill rates (~5-6% in
+    the 1980s) instead of being dropped. On the honest 2000+ slice
+    the move is small for base (+0.02pp) and +0.85pp for regime.
+  - Standalone (with slippage), full window 1981-01-30 -> 2026-11-20:
+    hqm_base 11.30% / 0.59 / -61.87%; hqm_regime 8.31% / 0.59 /
+    -46.08%; SPY 7.56% / 0.54 / -53.54%. 2000+ slice: base 11.56% /
+    0.53 / -61.87%; regime 7.87% / 0.48 / -46.08%. Supersedes the
+    pre-change standalone figures (full window 8.73% / 0.48 /
+    -61.87% base, 5.14% / 0.40 / -46.08% regime; 2000+ 11.54% /
+    0.53 base, 7.02% / 0.44 regime — Nov-10 panel). Cash shares:
+    mean CASH weight 32.6% base (3,890 full-cash days, mostly
+    pre-1996) and 58.0% regime; synthetic TBILL averaged 3.90%/yr
+    over 1981-2026. Costs: 0.1% one-way slippage modeled. Verdict:
+    PARTIAL/STRUCTURAL — beats SPY on CAGR and Sharpe (base mode)
+    with deeper drawdown; no published source target exists.
   - Findings: hidden_files/research_lane_community_2026-10-23.md.
   - Spec: docs/specs/strategy_hqm.md.
 
@@ -95,22 +137,72 @@ if REPO_ROOT not in sys.path:
 
 from algo import Algo  # noqa: E402,F401  (imported for style parity)
 from data.ensure_cache import ensure_cache  # noqa: E402
+from data.investable_universe import members_on  # noqa: E402
 from result import AlgoResult  # noqa: E402,F401
 
 # Explicit data sources (declare-then-use): the strategy self-loads the
 # PIT price panel (data/taa_prices.csv, builder data/pull_taa_prices.py)
-# plus S&P 500 membership history (data/membership/sp500.csv).
+# plus S&P 500 membership history (data/membership/sp500.csv), and the
+# FRED DTB3 series (data/fred_cache.csv) for the synthetic TBILL cash
+# leg (Nov 20, 2026 — see PAPER-UNIQUE ITEMS).
 # PIT_MANAGED_UNIVERSE (declare-then-use exempt); the runner's panel
 # is ignored by run().
 DATA_SOURCES = {
     "yahoo": [],
     "fmp": [],
-    "fred": [],
+    "fred": ["DTB3"],
     "parquet": [],
     "csv": ["taa_prices.csv", "membership/sp500.csv"],
 }
 
 DATA_DIR = os.path.join(REPO_ROOT, "data")
+
+
+# ============================================================
+# SYNTHETIC T-BILL CASH LEG (Nov 20, 2026 — library cash principle)
+# ============================================================
+# Same PIT-fixed construction as strategy_ivy.py /
+# strategy_kalmantrend.py: monthly simple return = (DTB3 annualized
+# %) / 12, spread evenly (geometric) across the month's trading days,
+# accruing at the rate observed at the end of month m-1 — the rate
+# actually known when month m begins. BIL the fund starts 2007-05-30
+# and would truncate the 1981 start, so the synthetic series preserves
+# the full window. Fails loudly if the FRED series is missing — never
+# silently degrades to zero-yield cash.
+from functools import lru_cache  # noqa: E402
+
+
+@lru_cache(maxsize=1)
+def _load_dtb3():
+    """Daily 3-month T-bill rate (annualized %, FRED DTB3), local cache."""
+    from data_loader import load_fred_with_fallback
+
+    dtb3 = load_fred_with_fallback("DTB3", csv_path=os.path.join(DATA_DIR, "fred_cache.csv"), force_local=True)
+    if dtb3 is None or dtb3.dropna().empty:
+        raise ValueError("FRED DTB3 unavailable — cannot build T-bill leg.")
+    return dtb3.ffill()
+
+
+def _synthetic_tbill_prices(dates: pd.DatetimeIndex, dtb3: pd.Series) -> pd.Series:
+    """Daily synthetic T-bill total-return price series (see above)."""
+    dtb3 = dtb3.reindex(dates).ffill().bfill()
+    me = dtb3.dropna(how="all").groupby(dtb3.dropna(how="all").index.to_period("M")).tail(1)
+    me.index = pd.DatetimeIndex(me.index).to_period("M").to_timestamp("M")
+    monthly_ret = me / 100.0 / 12.0
+    # Shift by one month: month m's accrual uses month m-1's month-end
+    # rate. The first month has no prior rate; the bfill below covers
+    # that single edge month.
+    monthly_ret = monthly_ret.set_axis(monthly_ret.index.to_period("M")).shift(1)
+    monthly_ret.index = monthly_ret.index.to_timestamp("M")
+    month_end = dates.to_period("M").to_timestamp("M")
+    months = pd.DatetimeIndex(sorted(set(month_end)))
+    r_m = monthly_ret.reindex(months).ffill().bfill()
+    n_days = month_end.value_counts()
+    r_m_day = r_m.reindex(month_end).to_numpy()
+    n_day = n_days.reindex(month_end).to_numpy()
+    r_d = (1.0 + r_m_day) ** (1.0 / n_day) - 1.0
+    return pd.Series(1.0 + r_d, index=dates).cumprod()
+
 
 # Lookbacks in trading days for the four HQM horizons.
 HORIZONS = {"r1m": 21, "r3m": 63, "r6m": 126, "r1y": 252}
@@ -138,6 +230,9 @@ HQM_MODE_REGISTRY = {
 }
 MODE_REGISTRY = HQM_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"HQMMomentum": ["hqm_base", "hqm_regime"]}
+
 
 def _load_pit_panel():
     """PIT price panel: taa_prices.csv (1980+), trading days only.
@@ -157,37 +252,40 @@ def _load_pit_panel():
     # 252-trading-day history in it anyway).
     # Trading-day calendar only.
     px = px[px.index.dayofweek < 5]
-    mem = pd.read_csv(os.path.join(DATA_DIR, "membership", "sp500.csv"))
-    mem["date_added"] = pd.to_datetime(mem["date_added"]).dt.as_unit("ns")
-    mem["date_removed"] = pd.to_datetime(mem["date_removed"], errors="coerce").dt.as_unit("ns")
-    return px, mem
+    return px
 
 
 def _signal_dates(px: pd.DataFrame) -> pd.DatetimeIndex:
-    """Month-end signals: CALENDAR month-end dates that are themselves
-    trading days in the panel (resample("ME") bin labels kept only if
-    present in the panel index). A month whose month-end falls on a
-    weekend/holiday gets NO signal that month — this is NOT the last
-    trading day of each month."""
+    """Month-end signals: the LAST TRADING DAY of each month (§2.2).
+
+    Fixed 2026-11-14 (forensic audit batch 2): the old code kept only
+    calendar month-end dates that are themselves trading days, so any
+    month whose month-end fell on a weekend/holiday got NO signal that
+    month (~30% of months in 2016-2026) and the prior picks were held an
+    extra month. Every month now rebalances on its last trading day.
+    """
     px_index = px.index
-    idx = pd.Series(1, index=px_index)
-    sig = idx.resample("ME").last().index
-    sig = sig[sig.isin(px_index)]
-    # Drop partial-pull rows (e.g. a mostly-NaN latest row) WITHOUT
-    # penalizing early years when the panel itself was sparser: keep a
-    # signal date only if its valid-column count is at least half of the
-    # trailing-252-day maximum.
+    # Drop partial-pull rows WITHOUT penalizing early years when the panel
+    # itself was sparser: keep a row only if its valid-column count is at
+    # least half of the trailing-252-day maximum. The guard is applied
+    # BEFORE the month-end pick, so the signal is the last RELIABLE
+    # trading day of the month: a sparse month-end row (market holiday,
+    # partial pull) falls back to the previous reliable trading day
+    # instead of skipping the month.
     vcount = px.notna().sum(axis=1)
     vmax = vcount.rolling(252, min_periods=1).max()
-    keep = (vcount.reindex(sig) >= 0.5 * vmax.reindex(sig)).to_numpy()
-    sig = sig[keep]
+    dense = px_index[vcount >= 0.5 * vmax]
+    sig = dense.to_series().groupby(dense.to_period("M")).tail(1).index
     return pd.DatetimeIndex(sorted(sig))
 
 
-def _candidates_at(px, mem, t):
-    m = mem[(mem["date_added"] <= t) & ((mem["date_removed"].isna()) | (mem["date_removed"] > t))]
-    members = [x for x in m["ticker"].unique() if x in px.columns]
-    return members
+def _candidates_at(px, t):
+    """S&P 500 PIT members at t that have prices in the panel.
+
+    Shared helper (data.investable_universe.members_on) replaces the
+    local CSV filter (#33); same spell rule, same (sorted) order.
+    """
+    return [x for x in members_on("sp500", t) if x in px.columns]
 
 
 def _hqm_picks(px, signal_date, candidates):
@@ -292,7 +390,7 @@ class HQMMomentum(Algo):
         return HQMMomentum(top_n=cfg["top_n"], regime=cfg["regime"], mode=key, **kwargs)
 
     def run(self, price_df: pd.DataFrame = None) -> HQMMomentumResults:
-        px, mem = _load_pit_panel()
+        px = _load_pit_panel()
         cols = px.columns
         # fill_method=None: no forward-fill across NaN gaps (leading NaNs
         # are IPO gaps; padded returns would fabricate history).
@@ -307,10 +405,14 @@ class HQMMomentum(Algo):
 
         # Weights: Convention-A daily post-decision series; B[t] earns
         # the return from t to t+1, so B.shift(1) x rets reproduces equity.
-        # "CASH" column holds the uninvested remainder (0 return).
+        # "CASH" column holds the uninvested remainder (1.0 minus stock
+        # weights) and earns the synthetic TBILL return (Nov 20, 2026 —
+        # see PAPER-UNIQUE ITEMS). Fails loudly if DTB3 is missing.
+        tbill_px = _synthetic_tbill_prices(px.index, _load_dtb3())
+        tbill_rets = tbill_px.pct_change(fill_method=None).fillna(0.0)
         work_cols = list(cols) + ["CASH"]
         rets_full = rets.copy()
-        rets_full["CASH"] = 0.0
+        rets_full["CASH"] = tbill_rets
 
         cur = pd.Series(0.0, index=work_cols)
         B_rows, picks, costs = [], {}, {}
@@ -320,7 +422,7 @@ class HQMMomentum(Algo):
             denom = 1.0 + rp
             cur = cur * (1.0 + r_t) / denom if denom > 1e-12 else pd.Series(0.0, index=work_cols)
             if t in sig_set:
-                cands = _candidates_at(px, mem, t)
+                cands = _candidates_at(px, t)
                 sel = _hqm_picks(px, t, cands)[: self.top_n]
                 picks[str(t.date())] = sel
                 new_w = pd.Series(0.0, index=work_cols)
@@ -330,7 +432,14 @@ class HQMMomentum(Algo):
                     expo = _regime_exposure(qqq, t)
                 if n:
                     new_w[sel] = expo / n
-                new_w["CASH"] = max(0.0, 1.0 - expo)
+                # The uninvested remainder is recorded as an explicit
+                # CASH weight (1.0 when no picks, 1.0 - expo otherwise),
+                # so the TBILL return attaches on every cash day. (Before
+                # Nov 20, 2026 this was max(0, 1.0 - expo): empty-pick
+                # months and pre-first-pick base months were all-zero B
+                # rows earning 0% and under-charging cash-round-trip
+                # slippage by half.)
+                new_w["CASH"] = max(0.0, 1.0 - float(new_w[sel].sum()))
                 # Slippage on traded notional vs post-drift weights.
                 turnover = float((new_w - cur).abs().sum()) / 2.0
                 costs[str(t.date())] = turnover
@@ -345,6 +454,12 @@ class HQMMomentum(Algo):
         port_ret = port_ret - SLIPPAGE * cost_s
         equity = (1.0 + port_ret).cumprod()
         X = 1.0 + rets.fillna(0.0)
+        # CASH earns the synthetic TBILL return (same series as the
+        # standalone path above), so the runner's B.shift(1)*(X-1)
+        # recomputation credits cash days identically. The copy
+        # defragments the wide frame (silences the insert warning).
+        X = X.copy()
+        X["CASH"] = 1.0 + tbill_rets
         return HQMMomentumResults(B=B, X=X, equity=equity, picks=picks)
 
 
@@ -376,7 +491,11 @@ if __name__ == "__main__":
             f"n_reb={_n_reb} CAGR={_c:.2%} Sharpe={_sh:.2f} "
             f"Sortino={_so:.2f} MaxDD={_dd:.2%}"
         )
-    _spy = (1.0 + _res.X["SPY"].pct_change(fill_method=None)).cumprod()
+    # SPY buy-hold: X holds price RELATIVES (1 + daily return), so the
+    # buy-hold equity is their cumprod — NOT pct_change of the relatives
+    # (fixed 2026-11-14: the old formula cumprodded day-to-day changes of
+    # the relatives and printed a ~flat SPY).
+    _spy = _res.X["SPY"].cumprod()
     _spy = _spy.reindex(_eq.index).ffill()
     _c, _sh, _so, _dd = _stats(_spy / _spy.iloc[0])
     print(f"SPY buy-hold (same window): CAGR={_c:.2%} Sharpe={_sh:.2f} Sortino={_so:.2f} MaxDD={_dd:.2%}")

@@ -38,9 +38,11 @@ QQQ, SHY, SPY, TLT, VGK, VNQ.
 ## 3. Data inputs and point-in-time timing
 
 - **Prices:** daily total-return closes.
-- **Signal calendar:** monthly prices via `resample("ME").last()` on the
-  cleaned daily panel — the last daily row within each calendar month
-  (an actual trading day).
+- **Signal calendar:** monthly prices via `trading_calendar.month_end(
+  ..., "last")` on the cleaned daily panel — the last trading day of
+  each month. (Before the 2026-11-14 fix (#13) this was
+  `resample("ME").last()` — calendar month-end labels, which silently
+  skipped 26 of 236 monthly rebalances.)
 - Monthly returns = `prices_m.pct_change()`; the 1/3/6/12-month returns
   are `pct_change(1/3/6/12)` on those month-ends.
 - No macro or fundamental inputs.
@@ -144,6 +146,13 @@ From the module docstring (2026-10-08 validation):
   (same window).
 - No paper figure on file for direct comparison.
 
+**FIX 2026-11-14 (#13, MONTHEND):** month-ends moved from calendar month-ends to last
+trading days (see §3). Runner trial on the frozen Nov 10, 2026 snapshot: `gpm` 6.44% →
+7.45% CAGR / 0.78 → 0.89 Sharpe / −16.03% → −12.81% MaxDD (2007-05-30 → 2026-11-10).
+Signals verified bit-identical; the move is 26 restored rebalances (11% of months), not a
+join bug — see the PR body for the attribution. The Oct-08 standalone figures above are
+pre-fix; re-measure at the next validation run.
+
 ## 12. Known deviations from the source
 
 1. **No paper figure** is on file; validation is against buy-hold and
@@ -157,7 +166,7 @@ From the module docstring (2026-10-08 validation):
 ```
 INPUT: daily adjusted-close panel P (runner pre-trimmed — §8)
 S = P stripped to first all-tickers-valid date
-prices_m = S.resample("ME").last()                       # last trading day per month
+prices_m = trading_calendar.month_end(S, "last")   # last trading day per month
 r_avg = mean(pct_change(1), pct_change(3), pct_change(6), pct_change(12))
 ci[ticker] = rolling(12)-corr(monthly returns[ticker],
                               mean monthly return of 12 risk assets)

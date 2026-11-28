@@ -2,10 +2,10 @@
  "strategy": "strategy_investclock",
  "mode": "investclock_monthly",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 4.165756075583283,
- "sharpe": 2.8180041778863667,
- "maxdd": -0.4472655423114582,
- "final_equity": 13.999355616716679,
+ "generated": "2026-11-28",
+ "cagr": 4.165750925622016,
+ "sharpe": 2.8180043632128666,
+ "maxdd": -0.4472654108903684,
+ "final_equity": 13.99933318655189,
  "n_periods": 405
 }

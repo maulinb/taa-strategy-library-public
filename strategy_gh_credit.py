@@ -285,6 +285,9 @@ class GHCredit(Algo):
 
 MODE_REGISTRY = {k: GHCredit for k in GH_MODE_REGISTRY}
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"GHCredit": ["gh_credit"]}
+
 
 def main():
     from data_loader import load_prices_with_fallback

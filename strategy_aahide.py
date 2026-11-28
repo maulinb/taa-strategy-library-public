@@ -185,6 +185,9 @@ AAHIDE_MODE_REGISTRY = {
 
 MODE_REGISTRY = AAHIDE_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"AAHide": ["aahide"]}
+
 # Explicit yahoo-only sources: keep HIDE (fund ticker mentioned in docs/__main__)
 # out of runner discovery so a live download cannot truncate the panel to 2022.
 DATA_SOURCES = {

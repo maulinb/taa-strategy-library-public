@@ -395,16 +395,15 @@ class RBMV(Algo):
         return result
 
     def run(self, prices: pd.DataFrame | None = None):
-        result = self.run_daily_direct(prices)
-        r = runner_simple_returns(result).dropna()
-        out = type("RBMVResult", (), {})()
-        out.mode = self.mode
-        out.returns = r
-        out.equity = (1.0 + r).cumprod()
-        out.stats = perf(r)
-        out.notes = result.notes
-        out.result = result
-        return out
+        """Runner contract: return the AlgoResult (B/X) from run_daily_direct.
+
+        (2026-11-09) run() used to wrap the result in a bare RBMVResult
+        object with .returns/.stats but no .B/.X, which the runner reads at
+        run_all_strategies.py:1614-1615. The wrapper is gone; main() now
+        computes its stats from the AlgoResult instead. .notes lives on the
+        AlgoResult itself (set by run_daily_direct).
+        """
+        return self.run_daily_direct(prices)
 
 
 def main():
@@ -419,11 +418,12 @@ def main():
     px = load_etf(names_from_tickers(RBMV_MODE_REGISTRY["conservative"]["tickers"]))
     for mode in RBMV_MODE_REGISTRY:
         res = RBMV.from_registry(mode).run(px)
-        print(f"{mode}: {fmt_perf(res.stats)}")
+        r = runner_simple_returns(res).dropna()
+        print(f"{mode}: {fmt_perf(perf(r))}")
         counts = Counter(note for _, note in res.notes)
         print(f"  formation outcomes: {dict(counts)}")
         if mode == "conservative":
-            for ep in drawdown_episodes(res.returns, 3):
+            for ep in drawdown_episodes(r, 3):
                 print(f"  dd {ep['peak']} -> {ep['trough']} {ep['depth'] * 100:.2f}% recovered {ep['recovered']}")
     print("FMP filled:", fmp_report() or "none")
 

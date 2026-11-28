@@ -19,10 +19,12 @@ trade, Sharpe on joined daily path with no cash rate taken off):
 
 PIT_MANAGED_UNIVERSE. The strategy ignores the runner's panel and loads
 its own data: `data/taa_prices.csv` via `ensure_cache` plus
-`data/membership/sp500.csv`. No panel trimming is applied by the runner
+`data/membership/sp500.csv`, and `data/fred_cache.csv` (DTB3) for the
+synthetic TBILL cash leg of the `_tbill` twins (Nov 20, 2026 — see
+below). No panel trimming is applied by the runner
 (the PIT-managed exemption), because the strategy manages its own
 universe, semiannual cadence, and validation window. DATA_SOURCES
-declares both CSVs.
+declares all three files.
 
 ## Universe
 
@@ -75,7 +77,12 @@ Every six months, on the first trading day of January and July
    exactly as coded: `1/n` each where `n = len(sel)` — so if fewer
    than ten candidates qualify, the period is still FULLY invested
    (e.g. 5 picks get 20% each, NOT 10% + cash); if none qualify, the
-   period sits in cash (CASH = 1.0).
+   period sits in cash (CASH = 1.0). The `_tbill` twin
+   (`qlab_unhinged_tbill`) is identical in every period on record: no
+   period ever has zero picks (all 40 periods have 10), so its max
+   CASH weight is 0.0 and its figures equal the paper mode's exactly —
+   the twin exists so the cash rule is stated, not because it moves
+   any number. (Verified Nov 20, 2026: B bit-identical.)
 3. Timed mode: each of the ten is held only while its 20-trading-day
    ROC agrees. ROC = 100 × (close / close[−20 trading days] − 1).
    Test closes are built from 90 CALENDAR days before the signal date
@@ -114,7 +121,16 @@ Every six months, on the first trading day of January and July
      gets a fixed tenth of the money at entry (capped by available
      cash — never borrows, labeled); weights drift between trades
      (see Execution for the exact drift order); out-of-trade tenths
-     wait in CASH earning 0%.
+     wait in CASH earning 0% (paper modes). The `_tbill` twins earn
+     the 3-month T-bill rate on the same tenths instead: the sleeve
+     takes a daily cash-return array (synthetic TBILL from FRED DTB3,
+     same PIT-fixed construction as strategy_ivy.py /
+     strategy_kalmantrend.py — monthly DTB3/12 spread geometrically
+     at the prior month-end rate; BIL starts 2007-05-30 and would
+     truncate the 2006 start), the drift renormalization uses the
+     FULL portfolio return (stocks + cash), and cash compounds at its
+     own rate. The twin's walk-forward optimizer runs on the same
+     cash economics (see §4), so it can pick different level pairs.
    - Mid-period gaps: test closes are ffill(limit=5); a residual gap
      longer than 5 days leaves NaN returns, which the sleeve treats as
      0, invalid ROC produces no cross, and the position is HELD
@@ -130,7 +146,11 @@ Every six months, on the first trading day of January and July
    in the optimizer would be look-ahead). The optimization sleeve
    starts in cash, each stock traded with the same pair, a tenth of
    the money each, with the 90-calendar-day ROC lead-in before the
-   window. Keep the pair whose sleeve had the best NET-OF-COST Sharpe
+   window. For the `_tbill` twins the optimizer sleeve earns the
+   synthetic TBILL return on its cash (same daily series as the traded
+   sleeve), so the best-Sharpe pair is chosen on TBILL economics and
+   can differ from the paper mode's pair (5 of 40 periods differ —
+   see Validation). Keep the pair whose sleeve had the best NET-OF-COST Sharpe
    ratio over those two years (the sleeve returns the optimizer scores
    already subtract 0.1% trade costs; a gross-return Sharpe can pick a
    different, higher-churn pair), where Sharpe = mean(daily sleeve
@@ -168,7 +188,11 @@ Every six months, on the first trading day of January and July
   weights by that day's returns and renormalize by the portfolio
   return (`w × (1+r) / (1 + w·r)`, `cash / (1 + w·r)`, so B rows sum to
   1.0 subject to float rounding), THEN process that day's close
-  trades (sells before buys in the sleeve). A builder holding unhinged
+  trades (sells before buys in the sleeve). For the `_tbill` twins the
+  portfolio return is the FULL return `w·r + cash·r_cash` and cash
+  drifts as `cash × (1+r_cash) / (1 + w·r + cash·r_cash)` — the
+  paper-mode formulas are the `r_cash = 0` special case, bit-identical.
+  A builder holding unhinged
   B at constant 1/10 weights all period (daily-rebalanced returns via
   B.shift) or drifting without renormalization (rows summing to `1 +
   portfolio return`) gets different weights and returns. Wipeout rule
@@ -229,6 +253,8 @@ Every six months, on the first trading day of January and July
 |---|---|
 | qlab_unhinged | Top-10 steepest 126d log-slope, equal-weight, 6-month buy-and-hold |
 | qlab_timed | Same ten + 20d-ROC entry/exit, walk-forward 25-pair grid (best 2y Sharpe), 1/10 per position, cash at 0% |
+| qlab_unhinged_tbill | Same as qlab_unhinged, idle cash earns synthetic TBILL (identical figures — no period ever sits in cash) |
+| qlab_timed_tbill | Same as qlab_timed, out-of-trade tenths earn synthetic TBILL; optimizer re-runs on TBILL economics |
 
 ## Validation checklist (article vs build) — measured 2026-10-24
 
@@ -238,6 +264,18 @@ Every six months, on the first trading day of January and July
       adjusted closes add ≈ +3.0pp CAGR)
 - [x] Timed 7.50% CAGR / 0.50 Sharpe / −30.98% MaxDD, avg equity 56.9%
       vs article 8.0% / 0.52 / −33%, 59% (1,876 trades)
+- [x] DUAL CASH (Nov 20, 2026 — runner trial, Nov-20 panel, 0 omitted):
+      qlab_unhinged_tbill 14.42% / 0.49 / −70.74%, IDENTICAL to
+      qlab_unhinged (14.42% / 0.49 / −70.74%): no period ever sits in
+      cash (max CASH weight 0.0, B bit-identical). qlab_timed_tbill
+      9.05% / 0.55 / −28.53% vs qlab_timed 8.49% / 0.51 / −30.07%
+      (+0.56pp CAGR, MaxDD 1.54pp shallower). Standalone:
+      timed_tbill 8.03% / 0.54 / −29.46% vs timed 7.50% / 0.50 /
+      −30.98% (+0.53pp); mean CASH 44.5% (paper 43.1%), 1,908 trades
+      (paper 1,876). Same ten picks every period; optimizer picks a
+      different level pair in 5 of 40 periods on TBILL economics.
+      Paper modes bit-identical before/after (runner 14.42%/8.49%
+      both trials; standalone timed 7.50% reproduced).
 - [x] SPY same window 10.88% / 0.63 / −53.54% vs article 8.8% / 0.53 /
       −56% (same dividend deviation, +2.1pp CAGR) — checked as a
       benchmark comparison, not graded as a replication target

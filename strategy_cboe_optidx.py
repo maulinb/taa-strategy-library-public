@@ -355,6 +355,31 @@ OPTIDX_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "CBOEOptIdx": [
+        "optidx_bxm",
+        "optidx_bxmc",
+        "optidx_bxmd",
+        "optidx_bxy",
+        "optidx_put",
+        "optidx_wput",
+        "optidx_puty",
+        "optidx_pput",
+        "optidx_collar",
+        "optidx_vxth",
+        "optidx_lovol",
+        "optidx_condor",
+        "optidx_smile",
+        "optidx_butterfly",
+        "optidx_riskrev",
+        "optidx_combo",
+        "optidx_haa_pput",
+        "optidx_haa_collar",
+        "optidx_vxth_gate",
+    ],
+}
+
 VIX_GATE_WINDOW = 252  # trading days for the VXTH-gate percentile
 VIX_GATE_PCT = 0.80  # 80th percentile trigger
 
@@ -468,7 +493,7 @@ class CBOEOptIdx(Algo):
 
     def _compute_monthly_signals(self, prices_daily: pd.DataFrame) -> pd.DataFrame:
         idx = self.index
-        eq, canary, cash = (
+        eq, canary, _cash = (
             self.tickers["equity"],
             self.tickers["canary"],  # noqa: F841 -- tuple/annotated/multi-target assign; left as-is
             self.tickers["cash"],

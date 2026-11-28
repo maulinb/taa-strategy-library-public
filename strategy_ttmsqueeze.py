@@ -24,6 +24,21 @@ SOURCE:
     (4) simplified momentum = 12-bar linear-regression slope of close
     (LazyBear's momentum is linreg of a composite; direction agrees in the
     common case); (5) 20-day max hold as a safety cap.
+  - EXECUTION NOTE (Nov 14, 2026; #100 Pattern-A): this file previously
+    had NO honest engine — `res` carried close-to-close X and daily B,
+    so the runner's B.shift(1) executed the signal one day late (T+2
+    effective, flagged in the spec). Now `_run_open`-style honest engine
+    in `run_daily_direct`: the position B[k] is entered at open k, earns
+    the overnight gap on the OLD position plus intraday on the NEW one
+    (no cost model — the original has none), and X is fill-aware so the
+    runner's close-to-close recomputation reproduces equity_net EXACTLY
+    (verified Nov 14 to machine precision, max|dret| = 0.00e+00):
+    squeeze_long 0.77% CAGR / 0.15 Sharpe / −24.43% MaxDD,
+    squeeze_both −2.36% / −0.27 / −68.89% (Nov 11 data vintage). Before
+    the fix the runner reported squeeze_long 1.02% / 0.20 / −25.71% and
+    squeeze_both −1.33% / −0.16 / −59.84%. BIL opens are not in our data,
+    so BIL's open is taken as its prior close (T-bill ETF overnight gap
+    <0.1bp/day — negligible, disclosed in the engine comment).
 
 ALGORITHM INTUITION:
   Volatility is cyclical: long compressions are followed by expansions.
@@ -111,6 +126,9 @@ SQUEEZE_MODE_REGISTRY = {
     },
 }
 MODE_REGISTRY = SQUEEZE_MODE_REGISTRY
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"TTMSqueeze": ["squeeze_long", "squeeze_both"]}
 
 BB_LEN = 20
 BB_MULT = 2.0
@@ -212,6 +230,22 @@ class TTMSqueeze(Algo):
                 hold += 1
             w.iloc[k] = float(pos)
 
+        # #205 (2026-10-15): runner convention (Convention A, result.py #102)
+        # requires B decision-date aligned: B[t] = portfolio decided at day
+        # t's close, held during day t+1. The loop above records w[k] =
+        # portfolio HELD during day k (decided from signals known at close
+        # k-1), i.e. holding-date aligned. Without the shift-back, the
+        # runner's unconditional B.shift(1) would credit each day's return
+        # to the portfolio decided at close t-2, so every entry/exit lands
+        # a day later than the documented "enter at open k" design -- double
+        # execution lag (#135 bug class via loop indexing). Shift the loop
+        # output back one day (mirrors the strategy_ninesig.py Oct-13 fix)
+        # so B is decision-aligned and the runner's single shift restores
+        # one-day execution.
+        w_pre = w
+        w = w_pre.shift(-1)
+        w.iloc[-1] = w_pre.iloc[-1]  # last row never earns; keep for plots
+
         w.iloc[:60] = np.nan
 
         cols = [self.equity, self.cash]
@@ -244,15 +278,91 @@ class TTMSqueeze(Algo):
             px_close = (
                 pd.read_csv(ensure_cache("taa_prices.csv"), index_col=0, parse_dates=True).astype(float).sort_index()
             )
+            # The two caches are rebuilt independently; if the parquet
+            # calendar runs ahead of the price panel, B.index picks up
+            # dates missing from px_close and rets.loc[B.index] below
+            # raises KeyError (the runner then SKIPs both modes). Operate
+            # on the intersection of the two calendars.
+            common = df.index.intersection(px_close.index)
+            df = df.loc[common]
+            px_close = px_close.loc[common]
         ohlc = _ticker_ohlc(df, self.equity)
         B, _ = self._compute_weights(ohlc)
         if len(B) == 0:
             raise RuntimeError("TTMSqueeze: no valid weights.")
         cols = [self.equity, self.cash]
+        # Honest next-open engine (added 2026-11-14 per #100 Pattern-A).
+        # B[k] is the position held DURING day k, entered at open k (the
+        # signal fires at close k-1). Each day: the OLD position earns
+        # the overnight gap (open/prev-close), the book trades to the NEW
+        # weights at the open (no cost model in this file — the original
+        # has none), the NEW position earns intraday (close/open).
+        # BIL opens are not in our data (the turtle parquet has no BIL;
+        # load_ohlcv's opens cover stocks only), so BIL's open is taken
+        # as its prior close — a T-bill ETF's overnight gap is <0.1bp/day,
+        # so the error is negligible (<0.01pp cumulative) and is disclosed
+        # here rather than hidden.
+        ohlc_all = pd.read_parquet(ensure_cache("turtle_etf_ohlc.parquet"))
+        spy_open = ohlc_all[(self.equity, "Open")].reindex(B.index)
+        spy_close = ohlc_all[(self.equity, "Close")].reindex(B.index)
+        bil_close = px_close[self.cash].reindex(B.index)
+        P = pd.DataFrame({self.equity: spy_close, self.cash: bil_close}).values
+        O = pd.DataFrame({self.equity: spy_open, self.cash: bil_close.shift(1)}).values
+        idx = B.index
+        n_days = len(idx)
+        n = len(cols)
+        Bt = B[cols].values.astype(float)
+        b_hat = Bt[0].copy()
+        # Drift the day-0 position by day-0 intraday so day 1's overnight
+        # uses the correct (drifted) weights; day 0's own intraday is the
+        # equity base (wealth starts at initial_wealth) and is not counted.
+        c0 = np.where(np.isfinite(P[0] / O[0]), P[0] / O[0], 1.0)
+        bc0 = b_hat * c0
+        s0 = bc0.sum()
+        b_hat = bc0 / s0 if s0 > 0 else np.zeros(n)
+        wealth = np.full(n_days, initial_wealth)
+        W = initial_wealth
+        for d in range(1, n_days):
+            o_rel = np.where(np.isfinite(O[d] / P[d - 1]), O[d] / P[d - 1], 1.0)
+            c_rel = np.where(np.isfinite(P[d] / O[d]), P[d] / O[d], 1.0)
+            W *= float(b_hat @ o_rel) + (1.0 - b_hat.sum())  # overnight
+            b_hat = Bt[d].copy()  # trade at open d to the new target
+            W *= float(b_hat @ c_rel) + (1.0 - b_hat.sum())  # intraday
+            bc = b_hat * c_rel
+            s = bc.sum()
+            b_hat = bc / s if s > 0 else np.zeros(n)
+            wealth[d] = W
+        eq = pd.Series(wealth, index=idx)
         rets = px_close[cols].pct_change(fill_method=None).add(1.0).fillna(1.0)
         rets = rets.loc[B.index]
-        res = AlgoResult(rets, B[cols], initial_wealth=initial_wealth)
+        X_d = rets.copy()
+        B_d = B[cols]
+        # Fill-aware X (#100 Pattern-A; same issue class as #177 darvas).
+        # Encode the EXACT honest daily return R[d] uniformly into X_d[d]
+        # so B.shift(1)[d] @ (X_d[d]-1) == R[d] to machine precision.
+        # B is simplex (weights sum to 1), so w_sum == 1 and the encoding
+        # is X_d[d] = 1 + R[d].
+        honest_rets = eq.pct_change().fillna(0.0)
+        n_cash_mismatch = 0
+        B_shifted = B_d.shift(1)
+        for day in idx:
+            if day not in X_d.index or day not in B_shifted.index:
+                continue
+            R = honest_rets.loc[day]
+            b = B_shifted.loc[day].values
+            w_sum = b.sum()
+            if w_sum > 1e-12:
+                X_d.loc[day] = 1.0 + R / w_sum
+            elif abs(R) > 1e-12:
+                # B=0 so the runner records 0, but the honest return is
+                # non-zero. Cannot be encoded with zero weights; the
+                # runner will miss it. (Guard only — B is simplex.)
+                n_cash_mismatch += 1
+        res = AlgoResult(X_d, B_d, initial_wealth=initial_wealth)
         res.mode = self.mode
+        res.execution = "open"
+        res.equity_net = eq
+        res.n_cash_mismatch_days = n_cash_mismatch
         return res
 
     def run(self, S, n_jobs=1, log_progress=True):

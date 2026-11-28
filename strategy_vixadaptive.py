@@ -138,6 +138,9 @@ VIXADAPTIVE_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"VIXAdaptiveMomentum": ["vix_adaptive_top1", "vix_adaptive_top2"]}
+
 
 # ============================================================
 # VIX ADAPTIVE MOMENTUM

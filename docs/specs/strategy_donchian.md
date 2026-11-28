@@ -157,9 +157,11 @@ NaN → 0.5.
   day from that day's close; pyramiding/stops can add or exit units on any
   day.
 - **Signal → execution:** the state decided from close t's data takes
-  effect from t+1 (`pos_weight.shift(1)` in-code plus the runner's lag —
-  the in-code shift makes `B[t]` = the position for day t+1). Fills are
+  effect from t+1 (`weights()` returns signal-date weights per
+  Convention A; the runner applies the single execution lag). Fills are
   assumed at the close (ETF adaptation A1); there is no intraday modeling.
+  (Before fix #228, Nov 19 2026, an inner `.shift(1)` on both weights
+  paths stacked a second lag, so positions took effect at t+2.)
 - **Between signals:** n/a (daily).
 - **Costs:** none modeled (no commissions, no slippage, no borrow costs
   on the short leg).
@@ -195,6 +197,24 @@ From the Oct 17, 2026 full-library run (`data/final_summary_report.csv`):
 The start date (2007-05-30) is the first all-valid date of BIL+SPY
 (the runner's default pre-trim). Not yet validated against published
 Turtle figures (labeled reconstruction).
+
+### Post-fix #228 (Nov 19, 2026 runner trial, data through 2026-11-10)
+
+Fix #228 removed the inner `.shift(1)` double execution lag from both
+weights paths. Before → after on the identical harness (the trial's own
+before figures differ slightly from the Oct 17 run above by data vintage):
+
+- `turtle_s1`: 4.88% / 0.72 / −10.42% → **4.14% / 0.63 / −12.76%**
+- `turtle_s2`: 4.32% / 0.59 / −12.72% → **3.53% / 0.49 / −17.84%**
+- `turtle_s1_ls`: 0.11% / 0.01 / −19.93% → **−0.60% / −0.07 / −25.58%**
+- `turtle_s2_ls`: 1.08% / 0.12 / −20.41% → **0.39% / 0.04 / −23.97%**
+- `donchian_channel_regime`: 7.87% / 0.73 / −23.04% → **5.64% / 0.53 / −31.13%**
+
+Every mode falls. That is the honest direction: the accidental extra day
+was acting as a confirmation filter. Per the paper-vs-code rule the code
+must match the spec (signal-date weights + single runner lag), and the
+lower numbers are the accepted cost — the same principle as the smad
+determinism fix.
 
 ## 12. Known deviations from the source
 

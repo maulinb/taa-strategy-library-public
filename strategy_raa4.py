@@ -9,6 +9,29 @@ SOURCE:
   - What we implemented: Paper: QQQ/IWN/IEF/TLT/GLD; UE + canary gates; cash = IEF/TLT.
   - Our deviations: raa_paper mode canonical; gt/ue/strict/loose variants are non-paper extensions.
   - Validation: Ours 11.29%/1.1655/-22.08% (RAA raa_risky, 2008-06-02→2026-10-08) vs SPY B&H 11.85%/0.60/−50.7%, SPY-200D 9.79%/0.78/−24.4% (same window); no paper figure on file
+  - _ext modes (Nov 25, 2026; low-drawdown audit §3): raa_ext, raa_strict_ext,
+    raa_risky_ext — same rules; BND canary leg chain-linked from AGG at
+    BND's first valid date 2007-04-10 (SPLICE, same index: both track the
+    Bloomberg US Aggregate). Measured overlap cost AGG vs BND ~0 (audit
+    §3.2: VBMFX vs AGG −0.01pp/yr; AGG/BND are the same index via two
+    issuers). Next binder VWO 2005-03-10 → earliest start 2005-03-31.
+    raa_risky never uses the canary, so its BND→AGG swap is pure artifact
+    removal — its overlap reproduces to the digit. Trial (Nov 25, 2026):
+    raa_risky_ext full window 2005-03-31→2026-11-23, 8.64%/0.92/−24.04%/
+    −21.82% (CAGR/Sharpe/MaxDD-d/MaxDD-m), overlap exact.
+    KNOWN DISCREPANCY (raa_ext, raa_strict_ext only): overlap-window
+    dCAGR −0.1257pp (orig 8.63% vs _ext 8.51%), 42 divergent days, first
+    2008-02-01. Mechanism (verified, Nov 25): the BND→AGG splice lets the
+    _ext panel start Mar 2005, so its 13612W canary momentum on VWO is
+    valid from Mar 2006 and bearish in Jan 2008 (−0.078) and Mar 2008
+    (−0.041) → defensive (IEF/TLT) in Feb and Apr 2008. The ORIGINAL's
+    run() strip truncates its VWO history to Apr 2007 (BND's inception),
+    so its canary momentum is NaN — not bearish — in Jan/Mar 2008 and it
+    stays risk-on (EW5). From May 2008 both canaries are valid and agree.
+    The _ext's Feb/Apr 2008 defensive months are the honest longer-history
+    calls; the gap is the strip artifact, not the splice (AGG vs BND
+    overlap cost is ~0). Full windows 2005-03-31→2026-11-23: raa_ext and
+    raa_strict_ext 8.87%/0.96/−24.04%/−21.82%.
 
 Created on Sat Jan 10 22:01:40 2026
 
@@ -86,12 +109,13 @@ from matplotlib import gridspec
 
 from algo import Algo
 from result import AlgoResult
+from taa_common.ext_splice import scope_like_runner, splice_and_scope
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
 # from the FRED caches; parquet/csv are files.
 DATA_SOURCES = {
-    "yahoo": ["BND", "GLD", "IEF", "IWN", "QQQ", "SPY", "TLT", "VWO"],
+    "yahoo": ["AGG", "BND", "GLD", "IEF", "IWN", "QQQ", "SPY", "TLT", "VWO"],
     "fmp": [],
     "fred": ["UNRATE"],
     "parquet": [],
@@ -160,6 +184,41 @@ RAA_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "RiskAdjustedAllocation": [
+        "raa",
+        "raa_gt",
+        "raa_ue",
+        "raa_daa",
+        "raa_strict",
+        "raa_loose",
+        "raa_risky",
+        "raa_cash",
+        "raa_ext",
+        "raa_strict_ext",
+        "raa_risky_ext",
+    ],
+}
+
+
+# --- Low-drawdown extensions (Nov 25, 2026; audit §3) ---
+# raa_ext / raa_strict_ext / raa_risky_ext: same rules; the BND canary leg
+# is chain-linked from AGG at 2007-04-10 (SPLICE, same Bloomberg US
+# Aggregate index). Overlap window reproduces the original to the digit.
+# Earliest honest start 2005-03-31 (VWO binds next).
+_RAA_EXT_BASES = {
+    "raa_ext": "raa",
+    "raa_strict_ext": "raa_strict",
+    "raa_risky_ext": "raa_risky",
+}
+for _ext, _base in _RAA_EXT_BASES.items():
+    _cfg = dict(RAA_MODE_REGISTRY[_base])
+    _cfg["label"] = _cfg.get("label", _base) + " [extended: BND<-AGG splice]"
+    _cfg["_ext_splice"] = {"BND": "AGG"}
+    RAA_MODE_REGISTRY[_ext] = _cfg
+del _ext, _base, _cfg, _RAA_EXT_BASES
+
 
 # ============================================================
 # RAA STRATEGY CLASS
@@ -212,6 +271,7 @@ class RiskAdjustedAllocation(Algo):
             mode=internal_mode,
             category=category,
             ue_rate=ue_rate,
+            _ext_splice=cfg.get("_ext_splice"),
             **kwargs,
         )
 
@@ -231,6 +291,8 @@ class RiskAdjustedAllocation(Algo):
         category : str
             Variant category from the registry ("paper", "gt", "ue", ...)
         """
+        # _ext chain-link map (None for originals): {"real": "proxy"}.
+        self._ext_splice_map = kwargs.pop("_ext_splice", None)
         super().__init__(**kwargs)
 
         self.risky_assets = list(risky_assets)
@@ -239,6 +301,21 @@ class RiskAdjustedAllocation(Algo):
         self.category = category
         self.ue_rate = ue_rate  # ← store UE series here
         self._start_date = None
+
+    def prepare_panel(self, panel: pd.DataFrame) -> pd.DataFrame:
+        """Panel contract (Nov 25, 2026): _ext modes chain-link the BND
+        canary leg from AGG, then restrict to the risky + cash assets plus
+        the VWO/BND canary pair and trim to the common valid period
+        (run() blanket-strips, so the panel must be column-scoped or the
+        module trim re-binds the mode). Originals keep the runner's exact
+        panel: rows trimmed on the risky + cash assets, all columns kept
+        (instance-tickers scoping, no column scope) — run()'s strip then
+        still binds them to BND 2007-04-10 exactly as before."""
+        ext = getattr(self, "_ext_splice_map", None)
+        if ext:
+            keep = list(dict.fromkeys(self.risky_assets + self.cash_assets + ["VWO", "BND"]))
+            return splice_and_scope(panel, ext, keep)
+        return scope_like_runner(panel, set(self.risky_assets) | set(self.cash_assets), column_scope=False)
 
     # --------------------------------------------------------
     # 13612W momentum

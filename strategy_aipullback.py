@@ -144,6 +144,12 @@ WHERE TO FIND RESULTS:
   - Data: data/taa_prices.csv (daily Yahoo adjusted closes;
     registered builder pull_taa_prices.py).
 
+  - pandas 3 compatibility (2026-11-16): _signals() casts the filled
+    signal column to bool explicitly (pandas 3 removed fillna's silent
+    object->bool downcast; the object dtype otherwise propagated into
+    the weights and made the runner's returns non-numeric).
+    Semantics-preserving; no logic change.
+
 MAINTENANCE NOTE FOR AI AGENTS:
   If you modify this strategy's logic, thresholds, universe, rebalance
   rules, or data sources, you MUST update the documentation sections
@@ -176,6 +182,7 @@ if _ROOT not in sys.path:
 
 from algo import Algo  # noqa: E402
 from data.ensure_cache import ensure_cache  # noqa: E402
+from taa_common.metrics import perf_stats  # noqa: E402
 
 # Data sources (declare-then-use; SELF_LOADING strategies are exempt in
 # the runner, but the declaration is kept so ticker discovery is exact).
@@ -200,6 +207,9 @@ MODE_REGISTRY = {
     "voltarget_3d": {"label": "Vol-targeted 10%, MA200, 3 down days", "down_days": 3, "sizing": "vol"},
     "ew_bh": {"label": "EW buy-and-hold benchmark (6 ETFs)", "down_days": None, "sizing": "bh"},
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"AipullbackAlgo": ["dyn_ew_2d", "dyn_ew_3d", "voltarget_2d", "voltarget_3d", "ew_bh"]}
 
 _CACHE = {}
 
@@ -244,7 +254,11 @@ def _signals(px, down_days):
         neg = r < 0
         all_neg = neg.rolling(down_days).sum() == down_days
         s = (c > sma) & all_neg
-        sig[t] = s.reindex(px.index).fillna(False)
+        # pandas 3: fillna no longer downcasts the object dtype that
+        # reindex produces, so cast explicitly — pandas 2 silently
+        # downcast this to bool; an object column here poisons the
+        # weights frame and the runner's returns with object dtype.
+        sig[t] = s.reindex(px.index).fillna(False).astype(bool)
         rets[t] = r.reindex(px.index)
     return sig, rets
 
@@ -296,11 +310,11 @@ def _stats(rets):
     if len(r) == 0:
         return {"n": 0, "cagr": np.nan, "sharpe": np.nan, "maxdd": np.nan}
     eq = (1 + r).cumprod()
-    yrs = len(r) / 252
-    cagr = eq.iloc[-1] ** (1 / yrs) - 1 if yrs > 0 else np.nan
-    vol = r.std(ddof=1) * np.sqrt(252)
-    sharpe = (r.mean() * 252) / vol if vol > 0 else np.nan
-    maxdd = (eq / eq.cummax() - 1).min()
+    # Canonical definitions, proposal #34
+    s = perf_stats(eq)
+    cagr = s["CAGR"]
+    sharpe = s["Sharpe"]
+    maxdd = s["MaxDD"]
     return {"n": int(len(r)), "cagr": cagr, "sharpe": sharpe, "maxdd": maxdd}
 
 

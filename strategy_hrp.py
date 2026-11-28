@@ -145,6 +145,9 @@ HRP_MODE_REGISTRY = {
 # Back-compat alias (older files expose MODE_REGISTRY).
 MODE_REGISTRY = HRP_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"HRP": ["hrp_252", "hrp_126", "hrp_63"]}
+
 
 # --------------------------------------------------------------------------
 # HRP core (Lopez de Prado 2016, Sec. 2-4)

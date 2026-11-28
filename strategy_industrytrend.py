@@ -116,6 +116,7 @@ sys.path.insert(0, REPO_ROOT)
 from algo import Algo  # noqa: E402
 from data.ensure_cache import ensure_cache  # noqa: E402
 from result import AlgoResult  # noqa: E402
+from taa_common.metrics import perf_stats  # noqa: E402
 
 # Explicit data sources (self-loading; declare-then-use exempt).
 DATA_SOURCES = {
@@ -177,15 +178,11 @@ def run_timing(px: pd.DataFrame, rf: pd.Series):
     rets = px.pct_change(fill_method=None)
     sigma = rets.rolling(14, min_periods=10).std()
 
-    # State: in_pos (bool), trailing stop (float) per industry.
-    in_pos = pd.DataFrame(False, index=px.index, columns=px.columns)
-    stop = pd.DataFrame(np.nan, index=px.index, columns=px.columns)
-    # We iterate days; vectorize per-day across industries.
+    # State is tracked in the numpy arrays below (pos / tstops).
     pos = np.zeros(len(px.columns), dtype=bool)
     tstops = np.full(len(px.columns), np.nan)
     weights = pd.DataFrame(0.0, index=px.index, columns=px.columns)
 
-    cols = list(px.columns)
     up = upper.values
     lo = lower.values
     cl = px.values
@@ -253,6 +250,9 @@ INDUSTRYTREND_MODE_REGISTRY = {
 
 MODE_REGISTRY = INDUSTRYTREND_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"IndustryTrend": ["industrytrend_timing", "industrytrend_equalweight"]}
+
 
 class IndustryTrend(Algo):
     """Zarattini & Antonacci (2025) long-only industry trend-following."""
@@ -308,12 +308,12 @@ __all__ = ["IndustryTrend", "INDUSTRYTREND_MODE_REGISTRY", "MODE_REGISTRY"]
 
 
 def _stats(equity: pd.Series):
-    r = equity.pct_change().dropna()
-    yrs = (equity.index[-1] - equity.index[0]).days / 365.25
-    cagr = float(equity.iloc[-1] ** (1 / yrs) - 1)
-    vol = float(r.std() * np.sqrt(252)) if len(r) else np.nan
-    sharpe = float(r.mean() / r.std() * np.sqrt(252)) if r.std() else np.nan
-    dd = float((equity / equity.cummax() - 1).min())
+    # Canonical definitions, proposal #34
+    s = perf_stats(equity)
+    cagr = float(s["CAGR"])
+    vol = float(s["Vol"])
+    sharpe = float(s["Sharpe"])
+    dd = float(s["MaxDD"])
     return cagr, vol, sharpe, dd
 
 

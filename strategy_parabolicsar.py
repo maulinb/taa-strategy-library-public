@@ -10,21 +10,20 @@ SOURCE:
     Concepts in Technical Trading Systems").
   - Replication status: LABELED RECONSTRUCTION — faithful port of the
     repo's signal rule (long when SAR < close, flat when SAR > close) to
-    our framework with next-open execution and a BIL cash leg. The
-    original used a custom SAR implementation; we use the textbook
+    our framework with Convention-A close execution and a BIL cash leg.
+    The original used a custom SAR implementation; we use the textbook
     Wilder recursion (AF starts 0.02, steps 0.02, caps 0.20). No
     published CAGR/Sharpe to validate against.
   - What we implemented: textbook Parabolic SAR on daily SPY OHLC.
     Long/flat: 100% SPY when SAR(t) < close(t), else 100% BIL.
-    Optional short leg (sar_ls mode): -100% SPY (via 200% BIL + short
-    SPY not available in long-only frame — implemented as 0% equity /
-    100% cash for the short side would be wrong; instead sar_ls uses
-    100%/-0% long/flat too but is kept for API symmetry — see note).
+    Modes are sar_longflat and sar_tight only (see SAR_MODE_REGISTRY);
+    there is no short leg.
     Signals at close, applied next trading day (one shift, no lookahead).
   - Validation: run `python3 strategy_parabolicsar.py`; per-mode CSV at
     data/parabolicsar_validation_20261012.csv.
   - NOTE 2026-10-13: removed internal w_sig.shift(1) (was double-lagging every signal by a day under the runner's B.shift(1); B is now decision-aligned). main() now uses B.shift(1).
-  - Our deviations: next-open execution (original: same-day);
+  - Our deviations: Convention-A close execution (original: same-day —
+    the signal-day close move is not captured);
     standard Wilder AF schedule (original repo's custom loop matches
     Wilder's within rounding); BIL cash leg.
 
@@ -119,6 +118,9 @@ SAR_MODE_REGISTRY = {
     },
 }
 MODE_REGISTRY = SAR_MODE_REGISTRY
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"ParabolicSAR": ["sar_longflat", "sar_tight"]}
 
 
 def _parabolic_sar(

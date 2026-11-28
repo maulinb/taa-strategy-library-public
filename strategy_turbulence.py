@@ -129,6 +129,7 @@ import pandas as pd
 
 from algo import Algo
 from result import AlgoResult
+from taa_common.metrics import perf_stats
 from trading_calendar import month_end
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
@@ -176,6 +177,9 @@ TURBULENCE_MODE_REGISTRY = {
 }
 
 MODE_REGISTRY = TURBULENCE_MODE_REGISTRY
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"TurbulenceTiming": ["turb_defensive", "turb_balanced"]}
 
 
 class TurbulenceTiming(Algo):
@@ -282,12 +286,9 @@ def _stats(res):
     # Runner convention (Convention A): B[t] = decision at t, executed t+1.
     rets0 = (res.B.shift(1) * (res.X - 1)).sum(axis=1).dropna()
     eq = (1 + rets0).cumprod()
-    rets = eq.pct_change().dropna()
-    n = len(rets)
-    cagr = (eq.iloc[-1] / eq.iloc[0]) ** (252.0 / n) - 1 if n > 0 else np.nan
-    sharpe = (rets.mean() / rets.std() * np.sqrt(252)) if rets.std() > 0 else np.nan
-    dd = (eq / eq.cummax() - 1).min()
-    return cagr, sharpe, dd, eq.index[0].date(), eq.index[-1].date()
+    # Canonical definitions, proposal #34
+    s = perf_stats(eq)
+    return s["CAGR"], s["Sharpe"], s["MaxDD"], s["Start"], s["End"]
 
 
 if __name__ == "__main__":

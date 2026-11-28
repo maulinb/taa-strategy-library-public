@@ -275,6 +275,9 @@ SI_MODE_REGISTRY = {
 # Alias expected by the runner's discovery convention
 MODE_REGISTRY = SI_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"ShortInterestAlgo": ["si_gated", "si_ls"]}
+
 
 # ============================================================
 # DATA LOADING

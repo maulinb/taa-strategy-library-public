@@ -125,6 +125,9 @@ ACA_GOLDSLEEVE_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"ACAGoldSleeve": ["aca_gold_sleeve"]}
+
 
 # ============================================================
 # ACA SINGLE SLEEVE BASE (generalized pair loop)

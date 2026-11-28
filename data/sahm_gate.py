@@ -41,7 +41,8 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def load_sahm_trigger() -> pd.Series:
-    """Monthly Sahm Rule recession state (bool), indexed at month-start.
+    """Monthly Sahm Rule recession state (bool), indexed at each
+    month's stamp (the first trading day of the month in the FRED cache).
 
     Sahm = 3m avg UNRATE - min(3m avg over trailing 12m); >= 0.5 is a
     recession (Sahm 2019; FRED SAHMREALTIME method).
@@ -49,7 +50,7 @@ def load_sahm_trigger() -> pd.Series:
     RELEASE LAG (no lookahead): UNRATE for month m is released in month
     m+1, so the Sahm value computed through month m is first usable for
     signals at the END of month m. The series is shifted by one month:
-    the value indexed at month-start M is the Sahm state through month
+    the value indexed at month M's stamp is the Sahm state through month
     M-1, i.e. what was known as of end of M. Returns boolean
     (True = recession). NaN until 14 months of UNRATE history exist.
     """
@@ -75,8 +76,17 @@ def sahm_trigger_at(signal_dates: pd.DatetimeIndex) -> pd.Series:
     trig = load_sahm_trigger()
     out = pd.Series(False, index=signal_dates, dtype=bool)
     for T in signal_dates:
-        m0 = T.to_period("M").to_timestamp()  # month-start of T's month
-        past = trig.loc[:m0]
+        # Bound by the signal month's END, not its start (2026-11-17):
+        # fred_cache stamps monthly observations on the first trading
+        # day of the month (trading-day grid), which can fall a few days
+        # after the 1st — a month-start bound would miss the signal
+        # month's own stamp and read the Sahm state one month stale.
+        # The month-end bound selects exactly the stamps of months <= M
+        # under both the old month-start stamps and the new grid (the
+        # trig value at month M's stamp is the state through M-1, per
+        # the shift in load_sahm_trigger).
+        m_end = T.to_period("M").to_timestamp("M")  # month-end of T's month
+        past = trig.loc[:m_end]
         if len(past):
             v = past.iloc[-1]
             out.loc[T] = bool(v) if pd.notna(v) else False

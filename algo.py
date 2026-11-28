@@ -11,6 +11,71 @@ from utils_plotting import plot_standard_dashboard
 logger = logging.getLogger(__name__)
 
 
+def relabel_to_trading_days(index, trading_index, shift_months=0):
+    """Relabel month-end labels to last trading days (Track W shared helper).
+
+    Unifies the three hand-rolled month-end relabelings that grew up around
+    the Nov 2026 #40 fix (calendar month-end labels landing on weekends /
+    holidays, silently dropping ~30% of months from intersections):
+
+    * ivol's positional decision-month shift (``strategy_ivol.py``):
+      ``relabel_to_trading_days(idx, idx, shift_months=1)``.
+    * pead's ``_relabel_to_trading_days`` (``strategy_pead.py``):
+      ``relabel_to_trading_days(idx, px_daily.index)`` (``shift_months=0``).
+    * tutor's groupby-tail(1) month-ends
+      (``strategy_tutor_student_keller.py``, ``strategy_tutor_student.py``):
+      ``relabel_to_trading_days(calendar_index, trading_index)`` where
+      ``calendar_index`` is the resampled (``"ME"``) calendar month-end
+      index — the helper maps each calendar label to the last trading day
+      of its month, which is exactly the groupby-tail(1) set.
+
+    Equivalence against all three hand-rolled spellings was verified on
+    the live ``data/sp500_prices.parquet`` panel (7996x503,
+    1995-01-03 -> 2026-10-09): ivol 382 months (including the 1994-12-31
+    first decision label and the ``Date`` index name), pead 382 SUE
+    months, tutor 382 months.
+
+    Parameters
+    ----------
+    index : DatetimeIndex
+        Labels to relabel — usually calendar month-ends, but any dates
+        work: each label maps to the last trading day of its own calendar
+        month.
+    trading_index : DatetimeIndex
+        Trading days (e.g. a daily price index, already restricted to
+        rows with data). The last trading day of each calendar month is
+        taken from this index.
+    shift_months : int, default 0
+        Positional shift of the relabeled labels, for decision-month
+        semantics: with ``shift_months=1`` row m carries the previous
+        row's month-end label (ivol: Bm is "held during month m", decided
+        at end of m-1). Leading entries are filled with
+        ``index[i] - MonthEnd(shift_months)``, matching ivol's original
+        first-label convention (1994-12-31 for a 1995-01-31 first label).
+
+    Returns
+    -------
+    DatetimeIndex
+        Relabeled labels, with the input index name preserved. A label
+        whose calendar month has no trading day in ``trading_index``
+        keeps its own label (pead's fallback).
+    """
+    if shift_months < 0:
+        raise ValueError("shift_months must be >= 0")
+    index = pd.DatetimeIndex(index)
+    trading_index = pd.DatetimeIndex(trading_index)
+    _td = trading_index.to_series().groupby(trading_index.to_period("M")).tail(1)
+    _td_by_p = pd.Series(_td.index.values, index=_td.index.to_period("M"))
+    mapped = pd.DatetimeIndex([_td_by_p.get(p, d) for d, p in zip(index, index.to_period("M"), strict=True)])
+    if shift_months:
+        _s = mapped.to_series().shift(shift_months)
+        for _i in range(shift_months):
+            _s.iloc[_i] = index[_i] - pd.offsets.MonthEnd(shift_months)
+        mapped = pd.DatetimeIndex(_s)
+    mapped.name = index.name
+    return mapped
+
+
 class Algo(object):
     """Base class for algorithm calculating weights for online portfolio."""
 
@@ -200,13 +265,22 @@ class Algo(object):
 
         elif method in ("ratio", "log"):
             X = S / S.shift(1).ffill()
-            for name, s in X.items():
+            # #217: direct positional assignment on X itself. The old
+            # `X[name].iloc[...] = 1.0` is chained assignment: under
+            # pandas 3 CoW it raises ChainedAssignmentError and the write
+            # is silently lost (the ratio at the first-valid-price date
+            # stays NaN instead of 1.0). Same pattern as the PR #189
+            # volmanaged fix (direct .loc assignment). Restores the
+            # pandas-2 behavior; value-neutral for published numbers
+            # (verified by before/after runner trials on all 7 legacy
+            # strategies + vmm, and a unit proof on the AlgoResult path).
+            for j, (name, s) in enumerate(X.items()):
                 fvi = s.first_valid_index()
                 if fvi is None:  # #71: all-NaN column -> clear error, not KeyError
                     raise ValueError(f"No valid (non-NaN) prices for ticker '{name}'; cannot compute price ratios.")
                 first_valid_idx = s.index.get_loc(fvi) - 1
                 if first_valid_idx >= 0:
-                    X[name].iloc[first_valid_idx] = 1.0
+                    X.iloc[first_valid_idx, j] = 1.0
             if replace_missing:
                 X = X.fillna(1.0)
             return np.log(X) if method == "log" else X

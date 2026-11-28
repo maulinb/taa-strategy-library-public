@@ -20,6 +20,7 @@ Per-mode parameter table (from `PIARDSEASONALITY_MODE_REGISTRY`):
 | Mode | `tickers` | `sleeve1` | `sleeve2` |
 |---|---|---|---|
 | `piardseasonality_standard` | `{sleeve1_a: EWS, sleeve1_b: EWZ, sleeve2: EWG, cash: BIL}` | `[EWS, EWZ]` (Nov–Apr 25%/25%, else cash) | `[EWG]` (Oct–Dec & Mar–Apr 50%, else cash) |
+| `piardseasonality_standard_ext` | `{sleeve1_a: EWS, sleeve1_b: EWZ, sleeve2: EWG, cash: TBILL}` | `[EWS, EWZ]` (Nov–Apr 25%/25%, else cash) | `[EWG]` (Oct–Dec & Mar–Apr 50%, else cash) |
 
 ## 2. Universe (exact tickers and roles)
 
@@ -161,3 +162,19 @@ price warmup needed, the trim only sets the track-record start.
   ticker/universe kwargs (universe fixed by the registry).
 - `main()` includes a schedule-audit block (2024 held-month weights,
   May–Sep BIL check) useful for verifying the calendar mapping.
+
+## _ext modes (Nov 25, 2026 — low-drawdown batch D2)
+
+Held BIL cash legs are replaced by the synthetic DTB3-accrued T-bill series
+(`TBILL`, built from FRED DTB3 via `load_fred_with_fallback(force_local=True)`,
+monthly rate DTB3%/12 spread geometrically across trading days, PIT-fixed;
+same construction as `strategy_shu_jump.py`). Signals, thresholds and
+allocations are identical to the originals; the only changes are the cash
+leg (and, where noted, same-index fund swaps). Originals untouched.
+All figures are total-return legs from the trial-2 FILE_FILTER grading run
+(end 2026-11-23); overlap is the overlap-window (original's window) CAGR
+difference vs the original's throttled runner figure.
+
+| Mode | Window | CAGR / Sharpe / MaxDD-d | Overlap dCAGR | Notes |
+|---|---|---|---|---|
+| `piardseasonality_standard_ext` | 2000-08-01->2026-11-23 | 9.31% / 0.7685 / -28.23% | +0.05pp | Throttle 0.5 inherited; decomposition reproduces runner curve to 0.0 max|diff|. |

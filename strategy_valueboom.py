@@ -344,6 +344,9 @@ VALUEBOOM_MODE_REGISTRY = {
 
 MODE_REGISTRY = VALUEBOOM_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"ValueBoom": ["vb_switch24", "vb_switch12", "vb_switch36", "vb_valueonly", "vb_momonly"]}
+
 
 @dataclass
 class ValueBoomResults:

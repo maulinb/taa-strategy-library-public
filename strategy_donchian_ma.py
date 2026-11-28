@@ -157,6 +157,9 @@ DONCHIAN_MA_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"DonchianMA": ["donchian_ma_base", "donchian_ma_filtered"]}
+
 ENTRY_N = 55
 EXIT_N = 20
 FILTER_N = 200
@@ -239,7 +242,11 @@ class DonchianMA(Algo):
             if self.filtered:
                 sma = cl.shift(1).rolling(self.filter_n).mean()
             in_pos = False
-            state = long[t].values
+            # pandas 3 CoW: Series.values is read-only, so copy the
+            # column, mutate the copy, and write it back below (a bare
+            # .copy() with no write-back would silently leave `long`
+            # all-False; cf. bnpmom5 fix, PR #156).
+            state = long[t].values.copy()
             for i in range(len(idx)):
                 c, u, d = cl.iloc[i], up.iloc[i], dn.iloc[i]
                 if np.isnan(u) or np.isnan(d) or np.isnan(c):
@@ -255,6 +262,7 @@ class DonchianMA(Algo):
                 elif in_pos and c < d:
                     in_pos = False
                 state[i] = in_pos
+            long[t] = state
 
         # decision-date weights: equal-weight across active breakouts
         W = pd.DataFrame(0.0, index=idx, columns=cols)

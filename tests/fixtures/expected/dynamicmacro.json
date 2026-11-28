@@ -2,10 +2,10 @@
  "strategy": "strategy_dynamicmacro",
  "mode": "dynamicmacro_reconstruction",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.016213051556414282,
- "sharpe": 0.21372604566306957,
- "maxdd": -0.15555795175497,
- "final_equity": 1.068967779355545,
+ "generated": "2026-11-28",
+ "cagr": 0.02542994418786204,
+ "sharpe": 0.3368381964063416,
+ "maxdd": -0.13248783130173214,
+ "final_equity": 1.1097502681092966,
  "n_periods": 1045
 }

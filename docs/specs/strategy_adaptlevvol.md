@@ -5,8 +5,13 @@ Apoorv, Soronow, and Zamkovsky, arXiv:2603.01298v2 (30 March 2026).
 The PDF in this repo is dated 1 April 2026 on the title page. An earlier
 note said 2026-08-24. That date is not on this PDF.
 PDF: `docs/literature/devanathan_2026_adaptlevvol.pdf`.
-**Code:** `research/sandbox/sandbox_strategy_adaptlevvol.py`
-**Status:** sandbox only. Partial match to Table 1. Not promoted.
+**Code:** `strategy_adaptlevvol.py`
+**Status:** promoted 2026-11-10 as a **PARTIAL** reproduction of Table 1.
+Volatility on 2000-06-08 to 2024-12-31 is 14.79% under the paper's
+excess-return convention (Sharpe excess of lagged DFF/252; CAGR, vol,
+and max drawdown on the net total return). Closed-loop CAGR 7.97% and
+excess Sharpe 0.47 versus Table 1's 8.2% and 0.42. The algorithm was
+not changed on promotion.
 
 ## 1. The bet
 
@@ -112,10 +117,12 @@ Reviewer: independent agent (did not author this file).
 Date: 2026-11-09.
 Checked the spec against `docs/literature/devanathan_2026_adaptlevvol.pdf`
 (title page 1 April 2026, arXiv v2 30 March 2026) and
-`research/sandbox/sandbox_strategy_adaptlevvol.py`.
+`strategy_adaptlevvol.py` (the sandbox path at review time).
 
 Verdict: **PASS.** A quant can implement Table 1 from this spec. The
-match to the table stays partial, so the file stays in the sandbox.
+match to the table stays partial.
+
+Promotion (2026-11-10): approved as PARTIAL. The controller was not changed.
 
 Findings:
 

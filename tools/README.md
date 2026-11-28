@@ -17,3 +17,4 @@ builders — builders live in `data/` and are wired through
 | `gen_data_sources.py` | Generates the `DATA_SOURCES` ticker→source mapping |
 | `build_testdata.py` | Collects data/cache files for the frozen test-data snapshot |
 | `indep_harness.py` | Runs every mode of one strategy file on a locally-built panel (independent re-verification) |
+| `generate_dashboard.py` | Builds the standalone offline HTML dashboard (`taa_library_dashboard.html` at repo root) from runner outputs |

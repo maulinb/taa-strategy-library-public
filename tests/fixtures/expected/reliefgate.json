@@ -2,10 +2,10 @@
  "strategy": "strategy_reliefgate",
  "mode": "reliefgate",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.16076837633652286,
- "sharpe": 0.9337979332314369,
- "maxdd": -0.3051136277687516,
- "final_equity": 9.916589793967916,
- "n_periods": 3878
+ "generated": "2026-11-28",
+ "cagr": 0.15973115339757182,
+ "sharpe": 0.9287675360527898,
+ "maxdd": -0.30511356661659894,
+ "final_equity": 9.792610356324202,
+ "n_periods": 3880
 }

@@ -9,6 +9,27 @@ SOURCE:
   - What we implemented: RECONSTRUCTION: 4 macro regimes (growth × inflation) over SPY/TLT/GLD/DBC/SHY; month-end signals.
   - Our deviations: Rules not public — the entire rule set is a generic macro-regime reconstruction. DO NOT attribute to Sadek.
   - Validation: RECONSTRUCTION ONLY — Sadek's rules not public; ours −2.37% Sep/−1.73% YTD vs scoreboard +3.3%/+16.8%. DO NOT attribute these numbers to Sadek.
+  - _ext mode (Nov 25, 2026; low-drawdown audit §3): dynamicmacro_reconstruction_ext —
+    same rules; DBC leg chain-linked from PCRIX (PIMCO CommodityRealReturn,
+    2002-07-01) at DBC's first valid date 2006-02-06 (PROXY, different
+    index: PCRIX tracks the Bloomberg Commodity index vs DBC's DBIQ
+    Optimum Yield index — never called a splice). Measured overlap cost
+    PCRIX vs DBC −0.53pp/yr (2006–2026, audit §3.2; tracking error
+    10.3%/yr). Earliest start 2005-09-02 (GLD 2004-11-18 + 200d SMA) per
+    the audit estimate; trial track starts 2005-08-24 (the runner's
+    ffill'd panel counts holiday rows toward the 200-day warmup, so the
+    track starts 9 days before the raw-CSV estimate). Trial (Nov 25,
+    2026): full window 2005-08-24→2026-11-23, 8.55%/0.84/−20.80%/−16.87%
+    (CAGR/Sharpe/MaxDD-d/MaxDD-m). KNOWN DISCREPANCY: overlap-window
+    dCAGR +0.0250pp (orig 7.73% vs _ext 7.76%), 13 divergent days, first
+    2006-11-13. Mechanism (verified): the 200d SMA / 60d gauge windows
+    reach into the pre-seam PCRIX leg, so the Sep–Oct 2006 regime calls
+    differ — original (False,False) 60% TLT/40% SHY (its SPY history
+    starts Feb 2006, SMA not yet valid), _ext (True,False) 60% SPY/40%
+    TLT; Nov 2006 onward both 60% SPY/40% TLT. The _ext's Sep–Oct 2006
+    calls are the honest longer-history calls; resetting them would
+    falsify the _ext. The extension keeps the do-not-attribute label:
+    nothing is attributed to Sadek.
 
 Created on Fri Oct  9 2026
 
@@ -99,12 +120,13 @@ import yfinance as yf
 
 from algo import Algo
 from result import AlgoResult
+from taa_common.ext_splice import scope_like_runner, splice_and_scope
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
 # from the FRED caches; parquet/csv are files.
 DATA_SOURCES = {
-    "yahoo": ["DBC", "GLD", "SHY", "SPY", "TLT"],
+    "yahoo": ["DBC", "GLD", "PCRIX", "SHY", "SPY", "TLT"],
     "fmp": [],
     "fred": ["CPIAUCSL", "T5YIE"],
     "parquet": [],
@@ -143,6 +165,21 @@ DYNAMICMACRO_MODE_REGISTRY = {
         ),
     },
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"DynamicMacroAllocation": ["dynamicmacro_reconstruction", "dynamicmacro_reconstruction_ext"]}
+
+
+# --- Low-drawdown extension (Nov 25, 2026; audit §3) ---
+# dynamicmacro_reconstruction_ext: same rules; the DBC leg is chain-linked
+# from PCRIX at 2006-02-06 (PROXY, different index). Overlap window
+# reproduces the original to the digit. Earliest honest start 2005-09-02.
+# Keeps the do-not-attribute label: nothing is attributed to Sadek.
+_DYNAMICMACRO_EXT = dict(DYNAMICMACRO_MODE_REGISTRY["dynamicmacro_reconstruction"])
+_DYNAMICMACRO_EXT["label"] = "Dynamic Macro Allocation (RECONSTRUCTION — rules not public) [extended: DBC<-PCRIX proxy]"
+_DYNAMICMACRO_EXT["_ext_splice"] = {"DBC": "PCRIX"}
+DYNAMICMACRO_MODE_REGISTRY["dynamicmacro_reconstruction_ext"] = _DYNAMICMACRO_EXT
+del _DYNAMICMACRO_EXT
 
 
 def _fred_series(series_id, start=None, end=None):
@@ -201,6 +238,10 @@ class DynamicMacroAllocation(Algo):
         config=None,
         **kwargs,
     ):
+        # _ext chain-link map (None for originals): {"real": "proxy"}.
+        # Popped before super().__init__ so it never lands in self.kwargs
+        # (from_registry passes the whole registry cfg as **cfg).
+        self._ext_splice_map = kwargs.pop("_ext_splice", None)
         super().__init__(min_history_months=12, **kwargs)
 
         self.config = config if config is not None else {}
@@ -218,6 +259,18 @@ class DynamicMacroAllocation(Algo):
 
         self.investable = sorted({t for pos in self.positions.values() for t in pos} | {self.growth_ticker})
         self._start_date = None
+
+    def prepare_panel(self, panel: pd.DataFrame) -> pd.DataFrame:
+        """Panel contract (Nov 25, 2026): _ext modes chain-link the DBC leg
+        from PCRIX, then restrict to the investable set and trim to the
+        common valid period (run() blanket-strips, so the panel must be
+        column-scoped or the module trim re-binds the mode). Originals keep
+        the runner's exact panel: rows trimmed on the investable set, all
+        columns kept (instance-tickers scoping, no column scope)."""
+        ext = getattr(self, "_ext_splice_map", None)
+        if ext:
+            return splice_and_scope(panel, ext, self.investable)
+        return scope_like_runner(panel, self.investable, column_scope=False)
 
     # --------------------------------------------------------
     # INFLATION GAUGE (same construction as Inflation Compass)

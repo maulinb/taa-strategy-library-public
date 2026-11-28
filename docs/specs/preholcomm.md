@@ -52,53 +52,62 @@ sell-off / profit-taking reversal that the strategy does not trade.
 
 ## 4. This build's numbers (no published numbers to compare)
 
-Article window:
+Article window (re-measured 2026-11-14 after the trading-day held-window
+fix):
 
 | Mode | CAGR | Ann. mean | Vol | Sharpe | MaxDD | Per-window mean | Win |
 |---|---|---|---|---|---|---|---|
-| `prehol_uso` | 3.58% | 3.90% | 8.80% | 0.44 | −20.23% | +0.62% | 61.2% |
-| `prehol_uga` | 7.83% | 7.91% | 8.70% | 0.91 | −13.11% | +1.28% | 63.4% |
+| `prehol_uso` | 3.99% | 4.41% | 9.98% | 0.44 | −20.76% | +0.73% | 61.9% |
+| `prehol_uga` | 8.56% | 8.71% | 10.02% | 0.87 | −19.48% | +1.45% | 66.4% |
 
-Directional checks vs the article's prose: UGA ann. mean 7.91% is
-2.03× USO's 3.90% ("almost doubled" ✓); UGA Sharpe 0.91 vs 0.44
-and MaxDD −13.11% vs −20.23% ("risk metrics improved" ✓). A 2022
-drawdown episode is present (USO −11.16%, Jun–Dec 2022), though
-the largest MaxDD in our run is the 2009 GFC oil crash (−20.23%),
-not 2022 as the article's text suggests.
+Directional checks vs the article's prose: UGA ann. mean 8.71% is
+1.98× USO's 4.41% ("almost doubled" ✓); UGA Sharpe 0.87 vs 0.44
+and MaxDD −19.48% vs −20.76% ("risk metrics improved" ✓). The
+largest MaxDD in our run is now the 2022 episode (USO −20.76%, peak
+2022-05-27 → trough 2022-11-23, recovered 2023-08-31), matching the
+article's text that 2022 holds the most significant drawdown; the
+2009 GFC oil crash is second (−20.23%). Before the fix the order was
+reversed (2009 −20.23% worst, 2022 −11.16% second).
 
-Full window (to 2026-10-26): USO CAGR 2.97%, Sharpe 0.39;
-UGA CAGR 6.79%, Sharpe 0.83. (Standalone convention: len/252
-annualisation on the weekend-inclusive price index.)
+Full window (to 2026-11-10): USO CAGR 3.63%, Sharpe 0.41, MaxDD
+−20.76% (n=166 windows); UGA CAGR 7.34%, Sharpe 0.78, MaxDD −19.48%
+(n=150). (Standalone convention: len/252 annualisation on the
+weekend-inclusive price index.)
 
-Runner validation 2026-10-27 (FILE_FILTER with gem4, exit 0,
-28 runs, 0 omitted): prehol_uso 3.83%/0.45/−20.23%,
-prehol_uga 9.06%/1.09/−13.11%. MaxDD identical to standalone
-on both modes and runner equities exactly equal standalone
-(max diff 0.0); CAGR/Sharpe differ only by the disclosed §7.1
-runner convention (calendar-year annualisation: 20.43y/18.46y
-vs standalone 26.29y/24.34y — recomputing standalone under
-calendar years reproduces 3.83%/9.06% exactly).
+Runner validation (trial 2026-11-14, 9 modes, 0 omitted):
+`prehol_uso` 4.70% / 0.48 / −20.76%, `prehol_uga` 9.81% / 1.01 /
+−19.48% (full window to 2026-11-14; runner Start 2006-05-22 /
+2008-05-19). Before the fix (Nov 11 run): USO 3.59% / 0.42 /
+−20.23%, UGA 8.97% / 1.08 / −13.11%. The move is entirely the
+fix (no holiday events Nov 11–14). Runner equities are exactly
+the standalone equities; CAGR differs only by the calendar-year
+annualization convention (§7.1).
 
-Known limitations found at promotion (logic unchanged from the
-sandbox build; fixing either changes all numbers, so each is a
-paper-vs-code review decision): (a) held days are the 4 rows
-before the holiday on the weekend-inclusive price calendar, so
-24.4% of USO held days (27.0% UGA) are zero-return weekend days
-and 90 of 166 USO windows hold fewer than 4 real trading days
-(71 hold only 2) — the article's rule is 4 trading days;
-(b) the holiday list runs to 2030 while prices end 2026-10-26,
-so 37 post-data holidays map to the final 4 index rows and
-contribute zero return (n_events counts them: 203/187 vs
-166/150 through Oct 2026). UGA's last valid price is
-2026-10-22 (USO: 2026-10-26).
+Fixed 2026-11-14 (forensic audit batch 2; previously known limitations
+found at promotion, left for a paper-vs-code review decision):
+(a) held days are now the 4 TRADING days before each holiday (index
+positions on the trading-day index, as preelection/prerefund do) —
+every window now holds exactly 4 trading days and zero weekend days
+(before: 24.4% of USO held days / 27.0% UGA were zero-return weekend
+days and 90 of 166 USO windows held fewer than 4 real trading days);
+(b) holidays after the last trading day are now skipped instead of
+mapping to the final 4 index rows — n_events is the honest count
+(166 USO / 150 UGA through 2026-11-10; before, 203/187 counted).
 
-## 5. Drawdowns (observed, full window)
+## 5. Drawdowns (observed, full window; re-measured 2026-11-14)
 
-- `prehol_uso`: MaxDD −20.23%, peak 2009-01-13 → trough
-  2009-11-24, recovered 2012-07-03 (GFC oil crash). Second:
-  −11.16%, peak 2022-06-16 → trough 2022-12-22.
-- `prehol_uga`: MaxDD −13.11%, peak 2008-11-26 → trough
-  2008-12-24, recovered 2008-12-31 (one bad Christmas window).
+- `prehol_uso`: MaxDD −20.76%, peak 2022-05-27 → trough
+  2022-11-23, recovered 2023-08-31 (post-invasion oil give-back).
+  Second: −20.23%, peak 2009-01-13 → trough 2009-11-24, recovered
+  2012-07-03 (GFC oil crash). Third: −17.82%, peak 2026-01-13 →
+  trough 2026-07-01, not yet recovered. Worst single window:
+  Christmas 2008, −11.34%.
+- `prehol_uga`: MaxDD −19.48%, peak 2022-05-27 → trough
+  2022-09-01, recovered 2023-01-13 (same 2022 give-back, sharper
+  and shorter). Second: −15.19%, peak 2025-07-03 → trough
+  2026-06-17, not yet recovered. Third: −13.11%, peak 2008-11-26
+  → trough 2008-12-24, recovered 2008-12-31 (one bad Christmas
+  window). Worst single window: Christmas 2008, −13.11%.
 
 ## 6. Risks and limits
 

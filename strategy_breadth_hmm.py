@@ -235,6 +235,9 @@ MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"BreadthHMMTactical": ["composite", "breadth_only", "hmm_only"]}
+
 # Synthetic cash column name: leading underscore so the runner's ticker
 # regex never mistakes it for a downloadable ticker.
 CASH_COL = "_CASH"

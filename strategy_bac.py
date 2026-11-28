@@ -128,6 +128,9 @@ MODE_REGISTRY = {
     "bac_ls": {"mode": "bac_ls", "tickers": dict(_TICKERS)},
     "bac_long": {"mode": "bac_long", "tickers": dict(_TICKERS)},
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"BettingAgainstCorrelation": ["bac_ls", "bac_long"]}
 MODE_PARAMS = list(MODE_REGISTRY)
 
 

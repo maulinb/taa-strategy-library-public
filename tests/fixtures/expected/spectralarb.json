@@ -2,10 +2,10 @@
  "strategy": "strategy_spectralarb",
  "mode": "spectralarb",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": -0.014157512910676573,
- "sharpe": -0.06490126206751728,
- "maxdd": -0.45039395108987546,
- "final_equity": 0.8597352715174096,
- "n_periods": 2671
+ "generated": "2026-11-28",
+ "cagr": -0.033386155154136565,
+ "sharpe": -0.227298529647673,
+ "maxdd": -0.5033095308863489,
+ "final_equity": 0.6978340285081274,
+ "n_periods": 2670
 }

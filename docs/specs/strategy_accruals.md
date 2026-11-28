@@ -42,10 +42,11 @@ unless ≥ 20 names have valid accruals.
   whose 4-quarter availability date (`max acceptedDate`) is ≤ T —
   strictly point-in-time, no lookahead.
 - **Signal calendar:** one formation per year, at December month-ends.
-  Month-ends are actual last trading days (`resample("ME").last()` on the
-  price panel). The first eligible formation is the first December
+  Month-ends are actual last trading days (`trading_calendar.month_end(closes, "last")`;
+  the PIT fundamentals panels are relabelled to the same trading-day labels via
+  `relabel_month_end`). The first eligible formation is the first December
   month-end at index ≥ 12 of the monthly price index (≥ 13 month-ends of
-  history).
+  history). (FIX 2026-11-14, #17: was `resample("ME").last()` — calendar labels.)
 - **Self-loaded panels:** the strategy loads its own price and fundamentals
   data inside `run()`; it does not consume the runner's price panel.
 
@@ -170,12 +171,16 @@ December 2023 formation, 400 PIT members with valid accruals.
 
 ## 11. Reference results (for validation, not for fitting)
 
-From `data/final_summary_report.csv`, **Oct 17, 2026 full-library run**:
+From the **Nov 14, 2026 runner trial** (frozen Nov 10 snapshot, post-fix #17;
+`data/final_summary_report.strategy_accruals.csv`):
 
-- `accruals_ls`: **3.92% CAGR / 0.83 Sharpe / −7.36% MaxDD**
-  (2018-01-02 → 2026-10-09).
+- `accruals_ls`: **3.97% CAGR / 0.84 Sharpe / −7.40% MaxDD**
+  (2017-12-29 → 2026-10-09).
 - `accruals_long`: **12.96% CAGR / 0.65 Sharpe / −38.20% MaxDD**
   (2018-01-02 → 2026-10-09).
+
+Pre-fix (Oct 17, 2026 full-library run): 3.92% / 0.83 / −7.36% (LS) and 12.96% / 0.65 /
+−38.20% (long).
 
 **History:** the strategy-specific validation
 (`data/accruals_validation_20261012.csv`) predates the Oct-13/15 audit

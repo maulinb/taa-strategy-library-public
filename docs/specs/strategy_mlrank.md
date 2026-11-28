@@ -18,7 +18,7 @@ equity curve — see §5.
 | Mode | Model | Features | Description |
 |---|---|---|---|
 | `mlrank_ridge` | Ridge (α=1.0) | all (28) | price + fundamentals |
-| `mlrank_xgb` | XGBRegressor | all (28) | 300 trees, depth 4, lr 0.05, subsample/colsample 0.8, λ 1.0, seed 42; requires xgboost installed |
+| `mlrank_xgb` | XGBRegressor | all (28) | 300 trees, depth 4, lr 0.05, subsample/colsample 0.8, λ 1.0, seed 42; xgboost 3.4.1; requires xgboost installed |
 | `mlrank_ensemble` | ensemble | all (28) | ridge + xgb blend |
 | `mlrank_momonly` | pure 12m-skip-1m momentum rank | price | no ML — isolates whether ML adds anything beyond naive momentum |
 | `mlrank_adaptivetrend` | no ML — per-stock adaptive trend score | price | best trailing window + consistency + regime; equal-weighted z-scores |

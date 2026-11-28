@@ -33,6 +33,8 @@ ASSUMPTIONS (flagged):
   - A2: VRP computed exactly as in strategy_vrp.py (80th pct rule).
   - A3: VRP override is binary (full on/off), our spec.
   - A4: daily signals, next-day application, no lookahead.
+  - A5: Nov 2026 (attempt-34 fix): _vrp_series raises on a failed/empty
+    ^VIX download instead of degrading the VRP (all-NaN on Yahoo 429).
 
 Mode:
   asymmetric_stressvrp: as described above.
@@ -85,6 +87,8 @@ MAINTENANCE NOTE FOR AI AGENTS:
   "needs review" rather than leaving it wrong.
 """
 
+import os
+
 import numpy as np
 import pandas as pd
 import yfinance as yf
@@ -124,6 +128,9 @@ ASYMMETRIC_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"AsymmetricStressVRP": ["asymmetric_stressvrp"]}
+
 
 # ============================================================
 # ASYMMETRIC STRESS/VRP
@@ -153,11 +160,32 @@ class AsymmetricStressVRP(Algo):
 
     @staticmethod
     def _vrp_series(px_index, spy_prices, vix_ticker) -> pd.Series:
+        # Fail loudly (Nov 2026, attempt-34 fix): a failed ^VIX download
+        # used to surface as an opaque KeyError, or — on a Yahoo 429 that
+        # returns all-NaN closes without raising — as a silent all-NaN
+        # series that zeroed the VRP. There is no local ^VIX cache read
+        # here (data/vix_cache.csv ends Oct 30, 2026 — stale vs a Nov-20
+        # panel), so under TAA_OFFLINE=1 the download is still attempted
+        # (yfinance bypasses the socket block taa_testdata installs) and
+        # any failure raises instead of degrading.
         start = (px_index[0] - pd.offsets.BDay(700)).date().isoformat()
-        vix = yf.download(vix_ticker, start=start, auto_adjust=True)["Close"]
-        if isinstance(vix, pd.DataFrame):
-            vix = vix.iloc[:, 0]
-        vix = vix.reindex(px_index).ffill()
+        try:
+            raw = yf.download(vix_ticker, start=start, auto_adjust=True)["Close"]
+        except Exception as e:
+            raise RuntimeError(
+                f"[asymmetric] Yahoo download failed for {vix_ticker} "
+                f"(start {start}, TAA_OFFLINE={os.environ.get('TAA_OFFLINE')!r}); "
+                f"aborting instead of degrading the VRP: {e}"
+            ) from e
+        if isinstance(raw, pd.DataFrame):
+            raw = raw.iloc[:, 0]
+        if raw is None or len(raw) == 0 or raw.notna().sum() == 0:
+            raise RuntimeError(
+                f"[asymmetric] Yahoo download for {vix_ticker} returned no "
+                f"usable data (start {start}); aborting instead of degrading "
+                "the VRP."
+            )
+        vix = raw.reindex(px_index).ffill()
         logret = np.log(spy_prices / spy_prices.shift(1))
         rv = logret.rolling(RV_WINDOW, min_periods=RV_WINDOW).var() * 252
         iv = (vix**2) / 10000.0

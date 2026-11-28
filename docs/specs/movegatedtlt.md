@@ -14,7 +14,7 @@ Status: promotion package, not yet committed. LABELED RECONSTRUCTION of a fully 
 
 - Gate_t (expanding modes): expanding mean of ALL MOVE values through day t (inclusive). Gate_t (fixed control): constant 86.0.
 - In TLT on day t+1 iff MOVE_t < gate_t; otherwise in cash. Next-day execution, no lookahead. First position day is the second day of the window (day 1 has no prior signal).
-- Cash earns 0% in the `*_cash` modes (literal "sit in cash") or DTB3/252 per day in `expanding_mean_tbill` (DTB3 = FRED 3-mo T-bill rate, % p.a., forward-filled).
+- Cash earns 0% in the `*_cash` modes (literal "sit in cash") or DTB3/252 per day in the `*_tbill` modes (DTB3 = FRED 3-mo T-bill rate, % p.a., forward-filled). The fixed-86 control gained its `*_tbill` twin Nov 20, 2026 (dual cash: fixed_mean86_tbill 3.02%/0.340/−21.34% vs fixed_mean86_cash 2.15%/0.242/−26.17%, +0.87pp CAGR).
 - Costs: none stated in the article; none applied. Gate switches 168 times (expanding modes) / 176 times (fixed control) over the window — infrequent enough that a small per-trade cost would not change the verdict.
 
 ## Modes (one row per mode; modes are never collapsed)
@@ -24,6 +24,7 @@ Status: promotion package, not yet committed. LABELED RECONSTRUCTION of a fully 
 | `expanding_mean_cash` | TLT | MOVE_t < expanding mean of MOVE through t | 0% | 69.6% of days |
 | `expanding_mean_tbill` | TLT | MOVE_t < expanding mean of MOVE through t | DTB3 | 69.6% of days |
 | `fixed_mean86_cash` | TLT | MOVE_t < fixed 86 (hindsight mean; control) | 0% | 56.9% of days |
+| `fixed_mean86_tbill` | TLT | MOVE_t < fixed 86 (hindsight mean; control) | DTB3 | 56.9% of days |
 
 ## Portfolio construction
 
@@ -36,11 +37,12 @@ Status: promotion package, not yet committed. LABELED RECONSTRUCTION of a fully 
 | expanding_mean_cash (headline) | 3.26% / 10.30% / 0.317 / −27.62% | 69.6% / 168 |
 | expanding_mean_tbill | 4.05% / 10.30% / 0.393 / −21.34% | 69.6% / 168 |
 | fixed_mean86_cash (control) | 2.15% / 8.88% / 0.242 / −26.17% | 56.9% / 176 |
+| fixed_mean86_tbill (control) | 3.02% / 8.88% / 0.340 / −21.34% | 56.9% / 176 |
 | TLT buy-and-hold (same window) | 3.13% / 14.39% / 0.218 / −48.35% | — |
 
 Published numbers: PAYWALLED, not retrievable from the free text — nothing to validate against. All figures above are ours-only measurements, never the author's numbers.
 
-What the numbers say: the gate is a genuine risk reducer — MaxDD nearly halved (−27.62% vs −48.35%), Sharpe +0.10 — at no return cost (CAGR +0.13pp). But the return edge is within noise, so the headline rule is a risk-management sleeve, not a return engine. The cash choice matters more than the gate choice: earning T-bills while out adds +0.79pp CAGR and cuts MaxDD a further 6.3pp. The fixed-86 control confirms the article's PIT point — the hindsight mean gives back 1.11pp CAGR versus the expanding mean at a similar MaxDD.
+What the numbers say: the gate is a genuine risk reducer — MaxDD nearly halved (−27.62% vs −48.35%), Sharpe +0.10 — at no return cost (CAGR +0.13pp). But the return edge is within noise, so the headline rule is a risk-management sleeve, not a return engine. The cash choice matters more than the gate choice: earning T-bills while out adds +0.79pp CAGR and cuts MaxDD a further 6.3pp. The fixed-86 control confirms the article's PIT point — the hindsight mean gives back 1.11pp CAGR versus the expanding mean at a similar MaxDD — and its T-bill twin (added Nov 20, 2026) shows the same cash effect on the control gate: +0.87pp CAGR (3.02% vs 2.15%), MaxDD 4.83pp shallower (−21.34% vs −26.17%), with cash at 43.1% of days, so the delta is ~cash share × the T-bill rate.
 
 On the expanding mean's "adaptation" (wording correction, no number change): do not describe the expanding mean as adapting quickly to a permanently re-rated MOVE regime. It drifts only at 1/N — year-end expanding mean 82.9 (2021) → 84.7 (2022) → 86.5 (2023) → 86.9 (2026) — despite the post-2022 MOVE shock, while MOVE yearly means fell back to 76.4 by 2026. Re-entry in practice therefore comes from MOVE falling below the slow-moving mean, not from the mean rising to meet a higher MOVE regime. A permanently higher MOVE regime would take many years to become the new normal under an expanding mean.
 

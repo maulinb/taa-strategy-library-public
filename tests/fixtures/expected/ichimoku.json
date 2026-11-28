@@ -2,10 +2,10 @@
  "strategy": "strategy_ichimoku",
  "mode": "ichi_trend",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.05175624399264578,
- "sharpe": 0.6054749720433809,
- "maxdd": -0.2681388560815965,
- "final_equity": 5.415443485088059,
- "n_periods": 8436
+ "generated": "2026-11-28",
+ "cagr": 0.052112438055726296,
+ "sharpe": 0.6093257852761869,
+ "maxdd": -0.26813379684052985,
+ "final_equity": 5.47607452574691,
+ "n_periods": 8435
 }

@@ -54,17 +54,31 @@ SOURCE:
     next-day open execution, 2bp/leg costs, T-bill cash yield).
     BEST expectancy per trade @25% size:
       ma10_target12_25  E=+4.34%/trade, 75% win, n=8   (small sample!)
-      ma10_rsi70_25     E=+3.68%/trade, 73% win, n=11
+      ma10_rsi70_25     E=+3.83%/trade, 82% win, n=11
       rsi2vix_target12_25 E=+2.87%/trade, 72% win, n=18
     Most robust (largest n): rsi2_target12_25 (n=67, 60% win, E=+1.01%,
-      +2.35% CAGR) and rsi2vix_stoptarget_25 (n=30, 47% win, E=+2.73%,
-      +2.74% CAGR — best full-history CAGR @25%).
+      +2.66% CAGR) and rsi2vix_stoptarget_25 (n=30, 47% win, E=+2.73%,
+      +2.77% CAGR — best full-history CAGR @25%).
     Cash (T-bill) benchmark: +2.05% CAGR. SPY buy-hold: +6.87% / -56.5%.
-    The strategy beats cash by 0.3-0.7pp at 25% size; the trading edge is
-    real but modest. Win rates (40-77%) far exceed the 20-30% hypothesized
-    — the payoff is less "long gamma" than expected, more "disciplined
-    bounce harvesting."
-    Full 60-mode table: data/bearfade_validation.csv.
+    At 25% size the 20 modes run +1.97% to +2.96% CAGR (runner, panel
+    through 2026-11-20); the best modes beat cash by up to ~0.9pp, the
+    weakest sit just under it — the trading edge is real but modest.
+    Win rates (39-82%) far exceed the 20-30% hypothesized — the payoff
+    is less "long gamma" than expected, more "disciplined bounce
+    harvesting."
+    Full 60-mode table: data/bearfade_validation.csv (regenerated
+    2026-11-20; per-trade expectancy/win-rate figures are unchanged by
+    the cash-leg fix — trade lists verified identical pre/post fix.
+    ma10_rsi70_25 reads E=+3.83%/82% here vs E=+3.68%/73% in the
+    Oct-11 table: one trade flipped on refreshed SPY OHLC data, not
+    on the fix.)
+    Nov 20, 2026 cash-leg fix: idle cash now earns the T-bill rate on
+    ALL days, including during trades (previously 0% during trades).
+    Runner FILE_FILTER trial (panel through 2026-11-20): all 60 modes'
+    CAGRs rose +0.00 to +0.36pp (mean +0.08pp); all 60 MaxDDs improved
+    slightly. Largest: rsi2_target12_10 +0.36pp, rsi2_target12_25
+    +0.30pp. No mode fell — as expected from adding a positive yield
+    to idle cash.
 
 ALGORITHM INTUITION:
   Bear markets are punctuated by violent short-covering rallies ("fakes").
@@ -114,8 +128,13 @@ DRAWDOWN ANATOMY:
 
 WHERE TO FIND RESULTS:
   - Paper map: data/paper_algorithm_map.csv (bearfade rows).
-  - Validation CSV: data/bearfade_validation.csv (all 60 modes).
+  - Validation CSV: data/bearfade_validation.csv (all 60 modes;
+    regenerated 2026-11-20 after the cash-leg fix).
   - Trade log: data/bearfade_trades_best.csv (per-trade detail, best mode).
+  - Cash-leg fix trial (Nov 20, 2026, runner FILE_FILTER, panel through
+    2026-11-20): all 60 modes' CAGRs +0.00 to +0.36pp (mean +0.08pp),
+    all 60 MaxDDs slightly better; key modes rsi2_target12_25 +2.36% ->
+    +2.66%, rsi2vix_stoptarget_25 +2.74% -> +2.77%.
   - Plots: plots/ (if generated).
 
 MAINTENANCE NOTE FOR AI AGENTS:
@@ -131,10 +150,16 @@ MAINTENANCE NOTE FOR AI AGENTS:
   returning AlgoResult (standard library pattern) so the production runner
   can execute it. The trade engine is UNCHANGED; run_daily_direct() maps
   simulated trades onto Convention-A B/X (X["SPY"] on active days is the
-  strategy-realized sleeve return, X["TBILL"] is 1.0 on active days / 1 +
-  T-bill rate when flat — see _build_BX). The runner's equity reproduces
-  the simulated equity to machine precision; the SOURCE validation table
-  still describes the engine's numbers.
+  strategy-realized sleeve return, X["TBILL"] is 1 + T-bill rate on all
+  days — see _build_BX). The runner's equity reproduces the simulated
+  equity to machine precision; the SOURCE validation table still describes
+  the engine's numbers.
+  2026-11-20 (cash-leg fix): idle cash now earns the T-bill rate on ALL
+  days, including during trades (previously 0% during trades — a
+  zero-yield cash leg, fixed per the Nov 19 cash-leg principle). Per-trade
+  expectancy/win-rate figures are unchanged (trade returns exclude cash);
+  portfolio CAGRs rise by the T-bill yield on the idle share of
+  in-trade days (see WHERE TO FIND RESULTS / spec §11).
 """
 
 import os
@@ -146,6 +171,7 @@ from algo import Algo
 from data.ensure_cache import ensure_cache
 from result import AlgoResult
 from taa_common.loaders import read_ohlc_parquet, tb3ms_daily
+from taa_common.metrics import perf_stats
 
 # Explicit data sources: only yahoo/fmp names reach the price loader.
 # SPY is the trade instrument (OHLC self-loaded from the parquet cache,
@@ -230,6 +256,72 @@ BEARFADE_MODE_REGISTRY = _build_registry()
 # Standard library pattern: MODE_REGISTRY alias so the production runner
 # discovers all 60 modes (registry_for_class name-match/probe).
 MODE_REGISTRY = BEARFADE_MODE_REGISTRY
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "BearFade": [
+        "rsi2_rsi70_10",
+        "rsi2_rsi70_25",
+        "rsi2_rsi70_50",
+        "rsi2_target12_10",
+        "rsi2_target12_25",
+        "rsi2_target12_50",
+        "rsi2_firstdown_10",
+        "rsi2_firstdown_25",
+        "rsi2_firstdown_50",
+        "rsi2_stoptarget_10",
+        "rsi2_stoptarget_25",
+        "rsi2_stoptarget_50",
+        "downdays_rsi70_10",
+        "downdays_rsi70_25",
+        "downdays_rsi70_50",
+        "downdays_target12_10",
+        "downdays_target12_25",
+        "downdays_target12_50",
+        "downdays_firstdown_10",
+        "downdays_firstdown_25",
+        "downdays_firstdown_50",
+        "downdays_stoptarget_10",
+        "downdays_stoptarget_25",
+        "downdays_stoptarget_50",
+        "ma10_rsi70_10",
+        "ma10_rsi70_25",
+        "ma10_rsi70_50",
+        "ma10_target12_10",
+        "ma10_target12_25",
+        "ma10_target12_50",
+        "ma10_firstdown_10",
+        "ma10_firstdown_25",
+        "ma10_firstdown_50",
+        "ma10_stoptarget_10",
+        "ma10_stoptarget_25",
+        "ma10_stoptarget_50",
+        "rsi2vix_rsi70_10",
+        "rsi2vix_rsi70_25",
+        "rsi2vix_rsi70_50",
+        "rsi2vix_target12_10",
+        "rsi2vix_target12_25",
+        "rsi2vix_target12_50",
+        "rsi2vix_firstdown_10",
+        "rsi2vix_firstdown_25",
+        "rsi2vix_firstdown_50",
+        "rsi2vix_stoptarget_10",
+        "rsi2vix_stoptarget_25",
+        "rsi2vix_stoptarget_50",
+        "boll_rsi70_10",
+        "boll_rsi70_25",
+        "boll_rsi70_50",
+        "boll_target12_10",
+        "boll_target12_25",
+        "boll_target12_50",
+        "boll_firstdown_10",
+        "boll_firstdown_25",
+        "boll_firstdown_50",
+        "boll_stoptarget_10",
+        "boll_stoptarget_25",
+        "boll_stoptarget_50",
+    ],
+}
 
 
 # ------------------------------------------------------------------
@@ -445,12 +537,18 @@ def _simulate(spy, entry_sig, exit_variant, position_size, cash_rate):
     # map exit events by index for intraday handling
     exit_map = {xi: (epx, xpx) for (ei, xi, epx, xpx) in events}
     entry_map = {ei: epx for (ei, xi, epx, xpx) in events}
+    # Cash leg (Nov 20, 2026 fix): the idle (1-size) cash earns the
+    # T-bill rate on ACTIVE days too (it used to earn 0% during trades
+    # and T-bill only when flat). Portfolio return on an active day is
+    # size*sleeve_ret + (1-size)*cash_rate — the _build_BX mapping backs
+    # the cash component back out of X["SPY"] so the runner reproduces
+    # this equity exactly (see _build_BX).
     for t in range(n):
         if t in entry_map and t in exit_map:
             # entered and exited same day (immediate stop)
             epx, xpx = exit_map[t]
             day_ret = xpx / epx - 1.0
-            eq *= 1.0 + position_size * day_ret
+            eq *= 1.0 + position_size * day_ret + (1.0 - position_size) * (cash_gross[t] - 1.0)
         elif t in entry_map:
             epx = entry_map[t]
             # entered at open (cost already in epx); mark to close
@@ -458,16 +556,16 @@ def _simulate(spy, entry_sig, exit_variant, position_size, cash_rate):
             # careful: epx includes entry cost; true entry price excludes it
             true_entry = epx / (1.0 + tc)
             day_ret = closes[t] / true_entry - 1.0
-            eq *= 1.0 + position_size * day_ret
+            eq *= 1.0 + position_size * day_ret + (1.0 - position_size) * (cash_gross[t] - 1.0)
         elif t in exit_map:
             epx, xpx = exit_map[t]
             true_exit = xpx / (1.0 - tc)
             prev_close = closes[t - 1]
             day_ret = true_exit / prev_close - 1.0
-            eq *= 1.0 + position_size * day_ret
+            eq *= 1.0 + position_size * day_ret + (1.0 - position_size) * (cash_gross[t] - 1.0)
         elif pos_flag[t]:
             day_ret = closes[t] / closes[t - 1] - 1.0
-            eq *= 1.0 + position_size * day_ret
+            eq *= 1.0 + position_size * day_ret + (1.0 - position_size) * (cash_gross[t] - 1.0)
         else:
             eq *= cash_gross[t]
         equity[t] = eq
@@ -531,7 +629,9 @@ def _simulate_with_rsi_exit(spy, entry_sig, sig, position_size, cash_rate):
             in_pos = False
         i += 1
 
-    # equity (same bookkeeping as _simulate)
+    # equity (same bookkeeping as _simulate, incl. the Nov 20, 2026
+    # cash-leg fix: idle (1-size) cash earns the T-bill rate on active
+    # days too, not 0%)
     cash_gross = 1.0 + cash_rate.reindex(spy.index).fillna(0.0).values
     exit_map = {xi: (epx, xpx) for (ei, xi, epx, xpx) in events}
     entry_map = {ei: epx for (ei, xi, epx, xpx) in events}
@@ -540,16 +640,20 @@ def _simulate_with_rsi_exit(spy, entry_sig, sig, position_size, cash_rate):
     for t in range(n):
         if t in entry_map and t in exit_map:
             epx, xpx = exit_map[t]
-            eq *= 1.0 + position_size * (xpx / epx - 1.0)
+            eq *= 1.0 + position_size * (xpx / epx - 1.0) + (1.0 - position_size) * (cash_gross[t] - 1.0)
         elif t in entry_map:
             true_entry = entry_map[t] / (1.0 + tc)
-            eq *= 1.0 + position_size * (closes[t] / true_entry - 1.0)
+            eq *= 1.0 + position_size * (closes[t] / true_entry - 1.0) + (1.0 - position_size) * (cash_gross[t] - 1.0)
         elif t in exit_map:
             epx, xpx = exit_map[t]
             true_exit = xpx / (1.0 - tc)
-            eq *= 1.0 + position_size * (true_exit / closes[t - 1] - 1.0)
+            eq *= (
+                1.0 + position_size * (true_exit / closes[t - 1] - 1.0) + (1.0 - position_size) * (cash_gross[t] - 1.0)
+            )
         elif any(ei <= t <= xi for (ei, xi, _, _) in events):
-            eq *= 1.0 + position_size * (closes[t] / closes[t - 1] - 1.0)
+            eq *= (
+                1.0 + position_size * (closes[t] / closes[t - 1] - 1.0) + (1.0 - position_size) * (cash_gross[t] - 1.0)
+            )
         else:
             eq *= cash_gross[t]
         equity[t] = eq
@@ -561,15 +665,9 @@ def _simulate_with_rsi_exit(spy, entry_sig, sig, position_size, cash_rate):
 # ------------------------------------------------------------------
 def _stats(equity):
     eq = equity.dropna()
-    if len(eq) < 2:
-        return {"CAGR": np.nan, "Sharpe": np.nan, "MaxDD": np.nan, "Start": None, "End": None}
-    yrs = (eq.index[-1] - eq.index[0]).days / 365.25
-    cagr = (eq.iloc[-1] / eq.iloc[0]) ** (1.0 / yrs) - 1.0 if yrs > 0 else np.nan
-    rets = eq.pct_change().dropna()
-    sharpe = rets.mean() / rets.std() * np.sqrt(252.0) if rets.std() > 0 else np.nan
-    roll_max = eq.cummax()
-    maxdd = ((eq - roll_max) / roll_max).min()
-    return {"CAGR": cagr, "Sharpe": sharpe, "MaxDD": maxdd, "Start": eq.index[0].date(), "End": eq.index[-1].date()}
+    # Canonical definitions, proposal #34
+    s = perf_stats(eq)
+    return {"CAGR": s["CAGR"], "Sharpe": s["Sharpe"], "MaxDD": s["MaxDD"], "Start": s["Start"], "End": s["End"]}
 
 
 def _trade_stats(trades):
@@ -652,10 +750,14 @@ class BearFade(Algo):
         return backed out of the simulated equity (intraday stops/targets
         cannot be represented in close-to-close relatives — same approach
         as the #165 nr7 fill-aware X fix). X["TBILL"] is 1 + the T-bill
-        daily rate on flat days and 1.0 on active days, matching the
-        simulation (idle cash earns 0% during trades, T-bill when flat).
-        With this mapping the runner's (B.shift(1) * (X-1)).sum() equity
-        reproduces the simulated equity to machine precision.
+        daily rate on ALL days (Nov 20, 2026 cash-leg fix: idle cash
+        earns T-bill during trades too — previously X["TBILL"] was forced
+        to 1.0 on active days, i.e. idle cash earned 0% during trades).
+        The simulated equity now credits the idle (1-size) cash with the
+        T-bill rate on active days, so the cash component is backed out
+        of the sleeve return below (pure = (strat_ret - (1-size)*cash) /
+        size); with this mapping the runner's (B.shift(1) * (X-1)).sum()
+        equity reproduces the simulated equity to machine precision.
         """
         dates = spy.index
         size = self.size
@@ -677,10 +779,15 @@ class BearFade(Algo):
             # decision-date rows [ei-1, xi-1] carry the position
             B.iloc[ei - 1 : xi, B.columns.get_loc("SPY")] = size
             B.iloc[ei - 1 : xi, B.columns.get_loc("TBILL")] = 1.0 - size
-            # realized sleeve returns on active days [ei, xi]
+            # Realized PURE sleeve returns on active days [ei, xi]:
+            # strat_ret[d] = size*pure[d] + (1-size)*cash[d] (the sim
+            # credits idle cash with T-bill on active days too), so back
+            # the cash component out before writing X["SPY"]. X["TBILL"]
+            # stays 1 + cash on all days — the runner's
+            # size*pure + (1-size)*cash then reproduces strat_ret exactly.
             for d in range(ei, xi + 1):
-                X.iloc[d, X.columns.get_loc("SPY")] = 1.0 + strat_ret.iloc[d] / size
-                X.iloc[d, X.columns.get_loc("TBILL")] = 1.0
+                pure = (strat_ret.iloc[d] - (1.0 - size) * cash_daily.iloc[d]) / size
+                X.iloc[d, X.columns.get_loc("SPY")] = 1.0 + pure
         return X, B
 
     def run_daily_direct(self, spy=None, sig=None, cash_rate=None, initial_wealth=1.0) -> AlgoResult:

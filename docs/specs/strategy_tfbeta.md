@@ -110,6 +110,14 @@ annualized; `TARGET_VOL = 0.10`; `TARGET_WIN = 252`; `SCALE_CAP =
 - `res.equity_net = eq` (the quoted series); `res.equity_feeadj` and
   `res.equity_raw` also attached; `res.daily_turnover`, `res.execution
   = "next-close (opens:=closes; ETF panel has no opens)"`.
+- **Fill-aware X (fixed 2026-11-14, #177):** `X_d` encodes the EXACT
+  honest (vol-target-scaled, costed) daily return so the runner's
+  `B.shift(1) * (X−1)` reproduces `eq` to machine precision. Uniform
+  encoding `X_d[d] = 1 + R[d]/sum(B)` on one-sided months (net +/-1)
+  and cash months; on two-sided dollar-neutral months (net 0, ~85% of
+  days) a uniform X contributes exactly 0 to the runner's weighted
+  sum, so the minimum-norm B-proportional encoding
+  `X_i = 1 + R*b_i/sum(b_j^2)` is used instead.
 
 ## 6. Comparison-edge summary (normative)
 

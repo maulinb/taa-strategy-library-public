@@ -83,6 +83,17 @@ PAPER-UNIQUE ITEMS:
     leg, 0.5/0.5 gross (dollar-neutral, daily-reset book).
   - Execution: next trading day's open (stock_pit.execute_next_open),
     2bp half-turnover cost (GAMMA), no short rebate.
+  - Execution accounting (fixed 2026-11-14, dual-paths #177 pattern):
+    the runner-facing X_d encodes the EXACT honest daily return on
+    every day (not close-to-close), so the library runner's
+    (B.shift(1)*(X-1)) reproduces the simulated equity to machine
+    precision — the docstring's ~1-1.4pp/yr runner-vs-honest gap is
+    CLOSED on all five modes (verified max |daily-return diff| <=
+    6.3e-17, terminal-wealth ratio 1.0000, 0 cash-mismatch days).
+    The L/S modes are dollar-neutral (sum w = 0 every day), so a
+    uniform X cannot encode a nonzero return there; those days use
+    the minimum-norm encoding X_i = 1 + R*w_i/||w||^2 (exact by
+    construction: sum w_i*(X_i - 1) = R).
   - The papers' headline profits were SMALL-STOCK phenomena; our
     large-cap universe is the deliberately hard version.
   - REFRAMED MODE `monthly_reframed` (our addition, Oct 2026; approach B
@@ -232,6 +243,11 @@ STREVERSAL_MODE_REGISTRY = {
 
 MODE_REGISTRY = STREVERSAL_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "ShortTermReversal": ["weekly_ls", "weekly_longonly", "monthly_ls", "monthly_longonly", "monthly_reframed"],
+}
+
 
 def _signal_dates(closes: pd.DataFrame, freq: str) -> pd.DatetimeIndex:
     # Last TRADING day of each week / month (calendar resample can land on
@@ -366,11 +382,42 @@ class ShortTermReversal(Algo):
         first = B_d.abs().sum(axis=1).gt(1e-12).idxmax()
         X_d, B_d = X_d.loc[first:], B_d.loc[first:]
         self.investable = keep
-        res = AlgoResult(X_d, B_d, initial_wealth=1.0)
+        # Fill-aware X (#177 pattern; dual-paths fix 2026-11-14): the honest
+        # engine above compounds next-open fills, but the runner ALWAYS
+        # recomputes returns as (B.shift(1) * (X - 1)).sum(axis=1) and
+        # ignores equity_net, so plain close-to-close X misstated the
+        # runner numbers (the docstring's ~1-1.4pp/yr gap). Encode the
+        # EXACT honest daily return R[d] into X_d[d] so
+        # B.shift(1)[d] @ (X_d[d] - 1) == R[d] to machine precision.
+        # Generalized from darvas/accruals: abs(w_sum) so net-short days
+        # encode, plus a minimum-norm fallback X_i = 1 + R*w_i/||w||^2 on
+        # zero-net days. The fallback is REQUIRED here, not optional: the
+        # L/S modes are dollar-neutral (sum w_i = 0 on every day), so a
+        # uniform X cannot encode a nonzero R (the runner sum is 0 for any
+        # uniform X) — without it weekly_ls/monthly_ls would stay unfixed.
+        honest_rets = eq_net.pct_change().fillna(0.0)
+        B_shifted = B_d.shift(1)
+        n_cash_mismatch = 0
+        for day in eq_net.index:
+            R = float(honest_rets.loc[day])
+            w = B_shifted.loc[day].values.astype(float)
+            w_sum = float(w.sum())
+            if abs(w_sum) > 1e-12:
+                X_d.loc[day] = 1.0 + R / w_sum
+            else:
+                w_sq = float((w * w).sum())
+                if w_sq > 1e-12:
+                    X_d.loc[day] = pd.Series(1.0 + R * w / w_sq, index=B_d.columns)
+                elif abs(R) > 1e-12:
+                    # B = 0 (all cash) but the honest return is non-zero;
+                    # cannot be encoded with zero weights. (Rare.)
+                    n_cash_mismatch += 1
+        res = AlgoResult(X_d.loc[eq_net.index], B_d.loc[eq_net.index], initial_wealth=1.0)
         res.mode = self.mode
         res.execution = "open"
         res.equity_net = eq_net
         res.daily_turnover = to
+        res.n_cash_mismatch_days = n_cash_mismatch
         return res
 
 

@@ -27,10 +27,29 @@ SOURCE:
     (d) Signals require the full 21*X-day history (no partial-window warmup);
         the paper's reported window starts 2007-01-05 for all configs.
     (e) Transaction costs 0 bps and 0% risk-free, exactly as the paper.
+    (f) Month-end labels (fixed Oct 15, 2026, commit 82e30f20): before the
+        fix, month-end bars came from prices.resample("ME").last(), which
+        labels each month-end with the CALENDAR month-end date. The X-month
+        SMA is computed on the daily trading-day index and sampled at
+        month-ends via .reindex(me.index), so on weekend month-ends the SMA
+        came back NaN for all 4 assets; the valid gate (roc/sma/price all
+        non-NaN) then failed and no signal was emitted, leaving the row at
+        0% — accidental 100% cash for that month. 69 of 238 calendar
+        month-ends (29%, Jan 2007 -> Oct 2026) fall on weekends. The fix
+        labels month-ends on the last trading day
+        (trading_calendar.month_end), so the SMA reindex finds real values
+        and a signal is emitted every month. This DID change signal
+        content — it is not a label-only change, and the "signal content
+        unchanged" phrasing used for this fix elsewhere is wrong: removing
+        the accidental cash deepens the X=3/M=3 dual MaxDD from -29.69%
+        to -41.00%. The pre-fix figures in the Validation line below are
+        therefore stale; current figures are in
+        docs/specs/strategy_commdualmom.md §11.
   - Validation: X=3/M=3 dual (paper's best config): paper reports 7.54% p.a.,
-    Sharpe 0.63, MaxDD -30.07% (2007-01-05 -> 2026-02-27). Ours: 7.48% p.a.,
+    Sharpe 0.63, MaxDD -30.07% (2007-01-05 -> 2026-02-27). Ours (pre-fix
+    code, see deviation (f)): 7.48% p.a.,
     Sharpe 0.61, MaxDD -29.69% (2007-01-05 -> 2026-10-15, Yahoo adjusted
-    closes) — near-exact replication. Grid structure also matches: dual
+    closes) — near-exact replication on the pre-fix code. Grid structure also matches: dual
     beats relative-only on Sharpe in 11/12 cells; relative-only is
     parameter-fragile (paper's best relative cell X=6/M=1: 11.51%/0.49/
     -63.94%; ours: 10.86%/0.60/-54.61%).
@@ -140,14 +159,16 @@ UNIVERSE = ["DBA", "DBB", "DBE", "DBP"]  # agriculture, base metals, energy, pre
 TRADING_DAYS_PER_MONTH = 21  # paper's "X-month" lookback in daily bars
 
 
-def _load_prices() -> pd.DataFrame:
+def _load_prices(cols=None) -> pd.DataFrame:
     """Daily adjusted closes for the 4-ETF universe.
 
     Loads from data/DB*_daily.csv if present; downloads via yfinance
     and caches otherwise (CSVs are gitignored regenerable caches).
     """
+    if cols is None:
+        cols = list(UNIVERSE)
     frames = {}
-    for t in UNIVERSE:
+    for t in cols:
         csv_path = os.path.join(DATA_DIR, f"{t}_daily.csv")
         df = None
         if os.path.exists(csv_path):
@@ -185,6 +206,7 @@ for _x in (3, 6, 9, 12):
             "lookback_months": _x,
             "breadth": _m,
             "dual": False,
+            "tickers": {"universe": list(UNIVERSE)},
             "citation": (
                 f"Quantpedia (2026) 'Dual vs. Single Momentum in Commodities', Case A relative-only, X={_x}, M={_m}."
             ),
@@ -194,6 +216,7 @@ for _x in (3, 6, 9, 12):
             "lookback_months": _x,
             "breadth": _m,
             "dual": True,
+            "tickers": {"universe": list(UNIVERSE)},
             "citation": (
                 f"Quantpedia (2026) 'Dual vs. Single Momentum in Commodities', "
                 f"Case B dual (price > X-mo SMA), X={_x}, M={_m}."
@@ -201,6 +224,36 @@ for _x in (3, 6, 9, 12):
         }
 
 MODE_REGISTRY = COMM_MODE_REGISTRY
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "CommDualMom": [
+        "commdual_x3_m1_rel",
+        "commdual_x3_m1_dual",
+        "commdual_x3_m2_rel",
+        "commdual_x3_m2_dual",
+        "commdual_x3_m3_rel",
+        "commdual_x3_m3_dual",
+        "commdual_x6_m1_rel",
+        "commdual_x6_m1_dual",
+        "commdual_x6_m2_rel",
+        "commdual_x6_m2_dual",
+        "commdual_x6_m3_rel",
+        "commdual_x6_m3_dual",
+        "commdual_x9_m1_rel",
+        "commdual_x9_m1_dual",
+        "commdual_x9_m2_rel",
+        "commdual_x9_m2_dual",
+        "commdual_x9_m3_rel",
+        "commdual_x9_m3_dual",
+        "commdual_x12_m1_rel",
+        "commdual_x12_m1_dual",
+        "commdual_x12_m2_rel",
+        "commdual_x12_m2_dual",
+        "commdual_x12_m3_rel",
+        "commdual_x12_m3_dual",
+    ],
+}
 
 
 @dataclass
@@ -213,13 +266,16 @@ class CommDualMomResults:
 class CommDualMom(Algo):
     """Quantpedia commodity dual momentum: rank by X-mo ROC, SMA veto, monthly."""
 
-    def __init__(self, lookback_months=3, breadth=3, dual=True, mode="commdual_x3_m3_dual", **kwargs):
+    def __init__(self, lookback_months=3, breadth=3, dual=True, mode="commdual_x3_m3_dual", tickers=None, **kwargs):
         # Longest lookback needs 12m of daily history before any signal.
         super().__init__(min_history_days=12 * TRADING_DAYS_PER_MONTH + 5, **kwargs)
         self.lookback_months = lookback_months
         self.breadth = breadth
         self.dual = dual
         self.mode = mode
+        t = dict(tickers) if tickers is not None else dict(COMM_MODE_REGISTRY[mode]["tickers"])
+        self.tickers = t
+        self.universe = list(t["universe"])
 
     @staticmethod
     def from_registry(mode: str, **kwargs) -> "CommDualMom":
@@ -232,12 +288,13 @@ class CommDualMom(Algo):
             lookback_months=cfg["lookback_months"],
             breadth=cfg["breadth"],
             dual=cfg["dual"],
+            tickers=kwargs.pop("tickers", cfg["tickers"]),
             mode=key,
             **kwargs,
         )
 
     def run(self, price_df: pd.DataFrame = None) -> CommDualMomResults:
-        prices = _load_prices()
+        prices = _load_prices(self.universe)
         prices = prices.replace(0, np.nan).ffill()
         # PIT: leading NaNs (pre-inception) stay NaN — no forward tricks.
         idx = prices.index
@@ -253,7 +310,7 @@ class CommDualMom(Algo):
         px_me = me
 
         # Monthly target weights decided at each month-end close.
-        monthly_w = pd.DataFrame(0.0, index=me.index, columns=UNIVERSE)
+        monthly_w = pd.DataFrame(0.0, index=me.index, columns=self.universe)
         valid = roc.notna().all(axis=1) & sma.notna().all(axis=1) & px_me.notna().all(axis=1)
         for t in me.index[valid]:
             r = roc.loc[t].rank(ascending=False, method="first")

@@ -9,6 +9,18 @@ SOURCE:
   - What we implemented: Top 3 of 8 (SPY/QQQ/EEM/EFA/GLD/TLT/IEF/XLE) by blended multi-lookback momentum, inverse-60d-vol weighted; fully invested; monthly.
   - Our deviations: Blended momentum exact formula unspecified — implemented as mean(3m,6m,12m) total returns (ASSUMPTION); intermediate-weighted variant also shipped. Vol lookback 60 trading days assumed. No cash filter per card.
   - Validation: Ours 12.80% CAGR / 0.91 Sharpe / -18.3% MaxDD (2005-11-30 to 2026-10-08) vs PortfolioDB 15.42% / 0.90 / -16.3% (34y). 1Y: ours +23.2% (to Sep-2026) vs pub +37.7% (endpoint-sensitive).
+  - _ext_gcf MODES (Nov 25, 2026, low-drawdown extension program):
+    volweightedmom_standard_ext_gcf / volweightedmom_intermediate_ext_gcf.
+    Same rules; the gold leg is a CHAIN-LINKED series — GC=F (COMEX gold
+    futures) returns before GLD's first valid date (seam 2004-11-18), GLD
+    returns after it; post-seam levels equal GLD exactly, so the overlap
+    window reproduces the original to the digit (measured overlap cost:
+    see WHERE TO FIND RESULTS). The mode holds a futures contract, not
+    bullion, before the seam — roll/contract difference disclosed; the
+    _gcf tier label marks it. GC=F first valid 2000-08-30 (verified
+    in-panel); new earliest start 2004-04-30 (EEM-bound + 13m momentum).
+    Splice helper: _splice_gold_prices() (level-anchored chain-link,
+    equivalent to the smartstack _splice_returns precedent).
 
 Created on Fri Oct  9 2026
 
@@ -87,6 +99,24 @@ WHERE TO FIND RESULTS:
   - Full library run: data/final_summary_report.csv (CAGR/Sharpe/MaxDD
     across all strategies, same window)
   - Strategy-specific: none — see paper map and full library run
+  - _ext_gcf (Nov 25, 2026, low-drawdown extension; standalone,
+    runner-equivalent panel, canonical compute_stats — runner-trial
+    verified (coordinator-run FILE_FILTER trial, Nov 25, 2026: 45 ran,
+    0 omitted): volweightedmom_standard_ext_gcf 2004-04-30 -> 2026-11-23,
+    12.86% CAGR / 0.926 Sharpe / -18.28% MaxDD (daily) / -13.36%
+    (monthly); volweightedmom_intermediate_ext_gcf 2004-04-30 ->
+    2026-11-23, 12.36% / 0.886 / -18.28% / -15.71%. Overlap vs
+    originals (2005-11-30 -> 2026-11-23): standard dCAGR +0.04pp,
+    intermediate +0.04pp, dMaxDD 0.00pp both, max|dret| 8.2e-03,
+    1 diff day each — PASS (within the 0.3pp tier bar). The single
+    differing day is 2005-12-01: the original's Oct-2005 12m scores
+    are all-NaN (its panel starts Nov 2004), so it holds the
+    equal-weight fallback that month while the _ext holds the real
+    top-3 — a warmup artifact of the original's short history, not
+    a splice defect. Starts match the audit's predicted 2004-04-30
+    exactly (a too-wide standalone harness panel first reported
+    2004-09-30 — artifact, not a mode defect; the runner hands only
+    the mode's own tickers).
   - Plots: plots/ (dashboard PNGs named by strategy)
 
 MAINTENANCE NOTE FOR AI AGENTS:
@@ -114,12 +144,46 @@ from result import AlgoResult
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
 # from the FRED caches; parquet/csv are files.
 DATA_SOURCES = {
-    "yahoo": ["EEM", "EFA", "GLD", "IEF", "QQQ", "SPY", "TLT", "XLE"],
+    "yahoo": ["EEM", "EFA", "GC=F", "GLD", "IEF", "QQQ", "SPY", "TLT", "XLE"],
     "fmp": [],
     "fred": [],
     "parquet": [],
     "csv": [],
 }
+
+# Gold seam: GLD's first valid date (verified in-panel 2004-11-18).
+# GC=F first valid 2000-08-30 (verified in-panel).
+GOLD_SEAM = "2004-11-18"
+
+
+def _splice_gold_prices(prices: pd.DataFrame) -> pd.Series:
+    """Chain-linked gold price series (lowdd-_ext_gcf, Nov 25 2026).
+
+    GC=F (COMEX gold futures) returns before GLD's first valid date,
+    GLD returns after — the returns-space chain-link of the smartstack
+    _splice_returns precedent, expressed in levels: pre-seam levels are
+    GC=F closes scaled so GC=F at the seam equals GLD's seam close;
+    post-seam levels ARE GLD closes exactly. Daily/monthly returns of
+    the spliced series are therefore GC=F returns before the seam and
+    GLD returns after it, with no jump at the seam. NaN wherever
+    neither leg has a price (never silently filled).
+    """
+    gld = prices["GLD"].astype(float)
+    gcf = prices["GC=F"].astype(float)
+    seam = gld.dropna().index[0]
+    # Panel convention: forward-fill a leg across its own non-trading
+    # days (GC=F has no quote on 8 equity trading days pre-seam, e.g.
+    # the day after Thanksgiving; the runner's panel is ffill'd the
+    # same way). Never backfills before inception.
+    gcf = gcf.ffill()
+    gcf_at_seam = gcf.loc[:seam].dropna()
+    if len(gcf_at_seam) == 0:
+        raise ValueError("[volweightedmom] GC=F has no valid price at/before the GLD seam")
+    scale = float(gld.loc[seam] / gcf_at_seam.iloc[-1])
+    gold = gcf * scale
+    gold.loc[seam:] = gld.loc[seam:]
+    return gold
+
 
 # ============================================================
 # VOL-WEIGHTED MOMENTUM MODE REGISTRY
@@ -145,6 +209,43 @@ VOLWEIGHTEDMOM_MODE_REGISTRY = {
             "Same as standard; momentum = (r3 + 2*r6 + r12)/4 per the card's 'weighted toward the intermediate ones'"
         ),
     },
+    # _ext_gcf (lowdd extension, Nov 25 2026): same rules; the gold leg
+    # is the chain-linked GC=F -> GLD series (seam 2004-11-18) built by
+    # _splice_gold_prices(); "GOLD" is the spliced column, created in
+    # prepare_panel()/run() from the panel's GLD + GC=F columns. The
+    # mode holds a futures contract, not bullion, before the seam.
+    "volweightedmom_standard_ext_gcf": {
+        "label": "Volatility-Weighted Global Momentum (standard) — GC=F->GLD chain-link [_ext_gcf]",
+        "funds": ["SPY", "QQQ", "EEM", "EFA", "GOLD", "TLT", "IEF", "XLE"],
+        "top_n": 3,
+        "score_spec": "mom3612",
+        "vol_window": 60,
+        "citation": (
+            "PortfolioDB card; top 3 of 8 by blended multi-lookback momentum, inverse-60d-vol weighted, monthly; "
+            "gold leg chain-linked GC=F -> GLD at 2004-11-18 (futures contract pre-seam, not bullion)"
+        ),
+    },
+    "volweightedmom_intermediate_ext_gcf": {
+        "label": "Vol-Weighted Momentum (intermediate-weighted blend) — GC=F->GLD chain-link [_ext_gcf]",
+        "funds": ["SPY", "QQQ", "EEM", "EFA", "GOLD", "TLT", "IEF", "XLE"],
+        "top_n": 3,
+        "score_spec": "mom3612w",
+        "vol_window": 60,
+        "citation": (
+            "Same as standard; momentum = (r3 + 2*r6 + r12)/4 per the card's 'weighted toward the intermediate ones'; "
+            "gold leg chain-linked GC=F -> GLD at 2004-11-18 (futures contract pre-seam, not bullion)"
+        ),
+    },
+}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "VolWeightedGlobalMomentum": [
+        "volweightedmom_standard",
+        "volweightedmom_standard_ext_gcf",
+        "volweightedmom_intermediate",
+        "volweightedmom_intermediate_ext_gcf",
+    ]
 }
 
 
@@ -191,6 +292,29 @@ class VolWeightedGlobalMomentum(Algo):
 
         self.investable = sorted(set(self.funds))
         self._start_date = None
+
+    # --------------------------------------------------------
+    # PANEL CONTRACT (lowdd-_ext_gcf)
+    # --------------------------------------------------------
+    def prepare_panel(self, panel: pd.DataFrame) -> pd.DataFrame:
+        """Panel contract for the _ext_gcf modes.
+
+        The runner's default trim would bind the mode to GLD's 2004
+        inception (the module panel carries GLD), and run()'s blanket
+        strip would re-bind it the same way — so for a GOLD mode the
+        splice happens HERE: build the chain-linked GOLD column from
+        the panel's GLD + GC=F, drop both legs, then trim rows on the
+        remaining (spliced) universe. Original modes are untouched:
+        they take the base Algo trim, which on this module's panel is
+        identical to the runner's per-mode scoping (the extra GC=F
+        column never binds earlier than GLD).
+        """
+        if "GOLD" not in self.funds:
+            return super().prepare_panel(panel)
+        p = panel.copy()
+        p["GOLD"] = _splice_gold_prices(p)
+        p = p.drop(columns=["GLD", "GC=F"], errors="ignore")
+        return p.dropna(axis=0, how="any")
 
     # --------------------------------------------------------
     # VALID START DATE
@@ -300,6 +424,13 @@ class VolWeightedGlobalMomentum(Algo):
         return res
 
     def run(self, S, n_jobs=1, log_progress=True):
+        if "GOLD" in self.funds and "GOLD" not in S.columns:
+            # Direct-call path (no prepare_panel): splice the gold leg
+            # here, then drop both source legs so the blanket strip
+            # below binds to the spliced GOLD series, not to GLD.
+            S = S.copy()
+            S["GOLD"] = _splice_gold_prices(S)
+            S = S.drop(columns=["GLD", "GC=F"], errors="ignore")
         S_clean, _ = self.strip_until_all_tickers_valid(S)
         return self.run_daily_direct(S_clean)
 

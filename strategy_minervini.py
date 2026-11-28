@@ -166,6 +166,9 @@ MINERVINI_MODE_REGISTRY = {
 
 MODE_REGISTRY = MINERVINI_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"MinerviniTemplate": ["minervini_template"]}
+
 
 def load_stock_panel():
     main = pd.read_parquet(ensure_cache("sp500_prices.parquet")).sort_index()

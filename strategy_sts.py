@@ -21,6 +21,20 @@ SOURCE:
     claim (per CXO Advisory's summary of Street Smart Report Online): STS on
     a DJIA index fund returned a cumulative 213% during 1999-2012 vs 93% for
     the DJIA itself.
+  - Execution accounting (fixed 2026-11-14, #177 pattern): the honest
+    next-open engine below used to credit the FULL daily T-bill rate in
+    BOTH the overnight and the intraday leg, so a full day in cash earned
+    (1+cash_r)^2 — roughly double the T-bill yield — while the runner's
+    close-to-close X credited it once. The cash leg now earns the daily
+    rate once per day, split geometrically across the two legs
+    (sqrt(1+cash_r)-1 per leg). Honest CAGR fell from 6.79% to 5.66%
+    on the fix (1999-01-04 -> 2026-11-13, Sharpe 0.41, MaxDD -34.10%);
+    the runner now reproduces the honest equity exactly via fill-aware
+    X (see PAPER-UNIQUE ITEMS). The 2026-11-17 cash-leg publication
+    lag (PAPER-UNIQUE) moved the runner figures a further small step
+    on the batch-D2 before/after trial (identical data both sides):
+    CAGR 5.657% -> 5.652%, Sharpe 0.4077 -> 0.4073, MaxDD unchanged
+    at -34.10%.
 
 SY HARDING'S SEASONAL TIMING STRATEGY (STS)
 ===========================================
@@ -68,6 +82,24 @@ PAPER-UNIQUE ITEMS:
   signature items vs plain Sell-in-May (strategy_sellinmay.py) or plain
   MACD timing. Exact MACD lengths unpublished — our 12/26/9 is an
   assumption, flagged in SOURCE.
+  - Execution accounting (#177 pattern, 2026-11-14): the honest engine is
+    next-open (overnight leg on the position held into the open, intraday
+    leg on the position established at the open); the runner only sees
+    close-to-close X, so the EXACT honest daily return is encoded
+    uniformly into X (fill-aware X) and res.equity_net carries the honest
+    equity. The cash leg earns the daily T-bill rate ONCE per day, split
+    geometrically across the two legs (sqrt(1+cash_r)-1 per leg) — it was
+    previously credited in full in each leg, doubling cash yield.
+  - Cash-leg timing: TB3MS is a monthly rate forward-filled to a daily
+    rate (tb3ms_daily: /100/252), and the geometric split above keeps
+    a full-cash day at exactly (1+cash_r). The 2026-11-14 verification
+    concerned the double-credit fix; the rate TIMING itself still
+    accrued the concurrent month's average — but TB3MS for month M is
+    the average of month M, published only after M ends, so accruing
+    it during M was a small lookahead (flagged by the Nov 15 audit).
+    Fixed 2026-11-17: the accrual uses the most recently PUBLISHED
+    monthly average (tb3ms_daily lag_months=1 — during month M the
+    applied rate is month M-1's average).
 
 DRAWDOWN ANATOMY:
   - Episode: 2008 GFC autumn (inferred from rules; verify in validation run)
@@ -115,6 +147,7 @@ import pandas as pd
 from algo import Algo
 from result import AlgoResult
 from taa_common.loaders import read_ohlc_parquet, tb3ms_daily
+from taa_common.metrics import perf_stats
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
@@ -142,7 +175,12 @@ ASSUMPTIONS = [
     "A1: Harding traded a DJIA fund; we use SPY (same large-cap US equity).",
     "A2: 'Short-term MACD' lengths unpublished; we use standard 12/26/9.",
     "A3: Signals computed at daily close; positions change at next open.",
-    "A4: Cash leg earns the T-bill rate (TB3MS, forward-filled daily).",
+    "A4: Cash leg earns the T-bill rate (TB3MS, forward-filled daily) — "
+    "once per day, split geometrically across the overnight/intraday legs "
+    "(sqrt(1+cash_r)-1 per leg); fixed 2026-11-14, was credited in full "
+    "in each leg (double cash yield). The monthly rate is lagged one "
+    "month to its publication date (2026-11-17): a day in month M "
+    "accrues month M-1's published average, not M's own average.",
     "A5: All MACD signals outside the two seasonal windows are ignored.",
 ]
 
@@ -155,8 +193,15 @@ def _load_spy_ohlc():
 
 
 def _load_cash_rate(dates):
-    """Daily T-bill rate from FRED TB3MS (monthly, forward-filled)."""
-    return tb3ms_daily(os.path.join(DATA, "fred_cache.csv"), dates)
+    """Daily T-bill rate from FRED TB3MS (monthly, forward-filled).
+
+    lag_months=1 (2026-11-17): TB3MS for month M is that month's
+    average, published after M ends; the unlagged fill accrued the
+    concurrent month's average before publication (a small lookahead,
+    flagged by the Nov 15 audit). The accrual now uses the most
+    recently published monthly average.
+    """
+    return tb3ms_daily(os.path.join(DATA, "fred_cache.csv"), dates, lag_months=1)
 
 
 def _macd(close, fast=12, slow=26, signal=9):
@@ -236,11 +281,16 @@ class SeasonalTimingStrategy(Algo):
 
     PRICE_TYPE = "absolute"
 
-    def __init__(self, mode="sts", fast=12, slow=26, signal=9, **kwargs):
+    def __init__(self, mode="sts", fast=12, slow=26, signal=9, tickers=None, **kwargs):
         super().__init__(**kwargs)
         self.mode = mode
         self.fast, self.slow, self.signal = fast, slow, signal
-        self.tickers = [EQUITY, CASH]
+        # Ticker roles from the registry entry; direct construction
+        # falls back to the registry default for the mode.
+        t = dict(tickers) if tickers is not None else dict(MODE_REGISTRY[mode]["tickers"])
+        self.equity = t["equity"]
+        self.cash = t["cash"]
+        self.tickers = [self.equity, self.cash]
         self.investable = list(self.tickers)
         self.all_assets = list(self.tickers)
 
@@ -249,7 +299,14 @@ class SeasonalTimingStrategy(Algo):
         if mode not in MODE_REGISTRY:
             raise ValueError(f"Unknown STS mode: {mode}")
         cfg = MODE_REGISTRY[mode]
-        return cls(mode=mode, fast=cfg["fast"], slow=cfg["slow"], signal=cfg["signal"], **kwargs)
+        return cls(
+            mode=mode,
+            fast=cfg["fast"],
+            slow=cfg["slow"],
+            signal=cfg["signal"],
+            tickers=kwargs.pop("tickers", cfg["tickers"]),
+            **kwargs,
+        )
 
     def run_daily_direct(self, spy_ohlc, initial_wealth=1.0):
         spy = spy_ohlc.sort_index()
@@ -276,8 +333,17 @@ class SeasonalTimingStrategy(Algo):
         overnight = (open_ / close.shift(1) - 1.0).fillna(0.0)
         intraday = (close / open_ - 1.0).fillna(0.0)
         cash_r = _load_cash_rate(dates)
-        gross = (w_into * (1.0 + overnight) + (1.0 - w_into) * (1.0 + cash_r)) * (
-            w_exec * (1.0 + intraday) + (1.0 - w_exec) * (1.0 + cash_r)
+        # Cash-leg timing (fixed 2026-11-14): cash_r is the FULL daily
+        # T-bill rate. The day is decomposed into two legs (overnight and
+        # intraday), so crediting the full rate in each leg made a
+        # full-cash day earn (1+cash_r)^2 — roughly double the T-bill
+        # yield. Split the day's accrual geometrically across the legs
+        # (sqrt(1+cash_r)-1 per leg) so a full-cash day earns exactly
+        # (1+cash_r) and a transition day earns half a day of cash
+        # accrual for the cash-held portion of the day.
+        cash_half = np.sqrt(1.0 + cash_r) - 1.0
+        gross = (w_into * (1.0 + overnight) + (1.0 - w_into) * (1.0 + cash_half)) * (
+            w_exec * (1.0 + intraday) + (1.0 - w_exec) * (1.0 + cash_half)
         )
         equity = pd.Series(initial_wealth * gross.cumprod(), index=dates)
 
@@ -286,16 +352,45 @@ class SeasonalTimingStrategy(Algo):
         # (close-to-close approximation of the next-open execution used
         # for equity_ above).
         B_d = pd.DataFrame(0.0, index=dates, columns=self.tickers)
-        B_d[EQUITY] = pos.values
-        B_d[CASH] = 1.0 - pos.values
+        B_d[self.equity] = pos.values
+        B_d[self.cash] = 1.0 - pos.values
         X_d = pd.DataFrame(index=dates, columns=self.tickers, dtype=float)
-        X_d[EQUITY] = 1.0 + close.pct_change(fill_method=None).fillna(0.0)
-        X_d[CASH] = 1.0 + cash_r
+        X_d[self.equity] = 1.0 + close.pct_change(fill_method=None).fillna(0.0)
+        X_d[self.cash] = 1.0 + cash_r
         X_d = X_d.fillna(1.0)
 
-        res = AlgoResult(X_d, B_d, initial_wealth=initial_wealth)
+        # Fill-aware X (#177 pattern, fixed 2026-11-14): the honest engine
+        # compounds overnight (close->open) and intraday (open->close)
+        # separately and trades at the OPEN of the day after the close-t
+        # decision, while the runner always computes
+        # (B.shift(1)*(X-1)) with X as close-to-close — which credits the
+        # new position with the overnight gap it never earned and misses
+        # the overnight/intraday split. Encode the EXACT honest daily
+        # return R[d] uniformly into X_d[d] so that
+        # B.shift(1)[d] @ (X_d[d]-1) == R[d] to machine precision.
+        # (B sums to 1.0 every day here, so w_sum is 1.0 except day 0,
+        # where R is 0 by construction — no cash-mismatch days expected.)
+        equity_net = equity / equity.iloc[0] * initial_wealth
+        honest_rets = equity_net.pct_change().fillna(0.0)
+        B_shifted = B_d.shift(1)
+        n_cash_mismatch = 0
+        for day in X_d.index:
+            R = honest_rets.loc[day]
+            w_sum = float(B_shifted.loc[day].sum())
+            if w_sum > 1e-12:
+                X_d.loc[day] = 1.0 + R / w_sum
+            elif abs(R) > 1e-12:
+                # B=0 so the runner records 0, but the honest return is
+                # non-zero. Cannot be encoded with zero weights; the
+                # runner will miss it. (Rare.)
+                n_cash_mismatch += 1
+
+        res = AlgoResult(X_d.loc[equity.index], B_d.loc[equity.index], initial_wealth=initial_wealth)
         res.mode = self.mode
+        res.execution = "open"
+        res.equity_net = equity_net
         res.equity_ = equity
+        res.n_cash_mismatch_days = n_cash_mismatch
         return res
 
     def run(self, S, n_jobs=1, log_progress=True):
@@ -310,24 +405,24 @@ MODE_REGISTRY = {
         "fast": 12,
         "slow": 26,
         "signal": 9,
+        "tickers": {"equity": EQUITY, "cash": CASH},
         "label": "Sy Harding STS: Oct16/Apr20 windows + daily MACD(12,26,9)",
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"SeasonalTimingStrategy": ["sts"]}
+
 
 def _stats(equity):
-    rets = equity.pct_change(fill_method=None).dropna()
-    n = len(rets)
-    yrs = n / 252.0
-    cagr = (equity.iloc[-1] / equity.iloc[0]) ** (1.0 / yrs) - 1.0
-    sharpe = rets.mean() / rets.std() * np.sqrt(252.0) if rets.std() > 0 else np.nan
-    dd = (equity / equity.cummax() - 1.0).min()
+    # Canonical definitions, proposal #34
+    s = perf_stats(equity)
     return {
-        "CAGR": cagr,
-        "Sharpe": sharpe,
-        "MaxDD": dd,
-        "start": equity.index[0].date(),
-        "end": equity.index[-1].date(),
+        "CAGR": s["CAGR"],
+        "Sharpe": s["Sharpe"],
+        "MaxDD": s["MaxDD"],
+        "start": s["Start"],
+        "end": s["End"],
     }
 
 
@@ -340,7 +435,7 @@ def main():
         res = algo.run_daily_direct(spy)
         eq = res.equity_
         # Trim MACD warmup (flat by construction, but trim for clean stats)
-        first = (res.B[EQUITY].abs() > 1e-12).idxmax()
+        first = (res.B[algo.equity].abs() > 1e-12).idxmax()
         eq = eq.loc[first:]
         s = _stats(eq)
         # Buy & hold SPY over the same window for reference

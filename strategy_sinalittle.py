@@ -287,6 +287,9 @@ class SinALittle(Algo):
 
 MODE_REGISTRY = {k: SinALittle for k in MODE_PARAMS}
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"SinALittle": ["sinalittle_base"]}
+
 
 def main():
     from utils_plotting import compute_stats

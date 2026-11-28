@@ -99,6 +99,37 @@ DRAWDOWN ANATOMY (observed, bulla_spy 1998-03-31 -> 2026-10-11):
     [inferred]
   Lesson: keep as a documented negative. Do NOT promote this approach
   without resolving the replication gap.
+  - EXTENDED MODE 2026-11-25 (low-drawdown audit §2, batch E2; NEW mode
+    only, originals unchanged): bulla_spy_ext — cash leg SHY→VFISX
+    labeled proxy (1-5y vs 1-3y Treasuries; same short-Treasury family,
+    slightly longer duration). Seam: VFISX first valid 1991-10-28; _ext
+    window starts 1997-11-28 (SPY 1993-01-29 + 1260d HMM fit window;
+    runner-verified).
+    Measured overlap cost (total-return legs, 2002-07-30→2026-11-23):
+    VFISX exceeds SHY by +0.18pp/yr CAGR, monthly-return corr 0.963.
+    The high-vol probability cache is shared with bulla_spy by design
+    (probabilities depend only on SPY). Runner-verified window/figures
+    (paper map): Runner-verified (FILE_FILTER trial run 2, Nov 25, 2026,
+    EXIT=0, 79 runs, 0 omitted): bulla_spy_ext 1997-11-28→2026-11-23,
+    7.28%/0.61/MaxDD-d −42.53% (MaxDD-m −34.57%), daily leg. Overlap vs
+    bulla_spy (2002-07-31→2026-11-23) +0.13pp CAGR — PASS (bar 0.30pp);
+    overlap MaxDDs IDENTICAL to the original (−18.76% daily, −16.22%
+    monthly). The full-window MaxDD −42.53% is the 2000-01-19→2002-07-23
+    dot-com drawdown inside the PRE-2002 extension window (the mode held
+    SPY through it while the HMM said low-vol) — NOT the VFISX swap.
+    SHARED-CACHE NOTE (Nov 25, 2026): this trial's _ext run filled 16
+    gaps in the shared HMM probability cache (gitignored), months present
+    only under a calendar month-end date (e.g. 2002-08-31) that the code
+    looks up by last trading day (2002-08-30). The original bulla_spy
+    could not fit those months itself (panel starts 2002-07-30, <1260d
+    history) and sat FLAT (0% invested) in them, so its attempt-39
+    8.64% rested on 16 flat months; with the filled cache it prints
+    9.31% in this trial (SPY in 15 of the 16 months, SHY in 2002-08).
+    The overlap verdict above is against the trial-run original
+    (9.31%); against attempt-39's 8.64% the gap would be +0.80pp. The
+    filled cache does NOT travel with the PR (gitignored) — attempt-40
+    reproduces 9.31% only with the filled cache, or if bulla_spy_ext
+    runs before bulla_spy in the same run.
 
 WHERE TO FIND RESULTS:
   - Paper map: data/paper_algorithm_map.csv (search "bulla")
@@ -135,7 +166,7 @@ from trading_calendar import month_end
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
 # from the FRED caches; parquet/csv are files.
 DATA_SOURCES = {
-    "yahoo": ["QQQ", "SHY", "SPY"],
+    "yahoo": ["QQQ", "SHY", "SPY", "VFISX"],
     "fmp": [],
     "fred": [],
     "parquet": [".parquet"],
@@ -195,7 +226,41 @@ BULLA_MS_MODE_REGISTRY = {
     },
 }
 
+# --- Low-drawdown _ext mode (Nov 25, 2026; lowdd_ext audit §2,
+# batch E2) --- Labeled proxy extension: cash leg SHY→VFISX (Vanguard
+# Short-Term Treasury Fund, 1991; 1-5y Treasuries vs SHY's 1-3y — same
+# short-Treasury exposure family, slightly longer duration band, so a
+# labeled PROXY, not a same-index splice). The cash leg IS held (100%
+# in high-vol months); the audit's method for this mode is the VFISX
+# swap (not the DTB3 synthetic series — that rule covers BIL-held legs).
+# Seam: VFISX first valid 1991-10-28; the _ext window starts 1997-11-28
+# (SPY 1993-01-29 + 1260-trading-day HMM fit window). Measured overlap
+# cost (total-return legs, 2002-07-30→2026-11-23): VFISX exceeds SHY by
+# +0.18pp/yr CAGR, monthly-return corr 0.963. The high-vol probability
+# cache (data/bulla_ms_phigh_SPY_1260.parquet) is shared with bulla_spy
+# by design — probabilities depend only on SPY returns, not the cash
+# leg. Original modes untouched. No PANEL_UNIVERSE needed: run() does
+# not blanket-strip (month-ends come from rows where ANY ticker is
+# valid; the runner's per-mode row scoping via the `tickers` attribute
+# keeps SHY from binding the trim).
+BULLA_MS_MODE_REGISTRY["bulla_spy_ext"] = {
+    "label": "Bulla et al. (2010) Markov-switching vol timing: SPY vs VFISX [extended: SHY→VFISX proxy]",
+    "tickers": {"risk": "SPY", "cash": "VFISX"},
+    "fit_window_days": 1260,
+    "prob_threshold": 0.5,
+    "citation": (
+        "Bulla, Mergner, Bulla, Sesboue & Chesneau (2010) 'Markov-switching "
+        "Asset Allocation: Do Profitable Strategies Exist?', MPRA 21154: "
+        "2-state MS on daily returns; low-vol regime -> stocks, high-vol "
+        "regime -> cash. OOS: vol -41% avg, +18.5-201.6 bps excess after "
+        "costs (US/Japan/Germany, 40y)."
+    ),
+}
+
 MODE_REGISTRY = BULLA_MS_MODE_REGISTRY
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"BullaMS": ["bulla_spy", "bulla_qqq", "grobys_spy_0075", "grobys_spy_0050", "bulla_spy_ext"]}
 
 
 class BullaMS(Algo):

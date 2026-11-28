@@ -194,7 +194,7 @@ DATA_SOURCES = {
     "fmp": [],
     "fred": [],
     "parquet": ["sector_etf_prices_11.parquet"],
-    "csv": [".csv"],
+    "csv": [],
 }
 
 REPO_DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
@@ -325,6 +325,9 @@ MODE_REGISTRY = {
         ),
     },
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"VaradiGrowthInflation": ["varadi_growth_inflation"]}
 
 
 class VaradiGrowthInflation(Algo):

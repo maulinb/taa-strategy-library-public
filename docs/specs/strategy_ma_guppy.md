@@ -18,6 +18,7 @@ trend-strength meter, compression-then-breakout entries).
 |---|---|---|
 | `gmma_trend` | Classic Guppy: ALL 6 short EMAs above ALL 6 long EMAs (i.e. all 36 short-vs-long pairs agree) | 1.0 if agree else 0.0 |
 | `gmma_grad` | Graduated: w = (# of 36 short-vs-long pairs with short > long) / 36 — the "trend compression meter" | continuous [0, 1] |
+| `gmma_grad_ext` | Graduated: same 36-pair meter; remainder in the DTB3-accrued TBILL series (§10) | continuous [0, 1] |
 | `gmma_compression` | Squeeze-breakout: ENTER when short-group compression < trailing 63-day 20th percentile AND close > max(short); EXIT when any short EMA < any long EMA (min(short) < max(long)). Stateful, starts flat. | 1.0 / 0.0 |
 
 Comparisons are strict `>` (ties bearish). Note `gmma_trend` is exactly
@@ -132,3 +133,28 @@ B[SPY] = w (from first valid day); B[BIL] = 1 - w
 assert row sums == 1.0 (1e-10)
 # Runner applies B.shift(1) for next-day execution.
 ```
+
+## 10. Low-drawdown `_ext` mode (Nov 25, 2026, batch D1)
+
+Same 36-pair graduated meter; only the remainder changes from BIL
+to TBILL, the synthetic DTB3-accrued T-bill series (FRED DTB3,
+monthly rate accrued at the prior month-end rate, spread
+geometrically over the month's trading days — the `strategy_ivy.py`
+pattern; DTB3 in `data/fred_cache.csv` covers 1954-01-04→2026-11-06).
+TBILL earns 1.52%/yr vs BIL 1.41%/yr over 2007-05-30→2026-11-23
+(gross). The runner's panel never contains TBILL; `run_daily_direct`
+and `_load_prices` (standalone `main()` path) inject it, and
+`_compute_signal` dispatches on the base mode name
+(`self.mode.removesuffix("_ext")`).
+
+| Mode | Remainder | Full window (total-return leg) | Overlap window 2007-08-27→2026-11-23 |
+|---|---|---|---|
+| `gmma_grad_ext` | TBILL | 7.23% / 0.67 / −33.86% / −31.83%, 1993-04-28→2026-11-23 | 7.83% / −20.25% / −18.48% vs original 7.76% / −20.15% / −18.35% (+0.07pp) |
+
+Figures are CAGR / Sharpe / MaxDD-daily / MaxDD-monthly from the
+FILE_FILTER trial grading output (55 ran, 0 omitted). The deeper
+full-window MaxDD (−33.86% vs the original's −20.15%) is a genuine
+long-window drawdown (the extended window includes the 2000–02 bear),
+not a cash effect: on the shared window the `_ext` reproduces the
+original to +0.07pp. Graded start 1993-04-28 (63d warmup from the
+1993-01-29 panel start), two days after the build list's 1993-04-26.

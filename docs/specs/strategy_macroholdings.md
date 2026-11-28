@@ -18,6 +18,7 @@ WITHDRAWN — do not quote.
 |---|---|---|---|
 | `macro_think` | Ridge(macro features → next-month return), hold argmax prediction | `SPY, TLT, BIL, GLD, HYG, IEF, QQQ` | `equity=SPY, longbond=TLT, credit_risky=HYG, credit_safe=IEF, gold=GLD` (BIL, QQQ have no role entry) |
 | `holdings_think` | holdings-overlap diversification reasoner | `SPY, TLT, BIL, GLD, QQQ, SH` | `equity=SPY, longbond=TLT, credit_risky=None, credit_safe=None, gold=GLD` |
+| `holdings_think_ext` | holdings-overlap diversification reasoner | `SPY, TLT, GLD, QQQ, SH` (TBILL injected under the `BIL` column name for the pool) | `equity=SPY, longbond=TLT, credit_risky=None, credit_safe=None, gold=GLD` |
 
 Both modes select monthly among the SAME fixed 3-strategy pool
 (`STRATEGY_POOL`):
@@ -186,3 +187,19 @@ holdings_think:
 monthly -> daily: geometric split of each month's return onto its own trading days
 X_meta = 1 + daily_rets (single column), B_meta = 1.0
 ```
+
+## _ext modes (Nov 25, 2026 — low-drawdown batch D2)
+
+Held BIL cash legs are replaced by the synthetic DTB3-accrued T-bill series
+(`TBILL`, built from FRED DTB3 via `load_fred_with_fallback(force_local=True)`,
+monthly rate DTB3%/12 spread geometrically across trading days, PIT-fixed;
+same construction as `strategy_shu_jump.py`). Signals, thresholds and
+allocations are identical to the originals; the only changes are the cash
+leg (and, where noted, same-index fund swaps). Originals untouched.
+All figures are total-return legs from the trial-2 FILE_FILTER grading run
+(end 2026-11-23); overlap is the overlap-window (original's window) CAGR
+difference vs the original's throttled runner figure.
+
+| Mode | Window | CAGR / Sharpe / MaxDD-d | Overlap dCAGR | Notes |
+|---|---|---|---|---|
+| `holdings_think_ext` | 2006-06-21->2026-11-23 | 9.81% / 1.0455 / -14.50% | -0.83pp (-0.47pp post-warmup) | KNOWN DISCREPANCY: expected meta-selector divergence (2007 selection year added, DM Bear dropped 2009). |

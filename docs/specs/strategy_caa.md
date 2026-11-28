@@ -5,7 +5,8 @@
 Combination" (SSRN 2606884).
 **Replication status:** verified replication.
 **Spec scope:** the `ClassicalAssetAllocation` class, `CAA_MODE_REGISTRY`
-(6 modes), and the `_ALIASES` short names. `MODE_REGISTRY` aliases
+(6 modes + 6 extended-window `_ext` modes, Nov 24 2026), and the
+`_ALIASES` short names. `MODE_REGISTRY` aliases
 `CAA_MODE_REGISTRY` (Oct 17, 2026 migration to the standard Algo-subclass
 pattern; logic unchanged).
 
@@ -23,6 +24,18 @@ risky universe and the volatility target.
 | `n16_broad_tv5` | (same 14) | 5% |
 | `n39_extended_tv10` | SPY, IWM, EFA, EEM, EWJ, XLP, XLY, XLI, XLE, XLK, IYZ, XRT, XLV, XLU, XLF, VEU, VEA, VWO, TLT, TIP, MUB, LQD, HYG, BWX, VPU, IYT, DIA, IWB, VTI, GSG, GLD, VNQ, REM, WOOD | 10% |
 | `n39_extended_tv5` | (same 34) | 5% |
+| `n8_core_tv10_ext` | SPY, EFA, EEM, XLK, EWJ, HYG | 10% |
+| `n8_core_tv5_ext` | (same 6) | 5% |
+| `n16_broad_tv10_ext` | (same 14) | 10% |
+| `n16_broad_tv5_ext` | (same 14) | 5% |
+| `n39_extended_tv10_ext` | (same 34 with WOOD → XLB) | 10% |
+| `n39_extended_tv5_ext` | (same 34 with WOOD → XLB) | 5% |
+
+The `_ext` modes (Nov 24, 2026) are identical to their named originals
+except for the panel scoping in §8 — same risky universe (n39 `_ext`
+with the labeled WOOD → XLB proxy), same caps, same target vol. First
+rebalances: n8 `_ext` 2008-05-30, n16 `_ext` 2008-09-30, n39 `_ext`
+2008-10-31.
 
 The N39 list is the paper's N=39 minus the three assets with no ETF
 (Japan 10y gov't bond, FX 1x, FX 2x) = 34 risky + IEF/BIL (36 with the
@@ -123,17 +136,32 @@ uncapped IEF/BIL ballast (up to 100%).
   daily weights are forward-filled from there. Weights set at close t earn
   day t+1's return (the runner's `B.shift(1)`).
 - **Panel contract:** DEFAULT trim (runner's `dropna(how="any")` pre-trim)
-  **plus mode-scoped panel — code follow-up pending.** Reasoning: the
-  runner currently hands CAA the panel of all 36 declared tickers, so the
-  pre-trim binds on the latest-incepting declared ticker (WOOD,
-  2008-06-25 in the reference run) rather than the mode's own universe —
-  this cost the n8/n16 modes ~a year of track record (first signal
-  2009-06-30 vs 2008-06-30 on a BIL-trimmed panel). The strategy already
-  handles partial eligibility itself, so a full-panel contract is
-  unnecessary; the right fix is the runner's `PANEL_UNIVERSE` opt-in
-  (narrow the panel to the mode's `required_tickers()`), which the class
-  does not yet declare. Mark "code follow-up pending": set
-  `PANEL_UNIVERSE` per mode. No change to signal logic.
+  **plus mode-scoped panel — implemented Nov 24, 2026 for the `_ext`
+  modes.** The runner handed CAA the panel of all 36 declared tickers, so
+  the pre-trim bound on the latest-incepting declared ticker (WOOD,
+  2008-06-25) rather than the mode's own universe — this cost the n8/n16
+  modes ~a year of track record (first signal 2009-06-30 vs 2008-06-30 on
+  a BIL-trimmed panel). `from_registry` now sets `PANEL_UNIVERSE =
+  set(required_tickers())` for every `_ext` mode, so the runner narrows
+  the panel to the mode's own tickers. The originals keep the module
+  panel (unchanged). The strategy already handles partial eligibility
+  itself, so no signal logic changed; post-2009 weights are bit-identical
+  for n8/n16 `_ext` (verified: max |Δw| = 0.00 on 4,540 overlap days).
+  The n39 `_ext` modes additionally swap WOOD → XLB (labeled proxy);
+  their weights differ from the originals by up to 25pp on overlap
+  because the swap propagates through the optimizer.
+- **MUB proxy for n16 — TESTED AND HELD (Nov 24, 2026, per the
+  pre-GFC amendment):** replacing MUB (first valid 2007-09-10) would
+  move n16 `_ext` from Sep 2008 to May 2008 (BIL-bound). Tested on the
+  runner path (tv10): MUB → AGG (the only structurally clean swap)
+  8.35%/0.81/−16.38% on 2008-05-30, overlap cost −0.23pp/yr vs the
+  original; MUB → LQD silently drops the asset (LQD already
+  in-universe, N = 16 → 15); MUB → IEF restructures the ballast
+  (uncapped IEF lost) and is not faithful (+0.26pp on overlap). Held:
+  4 months for a definitional change to the paper's N=16 universe, still
+  outside the Dec-2007 cutoff. n8's honest limit is May 2008
+  (BIL-bound; a BIL → VFISX proxy would change the cash leg's meaning
+  and was not taken).
 
 ## 9. Rebalance schedule and execution timing
 
@@ -175,6 +203,34 @@ Note: the 2009-06-30 start reflects the runner's trim binding on WOOD
 (declared-ticker panel, incepted 2008-06-25) plus the 13-month warmup —
 see §8. The docstring's older standalone figure (n8_core_tv5 5.54% from
 2008-06-02) predates the current runner path.
+
+**Nov 24, 2026 — extended windows** (runner-path proofs on the
+2026-11-23 panel; originals on the same panel for comparison):
+
+| Mode | Start | End | CAGR | Sharpe | MaxDD |
+|---|---|---|---|---|---|
+| `n8_core_tv10_ext` | 2008-05-30 | 2026-11-23 | 6.77% | 0.73 | −13.68% |
+| `n8_core_tv5_ext` | 2008-05-30 | 2026-11-23 | 5.43% | 1.00 | −7.97% |
+| `n16_broad_tv10_ext` | 2008-09-30 | 2026-11-23 | 8.88% | 0.86 | −16.38% |
+| `n16_broad_tv5_ext` | 2008-09-30 | 2026-11-23 | 5.93% | 1.03 | −10.51% |
+| `n39_extended_tv10_ext` | 2008-10-31 | 2026-11-23 | 7.89% | 0.72 | −18.23% |
+| `n39_extended_tv5_ext` | 2008-10-31 | 2026-11-23 | 6.04% | 1.00 | −11.44% |
+
+Originals on the same panel: n8 tv10 6.85%/0.75/−13.68%, n8 tv5
+5.56%/1.03/−7.97%, n16 tv10 8.93%/0.87/−16.38%, n16 tv5 6.17%/1.07/
+−10.51%, n39 tv10 8.01%/0.74/−18.23% (real runner), n39 tv5 6.20%/1.03/
+−11.44% (all 2009-06-30 → 2026-11-23; MaxDDs match attempt-37 exactly,
+CAGRs +0.03–0.14pp from the Nov 20 → Nov 23 rebound). n8/n16 `_ext`
+weights are bit-identical to the originals on the overlap; n39 `_ext`
+weights differ by up to 25pp (XLB-for-WOOD proxy, labeled).
+
+Caveat (Nov 24, 2026): the 36-asset n39 tv10 optimizer is
+BLAS-thread-sensitive — equivalent runs land on near-tied SLSQP
+solutions 0.06–0.23pp apart (proof harness default-thread: `_ext`
+7.66%, original 7.95%; real runner: `_ext` 7.89%, original 8.01%).
+Figures in the table above are the real runner's. MaxDD −18.23% is
+identical on every branch; the other five `_ext` modes reproduce
+exactly between harness and runner.
 
 ## 12. Known deviations from the paper
 

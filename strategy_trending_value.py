@@ -280,6 +280,9 @@ class TrendingValue(Algo):
 
 MODE_REGISTRY = {k: TrendingValue for k in MODE_PARAMS}
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"TrendingValue": ["tv_25", "tv_50"]}
+
 
 # ============================================================
 # VALIDATION

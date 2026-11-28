@@ -76,8 +76,12 @@ loud-failure contract.
      grand moments; `rf` = regime (or grand) SHY mean.
 6. **Allocation:** long-only max-Sharpe (SLSQP, bounds [0,1], sum-to-1,
    `rf` = regime SHY mean; 500 maxiter, ftol 1e-9). Optimizer failure →
-   equal-weight fallback. If joint asset history ≤ 5 months, the whole year
-   uses equal weight.
+   equal weights for that regime only, explicitly and counted
+   (`res.opt_failures` / `res.opt_failure_dates`); the run raises if
+   every regime fails in a single year or >25% of regime optimizations
+   fail (`OPT_FAIL_MAX_RATE`, issue #26 / QF-04). If joint asset history
+   ≤ 5 months, the whole year uses equal weight (data condition, QF-10 —
+   not counted).
 
 **Monthly assignment:** at each month-end m in year Y, assign the latest
 lagged macro observation to the nearest centroid (training-window
@@ -98,7 +102,7 @@ violation raises `RuntimeError`).
 | k-means ties | `random_state=42` fixed; `argmin` of squared distances (first centroid wins exact ties) |
 | k selection | Max silhouette over {2..6} |
 | Missing macro month | Hold previous month's weights |
-| Optimizer failure | Equal-weight fallback |
+| Optimizer failure | Equal weights for the failed regime only, counted; raise if a year loses all regimes or >25% of regime optimizations fail |
 
 ## 7. Warmup, validity, and start of track record
 
@@ -181,7 +185,7 @@ for each year Y from 1969:
         if regime months >= 18:
             mu = 0.5*mean_r + 0.5*grand_mean; cov = 0.7*cov_r + 0.3*diag(cov_r); rf = mean_r(SHY)
         else: mu, cov, rf = grand moments
-        w_r = max-Sharpe long-only SLSQP(mu, cov, rf)  # equal-weight fallback
+        w_r = max-Sharpe long-only SLSQP(mu, cov, rf)  # None on failure -> equal weights for the regime, counted
     for each month m in year Y (in backtest):
         if macro row missing: hold previous weights (or 100% SHY)
         else: r = nearest-centroid(P[m]); w(m) = w_r

@@ -27,14 +27,13 @@ SOURCE:
     (eqs 9-10) with turnover penalty lambda_turn=0.015 intra-cluster only,
     and two-stage Lopez de Prado NCO (intra-cluster, then inter-cluster
     without turnover penalty, final w = w_intra (x) w_inter renormalized).
-    Two implementation points the paper leaves open, resolved by
-    validation (see A2/A4): the sticky prior enters the Baum-Welch fitting
-    itself (constrained EM, E-step under the eq-7 sticky matrix) and the
-    regime posterior is the one-step-ahead predicted probability
-    (Algorithm 1 step 5); the inter-cluster stage uses equal-weighted
-    cluster returns. Plain NCO benchmark implemented per the paper's
-    description (symmetric covariance, Ward K=3, min-variance eq-10 form,
-    lambda_turn=0.01 intra-cluster only, no regime, no HMM).
+    The paper leaves the sticky-prior placement and the cluster-return
+    aggregation open. Both are modes (see A2/A4 and the research note).
+    paper_author is the repository the PDF cites: kappa after EM,
+    intra-cluster weights, filtered posterior, diagonal HMM, seed 42.
+    That mode reproduces Table I. The library modes are the other
+    reading and do not. Plain NCO is both an equal-weight library mode
+    and plain_nco_paper (intra-cluster, symmetric covariance, no HMM).
   - Universe: all 11 GICS sector SPDR ETFs (XLK, XLF, XLV, XLE, XLI, XLY,
     XLP, XLU, XLB, XLRE, XLC). Data Aug 2018-Dec 2025 (89 months);
     out-of-sample walk-forward 65 months Aug 2020-Dec 2025, 0 bps costs.
@@ -50,50 +49,25 @@ SOURCE:
       S&P 500 (SPY) same window: 16.36% / 0.86 / -23.93% (sanity anchor —
         the strategy is NOT expected to beat SPY on CAGR; it wins on
         MaxDD/Calmar).
-  - Measured (this build, pinned-cache smoke run 2026-11-08, 65 OOS
-    months, 0 bps; __main__ prints measured vs published per mode;
-    rf-alignment fix 2026-11-08, see _load_monthly — tau_t is now the
-    SAME month's rf per paper eq (2); before the fix tau_t was the
-    previous month's rf via positional slicing, which measured asym
-    14.16%/0.78/-15.22%, turnover 20.59%/mo):
-      asym_sticky_nco: CAGR 14.74% (publ 13.41%), Vol 14.65% (17.71%),
-        Sharpe 0.81 (0.63), Sortino 1.56 (1.07), MaxDD -15.85% (-14.22%),
-        Calmar 0.93 (0.94), Total 110.61% (97.74%), Turnover 20.93%/mo
-        (30.48%), 4 regime switches (4). Regime runs: Bull Aug 2020-Jun
-        2021, Bear Jul-Nov 2021, Bull Dec 2021-Jan 2022, Bear Feb 2022-May
-        2023, Bull Jun 2023-Dec 2025.
-      plain_nco: CAGR 10.10% (publ 10.65%), Vol 13.83% (14.03%),
-        Sharpe 0.55 (0.58), Sortino 0.92 (0.97), MaxDD -11.64% (-14.48%),
-        Calmar 0.87 (0.74), Total 68.40% (72.99%), Turnover 20.03%/mo
-        (26.99%). Plain NCO is UNCHANGED by the rf fix: its symmetric
-        covariance never uses rf and the rf term in its objective is a
-        dropped constant, so the fix cannot move it (verified: identical
-        to the pre-fix run to all printed digits).
-      SPY anchor (same window): 16.21%/0.86/-23.93% vs published
-        16.36%/0.86/-23.93% — data and window confirmed.
-    Verdict: PARTIAL-to-good. Headline CAGRs within ~0.6-1.3pp and
-    MaxDDs within ~1.6-2.8pp; switch count exact. Residual gaps, all
-    disclosed: (i) our vol is lower (14.65% vs 17.71% headline), so our
-    Sharpe/Sortino read higher; (ii) our turnover is lower in both modes
-    (~20-21% vs ~27-30% published) — lambda sensitivity test: plain-NCO
-    turnover is 32.7% at lambda_turn=0 and 18.5% at 0.01, bracketing the
-    published 26.99%; lambda is NOT retuned (the paper publishes it);
-    (iii) plain-NCO MaxDD is 2.8pp shallower (-11.64% vs -14.48%),
-    while asym MaxDD is now 1.6pp deeper (-15.85% vs -14.22%).
-    QP SENSITIVITY (read before re-running): the NCO QPs are sensitive
-    to ~1e-6-level input noise — the inter-cluster covariance is nearly
-    singular and the inter stage is unregularized per the paper, so
-    SLSQP lands at different points of a flat valley. Across unpinned
-    yfinance draws the same code measured plain-NCO CAGR 10.10-10.73%
-    (published 10.65% inside the range) and asym CAGR 14.16-14.56%
-    (published 13.41% just below the range), with identical cluster
-    labels — the spread is solver-level, not clustering. NOTE: those
-    ranges were measured BEFORE the 2026-11-08 rf-alignment fix and
-    are stale as point values (pinned asym CAGR moved +0.58pp with
-    the fix); the ~0.5pp solver-level spread stands qualitatively but
-    the ranges have not been re-measured post-fix. The monthly
-    panel is therefore PINNED (see _load_monthly) so reruns are
-    bit-identical; quote the pinned numbers above, with the ranges.
+  - Measured 2026-11-10, pinned panel, BLAS pinned to 1 thread before
+    NumPy loads, Sharpe = mean(excess)/std(portfolio)*sqrt(12), the
+    paper's definition. Full grid and the old 14.74% vs 13.87% split:
+    docs/research/asymnco_implementation_diff.md.
+      paper_author (the reproducing code, decision-month rf): 13.3124% /
+        0.628 / -14.2223%, vol 17.70%, 4 switches. Table I is 13.41% /
+        0.63 / -14.22%, 4 switches. On the author's own monthly file the
+        same function prints 13.4135% / 0.633 / -14.2222%.
+      plain_nco_paper: 10.5080% / 0.571 / -14.4819% vs Table I 10.65% /
+        0.58 / -14.48%.
+      asym_sticky_nco (library engine, kappa inside EM, equal-weight
+        clusters): 15.5906% / 0.856 / -15.6562%, 4 switches. This replaces
+        the 2026-11-08 print of 14.74% / 0.81 / -15.85%, which was not
+        repeatable across machines. See the research note for the
+        intermediate BLAS-thread values.
+      plain_nco (library, equal-weight): 10.1007% / 0.551 / -11.6367%.
+        The 2026-11-08 print was 10.10% / 0.55 / -11.64%.
+      SPY, same pinned months: 16.21% / 0.85 / -23.93% vs published
+        16.36% / 0.86 / -23.93%.
 
 ALGORITHM INTUITION:
   Two defects of classical sector rotation, fixed at once. (1) Symmetric
@@ -161,36 +135,25 @@ PAPER-UNIQUE ITEMS:
     (A1) zVIX standardization window: the paper says "standardized VIX
       level" without stating the window; we z-score over the EXPANDING
       window (same window the HMM is fit on).
-    (A2) HMM EM initialization and sticky fitting: the paper does not
-      state the EM initialization; we use a deterministic split by the
-      SPY-return median (above-median months initialize Bull),
-      transition matrix [[0.9, 0.1], [0.1, 0.9]], scaled tolerance
-      HMM_TOL=1e-6 (converged when |ll - prev_ll| <
-      HMM_TOL * (|prev_ll| + 1.0)), max 100 iterations. The sticky prior enters the Baum-Welch fitting itself
-      (E-step under the eq-7 sticky transition matrix; M-step updates
-      the base A) — the paper's "constrained Baum-Welch" (Sec. II-B).
-      A post-fit-only eq (7) transform was tested and REJECTED: it leaves
-      transient MLE states (fitted a_Bear,Bear ~ 0.2-0.4), the filtered
-      posterior is ~0 or ~1 every month, and the regime flips 28 times in
-      65 months. The sticky EM gives persistent states and exactly the
-      paper's 4 switches. The regime posterior is the ONE-STEP-AHEAD
-      predicted probability p_bull = P(S_t = Bull | x_1:t-1) (Algorithm 1
-      step 5, literal reading); the filtered posterior at t-1 was tested
-      and gives 8 switches with the sticky EM.
+    (A2) Two HMM readings, both modes of this file. The library modes
+      split by the SPY-return median, start from [[0.9, 0.1], [0.1, 0.9]],
+      and stop on a scaled log-likelihood tolerance. kappa_place "inside"
+      runs the E-step under eq (7); "after" fits the raw transition and
+      applies eq (7) once. The posterior is one-step (Algorithm 1) or
+      filtered (eq 8). The paper_author mode is the other reading, taken
+      from the repository the PDF cites: hmmlearn GaussianHMM, diagonal
+      covariance, random_state=42, 60 iterations, tol=1e-2, eq (7) after
+      EM, filtered posterior. That reading is the one that reproduces
+      Table I. The earlier note that a post-fit eq (7) "flips 28 times"
+      was about the library HMM only. It does not describe paper_author.
     (A3) Expected returns mu: the paper says the 24-month window
       "estimates expected returns" without a formula; we use the 24-month
       rolling sample mean of sector monthly returns.
-    (A4) Inter-cluster inputs: the paper says "aggregate cluster returns;
-      optimize inter-cluster" without specifying the aggregation. We use
-      EQUAL-WEIGHTED cluster returns (mean of member monthly returns
-      over the 24-month window) for the inter-cluster semi-covariance
-      and mu. Evidence: with intra-optimal-weighted cluster returns the
-      Plain NCO benchmark measures 8.0% CAGR / 0.42 Sharpe and does NOT
-      reproduce the paper's 10.65%/0.58; with equal-weighted cluster
-      returns it measures ~10.1-10.7%/0.55-0.58. (The two readings differ
-      by <0.5pp in the headline run; the clustering itself is knife-edge
-      in some months — a one-month Ward flip moves plain-NCO CAGR by
-      ~0.4pp — so quote the benchmark as ~10.1-10.7%, not a point.)
+    (A4) "Aggregate cluster returns" is not defined in the text. The
+      library modes expose both readings: cluster_agg "equal" and "intra".
+      The reproducing code uses the intra-cluster book (Lopez de Prado
+      NCO). Equal-weight does not reproduce Table I once the HMM matches
+      that code. See the research note for the 2x2.
     (A5) Turnover accounting: the paper defines turnover as mean
       ||w_t - w_{t-1}||_1 over the 65 rebalances; w_0 = 1/N (Algorithm 1
       step 1) is the previous weight for the first OOS month, so the
@@ -242,7 +205,12 @@ WHERE TO FIND RESULTS:
     paper window that copy printed 10.39% CAGR / vol 14.62% / excess
     Sharpe 0.55 / MaxDD -15.63%. Its runner print through 2026-10-15
     was 8.94% / 0.47 / -23.18%, and through 2026-11-06 it was 7.54% /
-    0.39. This file's pinned-panel result is 14.74% / 0.81 / -15.85%.
+    0.39. On the pinned month-end file that copy is 10.34% / 0.54 /
+    -15.56% (2026-11-10, thread-pinned, unchanged by the pin). This
+    file's paper_author mode on the same panel is 13.3124% / 0.628 /
+    -14.2223%, 4 switches. The library mode asym_sticky_nco is
+    15.5906% / 0.856 / -15.6562% after the determinism fix. The
+    2026-11-08 print of 14.74% / 0.81 / -15.85% is retired.
   - Algorithm Strat spec: docs/specs/strategy_asymstickynco.md.
   - Paper-map row: data/paper_algorithm_map.csv, file
     research/sandbox/sandbox_strategy_asymstickynco.py (sandbox, not
@@ -263,19 +231,8 @@ WHERE TO FIND RESULTS:
     SENSITIVITY note in SOURCE). Quote the pinned numbers below.
   - Smoke output: run
     `python3 research/sandbox/sandbox_strategy_asymstickynco.py`
-    from the repo root; measured vs published stats print per mode, plus the SPY
-    anchor over the same 65-month window. Measured (pinned,
-    2026-11-08, after the rf-alignment fix — tau_t is the same month's
-    rf; pre-fix asym was 14.16%/0.78/1.49/-15.22%/0.93, turnover
-    20.59%):
-    asym 14.74%/0.81/1.56/-15.85%/0.93, turnover 20.93%,
-    4 switches; plain 10.10%/0.55/0.92/-11.64%/0.87, turnover 20.03%
-    (plain unchanged by the rf fix — see SOURCE).
-    Unpinned-draw ranges: plain CAGR 10.10-10.73%, asym CAGR 14.16-14.56%
-    (QP sensitivity — see SOURCE validation note; pre-rf-fix ranges.
-    Post-fix re-measurement 2026-11-08: rebuilding the panel from
-    taa_prices.csv moves asym CAGR -0.46pp to 14.28%/0.78/-15.80%,
-    plain unchanged.)
+    from the repo root. Quote the 2026-11-10 pinned numbers in SOURCE.
+    The write-up is docs/research/asymnco_implementation_diff.md.
   - CI test: tests/test_asymstickynco.py (prints ALL TESTS PASSED).
 
 MAINTENANCE NOTE FOR AI AGENTS:
@@ -297,8 +254,29 @@ MAINTENANCE NOTE FOR AI AGENTS:
 """
 
 import copy
+import ctypes
+import logging
+import math
 import os
 import sys
+import warnings
+
+# Must precede numpy/scipy. OpenBLAS picks its GEMM kernel from the
+# thread count it sees at load time. Setting it later with
+# openblas_set_num_threads changes the pool size but not that kernel,
+# and SLSQP's internal LAPACK then lands in a different book.
+# A process started with the default pool and a process started with
+# *_NUM_THREADS=1 were 14.17% vs a different path on the same panel
+# until this line moved above the imports (2026-11-10).
+for _thr_key in (
+    "OMP_NUM_THREADS",
+    "OPENBLAS_NUM_THREADS",
+    "MKL_NUM_THREADS",
+    "NUMEXPR_NUM_THREADS",
+    "VECLIB_MAXIMUM_THREADS",
+    "RAYON_NUM_THREADS",
+):
+    os.environ[_thr_key] = "1"
 
 import numpy as np
 import pandas as pd
@@ -347,13 +325,16 @@ DATA_SOURCES = {
 
 # ---------------------------------------------------------------------------
 # MODE REGISTRY — ticker roles are per-algorithm; logic reads config, never
-# literals.
+# literals. Variants are modes of this file (§4.1), not new files.
 # ---------------------------------------------------------------------------
-ASYMSTICKYNCO_MODE_REGISTRY = {
-    "asym_sticky_nco": {
-        "label": "Asym-Sticky-NCO (Supriadi 2026, arXiv:2611.05310)",
+_SECTORS = ["XLK", "XLF", "XLV", "XLE", "XLI", "XLY", "XLP", "XLU", "XLB", "XLRE", "XLC"]
+
+
+def _mode(label, citation, **flags):
+    cfg = {
+        "label": label,
         "tickers": {
-            "sectors": ["XLK", "XLF", "XLV", "XLE", "XLI", "XLY", "XLP", "XLU", "XLB", "XLRE", "XLC"],
+            "sectors": list(_SECTORS),
             "benchmark": "SPY",
             "vol": "^VIX",
             "risk_free": "^IRX",
@@ -364,33 +345,77 @@ ASYMSTICKYNCO_MODE_REGISTRY = {
         "delta": 0.65,
         "gamma": 1.2,
         "lambda_turn": 0.015,
-        "citation": (
-            "Supriadi (2026), arXiv:2611.05310 — downside semi-covariance "
-            "NCO with sticky 2-state Gaussian HMM regime conditioning; "
-            "published 13.41%/0.63/-14.22% over Aug 2020-Dec 2025."
-        ),
-    },
-    "plain_nco": {
-        "label": "Plain NCO benchmark (symmetric covariance, no regime)",
-        "tickers": {
-            "sectors": ["XLK", "XLF", "XLV", "XLE", "XLI", "XLY", "XLP", "XLU", "XLB", "XLRE", "XLC"],
-            "benchmark": "SPY",
-            "vol": "^VIX",
-            "risk_free": "^IRX",
-        },
-        "lookback": 24,
-        "n_clusters": 3,
-        "kappa": 0.0,
-        "delta": 0.65,
-        "gamma": 0.0,
-        "lambda_turn": 0.01,
-        "citation": (
-            "Supriadi (2026) benchmark — standard Lopez de Prado NCO, "
-            "symmetric covariance, Ward K=3, min-variance eq-10 form, "
-            "lambda_turn=0.01 intra-cluster only; published "
-            "10.65%/0.58/-14.48% over Aug 2020-Dec 2025."
-        ),
-    },
+        # library = the original full-covariance EM and smooth-L1 SLSQP.
+        # paper = the reproducing repository's diagonal HMM and raw-L1 SLSQP.
+        "engine": "library",
+        "kappa_place": "inside",
+        "cluster_agg": "equal",
+        "posterior": "onestep",
+        "covariance": "downside",
+        "citation": citation,
+    }
+    cfg.update(flags)
+    return cfg
+
+
+_CITE = (
+    "Supriadi (2026), arXiv:2611.05310, Table I, Aug 2020-Dec 2025. "
+    "Published Asym-Sticky-NCO 13.41%/0.63/-14.22%; Plain NCO 10.65%/0.58/-14.48%."
+)
+
+ASYMSTICKYNCO_MODE_REGISTRY = {
+    # Historical sandbox reading. Kappa inside EM, equal-weight clusters,
+    # one-step posterior. This is one cell of the 2x2, not the Table I match.
+    "asym_sticky_nco": _mode(
+        "Library reading: kappa inside EM, equal-weight clusters",
+        _CITE,
+    ),
+    "kappa_in_em_intra": _mode(
+        "Library reading: kappa inside EM, intra-cluster NCO weights",
+        _CITE,
+        cluster_agg="intra",
+    ),
+    "kappa_after_em_equal": _mode(
+        "Library reading: kappa after EM, equal-weight clusters",
+        _CITE,
+        kappa_place="after",
+    ),
+    "kappa_after_em_intra": _mode(
+        "Library reading: kappa after EM, intra-cluster NCO weights",
+        _CITE,
+        kappa_place="after",
+        cluster_agg="intra",
+    ),
+    # The combination the paper's own code runs. Decision-month rf.
+    "paper_author": _mode(
+        "Paper code: kappa after EM, intra-cluster weights, filtered posterior",
+        _CITE,
+        engine="paper",
+        kappa_place="after",
+        cluster_agg="intra",
+        posterior="filtered",
+    ),
+    "plain_nco": _mode(
+        "Library plain NCO: symmetric covariance, equal-weight clusters, no regime",
+        _CITE,
+        kappa=0.0,
+        gamma=0.0,
+        lambda_turn=0.01,
+        kappa_place="none",
+        cluster_agg="equal",
+        covariance="symmetric",
+    ),
+    "plain_nco_paper": _mode(
+        "Paper plain NCO: symmetric covariance, intra-cluster weights, no regime",
+        _CITE,
+        engine="paper",
+        kappa=0.0,
+        gamma=0.0,
+        lambda_turn=0.01,
+        kappa_place="none",
+        cluster_agg="intra",
+        covariance="symmetric",
+    ),
 }
 
 MODE_REGISTRY = ASYMSTICKYNCO_MODE_REGISTRY
@@ -400,6 +425,22 @@ N_SECTORS = len(SECTORS)
 RIDGE_EPS = 1e-6  # eq (4) spectral ridge epsilon
 HMM_TOL = 1e-6
 HMM_MAX_ITER = 100
+# Paper-code HMM (the reproducing repository's hmmlearn settings).
+# Seed 42, diagonal covariance, 60 iterations, absolute log-likelihood
+# gain tolerance 1e-2. See docs/research/asymnco_implementation_diff.md.
+HMM_PAPER_SEED = 42
+HMM_PAPER_ITER = 60
+HMM_PAPER_TOL = 1e-2
+HMM_PAPER_MIN_COVAR = 1e-3
+# SciPy 1.18.1 SLSQP defaults, written out so a later SciPy default
+# change cannot move the paper-code path. eps is sqrt(machine epsilon).
+_SLSQP_EPS = float(np.sqrt(np.finfo(np.float64).eps))
+SLSQP_PAPER = {"maxiter": 100, "ftol": 1e-6, "eps": _SLSQP_EPS, "disp": False}
+# Library engine: tighter than the 2026-11-08 ftol=1e-10, and serial.
+SLSQP_LIBRARY = {"maxiter": 500, "ftol": 1e-12, "eps": _SLSQP_EPS, "disp": False}
+# 8 decimal places kills the ~1e-9 SLSQP jitter without moving CAGR
+# at the printed Table I precision. Applied to the paper-code path only.
+PAPER_WEIGHT_DECIMALS = 8
 DATA_START = "2018-07-01"  # one extra month so Aug 2018 returns exist
 DATA_END = "2026-01-01"  # data through Dec 2025
 # Pinned monthly panel (see _load_monthly): yfinance serves month-end
@@ -413,6 +454,213 @@ DATA_END = "2026-01-01"  # data through Dec 2025
 # via ensure_cache(), which builds it once if missing and fails loudly
 # if no builder is registered — never a silent degrade.
 MONTHLY_CACHE = os.path.join(REPO, "data", "asymstickynco_monthly.csv")
+
+
+def _pin_blas_threads(n=1):
+    """Force every loaded BLAS/OpenMP runtime to ``n`` threads.
+
+    OpenBLAS is built DYNAMIC_ARCH and the SLSQP objective evaluates
+    ``w' Sigma w`` through GEMM. A different thread count, or a different
+    CPU kernel, changes the reduction order. On this downside-covariance
+    QP that ulp noise is enough to move MaxDD by about a point and CAGR
+    by a few basis points (13.865% at the default thread pool versus
+    13.880% at 1 thread, same code, same pinned panel, 2026-11-10).
+    Repeat runs at a fixed thread count already matched. Pinning the
+    pool inside the process makes the env-var thread count irrelevant.
+    The library engine also avoids GEMM (see ``_dot`` / ``_jacobi_eig``).
+    """
+    n = int(n)
+    os.environ["OMP_NUM_THREADS"] = str(n)
+    os.environ["OPENBLAS_NUM_THREADS"] = str(n)
+    os.environ["MKL_NUM_THREADS"] = str(n)
+    os.environ["NUMEXPR_NUM_THREADS"] = str(n)
+    os.environ["VECLIB_MAXIMUM_THREADS"] = str(n)
+    os.environ["RAYON_NUM_THREADS"] = str(n)
+    try:
+        lines = open("/proc/self/maps", encoding="utf-8", errors="ignore").read().splitlines()
+    except OSError:
+        return
+    seen = set()
+    for line in lines:
+        parts = line.split()
+        if len(parts) < 6:
+            continue
+        path = parts[-1]
+        if path in seen or not path.startswith("/"):
+            continue
+        low = path.lower()
+        if "blas" not in low and "gomp" not in low and "mkl" not in low and "iomp" not in low:
+            continue
+        seen.add(path)
+        try:
+            dll = ctypes.CDLL(path)
+        except OSError:
+            continue
+        for name in ("openblas_set_num_threads", "mkl_set_num_threads", "omp_set_num_threads"):
+            fn = getattr(dll, name, None)
+            if fn is None:
+                continue
+            fn.argtypes = [ctypes.c_int]
+            fn.restype = None
+            fn(n)
+
+
+_pin_blas_threads(1)
+
+
+def _dot(a, b):
+    """Serial dot. CPython float add/mul is IEEE and does not contract FMA."""
+    s = 0.0
+    for i in range(len(a)):
+        s += float(a[i]) * float(b[i])
+    return s
+
+
+def _matvec(a, x):
+    n = len(x)
+    out = np.empty(n)
+    for i in range(n):
+        s = 0.0
+        row = a[i]
+        for j in range(n):
+            s += float(row[j]) * float(x[j])
+        out[i] = s
+    return out
+
+
+def _quad(x, a):
+    return _dot(x, _matvec(a, x))
+
+
+def _sample_cov(x):
+    """Sample covariance, rows are observations, ddof=1. Serial."""
+    t, n = x.shape
+    mean = [0.0] * n
+    for i in range(t):
+        for j in range(n):
+            mean[j] += float(x[i, j])
+    inv_t = 1.0 / t
+    for j in range(n):
+        mean[j] *= inv_t
+    acc = [[0.0] * n for _ in range(n)]
+    for i in range(t):
+        d = [float(x[i, j]) - mean[j] for j in range(n)]
+        for r in range(n):
+            if d[r] == 0.0:
+                continue
+            for c in range(r, n):
+                acc[r][c] += d[r] * d[c]
+    denom = float(t - 1 if t > 1 else 1)
+    out = np.zeros((n, n))
+    for r in range(n):
+        for c in range(r, n):
+            v = acc[r][c] / denom
+            out[r, c] = v
+            out[c, r] = v
+    return out
+
+
+def _jacobi_eig(a, sweeps=80):
+    """Eigenvalues of a symmetric matrix by classical Jacobi. Serial.
+
+    Used only for the eq (4) ridge. Same sweeps and the same pivot rule
+    on every machine, so the ridge decision does not depend on LAPACK.
+    """
+    n = a.shape[0]
+    m = [[0.0] * n for _ in range(n)]
+    for i in range(n):
+        for j in range(n):
+            m[i][j] = 0.5 * (float(a[i, j]) + float(a[j, i]))
+    for _ in range(sweeps):
+        p = q = 0
+        mx = 0.0
+        for i in range(n):
+            for j in range(i + 1, n):
+                v = abs(m[i][j])
+                if v > mx:
+                    mx = v
+                    p, q = i, j
+        if mx < 1e-18:
+            break
+        app, aqq, apq = m[p][p], m[q][q], m[p][q]
+        if apq == 0.0:
+            continue
+        tau = (aqq - app) / (2.0 * apq)
+        if tau >= 0.0:
+            tt = 1.0 / (tau + math.sqrt(1.0 + tau * tau))
+        else:
+            tt = -1.0 / (-tau + math.sqrt(1.0 + tau * tau))
+        cc = 1.0 / math.sqrt(1.0 + tt * tt)
+        ss = tt * cc
+        for k in range(n):
+            if k == p or k == q:
+                continue
+            mkp, mkq = m[k][p], m[k][q]
+            m[k][p] = m[p][k] = cc * mkp - ss * mkq
+            m[k][q] = m[q][k] = ss * mkp + cc * mkq
+        m[p][p] = cc * cc * app - 2.0 * ss * cc * apq + ss * ss * aqq
+        m[q][q] = ss * ss * app + 2.0 * ss * cc * apq + cc * cc * aqq
+        m[p][q] = m[q][p] = 0.0
+    return np.array([m[i][i] for i in range(n)])
+
+
+def _solve_linear(cov, diff):
+    """Serial Gaussian elimination. Raises LinAlgError on a zero pivot."""
+    n = len(diff)
+    a = [[float(cov[i, j]) for j in range(n)] for i in range(n)]
+    b = [float(v) for v in diff]
+    for k in range(n):
+        piv = max(range(k, n), key=lambda i: abs(a[i][k]))
+        if abs(a[piv][k]) < 1e-18:
+            raise np.linalg.LinAlgError("singular covariance")
+        if piv != k:
+            a[k], a[piv] = a[piv], a[k]
+            b[k], b[piv] = b[piv], b[k]
+        for i in range(k + 1, n):
+            f = a[i][k] / a[k][k]
+            for j in range(k, n):
+                a[i][j] -= f * a[k][j]
+            b[i] -= f * b[k]
+    x = [0.0] * n
+    for i in range(n - 1, -1, -1):
+        s = b[i]
+        for j in range(i + 1, n):
+            s -= a[i][j] * x[j]
+        x[i] = s / a[i][i]
+    return x
+
+
+def _slogdet_sym(cov):
+    """Sign and log-abs-det via the same elimination, no LAPACK."""
+    n = cov.shape[0]
+    a = [[float(cov[i, j]) for j in range(n)] for i in range(n)]
+    sign = 1.0
+    logdet = 0.0
+    for k in range(n):
+        piv = max(range(k, n), key=lambda i: abs(a[i][k]))
+        if abs(a[piv][k]) < 1e-18:
+            return 0.0, -np.inf
+        if piv != k:
+            a[k], a[piv] = a[piv], a[k]
+            sign = -sign
+        diag = a[k][k]
+        if diag < 0.0:
+            sign = -sign
+        logdet += math.log(abs(diag))
+        for i in range(k + 1, n):
+            f = a[i][k] / a[k][k]
+            for j in range(k, n):
+                a[i][j] -= f * a[k][j]
+    return sign, logdet
+
+
+def _snap_simplex(w, decimals=PAPER_WEIGHT_DECIMALS):
+    """Round then renormalize. Identical inputs give identical books."""
+    w = np.round(np.maximum(np.asarray(w, dtype=float), 0.0), decimals)
+    s = float(w.sum())
+    if s <= 0.0:
+        return np.full(len(w), 1.0 / len(w))
+    return w / s
 
 
 # ---------------------------------------------------------------------------
@@ -506,13 +754,32 @@ def downside_semi_cov(ret_win, rf_win):
     ret_win: (T, N) monthly returns; rf_win: (T,) monthly risk-free rates
     (the target tau_t). Returns the PSD-regularized (N, N) matrix.
     """
-    tau = rf_win.to_numpy()[:, None]
-    neg = np.minimum(ret_win.to_numpy() - tau, 0.0)
-    t = len(ret_win)
-    sigma = (neg.T @ neg) / t
-    sigma = 0.5 * (sigma + sigma.T)
-    lam_min = np.linalg.eigvalsh(sigma)[0]
-    sigma += max(0.0, RIDGE_EPS - lam_min) * np.eye(sigma.shape[0])
+    # Serial outer product. ``neg.T @ neg`` is a GEMM and was one of the
+    # two places a thread-count change moved the book (the other is SLSQP).
+    values = ret_win.to_numpy(dtype=float)
+    tau = rf_win.to_numpy(dtype=float)
+    t, n = values.shape
+    sigma = np.zeros((n, n))
+    for i in range(t):
+        row = values[i]
+        thr = float(tau[i])
+        neg = [min(float(row[j]) - thr, 0.0) for j in range(n)]
+        for r in range(n):
+            if neg[r] == 0.0:
+                continue
+            for c in range(r, n):
+                sigma[r, c] += neg[r] * neg[c]
+    inv_t = 1.0 / t
+    for r in range(n):
+        for c in range(r, n):
+            v = sigma[r, c] * inv_t
+            sigma[r, c] = v
+            sigma[c, r] = v
+    lam_min = float(np.min(_jacobi_eig(sigma)))
+    shift = max(0.0, RIDGE_EPS - lam_min)
+    if shift:
+        for i in range(n):
+            sigma[i, i] += shift
     return sigma
 
 
@@ -553,12 +820,14 @@ def _solve_objective(sigma, mu, rf, quad_coef, gamma, lam_turn, w_prev):
 
     def obj(z):
         w, u = z[:n], z[n:]
-        return quad_coef * w @ sigma @ w - gamma * (w @ mu) + lam_turn * u.sum()
+        # Serial quadratic form. The BLAS gemv/gemm path is what made
+        # default-thread and 1-thread SLSQP land in different books.
+        return quad_coef * _quad(w, sigma) - gamma * _dot(w, mu) + lam_turn * float(np.sum(u))
 
     def grad(z):
         w = z[:n]
         g = np.empty(2 * n)
-        g[:n] = 2.0 * quad_coef * (sigma @ w) - gamma * mu
+        g[:n] = 2.0 * quad_coef * _matvec(sigma, w) - gamma * mu
         g[n:] = lam_turn
         return g
 
@@ -579,13 +848,27 @@ def _solve_objective(sigma, mu, rf, quad_coef, gamma, lam_turn, w_prev):
     z0 = np.r_[w_prev, np.zeros(n)]
     bounds = [(0.0, 1.0)] * n + [(0.0, 1.0)] * n
     res = minimize(
-        obj, z0, jac=grad, bounds=bounds, constraints=cons, method="SLSQP", options={"maxiter": 500, "ftol": 1e-10}
+        obj,
+        z0,
+        jac=grad,
+        bounds=bounds,
+        constraints=cons,
+        method="SLSQP",
+        options=dict(SLSQP_LIBRARY),
+        tol=SLSQP_LIBRARY["ftol"],
     )
     if not res.success:
         # One retry from equal weights before giving up.
         z0 = np.r_[np.full(n, 1.0 / n), np.abs(np.full(n, 1.0 / n) - w_prev)]
         res = minimize(
-            obj, z0, jac=grad, bounds=bounds, constraints=cons, method="SLSQP", options={"maxiter": 500, "ftol": 1e-10}
+            obj,
+            z0,
+            jac=grad,
+            bounds=bounds,
+            constraints=cons,
+            method="SLSQP",
+            options=dict(SLSQP_LIBRARY),
+            tol=SLSQP_LIBRARY["ftol"],
         )
     if not res.success:
         return np.full(n, 1.0 / n)
@@ -624,17 +907,20 @@ def _forward_filter(pi, trans, means, covs, x):
 def _gauss_pdf(x, mean, cov):
     d = len(mean)
     try:
-        sign, logdet = np.linalg.slogdet(cov)
-        if sign <= 0:
+        sign, logdet = _slogdet_sym(cov)
+        if sign <= 0 or not np.isfinite(logdet):
             return 1e-300
-        diff = x - mean
-        maha = diff @ np.linalg.solve(cov, diff)
+        diff = [float(x[i]) - float(mean[i]) for i in range(d)]
+        solved = _solve_linear(cov, diff)
+        maha = 0.0
+        for i in range(d):
+            maha += diff[i] * solved[i]
         return float(np.exp(-0.5 * (maha + logdet + d * np.log(2 * np.pi))))
     except np.linalg.LinAlgError:
         return 1e-300
 
 
-def _fit_hmm_2state(x, kappa=0.30):
+def _fit_hmm_2state(x, kappa=0.30, place="inside"):
     """Sticky 2-state Gaussian HMM EM (ASSUMPTION A2).
 
     Deterministic initialization: split observations by the SPY-return
@@ -659,6 +945,10 @@ def _fit_hmm_2state(x, kappa=0.30):
     state (higher fitted mean SPY return) as state 0; the caller applies
     eq (7) once more for the final filter.
     """
+    # ``inside``: E-step runs under the eq (7) matrix (historical reading).
+    # ``after``: EM sees the raw transition; the caller applies eq (7) once
+    # to the fitted matrix. ``none``: no sticky map at all.
+    fit_kappa = float(kappa) if place == "inside" else 0.0
     t, d = x.shape
     spy = x[:, 0]
     bull_mask = spy >= np.median(spy)
@@ -670,11 +960,11 @@ def _fit_hmm_2state(x, kappa=0.30):
     covs = np.zeros((2, d, d))
     for k, mask in enumerate([bull_mask, ~bull_mask]):
         means[k] = x[mask].mean(axis=0)
-        c = np.cov(x[mask].T) if mask.sum() > 1 else np.eye(d)
+        c = _sample_cov(x[mask]) if int(mask.sum()) > 1 else np.eye(d)
         covs[k] = np.atleast_2d(c) + 1e-6 * np.eye(d)
     prev_ll = -np.inf
     for _ in range(HMM_MAX_ITER):
-        trans_s = _sticky_transition(trans, kappa)
+        trans_s = _sticky_transition(trans, fit_kappa)
         alpha, ll = _forward_filter(pi, trans_s, means, covs, x)
         if not np.isfinite(ll):
             break
@@ -747,10 +1037,12 @@ def _nco_weights(ret_win, rf_win, regime, cfg, w_prev):
         quad_coef, gamma = 0.5, cfg["gamma"]
     else:
         quad_coef, gamma = 1.0, 0.0
-    symmetric = cfg["gamma"] == 0.0  # plain_nco: symmetric covariance
+    cov_kind = cfg.get("covariance")
+    if cov_kind is None:
+        cov_kind = "symmetric" if cfg["gamma"] == 0.0 else "downside"
+    symmetric = cov_kind == "symmetric"
     if symmetric:
-        sigma = np.cov(ret_win[sectors].to_numpy().T)
-        sigma = 0.5 * (sigma + sigma.T)
+        sigma = _sample_cov(ret_win[sectors].to_numpy(dtype=float))
     else:
         sigma = downside_semi_cov(ret_win[sectors], rf_win)
     mu = ret_win[sectors].mean(axis=0).to_numpy()  # ASSUMPTION A3
@@ -776,17 +1068,27 @@ def _nco_weights(ret_win, rf_win, regime, cfg, w_prev):
     #     returns" without specifying the aggregation, and equal-weighting
     #     is what reproduces the paper's Plain NCO benchmark (10.65%/0.58;
     #     intra-optimal-weighted cluster returns give 8.0%/0.42 instead).
-    w_eq = np.zeros((n, cfg["n_clusters"]))
-    for k in range(cfg["n_clusters"]):
-        idx = np.where(labels == k)[0]
-        if len(idx) == 0:
-            continue
-        w_eq[idx, k] = 1.0 / len(idx)
-    cl_ret = ret_win[sectors].to_numpy() @ w_eq  # (T, K)
+    # Equal-weight is assumption A4 of the original sandbox reading.
+    # Intra-cluster is Lopez de Prado's NCO and the paper's reproducing
+    # code (cluster return = member returns times the intra book).
+    agg = cfg.get("cluster_agg", "equal")
+    if agg == "intra":
+        cl_w = w_intra
+    else:
+        cl_w = np.zeros((n, cfg["n_clusters"]))
+        for k in range(cfg["n_clusters"]):
+            idx = np.where(labels == k)[0]
+            if len(idx) == 0:
+                continue
+            cl_w[idx, k] = 1.0 / len(idx)
+    member = ret_win[sectors].to_numpy(dtype=float)
+    cl_ret = np.zeros((member.shape[0], cfg["n_clusters"]))
+    for t in range(member.shape[0]):
+        for k in range(cfg["n_clusters"]):
+            cl_ret[t, k] = _dot(member[t], cl_w[:, k])
     cl_ret_df = pd.DataFrame(cl_ret, index=ret_win.index)
     if symmetric:
-        sig_cl = np.cov(cl_ret.T)
-        sig_cl = 0.5 * (sig_cl + sig_cl.T)
+        sig_cl = _sample_cov(cl_ret)
     else:
         sig_cl = downside_semi_cov(cl_ret_df, rf_win)
     mu_cl = cl_ret.mean(axis=0)
@@ -795,9 +1097,214 @@ def _nco_weights(ret_win, rf_win, regime, cfg, w_prev):
     )
 
     # (c) Final weights = intra (x) inter, renormalized to the simplex.
-    w = (w_intra * w_inter[None, :]).sum(axis=1)
-    w = np.clip(w, 0.0, None)
-    return w / w.sum()
+    w = np.zeros(n)
+    for i in range(n):
+        s = 0.0
+        for k in range(cfg["n_clusters"]):
+            s += float(w_intra[i, k]) * float(w_inter[k])
+        w[i] = s if s > 0.0 else 0.0
+    total = float(w.sum())
+    return w / total if total > 0.0 else np.full(n, 1.0 / n)
+
+
+# ---------------------------------------------------------------------------
+# Paper-code engine
+# ---------------------------------------------------------------------------
+# This is the walk-forward in the paper's own repository
+# (github.com/obo-cloud/sp500-asymmetric-nco, src/asymmetric_nco.py and
+# src/run_backtest_robust.py), which is the code the PDF cites under
+# "Data and Code Availability". It is a different engine from the
+# library reading above: diagonal hmmlearn HMM with seed 42, eq (7)
+# applied after EM, filtered posterior, intra-cluster NCO weights,
+# the author's ridge (eigenvalue < 1e-8), and SLSQP on the raw L1.
+# The one deliberate deviation is the risk-free target: the script uses
+# the holding month's ^IRX, which is not known at the decision close.
+# This engine uses the decision month's ^IRX. On the author's file that
+# changes CAGR by 0.07bp and does not change MaxDD or the switch count.
+
+
+def _paper_downside(returns_matrix, target):
+    """Author ridge, not eq (4). ``target`` is a scalar monthly rf."""
+    t, k = returns_matrix.shape
+    short = np.minimum(returns_matrix - target, 0.0)
+    semicov = (short.T @ short) / max(t, 1)
+    semicov = 0.5 * (semicov + semicov.T)
+    min_eig = float(np.min(np.linalg.eigvalsh(semicov)))
+    if min_eig < 1e-8:
+        semicov = semicov + (abs(min_eig) + RIDGE_EPS) * np.eye(k)
+    return semicov
+
+
+def _paper_optimize(mu, cov, obj_type, rf, w_prev, lam, gamma):
+    """Author SLSQP. No analytic gradient. No equal-weight fallback.
+
+    A failed solve raises (§8.6). Weights are snapped to 8 decimals so
+    the ~1e-9 SLSQP jitter cannot change the next month's start point.
+    """
+    k = int(cov.shape[0])
+    if w_prev is None:
+        w0 = np.full(k, 1.0 / k)
+    else:
+        w0 = np.asarray(w_prev, dtype=float).copy()
+    bounds = [(0.0, 1.0) for _ in range(k)]
+    constraints = [{"type": "eq", "fun": lambda w: float(np.sum(w)) - 1.0}]
+
+    def obj_func(w):
+        var = float(w @ cov @ w)
+        if obj_type == "max_sortino":
+            cost = 0.5 * var - gamma * (float(w @ mu) - rf)
+        else:
+            cost = var
+        if w_prev is not None and lam > 0.0:
+            cost += lam * float(np.sum(np.abs(w - w_prev)))
+        return cost
+
+    res = minimize(obj_func, w0, method="SLSQP", bounds=bounds, constraints=constraints, options=dict(SLSQP_PAPER))
+    if not res.success or res.x is None or not np.isfinite(res.x).all():
+        raise RuntimeError(f"paper-code SLSQP failed ({obj_type}, n={k}): {res.message}")
+    return _snap_simplex(res.x)
+
+
+def _paper_nco(ret_vals, downside, obj, rf, w_prev, lam, agg, gamma, n_clusters=3):
+    k = ret_vals.shape[1]
+    if downside:
+        cov = _paper_downside(ret_vals, rf)
+        diag = np.sqrt(np.diag(cov))
+        outer = np.outer(diag, diag)
+        outer = np.where(outer == 0.0, 1e-12, outer)
+        corr = np.clip(cov / outer, -1.0, 1.0)
+    else:
+        cov = np.cov(ret_vals, rowvar=False)
+        corr = np.corrcoef(ret_vals, rowvar=False)
+    dist = np.sqrt(0.5 * np.maximum(1.0 - corr, 0.0))
+    np.fill_diagonal(dist, 0.0)
+    condensed = squareform(dist, checks=False)
+    labels = fcluster(linkage(condensed, method="ward"), t=n_clusters, criterion="maxclust")
+    clusters = np.unique(labels)
+    w_intra = np.zeros(k)
+    for c in clusters:
+        idx = np.where(labels == c)[0]
+        prev_c = None if w_prev is None else w_prev[idx]
+        w_intra[idx] = _paper_optimize(
+            ret_vals[:, idx].mean(axis=0), cov[np.ix_(idx, idx)], obj, rf, prev_c, lam, gamma
+        )
+    pieces = []
+    for c in clusters:
+        idx = np.where(labels == c)[0]
+        if agg == "equal":
+            pieces.append(ret_vals[:, idx].mean(axis=1))
+        else:
+            pieces.append(ret_vals[:, idx] @ w_intra[idx])
+    cret = np.column_stack(pieces)
+    if downside:
+        cov_i = _paper_downside(cret, rf)
+    else:
+        cov_i = np.cov(cret, rowvar=False)
+    w_inter = _paper_optimize(cret.mean(axis=0), cov_i, obj, rf, None, 0.0, gamma)
+    w = np.zeros(k)
+    for i, c in enumerate(clusters):
+        idx = np.where(labels == c)[0]
+        w[idx] = w_intra[idx] * float(w_inter[i])
+    return _snap_simplex(w)
+
+
+def _paper_p_bull(x, kappa):
+    """Diagonal Gaussian HMM, sticky map after EM, filtered bull probability.
+
+    hmmlearn's non-monotonic log-likelihood warning is the same message
+    the author's script hides by redirecting stderr. The fit still
+    returns; a real failure still raises.
+    """
+    from hmmlearn.hmm import GaussianHMM
+
+    log = logging.getLogger("hmmlearn")
+    prev = log.level
+    log.setLevel(logging.ERROR)
+    # hmmlearn 0.3.3 sets ndarray.shape, which NumPy 2.5 warns about.
+    # The warning is in that package, not in the fit result.
+    try:
+        with warnings.catch_warnings():
+            warnings.filterwarnings(
+                "ignore",
+                message="Setting the shape on a NumPy array",
+                category=DeprecationWarning,
+            )
+            model = GaussianHMM(
+                n_components=2,
+                covariance_type="diag",
+                n_iter=HMM_PAPER_ITER,
+                tol=HMM_PAPER_TOL,
+                min_covar=HMM_PAPER_MIN_COVAR,
+                random_state=HMM_PAPER_SEED,
+                init_params="stmc",
+                params="stmc",
+            )
+            model.fit(x)
+            means = np.array(model.means_, dtype=float, copy=True)
+            trans = np.array(model.transmat_, dtype=float, copy=True)
+            for i in range(2):
+                trans[i, i] += kappa
+                trans[i, :] /= trans[i].sum()
+            model.transmat_ = trans
+            bull = int(np.argmax(means[:, 0]))
+            posterior = model.predict_proba(x)[-1]
+    finally:
+        log.setLevel(prev)
+    return float(posterior[bull])
+
+
+def _paper_walk(sector_ret, spy_ret, vix_level, rf_monthly, cfg):
+    """Decision-date weights for the paper-code engine. No lookahead."""
+    _pin_blas_threads(1)
+    sectors = list(cfg["tickers"]["sectors"])
+    lookback = int(cfg["lookback"])
+    df = sector_ret[sectors].astype(float)
+    rf = rf_monthly.reindex(df.index).astype(float)
+    spy = spy_ret.reindex(df.index).astype(float)
+    vix = vix_level.reindex(df.index).astype(float)
+    vix_sd = vix.expanding(min_periods=12).std().replace(0.0, 1e-6)
+    vix_z = ((vix - vix.expanding(min_periods=12).mean()) / vix_sd).fillna(0.0)
+    downside = cfg.get("covariance", "downside") != "symmetric"
+    use_hmm = downside and cfg.get("kappa_place", "after") != "none"
+    lam = float(cfg["lambda_turn"])
+    gamma = float(cfg["gamma"])
+    kappa = float(cfg["kappa"])
+    delta = float(cfg["delta"])
+    agg = cfg.get("cluster_agg", "intra")
+    prev = np.full(len(sectors), 1.0 / len(sectors))
+    state = 1
+    switches = 0
+    weights_rows = []
+    regime_rows = []
+    port_rows = []
+    for i in range(lookback, len(df)):
+        window = df.iloc[i - lookback : i].to_numpy(dtype=float)
+        curr_rf = float(rf.iloc[i - 1])
+        if use_hmm:
+            hist = np.column_stack([spy.iloc[:i].to_numpy(dtype=float), vix_z.iloc[:i].to_numpy(dtype=float)])
+            p_bull = _paper_p_bull(hist, kappa)
+            if state == 1 and (1.0 - p_bull) >= delta:
+                new_state = 0
+            elif state == 0 and p_bull >= delta:
+                new_state = 1
+            else:
+                new_state = state
+            if new_state != state:
+                switches += 1
+            state = new_state
+        bull = state == 1
+        obj = "max_sortino" if downside and bull and gamma > 0.0 else "min_variance"
+        w = _paper_nco(window, downside, obj, curr_rf, prev, lam, agg, gamma, cfg["n_clusters"])
+        dec = df.index[i - 1]
+        hold = df.index[i]
+        weights_rows.append(pd.Series(w, index=sectors, name=dec))
+        regime_rows.append(pd.Series({"regime": "Bull" if bull else "Bear"}, name=dec))
+        port_rows.append(pd.Series({"ret": _dot(w, df.iloc[i].to_numpy(dtype=float))}, name=hold))
+        prev = w
+    weights = pd.DataFrame(weights_rows)
+    regimes = pd.DataFrame(regime_rows)["regime"]
+    port_ret = pd.DataFrame(port_rows)["ret"]
+    return weights, regimes, port_ret, switches
 
 
 # ---------------------------------------------------------------------------
@@ -834,11 +1341,15 @@ class AsymStickyNCO(Algo):
         return AsymStickyNCO(mode=key, config=cfg, **kwargs)
 
     def run(self, price_df: pd.DataFrame = None) -> AlgoResult:
+        _pin_blas_threads(1)
         cfg = self.config
         sectors = cfg["tickers"]["sectors"]
         lookback = cfg["lookback"]
         ret, vix_level, rf_monthly = _load_monthly()
         spy_ret = ret["SPY"]
+        if cfg.get("engine") == "paper":
+            weights, regimes, port_ret, n_switches = _paper_walk(ret, spy_ret, vix_level, rf_monthly, cfg)
+            return self._pack(weights, regimes, port_ret, n_switches)
         # HMM features x_t = [SPY monthly return, z-scored VIX level]
         # (ASSUMPTION A1: z-score over the expanding window, recomputed at
         # each rebalance from data through t-1 only — no lookahead).
@@ -857,16 +1368,22 @@ class AsymStickyNCO(Algo):
             ret_win = ret.iloc[i - lookback : i]
             rf_win = rf_monthly.iloc[i - lookback : i]
             regime = regime_prev
-            if self.mode == "asym_sticky_nco":
+            if cfg.get("kappa_place", "inside") != "none":
                 hist = feats.iloc[:i].copy()
                 z = (hist["vix"] - hist["vix"].mean()) / hist["vix"].std()
                 x = np.column_stack([hist["spy"].to_numpy(), z.to_numpy()])
-                pi, trans, means, covs = _fit_hmm_2state(x, kappa=cfg["kappa"])
-                trans_s = _sticky_transition(trans, cfg["kappa"])
+                place = cfg.get("kappa_place", "inside")
+                pi, trans, means, covs = _fit_hmm_2state(x, kappa=cfg["kappa"], place=place)
+                k_filter = 0.0 if place == "none" else cfg["kappa"]
+                trans_s = _sticky_transition(trans, k_filter)
                 alpha, _ = _forward_filter(pi, trans_s, means, covs, x)
-                # One-step-ahead predicted posterior, Algorithm 1 step 5:
-                # p_bull = P(S_t = Bull | x_1:t-1) = alpha[-1] @ A~[:, Bull].
-                p_bull = float(alpha[-1] @ trans_s[:, 0])
+                # One-step is Algorithm 1 step 5 written as a prediction.
+                # Filtered is eq (8) at the decision month, which is what
+                # the reproducing code stores in predict_proba()[-1].
+                if cfg.get("posterior", "onestep") == "filtered":
+                    p_bull = float(alpha[-1, 0])
+                else:
+                    p_bull = float(_dot(alpha[-1], trans_s[:, 0]))
                 delta = cfg["delta"]
                 if regime_prev == "Bull" and (1.0 - p_bull) >= delta:
                     regime = "Bear"
@@ -879,13 +1396,16 @@ class AsymStickyNCO(Algo):
             w = _nco_weights(ret_win, rf_win, regime, cfg, w_prev)
             weights_rows.append(pd.Series(w, index=sectors, name=dec))
             regime_rows.append(pd.Series({"regime": regime}, name=dec))
-            port_rows.append(pd.Series({"ret": float(w @ ret.iloc[i][sectors].to_numpy())}, name=t))
+            port_rows.append(pd.Series({"ret": _dot(w, ret.iloc[i][sectors].to_numpy(dtype=float))}, name=t))
             w_prev = w
             regime_prev = regime
 
         weights = pd.DataFrame(weights_rows)
         regimes = pd.DataFrame(regime_rows)["regime"]
         port_ret = pd.DataFrame(port_rows)["ret"]
+        return self._pack(weights, regimes, port_ret, n_switches)
+
+    def _pack(self, weights, regimes, port_ret, n_switches):
         equity = (1.0 + port_ret).cumprod()
 
         # RUNNER ENCODING (trinitypub / etfrot precedent): the runner
@@ -975,6 +1495,7 @@ if __name__ == "__main__":
 
     _, _, rf_m = _load_monthly()
     print("Supriadi (2026) Asym-Sticky-NCO — smoke test (65 OOS months, Aug 2020-Dec 2025, 0 bps)")
+    print("Sharpe below is excess / excess-vol. Table I uses excess / total-vol.")
     for _mode in ASYMSTICKYNCO_MODE_REGISTRY:
         _algo = AsymStickyNCO.from_registry(_mode)
         _res = _algo.run()
@@ -985,7 +1506,8 @@ if __name__ == "__main__":
         _diffs.iloc[0] = _w.iloc[0] - _w0
         _to65 = float(_diffs.abs().sum(axis=1).mean())
         _to64 = float(_w.diff().abs().sum(axis=1).mean())
-        _pub = PUBLISHED[_mode]
+        _pub_key = _mode if _mode in PUBLISHED else ("plain_nco" if _algo.config["gamma"] == 0.0 else "asym_sticky_nco")
+        _pub = PUBLISHED[_pub_key]
         _w0d = _res.port_ret.index[0].date()
         _w1d = _res.port_ret.index[-1].date()
         print(f"\n{_mode}  window {_w0d} -> {_w1d} (n={_st['n']}m)")

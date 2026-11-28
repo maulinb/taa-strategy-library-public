@@ -152,7 +152,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from data.ensure_cache import ensure_cache
 from data.investable_universe import members_on  # noqa: E402
-from trading_calendar import last_trading_days
+from taa_common.signals import month_ends_from_index as _month_ends
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
@@ -238,9 +238,8 @@ HESTONSADKA_MODE_REGISTRY = {
 
 MODE_REGISTRY = HESTONSADKA_MODE_REGISTRY
 
-
-def _month_ends(idx: pd.DatetimeIndex) -> pd.DatetimeIndex:
-    return last_trading_days(idx)
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"HestonSadka": ["hs_ls", "hs_long", "hs_ls_10y", "hs_long_10y", "hs_reframed"]}
 
 
 class HestonSadka(Algo):

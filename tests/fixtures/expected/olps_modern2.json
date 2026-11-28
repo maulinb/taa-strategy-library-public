@@ -2,10 +2,10 @@
  "strategy": "strategy_olps_modern2",
  "mode": "dons",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.0939786622094061,
- "sharpe": 0.5865872086474924,
- "maxdd": -0.3849017166086268,
- "final_equity": 2.8731215687186893,
+ "generated": "2026-11-28",
+ "cagr": 0.051554300670615394,
+ "sharpe": 0.3684986053081421,
+ "maxdd": -0.39376386275216735,
+ "final_equity": 1.8051883452649855,
  "n_periods": 2961
 }

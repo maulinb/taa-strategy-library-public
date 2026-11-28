@@ -13,20 +13,35 @@ names refer to the same dict.
 
 ## 1. Modes
 
-| Mode | Risky leg (`pair[0]`) | Safe leg (`pair[1]`) |
+| Mode | Risky leg (`tickers["risky"]`) | Safe leg (`tickers["safe"]`) |
 |---|---|---|
 | `margrabe_spy_tlt` | SPY | TLT |
 | `margrabe_spy_agg` | SPY | AGG |
 | `margrabe_vnq_spy` | VNQ | SPY |
 
-**Registry entries carry `pair`, `label`, `citation` — there is no per-mode
-`tickers` dict in this file.** Ticker roles are positional: `pair[0]` is
-the risky asset, `pair[1]` the safe asset (`self.risky, self.safe =
-pair[0], pair[1]`).
+**Registry entries carry `tickers`, `label`, `citation`.** Ticker roles are
+named: `tickers["risky"]` is the risky asset, `tickers["safe"]` the safe
+asset (`self.risky, self.safe = tickers["risky"], tickers["safe"]`).
+
+Plus 2 labeled low-drawdown extension modes (Nov 25, 2026; audit §3) —
+NEW modes only, originals untouched (`margrabe_vnq_spy` is not extended
+in this batch):
+
+| Mode | Proxy chain | Seam | Label |
+|---|---|---|---|
+| `margrabe_spy_tlt_ext` | TLT ← VUSTX | 2002-07-30 | SPLICE (same 20y+ Treasury index) |
+| `margrabe_spy_agg_ext` | AGG ← VBMFX | 2003-09-29 | SPLICE (same Bloomberg US Aggregate index) |
+
+Same parameters as their base modes. The `_ext` modes are NOT
+auto-twinned with `_sahm` — they are added after the Sahm loop in the
+file. Measured overlap costs (audit §3.2): VUSTX vs TLT +0.06pp/yr,
+VBMFX vs AGG −0.01pp/yr. The VNQ panel artifact (never held by either
+mode) is dropped by the `_ext` panel scoping. Earliest track start
+1994-03-25 (runner-verified §10a).
 
 ## 2. Universe (exact tickers and roles)
 
-Per mode, the traded universe is exactly the two tickers of `pair`
+Per mode, the traded universe is exactly the two tickers of `tickers`
 (`self.investable = [risky, safe]`). Declared in
 `DATA_SOURCES["yahoo"]`: AGG, SPY, TLT, VNQ.
 
@@ -154,6 +169,20 @@ joint selloff (−27.7% SPY/TLT: delta slow to collapse because elevated
 vol dampens d1 — the formula protects against DIVERGENT legs, not
 correlated drawdowns); GFC 2008 (−20.7% SPY/AGG: textbook success, delta
 fell to ~12% risky at the trough).
+
+### 10a. Extension modes (runner-trial verified Nov 25, 2026)
+
+MaxDD is daily-basis unless stated; the monthly-basis figure follows in
+parentheses. All figures total-return legs, window ends 2026-11-23.
+Overlap window reproduces the original to the digit for both modes
+(max|equity-ratio − 1| ≈ 1e-15).
+
+- `margrabe_spy_tlt_ext`: **10.27% / 0.90 / −27.74% (−26.78% monthly)**
+  (1994-03-25 → 2026-11-23). Proxy chain TLT←VUSTX (SPLICE, seam
+  2002-07-30).
+- `margrabe_spy_agg_ext`: **9.87% / 0.93 / −21.38% (−19.46% monthly)**
+  (1994-03-25 → 2026-11-23). Proxy chain AGG←VBMFX (SPLICE, seam
+  2003-09-29).
 
 ## 11. Known deviations from the paper
 

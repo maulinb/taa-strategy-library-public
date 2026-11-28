@@ -25,6 +25,20 @@ One mode only. Parameters: `growth_sma_days = 200`,
 `level_threshold = 2.0` (percent), `momentum_days = 60`. The regime
 allocation table is role-keyed and resolved to tickers in `__init__`.
 
+Plus 1 labeled low-drawdown extension mode (Nov 25, 2026; audit §3) —
+NEW mode only, original untouched:
+
+| Mode | Proxy chain | Seam | Label |
+|---|---|---|---|
+| `dynamicmacro_reconstruction_ext` | DBC ← PCRIX | 2006-02-06 | PROXY (different index) |
+
+Same parameters as `dynamicmacro_reconstruction`. The `_ext` mode is
+NOT auto-twinned with `_sahm` — it is added after the Sahm loop in the
+file. Measured overlap cost PCRIX vs DBC −0.53pp/yr (2006–2026, audit
+§3.2; tracking error 10.3%/yr). Earliest track start 2005-08-24
+(runner-verified §11a). The extension keeps the do-not-attribute label:
+nothing is attributed to Sadek.
+
 ## 2. Universe (exact tickers and roles)
 
 | Role | Ticker | Purpose |
@@ -165,6 +179,21 @@ reconstruction's, not his. For scale: the file's docstring reports the
 reconstruction printed −2.37% Sep 2026 / −1.73% YTD vs the scoreboard's
 +3.3% / +16.8% — the gap is expected (rules not public) and is itself
 evidence against treating this as Sadek's strategy.
+
+### 11a. Extension modes (runner-trial verified Nov 25, 2026)
+
+MaxDD is daily-basis unless stated; the monthly-basis figure follows in
+parentheses. All figures total-return legs, window ends 2026-11-23.
+
+- `dynamicmacro_reconstruction_ext`: **8.55% / 0.84 / −20.80% (−16.87%
+  monthly)** (2005-08-24 → 2026-11-23). Proxy chain DBC←PCRIX (PROXY,
+  seam 2006-02-06). KNOWN DISCREPANCY: overlap-window dCAGR +0.0250pp
+  (orig 7.73% vs _ext 7.76%), 13 divergent days, first 2006-11-13 — the
+  200d SMA / 60d gauge windows reach into the pre-seam PCRIX leg, so the
+  Sep–Oct 2006 regime calls differ (original (False,False) 60% TLT/40%
+  SHY, _ext (True,False) 60% SPY/40% TLT); Nov 2006 onward both 60%
+  SPY/40% TLT. See the file docstring for the mechanism. **DO NOT
+  attribute these numbers to Sadek.**
 
 ## 12. Known deviations from the source
 

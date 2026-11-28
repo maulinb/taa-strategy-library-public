@@ -143,6 +143,12 @@ DRAWDOWN ANATOMY (observed, from the Oct 13, 2026 backtest, 2021-04 -> 2026-10):
 VALIDATION (measured Oct 13, 2026; PIT, price-only, next-open execution):
   econmoat  12.55% CAGR / 0.84 Sharpe / -25.29% MaxDD / 0.4x turnover-yr
             (2021-04-01 -> 2026-10-09, 12 semi-annual anchors)
+  Runner (Nov 11 run, after the Nov 14 #100 fill-aware-X fix): 12.26%
+  CAGR / 0.79 Sharpe / -25.29% MaxDD — reproduces the honest next-open
+  equity_net exactly (verified to machine precision). The 0.29pp CAGR gap
+  vs the Oct 13 standalone figure above is data vintage (Oct 13 vs Nov 11
+  panels), not an execution gap. Before the fix the runner reported
+  12.38% / 0.79 / -24.98%.
   Live-EMOT-window (2024-07-01 -> 2026-10-09): 13.28% CAGR / 0.98 Sharpe /
             -15.69% MaxDD, vs EMOT's published 13.21% annualized NAV
             (6/26/24 -> 12/31/25, total-return, net of 0.60% fee). The
@@ -337,15 +343,63 @@ class EconMoat(Algo):
         eq, to = sp.execute_next_open(closes, opens, B_m, self.gamma)
         X_d = closes.pct_change(fill_method=None).add(1.0).fillna(1.0)
         B_d = B_m.reindex(closes.index, method="ffill").fillna(0.0)
+        # Delay all-zero (trade-to-cash) month-end rows by one day: on a
+        # trade-to-cash day the honest return is the overnight gap on the
+        # OLD position plus exit costs, but B.shift(1)[trade day] would
+        # be the NEW (all-zero) weights, leaving the fill-aware X below
+        # nothing to attach that day's return to. Recording the old
+        # weights on the month-end row itself (the zero takes effect on
+        # the trade day, when the exit actually happens) closes that gap
+        # without touching re-entry days, where the NEW weights are what
+        # B.shift(1) must carry. (#100 Pattern-A refinement of #177.)
+        for T in B_m.index:
+            if float(B_m.loc[T].abs().sum()) == 0.0:
+                pos = closes.index.searchsorted(T, side="left")
+                if 0 < pos < len(closes.index):
+                    B_d.iloc[pos] = B_d.iloc[pos - 1].values
+        # Fill-aware X (fixed 2026-11-14 per #100 Pattern-A; same issue
+        # class as #177 darvas / #178 defabsret / #165 nr7). The honest
+        # engine compounds overnight (close->open) and intraday
+        # (open->close) separately, and trades at the OPEN of the day
+        # after month-end T (overnight gap belongs to the OLD position,
+        # new position earns intraday only, minus 2bps costs). The runner
+        # always computes (B.shift(1)*(X-1)) with X as close-to-close,
+        # which (a) credits the new position with the overnight gap it
+        # never earned, and (b) misses the overnight/intraday compounding
+        # split. Instead, encode the EXACT honest daily return R[d]
+        # uniformly into X_d[d] so that B.shift(1)[d] @ (X_d[d]-1) == R[d]
+        # to machine precision.
+        honest_rets = eq.pct_change().fillna(0.0).reindex(closes.index, fill_value=0.0)
+        n_cash_mismatch = 0
+        B_shifted = B_d.shift(1)
+        for day in closes.index:
+            if day not in X_d.index or day not in B_shifted.index:
+                continue
+            R = honest_rets.loc[day]
+            b = B_shifted.loc[day].values
+            w_sum = b.sum()
+            if w_sum > 1e-12:
+                X_d.loc[day] = 1.0 + R / w_sum
+            elif abs(R) > 1e-12:
+                # B=0 (all cash) so the runner records 0, but the honest
+                # return is non-zero. Cannot be encoded with zero
+                # weights; the runner will miss it. (Rare; the zero-row
+                # delay above closes trade-to-cash days, so this is only
+                # the very first trade day, which the runner drops anyway.)
+                n_cash_mismatch += 1
         res = AlgoResult(X_d.loc[eq.index], B_d.loc[eq.index])
         res.mode = self.mode
         res.execution = "open"
         res.equity_net = eq
         res.daily_turnover = to
+        res.n_cash_mismatch_days = n_cash_mismatch
         return res
 
 
 MODE_REGISTRY = {k: EconMoat for k in MODE_PARAMS}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"EconMoat": ["econmoat"]}
 
 
 # ============================================================

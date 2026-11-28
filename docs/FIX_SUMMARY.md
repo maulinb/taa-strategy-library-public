@@ -58,6 +58,7 @@ Single-page index tying [STUDY_FAILURES.md](STUDY_FAILURES.md) entries to commit
 | data | WBA in finrl | Keep via FMP history (President's decision) | [97f7051](https://github.com/maulinb/taa-strategy-library/commit/97f7051) | – | ticket closed | closed |
 | data | Stale caches not detected | Freshness preflight, cache checks, --refresh-data, snapshot rebuild, end-of-run data_report.csv | [cbb9f4f](https://github.com/maulinb/taa-strategy-library/commit/cbb9f4f) | 2 | see STUDY_FAILURES | fixed |
 | docs | Freshness / snapshot docs | AGENT_PROCEDURES §8.10, testdata README, STUDY_FAILURES | this commit | 4 | – | – |
+| month-end | Calendar month-end labels in 9 files (gpm/gpmv daily loops skipped rebalances whose month-end had no panel row) | trading_calendar.month_end / last_trading_days / relabel_month_end | [903e5c5d](https://github.com/maulinb/taa-strategy-library/commit/903e5c5d) | 9 (+9 specs) | 21 modes, 0 omitted; gpm 6.44->7.45%, gpmv 6.35->8.01% (restored rebalances, signals bit-identical); 19 modes <=0.22pp; investclock unchanged | fixed |
 
 ## 3. Reverted and not-committed changes
 

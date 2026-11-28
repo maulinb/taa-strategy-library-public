@@ -37,6 +37,20 @@ Modes:
                      paper short, no borrow/trade costs (pead-style engine)
   kst_trend        — Pring KST cross-sectional trend, monthly, next-open
 
+EXECUTION NOTE (Nov 14, 2026; #100 Pattern-A):
+  The long-only modes (`elder_triple`, `kst_trend`) use fill-aware X:
+  each day's X_d encodes the EXACT honest next-open daily return
+  (overnight on the old position + intraday on the new, minus 2bps
+  costs) uniformly, so the runner's close-to-close recomputation
+  (B.shift(1)*(X-1)) reproduces equity_net to machine precision.
+  Verified: runner elder_triple 2.52%/0.29/−18.63% == equity_net,
+  kst_trend 9.76%/0.50/−35.57% == equity_net (Nov 11 data vintage).
+  The all-zero (trade-to-cash) month-end row in B_d is delayed by one
+  day so the trade-day return has weights to attach to. Before this
+  fix the runner reported elder_triple 1.15%/0.13/−23.95% and
+  kst_trend 9.88%/0.51/−32.86%. `elder_triple_ls` is Convention-A
+  throughout and is NOT touched by this fix.
+
 SURVIVORSHIP/PIT NOTES:
   Membership is point-in-time (data/investable_universe.py); price panel
   covers 786 S&P 500 names from 2015. Delisted ever-members missing from
@@ -387,11 +401,57 @@ class ElderTriple(Algo):
 
         X_d = closes.pct_change(fill_method=None).add(1.0).fillna(1.0)
         B_d = B_m.reindex(idx, method="ffill").fillna(0.0)
+        # Delay all-zero (trade-to-cash) month-end rows by one day: on a
+        # trade-to-cash day the honest return is the overnight gap on the
+        # OLD position plus exit costs, but B.shift(1)[trade day] would
+        # be the NEW (all-zero) weights, leaving the fill-aware X below
+        # nothing to attach that day's return to. Recording the old
+        # weights on the month-end row itself (the zero takes effect on
+        # the trade day, when the exit actually happens) closes that gap
+        # without touching re-entry days, where the NEW weights are what
+        # B.shift(1) must carry. (#100 Pattern-A refinement of #177.)
+        for T in B_m.index:
+            if float(B_m.loc[T].abs().sum()) == 0.0:
+                pos = idx.searchsorted(T, side="left")
+                if 0 < pos < len(idx):
+                    B_d.iloc[pos] = B_d.iloc[pos - 1].values
+        # Fill-aware X (fixed 2026-11-14 per #100 Pattern-A; same issue
+        # class as #177 darvas / #178 defabsret / #165 nr7). The honest
+        # engine above compounds overnight (close->open) and intraday
+        # (open->close) separately, and trades at the OPEN of the day
+        # after month-end T (overnight gap belongs to the OLD position,
+        # new position earns intraday only, minus 2bps costs). The runner
+        # always computes (B.shift(1)*(X-1)) with X as close-to-close,
+        # which (a) credits the new position with the overnight gap it
+        # never earned, and (b) misses the overnight/intraday compounding
+        # split. Instead, encode the EXACT honest daily return R[d]
+        # uniformly into X_d[d] so that B.shift(1)[d] @ (X_d[d]-1) == R[d]
+        # to machine precision. (_run_ls is Convention-A throughout and
+        # is NOT touched by this fix.)
+        honest_rets = eq.pct_change().fillna(0.0).reindex(idx, fill_value=0.0)
+        n_cash_mismatch = 0
+        B_shifted = B_d.shift(1)
+        for day in idx:
+            if day not in X_d.index or day not in B_shifted.index:
+                continue
+            R = honest_rets.loc[day]
+            b = B_shifted.loc[day].values
+            w_sum = b.sum()
+            if w_sum > 1e-12:
+                X_d.loc[day] = 1.0 + R / w_sum
+            elif abs(R) > 1e-12:
+                # B=0 (all cash) so the runner records 0, but the honest
+                # return is non-zero. Cannot be encoded with zero
+                # weights; the runner will miss it. (Rare; the zero-row
+                # delay above closes trade-to-cash days, so this is only
+                # the very first trade day, which the runner drops anyway.)
+                n_cash_mismatch += 1
         res = AlgoResult(X_d.loc[eq.index], B_d.loc[eq.index], initial_wealth=initial_wealth)
         res.mode = self.mode
         res.execution = "open"
         res.equity_net = eq / eq.iloc[0] * initial_wealth
         res.daily_turnover = to_s
+        res.n_cash_mismatch_days = n_cash_mismatch
         return res
 
     # --------------------------------------------------------
@@ -431,6 +491,9 @@ class ElderTriple(Algo):
 
 
 MODE_REGISTRY = {k: ElderTriple for k in MODE_PARAMS}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"ElderTriple": ["elder_triple", "elder_triple_ls", "kst_trend"]}
 
 # Per-algorithm ticker roles — the single place to update tickers
 # for elder. Algo logic reads tickers from here; never

@@ -84,6 +84,13 @@ SOURCE:
     MaxDD, 2006-2025 total-return). Our MaxDDs are shallower (no GFC in
     our window) and our CAGRs price-only; the ordering is the finding.
     See data/magicquality_validation_20261011.csv.
+  - FIX 2026-11-14 (#16, MONTHEND): `months` moved from `stock_pit.monthly_index()`
+    (calendar month-ends) to `trading_calendar.last_trading_days(closes.index)`; December
+    anchors are now last trading days. Runner trial, frozen Nov 10, 2026 snapshot:
+    magic_quality 13.82% -> 13.62% / 0.76 -> 0.75 / -35.50% MaxDD; magic_cheap 8.06% ->
+    8.13% / 0.32 -> 0.33 / -57.44%; magic_combo 11.35% -> 11.29% / 0.57 -> 0.56 /
+    -37.33% (2016-01-04 -> 2026-10-09). The Oct-11 validation figures above are pre-fix;
+    re-measure at the next validation run.
 
 SURVIVORSHIP/DATA-COVERAGE WARNING (Oct 11, 2026):
   Membership is point-in-time (data/investable_universe.py), but the
@@ -157,6 +164,7 @@ import pandas as pd
 
 from algo import Algo
 from result import AlgoResult
+from trading_calendar import last_trading_days, month_end
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import stock_pit as sp  # noqa: E402
@@ -274,9 +282,15 @@ class MagicQuality(Algo):
 
     def run(self, S=None, n_jobs=1, log_progress=True):
         closes, opens = sp.load_ohlcv()
-        months = sp.monthly_index()
+        # Month labels are last TRADING days (§2.2; fixed 2026-11-14, #16):
+        # the old sp.monthly_index() returned calendar month-ends, so the
+        # December anchors were calendar-labelled and the panels/closes_m
+        # joins below were calendar-labelled too. Same month coverage as
+        # before (Jan 2015 onward), labels moved to the last trading day.
+        months = last_trading_days(closes.index)
+        months = months[months >= pd.Timestamp("2015-01-01")]
         panels = sp.build_panels(sp.full_panel_specs(), months=months)
-        closes_m = closes[closes.notna().any(axis=1)].resample("ME").last()
+        closes_m = month_end(closes[closes.notna().any(axis=1)], "last")
         B_m = self._monthly_weights(months, panels, closes_m)
         eq, to = sp.execute_next_open(closes, opens, B_m, self.gamma)
         X_d = closes.pct_change(fill_method=None).add(1.0).fillna(1.0)
@@ -290,6 +304,9 @@ class MagicQuality(Algo):
 
 
 MODE_REGISTRY = {k: MagicQuality for k in MODE_PARAMS}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"MagicQuality": ["magic_quality", "magic_cheap", "magic_combo"]}
 
 
 # ============================================================

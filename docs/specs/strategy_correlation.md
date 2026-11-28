@@ -26,6 +26,20 @@ All modes: long-only, monthly rebalance, trailing-252-trading-day
 lookback of daily simple returns. They differ only in universe and
 weighting method.
 
+Plus 1 labeled low-drawdown extension mode (Nov 25, 2026; audit §3) —
+NEW mode only, originals untouched (the other three modes are not
+extended in this batch):
+
+| Mode | Proxy chain | Seam | Label |
+|---|---|---|---|
+| `us_maxdiv_ext` | DBC ← PCRIX | 2006-02-06 | PROXY (different index) |
+
+Same parameters as `us_maxdiv` (US 11-ETF universe, `maxdiv` method).
+The `_ext` mode is NOT auto-twinned with `_sahm` — it is added after the
+Sahm loop in the file. Measured overlap cost PCRIX vs DBC −0.53pp/yr
+(2006–2026, audit §3.2; tracking error 10.3%/yr). Earliest track start
+2005-11-30 (runner-verified §11a).
+
 ## 2. Universe (exact tickers and roles)
 
 **US 11-ETF universe** (`us_mincorr`, `us_erc`, `us_maxdiv`):
@@ -208,6 +222,16 @@ all 2007-01-31 → 2026-10-16:
 The figures above are post-fix. (Sharpe = CAGR/vol, no risk-free
 rate — library convention; daaport's Sharpe convention is
 undisclosed, so the Sharpe gap vs daaport's 0.43 is methodological.)
+
+### 11a. Extension modes (runner-trial verified Nov 25, 2026)
+
+MaxDD is daily-basis unless stated; the monthly-basis figure follows in
+parentheses. All figures total-return legs, window ends 2026-11-23.
+
+- `us_maxdiv_ext`: **6.49% / 0.84 / −22.69% (−20.12% monthly)**
+  (2005-11-30 → 2026-11-23). Proxy chain DBC←PCRIX (PROXY, seam
+  2006-02-06). Overlap window reproduces the original to the digit
+  (252d lookback fully post-seam at the original's Jan 2007 start).
 
 ## 12. Known deviations from the papers
 

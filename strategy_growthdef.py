@@ -129,6 +129,7 @@ sys.path.insert(0, REPO_ROOT)
 from algo import Algo  # noqa: E402
 from data.ensure_cache import ensure_cache  # noqa: E402
 from result import AlgoResult  # noqa: E402
+from taa_common.metrics import perf_stats  # noqa: E402
 
 # Explicit data sources (self-loading; declare-then-use exempt).
 # TNX (^TNX daily yield) auto-builds via data/pull_tnx_daily.py on first use.
@@ -308,6 +309,9 @@ GROWTHDEF_MODE_REGISTRY = {
 
 MODE_REGISTRY = GROWTHDEF_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"GrowthDef": ["growthdef_smooth", "growthdef_5050", "growthdef_100G"]}
+
 
 class GrowthDef(Algo):
     """Xiong (2026) continuous smooth-score growth/defensive allocation."""
@@ -372,12 +376,11 @@ __all__ = ["GrowthDef", "GROWTHDEF_MODE_REGISTRY", "MODE_REGISTRY", "compute_sco
 
 
 def _stats(equity: pd.Series):
-    r = equity.pct_change().dropna()
-    yrs = (equity.index[-1] - equity.index[0]).days / 365.25
-    cagr = float(equity.iloc[-1] ** (1 / yrs) - 1)
-    sharpe = float(r.mean() / r.std() * np.sqrt(252)) if r.std() else np.nan
-    dd = float((equity / equity.cummax() - 1).min())
-    turn = None
+    # Canonical definitions, proposal #34
+    s = perf_stats(equity)
+    cagr = float(s["CAGR"])
+    sharpe = float(s["Sharpe"])
+    dd = float(s["MaxDD"])
     return cagr, sharpe, dd
 
 

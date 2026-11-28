@@ -17,6 +17,15 @@ SOURCE:
     offline). OHLC now comes from data/donchian_ohlc_<ticker>.csv,
     downloaded once and cached; signals are unchanged (same
     reindex-then-rolling construction).
+  - 2026-11-19 fix #228 (double execution lag): the inner .shift(1) on
+    both weights paths was removed per Convention A (the runner applies
+    the single execution lag). Post-fix runner trial (data through
+    2026-11-10): turtle_s1 4.14%/0.63/-12.76%, turtle_s2 3.53%/0.49/
+    -17.84%, turtle_s1_ls -0.60%/-0.07/-25.58%, turtle_s2_ls 0.39%/
+    0.04/-23.97%, donchian_channel_regime 5.64%/0.53/-31.13% (pre-fix:
+    4.88/4.32/0.11/1.08/7.87% CAGR). Every mode falls — the accidental
+    extra day had acted as a confirmation filter; the lower numbers are
+    the honest cost of Convention-A correctness.
 
 Donchian Channel / Turtle Trading system.
 
@@ -37,7 +46,10 @@ Turtle rules implemented:
 
 ETF adaptations (flagged):
   A1: OHLC from yfinance (shared cache holds closes only). Breakout
-      signals use close vs prior channel; fills assumed at close t+1.
+      signals use close vs prior channel. weights() returns signal-date
+      weights per Convention A (#228: the old inner shifts that baked a
+      second lag into the returned weights were removed); the runner
+      applies the single execution lag, so fills occur at close t+1.
   A2: Weight capped at 1.0 (long/flat) or [-1, 1] (long/short). The
       Turtles used futures leverage; we do not exceed 100% per side.
   A3: donchian_channel_regime mode is NOT a Turtle rule -- it is a
@@ -132,6 +144,9 @@ DONCHIAN_MODE_REGISTRY = {
     "turtle_s2_ls": {"system": 2, "long_short": True, "tickers": _TICKERS},
     "donchian_channel_regime": {"system": 0, "long_short": False, "tickers": _TICKERS},
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"DonchianTurtle": ["turtle_s1", "turtle_s2", "turtle_s1_ls", "turtle_s2_ls", "donchian_channel_regime"]}
 
 RISK_PCT = 0.01  # 1% equity risk per unit at 1N
 STOP_N = 2.0  # stop-loss at 2N
@@ -319,12 +334,18 @@ class DonchianTurtle(Algo):
                 w = float(np.clip(w, 0, 1))
             pos_weight.loc[dt] = w
 
-        return pos_weight.shift(1).fillna(0.0)
+        # #228: removed inner .shift(1) -- double execution lag. weights()
+        # returns signal-date weights per Convention A; the runner applies
+        # the single execution lag.
+        return pos_weight
 
     def _regime_positions(self, high: pd.Series, low: pd.Series, close: pd.Series):
         hi55, lo55 = _donchian(high, low, 55)
         rng = (hi55 - lo55).replace(0, np.nan)
-        pct = ((close - lo55) / rng).clip(0, 1).shift(1)
+        # #228: removed inner .shift(1) -- double execution lag. weights()
+        # returns signal-date weights per Convention A; the runner applies
+        # the single execution lag.
+        pct = ((close - lo55) / rng).clip(0, 1)
         w_spy = pd.Series(0.5, index=close.index)
         w_spy[pct > 0.8] = 1.0
         w_spy[pct < 0.2] = 0.0

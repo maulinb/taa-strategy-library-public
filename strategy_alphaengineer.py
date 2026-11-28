@@ -12,8 +12,9 @@ SOURCE:
     retrievable in this sweep — NOT built (follow-up when Part 1/Part 3
     is readable).
   - What we implemented:
-    Universe: S&P 500 + Nasdaq 100 + Dow 30 PIT members (repo membership
-    files), price > $3, 90-day average daily $ volume >= $100k.
+    Universe: S&P 500 + Nasdaq 100 + Dow 30 PIT members
+    (data.investable_universe.members_on, #33), price > $3, 90-day
+    average daily $ volume >= $100k.
     Every 28 days: rank every stock 0-100 (percentile) on each factor;
     composite = equal-weighted average of factor ranks (weights chosen
     a priori, per the post); split into 5 equal-count buckets; hold the
@@ -96,19 +97,22 @@ WHERE TO FIND RESULTS:
     data/fundamentals_pit_q.csv (PIT quarterly, acceptedDate).
   - Source: 2-factor B5 13.42%/yr; 3-factor B5 14.02%/yr, buckets
     4.07/8.63/10.28/12.22/14.02 (2011-2025, Russell 3000, no costs).
-  - Our smoke-run numbers: filled in after the first run below.
-  - Smoke run 2026-10-18 (~2016-03 -> 2026-10-09, large-cap PIT, no costs):
-      ae_vm  (2-factor B5): 11.56% CAGR / 0.70 Sharpe / -37.18% MaxDD
-      ae_vmq (3-factor B5): 13.18% / 0.77 / -35.96%
-      3-factor bucket ladder B1..B5: 11.54 / 10.42 / 11.56 / 13.16 / 13.18%
-      single-factor B5 (same window): value 11.51%/0.66,
+  - Smoke run 2026-11-10 (re-run after the market-cap fix, issue #82;
+    ~2016-03 -> 2026-10-09, large-cap PIT, no costs):
+      ae_vm  (2-factor B5): 11.30% CAGR / 0.66 Sharpe / -43.01% MaxDD
+      ae_vmq (3-factor B5): 13.26% / 0.77 / -36.79%
+      3-factor bucket ladder B1..B5: 11.86 / 9.97 / 12.37 / 12.68 / 13.26%
+      single-factor B5 (same window): value 11.51%/0.66 [PRE-FIX —
+        stale: value used scrambled market caps, needs re-run],
         momentum 14.66%/0.77, quality 12.88%/0.74.
+    Pre-fix smoke (2026-10-18): ae_vm 11.56%/0.70/-37.18%, ae_vmq
+    13.18%/0.77/-35.96%; ladder 11.54/10.42/11.56/13.16/13.18%.
     vs source 2011-2025 (Russell 3000, no costs): 2f B5 13.42%;
     3f B5 14.02%, ladder 4.07/8.63/10.28/12.22/14.02; IWV 13.32%.
     VERDICT: MIXED. What replicates: top-bucket power (B5 is the best
-    bucket), factor additivity (3f beats 2f by +1.6pp — quality adds
+    bucket), factor additivity (3f beats 2f by +2.0pp — quality adds
     value, the "1+1=4" machinery works). What does NOT replicate:
-    (a) the full monotonic ladder — B1-B3 are flat ~10.4-11.6% on a
+    (a) the full monotonic ladder — B1-B3 are flat ~10.0-12.4% on a
     large-cap-only universe (the source's bottom-bucket spread is driven
     by small-cap junk we don't hold); (b) the headline "no factor beats
     the index alone" — in our 2016-2026 window momentum ALONE (14.66%)
@@ -118,7 +122,28 @@ WHERE TO FIND RESULTS:
     incremental value is negative in our test window. Promotion
     recommendation: WEAK unless the 5-factor version (growth+size from
     Part 1) is built and re-validated.
-  - Paper map row: added only if/when promoted.
+  - Runner, targeted trial 2026-11-10 (FILE_FILTER trial, 5 modes
+    planned, 0 skipped; window 2016-02-10 -> 2026-10-09, large-cap
+    PIT, no costs; runner Sharpe = CAGR/vol, CAGR annualized by
+    calendar years):
+      ae_vm: 11.28% CAGR / 0.59 Sharpe / -43.01% MaxDD
+      ae_vmq: 13.24% / 0.72 / -36.79%
+    Runner matches standalone to the second decimal on CAGR — timing
+    is now identical; the small gaps are the Sharpe/CAGR conventions.
+  - Fixes 2026-11-10 (issues #81, #82): (1) run() previously returned
+    the pre-shifted book Be = B.shift(1), so the runner applied each
+    book one trading day late (t+2 vs standalone t+1); fixed to
+    return the decision-date-aligned B. (2) Market cap previously
+    used liq_idx.get_indexer(use) positions into the cand-ordered
+    price array, so each name after the first screened-out member
+    got the wrong stock's price; fixed to each name's own close.
+    The scrambled prices had flattered the value leg: ae_vm MaxDD
+    deepened -37.18% -> -43.01% (standalone) and -37.42% -> -43.01%
+    (runner) on the fix, and ae_vm CAGR fell 11.56% -> 11.30%.
+    Pre-fix runner (Nov 1 full-library run): ae_vm 11.22%/0.62/
+    -37.42%, ae_vmq 12.84%/0.71/-36.14%.
+  - Paper map row: added on promotion (data/paper_algorithm_map.csv
+    line 1021); updated 2026-11-10 with post-fix runner numbers.
 
 MAINTENANCE NOTE FOR AI AGENTS:
   If you modify this strategy's logic, thresholds, universe, rebalance
@@ -141,6 +166,7 @@ import numpy as np
 import pandas as pd
 
 from algo import Algo  # noqa: F401  (imported for style parity)
+from data.investable_universe import members_on
 from result import AlgoResult  # noqa: F401
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -191,21 +217,17 @@ def _load_volumes() -> pd.DataFrame:
     return all_v.loc[:, ~all_v.columns.duplicated(keep="first")].sort_index()
 
 
-def _load_membership() -> pd.DataFrame:
-    parts = []
+def _pit_members(t: pd.Timestamp) -> set:
+    """S&P 500 + Nasdaq 100 + Dow 30 PIT members on date t.
+
+    Shared helper (data.investable_universe.members_on) replaces the
+    local three-CSV concat + filter (#33); same spell rule (a ticker
+    is a member if it was a member of ANY of the three indexes).
+    """
+    out = set()
     for name in ("sp500", "nasdaq100", "dow30"):
-        m = pd.read_csv(os.path.join(REPO_ROOT, "data", "membership", f"{name}.csv"))
-        parts.append(m[["ticker", "date_added", "date_removed"]])
-    m = pd.concat(parts, ignore_index=True)
-    m["date_added"] = pd.to_datetime(m["date_added"], errors="coerce")
-    m["date_removed"] = pd.to_datetime(m["date_removed"], errors="coerce")
-    # A ticker is a member if it was a member of ANY of the three indexes.
-    return m
-
-
-def _pit_members(m: pd.DataFrame, t: pd.Timestamp) -> set:
-    sub = m[(m["date_added"] <= t) & (m["date_removed"].isna() | (m["date_removed"] > t))]
-    return set(sub["ticker"].unique().tolist())
+        out |= set(members_on(name, t))
+    return out
 
 
 def _load_fundamentals() -> pd.DataFrame:
@@ -269,6 +291,9 @@ AE_MODE_REGISTRY = {
 
 MODE_REGISTRY = AE_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"AlphaEngineer": ["ae_vm", "ae_vmq"]}
+
 
 @dataclass
 class AlphaEngineerResults:
@@ -302,7 +327,6 @@ class AlphaEngineer(Algo):
     def run(self, price_df: pd.DataFrame = None) -> AlphaEngineerResults:
         prices = _load_prices().replace(0, np.nan)
         volumes = _load_volumes()
-        m = _load_membership()
         fund = _load_fundamentals()
         idx = prices.index
         cols = prices.columns.tolist()
@@ -326,7 +350,7 @@ class AlphaEngineer(Algo):
 
         for d in sel_dates:
             j = sel_pos[d]
-            members = _pit_members(m, d)
+            members = _pit_members(d)
             cand = [c for c in cols if c in members]
             if len(cand) < 50:
                 continue
@@ -359,7 +383,7 @@ class AlphaEngineer(Algo):
             if len(use) < 50:
                 continue
             prows = pit.loc[use]
-            mcap = last_px[liq_idx.get_indexer(use)] * prows["weightedAverageShsOutDil"].values
+            mcap = pd.Series(last_px, index=cand).loc[use].values * prows["weightedAverageShsOutDil"].values
             with np.errstate(all="ignore"):
                 ev = mcap + prows["totalDebt"].values - prows["cashAndCashEquivalents"].values
                 ebit_yield = prows["operatingIncome_ttm"].values / ev
@@ -417,7 +441,7 @@ class AlphaEngineer(Algo):
                 be = Bb.shift(1).fillna(0.0)
                 pb = (be * (Xg - 1.0)).sum(axis=1)
                 bucket_equity[b] = (1.0 + pb.fillna(0.0)).cumprod()
-        return AlphaEngineerResults(B=Be, X=Xg, equity=equity, bucket_equity=bucket_equity)
+        return AlphaEngineerResults(B=B, X=Xg, equity=equity, bucket_equity=bucket_equity)
 
 
 __all__ = ["AlphaEngineer", "AE_MODE_REGISTRY", "AlphaEngineerResults", "MODE_REGISTRY"]

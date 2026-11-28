@@ -35,9 +35,29 @@ SOURCE:
       We use trailing 252-trading-day total return of the asset minus
       trailing 252-day total return of SHY (short-Treasury cash proxy), as
       an ETF-observable "paid to participate" proxy.
-      D3. No financing/leverage costs modeled (paper: bonds at LIBOR+50bps,
-      trend at LIBOR+100bps; cash at LIBOR-50bps; 5bps per-trade costs).
-      Library convention: weights only, no cost drag.
+      D3. Financing / cash leg (Nov 20, 2026 cash-leg fix): the cash
+      leg — the uninvested remainder 1 - sum(B) — earns the 3-month
+      T-bill rate via the synthetic TBILL total-return series from
+      FRED DTB3 (same PIT-fixed construction as strategy_ivy.py /
+      strategy_kalmantrend.py; BIL the fund starts 2007-05-30, after
+      this strategy's 2007-01-31 start, so the synthetic preserves the
+      full window). The remainder is usually NEGATIVE (leverage ~3.8x
+      invested gross): a negative TBILL weight means the leverage is
+      financed at the T-bill rate. The paper's cash earns LIBOR-50bps
+      (Appendix, Margin Assumptions: "all cash (idle cash + cash
+      posted for derivatives margin) earn the same LIBOR - 50bps" —
+      verified from the paper Nov 20, 2026); the library uses the
+      DTB3 T-bill rate instead (labeled gap: the LIBOR-minus-T-bill
+      spread less 50bps, small). Instrument-level financing (paper:
+      bonds LIBOR+50bps, trend LIBOR+100bps) and 5bps per-trade costs
+      are still NOT modeled. SHY remains the carry-proxy reference
+      only — it is not the cash leg. Before the fix the remainder
+      earned flat 0%: runner rptrend_full 19.30%/1.10/-30.85% ->
+      15.91%/0.91/-34.33% (2007-01-31 -> 2026-11-20); standalone
+      20.03%/1.16/-47.50% -> 15.99%/0.92/-49.09%. The ~3.4-4.0pp
+      CAGR cost is the T-bill rate charged on ~2.2x average net
+      borrowing — the paper's own figures include financing, so this
+      moves our figures toward the paper's.
       D4. Vol target uses trailing 52w covariance of daily sleeve returns;
       paper's realized vol ran ~16.2% on a 15% target; same expected here.
       D5. Sleeves with <0.5% trailing annualized vol (e.g. a fully-flat
@@ -83,37 +103,54 @@ PAPER-UNIQUE ITEMS:
     vols: 15.4% vanilla / 15.6% optimized).
   - 52-week lookback for both the ERC covariance and the trend-sleeve
     vol/carry windows.
+  - Cash leg: the uninvested remainder (1 - sum(B)) earns the 3-month
+    T-bill rate (synthetic TBILL from FRED DTB3; paper: cash at
+    LIBOR-50bps, Appendix Margin Assumptions). Usually negative —
+    leverage financed at the T-bill rate. SHY is the carry-proxy
+    reference only, not the cash leg (Nov 20, 2026 cash-leg fix).
 
 DRAWDOWN ANATOMY:
-  (Observed from our ETF-proxy backtest, rptrend_full, 2007-02-28 ->
-  2026-10-13: 19.75% CAGR / 1.12 Sharpe / -47.50% MaxDD / 17.6% vol /
-  381% avg gross exposure. All episodes observed, none inferred.)
-  1. Sep 2021 -> Mar 2023, -47.5% (recovered Oct 2025). The 2022 joint
-     stock/bond crash hitting ~3.8x levered ERC sleeves: the bonds sleeve
-     (highest ERC weight from low trailing vol) rode the fastest bond
-     drawdown in history; the carry-trend sleeve gained +26.0% in 2022 but
-     could not offset levered duration losses, then gave back -14.8% in
-     2023 as trends reversed. Lesson: vol-target leverage calibrated on
-     trailing vol de-risks slowly into a vol-regime change; the paper's
-     2022 diversification story holds at the sleeve level, but leverage
-     dominates at the portfolio level.
-  2. May -> Jun 2007, -24.6% (recovered Oct 2007). Start-up episode:
-     pre-crisis calm compressed trailing vol, pushing leverage to ~4.6x,
-     so the June-2007 subprime wobble (~5% at the sleeve level) printed
-     -24.6%. Lesson: vol-target leverage is maximal exactly when
-     complacency is highest -- the classic risk-parity leverage trap.
-  3. Jan -> Feb 2018, -23.4% (recovered Mar 2019). Volmageddon: the vol
-     spike crushed the levered RP sleeves; the trend sleeve finished 2018
-     at +1.0%, whipsawed by the V-shape (long equities into the spike,
-     flat through the snapback).
-  (rptrend_notrend worst: Dec 2021 -> Oct 2022, -44.9%: same 2022 episode
-  without the trend cushion; its COVID episode, Mar 2020, was -32.7%.)
+  (Observed from our ETF-proxy backtest, rptrend_full, 2007-01-31 ->
+  2026-11-20, AFTER the Nov 20, 2026 cash-leg fix: 15.99% CAGR / 0.92
+  Sharpe / -49.09% MaxDD / 17.3% vol / 380% avg invested gross exposure
+  (602% incl. the TBILL financing leg). All episodes observed, none
+  inferred. Pre-fix figures for comparison: 20.03% / 1.16 / -47.50%.)
+  1. Sep 2021 -> Oct 2023, -49.09% (NOT yet recovered as of Nov 2026).
+     The 2022 joint stock/bond crash hitting ~3.8x levered ERC sleeves:
+     the bonds sleeve (highest ERC weight from low trailing vol) rode
+     the fastest bond drawdown in history; the carry-trend sleeve
+     gained +26.0% in 2022 but could not offset levered duration
+     losses, then gave back -14.8% in 2023 as trends reversed. The
+     T-bill financing leg deepened the trough vs pre-fix (-47.50% to
+     Mar 2023, recovered Oct 2025) and delayed the recovery: the
+     financing drag compounds through the drawdown. Lesson: vol-target
+     leverage calibrated on trailing vol de-risks slowly into a
+     vol-regime change; the paper's 2022 diversification story holds
+     at the sleeve level, but leverage dominates at the portfolio
+     level — and financing costs make that dominance worse, not better.
+  2. Jan -> Feb 2018, -23.53% (recovered May 2019). Volmageddon: the
+     vol spike crushed the levered RP sleeves; the trend sleeve
+     finished 2018 at +1.0%, whipsawed by the V-shape (long equities
+     into the spike, flat through the snapback).
+  3. Mar -> Oct 2008, -23.18% (recovered Nov 2009). GFC: the levered
+     sleeves rode the equity drawdown into the October waterfall; the
+     trend sleeve's crisis gains were not enough to offset ~3.5x
+     leverage.
+  (rptrend_notrend worst: Dec 2021 -> Oct 2023, -47.09%: same 2022 episode
+  without the trend cushion; its COVID episode, Mar 2020, was -32.77%.)
 
 WHERE TO FIND RESULTS:
   - Paper map: data/paper_algorithm_map.csv (search for this filename --
     has our result vs the source's claimed result, both windows stated)
   - Full library run: data/final_summary_report.csv (CAGR/Sharpe/MaxDD
     across all strategies, same window)
+  - Cash-leg fix trial (Nov 20, 2026, runner FILE_FILTER, panel through
+    2026-11-20): rptrend_full 19.30%/1.10/-30.85% (pre-fix) ->
+    15.91%/0.91/-34.33% (post-fix); rptrend_notrend 16.60%/0.96/-40.08%
+    -> 13.44%/0.78/-40.66%. NOTE: the runner's MaxDD column for this
+    strategy is suspect (see spec §11: code-verified -49.09% / -47.09%
+    vs runner -34.33% / -40.66%) — a pre-existing runner-path
+    discrepancy, unchanged by the cash-leg fix.
   - Strategy-specific: none -- see paper map and full library run
   - Plots: plots/ (dashboard PNGs named by strategy)
 
@@ -141,6 +178,8 @@ DIFFERENCE vs strategy_riskparitytf.py (Clare et al. / AllocateSmartly):
   every construction detail.
 """
 
+import os
+
 import numpy as np
 import pandas as pd
 
@@ -153,10 +192,13 @@ from result import AlgoResult
 DATA_SOURCES = {
     "yahoo": ["DBC", "EEM", "EFA", "GLD", "IEF", "SHY", "SPY", "TLT"],
     "fmp": [],
-    "fred": [],
+    "fred": ["DTB3"],
     "parquet": [],
     "csv": [],
 }
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+DATA = os.path.join(HERE, "data")
 
 # ============================================================
 # BHANSALI RISK PARITY + CARRY-FILTERED TREND — MODE REGISTRY
@@ -165,6 +207,13 @@ BHANSALI_MODE_REGISTRY = {
     "rptrend_full": {
         "label": "Bhansali Risk Parity + Carry-Filtered Trend (3 sleeves)",
         "sleeves": ["stocks", "bonds", "trend"],
+        "tickers": {
+            "stocks": "SPY",
+            "bonds": "IEF",
+            "cash": "SHY",
+            "cash_leg": "TBILL",
+            "trend": ["SPY", "EFA", "EEM", "IEF", "TLT", "DBC", "GLD"],
+        },
         "citation": (
             "Bhansali et al., J. Alternative Investments 2025: risk parity "
             "across stocks/bonds/carry-trend, equal vol contribution, 52w "
@@ -176,6 +225,13 @@ BHANSALI_MODE_REGISTRY = {
     "rptrend_notrend": {
         "label": "Bhansali Risk Parity, stocks+bonds only (baseline)",
         "sleeves": ["stocks", "bonds"],
+        "tickers": {
+            "stocks": "SPY",
+            "bonds": "IEF",
+            "cash": "SHY",
+            "cash_leg": "TBILL",
+            "trend": ["SPY", "EFA", "EEM", "IEF", "TLT", "DBC", "GLD"],
+        },
         "citation": (
             "Bhansali et al. 2025 baseline: risk parity across stocks/bonds "
             "only, equal vol contribution, 52w covariance, 15% vol target; "
@@ -184,19 +240,66 @@ BHANSALI_MODE_REGISTRY = {
     },
 }
 
-# ETF proxies for the paper's futures-based sleeves.
-STOCK_TICKER = "SPY"  # paper: S&P 500 E-mini futures
-BOND_TICKER = "IEF"  # paper: Bloomberg US Aggregate (IEF = 7-10y Treasury)
-CASH_TICKER = "SHY"  # cash reference for the carry proxy (1-3y Treasury)
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"BhansaliRiskParityTrend": ["rptrend_full", "rptrend_notrend"]}
 
-# Trend-sleeve universe: liquid multi-asset ETFs (paper: 78 liquid futures
-# across equities, interest rates, currencies, commodities).
-TREND_UNIVERSE = ["SPY", "EFA", "EEM", "IEF", "TLT", "DBC", "GLD"]
+# ETF proxies for the paper's futures-based sleeves (per-mode "tickers"
+# roles in BHANSALI_MODE_REGISTRY: stocks SPY = S&P 500 E-mini futures;
+# bonds IEF = Bloomberg US Aggregate; cash SHY = carry-proxy reference;
+# trend = liquid multi-asset ETFs for the paper's 78 liquid futures).
 
 VOL_TARGET = 0.15  # paper: all portfolios target 15% volatility
 COV_LOOKBACK_DAYS = 252  # paper: 52-week lookback for covariance/volatility
 TREND_MA_DAYS = 200  # paper: 200-day moving average for the trend signal
 CARRY_LOOKBACK_DAYS = 252  # trailing window for the carry proxy
+
+
+# ============================================================
+# SYNTHETIC T-BILL CASH LEG (Nov 20, 2026 cash-leg fix)
+# ============================================================
+# Same PIT-fixed construction as strategy_ivy.py /
+# strategy_kalmantrend.py (which matches strategy_shu_jump.py):
+# monthly simple return = (DTB3 annualized %) / 12, spread evenly
+# (geometric) across the month's trading days, accruing at the rate
+# observed at the end of month m-1 — the rate actually known when
+# month m begins. BIL the fund starts 2007-05-30, after this
+# strategy's 2007-01-31 start, so the synthetic preserves the full
+# window. Validated Nov 2026 (ivy): 1.52% CAGR vs BIL's 1.39% over
+# 2007-05-30 -> 2026-11-10 (gap ~ BIL's expense ratio; the synthetic
+# series carries no fund fee).
+from functools import lru_cache
+
+
+@lru_cache(maxsize=1)
+def _load_dtb3():
+    """Daily 3-month T-bill rate (annualized %, FRED DTB3), local cache."""
+    from data_loader import load_fred_with_fallback
+
+    dtb3 = load_fred_with_fallback("DTB3", csv_path=os.path.join(DATA, "fred_cache.csv"), force_local=True)
+    if dtb3 is None or dtb3.dropna().empty:
+        raise ValueError("FRED DTB3 unavailable — cannot build T-bill leg.")
+    return dtb3.ffill()
+
+
+def _synthetic_tbill_prices(dates: pd.DatetimeIndex, dtb3: pd.Series) -> pd.Series:
+    """Daily synthetic T-bill total-return price series (see above)."""
+    dtb3 = dtb3.reindex(dates).ffill().bfill()
+    me = dtb3.dropna(how="all").groupby(dtb3.dropna(how="all").index.to_period("M")).tail(1)
+    me.index = pd.DatetimeIndex(me.index).to_period("M").to_timestamp("M")
+    monthly_ret = me / 100.0 / 12.0
+    # Shift by one month: month m's accrual uses month m-1's month-end
+    # rate. The first month has no prior rate; the bfill below covers
+    # that single edge month.
+    monthly_ret = monthly_ret.set_axis(monthly_ret.index.to_period("M")).shift(1)
+    monthly_ret.index = monthly_ret.index.to_timestamp("M")
+    month_end = dates.to_period("M").to_timestamp("M")
+    months = pd.DatetimeIndex(sorted(set(month_end)))
+    r_m = monthly_ret.reindex(months).ffill().bfill()
+    n_days = month_end.value_counts()
+    r_m_day = r_m.reindex(month_end).to_numpy()
+    n_day = n_days.reindex(month_end).to_numpy()
+    r_d = (1.0 + r_m_day) ** (1.0 / n_day) - 1.0
+    return pd.Series(1.0 + r_d, index=dates).cumprod()
 
 
 # ============================================================
@@ -259,21 +362,36 @@ class BhansaliRiskParityTrend(Algo):
         cfg = BHANSALI_MODE_REGISTRY[key].copy()
         return BhansaliRiskParityTrend(
             sleeves=kwargs.pop("sleeves", cfg["sleeves"]),
+            tickers=kwargs.pop("tickers", cfg["tickers"]),
             mode=key,
             **kwargs,
         )
 
-    def __init__(self, sleeves, mode="rptrend_full", **kwargs):
+    def __init__(self, sleeves, mode="rptrend_full", tickers=None, **kwargs):
         # 252 trading days of daily history needed for the ERC covariance
         # and the trend-sleeve signals; 14 months is a safe buffer.
         super().__init__(min_history_months=14, **kwargs)
         self.sleeves = list(sleeves)
         self.mode = mode
         self.include_trend = "trend" in self.sleeves
+        t = dict(tickers) if tickers is not None else dict(BHANSALI_MODE_REGISTRY[mode]["tickers"])
+        self.tickers = t
+        self.stock = t["stocks"]
+        self.bond = t["bonds"]
+        self.cash = t["cash"]
+        # "cash" (SHY) is the CARRY-PROXY reference only (see
+        # _trend_sleeve_returns). The cash LEG — the uninvested remainder
+        # 1 - sum(B) — earns the 3-month T-bill rate via the synthetic
+        # TBILL series (Nov 20, 2026 cash-leg fix; was flat 0%).
+        self.cash_leg = t.get("cash_leg", "TBILL")
+        self.trend_universe = list(t["trend"])
 
-        self.all_assets = sorted(set([STOCK_TICKER, BOND_TICKER, CASH_TICKER] + TREND_UNIVERSE))
-        # Final investable columns (cash remainder earns 0, library convention).
-        self.investable = sorted(set([STOCK_TICKER, BOND_TICKER] + TREND_UNIVERSE))
+        self.all_assets = sorted(set([self.stock, self.bond, self.cash] + self.trend_universe))
+        # Final investable columns; the TBILL cash leg is appended in
+        # run_daily_direct as 1 - sum(invested) (negative when levered:
+        # leverage financed at the T-bill rate, per the paper's
+        # LIBOR-50bps cash assumption).
+        self.investable = sorted(set([self.stock, self.bond] + self.trend_universe))
         self._start_date = None
 
     # --------------------------------------------------------
@@ -307,8 +425,8 @@ class BhansaliRiskParityTrend(Algo):
                      (vol = 252d daily stdev)
         Returns (sleeve_rets_daily, internal_weights_monthly).
         """
-        px = prices_daily[TREND_UNIVERSE].copy()
-        cash = prices_daily[CASH_TICKER]
+        px = prices_daily[self.trend_universe].copy()
+        cash = prices_daily[self.cash]
 
         rets_d = px.pct_change(fill_method=None)
         ma200 = px.rolling(TREND_MA_DAYS, min_periods=TREND_MA_DAYS).mean()
@@ -320,13 +438,13 @@ class BhansaliRiskParityTrend(Algo):
 
         month_ends = px[px.notna().any(axis=1)].groupby(px[px.notna().any(axis=1)].index.to_period("M")).tail(1).index
 
-        W = pd.DataFrame(0.0, index=month_ends, columns=TREND_UNIVERSE)
+        W = pd.DataFrame(0.0, index=month_ends, columns=self.trend_universe)
         for t in month_ends:
             if t not in ma200.index:
                 continue
             trend_sign = np.sign(px.loc[t] - ma200.loc[t])
             carry_sign = np.sign(carry.loc[t])
-            pos = pd.Series(0.0, index=TREND_UNIVERSE)
+            pos = pd.Series(0.0, index=self.trend_universe)
             long_ok = (trend_sign > 0) & (carry_sign > 0)
             short_ok = (trend_sign < 0) & (carry_sign < 0)
             pos[long_ok] = 1.0
@@ -363,10 +481,10 @@ class BhansaliRiskParityTrend(Algo):
     # MONTHLY RISK-PARITY WEIGHTS (equal risk contribution, 15% target)
     # --------------------------------------------------------
     def _compute_monthly_weights(self, prices_daily: pd.DataFrame):
-        px = prices_daily[[STOCK_TICKER, BOND_TICKER]]
+        px = prices_daily[[self.stock, self.bond]]
         rets_d = px.pct_change(fill_method=None)
 
-        sleeve_rets = {"stocks": rets_d[STOCK_TICKER], "bonds": rets_d[BOND_TICKER]}
+        sleeve_rets = {"stocks": rets_d[self.stock], "bonds": rets_d[self.bond]}
         W_trend = None
         if self.include_trend:
             trend_rets, W_trend = self._trend_sleeve_returns(prices_daily)
@@ -402,16 +520,16 @@ class BhansaliRiskParityTrend(Algo):
             for s, w in zip(live, w_erc, strict=False):
                 w_sleeve = w * lever
                 if s == "stocks":
-                    B.loc[t, STOCK_TICKER] = w_sleeve
+                    B.loc[t, self.stock] = w_sleeve
                 elif s == "bonds":
-                    B.loc[t, BOND_TICKER] = w_sleeve
+                    B.loc[t, self.bond] = w_sleeve
                 elif s == "trend":
                     iw = W_trend.loc[t] if t in W_trend.index else None
                     if iw is not None:
-                        # NOTE: += not = : TREND_UNIVERSE contains SPY/IEF,
+                        # NOTE: += not = : the trend universe contains SPY/IEF,
                         # which already hold the stocks/bonds sleeve weights
                         # above; the trend sleeve's internal positions add.
-                        B.loc[t, TREND_UNIVERSE] += w_sleeve * iw.values
+                        B.loc[t, self.trend_universe] += w_sleeve * iw.values
         return B
 
     # --------------------------------------------------------
@@ -425,6 +543,12 @@ class BhansaliRiskParityTrend(Algo):
 
         px = prices_daily[self.investable].loc[start_date:].sort_index()
         X_d = px.pct_change(fill_method=None).add(1.0).fillna(1.0)
+        # Cash leg (Nov 2026 fix): the uninvested remainder earns the
+        # 3-month T-bill rate via the synthetic TBILL total-return series
+        # from FRED DTB3 (see _synthetic_tbill_prices). Fails loudly if
+        # DTB3 is missing — never silently degrades to zero-yield cash.
+        tbill_px = _synthetic_tbill_prices(px.index, _load_dtb3())
+        X_d[self.cash_leg] = tbill_px.pct_change(fill_method=None).add(1.0).fillna(1.0)
 
         # Convention A (repo standard): B_d[t] carries the weights decided
         # at close t; the runner's B.shift(1) applies the one-day execution
@@ -432,6 +556,12 @@ class BhansaliRiskParityTrend(Algo):
         combined_index = monthly_weights.index.union(px.index).sort_values()
         B_d = monthly_weights.reindex(combined_index).ffill().reindex(px.index)
         B_d = B_d.fillna(0.0).reindex(columns=self.investable)
+        # Cash remainder: 1 - sum(invested). Positive = idle cash earning
+        # the T-bill rate; negative = leverage financed at the T-bill
+        # rate (paper: all cash earns LIBOR-50bps, Appendix, Margin
+        # Assumptions; the library uses the DTB3 T-bill rate per the
+        # Nov 19 cash-leg principle — see docstring D3).
+        B_d[self.cash_leg] = 1.0 - B_d.sum(axis=1)
 
         res = AlgoResult(X_d, B_d, initial_wealth=initial_wealth)
         res.mode = self.mode
@@ -455,7 +585,7 @@ def main():
     from data_loader import load_prices_with_fallback
     from utils_plotting import compute_stats
 
-    tickers = sorted(set([STOCK_TICKER, BOND_TICKER, CASH_TICKER] + TREND_UNIVERSE))
+    tickers = sorted(set(BhansaliRiskParityTrend.from_registry("rptrend_full").all_assets))
     print("Loading prices (local cache first)...", flush=True)
     prices = load_prices_with_fallback(tickers, force_local=True)
 

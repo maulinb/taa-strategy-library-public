@@ -221,6 +221,18 @@ MODE_REGISTRY = {
     "lev_rp_plain": CatastropheBrake,
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "CatastropheBrake": [
+        "catbrake_upro_bh",
+        "catbrake_lev6040",
+        "catbrake_lev_rp",
+        "upro_bh_plain",
+        "lev6040_plain",
+        "lev_rp_plain",
+    ],
+}
+
 
 def main():
     from utils_plotting import compute_stats

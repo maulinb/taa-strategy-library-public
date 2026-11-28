@@ -60,41 +60,48 @@ SOURCE:
     holidays; USO spread ~1-2bp, UGA wider). (D4) Full window
     runs to 2026-10-26 (article ends 2024-08-30); article-window
     stats reported separately.
-  - Deviations found at promotion (2026-10-27 runner validation;
-    logic UNCHANGED from the sandbox build — fixing either would
-    change all reported numbers, so each is left for a paper-vs-
-    code review decision, not fixed silently here): (D5) Held days
-    are the 4 rows before the holiday on the taa_prices.csv
-    calendar index, which carries weekend rows from ~2014 (632
-    Saturdays + 632 Sundays in the file) — the code does NOT
-    filter to trading days. Weekend held days earn 0 (NaN
-    prices): 163/668 USO held days (24.4%) and 163/604 UGA held
-    days (27.0%) are zero-return weekend days, and 90 of the 166
-    USO windows inside the price data hold fewer than 4 real
-    trading days (71 hold only 2; same 90/150 for UGA). The
-    article's rule is 4 TRADING days. (D6) The holiday list runs
-    to 2030 while prices end 2026-10-26, so the 37 holidays after
-    the last price date all map to the final 4 index rows and
-    contribute zero return; n_events counts them (203 USO / 187
-    UGA counted vs 166 / 150 through Oct 2026). UGA's last valid
-    price is 2026-10-22 (USO: 2026-10-26).
-  - Validation (2026-10-27; ours vs published — NOT POSSIBLE):
+  - Deviations FIXED 2026-11-14 (forensic audit batch 2; previously
+    labeled D5/D6 at promotion, 2026-10-27, and left for a paper-vs-
+    code review decision): (D5) Held days were the 4 rows before the
+    holiday on the taa_prices.csv calendar index, which carries
+    weekend rows from ~2014 (632 Saturdays + 632 Sundays in the
+    file) — the code did NOT filter to trading days: 163/668 USO held
+    days (24.4%) and 163/604 UGA held days (27.0%) were zero-return
+    weekend days, and 90 of the 166 USO windows inside the price data
+    held fewer than 4 real trading days (71 held only 2; same 90/150
+    for UGA). Held days are now the 4 TRADING days before each
+    holiday (index positions on the trading-day index, as
+    preelection/prerefund do); every window now holds exactly 4
+    trading days and zero weekend days. (D6) The holiday list runs
+    to 2030 while prices end 2026-11-10, so the 37 holidays after
+    the last price date all mapped to the final 4 index rows and
+    contributed zero return; n_events counted them (203 USO / 187
+    UGA counted vs 166 / 150 through the data end). Now holidays
+    after the last trading day are skipped, so n_events is the
+    honest count (166 USO / 150 UGA through 2026-11-10).
+  - Validation (2026-10-27; re-measured 2026-11-14 after the trading-day
+    held-window fix; ours vs published — NOT POSSIBLE):
     no text numbers exist in the article (performance tables are
-    images). This build's own numbers (article window):
-      prehol_uso (2006-04-10 -> 2024-08-30): CAGR 3.58%,
-        ann. mean 3.90%, vol 8.80%, Sharpe 0.443, MaxDD -20.23%;
-        per-window mean +0.62%, win 61.2% (n=147 windows).
-      prehol_uga (2008-02-26 -> 2024-08-30): CAGR 7.83%,
-        ann. mean 7.91%, vol 8.70%, Sharpe 0.909, MaxDD -13.11%;
-        per-window mean +1.28%, win 63.4% (n=131 windows).
+    images). This build's own numbers (article window; canonical
+    definitions since proposal #34, 2026-11-14):
+      prehol_uso (2006-04-10 -> 2024-08-30): CAGR 5.06%,
+        ann. mean 4.41%, vol 9.98%, Sharpe 0.507, MaxDD -20.76%;
+        per-window mean +0.73%, win 61.9% (n=147 windows).
+      prehol_uga (2008-02-26 -> 2024-08-30): CAGR 11.13%,
+        ann. mean 8.71%, vol 10.02%, Sharpe 1.111, MaxDD -19.48%;
+        per-window mean +1.45%, win 66.4% (n=131 windows).
     Directional cross-checks against the article's prose claims:
-    UGA's annualised mean (7.91%) is 2.03x USO's (3.90%) —
-    matches "performance almost doubled"; UGA Sharpe 0.909 vs
-    USO 0.443 and MaxDD -13.11% vs -20.23% — matches "risk
-    metrics improved slightly". A 2022 drawdown episode is
-    present (USO -11.16%, peak 2022-06-16 -> trough 2022-12-22),
-    though the largest MaxDD in our run is the 2009 GFC oil
-    crash (-20.23%), not 2022 as the article's text suggests.
+    UGA's annualised mean (8.71%) is 1.98x USO's (4.41%) —
+    matches "performance almost doubled"; UGA Sharpe 1.111 vs
+    USO 0.507 and MaxDD -19.48% vs -20.76% — matches "risk
+    metrics improved slightly". The largest MaxDD in our run is now
+    the 2022 episode (USO -20.76%, peak 2022-05-27 -> trough
+    2022-11-23, recovered 2023-08-31), matching the article's text
+    that 2022 holds the most significant drawdown (ours is the
+    May–Nov 2022 post-invasion give-back, not the pre-invasion months
+    the article describes); the 2009 GFC oil crash is second
+    (-20.23%). Before the fix the order was reversed (2009 -20.23%
+    worst, 2022 -11.16% second).
     Verdict: VALIDATED-STRUCTURAL (rule implemented as specified;
     published numbers image-only, validation not possible).
 
@@ -135,44 +142,64 @@ PAPER-UNIQUE ITEMS:
   - D+1 reversal (sell-off / profit-taking after the holiday) is
     documented but NOT traded.
 
-DRAWDOWN ANATOMY (this build — observed; full window to 2026-10-26):
-  - Worst (prehol_uso, OBSERVED): MaxDD -20.23%, peak 2009-01-13
-    -> trough 2009-11-24, recovered 2012-07-03. GFC oil crash:
-    crude collapsed from $147 to $33 and the pre-holiday windows
-    kept catching falling knives through 2009 (worst single
-    window -11.34%). Lesson: the calendar edge is a few percent
-    per year; a secular oil collapse overwhelms it for years.
-  - Second (prehol_uso, OBSERVED): -11.16%, peak 2022-06-16 ->
-    trough 2022-12-22 — the post-invasion oil give-back (crude
-    fell from its June 2022 peak into year-end). The article
-    calls the 2022 episode its most significant drawdown; in our
-    run it is second to 2009.
-  - Worst (prehol_uga, OBSERVED): MaxDD -13.11%, peak
-    2008-11-26 -> trough 2008-12-24, recovered 2008-12-31 — a
-    single bad Christmas window (-13.11%) in the GFC, recovered
-    within a week by the New Year window. Gasoline's drawdowns
-    are sharp but short.
+DRAWDOWN ANATOMY (this build — observed; full window to 2026-11-10,
+re-measured 2026-11-14 after the trading-day held-window fix):
+  - Worst (prehol_uso, OBSERVED): MaxDD -20.76%, peak 2022-05-27
+    -> trough 2022-11-23, recovered 2023-08-31. The post-invasion
+    oil give-back: crude fell from its June 2022 peak into year-end
+    and the pre-holiday windows kept catching the slide. The article
+    calls the 2022 episode its most significant drawdown; in our run
+    it is now the worst (before the fix it was second to 2009).
+  - Second (prehol_uso, OBSERVED): -20.23%, peak 2009-01-13 ->
+    trough 2009-11-24, recovered 2012-07-03. GFC oil crash: crude
+    collapsed from $147 to $33 and the pre-holiday windows kept
+    catching falling knives through 2009 (worst single window
+    -11.34%, Christmas 2008). Lesson: the calendar edge is a few
+    percent per year; a secular oil collapse overwhelms it for years.
+  - Third (prehol_uso, OBSERVED): -17.82%, peak 2026-01-13 ->
+    trough 2026-07-01, not yet recovered as of 2026-11-10.
+  - Worst (prehol_uga, OBSERVED): MaxDD -19.48%, peak 2022-05-27
+    -> trough 2022-09-01, recovered 2023-01-13 — the same 2022
+    post-invasion give-back, sharper and shorter in gasoline.
+  - Second (prehol_uga, OBSERVED): -15.19%, peak 2025-07-03 ->
+    trough 2026-06-17, not yet recovered as of 2026-11-10.
+  - Third (prehol_uga, OBSERVED): -13.11%, peak 2008-11-26 ->
+    trough 2008-12-24, recovered 2008-12-31 — a single bad Christmas
+    window (-13.11%) in the GFC, recovered within a week by the New
+    Year window. Gasoline's drawdowns are sharp but short.
 
 WHERE TO FIND RESULTS:
   - Paper map: data/paper_algorithm_map.csv (prehol_uso,
     prehol_uga — key on the name, NOT the row number).
   - Full library run: run_all_strategies.py (FILE_FILTER=
     strategy_preholcomm.py,strategy_gem4.py) — runner validation
-    2026-10-27, exit 0, 28 runs, 0 omitted (0 unexpected):
-    prehol_uso 3.83% CAGR / 0.45 Sharpe / -20.23% MaxDD,
-    prehol_uga 9.06% / 1.09 / -13.11% (full window to
-    2026-10-26; runner Start 2006-05-22 / 2008-05-19 = first
-    decision day). MaxDD IDENTICAL to standalone on both modes
+    2026-11-14, exit 0, 17 runs (9 planned modes + benchmarks),
+    0 omitted (0 unexpected): prehol_uso 4.70% CAGR / 0.48 Sharpe
+    / -20.76% MaxDD, prehol_uga 9.81% / 1.01 / -19.48% (full
+    window to 2026-11-14; runner Start 2006-05-22 / 2008-05-19 =
+    first decision day). Before this fix (Nov 11 run):
+    prehol_uso 3.59% / 0.42 / -20.23%, prehol_uga 8.97% / 1.08 /
+    -13.11%. On the common window to 2026-11-10 the fix alone
+    lifts terminal +24.5% (USO) / +15.2% (UGA); no holiday events
+    fall Nov 11-14, so the 3-day tail is 0.0% — the move is
+    entirely the fix. MaxDD IDENTICAL to standalone on both modes
     and the runner equity curves are EXACTLY the standalone
-    equities (max diff 0.0). CAGR/Sharpe differ from the
-    standalone full-window figures (2.97%/0.386 and 6.79%/0.834)
-    ONLY by the disclosed §7.1 runner convention: the runner
-    annualizes CAGR by calendar years (20.43y / 18.46y) while the
-    standalone _stats annualizes by len/252 on the
-    weekend-inclusive price index (26.29y / 24.34y); recomputing
-    the standalone series under calendar years reproduces the
-    runner CAGRs exactly (3.83% / 9.06%), and runner Sharpe =
-    CAGR/vol. No runner change; equities identical.
+    equities (max diff 0.0). NOTE (proposal #34, 2026-11-14;
+    figures re-measured 2026-11-15 after the trading-day
+    held-window fix): the standalone and runner figures quoted
+    above were computed under DIFFERENT conventions at the time —
+    the standalone _stats annualised by len/252 on the
+    weekend-inclusive price index (26.29y / 24.34y) while the
+    runner annualised by calendar years (20.43y / 18.46y) with
+    Sharpe = CAGR/vol — so the standalone full-window figures
+    then read 2.97%/0.386 and 6.79%/0.834. That gap is now
+    CLOSED: both paths use the canonical definitions
+    (docs/STATS_VARIANTS.md, procedures §2.7), and the current
+    standalone full window (to 2026-11-15) reads 4.67%/0.474
+    (uso) and 9.68%/1.001 (uga), vs the runner's Nov 14 figures
+    4.70%/0.48 and 9.81%/1.01 — the residual gap is the
+    start/end dates only (standalone starts at the first price
+    observation; the runner at the first decision day).
   - Strategy-specific: run `python3 strategy_preholcomm.py`
     (per-mode daily-series stats plus per-holiday-window stats
     for the article window and the full window to 2026-10-26).
@@ -205,6 +232,8 @@ if _ROOT not in sys.path:
 from algo import Algo  # noqa: E402
 from data.ensure_cache import ensure_cache  # noqa: E402
 from result import AlgoResult  # noqa: E402
+from taa_common.metrics import _fmt
+from taa_common.metrics import stats_daily_252 as _stats
 
 # Required data (both registered in data/ensure_cache.py: taa_prices.csv
 # has a builder; nyse_scheduled_holidays.csv has a MANUAL_STEPS entry
@@ -228,6 +257,9 @@ MODE_REGISTRY = {
     },
     "prehol_uga": {"label": "Long UGA, D-4 to D-1 before holidays", "tickers": {"etf": "UGA"}, "start": "2008-02-26"},
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"PreholcommAlgo": ["prehol_uso", "prehol_uga"]}
 
 _CACHE = {}
 
@@ -267,10 +299,23 @@ def _holidays():
 
 
 def _held_on_index(idx):
-    """Boolean mask of held days on a trading index + list of (holiday, held days)."""
+    """Boolean mask of held days on a trading index + list of (holiday, held days).
+
+    idx MUST be a trading-day index (no weekend/holiday rows): held days
+    are the 4 trading days before each holiday (D-4..D-1). Fixed
+    2026-11-14 (forensic audit batch 2): callers used to pass the
+    taa_prices.csv calendar index, which carries weekend rows, so 24-27%
+    of held days were zero-return weekends and 90 of the 166 USO windows
+    inside the price data held fewer than 4 real trading days. Holidays
+    after the last trading day are skipped (their window is not
+    observable in the data).
+    """
     held = pd.Series(False, index=idx)
     events = []
+    last = idx[-1]
     for h in _holidays():
+        if h > last:
+            continue  # holiday beyond the data: window not observable
         # First trading day strictly after the holiday is not needed;
         # D-1 = last trading day strictly before the holiday.
         j = idx.searchsorted(h)
@@ -288,9 +333,16 @@ def _held_on_index(idx):
 
 
 def _held_mask(mode):
-    """Boolean mask of held days + list of (holiday, held days)."""
+    """Boolean mask of held days + list of (holiday, held days).
+
+    Held days are computed on the trading-day index (days with a valid
+    price in either ETF) and reindexed to the full calendar index so
+    downstream alignment with the price panel is unchanged.
+    """
     px = _load()
-    return _held_on_index(px.index)
+    tdx = px.index[px.notna().any(axis=1)]
+    held, events = _held_on_index(tdx)
+    return held.reindex(px.index, fill_value=False), events
 
 
 def compute_mode_returns(mode):
@@ -314,37 +366,6 @@ def compute_mode_returns(mode):
     daily.attrs["n_events"] = len(events)
     daily.attrs["events"] = events
     return daily
-
-
-def _stats(rets):
-    r = pd.Series(rets).dropna()
-    if len(r) == 0:
-        return {
-            "n": 0,
-            "cagr": np.nan,
-            "ann_mean": np.nan,
-            "vol": np.nan,
-            "sharpe": np.nan,
-            "maxdd": np.nan,
-            "calmar": np.nan,
-        }
-    eq = (1 + r).cumprod()
-    yrs = len(r) / 252
-    cagr = eq.iloc[-1] ** (1 / yrs) - 1 if yrs > 0 else np.nan
-    ann_mean = r.mean() * 252
-    vol = r.std(ddof=1) * np.sqrt(252)
-    sharpe = ann_mean / vol if vol > 0 else np.nan
-    maxdd = (eq / eq.cummax() - 1).min()
-    calmar = cagr / abs(maxdd) if maxdd < 0 else np.nan
-    return {
-        "n": int(len(r)),
-        "cagr": cagr,
-        "ann_mean": ann_mean,
-        "vol": vol,
-        "sharpe": sharpe,
-        "maxdd": maxdd,
-        "calmar": calmar,
-    }
 
 
 def _event_stats(rets, events):
@@ -410,14 +431,19 @@ class PreholcommAlgo(Algo):
         the held days. X is the ETF's price relatives. B/X cover the
         mode's own sample (from its start).
         """
-        if prices_daily is not None and self.etf in prices_daily.columns:
+        if prices_daily is not None and self.etf in prices_daily.columns and prices_daily[self.etf].notna().any():
             px = prices_daily.sort_index()
         else:
             px = _load()
         series = px[self.etf].loc[self.start :]
         X = (series / series.shift(1)).to_frame(name=self.etf).astype(float)
-        held, _events = _held_on_index(px.index)
-        held = held.loc[self.start :]
+        # Trading-day index for this ETF (weekend/holiday rows are NaN);
+        # held days are computed on it, then reindexed to the full panel
+        # index so B aligns with X (weekend B rows earn nothing: X is NaN
+        # there and the runner drops those rows).
+        tdx = px.index[px[self.etf].notna()]
+        held, _events = _held_on_index(tdx)
+        held = held.reindex(px.index, fill_value=False).loc[self.start :]
         # B[t] = 1 iff the NEXT trading day is held (shift(-1) moves
         # each held day's weight to the previous trading day = the
         # close at which the position for that held day is decided).
@@ -428,14 +454,6 @@ class PreholcommAlgo(Algo):
         """Run end-to-end; S (the runner's price panel) is ignored —
         this strategy self-loads its own data (see run_daily_direct)."""
         return super().run(S, n_jobs=n_jobs, log_progress=log_progress)
-
-
-def _fmt(st):
-    return (
-        f"CAGR {st['cagr'] * 100:6.2f}%  ann.mean {st['ann_mean'] * 100:6.2f}%  "
-        f"vol {st['vol'] * 100:5.2f}%  Sharpe {st['sharpe']:5.3f}  "
-        f"MaxDD {st['maxdd'] * 100:6.2f}%  Calmar {st['calmar']:5.2f}"
-    )
 
 
 def main():

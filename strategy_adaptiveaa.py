@@ -113,10 +113,10 @@ MAINTENANCE NOTE FOR AI AGENTS:
 import numpy as np
 import pandas as pd
 import yfinance as yf
-from scipy.optimize import minimize
 
 from algo import Algo
 from result import AlgoResult
+from taa_common.optimize import _min_variance_weights
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
@@ -158,24 +158,8 @@ ADAPTIVEAA_MODE_REGISTRY = {
     },
 }
 
-
-def _min_variance_weights(cov: pd.DataFrame) -> np.ndarray:
-    """Long-only, fully-invested minimum-variance weights via SLSQP."""
-    n = cov.shape[0]
-    sigma = cov.values
-
-    def obj(w):
-        return float(w @ sigma @ w)
-
-    cons = {"type": "eq", "fun": lambda w: np.sum(w) - 1.0}
-    bounds = [(0.0, 1.0)] * n
-    x0 = np.full(n, 1.0 / n)
-
-    res = minimize(obj, x0, method="SLSQP", bounds=bounds, constraints=cons, options={"maxiter": 1000, "ftol": 1e-12})
-    if not res.success:
-        raise RuntimeError(f"Min-variance optimization failed: {res.message}")
-    w = np.clip(res.x, 0.0, 1.0)
-    return w / w.sum()
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"AdaptiveAssetAllocation": ["adaptiveaa_standard"]}
 
 
 # ============================================================

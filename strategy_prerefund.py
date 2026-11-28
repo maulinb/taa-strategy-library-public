@@ -288,6 +288,8 @@ if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)
 
 from algo import Algo  # noqa: E402
+from taa_common.metrics import _fmt
+from taa_common.metrics import stats_daily_252 as _stats
 
 DATA_SOURCES = {"csv": ["taa_prices.csv"]}
 
@@ -482,6 +484,9 @@ MODE_REGISTRY = {
     "shy": {"label": "Long SHY, pre-TRA day only (1-3y control)", "tickers": {"long": "SHY"}, "thru": False},
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"PrerefundAlgo": ["tlt", "ief", "blend", "tlt_thru", "ief_thru", "blend_thru", "shy"]}
+
 _CACHE = {}
 
 
@@ -583,41 +588,15 @@ def event_returns(mode):
     return pd.Series({t: v for t, v in rows})
 
 
-def _stats(rets):
-    r = pd.Series(rets).dropna()
-    if len(r) == 0:
-        return {
-            "n": 0,
-            "cagr": np.nan,
-            "ann_mean": np.nan,
-            "vol": np.nan,
-            "sharpe": np.nan,
-            "maxdd": np.nan,
-            "calmar": np.nan,
-        }
-    eq = (1 + r).cumprod()
-    yrs = len(r) / 252
-    cagr = eq.iloc[-1] ** (1 / yrs) - 1 if yrs > 0 else np.nan
-    ann_mean = r.mean() * 252
-    vol = r.std(ddof=1) * np.sqrt(252)
-    sharpe = ann_mean / vol if vol > 0 else np.nan
-    maxdd = (eq / eq.cummax() - 1).min()
-    calmar = cagr / abs(maxdd) if maxdd < 0 else np.nan
-    return {
-        "n": int(len(r)),
-        "cagr": cagr,
-        "ann_mean": ann_mean,
-        "vol": vol,
-        "sharpe": sharpe,
-        "maxdd": maxdd,
-        "calmar": calmar,
-    }
-
-
 def _event_stats(ev):
     """Stats on the per-event return series (paper Table 7 convention:
     ann_mean = mean x 252, ann_vol = SD x sqrt(252), Sharpe =
-    mean/SD x sqrt(252) — the event-day series annualised)."""
+    mean/SD x sqrt(252) — the event-day series annualised).
+
+    PAPER-CONVENTION (proposal #34), not the library canonical definitions
+    (taa_common.metrics.perf_stats). Kept deliberately: it replicates the
+    paper's reported figures.
+    """
     e = pd.Series(ev).dropna()
     if len(e) == 0:
         return {
@@ -683,14 +662,6 @@ class PrerefundAlgo(Algo):
 
 def run_mode(mode):
     return PrerefundAlgo.from_registry(mode).run()
-
-
-def _fmt(st):
-    return (
-        f"CAGR {st['cagr'] * 100:6.2f}%  ann.mean {st['ann_mean'] * 100:6.2f}%  "
-        f"vol {st['vol'] * 100:5.2f}%  Sharpe {st['sharpe']:5.3f}  "
-        f"MaxDD {st['maxdd'] * 100:6.2f}%  Calmar {st['calmar']:5.2f}"
-    )
 
 
 def main():

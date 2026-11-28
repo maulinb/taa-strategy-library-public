@@ -79,7 +79,12 @@ weighted measure only for the summary — the code uses the 8m SMA)
 - `rising(T) = be_m(T) > be_m(T − 3 months)` (strict; A: 3-month
   direction)
 
-If any of the three booleans is NaN → warmup (zero weights).
+Warmup is gated on the **inputs**, not the booleans: if the 8m SMA is
+undefined, or the breakeven level or its 3-month-ago value is
+undefined → zero weights. (The booleans themselves are never NaN — a
+comparison against NaN is False — so testing them could never fire;
+fixed 2026-11-14, #6. The first 7 months previously ran on a false
+"growth down" default.)
 
 **Step 3 — regime allocation table** (`_allocation`; keys are
 `(growth_up, level_high, rising)`):
@@ -154,19 +159,25 @@ header's DRAWDOWN ANATOMY on 2021–2022).
 ## 8. Warmup, validity, and start of track record
 
 - **Warmup:** 8 IWB month-ends for the SMA; 3+ months of breakeven for
-  the direction leg; any NaN in the three booleans → zero weights
-  (no position). The code requires no explicit month count beyond the
-  NaN guards; `first_active` trims leading zero rows.
+  the direction leg; warmup is gated on the inputs (SMA / breakeven /
+  3m-ago breakeven undefined → zero weights, no position — the booleans
+  are never NaN, so testing them cannot fire; fixed 2026-11-14, #6).
+  `first_active` trims leading zero rows.
 - `run()` calls `strip_until_all_tickers_valid` on all 7 assets, then
   computes on the stripped panel.
-- Reference track record starts **2023-03-31** (CAOS inception binds),
-  positions effective next trading day.
+- Reference track record starts **2023-10-31** (CAOS inception
+  2023-03-06 + 8-month SMA warmup binds), positions effective next
+  trading day. Fixed 2026-11-14 (#6): was **2023-03-31** — the warmup
+  guard was dead code (comparisons against NaN are False, never NaN),
+  so the first 7 months ran on a false "growth down" default.
 - **Panel contract (Oct 18, 2026):** DEFAULT — trim to the common valid
-  period. The longest indicator is 8 months; the binding ticker (CAOS)
-  has no pre-trim history to destroy; warmup months are NaN-gated to
-  zero and trimmed by `first_active`, so the track record only starts
-  once signals are valid. Trim is legitimate and benign (bucket (a)).
-  No `prepare_panel` override; no code follow-up needed.
+  period. The trim cuts IWB history before CAOS inception, so the 8m
+  SMA is undefined for the first 7 months; those months are warmup-gated
+  to zero (on the SMA/breakeven inputs — fixed 2026-11-14, #6; the old
+  boolean-NaN guard never fired) and trimmed by `first_active`, so the
+  track record only starts once signals are valid (2023-10-31). Trim is
+  legitimate and benign (bucket (a)). No `prepare_panel` override; no
+  code follow-up needed.
 
 ## 9. Rebalance schedule and execution timing
 
@@ -199,15 +210,21 @@ mid-stretch (XLE −15% from stretch high), the target would be CAOS
 Oct 17, 2026 full-library run (`data/final_summary_report.csv`),
 post-Oct-12/13 timing fixes:
 
-- `catalyst_base`: **23.59% CAGR / 1.62 Sharpe / −14.34% MaxDD**
-  (2023-03-31 → 2026-10-16).
+- `catalyst_base`: **21.98% CAGR / 1.36 Sharpe / −14.34% MaxDD**
+  (2023-10-31 → 2026-11-10) — runner trial on branch
+  fix/dmsblends-qc-trim, frozen Nov 10, 2026 snapshot. Was 23.59% /
+  1.62 / −14.34% (2023-03-31 → 2026-10-16) before the Nov 14, 2026
+  #6 warmup-guard fix; the old window included 7 false-defensive
+  warmup months.
 
 DMS published (May 2003 → Oct 2026, proxy histories, net of friction):
 23.9% CAGR / −14.4% MaxDD / UPI 4.85. The file header's validation
 (21.99%/1.49/−14.34%, 2023-04-03 → 2026-10-09) predates the timing
-fixes — use the Oct 17 library figures above. MaxDD matches DMS to
-0.06pp despite the 3.5Y vs 23Y window gap; the window is too short for
-full source validation — treat as provisional.
+fixes — use the Nov 14 trial figures above (the Oct 17 library figures
+predate the warmup-guard fix). MaxDD matches DMS to 0.06pp despite the
+3.5Y vs 23Y window gap; the window is too short for full source
+validation — treat as provisional. SHORT HISTORY: Sharpe 1.36, SE ~ 0.80,
+95% CI includes zero.
 
 ## 12. Known deviations from the paper / write-up
 
@@ -221,6 +238,15 @@ full source validation — treat as provisional.
    historically per DMS.
 5. **Execution:** month-end signals effective next trading day
    (library no-lookahead convention).
+6. **Nov 14, 2026 (#6) warmup-guard fix:** the `pd.isna(gu)` guard could
+   never fire (comparisons against NaN are False); the guard now tests
+   the SMA/breakeven inputs. Runner trial before → after: 19.92%/1.33/
+   −14.34% (2023-03-31→2026-11-10) → 21.98%/1.36/−14.34%
+   (2023-10-31→2026-11-10). NOTE: the #6 investigation predicted
+   standalone Catalyst would be unaffected — wrong: the stripped panel
+   starts at CAOS inception, so the SMA is undefined for the first 7
+   months on every path. MaxDD unchanged. SHORT HISTORY flagged
+   (docstring, paper map, dashboard description).
 
 ## 13. Pseudocode
 
@@ -232,7 +258,7 @@ for each month-end T (chronological):
     gu = C_IWB(T) > mean(C_IWB over last 8 month-ends incl. T)   # strict
     lh = be_m(T) > 2.0                                          # strict
     rs = be_m(T) > be_m(T - 3 months)                           # strict
-    if any NaN(gu, lh, rs): emit zero weights; continue
+    if sma8(T) or be_m(T) or be_m(T - 3 months) undefined: emit zero weights; continue  # warmup; the booleans are never NaN
     target = REGIME_TABLE[(gu, lh, rs)]                          # §4 Step 3
     key = (gu, lh, rs)
     if target is outright XLE and holdings is not None:         # circuit breaker

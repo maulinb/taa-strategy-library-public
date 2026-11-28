@@ -2,10 +2,10 @@
  "strategy": "strategy_elder",
  "mode": "elder_triple",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.011525400720036716,
- "sharpe": 0.1737881836413254,
- "maxdd": -0.2394614422103537,
- "final_equity": 1.1305845136768622,
+ "generated": "2026-11-28",
+ "cagr": 0.02518733063500944,
+ "sharpe": 0.3291288296799891,
+ "maxdd": -0.1863211626430359,
+ "final_equity": 1.305287046538783,
  "n_periods": 2699
 }

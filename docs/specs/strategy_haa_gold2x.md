@@ -6,7 +6,9 @@ card published Sep 11, 2026: https://bestfolio.app/strategies/haa
 ("Scores GLDM and holds UGL through leveraged ETF substitution.");
 Keller & Keuning (2023) HAA underneath.
 **Replication status:** verified.
-**Spec scope:** the single registry mode `haa_gold_2x_ugl`. The class
+**Spec scope:** two registry modes: `haa_gold_2x_ugl` and the
+extended-window proxy `haa_gold_2x_ugl_ext` (Nov 24, 2026; score GLD,
+hold real UGL — see §1). The class
 subclasses `HAAGold` and changes only the execution ticker for the gold
 sleeve.
 
@@ -15,10 +17,22 @@ sleeve.
 | Mode | Scoring | Execution | Rest of rule |
 |---|---|---|---|
 | `haa_gold_2x_ugl` | gold momentum scored on GLDM (1x) | any selected gold sleeve held via UGL (2x) | = HAA Gold (`haa_gold_standard`) |
+| `haa_gold_2x_ugl_ext` | gold momentum scored on GLD (1x) | any selected gold sleeve held via real UGL (2x) | = HAA Gold (`haa_gold_standard_ext`) |
 
 Exactly one registry mode. Rationale (from the card): scoring on the 1x
 fund keeps the leveraged fund's volatility decay from distorting the
 momentum rank.
+
+**Extended mode `haa_gold_2x_ugl_ext` (Nov 24, 2026, defensive-extension
+program, pushed to the honest limit per Maulin's Nov 24 amendment):**
+score GLD, hold the real traded UGL. Carries the parent base's pushed
+proxies (EFA for VEA, VFISX for BIL — the VFISX defensive-leg meaning
+change applies). Window stays 2009-12-31: real UGL (Dec 2008) still binds.
+A synthetic 2x-GLD leg before Dec 2008 is explicitly NOT built: measured
+on the Dec 2008 → 2026 overlap, a naive synthetic (2× daily GLD − 0.95%
+expense, no financing) overstates terminal wealth 1.71× vs real UGL
+(+3.3pp/yr CAGR) before financing — NOT EXTENDABLE as this mode. The
+original mode is unchanged.
 
 ## 2. Universe (exact tickers and roles)
 
@@ -76,7 +90,9 @@ tie order, NaN → defensive). The GLDM→UGL rename is a pure column rename
 Inherited (`min_history_months=12`, 13 month-ends required,
 `compute_valid_start_date` = max of the 13th month-ends,
 `strip_until_all_tickers_valid` in `run()`). Binding tickers: GLDM/UGL
-(Jul 2018).
+(Jul 2018). Extended mode `haa_gold_2x_ugl_ext`: the parent's offensive
+pool carries GLD (via `haa_gold_standard_ext`), so binding becomes real
+UGL (Dec 2008) → first track-record date 2009-12-31.
 
 ## 8. Rebalance schedule and execution timing
 
@@ -105,6 +121,13 @@ data; pre-trim is harmless.
   is 2019-07-31 per `compute_valid_start_date`), and the figures predate the
   2026-10-15 Convention-A fix (#149) that removed the internal `.shift(1)`.
   Re-run post-fix on the honest window before quoting.
+- Extended mode `haa_gold_2x_ugl_ext` (runner path, re-verified Nov 24,
+  2026): **10.88% CAGR / 0.87 Sharpe / −15.45% MaxDD**
+  (2009-12-31 → 2026-11-23). GLD-only intermediate: 11.22% / 0.90 /
+  −15.45% same window (EFA/VFISX move holdings within the window;
+  MaxDD identical). Original mode re-run on the same panel:
+  16.99% / 1.22 / −14.85% (2019-06-28 → 2026-11-23; CAGR drift vs
+  attempt-37's 16.60% is panel vintage; MaxDD identical).
 - Card: "Scores GLDM, holds UGL on selection."
 
 ## 12. Known deviations from the source

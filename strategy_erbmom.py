@@ -77,6 +77,19 @@ SOURCE:
   - Validation: the paper publishes no single-number backtest for Strategy 2
     alone (it reports the tactical family beats long-only on return and risk);
     our CAGR/Sharpe/MaxDD are reported standalone.
+  - Fix 2026-11-14 (Pattern-B double-lag, cf. #81/PR #83): run_daily_direct
+    pre-shifted B_d (.shift(1)); AlgoResult._recalculate and the runner
+    each shift B again, so every monthly rebalance applied a trading day
+    late (decision first held t+2). B_d is now decision-date aligned
+    (Convention A). Runner trial (data asof 2026-11-13): erb_ts12 1.26% /
+    0.09 / -52.76% (was 0.81% / 0.06 / -56.64%), erb_ts6 4.35% / 0.31 /
+    -48.80% (was 3.98% / 0.28 / -52.93%). Standalone full panel
+    (2007-05-31 -> 2026-11-14): ts12 3.77% / 0.30 / -52.76% (was 3.78% /
+    0.30 / -55.34%), ts6 5.16% / 0.41 / -48.80% (was 5.18% / 0.41 /
+    -52.24%). The forensic-audit MAJOR finding is resolved by this fix;
+    the audit verdict flips MAJOR -> CLEAN when data/
+    library_ranking_prelim.csv (gitignored, not in the repo) is updated
+    at the next site-data rebuild.
 
 ALGORITHM INTUITION:
   Commodity trends persist because supply cannot adjust quickly — when oil or
@@ -109,27 +122,31 @@ PAPER-UNIQUE ITEMS:
   based, not momentum-based).
 
 DRAWDOWN ANATOMY:
-  - Headline (observed 2007-05-31 → 2026-10-11): erb_ts12 3.78% CAGR /
-    0.30 Sharpe / -55.34% MaxDD; erb_ts6 5.18% / 0.41 / -52.24%.
-    Both beat DBC buy-and-hold (deeply negative over the window) via the
-    cash leg, but the 12-month detection lag lets a large portion of the
-    2008 commodity collapse through before the sign flips — the -55%
-    MaxDD is the cost of the slow filter.
+  - Headline (post-fix, standalone full panel 2007-05-31 -> 2026-11-14):
+    erb_ts12 3.77% CAGR / 0.30 Sharpe / -52.76% MaxDD; erb_ts6 5.16% /
+    0.41 / -48.80%. Pre-fix figures were 3.78% / 0.30 / -55.34% and
+    5.18% / 0.41 / -52.24% (double-lagged books held the crash leg a
+    day longer at every switch). Both beat DBC buy-and-hold (deeply
+    negative over the window) via the cash leg, but the 12-month
+    detection lag lets a large portion of the 2008 commodity collapse
+    through before the sign flips — the -52.76% MaxDD (peak 2008-07-02
+    -> trough 2010-05-20, recovered 2026-03-11) is the cost of the
+    slow filter.
   - Mechanism (inferred): 2008 — DBC peaked July 2008; trailing-12m return
     stayed positive for months into the crash (the window still contained
     the run-up), so the rule held DBC deep into the selloff. The 6-month
     variant exits faster, hence its better CAGR/Sharpe.
   - Lesson: time-series momentum on commodities is a regime filter with a
     slow trigger; the cash leg helps vs buy-and-hold but cannot dodge the
-    first leg of a crash. [depth/dates observed; 2008 mechanism inferred —
-    needs review]
+    first leg of a crash. [depth/dates observed; 2008 mechanism inferred — needs review]
 
 WHERE TO FIND RESULTS:
-  - Paper map: data/paper_algorithm_map.csv — not yet added (this file is
-    uncommitted work; add a row when committing)
-  - Full library run: data/final_summary_report.csv — not included
-    (uncommitted)
-  - Strategy-specific: none — run __main__ below for a smoke test
+  - Paper map: data/paper_algorithm_map.csv rows 773-774 (erb_ts12,
+    erb_ts6) — post-fix runner numbers recorded there
+  - Full library run: data/final_summary_report.csv — Nov 11, 2026 run
+    rows are pre-fix; post-fix numbers from the targeted runner trial
+    (2026-11-14, data asof 2026-11-13) in the SOURCE fix record above
+  - Strategy-specific: run __main__ below for a smoke test
   - Plots: plots/ — none yet
 
 MAINTENANCE NOTE FOR AI AGENTS:
@@ -199,6 +216,9 @@ ERBMOM_MODE_REGISTRY = {
 
 MODE_REGISTRY = ERBMOM_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"ErbHarveyMom": ["erb_ts12", "erb_ts6"]}
+
 
 # ============================================================
 # ERB-HARVEY TACTICAL COMMODITY MOMENTUM
@@ -244,7 +264,8 @@ class ErbHarveyMom(Algo):
 
         # N-month trailing total return, shifted so the signal month's
         # own return is included but the position starts next month
-        # (no lookahead: weights shift(1) at daily execution).
+        # (no lookahead: the decision-date book is shifted once, at
+        # execution, by AlgoResult._recalculate / the runner).
         trail_ret = closes_m.pct_change(self.lookback_months)
         sig = trail_ret > 0.0
         return sig.mask(trail_ret.isna())
@@ -307,7 +328,13 @@ class ErbHarveyMom(Algo):
         X_d = px.pct_change(fill_method=None).add(1.0).fillna(1.0)
 
         combined_index = monthly_weights.index.union(px.index).sort_values()
-        B_d = monthly_weights.reindex(combined_index).ffill().shift(1).reindex(px.index)
+        # Convention A (fix 2026-11-14, Pattern-B double-lag, cf. #81/PR #83):
+        # B_d holds the weights DECIDED at each month-end close. Do NOT
+        # shift here — AlgoResult._recalculate and the runner each apply
+        # B.shift(1) once, supplying the one-day execution lag. The
+        # pre-#102 inner .shift(1) double-lagged every monthly rebalance
+        # by a trading day (decision first held t+2, not t+1).
+        B_d = monthly_weights.reindex(combined_index).ffill().reindex(px.index)
         B_d = B_d.fillna(0.0).reindex(columns=self.investable)
 
         daily_sums = B_d.sum(axis=1)

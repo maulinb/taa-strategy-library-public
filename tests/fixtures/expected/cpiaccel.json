@@ -2,10 +2,10 @@
  "strategy": "strategy_cpiaccel",
  "mode": "cpiaccel",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.0312546976655943,
- "sharpe": 0.5337910237047788,
- "maxdd": -0.13370325630955437,
- "final_equity": 1.2363160698432918,
+ "generated": "2026-11-28",
+ "cagr": 0.022440906768351976,
+ "sharpe": 0.4284981046637939,
+ "maxdd": -0.1322470010705752,
+ "final_equity": 1.165292232689663,
  "n_periods": 1737
 }

@@ -144,6 +144,7 @@ sys.path.insert(0, REPO_ROOT)
 from algo import Algo  # noqa: E402
 from data.ensure_cache import ensure_cache  # noqa: E402
 from result import AlgoResult  # noqa: E402
+from taa_common.metrics import perf_stats  # noqa: E402
 
 # Explicit data sources (self-loading; declare-then-use exempt).
 DATA_SOURCES = {
@@ -198,6 +199,17 @@ INTLVOL2_MODE_REGISTRY = {
 }
 
 MODE_REGISTRY = INTLVOL2_MODE_REGISTRY
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "IntlVol2": [
+        "intvol2_managed",
+        "intvol2_downside",
+        "intvol2_managed_6m",
+        "intvol2_downside_6m",
+        "intvol2_unmanaged",
+    ],
+}
 
 # Cost assumptions (one-way effective spread, bp)
 # Paper's empirical: 4.8%-13.1% annual for US managed factors
@@ -405,12 +417,9 @@ def run_backtest(kind: str = "managed", vol_type: str = "total", window: int = 1
 
 
 def _stats(equity: pd.Series):
-    r = equity.pct_change().dropna()
-    yrs = (equity.index[-1] - equity.index[0]).days / 365.25
-    cagr = float(equity.iloc[-1] ** (1 / yrs) - 1)
-    sharpe = float(r.mean() / r.std() * np.sqrt(12)) if r.std() else np.nan
-    dd = float((equity / equity.cummax() - 1).min())
-    return cagr, sharpe, dd
+    # Canonical definitions, proposal #34
+    s = perf_stats(equity)
+    return s["CAGR"], s["Sharpe"], s["MaxDD"]
 
 
 if __name__ == "__main__":

@@ -143,6 +143,7 @@ import pandas as pd
 
 from algo import Algo
 from data.ensure_cache import ensure_cache
+from data.investable_universe import spells_for
 from result import AlgoResult
 
 # Explicit data sources: only yahoo/fmp names reach the price loader.
@@ -156,7 +157,6 @@ DATA_SOURCES = {
 
 OHLCV_CACHE = ensure_cache("nasdaq100_ohlcv.parquet")
 REGIME_CACHE = ensure_cache("regime_proxies.parquet")
-MEMBERSHIP_CSV = "data/membership/nasdaq100.csv"
 
 # ============================================================
 # MODE REGISTRY — per-algorithm ticker roles
@@ -171,6 +171,9 @@ MODE_REGISTRY = {
         "atr": True,
     },
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"RAMPDualMomentum": ["ramp_base", "ramp_atr"]}
 
 CASH_COL = "_CASH"
 CASH_YIELD = 0.02
@@ -220,34 +223,31 @@ class RAMPDualMomentum(Algo):
         opens = panel["Open"]
         highs = panel["High"]
         lows = panel["Low"]
-        # PIT membership
-        mem = pd.read_csv(MEMBERSHIP_CSV, parse_dates=["date_added", "date_removed"])
         # regime proxies
         rp = pd.read_parquet(REGIME_CACHE)
-        return close, opens, highs, lows, mem, rp
+        return close, opens, highs, lows, rp
 
-    def _membership_matrix(self, mem, tickers, idx):
-        """Boolean DataFrame (dates x tickers): PIT member on each date."""
-        added = mem.set_index("ticker")["date_added"]
-        removed = mem.set_index("ticker")["date_removed"]
+    def _membership_matrix(self, tickers, idx):
+        """Boolean DataFrame (dates x tickers): PIT member on each date.
+
+        Built from data.investable_universe.spells_for (nasdaq100) — #33.
+        Same spell rule as the old local CSV filter (added <= t < removed).
+        """
         M = pd.DataFrame(False, index=idx, columns=tickers)
         for t in tickers:
-            a = added.get(t, pd.NaT)
-            r = removed.get(t, pd.NaT)
-            m = pd.Series(True, index=idx)
-            if pd.notna(a):
-                m &= idx >= a
-            else:
-                m[:] = False
-            if pd.notna(r):
-                m &= idx < r
+            m = pd.Series(False, index=idx)
+            for a, r in spells_for(t, "nasdaq100"):
+                s = idx >= pd.Timestamp(a)
+                if r is not None:
+                    s &= idx < pd.Timestamp(r)
+                m |= s
             M[t] = m.values
         return M
 
     # --------------------------------------------------------
     # Monthly signals
     # --------------------------------------------------------
-    def _compute_signals(self, close, opens, highs, lows, mem, rp, log_progress=False):
+    def _compute_signals(self, close, opens, highs, lows, rp, log_progress=False):
         idx = close.index
         tickers = close.columns.tolist()
 
@@ -257,7 +257,7 @@ class RAMPDualMomentum(Algo):
         sig_dates = idx[is_me]
 
         # PIT membership
-        member = self._membership_matrix(mem, tickers, idx)
+        member = self._membership_matrix(tickers, idx)
 
         # momentum factors (vectorized over full panel)
         def _r(n):
@@ -488,8 +488,8 @@ class RAMPDualMomentum(Algo):
         return B, X
 
     def run(self, S, n_jobs=1, log_progress=True):
-        close, opens, highs, lows, mem, rp = self._load_data()
-        S = self._compute_signals(close, opens, highs, lows, mem, rp, log_progress=log_progress)
+        close, opens, highs, lows, rp = self._load_data()
+        S = self._compute_signals(close, opens, highs, lows, rp, log_progress=log_progress)
         sim = self._simulate(S)
         B, X = self._build_BX(sim)
         self._n_sleeves_ = N_SLEEVES

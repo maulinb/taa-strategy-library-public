@@ -35,21 +35,48 @@ SOURCE:
       recorded starting the next trading day, so the runner double-lagged
       execution by an extra day (runner printed -1.23%/-0.47% vs the
       documented -0.69%/-0.41%); the ranking/sizing/holding logic is
-      unchanged.
+      unchanged. The Oct 14 fix covered only the J/K branch: the top-N
+      branch (andreu_mom) kept its pre-shifted B_d until the 2026-11-14
+      forensic-audit fix, which records top-N decisions at the signal
+      month-end like J/K (see _prepare). Standalone and runner now agree
+      exactly on andreu_mom.
     * 2bps/trade costs (paper reports gross; notes break-even 0.65%).
     * Country leg not implemented (no country-ETF panel in shared data).
   - Validation (2026-10-10, monthly signals, 2bps; timing fixed to
-    Convention A 2026-10-14 - runner path now matches these economics):
+    Convention A 2026-10-14 - runner path now matches these economics;
+    re-run 2026-11-14, data to 2026-10-29, after the top-N
+    Convention-A fix below):
       andreu_jk12_3 (paper worked example, J=12/K=3, 9 ETFs):
         paper window ->2009-12: avg +0.44%/mo  INSIDE paper's 0.27-0.67%/mo
-        full 1999-12->2026-10: CAGR -0.64% / Sharpe -0.02 / MaxDD -72.60%
-        (runner Convention-A path, gross of costs: -0.56%)
+        full 1999-12->2026-10: CAGR -0.56% / Sharpe -0.02 / MaxDD -72.60%
+        (standalone, net of 2bps; runner Convention-A path, gross)
+        runner 2019-06-28->2026-11-13: 5.25%/0.18/-54.98% (was 4.57%/
+        0.16/-54.98% on the Nov 11 run to 2026-11-10; J/K branch
+        untouched by this fix — the move is the 3-day window extension,
+        terminal +5.3% on the Nov 10-13 energy rally; common-window
+        equity differs 0.0047 max). Runner window starts 2019 because
+        the declared 11-ETF universe (XLC valid from 2018-06-19) must
+        be complete before the 12m formation starts, and the
+        overlapping cohorts build up from there — so runner J/K
+        figures are NOT the standalone full-window figures.
       andreu_jk6_3 (paper robustness range, J=6/K=3, 9 ETFs):
         paper window ->2009-12: avg +0.48%/mo  INSIDE paper's range
-        full 1999-06->2026-10: CAGR -0.40% / Sharpe -0.02 / MaxDD -70.16%
-        (runner Convention-A path, gross of costs: -0.30%)
+        full 1999-06->2026-10: CAGR -0.73% / Sharpe -0.03 / MaxDD -70.16%
+        (standalone, net of 2bps)
+        runner 2018-12-31->2026-11-13: 1.25%/0.05/-56.08% (was 1.23%/
+        0.05/-56.08% Nov 11; J/K branch untouched, move is data
+        vintage only).
       andreu_mom (long-only top-3 12-1 monthly, 11 ETFs - practitioner):
-        2000-02->2026-10: 9.63%/0.51/-48.43%.
+        2000-01-31->2026-10-29: 9.80%/0.52/-48.02% (standalone, net of
+        2bps; standalone now equals the runner path exactly — before
+        this fix the runner earned new weights one trading day late per
+        month and printed lower; the 2026-10-10 standalone figure was
+        9.63%/0.51/-48.43%).
+        runner 2019-07-31->2026-11-13: 16.25%/0.83/-31.50% (was
+        15.07%/0.77/-32.07% on the Nov 11 run, window 2019-08-01->
+        2026-11-10; on the common window to 2026-11-10 the fix alone
+        lifts terminal +6.1%; the fix also moves the first signal one
+        month-end earlier, 2019-08-01 -> 2019-07-31).
         (The "~5%/yr excess" was NEVER claimed for a long-only strategy.)
 
 ALGORITHM INTUITION:
@@ -268,6 +295,9 @@ MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"SectorAndreuAlgo": ["andreu_jk12_3", "andreu_jk6_3", "andreu_mom"]}
+
 
 # ============================================================
 # STRATEGY
@@ -309,12 +339,23 @@ class SectorAndreuAlgo(Algo):
         else:
             Bm = build_topn_weights(px, form=cfg.get("J", 12), skip=cfg.get("skip", 1), n_top=cfg.get("n_top", 3))
             cols = list(px.columns)
-            B_d = Bm.reindex(Bm.index.union(px.index)).ffill().reindex(px.index).fillna(0.0)
-            B_d = B_d.reindex(columns=cols).fillna(0.0).shift(1).fillna(0.0)
-            # NOTE: this branch keeps its historical contract (B_d already
-            # execution-shifted); do not change without also updating
-            # andreu_mom's documented numbers.
-            self._B_is_decision = False
+            # Convention A (fixed 2026-11-14, forensic audit batch 2):
+            # record the DECISION at t_sig (last trading day at/before the
+            # signal's month-end label; Bm is already labeled by last
+            # trading days via month_end(px, "last"), so t_sig == t) and let
+            # the single execution shift (runner / run_daily_direct) put
+            # the position on from the next trading day — exactly like the
+            # J/K branch. Previously B_d was ffill'd then shifted here, so
+            # the runner shifted a second time and earned new weights one
+            # trading day late per month.
+            # (Init with NaN so ffill carries each decision forward until
+            # the next signal; 0.0 would block the fill.)
+            B_d = pd.DataFrame(np.nan, index=px.index, columns=cols)
+            for t in Bm.index:
+                t_sig = px.index[px.index <= t][-1]
+                B_d.loc[t_sig] = Bm.loc[t]
+            B_d = B_d.ffill().fillna(0.0)
+            self._B_is_decision = True
         # no pre-history weights
         nz = B_d.abs().sum(axis=1)
         first = nz[nz > 1e-12].index[0]
@@ -334,10 +375,10 @@ class SectorAndreuAlgo(Algo):
         cols = list(B_d.columns)
         X_d = px[cols].pct_change().add(1.0).fillna(1.0)
         turnover = B_d.diff().abs().sum(axis=1).fillna(0.0) / 2.0
-        # Convention A (fixed 2026-10-14): the J/K branch carries DECISION
-        # weights, so the single execution shift is applied here (same as
-        # the runner). The top-N branch carries already-shifted position
-        # weights and must NOT be shifted again.
+        # Convention A: both branches carry DECISION weights (the top-N
+        # branch was fixed 2026-11-14 to record decisions at the signal
+        # month-end like J/K), so the single execution shift is applied
+        # here (same as the runner).
         B_eff = B_d.shift(1) if self._B_is_decision else B_d
         port = (B_eff * (X_d - 1)).sum(axis=1).fillna(0.0) - turnover * COST_BPS
         res = AlgoResult(X_d, B_d, initial_wealth=initial_wealth)

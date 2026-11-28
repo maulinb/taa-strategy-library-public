@@ -6,22 +6,38 @@ Keller & Keuning (2023) HAA — card published Sep 11, 2026:
 https://bestfolio.app/strategies/haa; local PDF:
 `docs/literature/priority/bestfolio-haa.pdf`.
 **Replication status:** verified.
-**Spec scope:** the single registry mode `haa_gold_standard`. The class
-subclasses `HybridAssetAllocation` (`strategy_haa3.py`) and inherits its
-entire signal/rebalance machinery — this spec documents only what the
-subclass changes (universe, roles, cash-like resolution).
+**Spec scope:** two registry modes: `haa_gold_standard` and the
+extended-window proxy `haa_gold_standard_ext` (Nov 24, 2026; GLD for
+GLDM — see §1). The class subclasses `HybridAssetAllocation`
+(`strategy_haa3.py`) and inherits its entire signal/rebalance
+machinery — this spec documents only what the subclass changes
+(universe, roles, cash-like resolution).
 
 ## 1. Modes
 
 | Mode | Offensive pool | Top-N | Defensive | Canary |
 |---|---|---|---|---|
 | `haa_gold_standard` | SPY, QQQ, IWM, VEA, VWO, VNQ, DBC, IEF, TLT, GLDM | 4 | IEF, BIL | TIP |
+| `haa_gold_standard_ext` | SPY, QQQ, IWM, EFA, VWO, VNQ, DBC, IEF, TLT, GLD | 4 | IEF, VFISX | TIP |
 
 Exactly one registry mode. The 10-fund offensive pool is the ETF mapping
 of the MF G9/T4 universe (VFINX→SPY, QQQ, NAESX→IWM, VGTSX→VEA, VEIEX→VWO,
 VGSIX→VNQ, PCRIX→DBC, VFITX→IEF, VUSTX→TLT) **plus GLDM** as the tenth
 candidate, momentum-ranked alongside the other nine and held only in the
 top four.
+
+**Extended mode `haa_gold_standard_ext` (Nov 24, 2026, defensive-extension
+program, pushed to the honest limit per Maulin's Nov 24 amendment):**
+identical rules with three labeled substitutions — **GLD** for GLDM
+(same gold bullion, 1x; −0.30pp/yr = the expense-ratio gap, overlap corr
+0.9986), **EFA** for VEA (developed ex-US), and **VFISX** for BIL in the
+defensive leg. Steps: GLD alone → 2008-07-31 (VEA binds); +EFA →
+2008-05-30 (BIL binds); +VFISX → 2007-02-28 (DBC binds next — the honest
+limit with ETF proxies; DBC→PCRIX would go further but is a mutual-fund
+proxy, not taken). RETURNS to the GFC set (Feb 2007 start). **VFISX
+meaning change:** the defensive leg is now ~2y duration, not 1–3mo bills
+(defensive months hold VFISX; defensive pick is best-of-IEF/VFISX by
+momentum). The original mode is unchanged.
 
 ## 2. Universe (exact tickers and roles)
 
@@ -79,6 +95,9 @@ canary/momentum → defensive.
 Inherited: `min_history_months=12`; 13 valid month-ends required per
 asset; `compute_valid_start_date` = max of the 13th month-ends; `run()`
 calls `strip_until_all_tickers_valid(S)`. Binding: GLDM (Jul 2018).
+Extended mode `haa_gold_standard_ext`: binders in sequence VEA (Jul 2007)
+→ BIL (May 2007) → DBC (Feb 2006) as proxies are added; pushed window
+starts 2007-02-28.
 
 ## 8. Rebalance schedule and execution timing
 
@@ -106,6 +125,14 @@ data, so pre-trim is harmless.
   is 2019-07-31 per `compute_valid_start_date`), and the figures predate the
   2026-10-15 Convention-A fix (#149) that removed the internal `.shift(1)`.
   Re-run post-fix on the honest window before quoting.
+- Extended mode `haa_gold_standard_ext` (runner path, re-verified Nov 24,
+  2026): **10.72% CAGR / 0.89 Sharpe / −15.70% MaxDD**
+  (2007-02-28 → 2026-11-23). Intermediates: GLD-only 10.98% / 0.94 /
+  −15.66% (2008-07-31 → 2026-11-23); EFA-only 10.49% / 0.90 / −15.78%
+  (2008-05-30 → 2026-11-23). Original mode re-run on the same panel:
+  14.73% / 1.26 / −15.64% (2019-06-28 → 2026-11-23; CAGR drift vs
+  attempt-37's 14.34% is panel vintage — Nov 20–23, 2026 moves on the
+  short 2019 window; MaxDD identical).
 - Card: GLDM from Jul 2018; card notes "headline neutral, deeper
   protection in 2000–02 and 2008" (pre-GLDM episodes; ours uses real
   GLDM only).

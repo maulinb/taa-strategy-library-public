@@ -129,6 +129,7 @@ from algo import Algo, AlgoResult
 # Self-sufficient: use the repo's data/ dir (not a personal path) and ensure
 # every input cache exists. All four have registered builders.
 from data.ensure_cache import ensure_cache
+from trading_calendar import month_end
 
 # Explicit data sources: only yahoo/fmp names reach the price loader.
 DATA_SOURCES = {
@@ -193,7 +194,7 @@ def load_pe_history():
 # ============================================================
 def compute_spread(etf_daily: pd.DataFrame) -> pd.Series:
     """Monthly def-cyc spread: 3m def return minus 3m cyc return."""
-    pxm = etf_daily[etf_daily.notna().any(axis=1)].resample("ME").last()
+    pxm = month_end(etf_daily[etf_daily.notna().any(axis=1)], "last")
     d = pxm[SECTORS_DEF].mean(axis=1)
     c = pxm[SECTORS_CYC].mean(axis=1)
     spread = d.pct_change(SPREAD_LOOKBACK_M) - c.pct_change(SPREAD_LOOKBACK_M)
@@ -225,7 +226,7 @@ def compute_sector_zscores(pe_med: pd.DataFrame) -> pd.DataFrame:
 
 def compute_sector_momentum(panel: pd.DataFrame, sym2sector: dict, lookback_m: int = 12) -> pd.DataFrame:
     """Monthly equal-weight sector index 12m returns. Columns=sectors."""
-    pxm = panel[panel.notna().any(axis=1)].resample("ME").last()
+    pxm = month_end(panel[panel.notna().any(axis=1)], "last")
     if isinstance(pxm.index, pd.PeriodIndex):
         pxm.index = pxm.index.to_timestamp()
     rets = {}
@@ -286,6 +287,9 @@ DEFCYC_MODE_REGISTRY = {
         "citation": ("Annual 12m sector momentum, 3 best sectors. Comparison leg for value-vs-momentum (A2)."),
     },
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"DefCycTactical": ["defcyc_warning", "defcyc_binary", "defcyc_valuation", "defcyc_sector_mom"]}
 
 
 # ============================================================

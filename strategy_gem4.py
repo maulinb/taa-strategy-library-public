@@ -11,6 +11,52 @@ SOURCE:
   - AUDIT FIX 2026-10-13 (MAJOR): gem_vol_target_10's vol_scale (0.2-2.0x, 10% vol target) was silently erased — the daily drift loop renormalized weights to sum 1.0 every day, making the mode byte-identical to gem_classic. The loop now preserves the target gross exposure (drifted/total * gross); all other modes have gross=1.0 so their economics are unchanged. gem_vol_target_10 results before this fix did not implement volatility targeting.
   - Validation: Ours 10.42%/0.6514/-33.72% (GEM gem_classic, 2008-06-02→2026-10-08) vs SPY B&H 11.85%/0.60/−50.7%, SPY-200D 9.79%/0.78/−24.4% (same window); no paper figure on file
   - AUDIT FIX 2026-10-15: momentum now computed on month-end closes per Antonacci's monthly-data convention (was iloc[-lb*21] daily steps, drifting a few days off true month-ends). Prior validation figures predate this fix and need re-running.
+  - EXTENDED MODES 2026-11-24 (defensive-extension audit §2, pushed to the
+    honest pre-GFC limit per Maulin's Nov 24 12:54 amendment; NEW modes only,
+    originals unchanged): developed VEU→VGTSX (12m-momentum corr 0.9995) or
+    VEU→EFA; cash-benchmark BIL→VFISX (BIL is only a momentum benchmark here
+    — defensive months hold bonds, never BIL — so nearly free); bonds
+    AGG→VBMFX (same Bloomberg Aggregate index; mode-level overlap cost vs
+    AGG |dCAGR| <= 0.17pp); 3way emerging VWO→VEIEX (same Vanguard fund;
+    overlap cost -0.10pp). Runner-verified windows/figures (paper map):
+    gem_classic_ext 1997-04-30, 10.32%/0.70/−35.89% daily (−25.18% monthly);
+    gem_robust_ext 1997-04-30, 10.18%/0.67/−37.82% daily (−27.96% monthly);
+    gem_dual_12_1_ext 2002-08-30, 9.74%/0.64/−33.72% daily (−19.98% monthly);
+    gem_momentum_13612_ext 1997-04-30, 11.07%/0.83/−22.22% daily (−20.05%
+    monthly); gem_vol_target_10_sahm_ext 1997-04-30, 7.85%/0.72/−27.03%
+    daily (−15.61% monthly); gem_3way_equity_ext 2002-08-30, 9.91%/0.64/
+    −38.52% daily (−27.45% monthly). NOTE: runner starts run one month
+    earlier than the audit's proof starts (e.g. classic 1997-04-30 here vs
+    the audit's 2004-10-29 at the shorter proxy stage) — the audit's proof
+    panel was unffilled, so its row-count warmup gate passed one month
+    later; the runner's ffilled panel counts holiday rows, so the figures
+    above (runner-trial verified) supersede the audit's. MaxDDs are reported
+    on BOTH daily and monthly bases — do not compare across bases
+    (attempt-37 figures are monthly-basis).
+  - EXTENDED MODES 2026-11-25 (low-drawdown audit §2, batch E2; NEW modes
+    only, originals unchanged): gem_trend_200d_ext, gem_trend_10m_ext,
+    gem_trend_200d_sahm_ext, gem_trend_10m_sahm_ext — same proxy chain as
+    the Nov-24 defensive extensions (developed VEU→VGTSX, cash-benchmark
+    BIL→VFISX, bonds AGG→VBMFX). Seam: VGTSX first valid 1996-04-29 (the
+    _ext window starts there; VEU's history is not used). Measured overlap
+    costs (total-return legs, panel 1980-01-02→2026-11-23): VGTSX vs VEU
+    −0.34pp/yr CAGR (monthly-return corr 0.998, 12m-momentum corr 0.9995);
+    VBMFX vs AGG −0.01pp/yr; VFISX vs BIL +0.59pp/yr as a fund (benchmark
+    only — BIL is never held in this engine, so no cash leg is swapped).
+    KNOWN DISCREPANCY: VGTSX tracks the FTSE Global All Cap ex US index
+    (adds emerging + small-cap vs VEU's developed-only FTSE index) — a
+    labeled PROXY, not a same-index splice. Runner-verified windows/figures
+    (paper map): Runner-verified (FILE_FILTER trial run 2, Nov 25, 2026,
+    EXIT=0, 79 runs, 0 omitted), daily leg: gem_trend_200d_ext
+    1996-04-29→2026-11-23, 10.28%/0.90/MaxDD-d −23.11% (MaxDD-m −21.55%);
+    gem_trend_10m_ext same window, 10.25%/0.89/MaxDD-d −23.11% (MaxDD-m
+    −21.55%); gem_trend_200d_sahm_ext same window, 10.62%/0.91/MaxDD-d
+    −23.42% (MaxDD-m −22.98%); gem_trend_10m_sahm_ext same window,
+    10.85%/0.93/MaxDD-d −23.42% (MaxDD-m −22.98%). Overlap vs originals
+    (2007-05-30→2026-11-23): −0.01pp / −0.03pp / +0.17pp / +0.16pp CAGR —
+    all PASS (bar 0.30pp). The Sahm twins' +0.16–0.17pp comes from the
+    BIL→VFISX benchmark swap moving the Sahm-gated signal slightly; the
+    non-Sahm modes reproduce to the digit at 2dp.
 
 strategy_gem4.py
 
@@ -91,7 +137,7 @@ from result import AlgoResult
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
 # from the FRED caches; parquet/csv are files.
 DATA_SOURCES = {
-    "yahoo": ["AGG", "BIL", "SPY", "VEA", "VEU", "VFITX", "VUSTX", "VWO"],
+    "yahoo": ["AGG", "BIL", "EFA", "SPY", "VEA", "VEIEX", "VEU", "VBMFX", "VFISX", "VFITX", "VGTSX", "VUSTX", "VWO"],
     "fmp": [],
     "fred": [],
     "parquet": [],
@@ -225,6 +271,40 @@ GEM_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "GEMExact": [
+        "gem_classic",
+        "gem_robust",
+        "gem_dual_12_1",
+        "gem_momentum_13612",
+        "gem_diversified",
+        "gem_trend_10m",
+        "gem_trend_200d",
+        "gem_3way_equity",
+        "gem_vol_target_10",
+        "gem_classic_sahm",
+        "gem_robust_sahm",
+        "gem_dual_12_1_sahm",
+        "gem_momentum_13612_sahm",
+        "gem_diversified_sahm",
+        "gem_trend_10m_sahm",
+        "gem_trend_200d_sahm",
+        "gem_3way_equity_sahm",
+        "gem_vol_target_10_sahm",
+        "gem_classic_ext",
+        "gem_robust_ext",
+        "gem_dual_12_1_ext",
+        "gem_momentum_13612_ext",
+        "gem_vol_target_10_sahm_ext",
+        "gem_3way_equity_ext",
+        "gem_trend_200d_ext",
+        "gem_trend_10m_ext",
+        "gem_trend_200d_sahm_ext",
+        "gem_trend_10m_sahm_ext",
+    ],
+}
+
 
 # --- Sahm-gated variants (ticket #78; Maulin decision 2026-10-15) ---
 # Each existing mode gets a "<mode>_sahm" twin that is IDENTICAL except the
@@ -241,6 +321,88 @@ for _k in list(GEM_MODE_REGISTRY):
     _cfg["label"] = _cfg.get("label", _k) + " (Sahm-gated)"
     GEM_MODE_REGISTRY[_k + "_sahm"] = _cfg
 del _k, _cfg
+
+
+# --- Defensive-extension modes (Nov 24, 2026; defensive-extension audit §2,
+# pushed to the honest pre-GFC limit per Maulin's Nov 24 12:54 amendment) ---
+# Labeled proxy extensions of six existing modes. Proxy chains (all real
+# funds, all labeled; overlap fidelity measured Nov 24, 2026 — see specs):
+#   developed VEU→VGTSX (12m-momentum corr 0.9995) or VEU→EFA;
+#   cash-benchmark BIL→VFISX (BIL is only a momentum benchmark in this
+#   engine — defensive months hold bonds, never BIL — so nearly free);
+#   bonds AGG→VBMFX (same Bloomberg Aggregate index, mutual fund, 1986;
+#   mode-level overlap cost vs AGG: |dCAGR| <= 0.17pp, |dMaxDD| <= 0.42pp);
+#   emerging VWO→VEIEX for 3way (same Vanguard fund, investor share class;
+#   overlap cost vs VWO: dCAGR -0.10pp).
+# Original modes are untouched. These are added AFTER the Sahm loop above
+# on purpose: _ext modes are NOT auto-twinned with _sahm (the _sahm twin
+# of a base mode is copied whole where the task names it, e.g.
+# gem_vol_target_10_sahm_ext). Earliest honest starts (runner-verified):
+# classic/13612/vol_sahm 1997-04-30 (VGTSX binds), dual_12_1 2002-08-30
+# (EFA binds), 3way 2002-08-30 (EFA binds). gem_robust_ext needs no bond
+# proxy (its bonds VFITX/VUSTX already reach 1991/1986).
+_GEM_EXT_BASES = {
+    "gem_classic_ext": ("gem_classic", {"developed": "VGTSX", "tbill": "VFISX"}, ["VBMFX"], None),
+    "gem_robust_ext": ("gem_robust", {"developed": "VGTSX", "tbill": "VFISX"}, None, None),
+    "gem_dual_12_1_ext": ("gem_dual_12_1", {"developed": "EFA", "tbill": "VFISX"}, ["VBMFX"], None),
+    "gem_momentum_13612_ext": ("gem_momentum_13612", {"developed": "VGTSX", "tbill": "VFISX"}, ["VBMFX"], None),
+    "gem_vol_target_10_sahm_ext": ("gem_vol_target_10_sahm", {"developed": "VGTSX", "tbill": "VFISX"}, ["VBMFX"], None),
+    "gem_3way_equity_ext": ("gem_3way_equity", {"developed": "EFA", "tbill": "VFISX"}, ["VBMFX"], "VEIEX"),
+}
+for _ext, (_base, _tk, _bonds, _em) in _GEM_EXT_BASES.items():
+    _cfg = dict(GEM_MODE_REGISTRY[_base])
+    _cfg["tickers"] = dict(_cfg["tickers"])
+    _cfg["tickers"].update(_tk)
+    if _bonds is not None:
+        _cfg["bonds"] = list(_bonds)
+    if _em is not None:
+        _cfg["emerging"] = _em
+    _chain = "/".join([_tk["developed"]] + ([_em] if _em else []) + [_tk["tbill"]] + (list(_bonds) if _bonds else []))
+    _cfg["label"] = _cfg.get("label", _base) + f" [extended: {_chain} proxy]"
+    GEM_MODE_REGISTRY[_ext] = _cfg
+del _ext, _base, _tk, _bonds, _em, _cfg, _chain, _GEM_EXT_BASES
+
+
+# --- Low-drawdown _ext modes (Nov 25, 2026; lowdd_ext audit §2,
+# batch E2) --- Labeled proxy extensions of the four trend-filter modes,
+# same chain as the Nov-24 defensive extensions above:
+#   developed VEU→VGTSX (same-index fund family proxy for VEU's
+#   FTSE Developed ex-North-America exposure; VGTSX tracks the FTSE
+#   Global All Cap ex US — broader, adds EM + small-cap; fund-level
+#   overlap cost vs VEU −0.34pp/yr CAGR on 2007-03-08→2026-11-23,
+#   monthly-return corr 0.998; 12m-momentum corr 0.9995);
+#   cash-benchmark BIL→VFISX; bonds AGG→VBMFX (same Bloomberg
+#   Aggregate index; mode-level overlap cost vs AGG |dCAGR| <= 0.17pp).
+# BIL CHECK (Nov 25, code-read): BIL is NEVER held in this engine —
+# defensive months hold bonds only; BIL appears solely as the
+# absolute-momentum benchmark (mom_us <= mom_tbill). It is therefore
+# a benchmark swap, NOT a held-cash swap: the DTB3-accrued cash series
+# does not apply (no cash is ever held), and the defensive precedent
+# (BIL→VFISX benchmark) is followed. The benchmark swap's effect is
+# measured, not assumed: the trial bar is reproduction of the
+# original's overlap-window figures to the digit.
+# Original modes are untouched. Added AFTER the Sahm loop on purpose:
+# _ext modes are NOT auto-twinned with _sahm (the _sahm twin of a base
+# mode is copied whole where the task names it, e.g.
+# gem_trend_200d_sahm_ext below). Earliest honest starts
+# (runner-verified, §11): all four 1996-04-29 (VGTSX binds; the
+# trend-filter NaN parks in bonds from day 1, so the curve starts at
+# the VGTSX first-valid date).
+_GEM_EXT_TREND = {
+    "gem_trend_200d_ext": ("gem_trend_200d", {"developed": "VGTSX", "tbill": "VFISX"}, ["VBMFX"]),
+    "gem_trend_10m_ext": ("gem_trend_10m", {"developed": "VGTSX", "tbill": "VFISX"}, ["VBMFX"]),
+    "gem_trend_200d_sahm_ext": ("gem_trend_200d_sahm", {"developed": "VGTSX", "tbill": "VFISX"}, ["VBMFX"]),
+    "gem_trend_10m_sahm_ext": ("gem_trend_10m_sahm", {"developed": "VGTSX", "tbill": "VFISX"}, ["VBMFX"]),
+}
+for _ext, (_base, _tk, _bonds) in _GEM_EXT_TREND.items():
+    _cfg = dict(GEM_MODE_REGISTRY[_base])
+    _cfg["tickers"] = dict(_cfg["tickers"])
+    _cfg["tickers"].update(_tk)
+    _cfg["bonds"] = list(_bonds)
+    _chain = "/".join([_tk["developed"], _tk["tbill"]] + list(_bonds))
+    _cfg["label"] = _cfg.get("label", _base) + f" [extended: {_chain} proxy]"
+    GEM_MODE_REGISTRY[_ext] = _cfg
+del _ext, _base, _tk, _bonds, _cfg, _chain, _GEM_EXT_TREND
 
 
 class GEMExact(Algo):

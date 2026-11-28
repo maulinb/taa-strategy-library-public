@@ -145,6 +145,7 @@ import yfinance as yf
 
 from algo import Algo
 from result import AlgoResult
+from trading_calendar import relabel_month_end
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
@@ -179,6 +180,9 @@ BONDIU1_MODE_REGISTRY = {
         ),
     },
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"BondUI1": ["bondui1_base", "bondui1_hedge"]}
 
 
 # ============================================================
@@ -244,6 +248,10 @@ class BondUI1(Algo):
 
         # One-month reporting lag: at month-end M, data through M-1
         risk_off_m = ue_m.shift(1) > sma12.shift(1)
+        # Label on last trading days so the reindex onto prices_m below
+        # hits exactly (calendar labels silently fell back to ffill,
+        # leaving the signal one month stale in ~1/3 of months).
+        risk_off_m = relabel_month_end(risk_off_m, prices_daily.index)
 
         px = prices_daily[self.all_assets]
         prices_m = px.dropna(how="all").groupby(px.dropna(how="all").index.to_period("M")).tail(1)

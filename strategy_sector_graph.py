@@ -13,19 +13,25 @@ SOURCE:
     Maximum Spanning Tree via Kruskal -> weighted eigenvector centrality
     (power iteration, 1000 iters) -> long top-2 equal-weight, monthly.
     Modes: graph_centrality (paper rule), graph_flightsafety (XLU/XLP in
-    top-2 -> 100% cash), graph_price_momentum (paper's 12m-momentum
-    baseline, top-2 equal-weight monthly).
+    top-2 -> 100% cash), graph_price_momentum (paper's 60-trading-day
+    momentum baseline, top-2 equal-weight monthly).
   - Our deviations: 2bps on turnover (paper: gross of costs, ~10-15bps
     round-trip noted); cash = synthetic zero-return series (paper used
     literal 0.0 monthly cash return); eligibility rule for XLC/XLRE
     pre-inception (documented below); window extended past 2023.
+  - Dual cash (Nov 20, 2026): the three `*_bil` modes keep the same
+    rules with cash in BIL, earning the 3-month T-bill rate per the
+    library cash principle; the three paper modes keep the synthetic
+    zero-return cash bit-identical. BIL starts 2007-05-30; the runner
+    window starts 2018-06-29 (XLC binds), so no truncation.
   - Validation (2026-10-11, monthly signals; baseline mode gross like the
-    paper, centrality modes net of 2bps); paper window 2015-2023 gross:
-      graph_centrality:     full 11.36%/0.54/-49.47%; 2015-23 13.74%/0.69/-35.38%
+    paper, centrality modes net of 2bps; full-window figures re-run
+    2026-11-15, data to 2026-11-10); paper window 2015-2023 gross:
+      graph_centrality:     full 11.61%/0.56/-49.47%; 2015-23 13.74%/0.69/-35.38%
                             vs claimed 10.35%/0.45/-30.59%
-      graph_flightsafety:   full 10.57%/0.54/-50.12%; 2015-23 13.57%/0.79/-27.01%
+      graph_flightsafety:   full 10.82%/0.55/-50.12%; 2015-23 13.57%/0.79/-27.01%
                             vs claimed 10.31%/0.45/-30.59%
-      graph_price_momentum: full  9.57%/0.49/-51.62%; 2015-23 13.18%/0.68/-33.10%
+      graph_price_momentum: full  9.30%/0.48/-51.62%; 2015-23 13.18%/0.68/-33.10%
                             vs claimed 11.81%/0.57/-21.08%
     Forensic note (2026-10-11): the authors' repo (backtester.py) was diffed
     line by line. Baseline lookback is 60 trading days (rolling sum of daily
@@ -64,8 +70,12 @@ price-momentum baseline 11.81% / 0.57 / -21.08% vs SPY 9.16% / 0.47 /
 Modes:
   graph_centrality      - paper rule (MST eigenvector centrality, top-2)
   graph_flightsafety    - + regime switch: XLU/XLP in top-2 -> 100% cash
-  graph_price_momentum  - paper's baseline: top-2 by 12m momentum (honest
-                          comparison leg)
+  graph_price_momentum  - paper's baseline: top-2 by 60-trading-day
+                          momentum (the "12-month" figure caption is
+                          wrong; the authors' code uses lookback=60),
+                          equal-weight, monthly, gross
+  *_bil (Nov 20, 2026)  - same three rules, cash in BIL earning the
+                          3-month T-bill rate (library cash principle)
 
 ALGORITHM INTUITION:
   Correlation structure encodes where institutional capital is
@@ -140,13 +150,28 @@ DRAWDOWN ANATOMY:
     more honest risk read.
 
 WHERE TO FIND RESULTS:
-  - Paper map: ~/workspace/sector_build/map_rows_D.csv (coordinator merges
-    into data/paper_algorithm_map.csv)
-  - Strategy-specific validation: data/graph_validation_20261011.csv
-    (2015-2023 sub-window vs paper claims, incl. month-end-sampled MaxDD
-    for apples-to-apples comparison with the paper's monthly metrics)
+  - Paper map: data/paper_algorithm_map.csv (search graph)
+  - Strategy-specific validation: data/graph_validation_20261115.csv
+    (full window + 2015-2023 sub-window vs paper claims, incl.
+    month-end-sampled MaxDD for apples-to-apples comparison with the
+    paper's monthly metrics)
   - Inputs: data/sector_etf_prices_11.parquet (11 XL* daily closes)
   - Plots: data/plots/ (dashboard PNGs named by strategy)
+  - Dual-cash trial (Nov 20, 2026; runner FILE_FILTER, Nov-20 panel —
+    the live panel had refreshed past Nov 10 by this strategy's turn;
+    6 ran, 0 omitted): the three paper modes are bit-identical to the
+    pre-change trial (graph_centrality 17.29%/0.84/-35.37%,
+    graph_flightsafety 18.28%/1.01/-26.32%, graph_price_momentum
+    11.64%/0.57/-33.10%, 2018-06-29 -> 2026-11-20); the three *_bil
+    modes: graph_centrality_bil 17.35%/0.84/-35.37% (+0.06pp),
+    graph_flightsafety_bil 18.46%/1.02/-26.32% (+0.18pp),
+    graph_price_momentum_bil 11.70%/0.57/-33.10% (+0.06pp). Cash is
+    rare here — the book is ~97% invested except the Jul-Sep 2018
+    warmup (63 days with no 60-day window yet) and the flightsafety
+    triggers (276 days, 13.1% mean BIL weight) — so the deltas land
+    near the "10bps" expectation. Full record in the dual-cash file
+    (~/workspace/goals/shared-github-strategy-repo/hidden_files/
+    cash_dual_modes_2026-11-20.md)
 
 MAINTENANCE NOTE FOR AI AGENTS:
   If you modify this strategy's logic, thresholds, universe, rebalance
@@ -191,6 +216,7 @@ DATA_SOURCES = {
         "XLU",
         "XLV",
         "XLY",
+        "BIL",
     ],
     "fmp": [],
     "fred": [],
@@ -300,6 +326,10 @@ def _top2_centrality(logrets_window: pd.DataFrame):
 # ============================================================
 def build_monthly_targets(px: pd.DataFrame, tickers: dict, mode: str):
     """Month-end target weights for the three modes."""
+    # _bil twins (Nov 20, 2026) share their paper twin's rule; the cash
+    # leg differs (BIL vs synthetic zero), not the signal. Normalize
+    # here so the dispatch below works for both suffixes.
+    base_mode = mode[:-4] if mode.endswith("_bil") else mode
     sectors = [tickers[r] for r in SECTOR_ROLES]
     cash = tickers[CASH_ROLE]
     px = px[sectors]
@@ -322,7 +352,7 @@ def build_monthly_targets(px: pd.DataFrame, tickers: dict, mode: str):
     diag_rows = []
     for dt in me:
         win = logrets.loc[:dt].tail(CORR_LB)
-        if mode == "graph_price_momentum":
+        if base_mode == "graph_price_momentum":
             # Paper: month-end value of the 60-day rolling log-return sum
             # (their resample('ME').last()); dropna() enforces the 60-valid-
             # observation eligibility, mirroring their rolling().sum().
@@ -332,7 +362,7 @@ def build_monthly_targets(px: pd.DataFrame, tickers: dict, mode: str):
             picks = _top2_centrality(win)
         row = pd.Series(0.0, index=cols)
         trig = False
-        if mode == "graph_flightsafety" and picks:
+        if base_mode == "graph_flightsafety" and picks:
             defensive = {tickers[r] for r in DEFENSIVE_ROLES}
             if any(p in defensive for p in picks):
                 trig = True
@@ -365,6 +395,14 @@ _TICKERS = {
     "cash": "CASH_SYNTH",  # synthetic zero-return cash (paper used 0.0)
 }
 
+# BIL cash variant (Nov 20, 2026): same rules, cash earns the 3-month
+# T-bill rate via the BIL fund (library cash principle). BIL starts
+# 2007-05-30; the runner window starts 2018-06-29 (XLC binds), so no
+# truncation. In the runner the BIL prices come from the panel; the
+# standalone path (11-ETF parquet, no BIL) loads them from
+# data/taa_prices.csv via ensure_cache — see _prepare.
+_TICKERS_BIL = dict(_TICKERS, cash="BIL")
+
 MODE_REGISTRY = {
     "graph_centrality": {
         "tickers": _TICKERS,
@@ -381,6 +419,34 @@ MODE_REGISTRY = {
         "cost_bps": 0.0,  # paper's baseline is gross of costs
         "label": ("Paper's baseline: top-2 by 60-day momentum, monthly, gross"),
     },
+    # --- _bil twins (Nov 20, 2026): same rule, cash in BIL ---
+    "graph_centrality_bil": {
+        "tickers": _TICKERS_BIL,
+        "cost_bps": 0.0002,
+        "label": ("MST eigenvector centrality, top-2 monthly, BIL cash"),
+    },
+    "graph_flightsafety_bil": {
+        "tickers": _TICKERS_BIL,
+        "cost_bps": 0.0002,
+        "label": ("+ flight-to-safety: XLU/XLP in top-2 -> 100% BIL cash"),
+    },
+    "graph_price_momentum_bil": {
+        "tickers": _TICKERS_BIL,
+        "cost_bps": 0.0,  # paper's baseline is gross of costs
+        "label": ("Paper's baseline: top-2 by 60-day momentum, monthly, gross, BIL cash"),
+    },
+}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "GraphCentrality": [
+        "graph_centrality",
+        "graph_flightsafety",
+        "graph_price_momentum",
+        "graph_centrality_bil",
+        "graph_flightsafety_bil",
+        "graph_price_momentum_bil",
+    ]
 }
 
 
@@ -415,8 +481,31 @@ class GraphCentrality(Algo):
             px = load_sector_panel()
         Bm, pxs, diag = build_monthly_targets(px, t, self.mode)
         pall = pxs.copy()
-        pall[t[CASH_ROLE]] = 1.0  # synthetic zero-return cash
+        cash = t[CASH_ROLE]
+        if cash in px.columns:
+            # BIL cash mode in the runner: BIL prices ride in the panel
+            # (DATA_SOURCES yahoo); reindex onto the sector panel.
+            pall[cash] = px[cash].reindex(pall.index).ffill()
+        elif cash == "CASH_SYNTH":
+            pall[cash] = 1.0  # synthetic zero-return cash
+        else:
+            # Standalone fallback: the 11-ETF parquet carries no BIL.
+            # Load BIL closes from the shared price panel (ensure_cache
+            # builds it if missing; fails loudly if no builder exists).
+            from data.ensure_cache import ensure_cache
+
+            panel_path = ensure_cache("taa_prices.csv")
+            bil = pd.read_csv(panel_path, index_col=0, parse_dates=True)["BIL"]
+            pall[cash] = bil.reindex(pall.index).ffill()
         start = Bm.index[0]
+        if cash != "CASH_SYNTH":
+            # BIL cash: the track record starts when BIL exists
+            # (2007-05-30); never let the cash leg silently earn 0%
+            # before BIL's inception.
+            first_bil = pall[cash].first_valid_index()
+            if first_bil is None:
+                raise ValueError("BIL cash mode: no BIL prices in panel")
+            start = max(start, first_bil)
         self._px = pall.loc[start:].ffill()
         self._Bm = Bm
         self._diag = diag
@@ -496,7 +585,9 @@ def main():
         to_yr = to.sum() / (len(to) / 252.0)
         bench = (spy / spy.loc[eq.index[0] :].iloc[0]).reindex(eq.index).ffill()
         sub = _window_stats(port, "2015-01-01", "2023-12-31")
-        pc, ps, pm = PAPER[mode]
+        # _bil twins share their paper twin's published figures.
+        base_mode = mode[:-4] if mode.endswith("_bil") else mode
+        pc, ps, pm = PAPER[base_mode]
         print(f"  window {eq.index[0].date()} -> {eq.index[-1].date()}")
         print(f"  OUR full  CAGR {s['CAGR']:.2%}  Sharpe {s['Sharpe']:.2f}  MaxDD {s['MaxDD']:.2%}")
         if sub is not None:

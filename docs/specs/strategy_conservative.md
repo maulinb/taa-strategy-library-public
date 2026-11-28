@@ -46,8 +46,9 @@ price panel `S` (`run(S=None, ...)` never touches `S`).
 ## 3. Data inputs and point-in-time timing
 
 - **Closes/opens:** `sp500_ohlcv.parquet` (2015-01-02 → present).
-- **Monthly index:** `stock_pit.monthly_index()` = calendar month-ends
-  from 2015-01-31.
+- **Monthly index:** `trading_calendar.last_trading_days(closes.index)` =
+  last trading days from 2015-01-31. (FIX 2026-11-14, #17: was
+  `stock_pit.monthly_index()` — calendar month-ends.)
 - **Fundamentals:** strictly PIT — share counts from filings with
   `acceptedDate <= T`; dividend yields from cash-dividend history
   (cash events, never revised).
@@ -170,12 +171,26 @@ buy-and-hold drift until the Jun-2024 anchor.
 
 ## 11. Reference results (for validation, not for fitting)
 
-Oct 17, 2026 full-library run (`data/final_summary_report.csv`):
+Nov 14, 2026 runner trial (frozen Nov 10 snapshot, post-fix #17;
+`data/final_summary_report.strategy_conservative.csv`):
 
-- `conservative40`: **8.83% CAGR / 0.510 Sharpe / −39.99% MaxDD**
+- `conservative40`: **8.97% CAGR / 0.52 Sharpe / −39.99% MaxDD**
   (2018-04-02 → 2026-10-09)
-- `conservative100`: **9.46% CAGR / 0.545 Sharpe / −40.11% MaxDD**
+- `conservative100`: **9.48% CAGR / 0.55 Sharpe / −40.11% MaxDD**
   (2018-04-02 → 2026-10-09)
+
+Pre-fix (Oct 17, 2026 full-library run): 8.83% / 0.510 / −39.99% (40) and 9.46% / 0.545 /
+−40.11% (100).
+
+Runner after the Nov 14 #100 fill-aware-X fix (Nov 11 data vintage;
+verified to reproduce the honest next-open equity_net to machine
+precision; the MaxDDs match the Oct-11 standalone figures exactly):
+
+- `conservative40`: **8.59% CAGR / 0.50 Sharpe / −39.83% MaxDD**
+- `conservative100`: **9.13% CAGR / 0.53 Sharpe / −39.87% MaxDD**
+
+The old close-to-close X overstated both modes by ~0.4pp (the #17
+trial figures above are superseded).
 
 (End date 2026-10-09 = staleness of the `sp500_ohlcv.parquet` cache at
 run time, not a strategy choice. Standalone Oct 11, 2026 validation:
@@ -206,7 +221,7 @@ CAGRs are price-only, UPPER BOUNDS per the coverage caveat, §12.)
 
 ```
 INPUT: (self-loaded) closes+opens from data/sp500_ohlcv.parquet (2015-01-02+)
-months = calendar month-ends from 2015-01-31
+months = last trading days from 2015-01-31 (trading_calendar.last_trading_days)
 panels = PIT fundamental panels (lvl_shares, lag4_shares; acceptedDate <= T)
 closes_m = month-end closes
 vol_m   = rolling-756d std of daily returns (min_periods=756) → month-end, reindexed to months

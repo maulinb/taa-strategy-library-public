@@ -119,6 +119,17 @@ SOURCE:
     runner's own shift(1) it double-lagged every signal by one extra
     trading day. B_d is now Convention-A signal-date weights.
     Re-validate before quoting the figures above.
+  - _ext mode (Nov 25, 2026; low-drawdown audit §3): us_maxdiv_ext — same
+    rules; DBC leg chain-linked from PCRIX (PIMCO CommodityRealReturn,
+    2002-07-01) at DBC's first valid date 2006-02-06 (PROXY, different
+    index: PCRIX tracks the Bloomberg Commodity index vs DBC's DBIQ
+    Optimum Yield index — never called a splice). Measured overlap cost
+    PCRIX vs DBC −0.53pp/yr (2006–2026, audit §3.2; tracking error
+    10.3%/yr). Next binder GLD 2004-11-18 + 252d lookback → earliest
+    start 2005-11-30. Trial (Nov 25, 2026): overlap window reproduces
+    the original to the digit (252d lookback fully post-seam at the
+    original's Jan 2007 start); full window 2005-11-30→2026-11-23,
+    6.49%/0.84/−22.69%/−20.12% (CAGR/Sharpe/MaxDD-d/MaxDD-m).
 
 ALGORITHM INTUITION:
   Bets that the correlation/covariance structure is more persistent
@@ -180,6 +191,7 @@ from scipy.stats import norm, rankdata
 
 from algo import Algo
 from result import AlgoResult
+from taa_common.ext_splice import scope_like_runner, splice_and_scope
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
@@ -192,6 +204,7 @@ DATA_SOURCES = {
         "GLD",
         "IEF",
         "IWM",
+        "PCRIX",
         "QQQ",
         "SPY",
         "TIP",
@@ -254,6 +267,20 @@ CORRELATION_MODE_REGISTRY = {
         ),
     },
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"CorrelationTAA": ["us_mincorr", "us_erc", "us_maxdiv", "varadi_mca", "us_maxdiv_ext"]}
+
+
+# --- Low-drawdown extension (Nov 25, 2026; audit §3) ---
+# us_maxdiv_ext: same rules; the DBC leg is chain-linked from PCRIX at
+# 2006-02-06 (PROXY, different index). Overlap window reproduces the
+# original to the digit. Earliest honest start 2005-11-30.
+_CORRELATION_EXT = dict(CORRELATION_MODE_REGISTRY["us_maxdiv"])
+_CORRELATION_EXT["label"] = "US Max Diversification (Choueifaty) [extended: DBC<-PCRIX proxy]"
+_CORRELATION_EXT["_ext_splice"] = {"DBC": "PCRIX"}
+CORRELATION_MODE_REGISTRY["us_maxdiv_ext"] = _CORRELATION_EXT
+del _CORRELATION_EXT
 
 
 # Fallback counters (module-level so main() can report them).
@@ -430,10 +457,13 @@ class CorrelationTAA(Algo):
             universe=kwargs.pop("universe", cfg["universe"]),
             method=kwargs.pop("method", cfg["method"]),
             mode=key,
+            _ext_splice=cfg.get("_ext_splice"),
             **kwargs,
         )
 
     def __init__(self, universe, method, mode, lookback_d=LOOKBACK_D, **kwargs):
+        # _ext chain-link map (None for originals): {"real": "proxy"}.
+        self._ext_splice_map = kwargs.pop("_ext_splice", None)
         super().__init__(**kwargs)
         self.universe = list(universe)
         self.method = method
@@ -441,6 +471,18 @@ class CorrelationTAA(Algo):
         self.lookback_d = int(lookback_d)
         self.investable = sorted(set(self.universe))
         self._start_date = None
+
+    def prepare_panel(self, panel: pd.DataFrame) -> pd.DataFrame:
+        """Panel contract (Nov 25, 2026): _ext modes chain-link the DBC leg
+        from PCRIX, then restrict to the universe and trim to the common
+        valid period (run() blanket-strips, so the panel must be
+        column-scoped or the module trim re-binds the mode). Originals keep
+        the runner's exact panel: `universe`-attribute columns, common
+        valid period (column scope)."""
+        ext = getattr(self, "_ext_splice_map", None)
+        if ext:
+            return splice_and_scope(panel, ext, self.universe)
+        return scope_like_runner(panel, self.universe, column_scope=True)
 
     # --------------------------------------------------------
     # VALID START DATE

@@ -2,10 +2,10 @@
  "strategy": "strategy_donchian",
  "mode": "turtle_s1",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.03565435469141276,
- "sharpe": 0.5540088180658949,
- "maxdd": -0.07209315670972172,
- "final_equity": 1.2889829772366208,
+ "generated": "2026-11-28",
+ "cagr": 0.01918349072479142,
+ "sharpe": 0.3168651270208812,
+ "maxdd": -0.11448478976599619,
+ "final_equity": 1.1476170933871501,
  "n_periods": 1826
 }

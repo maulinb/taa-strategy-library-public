@@ -2,10 +2,10 @@
  "strategy": "strategy_equity_pct",
  "mode": "kitces_cape",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.036904716665994375,
- "sharpe": 0.3950171735894099,
- "maxdd": -0.20173279550555745,
- "final_equity": 1.2114792381851354,
+ "generated": "2026-11-28",
+ "cagr": 0.04684895349852525,
+ "sharpe": 0.5449941957309347,
+ "maxdd": -0.12847955877375516,
+ "final_equity": 1.274263007086644,
  "n_periods": 1334
 }

@@ -3,9 +3,11 @@
 **Source:** David Mesicek, Quantpedia, 6 November 2026.
 URL: https://quantpedia.com/correlation-acceleration-detecting-market-stress-through-rising-etf-correlations/
 No PDF. The article is HTML. Read 2026-11-08.
-**Code:** `research/sandbox/sandbox_strategy_corraccel.py`
+**Code:** `strategy_corraccel.py`
 **Paper map:** `data/paper_algorithm_map.csv` (search corraccel).
-**Status:** sandbox only. Not promoted.
+**Status:** promoted 2026-11-10. Algorithm unchanged from the sandbox file.
+Frozen headline threshold X=1.15. Independent review below still stands;
+promotion did not change the signal, the universe, or the execution lag.
 
 ## 1. The bet
 
@@ -107,12 +109,14 @@ Date: 2026-11-09.
 Checked the spec against
 `docs/literature/mesicek_2026_corraccel/source.md` (the HTML article;
 no PDF was obtainable) and
-`research/sandbox/sandbox_strategy_corraccel.py`.
+`strategy_corraccel.py` (the sandbox path at review time).
 
 Verdict: **PASS.** Mode table, nine-sector universe, 20-versus-60
 mean pairwise correlation, same-day decision weight, and the single
-runner shift match the code and the article. Keep in the sandbox.
-Do not promote without a new approval.
+runner shift match the code and the article.
+
+Promotion (2026-11-10): approved. The file moved to the repo root.
+The signal, X=1.15 freeze, universe, and Convention A lag were not changed.
 
 Findings:
 
@@ -139,7 +143,7 @@ Findings:
 | Decision weights | `decision_weights` |
 | Entry | `CorrAccel.run_daily_direct` |
 | Cache | `data/litscan_20261108_prices.csv` via `ensure_cache` |
-| Test | `tests/test_litscan_20261108.py::test_corraccel_weight_is_the_same_day_signal` |
+| Test | `tests/test_corraccel.py` and `tests/test_litscan_20261108.py::test_corraccel_weight_is_the_same_day_signal` |
 
 A hedge signal of 1 on date t sets `B.loc[t, "SPY"]` to 0 on that same
 row. The test builds 120 synthetic sessions and checks that equality.

@@ -287,6 +287,9 @@ class BABCrash(Algo):
 
 MODE_REGISTRY = {k: BABCrash for k in MODE_PARAMS}
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"BABCrash": ["babcrash_overlay", "babcrash_plain"]}
+
 
 # ============================================================
 # VALIDATION

@@ -10,7 +10,7 @@ SOURCE:
     PAPER-UNIQUE ITEMS)
   - What we implemented: w_i *= exp(eta * r_i/r_p); eta=0.5; experts=SPY/TLT/AOR/GLD/BIL
   - Our deviations: Experts are ETF proxies, not live strategies
-  - Validation (POST-FIX Oct 10 2026 — 1-month-stale weight placement fixed; 2009→2026-10-12, runner B.shift(1) convention): meta_hedge 13.92%/0.83/-33.72%, meta_hedge_aggr 14.32%/0.84/-33.72%, meta_fixedshare 12.47%/0.82/-28.53%, meta_thompson 9.78%/0.90/-20.81% (seeded; unseeded runs vary). All improved modestly vs pre-fix.
+  - Validation (POST-FIX Oct 10 2026 — 1-month-stale weight placement fixed; 2009→2026-10-12, runner B.shift(1) convention): meta_hedge 13.92%/0.83/-33.72%, meta_hedge_aggr 14.32%/0.84/-33.72%, meta_fixedshare 12.47%/0.82/-28.53%, meta_thompson 8.97%/0.85/-21.20% (SEEDED reference -- local RandomState(42), Nov 2026; standalone yfinance 2009->2026-11-18; previously UNSEEDED, one realization 9.78%, five runs 8.81-9.85% CAGR). All improved modestly vs pre-fix.
   - NOTE 2026-10-12: main() previously applied same-day weights (1-day lookahead in scratch validation); fixed to B.shift(1) to match the runner.
 
 Meta-Learners over TAA Library Strategies
@@ -207,6 +207,14 @@ class MetaLearner(Algo):
         alpha_ts = np.ones(n_exp)  # successes
         beta_ts = np.ones(n_exp)  # failures
 
+        # Seeded RNG (Nov 2026): Thompson sampling was unseeded and
+        # non-reproducible (five runs gave CAGR 8.81-9.85%). Local
+        # RandomState (not np.random.seed) so the global stream used by
+        # other strategies is untouched. Fresh per call, fixed seed 42 —
+        # same convention as strategy_libmeta.py — so every run of a mode
+        # is bit-identical and the figures below are the seeded reference.
+        rng = np.random.RandomState(42)
+
         port_rets = []
 
         for t in range(n_periods):
@@ -253,7 +261,7 @@ class MetaLearner(Algo):
                 # proportionally to probability of being best
                 # Simplified: sample once, winner-takes-all for next period
                 # But for smooth weights, we use expected value
-                thetas = np.random.beta(alpha_ts, beta_ts)
+                thetas = rng.beta(alpha_ts, beta_ts)
                 # Softmax over thetas for smooth allocation
                 exp_t = np.exp(thetas * 5)  # temperature
                 w = exp_t / exp_t.sum()
@@ -299,6 +307,9 @@ class MetaLearner(Algo):
 
 
 MODE_REGISTRY = {k: MetaLearner for k in MODE_PARAMS}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"MetaLearner": ["meta_hedge", "meta_hedge_aggr", "meta_fixedshare", "meta_thompson"]}
 
 
 def main():

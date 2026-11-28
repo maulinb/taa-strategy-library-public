@@ -30,6 +30,21 @@ SOURCE:
     - Validation: no published figures replicated (paywalled). This is a
       concept build; treat all numbers as our implementation's, not the
       paper's. See WHERE TO FIND RESULTS.
+    - EXTENDED MODE 2026-11-25 (low-drawdown audit §2, batch E2; NEW mode
+      only, original untouched): downside_rp_ext — DBC→PCRIX labeled
+      proxy (different commodity index + TIPS collateral). Seam: PCRIX
+      first valid 2002-07-01; _ext window starts 2005-11-30 (GLD
+      2004-11-18 + 252-trading-day lookback). Measured overlap cost
+      (total-return legs, 2006-02-06→2026-11-23): PCRIX trails DBC by
+      −0.53pp/yr CAGR, monthly-return corr 0.907. Runner-verified
+      window/figures (paper map): Runner-verified (FILE_FILTER trial run 2,
+      Nov 25, 2026, EXIT=0, 79 runs, 0 omitted): downside_rp_ext
+      2005-11-30→2026-11-23, 7.47%/0.81/MaxDD-d −23.48% (MaxDD-m −21.26%),
+      daily leg. Overlap vs downside_rp (2007-01-31→2026-11-23) −0.11pp
+      CAGR — PASS (bar 0.30pp). MaxDD caveat (disclose per mode, T1
+      precedent): the _ext MaxDD is 2.53pp deeper daily / 3.16pp deeper
+      monthly — same GFC episode, ext trough 2008-10-27 vs orig
+      2008-11-12 (PCRIX fell harder/longer than DBC in 2008).
 
 ALGORITHM INTUITION:
   Standard risk parity treats upside and downside volatility as equally
@@ -108,7 +123,7 @@ from result import AlgoResult
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
 # from the FRED caches; parquet/csv are files.
 DATA_SOURCES = {
-    "yahoo": ["DBC", "GLD", "SPY", "TLT"],
+    "yahoo": ["DBC", "GLD", "PCRIX", "SPY", "TLT"],
     "fmp": [],
     "fred": [],
     "parquet": [],
@@ -131,6 +146,30 @@ DOWNSIDERISKPARITY_MODE_REGISTRY = {
         ),
     },
 }
+
+# --- Low-drawdown _ext mode (Nov 25, 2026; lowdd_ext audit §2,
+# batch E2) --- Labeled proxy extension: DBC→PCRIX (different commodity
+# index + TIPS collateral; monthly-return corr 0.907, fund-level overlap
+# cost −0.53pp/yr CAGR on 2006-02-06→2026-11-23 — a labeled PROXY, not a
+# same-index splice). Seam: PCRIX first valid 2002-07-01; the _ext window
+# starts 2005-11-30 (next binder GLD 2004-11-18 + 252-trading-day
+# lookback). Original mode untouched. No PANEL_UNIVERSE needed:
+# self.universe already declares the mode's tickers (column scope via
+# _mode_panel_universe).
+DOWNSIDERISKPARITY_MODE_REGISTRY["downside_rp_ext"] = {
+    "label": "Downside Risk Parity (Luo-style, inverse downside-semidev) [extended: DBC→PCRIX proxy]",
+    "universe": ["SPY", "TLT", "GLD", "PCRIX"],
+    "citation": (
+        "Luo et al., J. Portfolio Management 2022 (labeled "
+        "reconstruction): risk parity on downside semivariance -- "
+        "weights inversely proportional to downside semideviation "
+        "(negative daily returns only, 52w lookback), monthly "
+        "rebalance; SPY/TLT/GLD/PCRIX"
+    ),
+}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"DownsideRiskParity": ["downside_rp", "downside_rp_ext"]}
 
 LOOKBACK_DAYS = 252  # paper-concept: 52-week lookback
 

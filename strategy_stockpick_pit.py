@@ -11,8 +11,8 @@ Chan, Jegadeesh & Lakonishok (1996, JF); Asness, Moskowitz & Pedersen (2013).
 
 WHAT'S DIFFERENT FROM strategy_stockpick.py:
   1. Universe is point-in-time: at each rebalance date T, candidates are the
-     stocks that were index members ON date T (from data/sp500_membership.csv
-     or data/nasdaq100_membership.csv), not current members.
+     stocks that were index members ON date T (from data/membership/sp500.csv
+     or data/membership/nasdaq100.csv), not current members.
   2. Forced liquidation: if a holding is removed from the index between
      rebalances, it is sold at the next rebalance even if it still ranks well.
      [LABELED RULE: removal = forced liquidation at next rebalance]
@@ -24,8 +24,8 @@ UNIVERSE MODES (suffix):
   *_ever         — point-in-time ever-members (the bias-corrected universe)
 
 INDEX SUFFIX:
-  (no suffix)    — S&P 500 (data/sp500_membership.csv)
-  _nq            — Nasdaq-100 (data/nasdaq100_membership.csv)
+  (no suffix)    — S&P 500 (data/membership/sp500.csv)
+  _nq            — Nasdaq-100 (data/membership/nasdaq100.csv)
 
 MODES (36 total = 9 variants × 2 universe modes × 2 indexes):
   S&P 500:
@@ -145,9 +145,6 @@ from trading_calendar import month_end
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "data")
-MEMBERSHIP_DIR = os.path.join(DATA, "membership")
-MEM_SP500 = os.path.join(MEMBERSHIP_DIR, "sp500.csv")
-MEM_NQ100 = os.path.join(MEMBERSHIP_DIR, "nasdaq100.csv")
 PIT_PRICES = os.path.join(DATA, "sp500_pit_prices.parquet")
 PIT_FUND_ANN = os.path.join(DATA, "fundamentals_pit_annual.csv")
 PIT_FUND_QTR = os.path.join(DATA, "fundamentals_pit_quarterly.csv")
@@ -211,42 +208,54 @@ STOCKPICK_PIT_MODE_REGISTRY = _build_registry()
 # Alias for runner discovery
 MODE_REGISTRY = STOCKPICK_PIT_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "StockPickPIT": [
+        "momentum_only_current",
+        "momentum_only_current_nq",
+        "momentum_only_ever",
+        "momentum_only_ever_nq",
+        "piotroski_momentum_current",
+        "piotroski_momentum_current_nq",
+        "piotroski_momentum_ever",
+        "piotroski_momentum_ever_nq",
+        "piotroski_momentum_q_current",
+        "piotroski_momentum_q_current_nq",
+        "piotroski_momentum_q_ever",
+        "piotroski_momentum_q_ever_nq",
+        "piotroski_momentum_m_current",
+        "piotroski_momentum_m_current_nq",
+        "piotroski_momentum_m_ever",
+        "piotroski_momentum_m_ever_nq",
+        "piotroski_only_current",
+        "piotroski_only_current_nq",
+        "piotroski_only_ever",
+        "piotroski_only_ever_nq",
+        "pm_3m_q_current",
+        "pm_3m_q_current_nq",
+        "pm_3m_q_ever",
+        "pm_3m_q_ever_nq",
+        "pm_6m_q_current",
+        "pm_6m_q_current_nq",
+        "pm_6m_q_ever",
+        "pm_6m_q_ever_nq",
+        "pm_3m_m_current",
+        "pm_3m_m_current_nq",
+        "pm_3m_m_ever",
+        "pm_3m_m_ever_nq",
+        "pm_6m_m_current",
+        "pm_6m_m_current_nq",
+        "pm_6m_m_ever",
+        "pm_6m_m_ever_nq",
+    ],
+}
+
 
 # ============================================================
-# MEMBERSHIP LOADING
+# MEMBERSHIP — via data.investable_universe.members_on (#33).
+# The old local load_membership()/members_at() wrappers were removed;
+# members_on() is the canonical PIT membership provider.
 # ============================================================
-_membership_cache = {}
-
-
-def load_membership(index="sp500"):
-    """DEPRECATED: use data.investable_universe directly.
-
-    Kept for backward compatibility; returns the raw spell DataFrame.
-    New code should call members_on(index, date) from
-    data.investable_universe (canonical point-in-time membership).
-    """
-    if index in _membership_cache:
-        return _membership_cache[index]
-    path = MEM_SP500 if index == "sp500" else MEM_NQ100
-    if not os.path.exists(path):
-        raise FileNotFoundError(
-            f"Membership file not found: {path}\nRun: python data/build_index_membership.py --index {index}"
-        )
-    df = pd.read_csv(path)
-    df["date_added"] = pd.to_datetime(df["date_added"])
-    df["date_removed"] = pd.to_datetime(df["date_removed"])
-    _membership_cache[index] = df
-    return df
-
-
-def members_at(membership_df, date, index="sp500"):
-    """Tickers that were index members on a given date.
-
-    Delegates to data.investable_universe.members_on (canonical
-    implementation). The membership_df arg is kept for backward
-    compatibility and ignored.
-    """
-    return set(members_on(index, date))
 
 
 # ============================================================
@@ -316,12 +325,6 @@ class StockPickPIT(sp.StockPick):
         self._picks = {}
         self._coverage = {}
         self._forced_liquidations = []  # (date, ticker) for reporting
-        self._membership = None
-
-    def _get_membership(self):
-        if self._membership is None:
-            self._membership = load_membership(self.index)
-        return self._membership
 
     def _universe_at(self, date):
         """Candidate tickers at a given date based on universe_mode."""
@@ -333,7 +336,7 @@ class StockPickPIT(sp.StockPick):
             return set(members_on(self.index, _date.today()))
         else:
             # Point-in-time: members on the rebalance date (canonical provider).
-            return members_at(self._get_membership(), date, index=self.index)
+            return set(members_on(self.index, date))
 
     def _compute_monthly_weights(self, px_daily):
         # Use PIT price panel

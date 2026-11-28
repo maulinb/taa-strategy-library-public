@@ -154,6 +154,9 @@ GGCEM_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"GrowthCycleMomentum": ["ggcem_link_original"]}
+
 # ASSUMPTION A1: 17-country OECD CLI panel via FRED (amplitude-adjusted,
 # normalized, SA, monthly). BestFolio does not publish the country list;
 # these are the 17 largest OECD economies with continuous FRED histories.

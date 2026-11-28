@@ -24,8 +24,10 @@ SOURCE:
         revised values, so this is not a true real-time vintage — same
         class of caveat as the growthcycle strategy.
       * Clustering: each December, k-means is fit on the trailing-20y
-        standardized panel (November of Y-20 -> November of Y-1, z-scored
-        on the training window only). Late-starting series (GS2 from 1976,
+        standardized panel (December Y-21 -> November Y-1 in
+        macro-vintage terms — panel labels January Y-20 -> December Y-1,
+        since the panel is shifted one month for publication lag;
+        z-scored on the training window only). Late-starting series (GS2 from 1976,
         MORTGAGE30US from 1971, TCU from 1967) are excluded from any
         training window where they are >10% NaN, and remaining gaps are
         filled with the training mean — no lookahead. k in {2..6} chosen by silhouette score
@@ -43,7 +45,9 @@ SOURCE:
       * Allocation: regime-conditional mean/cov of monthly returns for
         SPY/IEF/TLT/GLD/SHY, shrunk (mu: 50% sample + 50% grand mean;
         Sigma: 70% sample + 30% diagonal), then max-Sharpe long-only
-        (SLSQP, sum-to-1, rf = regime SHY mean; equal-weight fallback).
+        (SLSQP, sum-to-1, rf = regime SHY mean; optimizer failure →
+        equal weights for that regime only, counted — see PAPER-UNIQUE
+        ITEMS).
         Regimes with < 18 months of history use grand moments.
       * Monthly rebalance, Convention A execution (no pre-shift; the
         runner's one-day lag applies).
@@ -78,6 +82,12 @@ PAPER-UNIQUE ITEMS:
   paper used an elbow or information criterion, our k may differ.
   Growth-sorted labeling, shrinkage intensities, max-Sharpe (vs any
   mean-variance or heuristic the paper may use) are our choices.
+  Optimizer-failure contract (issue #26, QF-04): a failed regime optimization
+  falls back to equal weights for that regime only, explicitly and counted
+  (res.opt_failures / res.opt_failure_dates); the run raises if every regime
+  fails in a single year or >25% of regime optimizations fail
+  (OPT_FAIL_MAX_RATE). The QF-10 "too few months" equal weights are a data
+  condition, not a failure, and are not counted.
 
 DRAWDOWN ANATOMY (all episodes observed in-sample, 2005-01 -> 2026-10):
   - Episode: GFC, peak 2007 -> trough 2008-11-12, -18.4% (strategy MaxDD)
@@ -129,6 +139,7 @@ import pandas as pd
 
 from algo import Algo
 from result import AlgoResult
+from taa_common.loaders import load_kmeans_inputs as _load_inputs
 from trading_calendar import month_end
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
@@ -161,6 +172,14 @@ MU_SHRINK = 0.5  # regime mean: 0.5 sample + 0.5 grand mean
 COV_SHRINK = 0.3  # regime cov: (1-s) sample + s * diag
 MIN_REGIME_MONTHS = 18  # else fall back to grand moments
 KMEANS_SEED = 42
+
+# QF-04: optimizer-failure contract. A failed regime optimization falls
+# back to equal weights for that regime explicitly and is counted; the
+# run raises if every regime fails in a single year or if more than this
+# share of regime optimizations fail. (The QF-10 "too few months" equal
+# weights are a data condition, not an optimizer failure, and are not
+# counted.)
+OPT_FAIL_MAX_RATE = 0.25
 GROWTH_COLS = ("INDPRO", "PAYEMS", "TCU")  # growth-score components
 
 
@@ -186,18 +205,13 @@ KMEANSREGIME_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"KMeansRegime": ["kmeansregime"]}
+
 
 # ============================================================
 # DATA
 # ============================================================
-def _load_inputs():
-    from data.ensure_cache import ensure_cache
-
-    panel = pd.read_csv(ensure_cache("kmeans_fredmd.csv"), index_col=0, parse_dates=True).sort_index()
-    # publication lag: signal at month-end t sees macro through t-1
-    panel = panel.shift(1)
-    px = pd.read_csv(ensure_cache("taa_prices.csv"), index_col=0, parse_dates=True).sort_index()
-    return panel, px
 
 
 # ============================================================
@@ -297,14 +311,19 @@ def _max_sharpe(mu: np.ndarray, cov: np.ndarray, rf: float) -> np.ndarray:
             constraints={"type": "eq", "fun": lambda w: float(np.sum(w) - 1.0)},
             options={"maxiter": 500, "ftol": 1e-9},
         )
-        if sol.success and np.all(np.isfinite(sol.x)):
-            w = np.clip(sol.x, 0, 1)
-            s = w.sum()
-            return w / s if s > 1e-12 else x0
-    except Exception as e:  # noqa: BLE001 - optimizer hiccup -> fallback
-        logger.warning(f"[kmeansregime] optimizer failed ({e}); falling back to initial guess")
-        pass
-    return x0
+    except Exception as e:  # noqa: BLE001 - counted failure, see caller
+        logger.warning(f"[kmeansregime] optimizer failed ({e}); no weights")
+        return None
+    if sol.success and np.all(np.isfinite(sol.x)):
+        w = np.clip(sol.x, 0, 1)
+        s = w.sum()
+        if s > 1e-12:
+            return w / s
+    # Unsuccessful result (or degenerate weights): no weights. The caller
+    # substitutes equal weights for the regime explicitly and counts it
+    # (QF-04) — never a silent fallback.
+    logger.warning("[kmeansregime] optimizer unsuccessful; no weights")
+    return None
 
 
 # ============================================================
@@ -345,6 +364,11 @@ class KMeansRegime(Algo):
 
         B = pd.DataFrame(0.0, index=months[months >= start], columns=self.investable)
 
+        # QF-04: regime-optimizer failures are counted and explicit (see
+        # OPT_FAIL_MAX_RATE). A failed regime optimization falls back to
+        # equal weights for that regime only, and is recorded.
+        attempts = 0
+        failures = []
         first_signal_year = (pd.Timestamp(TRAIN_START) + pd.DateOffset(years=MIN_TRAIN_YEARS)).year
         for Y in range(first_signal_year, months[-1].year + 1):
             # NOTE: no dropna on rows here — _fit_regimes handles per-window
@@ -388,7 +412,12 @@ class KMeansRegime(Algo):
                 else:
                     mu, cov = grand_mu, grand_cov
                     rf = float(hist[self.cash_asset].mean())
-                regime_w[r] = _max_sharpe(mu, cov, rf)
+                attempts += 1
+                w_r = _max_sharpe(mu, cov, rf)
+                if w_r is None:
+                    failures.append((Y, r))
+                    w_r = np.full(len(self.assets), 1.0 / len(self.assets))
+                regime_w[r] = w_r
 
             self._regime_info[Y] = {
                 "k": model["k"],
@@ -409,6 +438,27 @@ class KMeansRegime(Algo):
                 w = regime_w[r]
                 for a, wi in zip(self.assets, w, strict=False):
                     B.loc[m, a] = wi
+
+        self._opt_failures = failures
+        self._opt_attempts = attempts
+        if failures:
+            logger.warning(
+                f"[kmeansregime] optimizer failed on {len(failures)}/{attempts} regime optimizations "
+                f"({failures}); failed regimes use equal weights"
+            )
+            per_year = {}
+            for yy, _r in failures:
+                per_year[yy] = per_year.get(yy, 0) + 1
+            for yy, n_fail in per_year.items():
+                if n_fail >= self._regime_info[yy]["k"]:
+                    raise RuntimeError(
+                        f"[kmeansregime] optimizer failed for every regime in {yy}; failing loudly per QF-04"
+                    )
+            if len(failures) / max(attempts, 1) > OPT_FAIL_MAX_RATE:
+                raise RuntimeError(
+                    f"[kmeansregime] optimizer failed on {len(failures)}/{attempts} regime optimizations "
+                    f"(>{OPT_FAIL_MAX_RATE:.0%}); failing loudly per QF-04"
+                )
 
         return B
 
@@ -438,6 +488,8 @@ class KMeansRegime(Algo):
 
         res = AlgoResult(X_d, B_d, initial_wealth=initial_wealth)
         res.mode = self.mode
+        res.opt_failures = len(getattr(self, "_opt_failures", []))
+        res.opt_failure_dates = [f"{y}-regime{r}" for (y, r) in getattr(self, "_opt_failures", [])]
         return res
 
     def run(self, S=None, n_jobs=1, log_progress=True):

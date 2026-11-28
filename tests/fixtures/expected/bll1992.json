@@ -2,10 +2,10 @@
  "strategy": "strategy_bll1992",
  "mode": "vma_1_50",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.05685806444477137,
- "sharpe": 0.5584612377955873,
- "maxdd": -0.34829946147986435,
- "final_equity": 6.370552265783811,
+ "generated": "2026-11-28",
+ "cagr": 0.056858237696209235,
+ "sharpe": 0.5584624421075455,
+ "maxdd": -0.3482994017625225,
+ "final_equity": 6.370587234315885,
  "n_periods": 8438
 }

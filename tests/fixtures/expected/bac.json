@@ -2,10 +2,10 @@
  "strategy": "strategy_bac",
  "mode": "bac_ls",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.5067887253187542,
- "sharpe": 0.9872905675232286,
- "maxdd": -0.443363154682231,
- "final_equity": 1.8256860069826737,
+ "generated": "2026-11-28",
+ "cagr": 0.6084475744210931,
+ "sharpe": 1.0836864866992346,
+ "maxdd": -0.47127987734692267,
+ "final_equity": 2.009360056793494,
  "n_periods": 370
 }

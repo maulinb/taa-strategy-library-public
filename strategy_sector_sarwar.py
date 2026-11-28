@@ -48,7 +48,7 @@ SOURCE:
                         as the paper itself finds.
   - Forensic replication of paper's ETF window (6 SPDRs, exact paper spec:
     36m no-skip, NBER, Dec 2001->Dec 2014): long-only 9.17%/0.68 = 1.21x
-    (paper Table 10: 3.31x); recession 11.21%/0.92 = 1.63x (paper: 6.41x).
+    (paper Table 9: 3.31x); recession 11.21%/0.92 = 1.63x (paper: 6.41x).
     Direction replicates (beats market, recession switch helps, L/S
     worse); magnitude doesn't. Subperiods: 2002-2007 bull 0.80x
     (UNDERPERFORMS); edge entirely from GFC loss-avoidance. Post-2014:
@@ -147,7 +147,7 @@ DATA_SOURCES = {
     "fmp": [],
     "fred": [],
     "parquet": ["french_ff5_monthly.parquet", "sector_etf_prices_11.parquet"],
-    "csv": [".csv"],
+    "csv": [],
 }
 
 REPO_DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
@@ -335,6 +335,9 @@ MODE_REGISTRY = {
         "label": "FF5-alpha long/short: long +alpha / short -alpha, 100/100",
     },
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"SectorSarwarAlgo": ["sarwar_longonly", "sarwar_recession", "sarwar_longshort"]}
 
 
 # ============================================================

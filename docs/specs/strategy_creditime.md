@@ -24,6 +24,22 @@ All six share the ticker roles below. Healthy → 100% SPY; stressed
 (and, for `_sahm` modes, Sahm-confirmed) → 100% IEF. Binary 100%/100%
 rotation — no partial allocation, no re-entry window.
 
+Plus 2 labeled low-drawdown extension modes (Nov 25, 2026; audit §3) —
+NEW modes only, originals untouched (the `credit_hyg_ma10m` family is
+not extended in this batch):
+
+| Mode | Proxy chain | Seam | Label |
+|---|---|---|---|
+| `credit_combined_ext` | HYG ← VWEHX | 2007-04-11 | PROXY (different index) |
+| `credit_hyg_lqd_3m_ext` | HYG ← VWEHX | 2007-04-11 | PROXY (different index) |
+
+Same parameters as their base modes. The `_ext` modes are NOT
+auto-twinned with `_sahm` — they are added after the Sahm loop in the
+file. Measured overlap cost VWEHX vs HYG +0.64pp/yr
+(2007-04-11→2026-11-23). The unused BIL column is dropped from the
+`_ext` panel (never held). Earliest track start 2002-10-31
+(runner-verified §11a).
+
 ## 2. Universe (exact tickers and roles)
 
 | Role | Ticker | Use |
@@ -182,6 +198,23 @@ Oct 17, 2026 full-library run (`data/final_summary_report.csv`):
   (2008-02-29 → 2026-10-16)
 - `credit_combined_sahm`: **12.27% / 0.751 / −33.72%**
   (2007-08-31 → 2026-10-16)
+
+### 11a. Extension modes (runner-trial verified Nov 25, 2026)
+
+MaxDD is daily-basis unless stated; the monthly-basis figure follows in
+parentheses. All figures total-return legs, window ends 2026-11-23.
+Overlap window reproduces the original to the digit for both modes
+(max|equity-ratio − 1| ≈ 1e-15). The pre-build KNOWN DISCREPANCY
+(absolute trigger valid from the start in the `_ext` vs relative-only
+for the original's first ~6 months) did NOT materialize — the combined
+signal agrees in every month Aug 2007–Jan 2008.
+
+- `credit_combined_ext`: **9.33% / 0.87 / −26.79% (−23.75% monthly)**
+  (2002-10-31 → 2026-11-23). Proxy chain HYG←VWEHX (PROXY, seam
+  2007-04-11).
+- `credit_hyg_lqd_3m_ext`: **9.11% / 0.77 / −28.28% (−25.54% monthly)**
+  (2002-10-31 → 2026-11-23). Proxy chain HYG←VWEHX (PROXY, seam
+  2007-04-11).
 
 ## 12. Known deviations / spec choices
 

@@ -64,11 +64,15 @@ ASSUMPTIONS (flagged):
   - A4: buys during an active override go into the sleeve's current
     holding (cash); quarterly mechanics otherwise unchanged.
   - A5: quarter-ends = last trading day of Mar/Jun/Sep/Dec.
-TIMING (fixed Oct 2026): run_daily_direct() returns holding-date weights —
-B.loc[t] is the portfolio actually held during day t (recorded after that
-day's growth, before any quarter-end rebalance at its close), so AlgoResult
-equity read standalone IS timing-safe and no extra shift should be applied.
-Previously weights were recorded post-rebalance on quarter-end days.
+TIMING (fixed Oct 13, 2026): run_daily_direct() returns decision-date-aligned
+weights per Convention A (docs/AGENT_PROCEDURES.md section 2.1) — B.loc[t]
+is the portfolio DECIDED at day t's close (pre-rebalance holdings, recorded
+after that day's growth and before any quarter-end rebalance at its close),
+held during day t+1. The runner applies B.shift(1) for the one-day
+execution lag; do NOT pre-shift inside the strategy (the earlier
+pre-rebalance "holding-date" recording convention double-lagged under the
+runner's shift, hence this fix). main() applies B.shift(1) itself when
+computing equity directly since it bypasses the runner.
 
 SOURCE:
   - Paper/site: Jason Kelly's 9Sig (Signal) system via BestFolio ("9Sig Backtest: Kelly's TQQQ Rules Since 1999"; "9Sig reached practical ruin... 200-day override...")
@@ -172,6 +176,9 @@ NINESIG_MODE_REGISTRY = {
         "citation": ("BestFolio Oct 2026: base 9Sig + stock sleeve to cash when QQQ < 200d SMA (next-close execution)"),
     },
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"NineSig": ["ninesig_base", "ninesig_sma200_override"]}
 
 
 # ============================================================

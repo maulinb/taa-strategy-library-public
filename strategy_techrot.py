@@ -308,6 +308,9 @@ TECHROT_MODE_REGISTRY = {
 
 MODE_REGISTRY = TECHROT_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"TechRot": ["techrot_base", "techrot_10bp"]}
+
 
 @dataclass
 class TechRotResults:

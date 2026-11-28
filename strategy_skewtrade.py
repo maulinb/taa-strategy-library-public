@@ -201,6 +201,9 @@ SKEWTRADE_MODE_REGISTRY = {
 
 MODE_REGISTRY = SKEWTRADE_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"SkewTrade": ["skewtrade"]}
+
 
 class SkewTrade(Algo):
     """Cross-sectional skewness sort, dollar-neutral long/short.

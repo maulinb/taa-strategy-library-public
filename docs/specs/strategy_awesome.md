@@ -16,6 +16,8 @@ No published CAGR/Sharpe to validate against.
 |---|---|---|---|
 | `awesome_cross` | 5 | 34 | 100% SPY when SMA5(med) ≥ SMA34(med), else 100% BIL |
 | `awesome_zero` | 5 | 34 | 100% SPY when AO > 0, else 100% BIL |
+| `awesome_cross_ext` | 5 | 34 | 100% SPY when SMA5(med) ≥ SMA34(med), else 100% TBILL (DTB3-accrued) |
+| `awesome_zero_ext` | 5 | 34 | 100% SPY when AO > 0, else 100% TBILL (DTB3-accrued) |
 
 where `AO = SMA5(med) − SMA34(med)`, `med = (High + Low)/2` (daily bars).
 **The two modes are mathematically identical except when AO == exactly 0.0:**
@@ -143,3 +145,20 @@ idx = B.index ∩ close-returns.index          # hard error if empty
 X_d = gross daily returns on idx
 # runner applies B.shift(1): signal at close t earns from t+1
 ```
+
+## _ext modes (Nov 25, 2026 — low-drawdown batch D2)
+
+Held BIL cash legs are replaced by the synthetic DTB3-accrued T-bill series
+(`TBILL`, built from FRED DTB3 via `load_fred_with_fallback(force_local=True)`,
+monthly rate DTB3%/12 spread geometrically across trading days, PIT-fixed;
+same construction as `strategy_shu_jump.py`). Signals, thresholds and
+allocations are identical to the originals; the only changes are the cash
+leg (and, where noted, same-index fund swaps). Originals untouched.
+All figures are total-return legs from the trial-2 FILE_FILTER grading run
+(end 2026-11-23); overlap is the overlap-window (original's window) CAGR
+difference vs the original's throttled runner figure.
+
+| Mode | Window | CAGR / Sharpe / MaxDD-d | Overlap dCAGR | Notes |
+|---|---|---|---|---|
+| `awesome_cross_ext` | 1993-03-18->2026-11-23 | 5.82% / 0.5229 / -23.28% | +0.02pp | No discrepancy. |
+| `awesome_zero_ext` | 1993-03-18->2026-11-23 | 5.82% / 0.5229 / -23.28% | +0.02pp | No discrepancy. |

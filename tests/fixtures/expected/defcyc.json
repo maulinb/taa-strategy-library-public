@@ -2,10 +2,10 @@
  "strategy": "strategy_defcyc",
  "mode": "defcyc_warning",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.0664143742658101,
- "sharpe": 0.5086581800091656,
- "maxdd": -0.27646677501155326,
- "final_equity": 1.3648547556827444,
- "n_periods": 1219
+ "generated": "2026-11-28",
+ "cagr": 0.0611690979488424,
+ "sharpe": 0.529450960320454,
+ "maxdd": -0.17131069398030296,
+ "final_equity": 1.3330000931581587,
+ "n_periods": 1220
 }

@@ -217,6 +217,9 @@ TREASURYMEDIAN_MODE_REGISTRY: Dict[str, Dict] = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"TreasuryMedian": ["treasurymedian_median", "treasurymedian_winners", "treasurymedian_losers"]}
+
 
 @dataclass
 class TreasuryMedianResults:

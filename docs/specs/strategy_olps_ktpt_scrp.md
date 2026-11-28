@@ -43,6 +43,13 @@ intersected with tickers having **complete open AND close history** in
 `data/<index>_ohlcv.parquet`. SPY in `DATA_SOURCES` is a runner-panel
 placeholder only.
 
+**Survivorship implication (labeled Nov 17, 2026, verdict burn-down
+batch E1):** the complete-history intersection conditions the pool on
+survival to the panel end — a member that delisted, was acquired, or
+stopped trading mid-panel is excluded from the start. Reported
+returns are therefore UPPER BOUNDS relative to a survivorship-free
+universe; the size of the bias is unquantified.
+
 ## 3. Data inputs and point-in-time timing
 
 - **OHLCV panel:** `data/<index>_ohlcv.parquet` (Open, Close),
@@ -76,7 +83,15 @@ have accumulated); between recomputes the portfolio is held unchanged.
 The BCRP sub-solve is `_log_optimal`: L-BFGS-B on the softmax
 (log-space) parameterization maximizing mean log wealth, with
 maxiter = 200, ftol = 1e-9; falls back to uniform 1/n on optimizer
-failure (prints a notice).
+failure (prints a notice). **D11 vertex guard (Nov 2026, audit finding
+D11):** after the warm solve, the result is compared against the best
+of {warm start, uniform, every single-asset vertex}; if a candidate
+beats it, the solver re-solves from the softened best candidate and
+from uniform (L-BFGS-B `gtol=1e-12`, maxiter=300) and returns the best
+portfolio by objective — so the returned portfolio is never worse than
+the best single stock on the sample. On days the warm solve is already
+best, the result is bit-identical to the pre-fix solve. KTPT never
+calls `_log_optimal`, so only the two SCRP modes are affected.
 
 **KTPT window timing subtlety (follow the code):** in the main loop,
 the KTPT window is `X[:, t−w : t]` — the w days ending at t−1, i.e.
@@ -106,13 +121,27 @@ with ones to reach length w (`pad = ones((w − len, n))` prepended).
   the overnight-drifted portfolio paying 2 bps on turnover.
   `res.execution = "open"`, `res.daily_turnover`, `res.equity_net`
   attached. The engine's own P&L is authoritative.
+- **Execution accounting — fill-aware X (#100 Pattern-A, Nov 2026):**
+  the returned `X_d` is NOT plain close-to-close relatives. The
+  honest daily return `R[d]` (overnight on the old portfolio ×
+  intraday on the new, net of 2 bps) is encoded uniformly across
+  columns as `X_d[d] = 1 + R[d] / Σ B.shift(1)[d]`, so the runner's
+  `(B.shift(1)*(X-1))` reproduces `equity_net` to machine precision
+  (verified: max abs daily-return difference ~1e-16, zero cash-
+  mismatch days). The internal `X` used by the KTPT/SCRP state
+  machine is untouched.
 
 ## 7. Warmup and start of track record
 
 `WARMUP = 60` uniform-hold trading days before trading (states observe
 during warmup; KTPT's windows are one-padded to full length during the
 early warmup). The universe is fixed at the panel start (PIT members
-then) — names are NOT re-selected through the run.
+then) — names are NOT re-selected through the run. **SCRP warmup fix
+(#100, Nov 2026):** the main loop's first step re-fed the relative
+already consumed by the warmup loop's last step, double-counting one
+day in the expanding BCRP window; the first main-loop step now reuses
+the warmup state instead, shifting later BCRP refresh days by one
+(scrp honest CAGR 20.998% → 20.757%; scrp_60 6.450% → 6.172%).
 
 ## 8. Panel contract
 
@@ -128,7 +157,10 @@ before quoting.** Per-mode validation lives in
 `research/olps_ktpt_scrp_20261012.csv` (2015→2026, PIT S&P 500, 2 bps,
 open execution). The docstring notes KTPT drawdowns come from
 trend-state misclassification clusters; SCRP drawdowns mirror the
-BCRP's own drawdown.
+BCRP's own drawdown. Since the #100 fill-aware-X fix (Nov 2026) the
+runner's figures equal the honest figures exactly; pre-fix runner rows
+(Nov 11, 2026) were close but not exact (e.g. ktpt_w5 10.40% vs
+honest 10.51%).
 
 ## 10. Known deviations from the source
 
@@ -166,6 +198,7 @@ state = _KTPTState(n, w) or _SCRPState(n, refresh=w); b_hat = uniform
 warmup: 60 days, hold uniform; states observe (KTPT: one-padded windows)
 for t in 60 .. n_days-2:
     if ktpt: win = X[:, t-w:t].T;        b_next = state.step(win.T)
+    elif t == 60:                        b_next = state.b.copy()  # #100: warmup already fed X[:, 59]
     else:                                b_next = state.step(X[:, t-1])
     o_rel = open_{t+1}/close_t;  b_open = drift(b_hat, o_rel)
     turnover[t+1] = |b_next - b_open|.sum()/2

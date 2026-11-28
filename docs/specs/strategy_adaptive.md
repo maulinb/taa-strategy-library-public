@@ -15,6 +15,8 @@ published-plus-verifiable policy).
 | `adapt_hothand` | SPY, TLT, GLD, BIL | Performance hot-hand: allocate by trailing 6m Sharpe rank, exponential rank weights, monthly |
 | `adapt_ddlev` | SPY, BIL | Drawdown-adaptive leverage: exposure = max(0.25, min(1.0, 1 + DD×2.5)) on SPY, rest BIL; daily |
 | `adapt_volregime` | SPY, TLT, BIL | Vol-regime switch: 20d vol > 60d vol → defensive (TLT if 12m momentum > 0 else BIL); else SPY if 12m momentum > 0 else BIL; monthly |
+| `adapt_lookback_ext` | SPY, TBILL | Same rule as `adapt_lookback`; cash leg is the DTB3-accrued TBILL series (§12) |
+| `adapt_volregime_ext` | SPY, TLT, TBILL | Same rule as `adapt_volregime`; cash leg is the DTB3-accrued TBILL series (§12) |
 
 Per-mode ticker roles live in each `MODE_PARAMS[mode]["tickers"]`
 (equity/cash/bond/gold as applicable); `universe` lists the tradable set.
@@ -226,3 +228,44 @@ monthly modes: Bm -> daily via union-reindex + ffill (Convention A, unshifted)
 each day's weights take effect from the next trading day (runner B.shift(1))
 portfolio daily return: r(d) = Σ_i w_i(d-1) × (P_i(d)/P_i(d-1) − 1)
 ```
+
+## 12. Low-drawdown `_ext` modes (Nov 25, 2026, batch D1)
+
+Same rules as the originals; only the cash leg changes from BIL to
+TBILL, the synthetic DTB3-accrued T-bill series (FRED DTB3, monthly
+rate accrued at the prior month-end rate, spread geometrically over
+the month's trading days — the `strategy_ivy.py` pattern; DTB3 in
+`data/fred_cache.csv` covers 1954-01-04→2026-11-06). TBILL earns
+1.52%/yr vs BIL 1.41%/yr over 2007-05-30→2026-11-23 (gross). The
+runner's panel never contains TBILL; `run_daily_direct` injects it
+when `"TBILL" in self.tickers` and dispatches on the base mode name
+(`self.mode.removesuffix("_ext")`).
+
+| Mode | Cash | Full window (total-return leg) | Overlap window (original's window) |
+|---|---|---|---|
+| `adapt_lookback_ext` | TBILL | 10.48% / 0.89 / −19.03% / −16.90%, 1993-01-29→2026-11-23 | 10.69% / −19.00% / −14.39% vs original 11.23% / −19.04% / −14.44% |
+| `adapt_volregime_ext` | TBILL (+ TLT defensive leg, unchanged) | 8.62% / 0.71 / −27.59% / −24.87%, 2002-07-31→2026-11-23 | 9.37% / −27.59% / −24.87% vs original 9.82% / −27.59% / −24.87% |
+
+Figures are CAGR / Sharpe / MaxDD-daily / MaxDD-monthly from the
+FILE_FILTER trial grading output (55 ran, 0 omitted).
+
+**Honest starts (corrected from the build list):** the graded windows
+start at the panel start, but the modes default to 100% cash until
+their 252-day momentum warmup completes, so the first live signal is
+~1994-01-31 (`adapt_lookback_ext`) and ~2003-07-31
+(`adapt_volregime_ext` — TLT first valid 2002-07-30 + 252d warmup;
+the build list's 1994-01-31 missed the held TLT leg). The graded
+windows therefore include a cash-default lead-in of ~1 year at the
+TBILL rate.
+
+**Overlap gap, explained (warmup clock, not cash):** on the literal
+overlap window the original is warmup-forced into cash for its first
+~12 months (its panel starts 2007-05-30, so 252d of SPY history is
+not available until ~2008-05) while the `_ext` trades its live signal
+from day one — the two are not on the same signal clock. Measured on
+the post-warmup window 2008-06-01→2026-11-23, both signals live, the
+`_ext` reproduces the original to +0.04pp (`adapt_lookback_ext`:
+11.72% vs 11.67%) and +0.03pp (`adapt_volregime_ext`: 10.21% vs
+10.18%), MaxDDs matching to 0.04pp. The residual is rolling-252d
+percentile history sensitivity at the margin (max |daily return
+difference| 4.29e-03 on a single day).

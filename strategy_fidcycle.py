@@ -178,6 +178,7 @@ import pandas as pd
 from algo import Algo
 from data.ensure_cache import ensure_cache
 from result import AlgoResult
+from trading_calendar import relabel_month_end
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
@@ -281,10 +282,13 @@ def _load_sector_panel() -> pd.DataFrame:
     return px
 
 
-def _classify_phases(month_ends: pd.DatetimeIndex) -> pd.Series:
+def _classify_phases(month_ends: pd.DatetimeIndex, daily_index: pd.DatetimeIndex) -> pd.Series:
     """Monthly business-cycle phase at each month-end close (A2, A5)."""
     fred = pd.read_csv(ensure_cache("fred_cache.csv"), index_col=0, parse_dates=True)
-    fm = fred[fred.notna().any(axis=1)].resample("ME").last()
+    # Last-trading-day labels: with calendar labels the reindex(ffill)
+    # onto trading month_ends below silently used the prior month's
+    # macro row in every month whose calendar end was not a trading day.
+    fm = relabel_month_end(fred[fred.notna().any(axis=1)].resample("ME").last(), daily_index)
     # ffill: the DGS2 column in the shared cache is sparsely populated
     # (single-month gaps throughout); a 2y Treasury yield is continuous,
     # so ffill is the honest fill (matches load_fred_with_fallback).
@@ -335,7 +339,7 @@ class FidCycle(Algo):
     def run_daily_direct(self, prices_daily, initial_wealth=1.0):
         px = prices_daily[self.tickers].dropna(how="all")
         month_ends = px[px.notna().any(axis=1)].groupby(px[px.notna().any(axis=1)].index.to_period("M")).tail(1).index
-        phases = _classify_phases(month_ends)
+        phases = _classify_phases(month_ends, prices_daily.index)
 
         Bm = pd.DataFrame(np.nan, index=phases.index, columns=self.tickers)
         for me in phases.index:
@@ -372,6 +376,9 @@ class FidCycle(Algo):
 
 
 MODE_REGISTRY = {k: FidCycle for k in MODE_PARAMS}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"FidCycle": ["fidcycle"]}
 
 
 def main():

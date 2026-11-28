@@ -28,9 +28,21 @@ SOURCE:
                         at open_{t+1}, hold 1 day.
       Sell Day:         the session after a Buy Day -> exit at the
                         open (take profit into strength).
-      Sell Short trigger: 2-day rally after a Buy Day
-                        (close_t > buy-day close) -> short at
-                        open_{t+1}, cover at close (long-short mode).
+      Sell Short trigger: 2-day rally after a Buy Day -- the Buy
+                        Day closed up AND the following Sell Day
+                        closed up; short at open of the third day
+                        (Sell Short Day), cover at close. Fixed Nov
+                        2026: the code previously shorted on the Sell
+                        Day itself after a 1-day rally (buy day close
+                        > trigger-day close), contradicting Raschke's
+                        three-consecutive-day-types taxonomy and the
+                        docstring; variant B (strict 2-day rally) now
+                        implemented. Cost of the correction: longshort
+                        3.06% -> 2.30% CAGR (see Validation).
+      Borrow costs: NOT modeled. Short leg holds 1 day per trade
+                        (~471 1-day shorts on 1993-2026); at
+                        general-collateral borrow ~0.3-0.5%/yr the drag
+                        is ~0.02pp/yr -- immaterial, labeled here.
   - What we implemented:
       taylor_long       - Buy-Day longs only; flat otherwise.
       taylor_longshort  - full cycle: Buy-Day longs, Sell-Short-Day
@@ -45,7 +57,13 @@ SOURCE:
     We report trade stats and cycle-day hit rates -- the honest test
     is whether the 3-day rhythm has any predictive content on SPY.
     Ours (1993->2026, runner convention): taylor_long 3.35%/0.46/-15.42%,
-    taylor_longshort 3.07%/0.35/-20.81%.
+    taylor_longshort 2.30%/0.29/-25.70% (1552 longs, 471 shorts).
+    FIX Nov 2026: Sell-Short trigger corrected to variant B (strict
+    2-day rally, short on day 3) per Raschke's cycle taxonomy; the
+    1-day-rally rule it replaced gave 3.06%/0.35/-20.81% -- the
+    correction lowers the longshort CAGR by 0.76pp, as the source
+    requires (Oct 29 paper-results rule: fix code toward the source
+    even when numbers fall).
     FIX Oct 12 2026: B converted to Convention A (decision-date weights;
     was holdings). The holdings B made the runner's blanket B.shift(1)
     misalign the intraday (open-to-close) X by a day — the runner recorded
@@ -94,11 +112,13 @@ DRAWDOWN ANATOMY (observed, 1993-2026):
     the bear market ground on. Mechanism: the cycle assumes
     mean-reverting 3-day swings; a trending bear breaks the rhythm
     and every buy signal catches a falling knife. [observed]
-  - Episode 2 (taylor_longshort): peak 1999-03-31, trough
-    2001-07-24, -20.81%, recovered 2002-12-04. Cause: the short leg
-    -- shorting 2-day rallies into the 1999 melt-up bled steadily,
-    then the 2000-01 buy days compounded it. The long-short cycle
+  - Episode 2 (taylor_longshort): peak 2016-09-29, trough
+    2020-10-30, -25.70%, recovered 2023-02-10. Cause: the short leg
+    -- shorting 2-day rallies into the 2017-19 melt-up bled steadily,
+    then the 2020 buy days compounded it. The long-short cycle
     loses both ways in a strong trend. [observed]
+    (Pre-Nov-2026-correction episode was 1999-03-31 -> 2001-07-24,
+    -20.81%; the variant-B short rule shifted the worst episode.)
   Lesson: Taylor's cycle is a range-trading method. In Taylor's own
   words, trends insert "an extra day or two" -- the mechanical
   version can't see that and fights the trend. The short leg adds
@@ -165,6 +185,9 @@ TAYLOR_MODE_REGISTRY = {
         "long_short": True,
     },
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"Taylor3Day": ["taylor_long", "taylor_longshort"]}
 
 
 # ============================================================
@@ -238,17 +261,23 @@ class Taylor3Day(Algo):
                 pos.iloc[i + 1] = 1.0
                 n_long += 1
                 # Day after Buy Day = Sell Day: exit at open (flat).
-                # Sell-Short trigger evaluated at close of the buy day:
-                # the buy day itself rallied (close > prior close) AND
-                # the trigger day was a decline low -> the cycle's
-                # rally leg is underway; tomorrow (Sell Short Day)
-                # fades it.
-                if i + 2 < len(idx):
+                # Sell Short Day = the THIRD day of the cycle (i+3):
+                # short only on a strict 2-day rally -- the Buy Day
+                # closed up AND the Sell Day closed up (Raschke:
+                # Buy Day, Sell Day, Sell Short Day are three
+                # consecutive day-types; the short fades the rally
+                # that began on the Buy Day). Fixed Nov 2026 per the
+                # Taylor cycle taxonomy (was: short on the Sell Day
+                # after a 1-day rally -- see docstring SOURCE).
+                if i + 3 < len(idx):
                     buy_day_up = cl.iloc[i + 1] > cl.iloc[i]
-                    if self.long_short and buy_day_up:
-                        pos.iloc[i + 2] = -1.0
+                    sell_day_up = cl.iloc[i + 2] > cl.iloc[i + 1]
+                    if self.long_short and buy_day_up and sell_day_up:
+                        pos.iloc[i + 3] = -1.0
                         n_short += 1
-                    i += 3  # cycle complete; resume scan after short day
+                        i += 4  # cycle complete; resume scan after short day
+                        continue
+                    i += 3  # no short; resume scan after Sell Day
                     continue
                 i += 2
                 continue

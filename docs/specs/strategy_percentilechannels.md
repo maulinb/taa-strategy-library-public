@@ -28,6 +28,18 @@ Per-mode parameter table (from `PCTCHANNEL_MODE_REGISTRY`):
 | Mode | `universe` | `lookbacks` | `entry_q` | `exit_q` | `vol_days` | cash role |
 |---|---|---|---|---|---|---|
 | `pctchannel_standard` | `[SPY, VNQ, LQD, DBC]` | `[60, 120, 180, 252]` | 0.75 | 0.25 | 20 | `cash: SHY` |
+| `pctchannel_standard_ext` | `[SPY, VNQ, LQD, DBC←PCRIX]` | `[60, 120, 180, 252]` | 0.75 | 0.25 | 20 | `cash: SHY` |
+
+Plus 1 labeled low-drawdown extension mode (Nov 25, 2026; audit §3) —
+NEW mode only, original untouched: `pctchannel_standard_ext` — same
+parameters as `pctchannel_standard`; DBC leg chain-linked from PCRIX
+(PIMCO CommodityRealReturn, 2002-07-01) at DBC's first valid date
+2006-02-06 (PROXY, different index: PCRIX tracks the Bloomberg
+Commodity index vs DBC's DBIQ Optimum Yield index — never called a
+splice). Measured overlap cost PCRIX vs DBC −0.53pp/yr (2006–2026,
+audit §3.2; tracking error 10.3%/yr). The `_ext` mode is NOT
+auto-twinned with `_sahm` — it is added after the Sahm loop in the file.
+Earliest track start 2005-10-14 (runner-verified §11a).
 
 ## 2. Universe (exact tickers and roles)
 
@@ -143,6 +155,20 @@ Not recorded in docstring — re-run before quoting. (AllocateSmartly
 reports the lowest annualized volatility of any strategy they track on
 1988+ index data; our real-ticker window starts ~2007 given DBC's Feb
 2006 inception — A3.)
+
+### 11a. Extension modes (runner-trial verified Nov 25, 2026)
+
+MaxDD is daily-basis unless stated; the monthly-basis figure follows in
+parentheses. All figures total-return legs, window ends 2026-11-23.
+
+- `pctchannel_standard_ext`: **6.73% / 0.98 / −17.61% (−6.92% monthly)**
+  (2005-10-14 → 2026-11-23). Proxy chain DBC←PCRIX (PROXY, seam
+  2006-02-06). KNOWN DISCREPANCY: overlap-window dCAGR −0.0446pp (orig
+  6.57% vs _ext 6.52%), 134 divergent days, first 2007-02-22 — the
+  channel states are cumulative, so the _ext's DBC composite differs at
+  the original's start (Dec 2006: orig 0.75 vs _ext 1.0; Jan 2007: orig
+  −0.75 vs _ext −1.0) and the risk-parity weights differ Feb–Jul 2007.
+  See the file docstring for the mechanism.
 
 ## 12. Known deviations from the source
 

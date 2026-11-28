@@ -100,6 +100,7 @@ from sklearn.preprocessing import StandardScaler
 
 from algo import Algo
 from result import AlgoResult
+from trading_calendar import month_end
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
@@ -171,7 +172,7 @@ class MetaTraderNN(Algo):
                 # credits them (same-day would be a 1-day lookahead in the
                 # training labels and reported performance).
                 port_rets = (res.B.shift(1) * (res.X - 1)).sum(axis=1)
-                monthly = (1 + port_rets).resample("ME").prod() - 1
+                monthly = month_end(1 + port_rets, "prod") - 1
                 strat_rets[label] = monthly
             except Exception as e:
                 print(f"  Warning: {label} failed ({e})")
@@ -347,6 +348,9 @@ class MetaTraderNN(Algo):
 
 
 MODE_REGISTRY = {k: MetaTraderNN for k in MODE_PARAMS}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"MetaTraderNN": ["metatrader_nn"]}
 
 
 def main():

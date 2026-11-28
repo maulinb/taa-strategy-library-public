@@ -72,6 +72,35 @@ SOURCE:
       variant beats B&H on all three metrics; the ATH variant beats on
       Sharpe and MaxDD with slightly higher CAGR). Directional check —
       the abstract publishes no hard numbers to replicate against.
+    - EXTENDED MODES 2026-11-25 (low-drawdown audit §2, batch E2; NEW
+      modes only, originals unchanged): faber_nearhigh_ath_ext,
+      faber_nearhigh_12m_ext — commodities leg DBC→PCRIX. Seam: PCRIX
+      first valid 2002-07-01; _ext window starts 2004-11-30 (GLD
+      2004-11-18; gate computable from day 1). Measured overlap cost
+      (total-return legs, 2006-02-06→2026-11-23): PCRIX trails DBC by
+      −0.53pp/yr CAGR, monthly-return corr 0.907. KNOWN DISCREPANCY:
+      PCRIX tracks the Bloomberg Commodity index with TIPS collateral vs
+      DBC's DBIQ Optimum Yield index — a labeled PROXY, not a same-index
+      splice. Runner-verified windows/figures (paper map): Runner-verified
+      (FILE_FILTER trial run 2, Nov 25, 2026, EXIT=0, 79 runs, 0 omitted),
+      monthly leg: faber_nearhigh_12m_ext 2004-11-30→2026-11-23, 8.01%/
+      0.67/MaxDD-d −23.38% (MaxDD-m −20.39%); faber_nearhigh_ath_ext same
+      window, 7.82%/0.64/MaxDD-d −28.79% (MaxDD-m −26.04%). Overlap vs
+      originals (2006-02-28→2026-11-23): −2.15pp / −1.06pp CAGR — FAIL
+      (bar 0.30pp). Decomposed by the T3 method (standalone reproduction
+      to 0.0 max|diff|): holdings differ in 103/249 (12m) and 30/249
+      (ath) overlap months. The 12m gap is the 2008 commodity episode:
+      2008-04/05 the original held 100% DBC while the _ext held 100% SHY
+      (PCRIX was not near its 12m high when DBC was — missed +15.21% vs
+      −1.07% in two months), and in the 8 months the original holds DBC
+      it beat PCRIX by +2.59pp/mo on average (+31pp/yr ann. — the mode
+      holds commodities exactly when they spike, and DBC spikes harder
+      than PCRIX; PCRIX's TIPS collateral dampens its commodity beta).
+      The ath gap is the same 2008-03/04/05 episode with fewer flips
+      (stickier rule); its MaxDDs are IDENTICAL to the original's.
+      KNOWN DISCREPANCY: the _ext modes trail their originals by 1–2pp/yr
+      on the overlap — the PCRIX proxy is a materially worse commodity
+      sleeve in this near-high rule, not just a worse leg.
 
 ALGORITHM INTUITION:
   Distance from the high IS the trend signal. An asset within 5% of its
@@ -167,7 +196,7 @@ from result import AlgoResult
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
 # from the FRED caches; parquet/csv are files.
 DATA_SOURCES = {
-    "yahoo": ["DBC", "EFA", "GLD", "SHY", "SPY", "VNQ"],
+    "yahoo": ["DBC", "EFA", "GLD", "PCRIX", "SHY", "SPY", "VNQ"],
     "fmp": [],
     "fred": [],
     "parquet": [],
@@ -206,6 +235,38 @@ FABER_NEARHIGH_MODE_REGISTRY = {
         "reference": "12m",
         "citation": ("Faber (2024): remain invested only when asset within 5% of its 12-month high; else SHY"),
     },
+}
+
+# --- Low-drawdown _ext modes (Nov 25, 2026; lowdd_ext audit §2,
+# batch E2) --- Labeled proxy extensions: commodities leg DBC→PCRIX
+# (different commodity index + TIPS collateral; monthly-return corr
+# 0.907, fund-level overlap cost −0.53pp/yr CAGR on 2006-02-06→
+# 2026-11-23 — a labeled PROXY, not a same-index splice). Seam: PCRIX
+# first valid 2002-07-01; the _ext window starts 2004-11-30 (next binder
+# GLD 2004-11-18; the gate is computable from day 1, no warmup).
+# Original modes are untouched. No PANEL_UNIVERSE needed: run() does not
+# blanket-strip (it intersects month-end indexes per asset), and the
+# runner's per-mode row scoping via the `tickers` attribute suffices.
+_FABER_EXT_TICKERS = dict(_TICKERS)
+_FABER_EXT_TICKERS["commodities"] = "PCRIX"
+for _ext, _base in {
+    "faber_nearhigh_ath_ext": "faber_nearhigh_ath",
+    "faber_nearhigh_12m_ext": "faber_nearhigh_12m",
+}.items():
+    _cfg = dict(FABER_NEARHIGH_MODE_REGISTRY[_base])
+    _cfg["tickers"] = dict(_FABER_EXT_TICKERS)
+    _cfg["label"] = _cfg.get("label", _base) + " [extended: DBC→PCRIX proxy]"
+    FABER_NEARHIGH_MODE_REGISTRY[_ext] = _cfg
+del _ext, _base, _cfg, _FABER_EXT_TICKERS
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "FaberNearHigh": [
+        "faber_nearhigh_ath",
+        "faber_nearhigh_12m",
+        "faber_nearhigh_ath_ext",
+        "faber_nearhigh_12m_ext",
+    ]
 }
 
 
@@ -295,7 +356,9 @@ class FaberNearHigh(Algo):
     @staticmethod
     def _load_prices() -> pd.DataFrame:
         px = pd.read_csv(TAA_PRICES, index_col=0, parse_dates=True).sort_index()
-        need = ["SPY", "EFA", "DBC", "VNQ", "GLD", "SHY"]
+        # PCRIX is the _ext modes' commodities leg (Nov 25, 2026); the
+        # originals ignore the extra column.
+        need = ["SPY", "EFA", "DBC", "PCRIX", "VNQ", "GLD", "SHY"]
         missing = [t for t in need if t not in px.columns]
         if missing:
             raise ValueError(f"taa_prices.csv missing {missing}")

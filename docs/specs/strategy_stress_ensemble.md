@@ -8,20 +8,34 @@ is earned on the ~20% of days following the highest VIX readings); VIX TERM
 STRUCTURE (backwardation) is used instead; regime detection is positioned as
 risk management, not alpha.
 **Replication status:** original research (unmapped in the paper map).
-**Spec scope:** all 3 modes in `ENSEMBLE_MODE_REGISTRY`. The strategy exposes
+**Spec scope:** all 4 modes in `ENSEMBLE_MODE_REGISTRY` (3 originals +
+`stress_defensive_ext`, Nov 24, 2026). The strategy exposes
 `stress_score(prices)` publicly so other strategies can read the regime.
 
-## 1. Modes (3)
+## 1. Modes (4)
 
 | Mode | `kind` | Allocation rule (on stress score s in 0-100) |
 |---|---|---|
 | `stress_voltarget` | voltarget | SPY weight = (0.15 / realized_vol_21d) x (1 - 0.7 x s/100), clipped [0,1]; remainder BIL |
 | `stress_defensive` | defensive | s < 30 -> 100% SPY; 30 <= s < 60 -> 50/50 SPY/BIL; 60 <= s <= 80 -> 100% BIL; s > 80 -> 50% GLD / 50% BIL |
 | `stress_overlay` | overlay | SPY weight = (1 - s/100) clipped [0,1]; remainder BIL (derivative of a 100% SPY base) |
+| `stress_defensive_ext` | defensive | Same rule as `stress_defensive`, with the cash leg VFISX instead of BIL: s < 30 -> 100% SPY; 30 <= s < 60 -> 50/50 SPY/VFISX; 60 <= s <= 80 -> 100% VFISX; s > 80 -> 50% GLD / 50% VFISX |
 
 All modes share the `_TICKERS` roles: `equity = SPY`, `cash = BIL`,
-`gold = GLD`. The class is instantiated via `from_registry(mode)`; `__init__`
+`gold = GLD` — except `stress_defensive_ext`, whose `cash = VFISX` (see
+§2). The class is instantiated via `from_registry(mode)`; `__init__`
 takes `min_history_days = MIN_HISTORY_DAYS = 300`.
+
+**Extended mode `stress_defensive_ext` (Nov 24, 2026, defensive-extension
+program):** BIL → VFISX cash leg; window starts 2006-01-12 (GLD binds
+next — the honest limit; see §8 for the pre-2004 gold-proxy check, which
+came back negative for this mode). **Fidelity is MATERIAL:** VFISX is
+~2y duration vs BIL 1–3mo bills — the "cash" leg itself can fall ~7% in
+a rate shock (worst MaxDD −6.87% vs BIL −0.78%; 2022: VFISX −4.7% vs BIL
++1.4%), changing what "defensive" means in 2022-type regimes. Plus the
+first ~6 months (2006-01-12 → 2006-07-17) run a 3-component score (^VIX3M
+starts 2006-07-17). Returns to the GFC set. The original mode is
+unchanged.
 
 ## 2. Universe (exact tickers and roles)
 
@@ -33,6 +47,12 @@ takes `min_history_days = MIN_HISTORY_DAYS = 300`.
 
 `weights()` builds columns [SPY, BIL, GLD]; any role whose ticker is missing
 from X gets zero weight ("keep only available columns nonzero").
+`stress_defensive_ext` builds [SPY, VFISX, GLD] instead (`cash = VFISX`
+in its registry entry). `__init__` sets `PANEL_UNIVERSE` to the mode's
+own three tickers (Nov 24, 2026): without it, the runner's module panel
+(BIL included) would bind the ext mode's window to BIL's 2007 inception
+even though the mode never holds BIL. Behavior-identical for the original
+modes (their tickers are the module panel minus VFISX).
 
 ## 3. Stress score (0-100, daily)
 
@@ -64,6 +84,21 @@ publication lag — `month_end(s.dropna(), "last").shift(1)` then forward-filled
 to daily (A4; same treatment as strategy_sentinel.py). BAMLH0A0HYM2 goes
 through `_fred_daily`, which reads/writes the persistent cache
 `./data/fred_daily_cache.csv` (`DATA_SOURCES["csv"]`).
+
+**Fail-loud contract (Nov 2026, attempt-34 fix):** a component whose fetch
+fails, or whose cache is rejected as stale, RAISES (naming the component)
+instead of degrading the score. In attempt 34 the HY leg vanished silently
+(stale `fred_daily_cache.csv` tail + failed live FRED download swallowed
+into all-NaN) and 58 modes ran on a 3-component score for their whole
+history. The coverage thresholds above still drop a component for
+legitimate early-history reasons only (e.g. VIX3M starts 2009), and such a
+drop is logged as a WARNING naming the component. Under TAA_OFFLINE=1 the
+HY leg never attempts a live download: a stale/missing HY cache raises
+immediately. The ^VIX/^VIX3M/DX-Y.NYB legs have no local cache read here
+(the repo's `vix_cache.csv`/`vix3m_cache.csv` end Oct 30 / Oct 9, 2026 —
+stale vs a Nov-20 panel), so under TAA_OFFLINE=1 those downloads are still
+attempted (yfinance bypasses the socket block `taa_testdata` installs) and
+any failure raises.
 
 ## 4. Data inputs
 
@@ -112,6 +147,32 @@ the smoothed score moves.
   stress computation is independent of the runner's trim. The runner's
   pre-trim only determines the allocation track record's start; the 300-day
   warmup zeros handle indicator history.
+- **Per-mode panel scope (Nov 24, 2026):** `__init__` sets
+  `PANEL_UNIVERSE` to the mode's own `{equity, cash, gold}` tickers, so
+  the runner restricts the panel before `prepare_panel` trims it. For
+  `stress_defensive_ext` this is what lets the window start 2006-01-12
+  (GLD binds) instead of 2008-07-23 (BIL would bind).
+- **Baseline-start quirk (Nov 24, 2026):** the original mode's 2008-07-23
+  start depends on ffilled holiday rows surviving `prepare_panel` — BIL
+  2007-05-30 + 300 rows lands 2008-07-23 on the runner's ffilled weekday
+  panel (on a raw-CSV panel it would be 2008-08-06). A panel-construction
+  quirk, not a code bug; a future panel rebuild that drops holiday rows
+  would shift the baseline start to 2008-08-06. (Also corrected Nov 24:
+  ^VIX3M starts 2006-07-17 in the panel, not 2009 as the docstring used
+  to say.)
+- **Pre-2004 gold-proxy check (Nov 24, 2026, Maulin amendment):** the
+  only bullion proxy pre-Nov-2004 in-panel is `GC=F` gold futures (from
+  2000-08-30; IAU starts 2005-01-28, SGOL 2009; SGGDX, from 1993, is
+  gold MINERS — monthly-return corr 0.86 with GLD — not a bullion
+  proxy). A GC=F-spliced test (GC=F pre-2004-11-18, GLD after, scaled
+  at switch — the Sadek labeled-inference method) runs 2001-10-24 →
+  2026-11-23 at 8.96% / 0.79 / −31.69%. HELD at Jan 2006: the splice is
+  real data, but the extension would run the strategy for five years
+  with a 3-component score (^VIX3M absent until Jul 2006 — the term
+  structure is the VIX leg), and the −31.69% MaxDD shows the degraded
+  detector failing to protect in the dot-com bear. Jan 2006 is the
+  honest limit for the mode as designed; the spliced variant is
+  documented here for a future decision, not implemented.
 
 ## 8. Reference results (for validation, not for fitting)
 
@@ -119,6 +180,12 @@ Not recorded per mode in the docstring — re-run before quoting. The docstring
 carries only a research-level validation: "Full-library test: 93/257 improved
 at 0.5 throttle (+0.05 Sharpe avg, -5.4pp MaxDD avg, ~1% CAGR cost)". No
 per-mode CAGR/Sharpe/MaxDD or date range is stated.
+
+Extended mode `stress_defensive_ext` (runner path, re-verified Nov 24,
+2026): **10.11% CAGR / 0.94 Sharpe / −16.69% MaxDD**
+(2006-01-12 → 2026-11-23). Original mode re-run on the same panel:
+11.01% / 1.00 / −14.80% (2008-07-23 → 2026-11-23; MaxDD exact vs
+attempt-37's 11.01%/−14.80%).
 
 ## 9. Known deviations / ambiguities
 

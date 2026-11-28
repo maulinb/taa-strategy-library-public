@@ -4,13 +4,17 @@ Source: Supriadi, "Mitigating Return Drag and Regime Whipsaws in Sector
 Rotation: An Asymmetric Downside-Aware Nested Clustered Optimization
 Framework", arXiv:2611.05310, submitted Nov 3, 2026.
 https://arxiv.org/abs/2611.05310
-Build: `research/sandbox/sandbox_strategy_asymstickynco.py` only.
-Not promoted. There is no root `strategy_asymstickynco.py`.
+Build: `strategy_asymstickynco.py` (root). PROMOTED 2026-11-10 with
+the two Table I modes only: `paper_author` and `plain_nco_paper`.
+The other five grid cells stay in
+`research/sandbox/sandbox_strategy_asymstickynco.py` (research
+record; the library engine does not match Table I and must not be
+quoted as the paper).
 The other implementation of this paper is
 `research/sandbox/sandbox_strategy_asymnco.py`
 (spec `docs/specs/strategy_asymnco.md`). That copy is a different
-engine: paper-window monthly 10.39% / vol 14.62% / excess Sharpe 0.55 /
-MaxDD −15.63%, versus this file's pinned-panel 14.74% / 0.81 / −15.85%.
+engine. On the pinned panel it prints 10.34% / 0.54 / −15.56%. This
+file's `paper_author` mode prints 13.3124% / 0.628 / −14.2223%.
 Do not treat them as the same strategy.
 Status: published paper with full methodology and performance tables
 (Tables I–V); implemented faithfully from the full text (v1), not the
@@ -293,80 +297,109 @@ only data through t−1 and apply to month t's returns.
   weekends, values unaffected). One row per month, so no rebalance is
   ever skipped for a missing month-end.
 
+## Paper-code engine (the promoted modes)
+
+The two root modes run the paper-code engine (`_paper_walk`), not
+the library engine described in Signal computation above. Differences
+a builder must reproduce exactly:
+
+- **VIX feature.** `vix_z` is the expanding-window z-score with
+  `min_periods=12`: `z = (vix − expanding_mean) / expanding_std`,
+  with a zero std replaced by 1e-6 and leading NaNs filled with 0.
+  (Library engine: expanding window from the first observation, no
+  min-periods floor, pandas ddof=1 std.)
+- **HMM.** `hmmlearn` `GaussianHMM(n_components=2,
+  covariance_type="diag", n_iter=60, tol=1e-2, min_covar=1e-3,
+  random_state=42, init_params="stmc", params="stmc")`, fit on the
+  expanding `[SPY return, vix_z]` history through t−1. Eq (7) is
+  applied AFTER EM: `trans[i, i] += kappa` (0.30), then each row is
+  renormalized. Bull is the state with the higher fitted mean SPY
+  return (`argmax(means[:, 0])`). The regime probability is the
+  FILTERED posterior `predict_proba(x)[-1][bull]` (eq 8 at the
+  decision month), not the one-step-ahead prediction. Same delta =
+  0.65 switch rules and the same S_0 = Bull start as the library
+  engine. `hmmlearn==0.3.3` is pinned in `requirements.txt`; the
+  package is required for these modes.
+- **Risk-free target.** `curr_rf` is the DECISION month's `^IRX`
+  (`rf.iloc[i − 1]`), used both as the semi-covariance target and in
+  the Sortino objective. (The author's script used the holding
+  month's rf; the difference is 0.07bp on the author's file.)
+- **Downside covariance.** `_paper_downside`: `short = min(r − rf,
+  0)`, `semicov = (short' short) / T`, symmetrized; the author's
+  ridge, not eq (4): if the smallest eigenvalue is below 1e-8, add
+  `(|lambda_min| + 1e-6) * I`. Symmetric mode uses plain `np.cov`.
+- **Optimizer.** `_paper_optimize`: SLSQP with NO analytic gradient,
+  the RAW L1 turnover penalty `lam * sum(|w − w_prev|)` in the
+  objective (not the smooth auxiliary-variable reformulation),
+  `maxiter=100, ftol=1e-6`, start at `w_prev` (equal weights when
+  there is no previous book), bounds [0, 1], sum w = 1. A failed
+  solve RAISES (`RuntimeError`) — there is no equal-weight fallback.
+  Weights are snapped to 8 decimals and renormalized
+  (`_snap_simplex`) after every stage, so SLSQP jitter cannot move
+  the next month's start point.
+- **NCO.** Same two stages (Ward K=3, intra then inter, combine
+  `w_intra * w_inter`), but cluster returns are the INTRA-weighted
+  book (`ret_vals @ w_intra`, agg="intra") and the inter-cluster
+  stage has no turnover penalty (`lam=0`, `w_prev=None`).
+  `plain_nco_paper` skips the HMM entirely (no regime) and uses the
+  symmetric covariance with the Bear (min-variance) objective.
+- **Determinism.** BLAS threads are pinned to 1 before NumPy loads
+  (`_pin_blas_threads(1)` at import and in `run()`); the library
+  objective, covariance, and Gaussian density are serial. On this
+  stack the pinned-panel headline reproduces across thread counts to
+  1e-12 on the monthly-return sum; cross-machine residue is ~3e-9
+  (the CI headline tolerance is 1e-8, not 1e-12 — see
+  `tests/test_asymstickynco.py`).
+
 ## Per-mode parameter table
 
-| Parameter | `asym_sticky_nco` | `plain_nco` |
-|---|---|---|
-| Label | Asym-Sticky-NCO (Supriadi 2026) | Plain NCO benchmark |
-| Universe | 11 sector ETFs (see above) | same |
-| Lookback (estimation window) | 24 months | 24 months |
-| Clusters K (Ward) | 3 | 3 |
-| Covariance | downside semi-covariance (eqs 2–4, ridge 1e-6) | symmetric sample covariance |
-| kappa (sticky prior, eq 7) | 0.30 | 0.0 (no HMM at all) |
-| delta (confidence threshold) | 0.65 | 0.65 (unused — no regime) |
-| gamma (Bull return-seeking) | 1.2 | 0.0 (always min-variance) |
-| lambda_turn (intra-cluster only) | 0.015 | 0.01 |
-| Regime | sticky 2-state Gaussian HMM on [SPY ret, zVIX] | none |
-| Objective Bull / Bear | eq 9 Sortino utility / eq 10 min downside variance | min-variance always |
-| Inter-cluster turnover penalty | 0 (both modes) | 0 |
-| Costs | 0 bps | 0 bps |
+Root-file modes are `paper_author` and `plain_nco_paper` only. The
+other five rows are sandbox-only grid cells in
+`research/sandbox/sandbox_strategy_asymstickynco.py`.
+
+Sharpe in the measured column is the paper's: mean(excess) / std(portfolio) × sqrt(12). Pinned panel, 2026-11-10, BLAS forced to 1 thread before NumPy loads. The grid and the old 14.74% figure are in `docs/research/asymnco_implementation_diff.md`.
+
+| Mode | Engine | Kappa | Cluster returns | Posterior | Covariance | Pinned CAGR / Sharpe / MaxDD / switches |
+|---|---|---|---|---|---|---|
+| `asym_sticky_nco` | library | inside EM | equal-weight | one-step | downside | 15.59% / 0.86 / −15.66% / 4 |
+| `kappa_in_em_intra` | library | inside EM | intra-cluster | one-step | downside | 15.33% / 0.82 / −17.08% / 4 |
+| `kappa_after_em_equal` | library | after EM | equal-weight | one-step | downside | 18.47% / 0.76 / −17.07% / 0 |
+| `kappa_after_em_intra` | library | after EM | intra-cluster | one-step | downside | 17.43% / 0.71 / −17.07% / 0 |
+| `paper_author` | paper code | after EM | intra-cluster | filtered | downside | 13.3124% / 0.628 / −14.2223% / 4 |
+| `plain_nco` | library | none | equal-weight | — | symmetric, λ=0.01, γ=0 | 10.1007% / 0.551 / −11.6367% / 0 |
+| `plain_nco_paper` | paper code | none | intra-cluster | — | symmetric, λ=0.01, γ=0 | 10.5080% / 0.571 / −14.4819% / 0 |
+
+`paper_author` is the candidate. It follows the repository the PDF cites (diagonal hmmlearn HMM, seed 42, 60 iterations, tol 1e-2, eq 7 after EM, filtered posterior, intra-cluster weights, author's ridge). The risk-free target is the decision month's `^IRX`, not the holding month's. On the author's monthly file the same function prints 13.4135% / 0.633 / −14.2222%, which is Table I at the published precision. `plain_nco_paper` on that file prints 10.6474% / 0.580 / −14.4819%.
+
+The signal-computation section above describes the library engine. The paper-code engine does not use the smooth auxiliary-variable SLSQP, the eq-4 ridge, or the one-step posterior.
 
 ## Measured results (builder's own, NOT published)
 
-65 OOS months, Aug 2020–Dec 2025, 0 bps, pinned panel, verified on
-promotion 2026-11-08 and re-verified after the 2026-11-08
-rf-alignment fix (tau_t is now the same month's rf per paper eq 2;
-before the fix it was the previous month's rf — that pre-fix run
-measured asym 14.16% / 0.78 / −15.22%, turnover 20.59%/mo; the fix
-moved asym +0.58pp CAGR and −0.63pp MaxDD, left plain NCO and the
-SPY anchor bit-identical, and left the regime runs unchanged):
+65 OOS months, Aug 2020–Dec 2025, 0 bps, pinned panel. The 2026-11-08
+prints (asym 14.74% / 0.81 / −15.85%, plain 10.10% / 0.55 / −11.64%)
+are retired. They were not repeatable: the same file on this stack
+with the default BLAS thread pool printed 13.87% / 0.76 / −17.16%.
+The 2026-11-10 numbers in the mode table are the deterministic ones.
+Table I is unchanged: asym 13.41% / 0.63 / −14.22%, plain 10.65% /
+0.58 / −14.48%, SPY 16.36% / 0.86 / −23.93%. SPY on the pinned months
+is 16.21% / 0.85 / −23.93%.
 
-| Mode | Ours CAGR / Sharpe / MaxDD | Published (Table I) |
-|---|---|---|
-| `asym_sticky_nco` | 14.74% / 0.81 / −15.85% (Vol 14.65%, Sortino 1.56, Calmar 0.93, Total 110.61%, turnover 20.93%/mo, 4 switches) | 13.41% / 0.63 / −14.22% (Vol 17.71%, Sortino 1.07, Calmar 0.94, Total 97.74%, turnover 30.48%/mo, 4 switches) |
-| `plain_nco` | 10.10% / 0.55 / −11.64% (Vol 13.83%, Sortino 0.92, Calmar 0.87, Total 68.40%, turnover 20.03%/mo) | 10.65% / 0.58 / −14.48% (Vol 14.03%, Sortino 0.97, Calmar 0.74, Total 72.99%, turnover 26.99%/mo) |
+`paper_author` regimes, in holding-month terms: Bull August 2020–April
+2022, Bear May–July 2022, Bull August 2022, Bear September–October
+2022, Bull November 2022–December 2025. That is the author's
+`regime_timeline.csv`. The 2026-11-08 library path (Bear in late 2021,
+then February 2022–May 2023) belonged to the other HMM and is not the
+candidate.
 
-SPY anchor, same window: ours 16.21% / 0.86 / −23.93% vs published
-16.36% / 0.86 / −23.93% — data and window confirmed. Regime runs
-(headline mode), stated in RETURN-month terms (the month the weights
-apply to — the decision month-end is one month earlier, e.g. the
-Bull run decided Jul 2020–May 2021 applies to returns Aug 2020–Jun
-2021): Bull Aug 2020–Jun 2021, Bear Jul–Nov 2021, Bull
-Dec 2021–Jan 2022, Bear Feb 2022–May 2023, Bull Jun 2023–Dec 2025
-(44 Bull / 21 Bear months).
+Verdict for `paper_author`: match on the author's file, and on the
+pinned panel within about 10bp of CAGR with the same MaxDD and the
+same four switch months. The library modes do not match Table I.
+Details, the 2×2, and the post-2025 window are in the research note.
 
-Verdict: PARTIAL-to-good. Headline CAGRs within ~0.6–1.3pp and
-MaxDDs within ~1.6–2.8pp; switch count exact. Residual gaps, all
-disclosed: (i) our vol is lower (14.65% vs 17.71% headline), so our
-Sharpe/Sortino read higher; (ii) our turnover is lower in both modes
-(~20–21% vs ~27–30% published) — lambda sensitivity test: plain-NCO
-turnover is 32.7% at lambda_turn=0 and 18.5% at 0.01, bracketing the
-published 26.99%; lambda is NOT retuned (the paper publishes it);
-(iii) plain-NCO MaxDD is 2.8pp shallower (−11.64% vs −14.48%),
-while asym MaxDD is now 1.6pp deeper (−15.85% vs −14.22%).
-
-QP SENSITIVITY (read before re-running): the NCO QPs are sensitive
-to ~1e-6-level input noise — the inter-cluster covariance is nearly
-singular and the inter stage is unregularized per the paper, so SLSQP
-lands at different points of a flat valley. Across unpinned yfinance
-draws the same code measured plain-NCO CAGR 10.10–10.73% (published
-10.65% inside the range) and asym CAGR 14.16–14.56% (published 13.41%
-just below the range), with identical cluster labels — the spread is
-solver-level, not clustering. NOTE: the unpinned-draw ranges above
-were measured BEFORE the 2026-11-08 rf-alignment fix and are stale
-as point values (the pinned asym CAGR moved +0.58pp with the fix);
-the qualitative point — ~0.5pp solver-level spread on a
-rebuilt/unpinned panel — stands. The monthly panel is therefore
-PINNED so reruns are bit-identical; quote the pinned numbers above,
-with the ranges. Verified 2026-11-08 (POST-fix): rebuilding the panel
-from `data/taa_prices.csv` via `data/pull_asymstickynco_inputs.py`
-reproduces the pinned values to max 6.6e-07 relative, and on that
-rebuilt panel the headline figures are asym 14.28% / 0.78 / −15.80%
-(4 switches) and plain 10.10% / 0.55 / −11.64% — i.e. the asym CAGR
-moves −0.46pp vs the pinned 14.74% (pre-fix the same rebuild moved
-+0.19pp, asym 14.35% on the rebuilt panel vs 14.16% pinned — the
-drift flips sign with the fix, as expected from the flat-valley QP
-sensitivity).
+The panel stays pinned. Reruns are identical across thread counts
+because the BLAS thread count is fixed before NumPy loads. A fresh
+Yahoo pull on 2026-11-10 matched the pinned sector returns to 8e-7
+and reproduced the pinned `paper_author` print.
 
 Overfitting diagnostic (the authors' own, Section V — do not hide):
 PBO 0.85 (HIGH — the identity of the in-sample best configuration is

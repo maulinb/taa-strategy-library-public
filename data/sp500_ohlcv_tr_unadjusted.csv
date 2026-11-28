@@ -1,0 +1,80 @@
+ticker,reason
+AL,no Yahoo total-return close
+AMBC,no Yahoo total-return close
+ATGE,no Yahoo total-return close
+CMA,no Yahoo total-return close
+COOP,no Yahoo total-return close
+CTRA,no Yahoo total-return close
+DAY,no Yahoo total-return close
+FI,no Yahoo total-return close
+FL,no Yahoo total-return close
+HBI,no Yahoo total-return close
+HI,no Yahoo total-return close
+HOLX,no Yahoo total-return close
+IAC,no Yahoo total-return close
+IPG,no Yahoo total-return close
+K,no Yahoo total-return close
+ODP,no Yahoo total-return close
+PCH,no Yahoo total-return close
+PHB,no Yahoo total-return close
+RYI,no Yahoo total-return close
+SEE,no Yahoo total-return close
+SNV,no Yahoo total-return close
+TGNA,no Yahoo total-return close
+WBA,no Yahoo total-return close
+AA,adj vs TR daily-return deviation 6.8% > 3% (source scale break / ticker change / bad tail; kept raw)
+ANF,adj vs TR daily-return deviation 3.2% > 3% (source scale break / ticker change / bad tail; kept raw)
+APTV,adj vs TR daily-return deviation 19.4% > 3% (source scale break / ticker change / bad tail; kept raw)
+ASND,adj vs TR daily-return deviation 4.2% > 3% (source scale break / ticker change / bad tail; kept raw)
+BBBY,adj vs TR daily-return deviation 25.4% > 3% (source scale break / ticker change / bad tail; kept raw)
+COMS,adj vs TR daily-return deviation 29.9% > 3% (source scale break / ticker change / bad tail; kept raw)
+CPWR,adj vs TR daily-return deviation 98.9% > 3% (source scale break / ticker change / bad tail; kept raw)
+DELL,adj vs TR daily-return deviation 27.4% > 3% (source scale break / ticker change / bad tail; kept raw)
+DOC,adj vs TR daily-return deviation 3.8% > 3% (source scale break / ticker change / bad tail; kept raw)
+DXC,adj vs TR daily-return deviation 20.4% > 3% (source scale break / ticker change / bad tail; kept raw)
+FLEX,adj vs TR daily-return deviation 3.7% > 3% (source scale break / ticker change / bad tail; kept raw)
+FMCC,adj vs TR daily-return deviation 7.9% > 3% (source scale break / ticker change / bad tail; kept raw)
+FNMA,adj vs TR daily-return deviation 7.8% > 3% (source scale break / ticker change / bad tail; kept raw)
+GNRC,adj vs TR daily-return deviation 15.8% > 3% (source scale break / ticker change / bad tail; kept raw)
+GRN,adj vs TR daily-return deviation 13.4% > 3% (source scale break / ticker change / bad tail; kept raw)
+GTE,adj vs TR daily-return deviation 4.3% > 3% (source scale break / ticker change / bad tail; kept raw)
+IBKR,adj vs TR daily-return deviation 4.5% > 3% (source scale break / ticker change / bad tail; kept raw)
+KG,adj vs TR daily-return deviation 23.4% > 3% (source scale break / ticker change / bad tail; kept raw)
+MCIC,adj vs TR daily-return deviation 299900.0% > 3% (source scale break / ticker change / bad tail; kept raw)
+MI,adj vs TR daily-return deviation 6.2% > 3% (source scale break / ticker change / bad tail; kept raw)
+NKTR,adj vs TR daily-return deviation 10.3% > 3% (source scale break / ticker change / bad tail; kept raw)
+RTX,adj vs TR daily-return deviation 6.2% > 3% (source scale break / ticker change / bad tail; kept raw)
+SBNY,adj vs TR daily-return deviation 14.1% > 3% (source scale break / ticker change / bad tail; kept raw)
+SW,adj vs TR daily-return deviation 75.2% > 3% (source scale break / ticker change / bad tail; kept raw)
+UA,adj vs TR daily-return deviation 19.0% > 3% (source scale break / ticker change / bad tail; kept raw)
+UCC,adj vs TR daily-return deviation 3.8% > 3% (source scale break / ticker change / bad tail; kept raw)
+VTR,adj vs TR daily-return deviation 23.2% > 3% (source scale break / ticker change / bad tail; kept raw)
+WTW,adj vs TR daily-return deviation 4.5% > 3% (source scale break / ticker change / bad tail; kept raw)
+AM,factor undefined on 1 raw-valid days (kept raw there)
+AMR,factor undefined on 1125 raw-valid days (kept raw there)
+APC,factor undefined on 2 raw-valid days (kept raw there)
+AVB,factor undefined on 2920 raw-valid days (kept raw there)
+BBBY,factor undefined on 2900 raw-valid days (kept raw there)
+CCB,factor undefined on 1 raw-valid days (kept raw there)
+CR,factor undefined on 2073 raw-valid days (kept raw there)
+EA,factor undefined on 2912 raw-valid days (kept raw there)
+EQR,factor undefined on 2921 raw-valid days (kept raw there)
+FOX,factor undefined on 1054 raw-valid days (kept raw there)
+GP,factor undefined on 1398 raw-valid days (kept raw there)
+HWM,factor undefined on 462 raw-valid days (kept raw there)
+IHRT,factor undefined on 38 raw-valid days (kept raw there)
+LEG,factor undefined on 2928 raw-valid days (kept raw there)
+LW,factor undefined on 7 raw-valid days (kept raw there)
+NSI,factor undefined on 132 raw-valid days (kept raw there)
+PSKY,factor undefined on 2908 raw-valid days (kept raw there)
+QRVO,factor undefined on 2955 raw-valid days (kept raw there)
+RML,factor undefined on 3 raw-valid days (kept raw there)
+SATS,factor undefined on 2961 raw-valid days (kept raw there)
+SBNY,factor undefined on 2420 raw-valid days (kept raw there)
+SEG,factor undefined on 1 raw-valid days (kept raw there)
+SHLD,factor undefined on 1 raw-valid days (kept raw there)
+UA,factor undefined on 54 raw-valid days (kept raw there)
+VICI,factor undefined on 52 raw-valid days (kept raw there)
+VLTO,factor undefined on 5 raw-valid days (kept raw there)
+VRT,factor undefined on 3 raw-valid days (kept raw there)
+WBD,factor undefined on 2956 raw-valid days (kept raw there)

@@ -34,14 +34,16 @@ Shared constants: `WINSOR = 3.0` (z-score clip), `LIQ_FLOOR = 500_000`
 
 - No fixed ticker list: universe is **point-in-time S&P 500 membership**
   (`members_on("sp500", date)`), restricted to tickers in the self-loaded
-  `sp500_ohlcv.parquet` panel.
+  `sp500_ohlcv_tr.parquet` panel (total-return OHLCV, Nov 2026).
 - Roles: `{"cash": None}` — fully-invested screen; an empty signal yields
   cash (zero weight), not a cash ticker.
 
 ## 3. Data inputs and point-in-time timing
 
 - **Prices:** self-loaded daily Close/Open/Volume from
-  `data/sp500_ohlcv.parquet` (via `ensure_cache`).
+  `data/sp500_ohlcv_tr.parquet` (total-return OHLCV via `ensure_cache`;
+  raw panel `sp500_ohlcv.parquet` excluded dividends — corrected Nov
+  2026, see §11).
 - **Fundamentals:** PIT TTM fields from `data/fundamentals_ttm_pit.parquet`.
   A month-end relabel quirk: fundamental panels use calendar month-end
   labels while T is the last trading day — `_row` matches by
@@ -51,8 +53,10 @@ Shared constants: `WINSOR = 3.0` (z-score clip), `LIQ_FLOOR = 500_000`
 
 ## 4. Signal computation (December month-end T only)
 
-Rebalance dates: December month-ends with T ≥ 2017-12-31. (Fundamentals
-panel begins Jan-2016; buyback yield needs T−12.)
+Rebalance dates: December month-ends with T ≥ 2017-12-01. (Fundamentals
+panel begins Jan-2016; buyback yield needs T−12. The old T ≥ 2017-12-31
+filter silently excluded Dec-2017 because the month-end label is
+2017-12-29 — corrected Nov 2026, see §11.)
 
 **Composite z-score (all PIT):**
 
@@ -113,14 +117,19 @@ map); annual December rebalance (OSAM discloses "periodic" only).
 
 ## 9. Reference results (for validation, not for fitting)
 
-Docstring (Oct 13, 2026), observed window **2018-01 → 2026-10**
-(first positions effective after the Dec-2017 rebalance):
+Docstring (Nov 2026), observed window **2018-01 → 2026-10**
+(first positions effective after the Dec-2017 rebalance;
+total-return OHLCV panel — see §10 item 5):
 
-- `oshaughnessy_mlv` (top decile): **9.20% CAGR / 0.54 Sharpe / −35.2% MaxDD**
-- `oshaughnessy_mlv_quintile` (top quintile): **10.81% CAGR / 0.63 Sharpe / −36.9% MaxDD**
+- `oshaughnessy_mlv` (top decile): **12.49% CAGR / 0.69 Sharpe / −35.9% MaxDD**
+- `oshaughnessy_mlv_quintile` (top quintile): **13.20% CAGR / 0.74 Sharpe / −35.3% MaxDD**
 - Benchmarks same window: IWD (Russell 1000 Value) 10.75%/0.66/−38.5%;
-  SPY 14.59%/0.82/−33.7%. The quintile mode tracks OSAM's benchmark
-  almost exactly; the concentrated decile lags on this window.
+  SPY 14.59%/0.82/−33.7%. Both modes now beat OSAM's benchmark.
+  Split of the Nov 2026 correction: restoring the Dec-2017/2022/2023
+  rebalances alone (raw panel) gave 9.20%/0.54/−35.2% and
+  10.81%/0.63/−36.9% — exactly the Oct-13 validation figures; the
+  total-return panel then added +3.29pp (decile) / +2.39pp (quintile)
+  CAGR.
 
 **OSAM's figures (source, NOT ours):** since inception 12/01/2001 to
 03/31/2024: gross Sharpe 0.58 vs Russell 1000 Value 0.43; upside capture
@@ -141,12 +150,20 @@ missing from the price panel cannot be traded.
    this exactly; `skipna=True` would change picks.
 4. `MODE_REGISTRY` = `{mode: OShaughnessyMLV}`; mode params live in
    `MODE_PARAMS`.
+5. **Nov 2026 corrections:** (a) the `sh_prev` (T−12 shares) lookup now
+   uses the `_row` month-matching helper — the old exact-date lookup
+   missed every December label and zeroed the Dec-2017/2022/2023
+   rebalances (strategy held cash through 2023–2024); (b) the rebalance
+   filter corrected from T ≥ 2017-12-31 to T ≥ 2017-12-01 (the Dec-2017
+   label is 2017-12-29); (c) the price panel switched to total-return
+   OHLCV `sp500_ohlcv_tr.parquet` — the raw panel excluded dividends
+   (see §3).
 
 ## 11. Pseudocode
 
 ```
 INPUT: sp500 daily Close/Open/Volume panel, PIT TTM fundamentals, TTM div yield, PIT membership
-for each December month-end T >= 2017-12-31:
+for each December month-end T >= 2017-12-01:
     members = PIT members at T present in panel
     px = close(T);  mktcap = shares(T)*px;  EV = mktcap + debt - cash
     q = {roa: ni_ttm/TA, cfroa: cfo_ttm/TA, gp: gp_ttm/TA}

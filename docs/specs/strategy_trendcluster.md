@@ -20,6 +20,20 @@ across clusters.
 | `trendcluster_base` | True | 4 | Cluster only assets with positive 12-1 momentum; flat (0% invested) when none pass |
 | `trendcluster_notrend` | False | 4 | Same clustering/weighting on all 8 assets; always fully invested — isolates the filter's value |
 
+Plus 1 labeled low-drawdown extension mode (Nov 25, 2026; audit §3) —
+NEW mode only, originals untouched (`trendcluster_notrend` is not
+extended in this batch):
+
+| Mode | Proxy chain | Seam | Label |
+|---|---|---|---|
+| `trendcluster_base_ext` | DBC ← PCRIX | 2006-02-06 | PROXY (different index) |
+
+Same parameters as `trendcluster_base` (`trend_filter=True`,
+`n_clusters=4`). The `_ext` mode is NOT auto-twinned with `_sahm` —
+it is added after the Sahm loop in the file. Measured overlap cost
+PCRIX vs DBC −0.53pp/yr (2006–2026, audit §3.2; tracking error
+10.3%/yr). Earliest track start 2005-12-30 (runner-verified §8a).
+
 ## 2. Tickers and roles
 
 Fixed universe (module-level `UNIVERSE`, used directly by the class — see §8
@@ -105,6 +119,19 @@ Do not quote any figures for this strategy until that is resolved and the file i
 re-run on the merged pins.
 - Paper map: `data/paper_algorithm_map.csv` (docstring notes: NOT YET ADDED —
   add a row on the next map update).
+
+### 8a. Extension modes (runner-trial verified Nov 25, 2026)
+
+MaxDD is daily-basis unless stated; the monthly-basis figure follows in
+parentheses. All figures total-return legs, window ends 2026-11-23.
+
+- `trendcluster_base_ext`: **6.65% / 0.65 / −20.25% (−16.77% monthly)**
+  (2005-12-30 → 2026-11-23). Proxy chain DBC←PCRIX (PROXY, seam
+  2006-02-06). Overlap window reproduces the original to the digit
+  (12-1 momentum, 60d corr and 252d semidev windows fully post-seam at
+  the original's Mar 2007 start). NOTE: the strategy has no paper-map
+  row yet (docstring: NOT YET ADDED) — the `_ext` mode's map row is
+  added with this batch; the base row is still owed on a map update.
 
 ## 9. Known deviations / ambiguity flags
 

@@ -112,8 +112,11 @@ shift via `B.shift(1)`).
   just regime flips); initial entry charged. Implemented as
   `AlgoResult.fee = 0.0005` (per-unit turnover fee on `|target − drifted
   holdings|`), which matches the paper's accounting to within drift-noise.
-  The shared runner ignores `res.fee` (library frictionless convention);
-  net-of-cost figures come from `run_validation()` / `res.equity`.
+  Fee twins (2026-11-20): the 5bp cost is charged on the `<mode>_net`
+  twins only; the plain modes declare `res.fee = 0` and are GROSS of
+  cost. The shared runner nets `res.fee`, so the plain mode's runner
+  numbers are gross and the `_net` twin's are net of cost, matching
+  `run_validation()` / `res.equity`.
 - **Dollar-neutral borrow:** 1%/yr on the $1 short notional, implemented as
   a fixed daily drag netted into the cash leg's relatives
   (`X[BIL] = 1 + BIL_ret − 0.01/252`), so the runner path reproduces the
@@ -180,7 +183,9 @@ cyclicals down — the −59.79% paper drawdown.
 ## 11. Reference results (for validation, not for fitting)
 
 Paper window 2005-01-04 → 2026-08-31, 5,448 sessions, 5 bps one-way costs
-(measured 2026-10-18 via `run_validation()`; corrected one-row shift):
+(measured 2026-10-18 via `run_validation()`; corrected one-row shift).
+These are the NET figures — the `<mode>_net` variant; the plain modes
+are gross of cost (see §5):
 
 | Mode | Measured (CAGR / Sharpe / MaxDD) | Paper |
 |---|---|---|
@@ -203,8 +208,9 @@ proxy (paper: French daily RF spliced to BIL).
    paper's unpublished original optimizer is unreconstructable.
 3. Library path runs the full available window (test start 2005-01-04, end
    = latest data), not the paper's 2026-08-31 cutoff.
-4. Shared-runner summary stats are frictionless (`res.fee` ignored by the
-   runner); net-of-cost figures come from `run_validation()`/`res.equity`.
+4. Fee twins (2026-11-20): the plain modes are GROSS of the 5bp cost;
+   the `<mode>_net` twins charge it (shared-runner summary stats net
+   `res.fee`); net-of-cost figures come from `run_validation()`/`res.equity`.
 5. Dollar-neutral borrow is netted into the cash leg's X relatives.
 6. Archived closes proxy the pre-close signal (paper's stated assumption);
    intraday signal stability is not verified.
@@ -228,6 +234,6 @@ for each mode:
                        1/3 each defensive  otherwise      # t >= 2005-01-04
     dollar-neutral: B[t] = +favored basket / -unfavored basket / +1 BIL
     X = daily price relatives (BIL leg net of 1%/yr borrow in DN mode)
-    res = AlgoResult(X, B); res.fee = 0.0005
+    res = AlgoResult(X, B); res.fee = 0.0005 on _net modes, 0 on plain modes
     # runner/algo earns B[t] over (t, t+1]  (one-row shift)
 ```

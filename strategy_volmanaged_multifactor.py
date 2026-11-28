@@ -199,6 +199,9 @@ VOLMANAGED_MF_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"ConditionalVolManaged": ["volmanaged", "multifactor_plain"]}
+
 FACTOR_ETFS = ["VTV", "MTUM", "QUAL"]
 UNIVERSE = ["VTV", "MTUM", "QUAL", "SPY", "BIL"]
 
@@ -292,9 +295,12 @@ class ConditionalVolManaged(Algo):
                 scale = self._conditional_scale(sv, mv)
             else:
                 scale = 1.0
-            w = B_monthly.loc[t]
-            w[self.factors] = scale / len(self.factors)
-            w[self.cash] = max(0.0, 1.0 - scale)  # remainder in BIL; scale>1 = leverage
+            # Pandas 3 (Nov 18, 2026): `B_monthly.loc[t]` returns a copy under
+            # Copy-on-Write, so writing into the extracted row silently lost
+            # the weights (B_monthly stayed all zeros, both modes read 0.0%).
+            # Assign directly into the frame with .loc instead.
+            B_monthly.loc[t, self.factors] = scale / len(self.factors)
+            B_monthly.loc[t, self.cash] = max(0.0, 1.0 - scale)  # remainder in BIL; scale>1 = leverage
 
         # Daily: buy-and-hold between month-end rebalances (forward-fill).
         X_daily = S.pct_change().add(1.0).fillna(1.0)

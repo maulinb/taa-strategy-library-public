@@ -215,6 +215,9 @@ class DikhitMomentum(Algo):
 
 MODE_REGISTRY = {k: DikhitMomentum for k in MODE_PARAMS}
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"DikhitMomentum": ["dikhit_12_1", "dikhit_12_0"]}
+
 
 def main():
     from utils_plotting import compute_stats

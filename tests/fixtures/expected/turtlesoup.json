@@ -2,10 +2,10 @@
  "strategy": "strategy_turtlesoup",
  "mode": "soup_long",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": -0.0021485157605395377,
- "sharpe": 0.01603956241552543,
- "maxdd": -0.37062844434940956,
- "final_equity": 0.9302753888265298,
- "n_periods": 8468
+ "generated": "2026-11-28",
+ "cagr": -0.002148810080684904,
+ "sharpe": 0.01604003161087047,
+ "maxdd": -0.37062838442458723,
+ "final_equity": 0.9302741095231938,
+ "n_periods": 8467
 }

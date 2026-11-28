@@ -2,10 +2,10 @@
  "strategy": "strategy_stockpick",
  "mode": "piotroski_momentum",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.12902770306706723,
- "sharpe": 0.6632191601976364,
- "maxdd": -0.512283612959232,
- "final_equity": 40.83623737419963,
- "n_periods": 7703
+ "generated": "2026-11-28",
+ "cagr": 0.12771448803237218,
+ "sharpe": 0.6556920677344578,
+ "maxdd": -0.5116099018922319,
+ "final_equity": 39.48428779711594,
+ "n_periods": 7707
 }

@@ -36,6 +36,47 @@ PAPER-UNIQUE ITEMS:
   across the 10 defensive algos, ~80% fewer false defensive months, at the
   cost of halved crisis hit rate. Existing modes are untouched.
 
+  HAA-SIMPLE DAILY TIP-ONLY VARIANT (OUR VARIANT, 2026-11-20 — NOT the
+  paper's): mode haa_simple_daily_tiponly (Maulin's proposal 2026-11-20,
+  promoted 2026-11-20). Same HAA-Simple signal, but the TIP canary
+  (VIPSX 13612U) is evaluated DAILY and traded intramonth; the VFINX
+  momentum leg and the defensive pick stay month-end. Keller & Keuning
+  specify month-end signals — the daily canary is our frequency change,
+  not their rule. Pure-daily evaluation and 2-/3-day confirmation
+  filters were tested in the sandbox (research/sandbox/
+  sandbox_strategy_haa_daily.py) and LOSE to monthly (pure daily
+  10.18% / 0.95 / -19.57%; confirm-2d 9.64% / -26.07%; confirm-3d
+  8.71% / -26.27%) — only the tip-only split wins. Runner figures:
+  12.44% CAGR / 1.12 Sharpe / -20.50% MaxDD (2001-06-29 -> 2026-11-20)
+  vs monthly haa_simple_spy 10.45% / 0.93 / -19.14% on the same window.
+  Caveats: execution-lag sensitive (edge concentrated on flip-adjacent
+  days), single window, no out-of-sample test. No Sahm twin. Live ETF
+  mapping (SPY/TIP/IEF/BIL) NOT built — BIL starts 2007-05-30, which
+  would truncate the window to 2008+; his-call item.
+
+  EXTENDED PROXY MODES (defensive-extension program, Nov 24, 2026;
+  amendment same day: take the full extension, not just the Dec-2007
+  target): haa_standard_ext + haa_standard_sahm_ext — same HAA-Standard
+  rules on proxy tickers VEA->EFA, VWO->EEM, BIL->VFISX, DBC->PCRIX
+  (audit ladder P4a, the fullest audit-tested rung), window 2008-07-31
+  -> 2005-09-30 (binder: VNQ Sep 2004). Originals untouched.
+  Re-verified runner-path (Nov 24 panel, 2005-09-30 -> 2026-11-23):
+  standard_ext 10.05% / 0.89 / -14.50% (original 9.82% / -14.44% on its
+  2008-07-31 window, attempt-37); sahm_ext 9.60% / 0.77 / -15.77%
+  (original 9.52% / -15.41%). Audit-basis note: the audit's P4a
+  9.81%/-13.66% reproduces as OVERLAP-window (2008-07-31->) figures
+  (ours 9.82%/-13.66%); the full-window figures above are the ones that
+  belong in the record. The intermediate P2 rung (no PCRIX) also
+  re-verified exactly: 9.77%/-14.53% and 9.62%/-15.77% from 2007-02-28.
+  A further P5 rung (VNQ->VGSIX, TIP->VIPSX -> Apr 2004, 10.50%/-13.17%
+  std) was probed and NOT adopted: it swaps the canary itself to a mutual
+  fund and converges on the existing MF mode haa_balanced_g8t4 (Jul 2003),
+  which already covers that ground. BIL->VFISX changes the cash leg's
+  meaning: VFISX is 1-5y Treasuries (~2y duration) vs BIL 1-3mo bills —
+  VFISX fell -4.7% in 2022 while BIL gained +1.4%; VFISX's own worst
+  drawdown is -6.87% vs BIL's -0.78%. EFA<->VEA and EEM<->VWO track the
+  same indexes (near-identical).
+
 DRAWDOWN ANATOMY:
   - Episode: Mar 2020: HAA-style canary systems limited loss to approximately -5% to -12%
     Cause: flash crash (canary worked)
@@ -58,6 +99,11 @@ WHERE TO FIND RESULTS:
   - Strategy-specific:
       data/bestfolio_october_replication.csv
       data/bestfolio_october_replication_long.csv
+  - HAA-Simple daily tip-only variant (OUR variant): runner trial
+    2026-11-20 (FILE_FILTER strategy_haa3.py, pandas 3.1.1, offline
+    Nov 20 panel): haa_simple_daily_tiponly 12.44% / 1.12 / -20.50%
+    (2001-06-29 -> 2026-11-20); all 10 existing HAA modes bit-identical
+    before/after; sandbox figures 12.48% / 1.10 / -20.50% (-> 2026-11-19).
   - Plots: plots/ (dashboard PNGs named by strategy)
 
 MAINTENANCE NOTE FOR AI AGENTS:
@@ -90,6 +136,8 @@ DATA_SOURCES = {
     "yahoo": [
         "BIL",
         "DBC",
+        "EEM",
+        "EFA",
         "IEF",
         "IWM",
         "NAESX",
@@ -187,6 +235,48 @@ HAA_MODE_REGISTRY = {
             "HAA-Simple QQQ variant; switches between 100% QQQ and cash/bonds based on TIP canary and QQQ momentum"
         ),
     },
+    "haa_simple_daily_tiponly": {
+        "tickers": _TICKERS,
+        "label": "HAA-Simple SPY, TIP canary daily (OUR variant)",
+        "offensive_assets": ["VFINX"],
+        "top_offensive": 1,
+        "defensive_assets": ["VFISX", "VFITX"],
+        "canary_assets": ["VIPSX"],
+        "non_investable_assets": ["VIPSX"],
+        # OUR variant (Maulin proposal 2026-11-20, promoted 2026-11-20):
+        # the TIP canary is evaluated DAILY and traded intramonth; the
+        # VFINX momentum leg and the defensive pick stay month-end.
+        # No Sahm twin for this mode (no_sahm_twin) — the tip-only split
+        # is a frequency variant, not a defensive-gate variant.
+        "daily_canary": True,
+        "no_sahm_twin": True,
+        "citation": (
+            "OUR VARIANT (Maulin 2026-11-20), not Keller & Keuning: HAA-Simple SPY with the TIP "
+            "canary (VIPSX 13612U) evaluated DAILY and traded intramonth; SPY momentum and the "
+            "defensive choice stay month-end. Sandbox research/sandbox/sandbox_strategy_haa_daily.py: "
+            "12.48% CAGR / 1.10 Sharpe / -20.50% MaxDD (2001-06-29 -> 2026-11-19) vs monthly "
+            "haa_simple_spy 10.48% / 0.93 / -19.14%."
+        ),
+    },
+}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "HybridAssetAllocation": [
+        "haa_standard",
+        "haa_balanced_g8t4",
+        "haa_balanced_g9t4",
+        "haa_simple_spy",
+        "haa_simple_qqq",
+        "haa_simple_daily_tiponly",
+        "haa_standard_ext",
+        "haa_standard_sahm_ext",
+        "haa_standard_sahm",
+        "haa_balanced_g8t4_sahm",
+        "haa_balanced_g9t4_sahm",
+        "haa_simple_spy_sahm",
+        "haa_simple_qqq_sahm",
+    ],
 }
 
 
@@ -200,6 +290,10 @@ HAA_MODE_REGISTRY = {
 for _k in list(HAA_MODE_REGISTRY):
     if _k.endswith("_sahm"):
         continue
+    if HAA_MODE_REGISTRY[_k].get("no_sahm_twin"):
+        # Modes that opt out of a Sahm twin (e.g. haa_simple_daily_tiponly:
+        # a frequency variant, not a defensive-gate variant).
+        continue
     _cfg = dict(HAA_MODE_REGISTRY[_k])
     _cfg["sahm_gate"] = True
     _cfg["label"] = _cfg.get("label", _k) + " (Sahm-gated)"
@@ -209,6 +303,56 @@ for _k in list(HAA_MODE_REGISTRY):
     ).strip()
     HAA_MODE_REGISTRY[_k + "_sahm"] = _cfg
 del _k, _cfg
+
+
+# --- Extended-window proxy modes (defensive-extension program, Nov 24 2026) ---
+# LABELED PROXY modes, defined AFTER the Sahm loop so no auto-twin is
+# created: the Sahm twin below is written out explicitly (sahm_gate=True).
+# Same HAA rules as haa_standard on proxy tickers — VEA->EFA, VWO->EEM,
+# BIL->VFISX, DBC->PCRIX (audit ladder P4a, the fullest audit-tested rung;
+# amendment Nov 24: take the full extension, not just P2) — so the window
+# extends 2008-07-31 -> 2005-09-30 (binder: VNQ Sep 2004). Originals
+# untouched. BIL->VFISX changes the cash leg's meaning: VFISX is
+# 1-5y Treasuries (~2y duration) vs BIL 1-3mo bills (VFISX -4.7% in 2022
+# vs BIL +1.4%; own worst MaxDD -6.87% vs BIL -0.78%). EFA<->VEA and
+# EEM<->VWO track the same indexes (near-identical). Figures in the module
+# docstring / spec / paper map are the re-verified runner-path numbers.
+# P4a audit-basis note: the audit's 9.81%/-13.66% reproduces as
+# OVERLAP-window (2008-07-31->) figures (ours 9.82%/-13.66%); the
+# full-window figures are 10.05%/-14.50%. A further P5 rung (VNQ->VGSIX,
+# TIP->VIPSX -> Apr 2004, 10.50%/-13.17%) was probed and NOT adopted: it
+# swaps the canary itself to a mutual fund and converges on the existing
+# MF mode haa_balanced_g8t4 (Jul 2003), which already covers that ground.
+_HAA_EXT_CITATION = (
+    "Keller & Keuning (2023), HAA-Balanced G8/T4 ETF version — EXTENDED PROXY mode "
+    "(Nov 24, 2026, defensive-extension program, ladder P4a): VEA->EFA, VWO->EEM, "
+    "BIL->VFISX, DBC->PCRIX; same 13612U rules, TIP canary, defensive best-of "
+    "VFISX/IEF; window from 2005-09-30 vs 2008-07-31 for the original "
+    "haa_standard. BIL->VFISX swaps the cash leg to ~2y duration (see docstring)."
+)
+HAA_MODE_REGISTRY["haa_standard_ext"] = {
+    "label": "HAA Standard (ETF, G8/T4) — extended proxy (EFA/EEM/VFISX/PCRIX)",
+    "tickers": _TICKERS,
+    "offensive_assets": ["SPY", "IWM", "EFA", "EEM", "VNQ", "PCRIX", "IEF", "TLT"],
+    "top_offensive": 4,
+    "defensive_assets": ["VFISX", "IEF"],
+    "canary_assets": ["TIP"],
+    "non_investable_assets": ["TIP"],
+    "citation": _HAA_EXT_CITATION,
+}
+HAA_MODE_REGISTRY["haa_standard_sahm_ext"] = {
+    "label": "HAA Standard (ETF, G8/T4) — extended proxy (EFA/EEM/VFISX/PCRIX) (Sahm-gated)",
+    "tickers": _TICKERS,
+    "offensive_assets": ["SPY", "IWM", "EFA", "EEM", "VNQ", "PCRIX", "IEF", "TLT"],
+    "top_offensive": 4,
+    "defensive_assets": ["VFISX", "IEF"],
+    "canary_assets": ["TIP"],
+    "non_investable_assets": ["TIP"],
+    "sahm_gate": True,
+    "citation": _HAA_EXT_CITATION + " Sahm-gated variant (#78): defensive only when the canary is bad "
+    "AND the Sahm Rule signals recession.",
+}
+del _HAA_EXT_CITATION
 
 
 # ============================================================
@@ -429,11 +573,97 @@ class HybridAssetAllocation(Algo):
         return B
 
     # --------------------------------------------------------
+    # DAILY TIP-CANARY WEIGHTS (OUR variant, 2026-11-20)
+    # --------------------------------------------------------
+    @staticmethod
+    def _trailing_return_daily(prices: pd.DataFrame, months: int) -> pd.DataFrame:
+        """P(t) / P(last close on/before t - months) - 1, per day.
+        Vectorised via searchsorted; NaN where the lookback predates the
+        panel. Mirrors research/sandbox/sandbox_strategy_haa_daily.py
+        _trailing_return exactly, so month-end values are bit-identical
+        to the monthly engine's pct_change(months)."""
+        idx = prices.index
+        pos = idx.searchsorted(idx - pd.DateOffset(months=months), side="right") - 1
+        vals = prices.values.astype(float)
+        out = np.full(vals.shape, np.nan)
+        ok = pos >= 0
+        out[ok] = vals[ok] / vals[pos[ok]] - 1.0
+        return pd.DataFrame(out, index=idx, columns=prices.columns)
+
+    @classmethod
+    def _mom_13612U_daily(cls, prices: pd.DataFrame) -> pd.DataFrame:
+        """13612U momentum evaluated every trading day: the mean of the
+        1/3/6/12-calendar-month trailing returns (sandbox
+        _mom_13612U_daily)."""
+        r1 = cls._trailing_return_daily(prices, 1)
+        r3 = cls._trailing_return_daily(prices, 3)
+        r6 = cls._trailing_return_daily(prices, 6)
+        r12 = cls._trailing_return_daily(prices, 12)
+        return (r1 + r3 + r6 + r12) / 4.0
+
+    def _compute_daily_weights_tiponly(self, prices_daily: pd.DataFrame):
+        """Daily TIP-canary weights for haa_simple_daily_tiponly.
+
+        Replicates research/sandbox/sandbox_strategy_haa_daily.py exactly:
+        the canary's 13612U momentum is evaluated EVERY trading day on
+        trailing calendar-month returns; the offensive momentum and the
+        defensive pick are evaluated at month-ends only and forward-filled
+        to each day. The per-date decision is the same as
+        _compute_monthly_weights_haa for top_offensive=1 (canary bad, NaN
+        or <= 0, -> 100% best defensive; else VFINX if its momentum > 0,
+        else best defensive). Returns daily weights (decided at close t,
+        Convention A), columns = investable universe. Rows before the
+        first date with a full 12-month daily momentum are left NaN so a
+        start-date mismatch fails loudly in run_daily_direct instead of
+        silently holding defense through the warmup."""
+        px = prices_daily[self.full_universe].dropna(how="all").ffill()
+        canary = self.canary_assets[0]
+        offensive = self.offensive_assets[0]
+
+        mom_can_d = self._mom_13612U_daily(px)[canary]
+
+        prices_m = px.groupby(px.index.to_period("M")).tail(1)
+        mom_off_m = pd.DataFrame({a: self._mom_13612U(prices_m[a]) for a in self.offensive_assets})
+        mom_def_m = pd.DataFrame({a: self._mom_13612U(prices_m[a]) for a in self.defensive_assets})
+        mom_off_d = mom_off_m.reindex(px.index, method="ffill")
+        mom_def_d = mom_def_m.reindex(px.index, method="ffill")
+
+        universe = sorted(set(self.offensive_assets) | set(self.defensive_assets))
+        B = pd.DataFrame(0.0, index=px.index, columns=universe)
+        for t in px.index:
+            def_row = mom_def_d.loc[t].dropna()
+            if not def_row.empty:
+                best = def_row.idxmax()
+                best_def = best if def_row[best] > 0 else self.cash_like_asset
+            else:
+                best_def = self.cash_like_asset
+            can = mom_can_d.get(t)
+            canary_bad = pd.isna(can) or can <= 0
+            off = mom_off_d.at[t, offensive]
+            if canary_bad or pd.isna(off) or off <= 0:
+                B.at[t, best_def] = 1.0
+            else:
+                B.at[t, offensive] = 1.0
+
+        first_valid = mom_can_d.dropna().index.min()
+        B.loc[px.index[px.index < first_valid]] = np.nan
+        return B
+
+    # --------------------------------------------------------
     # DAILY EXECUTION
     # --------------------------------------------------------
     def run_daily_direct(self, prices_daily: pd.DataFrame, initial_wealth: float = 1.0) -> AlgoResult:
 
-        monthly_weights = self._compute_monthly_weights_haa(prices_daily)
+        daily_canary = bool(self.config.get("daily_canary", False))
+        if daily_canary:
+            # OUR variant (2026-11-20): TIP canary evaluated daily; the
+            # monthly weights are not used. Computed on the full panel so
+            # the 12-month warmup is intact; truncated to px.index below.
+            daily_weights = self._compute_daily_weights_tiponly(prices_daily)
+            monthly_weights = None
+        else:
+            monthly_weights = self._compute_monthly_weights_haa(prices_daily)
+            daily_weights = None
 
         if self.use_sma_filter:
             sma200 = prices_daily[self.config["tickers"]["canary_trend"]].rolling(window=200).mean()
@@ -444,13 +674,25 @@ class HybridAssetAllocation(Algo):
         px = prices_daily[self.investable].loc[start_date:].sort_index()
         X_d = px.pct_change(fill_method=None).add(1.0).fillna(1.0)
 
-        combined_index = monthly_weights.index.union(px.index).sort_values()
+        if daily_canary:
+            # Daily weights are already daily-indexed (decided at close t,
+            # Convention A); the runner applies the T+1 execution lag.
+            # The NaN warmup rows fail loudly here if the daily momentum
+            # warmup ever runs longer than the monthly valid start date.
+            B_d = daily_weights.reindex(px.index)
+            if B_d.empty or float(B_d.iloc[0].sum()) <= 0:
+                raise RuntimeError(
+                    "Daily TIP-canary weights have no decision at the valid start date "
+                    f"{px.index[0].date()}; the daily momentum warmup is longer than the monthly one."
+                )
+        else:
+            combined_index = monthly_weights.index.union(px.index).sort_values()
 
-        # Convention A (2026-10-15 #149 fix): B[t] = weights DECIDED at
-        # close t. The runner's B.shift(1) applies the one trading-day
-        # execution lag. (The inner .shift(1) used to bake the lag into
-        # the returned B, so the runner double-lagged by two days.)
-        B_d = monthly_weights.reindex(combined_index).ffill().reindex(px.index)
+            # Convention A (2026-10-15 #149 fix): B[t] = weights DECIDED at
+            # close t. The runner's B.shift(1) applies the one trading-day
+            # execution lag. (The inner .shift(1) used to bake the lag into
+            # the returned B, so the runner double-lagged by two days.)
+            B_d = monthly_weights.reindex(combined_index).ffill().reindex(px.index)
 
         if self.use_sma_filter:
             # Convention A: the filter decides at close t on t's data, same

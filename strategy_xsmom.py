@@ -279,6 +279,20 @@ XSMOM_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "XSMomAlgo": [
+        "xsmom_1m_ls",
+        "xsmom_3m_ls",
+        "xsmom_6m_ls",
+        "xsmom_12m_ls",
+        "xsmom_6m_gated",
+        "xsmom_12m_gated",
+        "xsmom_6m_capw",
+        "xsmom_6m_stop",
+    ],
+}
+
 
 # ============================================================
 # DATA LOADING (shared across modes)
@@ -490,7 +504,16 @@ class XSMomAlgo(Algo):
                 col = trig[s].fillna(False)
                 if col.any():
                     t_star = col[col].index[0]
-                    mask = (B_d.index > t_star) & (B_d.index <= E_next)
+                    # Cover holds until the next rebalance: E_next is the
+                    # first live day of the next rebalance's book, so a
+                    # still-bottom-decile name re-shorted there keeps its
+                    # first day (the old mask zeroed it too). Only the
+                    # final cohort has no next book, so it covers through
+                    # the end of the panel.
+                    if i + 1 < len(sig_months):
+                        mask = (B_d.index > t_star) & (B_d.index < E_next)
+                    else:
+                        mask = (B_d.index > t_star) & (B_d.index <= E_next)
                     B_d.loc[mask, s] = 0.0
         return B_d
 

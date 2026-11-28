@@ -305,6 +305,11 @@ DMS_LTGAIN_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "DMSLTGain": ["lt_gain_plus_15pct", "lt_gain_plusplus_15pct", "lt_gain_plus_10pct", "lt_gain_plusplus_10pct"],
+}
+
 
 # ============================================================
 # DMS LT GAIN

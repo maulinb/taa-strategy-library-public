@@ -44,14 +44,20 @@ Macro inputs (all daily or ffilled to daily on the price index `idx`):
 - **WLI proxy [R1] (OUR SPEC):** built at WEEKLY (W-FRI) frequency, then
   ffilled to daily. Components, each z-scored on a trailing 5-year
   (260-week) window, equal-weighted, then 4-week-MA smoothed:
-  1. inverted ICSA initial claims (weekly; **bypasses the monthly FRED
-     cache — fetched live via `pandas_datareader` unless it fails**),
+  1. inverted ICSA initial claims (weekly, at native frequency from
+     `data/fred_cache.csv` — NO live download),
   2. log of the S&P 500 weekly close (from the price panel's SPY),
-  3. yield spread DGS10 − TB3MS (weekly mean; bypasses cache, live),
-  4. log building permits PERMIT (monthly; bypasses cache, live).
+  3. yield spread DGS10 − TB3MS (weekly mean of the cached monthly
+     series, ffilled to weekly — DGS10/TB3MS are monthly in the cache,
+     so the spread is a monthly step function, where the pre-fix code
+     used live daily yields),
+  4. log building permits PERMIT (monthly, from `data/fred_cache.csv`).
   `WLI_used = proxy_z + 5.0` (shift is OUR SPEC; level lands ~2–8 vs the
-  paper's (WLI−50)/10 range ~0–10). Components that fail to load print a
-  warning and are silently dropped from the composite.
+  paper's (WLI−50)/10 range ~0–10). **Fail-loud (audit D1, Nov 2026):**
+  a missing component raises RuntimeError — the composite NEVER runs
+  degraded. (Pre-fix, the three FRED components were fetched live via
+  `pandas_datareader` and silently dropped on failure; the Nov 14–15
+  rerun ran all 3 modes on a stocks-only proxy.)
 - **WLIg proxy [R2]:** ECRI's reverse-engineered formula at daily
   frequency — `MA1 = 20d MA of WLI_used`, `MA2 = 260d MA of MA1`,
   `WLIg = 100×((MA1/MA2)^2.0 − 1)`, `WLIg_used = WLIg/200 + 1`.
@@ -59,9 +65,11 @@ Macro inputs (all daily or ffilled to daily on the price index `idx`):
   `real_rate = avg(3m, 2y, 10y) − inflation`; ^GSPC OHLC from
   `data/gspc_ohlc_cache.csv` (falls back to live yfinance download; in
   offline/snapshot mode raises RuntimeError instead) for the 30-day CCI.
-- **FRED cache:** `data/fred_cache.csv` (monthly). `vrba_proxy_cache.csv`
-  is declared in DATA_SOURCES and as `VRBA_CACHE` but is **never read
-  by the code — dead declaration**.
+- **FRED cache:** `data/fred_cache.csv` (monthly, except ICSA/CLAIMSx
+  at native weekly frequency; built by `data/pull_fred_cache.py`, which
+  pulls ICSA + AMDMNOx/CLAIMSx/CMRMTSPLx — audit D1/D13, Nov 2026).
+  `vrba_proxy_cache.csv` is declared in DATA_SOURCES and as `VRBA_CACHE`
+  but is **never read by the code — dead declaration**.
 - `DATA_SOURCES` fred: CPIAUCSL, DFF, DGS1, DGS10, DGS2, FEDFUNDS, ICSA,
   PERMIT, TB3MS; csv: fred_cache.csv, gspc_ohlc_cache.csv,
   vrba_proxy_cache.csv; yahoo: BIL, SPY, ^GSPC.
@@ -187,9 +195,9 @@ dampens proxy-noise whipsaws.
 ## 9. Panel contract
 
 - **Runner default** — no `prepare_panel` override — but the strategy is
-  heavily self-loading: FRED cache CSV, live FRED bypass fetches
-  (ICSA/DGS10/TB3MS/PERMIT via `pandas_datareader`), and the ^GSPC OHLC
-  cache. The runner's price panel supplies only SPY/BIL closes.
+  heavily self-loading: the FRED cache CSV only (no live FRED downloads
+  — audit D1, Nov 2026) and the ^GSPC OHLC cache. The runner's price
+  panel supplies only SPY/BIL closes.
 - `DATA_SOURCES` declares the fred series and cache CSVs (§3).
 - Offline/snapshot mode: missing ^GSPC cache → RuntimeError (no live
   Yahoo download).
@@ -199,9 +207,14 @@ dampens proxy-noise whipsaws.
 - Paper claims: 13.48%/yr (1966→2013, ex dividends, cash at Fed Funds
   when out); 15.06%/yr from 1980; 13.78%/yr from 1990; invested 71% of
   the time.
-- Ours (docstring, after the Oct 2026 P0 bug fixes): `vrba_lei_proxy`
-  (2010 spec) **8.68% / 0.71 / −33.72%** (2014–2026, SPY/BIL);
-  `vrba_2013` **8.45% / 0.70 / −33.72%**.
+- Ours (audit D1 re-measurement, Nov 15 2026 — targeted vrba-only
+  runner trial, exit 0, 3/3 modes, data as-of 2026-11-10, SPY/BIL):
+  `vrba_lei_proxy` (2010 spec) **9.57% / 0.67 / −33.72%**
+  (2014-05-28→2026-11-10); `vrba_2010` identical **9.57% / 0.67 /
+  −33.72%**; `vrba_2013` **8.93% / 0.62 / −33.72%**. The Nov 14–15
+  full-library rerun figures (5.91% / 0.47) ran on a silently degraded
+  stocks-only WLI proxy (live FRED downloads failed under
+  TAA_OFFLINE=1) and are NOT canonical.
 - **Appendix C signal-date match (honest negative):** 2/25 (2010 spec),
   1/25 (2013 spec) at ±60 calendar days, same side — the FRED proxy
   does not reproduce ECRI-driven signals. (The SOURCE header's "0/19"
@@ -231,7 +244,7 @@ dampens proxy-noise whipsaws.
 ## 12. Pseudocode
 
 ```
-INPUT: daily SPY/BIL closes; FRED series (cache + live bypass); ^GSPC OHLC (2013)
+INPUT: daily SPY/BIL closes; FRED series (fred_cache.csv only — no live downloads); ^GSPC OHLC (2013)
 Build WLI_used (weekly composite, [R1]) -> WLIg_used ([R2], daily)
 EMAs (alphas .015/.050/.010/.100/.050/.400); slopes as ratios; FRR2-10
 for each trading day i (skip until all inputs valid):

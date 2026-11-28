@@ -56,3 +56,30 @@ Distinct from root `strategy_holygrail.py` (Raschke/Connors ADX pullback — nam
 - Sharpe is below published on both modes (0.80 vs 1.00; 0.67 vs 0.76) while CAGR/MaxDD match closely — worth a second look at promotion time (menu sensitivity: try IWM vs MDY for mid-cap, or VEA vs EFA, and check whether the author's menu closes the Sharpe gap), but not a blocker for the structural verdict.
 - MDY stale last close (2026-10-16) truncates the final held month's MDY return — one month, disclosed in D5.
 - Hentea mode is still below its Nov 2021 high at Oct 2026 (~5 years underwater) — the 2022 bond-crash drawdown has not recovered; any promotion note should say so plainly.
+
+## `_ext_gcf` mode (low-drawdown extension, Nov 25, 2026)
+
+`schwoerer_ext_gcf`: same rules; the gold leg is a CHAIN-LINKED series
+— GC=F (COMEX gold futures) returns before GLD's first valid date
+(seam 2004-11-18), GLD returns after it; post-seam month-end closes
+equal GLD exactly. Built by `_splice_gold_prices()` in `_load()`:
+`m["GOLD"]` = month-end closes of the spliced daily series. GLD was
+the last unstitched menu leg (BIL already stitched via SHY, VWO via
+EEM in-file). The mode holds a futures contract, not bullion, before
+the seam — roll/contract difference disclosed; the `_gcf` tier label
+marks it.
+
+| Mode | New start | CAGR / Sharpe / MaxDD-d / MaxDD-m | Overlap vs original |
+|---|---|---|---|
+| `schwoerer_ext_gcf` | 2005-02-28 | 11.26% / 1.135 / -16.69% / -16.69% | digit-exact on the rebased window (dCAGR +0.00pp, max\|dret\| 2.2e-16, 0 diff days) — PASS |
+
+Window end 2026-11-30 (monthly curve). CORRECTION to the audit's
+conditional start 2005-01-31: measured 2005-02-28 — FXI (first valid
+2004-10-08) binds, not VNQ (2004-09-29). Warmup-prefix note: the
+Mar-2005 monthly return differs by 7.5bp — the original's first-held-month
+full-entry turnover cost vs the `_ext` already invested; absorbed by the
+window-start rebase (batch-A style). Canonical CAGR 11.26% vs the
+paper-convention `main()` 11.51% — the §7.1 calendar-year convention
+(same as the original: canonical 11.58% vs `main()` 11.26%). Figures
+standalone, runner-equivalent panel, canonical `compute_stats`;
+runner-trial verified (coordinator-run FILE_FILTER trial, Nov 25, 2026: 45 ran, 0 omitted).

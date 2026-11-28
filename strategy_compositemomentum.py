@@ -14,6 +14,23 @@ SOURCE:
     runner's own shift(1) it double-lagged every signal by one extra
     trading day. B_d is now Convention-A signal-date weights.
     Re-validate before quoting the figures above.
+  - EXTENDED MODES 2026-11-25 (low-drawdown audit §2, batch E2; NEW modes
+    only, originals unchanged): composite_standard_ext,
+    composite_aggressive_ext — same-index fund splice VNQ→VGSIX (both
+    MSCI US REIT). Seam: VGSIX first valid 1996-05-13; _ext window starts
+    2005-08-25 (GLD 2004-11-18 + 11 month-ends; runner-verified — same
+    start as the original). Measured overlap cost
+    (total-return legs, 2004-09-29→2026-11-23): VGSIX trails VNQ by
+    −0.10pp/yr CAGR, monthly-return corr 0.994. Runner-verified
+    windows/figures (paper map): Runner-verified (FILE_FILTER trial run 2,
+    Nov 25, 2026, EXIT=0, 79 runs, 0 omitted), daily leg:
+    composite_standard_ext 2005-08-25→2026-11-23, 11.33%/0.86/MaxDD-d
+    −24.93% (MaxDD-m −24.00%); composite_aggressive_ext same window,
+    11.12%/0.75/MaxDD-d −26.47% (MaxDD-m −25.47%). Overlap = full window
+    (both _ext modes start 2005-08-25, same as the originals): −0.15pp /
+    −0.09pp CAGR vs the originals — PASS (bar 0.30pp); MaxDDs within
+    0.03pp. The mode-level gap is the fund-level −0.10pp/yr plus a small
+    weighting interaction.
 
 Created on Fri Oct  9 05:45:00 2026
 
@@ -119,7 +136,7 @@ from result import AlgoResult
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
 # from the FRED caches; parquet/csv are files.
 DATA_SOURCES = {
-    "yahoo": ["EEM", "EFA", "GLD", "IEF", "QQQ", "SPY", "TLT", "VNQ"],
+    "yahoo": ["EEM", "EFA", "GLD", "IEF", "QQQ", "SPY", "TLT", "VGSIX", "VNQ"],
     "fmp": [],
     "fred": [],
     "parquet": [],
@@ -162,6 +179,34 @@ COMPMOM_MODE_REGISTRY = {
             "Scoreboard variant; top 3 by 8m momentum, no SPY gate (always invested). YTD +7.50% vs scoreboard +8.5%."
         ),
     },
+}
+
+# --- Low-drawdown _ext modes (Nov 25, 2026; lowdd_ext audit §2,
+# batch E2) --- Same-index fund splice: VNQ→VGSIX (both track the MSCI
+# US REIT index; mutual fund vs ETF). Seam: VGSIX first valid
+# 1996-05-13; the _ext window starts 2005-08-25 (next binder GLD
+# 2004-11-18 + 11 month-ends; runner-verified). Measured overlap cost (total-return
+# legs, 2004-09-29→2026-11-23): VGSIX trails VNQ by −0.10pp/yr CAGR,
+# monthly-return corr 0.994. Original modes are untouched.
+_COMPMOM_EXT_BASES = {
+    "composite_standard_ext": "composite_standard",
+    "composite_aggressive_ext": "composite_aggressive",
+}
+for _ext, _base in _COMPMOM_EXT_BASES.items():
+    _cfg = dict(COMPMOM_MODE_REGISTRY[_base])
+    _cfg["funds"] = ["VGSIX" if f == "VNQ" else f for f in _cfg["funds"]]
+    _cfg["label"] = _cfg.get("label", _base) + " [extended: VNQ→VGSIX splice]"
+    COMPMOM_MODE_REGISTRY[_ext] = _cfg
+del _ext, _base, _cfg, _COMPMOM_EXT_BASES
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "CompositeMomentum": [
+        "composite_standard",
+        "composite_aggressive",
+        "composite_standard_ext",
+        "composite_aggressive_ext",
+    ]
 }
 
 
@@ -214,6 +259,13 @@ class CompositeMomentum(Algo):
         self.mode = mode
 
         self.investable = sorted(set(self.funds))
+        # PANEL_UNIVERSE (Nov 25, 2026; gem4/haa3 pattern): run() blanket-
+        # strips the handed panel, so without this the runner's file-level
+        # ticker discovery (which scans the whole file, including the
+        # originals' VNQ) would re-bind the _ext modes to VNQ's 2004
+        # inception. For the originals this is behavior-neutral: the
+        # declared universe equals their own investable set.
+        self.PANEL_UNIVERSE = set(self.investable)
         self._start_date = None
 
     # --------------------------------------------------------

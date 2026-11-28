@@ -227,6 +227,9 @@ EFFICIENTE_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"Efficiente": ["efficiente_standard"]}
+
 
 # ============================================================
 # EFFICIENTE

@@ -51,6 +51,11 @@ WHEN IT DOESN'T:
 
 PAPER-UNIQUE ITEMS:
   Documented deviations from source: Paper lacks backtest table; ours is walk-forward Replication status: labeled reconstruction. Key parameters from source: 90%, 6%.
+  Optimizer-failure contract (issue #26, QF-04): a failed LP month leaves its
+  Bm row NaN so the forward-fill carries the prior month's weights — never a
+  silent equal-weight month. Failures are counted (res.opt_failures /
+  res.opt_failure_dates); the run raises if the first rebalance fails or
+  >25% of rebalances fail (OPT_FAIL_MAX_RATE).
 
 DRAWDOWN ANATOMY:
   - Episode: Post-crash: slow re-risk misses rebound (e.g., Apr-Jun 2020)
@@ -121,6 +126,13 @@ ASSUMPTIONS = [
 
 TICKERS = ["SPY", "IEF", "GLD", "BIL"]
 LOOKBACK = 36  # months
+
+# QF-04: LP-failure contract. A failed month leaves its Bm row NaN so the
+# forward-fill below carries the prior month's weights — never a silent
+# equal-weight month. Failures are counted; the run raises if the first
+# attempted rebalance fails (no prior weights exist) or if more than
+# this share of attempted rebalances fail.
+OPT_FAIL_MAX_RATE = 0.25
 
 MODE_PARAMS = {
     "cdar_90": {"alpha": 0.90, "target_ret": 0.06},
@@ -267,12 +279,15 @@ def _cdar_lp(returns_m, alpha, target_ret=None):
             w = res.x[iw]
             w = np.clip(w, 0, None)
             if w.sum() > 1e-12:
-                w = w / w.sum()
-            return w
+                return w / w.sum()
+            logger.warning("[cdaropt] LP succeeded but weights degenerate (sum <= 1e-12); no weights")
+        else:
+            logger.warning(f"[cdaropt] LP unsuccessful ({res.message}); no weights")
     except Exception as e:
-        logger.warning(f"[cdaropt] optimizer failed ({e}); falling back to equal weights")
-    # Fallback: equal weight
-    return np.ones(n) / n
+        logger.warning(f"[cdaropt] optimizer failed ({e}); no weights")
+    # Failure: no weights. The caller carries the prior month's weights
+    # and counts the failure (QF-04) — never a silent equal-weight month.
+    return None
 
 
 class CDaROptimizer(Algo):
@@ -304,21 +319,49 @@ class CDaROptimizer(Algo):
         month_ends = month_ends[month_ends >= rets_m.index[0]]
 
         Bm = pd.DataFrame(np.nan, index=month_ends, columns=self.tickers)
+        # QF-04: LP failures are counted and explicit (see
+        # OPT_FAIL_MAX_RATE). A failed month leaves its Bm row NaN so
+        # the forward-fill below carries the prior month's weights —
+        # never a silent equal-weight month.
+        attempts = 0
+        failures = []
+        have_prior = False
         for _i, me in enumerate(month_ends):
             # Lookback window ending at previous month-end
             me_ts = pd.Timestamp(me)
             hist = rets_m.loc[:me_ts].tail(LOOKBACK)
             if len(hist) < 24:  # need minimum history
-                continue
+                continue  # warmup / data gate — not an optimizer failure
             # Drop months with NaN (e.g., GLD pre-2004)
             hist = hist.dropna()
             if len(hist) < 24:
-                continue
+                continue  # warmup / data gate — not an optimizer failure
+            attempts += 1
             try:
                 w = _cdar_lp(hist, self.alpha, self.target_ret)
-            except Exception:
-                w = np.ones(len(self.tickers)) / len(self.tickers)
+            except Exception as e:  # noqa: BLE001 - counted failure
+                w = None
+                logger.warning(f"[cdaropt] optimizer raised for {me.date()} ({e}); no weights")
+            if w is None:
+                failures.append(me)
+                if not have_prior:
+                    raise RuntimeError(
+                        f"[cdaropt] optimizer failed on the first attempted rebalance "
+                        f"({me.date()}); no prior weights to carry (QF-04)"
+                    )
+                continue  # row stays NaN -> forward-filled with prior weights
             Bm.loc[me] = w
+            have_prior = True
+        if failures:
+            logger.warning(
+                f"[cdaropt] optimizer failed on {len(failures)}/{attempts} rebalances "
+                f"({[d.date() for d in failures]}); failed months carry prior weights"
+            )
+            if len(failures) / max(attempts, 1) > OPT_FAIL_MAX_RATE:
+                raise RuntimeError(
+                    f"[cdaropt] optimizer failed on {len(failures)}/{attempts} rebalances "
+                    f"(>{OPT_FAIL_MAX_RATE:.0%}); failing loudly per QF-04"
+                )
 
         # Forward-fill missing (like EEY fix)
         combined = Bm.index.union(px.index).sort_values()
@@ -330,6 +373,8 @@ class CDaROptimizer(Algo):
         X_d = px.pct_change(fill_method=None).add(1.0).fillna(1.0)
         res = AlgoResult(X_d, B_d, initial_wealth=initial_wealth)
         res.mode = self.mode
+        res.opt_failures = len(failures)
+        res.opt_failure_dates = [d.date() for d in failures]
         return res
 
     def run(self, S, n_jobs=1, log_progress=True):
@@ -337,6 +382,9 @@ class CDaROptimizer(Algo):
 
 
 MODE_REGISTRY = {k: CDaROptimizer for k in MODE_PARAMS}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"CDaROptimizer": ["cdar_90", "cdar_95"]}
 
 
 def main():

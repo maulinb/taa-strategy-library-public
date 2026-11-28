@@ -1054,6 +1054,9 @@ MERTON1_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"MertonRule1Algo": ["merton1_standard"]}
+
 
 def build_cape_series(start: pd.Timestamp, end: pd.Timestamp) -> pd.Series:
     """

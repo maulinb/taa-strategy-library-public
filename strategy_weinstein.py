@@ -129,12 +129,13 @@ import numpy as np
 import pandas as pd
 
 from algo import Algo
-from data.ensure_cache import ensure_cache
 from result import AlgoResult
 from trading_calendar import month_end
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "data"))
 from investable_universe import members_on  # noqa: E402
+
+from taa_common.loaders import load_ohlcv
 
 # Explicit data sources: only yahoo/fmp names reach the price loader.
 # Holdings are dynamic PIT S&P 500 members, so no fixed tickers are
@@ -176,9 +177,6 @@ MODE_REGISTRY = {k: None for k in MODE_PARAMS}  # filled after class def
 # ============================================================
 # DATA
 # ============================================================
-def load_ohlcv():
-    px = pd.read_parquet(ensure_cache("sp500_ohlcv.parquet")).sort_index()
-    return (px["Close"].astype(float), px["Open"].astype(float), px["Volume"].astype(float))
 
 
 # ============================================================
@@ -344,6 +342,9 @@ class Weinstein(Algo):
 
 
 MODE_REGISTRY = {k: Weinstein for k in MODE_PARAMS}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"Weinstein": ["weinstein_stage2", "weinstein_stage24_ls"]}
 
 # Per-algorithm ticker roles — the single place to update tickers
 # for weinstein. Algo logic reads tickers from here; never

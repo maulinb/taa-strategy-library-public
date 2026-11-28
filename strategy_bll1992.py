@@ -37,6 +37,44 @@ SOURCE:
     carries the position decided at close t (Convention A) and the runner's
     B.shift(1) applies the one-day execution lag. Previously double-shifted
     (two-day stale signal).
+  - _ext MODES (Nov 25, 2026, low-drawdown extension): 11 modes
+    (<base>_ext) run the identical VMA/FMA/TRB rules on a chain-linked
+    VFINX/SPY close series — SPLICE, same S&P 500 index (audit §3.1
+    rules 1-3): VFINX daily returns before SPY's first valid close
+    (1993-01-29, the seam), SPY daily returns after; no jump at the
+    seam; levels chained from the first VFINX close (1980-01-02). The
+    cash leg is unchanged (French daily RF, verified in-file
+    1926-07-01 -> 2026-08-31, spans 1980). Overlap cost (panel §3.2):
+    VFINX vs SPY +0.00pp/yr CAGR over 1993-2026 (daily corr 0.985);
+    ER gap VFINX 0.14% vs SPY 0.09% is 0.05pp/yr, below the 0.10pp
+    rule-3 threshold, so no ER adjustment applied. Positions agree with
+    the original from the original's first signal onward (same closes,
+    same rule — verified: 0 differing signal days on/after the original's
+    first signal for all 11 modes); the overlap CAGR differs only by the
+    warmup-prefix state — the _ext enters the overlap already
+    positioned from its pre-seam history while the original starts flat
+    (NaN through its warmup, then 0 until its first signal). Measured
+    overlap (FILE_FILTER trial Nov 25, 2026; grading output
+    data/final_summary_report.filtered.csv; overlap = original's window;
+    method reproduces the runner's full-window CAGR exactly): 8 VMA
+    modes digit-exact (overlap CAGR diff +/-0.00pp, MaxDD diff 0.00pp);
+    TRB modes +0.03pp (trb_50: 7.49% vs 7.46%), +0.01pp (trb_150:
+    8.18% vs 8.17%), +0.03pp (trb_200: 9.68% vs 9.66%) with MaxDD
+    identical — the 3 TRB modes miss the literal to-the-digit bar by
+    0.01-0.03pp on the warmup-prefix state alone (all within the 0.3pp
+    T1 bar). Full-window MaxDDs are deeper than the originals on 3
+    modes from the 1987-crash leg: vma_5_150_b1_ext -36.15% (peak
+    1987-08-25, trough 1988-05-23; worst month Oct 1987 -29.93% vs
+    VFINX -21.73% — long into Black Monday, flipped to cash Oct 19,
+    missed the rebound), trb_150_ext -34.19% (trough 1988-08-22),
+    trb_200_ext -33.08% (trough 1987-10-19). The other 8 _ext MaxDDs
+    equal their originals (worst drawdown inside the overlap window).
+    First-signal dates: trb_50 1980-03-13, trb_150 1980-08-05,
+    trb_200 1980-10-15, vma_1_150 / vma_1_150_b1 / vma_5_150 /
+    vma_5_150_b1 1980-08-04, vma_1_200 / vma_1_200_b1 / vma_2_200 /
+    vma_2_200_b1 1980-10-14. No throttle applies to any BLL mode
+    (no BLL1992 label in data/stress_throttle_map.csv, verified
+    Nov 25, 2026), originals and _ext alike.
 
 ALGORITHM INTUITION:
   The oldest documented trend bet: prices trend enough that a fast
@@ -124,13 +162,13 @@ import pandas as pd
 from algo import Algo
 from data.ensure_cache import ensure_cache
 from result import AlgoResult
-from taa_common.loaders import spy_with_rf
+from taa_common.loaders import read_french_rf, spy_with_rf
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
 # from the FRED caches; parquet/csv are files.
 DATA_SOURCES = {
-    "yahoo": ["SPY"],
+    "yahoo": ["SPY", "VFINX"],
     "fmp": [],
     "fred": [],
     "parquet": ["french_rf_daily.parquet"],
@@ -208,6 +246,62 @@ BLL_MODE_REGISTRY = {
     },
 }
 
+# _ext modes (low-drawdown extension, Nov 25 2026): the same 11 rules on
+# the chain-linked VFINX/SPY splice (see _load_spliced_prices) instead of
+# raw SPY closes. Same S&P 500 index (audit §3.1 rules 1-3) — a SPLICE,
+# not a proxy. Cash leg unchanged (French daily RF). Originals untouched.
+_BLL_EXT_BASES = [
+    "trb_50",
+    "trb_150",
+    "trb_200",
+    "vma_1_150",
+    "vma_1_150_b1",
+    "vma_1_200",
+    "vma_1_200_b1",
+    "vma_2_200",
+    "vma_2_200_b1",
+    "vma_5_150",
+    "vma_5_150_b1",
+]
+for _base in _BLL_EXT_BASES:
+    _cfg = BLL_MODE_REGISTRY[_base].copy()
+    _cfg["label"] = _cfg["label"].replace("SPY", "VFINX/SPY splice") + " [_ext]"
+    _cfg["tickers"] = {"risky": "VFINX", "cash": CASH_ANN}
+    BLL_MODE_REGISTRY[f"{_base}_ext"] = _cfg
+del _base, _cfg
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "BLL1992": [
+        "vma_1_50",
+        "vma_1_50_b1",
+        "vma_1_150",
+        "vma_1_150_ext",
+        "vma_1_150_b1",
+        "vma_1_150_b1_ext",
+        "vma_5_150",
+        "vma_5_150_ext",
+        "vma_5_150_b1",
+        "vma_5_150_b1_ext",
+        "vma_1_200",
+        "vma_1_200_ext",
+        "vma_1_200_b1",
+        "vma_1_200_b1_ext",
+        "vma_2_200",
+        "vma_2_200_ext",
+        "vma_2_200_b1",
+        "vma_2_200_b1_ext",
+        "fma_1_50",
+        "fma_1_200",
+        "trb_50",
+        "trb_50_ext",
+        "trb_150",
+        "trb_150_ext",
+        "trb_200",
+        "trb_200_ext",
+    ],
+}
+
 
 # ============================================================
 # DATA
@@ -215,11 +309,56 @@ BLL_MODE_REGISTRY = {
 _px_cache = {}
 
 
-def _load_prices():
-    if "px" in _px_cache:
-        return _px_cache["px"]
-    px = spy_with_rf(ensure_cache("taa_prices.csv"), ensure_cache("french_rf_daily.parquet"), CASH_ANN)
-    _px_cache["px"] = px
+def _load_spliced_prices():
+    """Chain-linked VFINX/SPY close series for the _ext modes.
+
+    Audit §3.1 rule 2: returns are chain-linked at the younger fund's
+    first valid date (the seam). VFINX daily returns before SPY's first
+    valid close (1993-01-29); SPY daily returns after it. The seam day
+    itself keeps the VFINX return (SPY has no prior close, so its
+    seam-day return is undefined). Levels are chained from the first
+    VFINX close (1980-01-02); the anchor is arbitrary — MA ratios and
+    TRB high/low ratios are scale-invariant, and run_daily_direct works
+    off close-to-close returns, so the series behaves exactly like raw
+    VFINX closes before the seam and exactly like raw SPY closes after
+    it. Days with no valid return (all-NaN market-holiday rows — 81 in
+    1980-1993, verified from file bytes) stay NaN so run_daily_direct's
+    dropna() removes them exactly as on the SPY path. VFINX is complete
+    on every trading day (all 1,579 post-1993 VFINX NaNs are also SPY
+    NaNs — holidays). Cash leg: French daily RF joined as on the SPY
+    path (verified in-file 1926-07-01 -> 2026-08-31, spans 1980).
+    """
+    prices_path = ensure_cache("taa_prices.csv")
+    raw = pd.read_csv(prices_path, index_col=0, parse_dates=True, usecols=["Date", "SPY", "VFINX"]).sort_index()
+    # Returns on valid closes only: pct_change across an all-NaN holiday
+    # row would otherwise poison the next trading day's return.
+    ret_v = raw["VFINX"].dropna().pct_change(fill_method=None)
+    ret_s = raw["SPY"].dropna().pct_change(fill_method=None)
+    ret = ret_v.copy()
+    spy_ret = ret_s.dropna()
+    ret.loc[spy_ret.index] = spy_ret
+    anchor = raw["VFINX"].dropna().index[0]  # 1980-01-02
+    level = pd.Series(np.nan, index=ret.index, dtype=float)
+    level.loc[anchor] = float(raw["VFINX"].loc[anchor])
+    valid = ret.loc[anchor:].dropna()
+    level.loc[valid.index] = float(raw["VFINX"].loc[anchor]) * (1.0 + valid).cumprod()
+    rf = read_french_rf(ensure_cache("french_rf_daily.parquet"), CASH_ANN)
+    return pd.DataFrame({"VFINX": level}).join(rf, how="left")
+
+
+def _load_prices(risky="SPY"):
+    """Risky closes joined with French daily RF.
+
+    Original modes load SPY via spy_with_rf (unchanged path). _ext modes
+    load the chain-linked VFINX/SPY splice (see _load_spliced_prices).
+    """
+    if risky in _px_cache:
+        return _px_cache[risky]
+    if risky == "SPY":
+        px = spy_with_rf(ensure_cache("taa_prices.csv"), ensure_cache("french_rf_daily.parquet"), CASH_ANN)
+    else:
+        px = _load_spliced_prices()
+    _px_cache[risky] = px
     return px
 
 
@@ -344,7 +483,7 @@ class BLL1992(Algo):
         # shift into a two-day stale signal.
         w = pos.fillna(0.0)
         rf = (
-            (prices_daily[CASH_ANN] if CASH_ANN in prices_daily.columns else _load_prices()[CASH_ANN])
+            (prices_daily[CASH_ANN] if CASH_ANN in prices_daily.columns else _load_prices(self.risky)[CASH_ANN])
             .reindex(pos.index)
             .fillna(0.0)
         )
@@ -362,7 +501,7 @@ class BLL1992(Algo):
         return res
 
     def run(self, S, n_jobs=1, log_progress=True):
-        return self.run_daily_direct(_load_prices())
+        return self.run_daily_direct(_load_prices(self.risky))
 
 
 def _diagnostics():
@@ -372,6 +511,8 @@ def _diagnostics():
     r = close.pct_change(fill_method=None).dropna()
     out = {}
     for mode in BLL_MODE_REGISTRY:
+        if mode.endswith("_ext"):
+            continue  # _ext diagnostics run on the spliced series, not SPY
         algo = BLL1992.from_registry(mode)
         pos = algo._signal_position(close).dropna()
         rr = r.loc[pos.index]
@@ -418,7 +559,7 @@ def main():
     print(f"SPY buy-and-hold: CAGR {s_bh['CAGR']:.2%}  Sharpe {s_bh['Sharpe']:.2f}  MaxDD {s_bh['MaxDD']:.2%}")
     for mode in BLL_MODE_REGISTRY:
         algo = BLL1992.from_registry(mode)
-        res = algo.run_daily_direct(px)
+        res = algo.run_daily_direct(_load_prices(algo.risky))
         # Standalone main(): no runner shift applies — lag explicitly.
         eq = (1 + (res.B.shift(1) * (res.X - 1)).sum(axis=1)).cumprod()
         s = compute_stats(eq)

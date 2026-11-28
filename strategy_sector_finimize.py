@@ -111,7 +111,7 @@ import pandas as pd
 
 from algo import Algo
 from result import AlgoResult
-from taa_common.loaders import read_panel_parquet, yf_closes
+from taa_common.loaders import load_broad_prices, read_panel_parquet
 from trading_calendar import month_end
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
@@ -181,6 +181,9 @@ MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"FinimizeSector": ["finimize_sector"]}
+
 
 # ============================================================
 # DATA LOADERS (in-memory; never write to shared files)
@@ -188,11 +191,6 @@ MODE_REGISTRY = {
 def load_sector_panel():
     """Daily closes for the 11 XL* sector ETFs (cached parquet)."""
     return read_panel_parquet(PANEL_11)
-
-
-def load_broad_prices(tickers):
-    """Daily closes for broad tickers via yfinance (in-memory only)."""
-    return yf_closes(tickers, start="1998-01-01")
 
 
 def composite_score(px_m, cols, end_loc):

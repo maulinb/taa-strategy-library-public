@@ -210,13 +210,15 @@ UNIVERSE = [
 ANNUALIZATION = 260.0
 
 
-def _load_prices() -> pd.DataFrame:
+def _load_prices(cols=None) -> pd.DataFrame:
+    if cols is None:
+        cols = list(UNIVERSE)
     df = pd.read_csv(
         os.path.join(REPO_ROOT, "data", "taa_prices.csv"),
-        usecols=["Date"] + UNIVERSE,
+        usecols=["Date"] + list(cols),
         parse_dates=["Date"],
     ).sort_values("Date")
-    px = df.set_index("Date")[UNIVERSE]
+    px = df.set_index("Date")[list(cols)]
     px = px[~px.index.duplicated(keep="first")]
     px = px[px.index.dayofweek < 5]
     return px.replace(0, np.nan)
@@ -363,6 +365,7 @@ SEPP_MODE_REGISTRY = {
     "sepplucic_european": {
         "label": "European EWMA-filter trend system LS(250,20), 15% port vol",
         "system": "european",
+        "tickers": {"universe": list(UNIVERSE)},
         "citation": (
             "Sepp & Lucic (2026) arXiv:2607.19497: European system, "
             "long_span=250, short_span=20, vol_span=33, vol_target=0.30, "
@@ -373,6 +376,7 @@ SEPP_MODE_REGISTRY = {
     "sepplucic_american": {
         "label": "American dual-EWMA crossover + ATR stops, 15% port vol",
         "system": "american",
+        "tickers": {"universe": list(UNIVERSE)},
         "citation": (
             "Sepp & Lucic (2026) arXiv:2607.19497: American system, "
             "EWMA 250/20 crossover, 5x ATR entry buffer, 5x ATR trailing "
@@ -383,6 +387,7 @@ SEPP_MODE_REGISTRY = {
     "sepplucic_tsmom": {
         "label": "TSMOM sign-sum (10d x 10 blocks), 15% port vol",
         "system": "tsmom",
+        "tickers": {"universe": list(UNIVERSE)},
         "citation": (
             "Sepp & Lucic (2026) arXiv:2607.19497: TSMOM, 10-day blocks x "
             "10, vol_span=33, vol_target=0.00435, portfolio vol 15%. "
@@ -392,6 +397,9 @@ SEPP_MODE_REGISTRY = {
 }
 
 MODE_REGISTRY = SEPP_MODE_REGISTRY
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"SeppLucic": ["sepplucic_european", "sepplucic_american", "sepplucic_tsmom"]}
 WARMUP = 250
 
 
@@ -405,10 +413,13 @@ class SeppLucicResults:
 class SeppLucic(Algo):
     """Sepp & Lucic (2026) trend-following systems, ETF-adapted."""
 
-    def __init__(self, system="european", mode="sepplucic_european", **kwargs):
+    def __init__(self, system="european", mode="sepplucic_european", tickers=None, **kwargs):
         super().__init__(min_history_days=WARMUP + 5, **kwargs)
         self.system = system
         self.mode = mode
+        t = dict(tickers) if tickers is not None else dict(SEPP_MODE_REGISTRY[mode]["tickers"])
+        self.tickers = t
+        self.universe = list(t["universe"])
 
     @staticmethod
     def from_registry(mode: str, **kwargs) -> "SeppLucic":
@@ -417,11 +428,11 @@ class SeppLucic(Algo):
             raise ValueError(f"Unknown Sepp-Lucic mode: {mode}")
         cfg = SEPP_MODE_REGISTRY[key]
         kwargs.pop("mode", None)
-        return SeppLucic(system=cfg["system"], mode=key, **kwargs)
+        return SeppLucic(system=cfg["system"], tickers=kwargs.pop("tickers", cfg["tickers"]), mode=key, **kwargs)
 
     def run(self, price_df: pd.DataFrame = None) -> SeppLucicResults:
-        prices = _load_prices()
-        cols = [t for t in UNIVERSE if t in prices.columns]
+        prices = _load_prices(self.universe)
+        cols = [t for t in self.universe if t in prices.columns]
         prices = prices[cols].ffill()
         # No zero-filling through warmup: first valid date needs full history.
         first_valid = prices.notna().all(axis=1)

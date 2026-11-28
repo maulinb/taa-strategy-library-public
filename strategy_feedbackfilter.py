@@ -277,6 +277,9 @@ FEEDBACK_MODE_REGISTRY = {
 
 MODE_REGISTRY = FEEDBACK_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"FeedbackFilter": ["feedbackfilter_base", "feedbackfilter_filtered"]}
+
 
 @dataclass
 class FeedbackResults:

@@ -40,9 +40,10 @@ note).
   quarterly balance sheets; `ta` = total assets. Both `ta[T]` and `ta[T−12m]`
   are the latest quarterly values with `acceptedDate <= T` — strictly
   point-in-time.
-- **Signal calendar:** monthly month-ends (`resample("ME").last()`); formation
-  happens only on **June** month-ends with `T >= months[12]` (at least 12 months
-  of fund history so the T−12m comparison exists).
+- **Signal calendar:** monthly month-ends (`trading_calendar.month_end(closes, "last")` —
+  last trading days); formation happens only on **June** month-ends with `T >= months[12]`
+  (at least 12 months of fund history so the T−12m comparison exists). (FIX 2026-11-14,
+  #17: was `resample("ME").last()` — calendar labels.)
 - **No lookahead:** growth uses only PIT-published balance sheets; June formation
   mirrors the paper's "6-months-after-fiscal-year-end" spirit (stale, public data).
 
@@ -52,8 +53,8 @@ For each June T (T ≥ 13th panel month):
 
 1. `members` = PIT S&P 500 members at T present in both the closes and the
    fundamentals columns. If empty → no signal.
-2. `T12 = T − 12 calendar months`; `ta0 = ta[T]`, `ta1 = ta[T12]` (reindexed to
-   members).
+2. `T12 = months[months.get_loc(T) − 12]` (positional — calendar arithmetic would KeyError
+   on trading-day labels); `ta0 = ta[T]`, `ta1 = ta[T12]` (reindexed to members).
 3. `g = ta0/ta1 − 1`, keeping only finite values with `ta0 > 0` and `ta1 > 0`.
    Coverage `(n_members, n_valid)` is recorded per T in `_coverage`.
 4. If `len(g) < 20` → no signal (thin cross-section guard).
@@ -120,6 +121,13 @@ breakpoints — a labeled deviation).
     `|w − b_open|.sum()/2` is charged `gamma × turnover`, then the new book earns
     open→close with per-step drift renormalization.
   - Equity trimmed to the first trade date.
+  - Execution accounting (FIX 2026-11-14, #177 / Pattern-A #100): the
+    runner-facing `X_d` encodes the EXACT honest daily return uniformly
+    (`X = 1 + R / w_sum`, `w_sum` = shifted-weight sum), so the runner's
+    `(B.shift(1)*(X-1))` reproduces the honest equity to machine precision
+    (verified: terminal ratio 1.000000, max daily diff 1.4e-17,
+    `n_cash_mismatch_days = 0`). The LS sleeve needs no encoding
+    (Convention-A B/X already runner-consistent).
 
 ## 10. Worked example
 
@@ -133,16 +141,20 @@ traded once at the next open after the June-2024 signal, then ridden).
 
 ## 11. Reference results (for validation, not for fitting)
 
-Oct 17, 2026 full-library run (`data/final_summary_report.csv`, matched by File).
-Expect decay vs the paper's ~13%/yr EW spread (1968–2003): our window is 2016+
-large caps.
+Nov 14, 2026 runner trial (frozen Nov 10 snapshot, post-fix #17 and post
+fill-aware-X fix #177; `data/final_summary_report.strategy_assetgrowth.csv`).
+Pre-fix (Oct 17, 2026 full-library run): ls 0.09% / 0.02 / −15.50%, long
+10.51% / 0.53 / −39.44%. Expect decay vs the paper's ~13%/yr EW spread
+(1968–2003): our window is 2016+ large caps.
 
 | Mode | Window | CAGR | Sharpe | MaxDD |
 |---|---|---|---|---|
-| `assetgrowth_ls` | 2017-06-30 → 2026-10-09 | 0.09% | 0.02 | −15.50% |
-| `assetgrowth_long` | 2017-07-03 → 2026-10-09 | 10.51% | 0.53 | −39.44% |
+| `assetgrowth_ls` | 2017-06-30 → 2026-10-09 | 0.06% | 0.01 | −15.77% |
+| `assetgrowth_long` | 2017-07-03 → 2026-10-09 | 11.35% | 0.58 | −38.99% |
 
-(Strategy-specific validation file: `data/assetgrowth_validation_20261012.csv`.)
+(Sharpe here is the runner's CAGR/vol definition; the honest `_metrics`
+Sharpe for `assetgrowth_long` is 0.65. Strategy-specific validation file:
+`data/assetgrowth_validation_20261012.csv`.)
 
 ## 12. Known deviations from the paper
 
@@ -158,10 +170,10 @@ large caps.
 
 ```
 INPUT: closes/opens from sp500_ohlcv.parquet; ta panel from fundamentals_ttm_pit.parquet
-months = monthly month-ends of closes
+months = last trading days of closes (trading_calendar.month_end, FIX 2026-11-14 #17)
 for each June month-end T with T >= months[12]:
     members = PIT sp500 members at T ∩ closes.columns ∩ ta.columns
-    g = ta[T]/ta[T-12m] - 1 over members; keep finite with ta>0 both ends
+    T12 = months[months.get_loc(T)-12]; g = ta[T]/ta[T12] - 1 over members; keep finite with ta>0 both ends
     if len(g) < 20: continue
     if mode == ls:
         lo, hi = quantile(g, 0.1), quantile(g, 0.9)

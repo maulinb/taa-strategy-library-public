@@ -145,14 +145,20 @@ paper nets transaction costs, ours does not). Turnover is tracked
   reviewer: the code's comment says "one-day execution lag is applied
   via `B_d.shift(1)` below" (Convention A), and the signal panel
   construction (percentile `.shift(1)`, expanding OLS on prior history,
-  carry from t−1) is PIT-safe.
+  carry from t−1) is PIT-safe. The comment's Convention-A claim is true
+  since the 2026-11-14 Pattern-B fix removed the monthly
+  `hold_m = B_m.shift(1)`; before the fix the signal traded a month
+  late (see §9).
 
 ## 9. Rebalance schedule and execution timing
 
 - **Rebalance frequency:** monthly, on the 1m-formation quintile sort.
-- **Signal → execution:** `B_m[t]` (decided at month-end t) → `hold_m =
-  B_m.shift(1)` (held during month t+1) → forward-filled to daily.
-  The standalone `run()` additionally computes
+- **Signal → execution:** `B_m[t]` (decided at month-end t) → held during
+  month t+1 (forward-filled to daily, decision-date aligned, Convention
+  A). The monthly `hold_m = B_m.shift(1)` was removed 2026-11-14
+  (Pattern-B double-lag fix, cf. #81/PR #83): it had pushed the decision
+  to the month-(t+1) label, so the runner held it from month t+2 — every
+  signal traded a month late. The standalone `run()` additionally computes
   `res.equity_net = (1 + (B_d.shift(1) × (X_d − 1))).sum()).cumprod()`
   — i.e. a one-day execution lag on the daily grid (Convention A).
 - **Return construction (daily):** `X_d = exp(de_d + carry_d)` where
@@ -174,24 +180,33 @@ AUD, +0.50 NZD (short the momentum portfolio).
 
 ## 11. Reference results (for validation, not for fitting)
 
-From `data/paper_algorithm_map.csv` (2006-06 → 2026-01):
+From the post-fix runner trial 2026-11-14 (data asof 2026-11-13;
+window 2006-06 → 2026-02-27); pre-fix figures in parentheses, same
+vintage trial:
 
-- `fxcondmom_conditional`: **2.52% CAGR / 0.33 Sharpe / −21.83% MaxDD**
-  vs unconditional **−2.53%/−0.25/−54.58%**; **dSR +0.58** (paper +0.69),
-  perf fee (Fleming et al., γ=2) **+5.02%/yr** (paper +6.6%/yr) —
-  direction replicated at ~80% of magnitude. MaxDD episode: GFC,
-  2007-11-21 → 2009-01-21 (long MOM 62.5% of 2008-09 before the
-  backward-looking 36m gates flipped short).
-- `fxcondmom_fd`: **2.69%/0.35/−28.00%**; dSR +0.60 — strongest single
-  gate in our window.
-- `fxcondmom_fxvol`: **−2.97%/−0.31/−54.84%**; dSR −0.05 — **NOT
-  replicated** in our window (paper: VOL gate helped). Documented
-  negative.
-- `fxcondmom_dispersion`: **−3.11%/−0.32/−58.40%**; dSR −0.07 —
-  **NOT replicated**. Documented negative.
-- Unconditional: 14-year grinding −54.6% drawdown (peak 2010-02-19 →
-  trough 2024-11-26) — the paper's "no positive returns after the GFC"
-  in the flesh.
+- `fxcondmom_conditional`: **2.11% CAGR / 0.22 Sharpe / −18.69% MaxDD**
+  vs unconditional **−2.49%/−0.25/−51.26%** (was 2.51%/0.25/−21.83%
+  vs −2.52%/−0.25/−54.58%); **dSR +0.47** on the trial Sharpes (paper
+  +0.69), perf fee (Fleming et al., γ=2) **needs re-measurement
+  post-fix** (was +5.02%/yr pre-fix; paper +6.6%/yr) — direction
+  replicated at ~80% of magnitude. MaxDD episode: GFC, peak 2008-05-01
+  → trough 2008-12-30 (long MOM 58.3% of 2008-09 before the
+  backward-looking 36m gates flipped short; was 62.5% pre-fix).
+- `fxcondmom_fd`: **1.10%/0.11/−24.16%** (was 2.69%/0.35/−28.00%);
+  dSR +0.36 (was +0.60) — still the strongest single gate in our
+  window, but the month of lag had flattered its absolute return.
+- `fxcondmom_fxvol`: **−1.21%/−0.12/−42.26%** (was −2.97%/−0.31/
+  −54.84%); dSR +0.13 (was −0.05) — the gate now helps vs
+  unconditional on Sharpe, reversing the pre-fix "NOT replicated"
+  verdict; the absolute return is still negative, so the gate
+  mitigates rather than rescues FX momentum. [needs review]
+- `fxcondmom_dispersion`: **−0.33%/−0.03/−30.68%** (was −3.11%/−0.32/
+  −58.40%); dSR +0.22 (was −0.07) — same reversal as fxvol: the ORD
+  gate now helps vs unconditional on Sharpe, but the absolute return
+  is still negative. [needs review]
+- Unconditional: 18-year grinding −51.3% drawdown (peak 2007-08-16 →
+  trough 2025-08-19, unrecovered) — the paper's "no positive returns
+  after the GFC" in the flesh.
 - Economic validation mirrors the paper: delta-SR, delta-CER
   (γ=2), and the Fleming et al. performance fee (solved via `brentq`
   on (−0.05, 0.05) monthly; NaN if unsolvable).
@@ -205,7 +220,8 @@ From `data/paper_algorithm_map.csv` (2006-06 → 2026-01):
 5. ORD orthogonalization: expanding OLS, min 24 obs, PIT (paper gives
    no regression window).
 6. Execution: month-end signal, one-day execution lag (Convention A);
-   the paper assumes month-end close execution.
+   the paper assumes month-end close execution. The §9 double-lag
+   (monthly shift) was fixed 2026-11-14.
 7. Sample: 2002-04 → 2026-01 (paper: Nov 1983 → Jul 2022).
 
 ## 13. Pseudocode

@@ -65,6 +65,10 @@ NOTES:
   - The Smart Leverage state machine (IWB running high / armed /
     deployed) runs from the first date IWB has 8 month-ends, so 2008-09
     transitions are observed even though weight emission starts later.
+  - Defensive ffill (2026-10-15, audit ticket #234): _compute_monthly_weights
+    forward-fills the daily price frame so a NaN month-end price cannot
+    NaN-poison the sleeve-drift update (sticky: every later month stays
+    NaN); the monthly weight-sum guard is NaN-aware. No-op on clean data.
   - The older BestFolio-spec Triad (7m SMA, 4 fixed sleeves) lives in
     strategy_dms_triad.py and is a different, superseded specification.
 
@@ -230,6 +234,9 @@ MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"DMSTriadPlusPlus": ["triad", "triad_135", "triad_plusplus"]}
+
 
 # ============================================================
 # DMS TRIAD++
@@ -313,6 +320,14 @@ class DMSTriadPlusPlus(Algo):
     # --------------------------------------------------------
     def _compute_monthly_weights(self, prices_daily: pd.DataFrame):
         px = prices_daily.reindex(columns=self.investable)
+        # Defensive ffill (mirrors the runner loader, which forward-fills NaN
+        # prices before the strategy sees them). Without this, a NaN
+        # month-end price NaN-poisons the sleeve-drift update below
+        # (sleeve_vals *= NaN ratio -> all wts NaN -> NaN cells in B),
+        # and the poison is sticky: every later month stays NaN. On clean
+        # data this is a no-op. Leading (pre-inception) NaNs are untouched,
+        # so inception gating is unaffected.
+        px = px.ffill()
         prices_m = px.dropna(how="all").groupby(px.dropna(how="all").index.to_period("M")).tail(1).sort_index()
 
         sma8 = prices_m.rolling(self.TREND_MONTHS).mean()
@@ -429,6 +444,10 @@ class DMSTriadPlusPlus(Algo):
         weight_sums = B.sum(axis=1)
         nonzero = weight_sums > 1e-12
         bad = nonzero & ~np.isclose(weight_sums.values, 1.0, atol=1e-6)
+        # NaN-aware: B.sum skips NaN, so a NaN-poisoned row sums to 0.0 and
+        # would silently pass the check above. Any NaN cell in B is a bug
+        # (B starts at 0.0 and every emitted row must be complete).
+        bad = bad | B.isna().any(axis=1)
         if bad.any():
             raise RuntimeError(f"Monthly DMS Triad++ weights do not sum to 1.0. First bad date: {B.index[bad][0]}")
         return B

@@ -488,6 +488,9 @@ class BettingAgainstBeta(Algo):
 
 MODE_REGISTRY = {k: BettingAgainstBeta for k in MODE_PARAMS}
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"BettingAgainstBeta": ["longshort", "longshort_reframed", "longonly_lowbeta", "longonly_lowvol"]}
+
 
 # ============================================================
 # VALIDATION

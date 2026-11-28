@@ -49,9 +49,13 @@ DATA_SOURCES declares yahoo: ["BIL", "SPY", "TIP", "^VIX"], fred:
   - TIP: 13612U momentum on monthly closes:
     `(pct_change(1)+pct_change(3)+pct_change(6)+pct_change(12))/4` > 0 → +1 else −1.
   - Stress: `strategy_stress_ensemble.StressEnsemble().stress_score` on SPY
-    daily, month-end sampled; < 40.0 → +1 else −1. (Failures → vote stays 0.)
+    daily, month-end sampled; < 40.0 → +1 else −1. (A failed stress-score
+    load raises and aborts the run — Nov 2026 attempt-34 fix; it no longer
+    leaves the vote at 0.)
   - VIX: `^VIX` downloaded at runtime via yfinance; < trailing 252-day
     median → +1 else −1 (causal, history strictly through the month-end).
+    A failed/empty download raises and aborts the run (Nov 2026
+    attempt-34 fix).
   - HY: `BAMLH0A0HYM2` via `load_fred_with_fallback`; < trailing 504-day
     median (min_periods=252) → +1 else −1.
 
@@ -65,8 +69,8 @@ Each canary outputs +1 (risk-on), −1 (risk-off), or 0 (abstain/neutral):
 | PCR | 5d avg PCR > 1.0 (fear = buy) | 5d avg PCR < 0.4 (greed = sell) | in between, or no data |
 | EPU | never (confirmer only) | EPU > trailing 24m 80th pct (1-month lag) | below threshold, or no data |
 | TIP | 13612U mom > 0 | ≤ 0 | (missing → −1 path: see note) |
-| Stress | score < 40 | ≥ 40 | load failure |
-| VIX | < 252d median | ≥ median | load failure |
+| Stress | score < 40 | ≥ 40 | load failure → run aborts (Nov 2026) |
+| VIX | < 252d median | ≥ median | load failure → run aborts (Nov 2026) |
 | HY | < 504d median | ≥ median | load failure |
 
 **`sentiment_vote` (3 votes)** — follow the CODE (see §11 for the
@@ -92,7 +96,8 @@ number of non-abstaining votes (follow the code; docstring says "≥4 of 7 /
 
 Note: in `_multicanary_votes`, a missing TIP value votes −1 (the code maps
 `v > 0 → +1 else −1` whenever the column exists — missing data is NOT an
-abstain for TIP/VIX/HY, only stress-envelope load failures leave 0).
+abstain for TIP/HY; a failed stress-score or ^VIX load now raises and aborts
+the run, Nov 2026 attempt-34 fix, instead of leaving the vote at 0).
 
 ## 5. Portfolio construction
 

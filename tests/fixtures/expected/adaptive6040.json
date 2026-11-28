@@ -2,10 +2,10 @@
  "strategy": "strategy_adaptive6040",
  "mode": "adaptive6040_standard",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.09431566638012234,
- "sharpe": 0.7435885971645109,
- "maxdd": -0.16629590630772662,
- "final_equity": 1.313287519670279,
+ "generated": "2026-11-28",
+ "cagr": 0.08088265045060705,
+ "sharpe": 0.7921045190080114,
+ "maxdd": -0.11158930440381287,
+ "final_equity": 1.2651437922048454,
  "n_periods": 762
 }

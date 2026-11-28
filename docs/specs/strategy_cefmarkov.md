@@ -61,8 +61,11 @@ months, starting at `m = min_coef_hist = 60`): take coefficient rows
 `0..m`, expanding-z-score them (mean/std over the block, sd floored at
 1e-12 — [D3]: prevents σ_MVP dominating), Ward-linkage hierarchical
 clustering (`scipy.linkage`, `method="ward"`), `fcluster(maxclust=4)` → K=4
-labels. On clustering failure: equal weights for the month (warning
-logged). **Walk-forward:** only history ≤ m is used; the clustering is
+labels. On clustering failure: no weights for the month — the Wm row
+stays NaN so the forward-fill carries the prior month's weights; the
+failure is counted, and the run raises if the first month fails or >25%
+of months fail (`OPT_FAIL_MAX_RATE`, issue #26 / QF-04).
+**Walk-forward:** only history ≤ m is used; the clustering is
 re-fit every month.
 
 **(c) Markov transition matrix.** Count label transitions over the block's
@@ -73,7 +76,8 @@ rows → uniform `1/K`. `cur` = this month's label.
 labeled months (else the whole month falls back to equal weights): take the
 monthly returns of exactly those state-labeled months (no NaNs allowed) →
 long-only **max-Sharpe (rf = 0)** tangency via SLSQP (`minimize` negative
-Sharpe, bounds [0,1], Σw = 1, ridge 1e-8; exception → equal weights) [D4].
+Sharpe, bounds [0,1], Σw = 1, ridge 1e-8; exception/unsuccessful → no
+weights (`None`), counted like a clustering failure) [D4].
 
 **(e) Allocation.** `w = Σ_j P[cur, j] · w_tangency(j)`, renormalized to sum
 1 (fallback equal weights if the sum ≤ 1e-12). The allocation is the
@@ -93,7 +97,7 @@ NaNs (pre-first-signal) are trimmed, never zero-filled.
 | Cluster identity | Labels are re-estimated monthly and can permute — handled by rebuilding the transition matrix from the *current* month's labeling each month (self-consistent within month) |
 | Empty transition row | Uniform 1/K probabilities |
 | State sample < 12 months | Whole month → equal weights (not a partial blend) |
-| Optimizer failure | Equal weights (coefficient step: pinv; tangency step: equal) |
+| Optimizer failure | No weights for the month (clustering or tangency step); prior month's weights carried via ffill, counted; raise if first month fails or >25% fail (coefficient step still uses pinv on singular matrices) |
 
 ## 7. Gates/filters
 
@@ -185,7 +189,7 @@ for m in 60 .. len(coef)-1:                        # walk-forward; first signal 
     for j in 0..3:
         rj = rets_m of months labeled j
         if len(rj) < 12 or any NaN:  Wm[m] = equal weights; break
-        w_tan[j] = long-only max-Sharpe(rj.mean(), rj.cov())   # SLSQP, rf=0
+        w_tan[j] = long-only max-Sharpe(rj.mean(), rj.cov())   # SLSQP, rf=0; None on failure -> month carries prior weights (counted)
     else:
         w = Σ_j P[cur,j] · w_tan[j];  Wm[m] = w / sum(w)
 B_d = Wm ffilled to daily, leading NaNs trimmed   # Convention A: runner's shift(1) executes

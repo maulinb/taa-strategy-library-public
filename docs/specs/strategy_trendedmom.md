@@ -90,6 +90,7 @@ D1 S&P 500 point-in-time, not broad US. D2 415 names absent after a
 429 from FMP. D3 No borrow cost. D4 Equal weight, not value weight.
 D5 The runner does not renormalize a leg when today's close is missing.
 
+Long-short runner: CAGR -2.57%, Sharpe -0.20, MaxDD -72.24%. Long-only: CAGR 11.18%, Sharpe 0.51, MaxDD -52.93%. The earlier -6.67% long-short figure dropped names with no print that day and renormalized the leg. The runner skips a missing print instead. Logged in REJECTED.md. Journal PDF: SSRN 4740445 verified 2026-11-09; not yet downloaded (SSRN 403 to direct download, needs a browser download).
 ## Independent review
 
 Reviewer: independent agent (did not author this file).

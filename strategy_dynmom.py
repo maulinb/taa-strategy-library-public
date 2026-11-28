@@ -100,6 +100,32 @@ SOURCE:
     claim is NOT validated here; only the mechanism (scale cuts exposure
     in high-vol/bear months) is confirmed to operate as specified.
     CAGRs are UPPER BOUNDS (price panel covers ~672 of 1177 ever-members).
+  - FIX 2026-11-14 (#17, MONTHEND): `months`/`closes_m` moved from
+    `stock_pit.monthly_index()` / `resample("ME").last()` (calendar month-ends) to
+    `trading_calendar.last_trading_days` / `month_end(..., "last")`. Runner trial,
+    frozen Nov 10, 2026 snapshot (2016-02-01 -> 2026-10-09): dyn_longshort 1.59% ->
+    1.54% / 0.12 / -24.50% -> -23.57% MaxDD; dyn_longonly 8.50% -> 8.58% / 0.58 /
+    -30.61% -> -30.48%; constantvol 1.63% -> 1.58% / 0.13 -> 0.12 / -24.50% ->
+    -23.57%; static_longshort -0.02% -> -0.09% / -0.00 -> -0.01 / -32.70% -> -32.58%;
+    static_longonly 15.23% -> 15.33% / 0.67 / -37.05% -> -36.74%; static_reframed
+    0.51% -> 0.44% / 0.04 -> 0.03 / -32.70% -> -32.58%. The Oct-11 validation figures
+    above are pre-fix; re-measure at the next validation run.
+  - EXECUTION NOTE (Nov 14, 2026; #100 Pattern-A): X is fill-aware, min-norm
+    generalization of the darvas pattern — X_i - 1 = R * b_i / sum(b_j^2), exact
+    for ANY sign pattern. The uniform darvas encoding (X-1 = R / sum(b)) fails
+    here: the long-short book sums to ~0 net, so the divisor vanishes. The
+    abs-sum test delays all-zero month-end rows in B_d by one day (a plain sum
+    cannot tell an all-zero row from a live L/S row). Verified Nov 14 (Nov 11
+    data vintage): dyn_longshort 1.88% / 0.15 / -23.34%, dyn_longonly 8.00% /
+    0.55 / -30.71%, constantvol 1.87% / 0.15 / -23.34%, static_longshort 0.15% /
+    0.01 / -31.90%, static_longonly 15.09% / 0.66 / -36.69%, static_reframed
+    1.28% / 0.09 / -31.90% — the runner now reproduces equity_net to machine
+    precision on all six modes (max|dret| <= 1.2e-16, 0 bad days). The CAGRs
+    and MaxDDs match the Oct-11 standalone figures (above) to 0.02pp / exactly.
+    Before the fix the runner UNDERSTATED the L/S modes (dyn_longshort 1.59%,
+    constantvol 1.63%, static_longshort -0.02%, static_reframed 0.51%) and
+    OVERSTATED the long-only modes slightly (dyn_longonly 8.50%,
+    static_longonly 15.23%). The #17 trial figures above are superseded.
 
 ALGORITHM INTUITION:
   Momentum's return is the premium for holding a portfolio with terrible
@@ -214,6 +240,7 @@ import pandas as pd
 
 from algo import Algo
 from result import AlgoResult
+from trading_calendar import last_trading_days, month_end
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import stock_pit as sp  # noqa: E402
@@ -351,8 +378,12 @@ class DynMom(Algo):
 
     def run(self, S=None, n_jobs=1, log_progress=True):
         closes, opens = sp.load_ohlcv()
-        months = sp.monthly_index()
-        closes_m = closes[closes.notna().any(axis=1)].resample("ME").last()
+        # Month labels are last TRADING days (§2.2; fixed 2026-11-14, #17):
+        # the old sp.monthly_index() returned calendar month-ends. Same
+        # month coverage as before (Jan 2015 onward), labels moved.
+        months = last_trading_days(closes.index)
+        months = months[months >= pd.Timestamp("2015-01-01")]
+        closes_m = month_end(closes[closes.notna().any(axis=1)], "last")
 
         # cash leg (BIL) appended to the stock panel for the long-only
         # residual; opens for BIL := closes (T-bill has no intraday move)
@@ -362,7 +393,7 @@ class DynMom(Algo):
         opens = opens.copy()
         closes[self.cash] = bil
         opens[self.cash] = bil
-        closes_m = closes[closes.notna().any(axis=1)].resample("ME").last()
+        closes_m = month_end(closes[closes.notna().any(axis=1)], "last")
 
         spy = pd.read_csv(TAA_PRICES, index_col=0, parse_dates=True)[self.market].astype(float)
         spy = spy.reindex(closes.index).ffill()
@@ -371,7 +402,7 @@ class DynMom(Algo):
         if self.book == "reframed":
             # Crash-gated short: zero the short leg on months where SPY's
             # trailing 24m return <= 0 (PIT). Long leg untouched.
-            spy_m = spy.resample("ME").last()
+            spy_m = month_end(spy, "last")
             ret24 = (spy_m / spy_m.shift(24) - 1.0).reindex(months)
             B_base = B_ls.copy()
             for T in B_base.index:
@@ -418,15 +449,80 @@ class DynMom(Algo):
 
         X_d = closes.pct_change(fill_method=None).add(1.0).fillna(1.0)
         B_d = B_final.reindex(closes.index, method="ffill").fillna(0.0)
+        # Delay all-zero month-end rows by one day: on a trade-to-cash
+        # day the honest return is the overnight gap on the OLD position
+        # plus exit costs, but B.shift(1)[trade day] would be the NEW
+        # (all-zero) weights, leaving the fill-aware X below nothing to
+        # attach that day's return to. Recording the old weights on the
+        # month-end row itself (the zero takes effect on the trade day,
+        # when the exit actually happens) closes that gap without touching
+        # re-entry days, where the NEW weights are what B.shift(1) must
+        # carry. (#100 Pattern-A refinement of #177.) The abs-sum test is
+        # REQUIRED here: the long-short book is signed with net ~0, so a
+        # plain sum cannot tell an all-zero row from a live L/S row.
+        for T in B_final.index:
+            if float(B_final.loc[T].abs().sum()) == 0.0 and T in B_d.index:
+                pos = closes.index.get_loc(T)
+                if pos > 0:
+                    B_d.loc[T] = B_d.iloc[pos - 1].values
+
+        # Fill-aware X, min-norm generalization of the darvas pattern
+        # (fixed 2026-11-14 per #100 Pattern-A; same issue class as #177
+        # darvas / #178 defabsret / #165 nr7). The honest engine
+        # compounds overnight (close->open) and intraday (open->close)
+        # separately, and trades at the OPEN of the day after month-end T
+        # (overnight gap belongs to the OLD position, new position earns
+        # intraday only, minus 2bps costs). The runner always computes
+        # (B.shift(1)*(X-1)) with X as close-to-close, which (a) credits
+        # the new position with the overnight gap it never earned, and (b)
+        # misses the overnight/intraday compounding split. Instead, encode
+        # the EXACT honest daily return R[d] into X_d[d] so that
+        # B.shift(1)[d] @ (X_d[d]-1) == R[d] to machine precision. The
+        # uniform darvas encoding (X-1 = R / sum(b)) fails here: the
+        # long-short book sums to ~0 net, so the divisor vanishes. Use the
+        # min-norm encoding X_i - 1 = R * b_i / sum(b_j^2), exact for ANY
+        # sign pattern (signed L/S, simplex long-only, leveraged s > 1):
+        # sum(b_i * (X_i-1)) = R * sum(b_i^2)/sum(b_j^2) = R.
+        honest_rets = eq.pct_change(fill_method=None).fillna(0.0)
+        n_cash_mismatch = 0
+        B_shifted = B_d.shift(1)
+        for day in eq.index:
+            if day not in X_d.index or day not in B_shifted.index:
+                continue
+            R = honest_rets.loc[day]
+            b = B_shifted.loc[day].values
+            ss = float((b * b).sum())
+            if ss > 1e-24:
+                X_d.loc[day] = 1.0 + R * b / ss
+            elif abs(R) > 1e-12:
+                # b = 0 (all cash) so the runner records 0, but the honest
+                # return is non-zero. Cannot be encoded with zero weights;
+                # the runner will miss it. (Rare; the zero-row delay above
+                # closes trade-to-cash days, so this is only the very first
+                # trade day, which the runner drops anyway.)
+                n_cash_mismatch += 1
         res = AlgoResult(X_d.loc[eq.index], B_d.loc[eq.index])
         res.mode = self.mode
         res.execution = "open"
         res.equity_net = eq
         res.daily_turnover = to
+        res.n_cash_mismatch_days = n_cash_mismatch
         return res
 
 
 MODE_REGISTRY = {k: DynMom for k in MODE_PARAMS}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "DynMom": [
+        "dyn_longshort",
+        "dyn_longonly",
+        "constantvol",
+        "static_longshort",
+        "static_longonly",
+        "static_reframed",
+    ],
+}
 
 
 # ============================================================

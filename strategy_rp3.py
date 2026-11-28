@@ -144,6 +144,9 @@ RP3_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"RP3TrendTilted": ["rp3_riskadj", "rp3_smaband"]}
+
 
 # ============================================================
 # RP3 TREND-TILTED CORE

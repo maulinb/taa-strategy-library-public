@@ -2,10 +2,10 @@
  "strategy": "strategy_trending_value",
  "mode": "tv_25",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.0888744104829946,
- "sharpe": 0.551608116909471,
- "maxdd": -0.32963735977772934,
- "final_equity": 2.570300659893817,
+ "generated": "2026-11-28",
+ "cagr": 0.08961862019687161,
+ "sharpe": 0.5554068977872013,
+ "maxdd": -0.32808361462756497,
+ "final_equity": 2.5898451766332817,
  "n_periods": 2794
 }

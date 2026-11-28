@@ -24,6 +24,72 @@ class LazyPortfolioAlgo(Algo):
     PRICE_TYPE = 'ratio'
     REPLACE_MISSING = True
 
+    # Zero-yield cash pseudo-asset (D15): the only lazy portfolio with a
+    # CASH leg is Stocks/Bonds 40/60 Leveraged (20% CASH, documented in
+    # lazy_portfolios.py). CASH is not a price ticker, so the runner's
+    # price panel never contains it; synthesizing it here as a constant
+    # 1.0 price series (zero yield) is what makes the documented weights
+    # actually run. This matches the pre-consolidation bespoke block and
+    # the runner's post-run X synthesis (run_all_strategies.py: "CASH is
+    # a zero-yield pseudo-asset"), which on its own is too late — B is
+    # already fixed by then. NOTE: this is NOT BIL (no T-bill yield);
+    # the source specifies zero-yield cash, and BIL would change the
+    # documented allocation's meaning.
+    CASH_TICKER = "CASH"
+
+    def _with_cash_leg(self, S: pd.DataFrame) -> pd.DataFrame:
+        """Add a constant-1.0 CASH column when the definition has a CASH leg.
+
+        Without this, init_weights() drops CASH (not in the panel) and
+        renormalizes the rest — 40/40/20 became 50/50 TLT/UPRO, so the
+        backtest never ran the documented allocation (D15). A CASH column
+        already present in S is left untouched; any other missing target
+        ticker still warns + drops in init_weights (#127).
+        """
+        if (
+            isinstance(S, pd.DataFrame)
+            and self.CASH_TICKER in self.target_weights.index
+            and self.CASH_TICKER not in S.columns
+        ):
+            S = S.copy()
+            S[self.CASH_TICKER] = 1.0
+        return S
+
+    def _own_panel(self, S: pd.DataFrame) -> pd.DataFrame:
+        """Restrict a price panel to this portfolio's own holdings.
+
+        The runner hands every lazy mode the module-wide union panel:
+        strategy_lazy's DATA_SOURCES lists all ~160 lazy tickers, ticker
+        discovery takes the file-level union, and the shared price frame
+        carries every one of them. Trimming THAT panel to its common
+        valid period starts every portfolio at the latest inception in
+        the whole union (RSSY, 2024-05-29): a 60/40 of VTI/BND was
+        measured over 2024-05-29 -> end only (headline CAGR 11.78% on
+        the Nov-13 vintage) instead of its own common history from
+        BND's 2007 inception (~8% CAGR) — the headline described a
+        different window than the portfolio's own full-history curve.
+        Subsetting to the holdings first makes every downstream trim
+        scope to the portfolio itself, so headline and curve cover the
+        same window: the first date every HOLDING has valid data.
+        """
+        if isinstance(S, pd.DataFrame):
+            own = [t for t in self.target_weights.index if t in S.columns]
+            if own and len(own) != len(S.columns):
+                return S[own]
+        return S
+
+    def prepare_panel(self, panel: pd.DataFrame) -> pd.DataFrame:
+        """Panel contract: subset to own holdings, then common-valid trim.
+
+        Overrides the Algo default, which dropna-trims the WHOLE handed
+        panel. For lazy modes the handed panel is the module union (see
+        _own_panel), so the default contract measured every portfolio
+        over the union's common window instead of its own. Subsetting
+        first scopes the same trim to the portfolio's holdings.
+        """
+        panel = self._own_panel(panel)
+        return panel.dropna(axis=0, how="any")
+
     def strip_until_all_tickers_valid(self, S: pd.DataFrame):
         """Finds the first row where no NaNs exist for the requested tickers."""
         # #128: the base class raises a clear ValueError on empty input;
@@ -36,6 +102,14 @@ class LazyPortfolioAlgo(Algo):
 
     def run(self, S, n_jobs=1, log_progress=True):
         """Overriding run to ensure data is cleaned before processing."""
+        # D15: synthesize the zero-yield CASH leg BEFORE init_weights runs,
+        # so the documented weights (not a renormalized subset) are backtested.
+        S = self._with_cash_leg(S)
+        # Measure the portfolio over its OWN holdings only (see
+        # _own_panel): a wider handed panel must not truncate the track
+        # record to another ticker's inception. Idempotent with the
+        # prepare_panel subset on the runner path; covers direct callers.
+        S = self._own_panel(S)
         # Clean data exactly like HAA does
         S_clean, first_valid = self.strip_until_all_tickers_valid(S)
 

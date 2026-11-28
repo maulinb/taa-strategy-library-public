@@ -184,6 +184,9 @@ GOLDSILVER_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"GoldSilver": ["goldsilver_ratio_timing", "goldsilver_ratio_defensive", "goldsilver_momentum"]}
+
 RATIO_WINDOW = 252  # trading days for trailing median/percentile
 MOM_WINDOW = 252  # trading days for 12m momentum
 EXTREME_Q = 0.90  # ratio_defensive trigger: >90th trailing percentile

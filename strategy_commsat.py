@@ -130,6 +130,9 @@ COMMSAT_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"CommoditySatellite": ["commsat_8020"]}
+
 
 # ============================================================
 # COMMODITY SATELLITE

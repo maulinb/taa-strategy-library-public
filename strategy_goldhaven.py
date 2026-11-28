@@ -215,6 +215,18 @@ class GoldSafeHaven(Algo):
 
 MODE_REGISTRY = {k: GoldSafeHaven for k in MODE_PARAMS}
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "GoldSafeHaven": [
+        "goldhaven_10_1",
+        "goldhaven_10_2",
+        "goldhaven_10_6",
+        "goldhaven_15_2",
+        "goldhaven_20_2",
+        "goldhaven_5_1",
+    ],
+}
+
 
 def main():
     from utils_plotting import compute_stats

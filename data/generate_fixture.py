@@ -52,6 +52,13 @@ def generate_fixture(tickers: list[str], start: str, end: str, output: str = Non
     # Drop rows where all are NaN
     closes = closes.dropna(how="all")
     closes.index.name = "Date"
+    if closes.empty:
+        print("ERROR: yfinance returned no data for the requested tickers.", file=sys.stderr)
+        sys.exit(1)
+    missing = [t for t in tickers if t not in closes.columns or closes[t].dropna().empty]
+    if missing:
+        print(f"ERROR: yfinance returned no data for {missing}; not writing a partial fixture.", file=sys.stderr)
+        sys.exit(1)
 
     # Determine output path
     if output:
@@ -65,7 +72,10 @@ def generate_fixture(tickers: list[str], start: str, end: str, output: str = Non
         out_path = FIXTURES_DIR / f"{ticker_str}_{start_clean}_{end_clean}.csv"
 
     FIXTURES_DIR.mkdir(parents=True, exist_ok=True)
-    closes.to_csv(out_path)
+    sys.path.insert(0, str(Path(__file__).parent))
+    from atomic_io import atomic_write_csv
+
+    atomic_write_csv(closes, out_path)
 
     size_kb = out_path.stat().st_size / 1024
     print(f"\nGenerated: {out_path}")

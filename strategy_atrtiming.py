@@ -154,6 +154,9 @@ ATRTIMING_MODE_REGISTRY = {
     "atrtiming_qqq": {"label": "ATR timing on QQQ", "tickers": {"risky": "QQQ", "cash": CASH}},
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"ATRTiming": ["atrtiming_spy", "atrtiming_qqq"]}
+
 ATR_PERIOD = 14  # Wilder ATR period (article: unspecified; standard)
 REF_N = 50  # "its own recent average" = 50-day SMA of ATR(14)
 CONFIRM_DAYS = 5  # enter after ATR > average for this many straight days

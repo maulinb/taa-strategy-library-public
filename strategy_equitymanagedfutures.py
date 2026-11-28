@@ -165,6 +165,9 @@ EQUITYMF_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"EquityManagedFutures": ["equitymf_standard", "equitymf_50_25_25", "equitymf_70_30"]}
+
 
 # ============================================================
 # EQUITY + MANAGED FUTURES

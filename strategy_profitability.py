@@ -25,7 +25,15 @@ SOURCE:
     (2) paper's R&D capitalization uses a more complex amortization; we
     use the simple add-back (OI+R&D), which the paper shows captures most
     of the improvement; (3) annual June rebalance matches Fama-French;
-    (4) price panel is unadjusted (dividends missing ~1.5-2pp/yr).
+    (4) price panel is unadjusted (dividends missing ~1.5-2pp/yr);
+    (5) MEASURE PROXY (disclosed Nov 2026): the annual PIT cache
+    (data/fundamentals_pit_annual.csv) carries no operatingIncome field,
+    so both measures are computed on NET INCOME — opinc_assets sorts on
+    NI / Assets and the oird modes on (NI + R&D) / Assets — as proxies
+    for the Operating Income measures named above. Net income is after
+    interest and taxes, so sort levels differ from a true OI sort; the
+    R&D add-back comparison (the paper's core test) is preserved. This
+    was previously disclosed only in a code comment in _load_fund().
     NOTE (2026-10-11): initial build used (GP+R&D)/Assets, which is
     wrong — R&D sits below the gross-profit line, so adding it to GP
     double-counts. Corrected to (OI+R&D)/Assets.
@@ -125,6 +133,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "dat
 from investable_universe import members_on  # noqa: E402
 
 from data.ensure_cache import ensure_cache
+from taa_common.metrics import perf_stats
 
 # Explicit data sources: only yahoo/fmp names reach the price loader.
 # Screen candidates come from the PIT OHLCV panel; the only common-panel
@@ -193,21 +202,21 @@ def _load_panel():
 
 PROFIT_MODE_REGISTRY = {
     "opinc_assets": {
-        "label": "Novy-Marx & Medhat (2025): Operating Income / Assets, top quintile",
+        "label": "Novy-Marx & Medhat (2025): Operating Income / Assets, top quintile (computed as Net Income / Assets — see SOURCE deviation 5)",
         "tickers": {"cash": "SHY"},
         "measure": "oi",
         "long_short": False,
         "citation": ("Novy-Marx & Medhat (2025), NBER 33601. Baseline: OI/Assets profitability sort."),
     },
     "oird_assets": {
-        "label": "Novy-Marx & Medhat (2025): (OI+R&D) / Assets, top quintile",
+        "label": "Novy-Marx & Medhat (2025): (OI+R&D) / Assets, top quintile (computed as (Net Income + R&D) / Assets — see SOURCE deviation 5)",
         "tickers": {"cash": "SHY"},
         "measure": "oird",
         "long_short": False,
         "citation": ("Novy-Marx & Medhat (2025), NBER 33601. Preferred: (OI+R&D)/Assets dominates plain OI/Assets."),
     },
     "oird_ls": {
-        "label": "Novy-Marx & Medhat (2025): (OI+R&D)/Assets long-short quintiles",
+        "label": "Novy-Marx & Medhat (2025): (OI+R&D)/Assets long-short quintiles (computed on Net Income — see SOURCE deviation 5)",
         "tickers": {"cash": "SHY"},
         "measure": "oird",
         "long_short": True,
@@ -215,6 +224,9 @@ PROFIT_MODE_REGISTRY = {
     },
 }
 MODE_REGISTRY = PROFIT_MODE_REGISTRY
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"ProfitabilityScreen": ["opinc_assets", "oird_assets", "oird_ls"]}
 
 
 class ProfitabilityScreen(Algo):
@@ -270,6 +282,7 @@ class ProfitabilityScreen(Algo):
         # Merge income-statement (netIncome, R&D) with balance-sheet (totalAssets).
         # NOTE: Annual cache lacks operatingIncome; we use (Net Income + R&D)/Assets.
         # Net income is after ALL expenses incl. R&D, so the add-back is valid.
+        # This NI-for-OI proxy is disclosed in the docstring (SOURCE deviation 5).
         # (GP+R&D) would double-count since R&D sits below the GP line.
         df["netIncome"] = pd.to_numeric(df["netIncome"], errors="coerce")
         df["researchAndDevelopmentExpenses"] = pd.to_numeric(
@@ -420,17 +433,19 @@ class ProfitabilityScreen(Algo):
 
 def _stats(res):
     eq = res.equity
-    rets = eq.pct_change().dropna()
-    n = len(rets)
-    cagr = (eq.iloc[-1] / eq.iloc[0]) ** (252.0 / n) - 1 if n > 0 else np.nan
-    sharpe = (rets.mean() / rets.std() * np.sqrt(252)) if rets.std() > 0 else np.nan
-    dd = (eq / eq.cummax() - 1).min()
-    return cagr, sharpe, dd, eq.index[0].date(), eq.index[-1].date()
+    # Canonical definitions, proposal #34
+    s = perf_stats(eq)
+    return s["CAGR"], s["Sharpe"], s["MaxDD"], s["Start"], s["End"]
 
 
 if __name__ == "__main__":
     px = pd.read_parquet(ensure_cache("sp500_ohlcv.parquet"))
     closes = px["Close"].astype(float)
+    # run() requires the SHY cash leg in the passed panel (the runner
+    # supplies it from its taa_prices panel). Attach SHY here so this
+    # documented validation entry point works standalone.
+    _taa = pd.read_csv(ensure_cache("taa_prices.csv"), index_col=0, parse_dates=True)
+    closes = closes.join(_taa["SHY"].reindex(closes.index), how="left")
     rows = []
     for mode in PROFIT_MODE_REGISTRY:
         print(f"Running {mode}...")

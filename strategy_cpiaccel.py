@@ -160,6 +160,9 @@ CPIACCEL_MODE_REGISTRY = {
 
 MODE_REGISTRY = CPIACCEL_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"CPIAccel": ["cpiaccel"]}
+
 
 # ============================================================
 # SIGNAL HELPERS (pure functions, trailing-only)
@@ -183,6 +186,13 @@ def _load_cpi_monthly() -> pd.Series:
     cpi.index = pd.to_datetime(cpi.index)
     # fred_cache stamps month-start; convert to month-end for signal use
     cpi.index = cpi.index.to_period("M").to_timestamp("M")
+    # fred_cache.csv is a DAILY panel: load_fred_series ffill()s the monthly
+    # observation across every day of the month, so the month-end conversion
+    # above collapses ~30 daily rows onto one label. Values within a month
+    # are identical (one ffilled observation), so keep the last row per
+    # month; without this, .loc[month] returns a Series and the regime
+    # test raises "truth value of a Series is ambiguous" (Nov 10 run).
+    cpi = cpi[~cpi.index.duplicated(keep="last")]
     return cpi.sort_index()
 
 
@@ -272,7 +282,8 @@ class CPIAccel(Algo):
         # calendar month-ends with real data; drop a trailing partial month
         me = px[px.notna().any(axis=1)].groupby(px[px.notna().any(axis=1)].index.to_period("M")).tail(1).index
         last = me[-1]
-        if last != (last.to_period("M").to_timestamp("M")):
+        bme = (last + pd.offsets.BMonthEnd(0)).normalize()
+        if last.normalize() != bme:
             me = me[:-1]
 
         cpi_me = _load_cpi_monthly()

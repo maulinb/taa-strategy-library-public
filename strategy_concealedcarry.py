@@ -255,6 +255,9 @@ class ConcealedCarry(Algo):
 
 MODE_REGISTRY = {k: ConcealedCarry for k in MODE_PARAMS}
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"ConcealedCarry": ["concealedcarry"]}
+
 
 # ============================================================
 # VALIDATION

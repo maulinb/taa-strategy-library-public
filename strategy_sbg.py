@@ -86,6 +86,33 @@ SOURCE:
       lands near the 7% target for both VC modes. VERIFIED REPLICATION
       for the VC modes; simple-Markowitz directionally verified (scipy
       solver, SHY cash proxy, no cost deduction).
+    - _ext_gcf MODES (Nov 25, 2026, low-drawdown extension program):
+      sbg_vc6040_ext_gcf / sbg_vc503020_ext_gcf /
+      sbg_simple_markowitz_ext_gcf. Same rules; all three legs that
+      bind before 2004 are CHAIN-LINKED series — gold: GC=F (COMEX
+      gold futures) returns before GLD's first valid date (seam
+      2004-11-18), GLD returns after it; bonds: VBMFX (Vanguard Total
+      Bond Market, same Bloomberg US Aggregate index as AGG) returns
+      before AGG's first valid date (seam 2003-09-29), AGG returns
+      after it; cash: VFISX (Vanguard Short-Term Treasury, 1-3yr —
+      same maturity band as SHY) returns before SHY's first valid
+      date (seam 2002-07-30), SHY returns after it. Post-seam levels
+      equal the ETF exactly on every leg. The mode holds a futures
+      contract, not bullion, before the gold seam — roll/contract
+      difference disclosed; the _gcf tier label marks it. GC=F first
+      valid 2000-08-30, VBMFX 1986-12-11, VFISX 1991-10-28 (all
+      verified in-panel). New earliest starts 2000-09-29 (VC modes)
+      / 2000-11-30 (Markowitz) — the audit's predicted starts, now
+      reached in full (the gold-only interim build of this batch
+      stopped at ~2003-10-31 / ~2003-12-31 on AGG; superseded).
+      KNOWN DISCREPANCY: the cash splice is a close-duration proxy,
+      not a same-index splice — VFISX and SHY both track 1-3yr
+      Treasuries but are different funds (audit §3.1 rule 1); the
+      measured overlap cost is in WHERE TO FIND RESULTS. The bond
+      splice IS same-index (VBMFX/AGG, Bloomberg US Aggregate);
+      ER gap VBMFX 0.05% vs AGG 0.03% is below the 0.10pp/yr
+      adjustment threshold (audit §3.1 rule 3) — disclosed, no
+      adjustment applied.
 
 ALGORITHM INTUITION:
   Fixed-weight portfolios let risk drift: in 2008 a 60/40 portfolio's
@@ -145,6 +172,23 @@ WHERE TO FIND RESULTS:
   - Full library run: data/final_summary_report.csv (pending next full run)
   - Strategy-specific: data/sbg_validation.csv (written by __main__;
     includes annual-rebalance fixed-weight benchmarks)
+  - _ext_gcf (Nov 25, 2026, low-drawdown extension; standalone,
+    runner-equivalent panel, canonical compute_stats — runner-trial
+    verified (coordinator-run FILE_FILTER trial, Nov 25, 2026: 45 ran,
+    0 omitted): sbg_vc6040_ext_gcf 2000-09-29 -> 2026-11-23, 6.09% CAGR
+    / 0.823 Sharpe / -16.87% MaxDD (daily) / -14.98% (monthly);
+    sbg_vc503020_ext_gcf 2000-09-29 -> 2026-11-23, 7.02% / 0.959 /
+    -14.78% / -13.88%; sbg_simple_markowitz_ext_gcf 2000-11-30 ->
+    2026-11-23, 9.37% / 1.045 / -15.52% / -14.56%. Overlap vs
+    originals: both VC modes digit-exact (dCAGR ±0.00pp, max|dret|
+    4.4e-16, 0 diff days) — PASS. Markowitz dCAGR +0.13pp, dMaxDD
+    +0.00pp, max|dret| 1.4e-02, 2073 diff days — PASS (within the
+    0.3pp tier bar); the gap is an EWMA-alpha + w_prev
+    estimation-history effect, not a splice defect: the VC modes
+    prove all three spliced legs exact post-seam, and a
+    truncated-history control (panel from 2004-12-31) shrinks the
+    gap from +0.13pp to -0.01pp. The cash splice is a close-duration
+    proxy, not same-index (see SOURCE) — disclosed, no adjustment.
   - Plots: plots/ (dashboard PNGs)
   - Literature PDF: docs/literature/arxiv-2609_07946_strategy_sbg.pdf
 
@@ -170,18 +214,82 @@ from scipy.optimize import minimize
 
 from algo import Algo
 from result import AlgoResult
-from trading_calendar import last_trading_days
+from taa_common.signals import month_ends_from_index as _month_ends
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
 # from the FRED caches; parquet/csv are files.
 DATA_SOURCES = {
-    "yahoo": ["AGG", "GLD", "SHY", "SPY"],
+    "yahoo": ["AGG", "GC=F", "GLD", "SHY", "SPY", "VBMFX", "VFISX"],
     "fmp": [],
     "fred": [],
     "parquet": [],
     "csv": ["sbg_validation.csv", "taa_prices.csv"],
 }
+
+# Seams (verified in-panel first valid dates): GLD 2004-11-18
+# (GC=F from 2000-08-30), AGG 2003-09-29 (VBMFX from 1986-12-11),
+# SHY 2002-07-30 (VFISX from 1991-10-28).
+
+
+def _splice_chain(prices: pd.DataFrame, pre_col: str, post_col: str) -> pd.Series:
+    """Chain-linked series (lowdd-_ext_gcf, Nov 25 2026).
+
+    ``pre_col`` returns before ``post_col``'s first valid date (the
+    seam), ``post_col`` returns after — the returns-space chain-link
+    of the smartstack _splice_returns precedent, expressed in levels:
+    pre-seam levels are ``pre_col`` closes scaled so the pre leg at
+    the seam equals the post leg's seam close; post-seam levels ARE
+    the post leg's closes exactly. Returns of the spliced series are
+    therefore the pre leg's returns before the seam and the post
+    leg's returns after it, with no jump at the seam. NaN wherever
+    neither leg has a price (never silently filled).
+    """
+    post = prices[post_col].astype(float)
+    pre = prices[pre_col].astype(float)
+    seam = post.dropna().index[0]
+    # Panel convention: forward-fill a leg across its own non-trading
+    # days (GC=F has no quote on 8 equity trading days pre-seam, e.g.
+    # the day after Thanksgiving; the runner's panel is ffill'd the
+    # same way). Never backfills before inception.
+    pre = pre.ffill()
+    pre_at_seam = pre.loc[:seam].dropna()
+    if len(pre_at_seam) == 0:
+        raise ValueError(f"[sbg] {pre_col} has no valid price at/before the {post_col} seam")
+    scale = float(post.loc[seam] / pre_at_seam.iloc[-1])
+    spliced = pre * scale
+    spliced.loc[seam:] = post.loc[seam:]
+    return spliced
+
+
+def _splice_gold_prices(prices: pd.DataFrame) -> pd.Series:
+    """Chain-linked gold price series (lowdd-_ext_gcf, Nov 25 2026).
+
+    GC=F (COMEX gold futures) returns before GLD's first valid date,
+    GLD returns after — see _splice_chain.
+    """
+    return _splice_chain(prices, "GC=F", "GLD")
+
+
+def _splice_bond_prices(prices: pd.DataFrame) -> pd.Series:
+    """Chain-linked bond price series (lowdd-_ext_gcf, Nov 25 2026).
+
+    VBMFX (same Bloomberg US Aggregate index as AGG) returns before
+    AGG's first valid date, AGG returns after — see _splice_chain.
+    """
+    return _splice_chain(prices, "VBMFX", "AGG")
+
+
+def _splice_cash_prices(prices: pd.DataFrame) -> pd.Series:
+    """Chain-linked cash price series (lowdd-_ext_gcf, Nov 25 2026).
+
+    VFISX (1-3yr Treasuries, same maturity band as SHY) returns
+    before SHY's first valid date, SHY returns after — see
+    _splice_chain. Labeled close-duration proxy, not a same-index
+    splice (see SOURCE).
+    """
+    return _splice_chain(prices, "VFISX", "SHY")
+
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "data")
@@ -230,9 +338,59 @@ SBG_MODE_REGISTRY = {
     },
 }
 
+# _ext_gcf (lowdd extension, Nov 25 2026): same rules; the gold,
+# bond and cash legs are the chain-linked series built by
+# _splice_gold_prices() / _splice_bond_prices() /
+# _splice_cash_prices() in run() — GC=F -> GLD at 2004-11-18,
+# VBMFX -> AGG at 2003-09-29 (same Aggregate index), VFISX -> SHY
+# at 2002-07-30 (close-duration proxy, not same-index — see SOURCE).
+# The mode holds a futures contract, not bullion, before the gold
+# seam. New earliest starts 2000-09-29 (VC) / 2000-11-30
+# (Markowitz), the audit's predicted starts, reached in full.
+_TICKERS_GCF = {"stocks": "SPY", "bonds": "BONDS", "gold": "GOLD", "cash": "CASH"}
+SBG_MODE_REGISTRY["sbg_vc6040_ext_gcf"] = {
+    "tickers": _TICKERS_GCF,
+    "label": "SBG vol-controlled 60/40 (7% target) — GC=F->GLD chain-link [_ext_gcf]",
+    "kind": "vc",
+    "w_tgt": (0.6, 0.4, 0.0),
+    "citation": (
+        "Devanathan, Tzikas & Boyd (2026): w_hat = min(1, 7%/sigma_11d) * (0.6,0.4,0), monthly; "
+        "legs chain-linked GC=F -> GLD at 2004-11-18, VBMFX -> AGG at 2003-09-29, VFISX -> SHY at 2002-07-30 (futures contract pre-seam, not bullion)"
+    ),
+}
+SBG_MODE_REGISTRY["sbg_vc503020_ext_gcf"] = {
+    "tickers": _TICKERS_GCF,
+    "label": "SBG vol-controlled 50/30/20 (7% target) — GC=F->GLD chain-link [_ext_gcf]",
+    "kind": "vc",
+    "w_tgt": (0.5, 0.3, 0.2),
+    "citation": (
+        "Devanathan, Tzikas & Boyd (2026): w_hat = min(1, 7%/sigma_11d) * (0.5,0.3,0.2), monthly; "
+        "legs chain-linked GC=F -> GLD at 2004-11-18, VBMFX -> AGG at 2003-09-29, VFISX -> SHY at 2002-07-30 (futures contract pre-seam, not bullion)"
+    ),
+}
+SBG_MODE_REGISTRY["sbg_simple_markowitz_ext_gcf"] = {
+    "tickers": _TICKERS_GCF,
+    "label": "SBG simple Markowitz (EWMA momentum alpha, 7% vol cap, anchored) — GC=F->GLD chain-link [_ext_gcf]",
+    "kind": "markowitz",
+    "w_tgt": (0.5, 0.3, 0.2),
+    "citation": (
+        "Devanathan et al. (2026): max alpha'w + r_cash*(1-1'w) "
+        "- (s/2)||w-w_prev||_1 s.t. vol <= 7%, anchored to 50/30/20; "
+        "legs chain-linked GC=F -> GLD at 2004-11-18, VBMFX -> AGG at 2003-09-29, VFISX -> SHY at 2002-07-30 (futures contract pre-seam, not bullion)"
+    ),
+}
 
-def _month_ends(idx: pd.DatetimeIndex) -> pd.DatetimeIndex:
-    return last_trading_days(idx)
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "SBG": [
+        "sbg_vc6040",
+        "sbg_vc503020",
+        "sbg_simple_markowitz",
+        "sbg_vc6040_ext_gcf",
+        "sbg_vc503020_ext_gcf",
+        "sbg_simple_markowitz_ext_gcf",
+    ]
+}
 
 
 class SBG(Algo):
@@ -403,7 +561,7 @@ class SBG(Algo):
     @staticmethod
     def _load_prices() -> pd.DataFrame:
         px = pd.read_csv(TAA_PRICES, index_col=0, parse_dates=True).sort_index()
-        need = ["SPY", "AGG", "GLD", "SHY"]
+        need = ["SPY", "AGG", "GLD", "SHY", "GC=F", "VBMFX", "VFISX"]
         missing = [t for t in need if t not in px.columns]
         if missing:
             raise ValueError(f"taa_prices.csv missing {missing}")
@@ -412,6 +570,13 @@ class SBG(Algo):
     def run(self, S, n_jobs=1, log_progress=True):
         if S is None:
             S = self._load_prices()
+        if self.tickers.get("gold") == "GOLD" and "GOLD" not in S.columns:
+            # _ext_gcf: build the chain-linked legs from the panel's
+            # GLD + GC=F / AGG + VBMFX / SHY + VFISX columns.
+            S = S.copy()
+            S["GOLD"] = _splice_gold_prices(S)
+            S["BONDS"] = _splice_bond_prices(S)
+            S["CASH"] = _splice_cash_prices(S)
         return self.run_daily_direct(S)
 
 

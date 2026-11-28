@@ -216,7 +216,15 @@ IX3 = [  # (state_a, state_b, state_c, orientation)
     ("rel_reversal", "rate_relief", "spy_drawdown", +1),
 ]
 
-TICKERS = {"qqq": "QQQ", "dia": "DIA"}
+TICKERS = {
+    "qqq": "QQQ",
+    "dia": "DIA",
+    "market": "SPY",  # market proxy (drawdown signal)
+    "vol": "VIX",  # volatility level / relief signals
+    "yield": "TNX",  # 10y yield (rate-relief signal)
+    "credit": "HYG",  # credit leg of the credit-relief signal
+    "cash": "SHY",  # cash leg of the credit-relief signal
+}
 
 
 def ez(x: pd.Series, warmup: int = WARMUP) -> pd.Series:
@@ -263,6 +271,9 @@ RELIEFGATE_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"ReliefGate": ["reliefgate"]}
+
 
 class ReliefGate(Algo):
     """Relief-gated continuous QQQ vs DIA rotation (Xiong 2026, RGRR)."""
@@ -285,13 +296,18 @@ class ReliefGate(Algo):
         self.mode = mode
         self.qqq = self.tickers["qqq"]
         self.dia = self.tickers["dia"]
+        self.market = self.tickers["market"]
+        self.vol = self.tickers["vol"]
+        self.tnx = self.tickers["yield"]
+        self.credit = self.tickers["credit"]
+        self.cash = self.tickers["cash"]
         self.investable = [self.qqq, self.dia]
 
     # ---------------- signals ----------------
     def _raw_states(self, px: pd.DataFrame) -> dict:
-        qqq, dia, spy = px["QQQ"], px["DIA"], px["SPY"]
-        vix, tnx = px["VIX"], px["TNX"]
-        hyg, shy = px["HYG"], px["SHY"]
+        qqq, dia, spy = px[self.qqq], px[self.dia], px[self.market]
+        vix, tnx = px[self.vol], px[self.tnx]
+        hyg, shy = px[self.credit], px[self.cash]
         ratio = qqq / dia
         return {
             "rel_mom126": ez(ratio.pct_change(126)),
@@ -333,8 +349,8 @@ class ReliefGate(Algo):
             raise RuntimeError("ReliefGate: no valid group scores.")
         ok.index[ok][0]
 
-        rQ = px["QQQ"].pct_change()
-        rD = px["DIA"].pct_change()
+        rQ = px[self.qqq].pct_change()
+        rD = px[self.dia].pct_change()
 
         # Precompute the expanding-Z score and raw target weight for every
         # lambda combo over the full history (causal: expanding through t).
@@ -436,7 +452,7 @@ def main():
     res = algo.run(None)
     B = res.B
     X = res.X
-    Bq = B["QQQ"]
+    Bq = B[algo.qqq]
 
     # Runner convention: B[t] decided at close t -> executed at t+1.
     rex = (B.shift(1) * (X - 1)).sum(axis=1).dropna()
@@ -446,8 +462,8 @@ def main():
     eq_net = (1 + rnet).cumprod()
 
     # Baselines on the same window.
-    rq = X["QQQ"] - 1.0
-    rd = X["DIA"] - 1.0
+    rq = X[algo.qqq] - 1.0
+    rd = X[algo.dia] - 1.0
     eq_qqq = (1 + rq.loc[rex.index]).cumprod()
     eq_5050 = (1 + 0.5 * (rq + rd).loc[rex.index]).cumprod()
 

@@ -69,6 +69,13 @@ intersected with tickers having **complete open AND close history** in
 `data/<index>_ohlcv.parquet`. SPY in `DATA_SOURCES` is a runner-panel
 placeholder only.
 
+**Survivorship implication (labeled Nov 17, 2026, verdict burn-down
+batch E1):** the complete-history intersection conditions the pool on
+survival to the panel end — a member that delisted, was acquired, or
+stopped trading mid-panel is excluded from the start. Reported
+returns are therefore UPPER BOUNDS relative to a survivorship-free
+universe; the size of the bias is unquantified.
+
 ## 3. Data inputs and point-in-time timing
 
 - **OHLCV panel:** `data/<index>_ohlcv.parquet` (Open, Close),
@@ -129,6 +136,15 @@ zeta = 500.0, max_iter = 1000`.
   then observes day t+1 for tomorrow's decision. `res.execution =
   "open"`, `res.daily_turnover`, `res.equity_net` attached. The
   engine's own P&L is authoritative.
+- **Execution accounting — fill-aware X (#100 Pattern-A, Nov 2026):**
+  the returned `X_d` is NOT plain close-to-close relatives. The
+  honest daily return `R[d]` (overnight on the old portfolio ×
+  intraday on the new, net of 2 bps) is encoded uniformly across
+  columns as `X_d[d] = 1 + R[d] / Σ B.shift(1)[d]`, so the runner's
+  `(B.shift(1)*(X-1))` reproduces `equity_net` to machine precision
+  (verified: max abs daily-return difference ~1e-16, zero cash-
+  mismatch days). The internal `X` used by the OLPS state machine is
+  untouched.
 
 ## 7. Warmup and start of track record
 
@@ -151,7 +167,11 @@ before quoting.** Per-mode validation lives in
 2 bps, open execution). The docstring notes PPT/SSPO drawdowns cluster
 in sustained drawdowns of the laggards they load up on (e.g. 2020
 crash, 2022 bear); meta-learner drawdowns come from chasing winners
-into reversals.
+into reversals. Since the #100 fill-aware-X fix (Nov 2026) the
+runner's figures equal these honest figures exactly; pre-fix runner
+rows (Nov 11, 2026) overstated PPT/SSPO/CW-OGD badly (e.g. ppt_w10
++21.52% CAGR vs honest −4.16%; sspo_w10 +17.25% vs honest +0.52%;
+cwogd Sharpe 0.50 vs honest 0.19).
 
 ## 10. Known deviations from the source
 
@@ -174,8 +194,9 @@ into reversals.
   requirement are ported from the author reference code — follow the
   code exactly; the asymmetry is in the reference, not a bug we
   introduced.
-- The `fred` entry in DATA_SOURCES is `["OLPSKTPTSCRP"]` for the
-  sibling file but `[]` here — irrelevant either way; the strategy
+- The `fred` entry in DATA_SOURCES was `["OLPSKTPTSCRP"]` for the
+  sibling file — a bogus entry (not a real FRED series), removed
+  Nov 2026 (#100). It is `[]` here, as it should be; the strategy
   self-loads everything.
 - `run()`'s signature accepts `S`/`opens` but ignores both (always
   loads the parquet). Do not pass a panel expecting it to be used.

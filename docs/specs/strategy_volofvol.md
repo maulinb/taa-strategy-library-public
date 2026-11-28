@@ -19,6 +19,7 @@ in warmup) plus comparison against SPY buy-and-hold on the same sample.
 | `vov_defensive_bil` | binary | vol-of-vol ≥ 75th pct → 100% BIL | else 100% SPY |
 | `vov_defensive_ief` | binary | vol-of-vol ≥ 75th pct → 100% IEF | else 100% SPY |
 | `vov_scaled` | scaled | — (continuous) | SPY weight = 1 − percentile, rest BIL |
+| `vov_scaled_ext` | scaled | — (continuous) | SPY weight = 1 − percentile, rest TBILL (DTB3-accrued) |
 
 Registry: `VOLOFVOL_MODE_REGISTRY` (each entry: `tickers`, `label`,
 `style`, `defensive`, `citation`). `MODE_REGISTRY = {k: VolOfVol}` maps
@@ -226,3 +227,19 @@ portfolio daily return: r(d) = Σ_i B_i(d−1) × (X_i(d) − 1)
   dates present in one calendar but not the other yield NaN → zero row.
 - `main()`'s stats import is `taa_common.metrics.stats_550c74a` — an
   opaque hash-suffixed name; works, but not self-describing.
+
+## _ext modes (Nov 25, 2026 — low-drawdown batch D2)
+
+Held BIL cash legs are replaced by the synthetic DTB3-accrued T-bill series
+(`TBILL`, built from FRED DTB3 via `load_fred_with_fallback(force_local=True)`,
+monthly rate DTB3%/12 spread geometrically across trading days, PIT-fixed;
+same construction as `strategy_shu_jump.py`). Signals, thresholds and
+allocations are identical to the originals; the only changes are the cash
+leg (and, where noted, same-index fund swaps). Originals untouched.
+All figures are total-return legs from the trial-2 FILE_FILTER grading run
+(end 2026-11-23); overlap is the overlap-window (original's window) CAGR
+difference vs the original's throttled runner figure.
+
+| Mode | Window | CAGR / Sharpe / MaxDD-d | Overlap dCAGR | Notes |
+|---|---|---|---|---|
+| `vov_scaled_ext` | 1993-01-29->2026-11-23 | 6.39% / 0.6860 / -36.52% | +0.05pp | No discrepancy. |

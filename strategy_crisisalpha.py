@@ -160,6 +160,9 @@ CRISISALPHA_MODE_REGISTRY = {
 
 MODE_REGISTRY = CRISISALPHA_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"CrisisAlpha": ["crisisalpha_weekly", "crisisalpha_monthly"]}
+
 
 # ============================================================
 # CRISIS-PROOF ALPHA

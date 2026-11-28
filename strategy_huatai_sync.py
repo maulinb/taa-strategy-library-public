@@ -165,6 +165,7 @@ import pandas as pd
 from algo import Algo
 from data.ensure_cache import ensure_cache
 from result import AlgoResult
+from taa_common.signals import _last_tradable_day_index
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
@@ -212,12 +213,6 @@ YOY = 12  # log YoY lookback, months (对数同比)
 MA_WIN = 3  # signal: A_n > mean(A_{n-1..n-3})
 BULL_MIN = 5  # >=5 bullish of 10 -> risk-on (report: 5 of 11)
 SINGLE = "SPY"  # unified-signal single-index mode target
-
-
-def _last_tradable_day_index(daily_index):
-    """Last tradable day of each calendar month present in a daily index."""
-    td = daily_index.to_series().groupby(daily_index.to_period("M")).tail(1).index
-    return td
 
 
 class HuataiSyncTiming(Algo):
@@ -311,6 +306,9 @@ MODE_REGISTRY = {
     "huatai_sync": HuataiSyncTiming,  # 10-ETF sync: >=5 bullish -> EW 10; else BIL
     "huatai_sync_spy": HuataiSyncTiming,  # unified breadth signal -> SPY vs BIL
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"HuataiSyncTiming": ["huatai_sync", "huatai_sync_spy"]}
 
 
 def main():

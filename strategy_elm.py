@@ -293,6 +293,9 @@ class ElmNavigator(Algo):
 
 MODE_REGISTRY = {k: ElmNavigator for k in MODE_PARAMS}
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"ElmNavigator": ["elm_navigator", "elm_jpm"]}
+
 
 def main():
     from utils_plotting import compute_stats

@@ -202,6 +202,9 @@ MIFFRERALLIS_MODE_REGISTRY = {
 
 MODE_REGISTRY = MIFFRERALLIS_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"MiffreRallis": ["mr_12m", "mr_6m"]}
+
 
 # ============================================================
 # MIFFRE-RALLIS COMMODITY MOMENTUM

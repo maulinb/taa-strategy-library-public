@@ -123,13 +123,9 @@ def _fed_g17_caputil():
     return s.dropna(), "FED-G17-direct(labeled fallback)"
 
 
-def _atomic_write(df, path):
-    tmp = path + ".tmp"
-    df.to_csv(tmp, index=True)
-    os.replace(tmp, path)
-
-
 def main(force=False):
+    from atomic_io import atomic_write_csv
+
     if (
         not force
         and os.path.exists(OUT_DAILY)
@@ -158,6 +154,11 @@ def main(force=False):
         ovx = close.dropna()
         ovx.index = pd.to_datetime(ovx.index)
         ovx_src = "YAHOO:^OVX(labeled fallback)"
+    if ovx.empty:
+        raise RuntimeError(
+            "[pull_bsic_macro] ^OVX download returned no rows (FRED OVXCLS failed and Yahoo empty); "
+            "not writing an empty cache."
+        )
     daily = pd.DataFrame({"OVX": ovx})
     daily.index.name = "date"
     daily["OVX_source"] = ovx_src
@@ -201,7 +202,7 @@ def main(force=False):
 
     # Write the daily file FIRST so a monthly-side failure does not discard
     # good OVX data (the no-regime/base modes only need the daily file).
-    _atomic_write(daily, OUT_DAILY)
+    atomic_write_csv(daily, OUT_DAILY)
     print(
         f"[pull_bsic_macro] wrote {OUT_DAILY} "
         f"({len(daily)} rows, {daily.index.min().date()} -> "
@@ -223,8 +224,14 @@ def main(force=False):
     monthly["CPI_source"] = cpi_src
     monthly["FEDFUNDS_source"] = ff_src
     monthly["CAPUTIL_source"] = tcu_src
+    empty_legs = [c for c in ("FEDFUNDS", "CPI", "CAPUTIL") if monthly[c].dropna().empty]
+    if monthly.empty or empty_legs:
+        raise RuntimeError(
+            "[pull_bsic_macro] monthly panel empty or missing a leg "
+            f"({empty_legs or 'no rows'}); not writing a partial cache."
+        )
 
-    _atomic_write(monthly, OUT_MONTHLY)
+    atomic_write_csv(monthly, OUT_MONTHLY)
     print(
         f"[pull_bsic_macro] wrote {OUT_MONTHLY} "
         f"({len(monthly)} rows, {monthly.index.min().date()} -> "

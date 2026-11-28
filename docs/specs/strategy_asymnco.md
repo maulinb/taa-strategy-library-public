@@ -10,6 +10,10 @@ Not arXiv:2610.27751.
 The gate is unchanged for every other strategy. Promotion was not
 approved. The root file `strategy_asymnco.py` was removed.
 
+**Runner check (2026-11-09, corrected 2026-11-09 during the PR #76 merge):** the runner does not load `research/`. The runner rebuilds returns as `(B.shift(1) * (X - 1)).sum` with `.dropna()`, so its full-sample path starts at the first finite return (2020-07-01). On the cached panel (taa_prices.csv) the re-run gives CAGR 9.76%, Sharpe 0.51, MaxDD -23.18% (2020-07-01 to 2026-10-30); 252-session CAGR 9.88%. The same dropna path on the PR cache gives 8.94% / 0.47 through 2026-10-15 and 7.54% / 0.39 through 2026-11-06 — the Nov 2–6 loss (~12%) is what pulls the full-sample print down from 9.76% to 7.54%. The 7.54% originally stated IS that dropna runner print through 2026-11-06 (the original spec's own window starts 2020-07-01); an earlier correction misattributed it to the warm-up-diluted AlgoResult equity — that computation is 7.38% / 7.39% on the cached panel, a different number that happens to be close. A 9.04% CAGR is what that path produces if it is cut at 2025-01-31 (252-session; the calendar-year figure at that cut is 8.88%). It is not the full-sample figure. Paper-window monthly marks remain CAGR 10.39%, vol 14.62%, excess Sharpe 0.55, MaxDD -15.63% versus Table I 13.41% / 17.71% / 0.63 / -14.22% (cached-panel re-run 9.83%, MaxDD reproduces exactly; the 56bp gap is data vintage — the PR's litscan cache is not on disk). PDF: `docs/literature/supriadi_2026_asymnco.pdf`.
+**Second implementation:** `research/sandbox/sandbox_strategy_asymstickynco.py`, promoted to root `strategy_asymstickynco.py` via PR #78, implements the same Supriadi paper with different results (14.74% post-fix vs 9.76% here on the runner path; paper 13.41%). Concrete differences: (1) rf / semi-covariance target — that build uses the SAME-month ^IRX/12 per paper eq (2); this file uses the LAGGED ^IRX monthly yield (the pre-fix bug, kept here as the PR #76 implementation); (2) HMM fitting — that build constrains EM with the sticky prior (constrained EM under the eq-7 sticky matrix); this file fits a plain HMM then adjusts the transition matrix post-hoc with kappa=0.30; (3) data — that build uses a pinned monthly panel (Yahoo monthly closes Aug 2018–Dec 2025, 65 OOS months); this file uses live Yahoo through Nov 6, 2026, window clipped to Aug 2020–Dec 2025. This file is NOT folded into the PR #78 implementation; the two are separate implementations of the same paper.
+**ML gate:** exception for this strategy only. The President approved the override on November 8, 2026. The 17 October 2026 gate is otherwise unchanged. AEGIS remains a data stub.
+**Status:** built. Verdict: PARTIAL versus Table I.
 ## 1. The bet
 
 Cluster the eleven sector ETFs by downside co-movement, then let a
@@ -84,7 +88,7 @@ inner shift.
 
 | Mode | Constants | Role |
 |---|---|---|
-| `published` | lookback 24, kappa 0.30, delta 0.65, gamma 1.2, 3 clusters, ridge 1e-6, intra turnover 0.015, inter-cluster turnover 0 | The only mode. Algorithm 1. |
+| `published` | lookback 24, kappa 0.30, delta 0.65, gamma 1.2, 3 clusters, ridge 1e-6, intra turnover 0.015, inter-cluster turnover 0 | The only mode. Kappa after EM, one-step posterior, intra-cluster weights, CVXPY Clarabel with `max_threads=1`. |
 
 ## 6. Results, and the CAGR disagreement
 
@@ -93,6 +97,7 @@ inner shift.
 | Sample end | CAGR | Sharpe | Max DD | What it is |
 |---|---:|---:|---:|---|
 | 2026-10-15 | 8.94% | 0.47 | -23.18% | The independent run. Same function, same path, cut at that date. |
+| 2026-10-30 | 9.76% | 0.51 | -23.18% | Cached-panel re-run (taa_prices.csv). 252-session CAGR 9.88%. |
 | 2025-01-31 | 8.88% | 0.48 | -17.57% | The same function, cut before the 2025 drawdown deepened. |
 | 2025-01-31, 252-session CAGR | 9.04% | 0.56 | -17.57% | Not the runner print. This is the figure that was mis-labeled as the runner cut. |
 | 2026-11-06 | 7.54% | 0.39 | -23.18% | Full cache. Nov 2–6, 2026, lost about 12%, which pulls the full-sample print down. |
@@ -100,11 +105,19 @@ inner shift.
 The explanation "9.04% is the path cut at 2025-01-31" was the wrong
 annualization. The runner's own number at that cut is 8.88%. The
 independent 8.94% / 0.47 is the runner through 2026-10-15, not a
-mystery sample. Paper window, monthly marks, August 2020–December 2025,
-65 months: CAGR 10.39%, vol 14.62%, excess Sharpe 0.55, MaxDD -15.63%
-versus Table I 13.41 / 17.71 / 0.63 / -14.22. Partial. The daily hole
-inside that window (2025-02-19 to 2025-04-08, -23.18%) is deeper than
-the monthly max drawdown because the monthly marks miss the April low.
+mystery sample. The 7.54% originally stated is the same dropna path
+through 2026-11-06 on the PR cache, not a warm-up artifact: the Nov
+2–6 loss pulls the full-sample print from 9.76% (Oct 30) to 7.54%
+(Nov 6). An earlier correction misattributed 7.54% to the
+warm-up-diluted equity; that computation is 7.38% on the cached
+panel, a different number that happens to be close. Paper window, monthly marks, August 2020–December 2025,
+65 months, on the literature-scan cache: CAGR 10.39%, vol 14.62%, excess Sharpe 0.55, MaxDD -15.63%
+versus Table I 13.41 / 17.71 / 0.63 / -14.22. Partial. On the pinned month-end file the same function, after
+the 2026-11-10 thread pin, prints 10.3419% / 0.543 / -15.5603%. The pin
+did not move that print. The daily hole inside that window (2025-02-19
+to 2025-04-08, -23.18%) is deeper than the monthly max drawdown because
+the monthly marks miss the April low. Clarabel is the only solver. A
+failure raises. `max_threads` is 1.
 
 ## 7. Deviations
 
@@ -172,7 +185,7 @@ This is not the only code for arXiv:2611.05310. The other sandbox
 implementation is `research/sandbox/sandbox_strategy_asymstickynco.py`
 (spec `docs/specs/strategy_asymstickynco.md`). It is not promoted
 either. It uses the pinned monthly panel `data/asymstickynco_monthly.csv`
-and prints 14.74% / 0.81 / −15.85% on the 65-month window, against
-this file's paper-window monthly 10.39% / excess Sharpe 0.55 / −15.63%.
-Do not merge the two or treat one as a mode of the other. Both read
-`docs/literature/supriadi_2026_asymnco.pdf`.
+Its `paper_author` mode prints 13.3124% / 0.628 / −14.2223% on that
+panel. This file, on the same panel, prints 10.3419% / 0.543 / −15.5603%.
+Do not merge the two. The grid lives as modes of the sticky file.
+Both read `docs/literature/supriadi_2026_asymnco.pdf`.

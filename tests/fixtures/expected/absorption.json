@@ -2,10 +2,10 @@
  "strategy": "strategy_absorption",
  "mode": "absorption_3way",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.06941886104201878,
- "sharpe": 0.8598585815245547,
- "maxdd": -0.1782498971686588,
- "final_equity": 1.4178757156787043,
- "n_periods": 1311
+ "generated": "2026-11-28",
+ "cagr": 0.04773954777543077,
+ "sharpe": 0.5568448352728476,
+ "maxdd": -0.1407824890849525,
+ "final_equity": 1.1777345625565094,
+ "n_periods": 884
 }

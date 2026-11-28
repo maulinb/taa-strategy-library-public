@@ -8,7 +8,20 @@ SOURCE:
   - Status: verified replication
   - What we implemented: If SPY 12M <= BIL 12M -> 100% AGG; else 100% strongest of SPY/EFA/EEM by 12M return. Monthly.
   - Our deviations: None material. Absolute check is SPY-vs-BIL only (per card philosophy). Distinct from strategy_gem4.py gem_3way_equity (non-functional EM selection; VEA/VWO tickers; old HAA-style run).
-  - Validation: Ours 8.02% CAGR / 0.46 Sharpe / -33.7% MaxDD daily (-22.2% monthly) (2008-07-28 to 2026-10-08) vs PortfolioDB 13.00% / 0.60 / -22.1% (31y). 1Y(Aug-2026): ours +36.1% vs pub +39.9% (leaderboard #1). YTD +22.7% vs +23.1% (near-exact).
+  - Validation: Ours 8.33% CAGR / 0.48 Sharpe / -33.7% MaxDD daily (-22.2% monthly) (2008-07-14 to 2026-11-10; re-measured Nov 19, 2026 after the #222 double-lag fix; 7.36%/0.43 pre-fix on the same path) vs PortfolioDB 13.00% / 0.60 / -22.1% (31y). 1Y(Aug-2026): ours +36.1% vs pub +39.9% (leaderboard #1). YTD +22.7% vs +23.1% (near-exact).
+  - EXTENDED MODE 2026-11-24 (defensive-extension audit §2, pushed to the
+    honest pre-GFC limit per Maulin's Nov 24 12:54 amendment; NEW mode only,
+    original gem_em unchanged): gem_em_ext uses proxies BIL→VFISX (only the
+    absolute-momentum benchmark, never held, so nearly free), AGG→VBMFX
+    (same Bloomberg Aggregate index; overlap cost dCAGR 0.00pp), and
+    EEM→VEIEX (FTSE vs MSCI EM; overlap cost dCAGR -0.64pp, disclosed).
+    Window → 2002-10-10 (binder EFA 2001-08-27 + 294 warmup rows).
+    Runner-verified: 9.91%/0.64/−38.52% daily (−27.45% monthly). MaxDDs are
+    reported on BOTH daily and monthly bases — do not compare across bases
+    (attempt-37 figures are monthly-basis). NOTE: the first runner trial
+    showed gem_em_ext starting 2008-07-14 — the module DATA_SOURCES still
+    lists BIL, which bound the panel; fixed by setting PANEL_UNIVERSE on
+    the class (per-mode panel scoping, same opt-in as GEMExact).
 
 Created on Fri Oct  9 2026
 
@@ -56,7 +69,7 @@ ALGORITHM INTUITION:
   Bets that recent winners keep winning (relative momentum picks the stronger market) and that uptrends persist (absolute momentum keeps you invested, downtrends move you to safety). It's two bets in one: cross-sectional (which market) and time-series (in or out).
 
 WHEN IT WORKS:
-  Sustained trending markets with clear leadership — e.g., US large-cap dominance 2013-2021, or clean bear markets like 2008 where the absolute filter exits early. Thrives when one asset class leads decisively for 6+ months. Validated: Ours 8.02% CAGR / 0.46 Sharpe / -33.7% MaxDD daily (-22.2% monthly) (2008-07-28 to 2026-10-08) vs PortfolioDB 13.00% / 0.60 / -22.1% (31y). 1Y(Aug-2026): ours +36.1% vs pub +39.9% (leaderboard #1). YT
+  Sustained trending markets with clear leadership — e.g., US large-cap dominance 2013-2021, or clean bear markets like 2008 where the absolute filter exits early. Thrives when one asset class leads decisively for 6+ months. Validated: Ours 8.33% CAGR / 0.48 Sharpe / -33.7% MaxDD daily (-22.2% monthly) (2008-07-14 to 2026-11-10; re-measured Nov 19, 2026 after the #222 double-lag fix; 7.36%/0.43 pre-fix on the same path) vs PortfolioDB 13.00% / 0.60 / -22.1% (31y). 1Y(Aug-2026): ours +36.1% vs pub +39.9% (leaderboard #1). YT
 
 WHEN IT DOESN'T:
   Choppy, rotation-heavy markets where leadership flips quarterly — the relative leg whipsaws between markets while the absolute leg lags. 2020 was the classic failure: long into the February crash on 12m momentum, then in cash for the rebound. Also suffers in grinding bears (2022) where the slow signal exits late.
@@ -112,7 +125,7 @@ from result import AlgoResult
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
 # from the FRED caches; parquet/csv are files.
 DATA_SOURCES = {
-    "yahoo": ["AGG", "BIL", "EEM", "EFA", "SPY"],
+    "yahoo": ["AGG", "BIL", "EEM", "EFA", "SPY", "VBMFX", "VEIEX", "VFISX"],
     "fmp": [],
     "fred": [],
     "parquet": [],
@@ -137,7 +150,34 @@ GEMEM_MODE_REGISTRY = {
             "else 100% strongest of SPY/EFA/EEM by 12M return; monthly"
         ),
     },
+    # Defensive-extension mode (Nov 24, 2026; audit §2, pushed to the
+    # honest pre-GFC limit per Maulin's Nov 24 12:54 amendment). NEW mode
+    # only; the original gem_em is untouched. Proxy chain, all real funds,
+    # all labeled: cash-benchmark BIL→VFISX (BIL is only the
+    # absolute-momentum benchmark, never held, so nearly free); defensive
+    # AGG→VBMFX (same Bloomberg Aggregate index; overlap cost vs AGG:
+    # dCAGR 0.00pp); EM leg EEM→VEIEX (FTSE vs MSCI EM index; monthly-ret
+    # corr 0.978, overlap cost vs EEM: dCAGR -0.64pp — disclosed, the
+    # honest price of the pre-2003 EM vehicle). Window → 2002-10-10
+    # (binder EFA 2001-08-27 + 294 warmup rows).
+    "gem_em_ext": {
+        "label": "GEM + Emerging Markets Dual Momentum (SPY/EFA/VEIEX) [extended: VEIEX/VFISX/VBMFX proxy]",
+        "tickers": {
+            "us": "SPY",  # absolute-momentum gate reference
+            "tbill": "VFISX",  # absolute-momentum benchmark (was BIL)
+            "defensive": "VBMFX",  # defensive parking when gate fails (was AGG)
+        },
+        "equities": ["SPY", "EFA", "VEIEX"],
+        "lookback_months": 12,
+        "citation": (
+            "PortfolioDB GEM+EM extended: 12M absolute check SPY vs VFISX "
+            "-> VBMFX; else 100% strongest of SPY/EFA/VEIEX by 12M return; monthly"
+        ),
+    },
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"GEMEmergingMarkets": ["gem_em", "gem_em_ext"]}
 
 
 # ============================================================
@@ -184,6 +224,14 @@ class GEMEmergingMarkets(Algo):
 
         self.all_assets = self.equities + [self.tbill, self.defensive]
         self.investable = sorted(set(self.all_assets))
+        # Runner restricts its panel to these columns (per-mode panel
+        # scoping, same opt-in as GEMExact): without this, the module's
+        # DATA_SOURCES (which still lists BIL for the original mode) would
+        # bind the _ext mode's panel to BIL's 2007 inception and void the
+        # extension (Nov 24, 2026: trial showed gem_em_ext starting
+        # 2008-07-14 instead of its extended 2002-10-10 start before
+        # this was set).
+        self.PANEL_UNIVERSE = set(self.investable)
         self._start_date = None
 
     # --------------------------------------------------------
@@ -251,7 +299,11 @@ class GEMEmergingMarkets(Algo):
 
         combined_index = monthly_weights.index.union(px.index).sort_values()
 
-        B_d = monthly_weights.reindex(combined_index).ffill().shift(1).reindex(px.index)
+        # #222: B must be decision-date aligned (Convention A). The runner
+        # applies the single execution lag via B.shift(1); the inner
+        # .shift(1) that was here stacked a second day, executing every
+        # monthly rebalance at T+2 instead of T+1 (#135 bug class).
+        B_d = monthly_weights.reindex(combined_index).ffill().reindex(px.index)
 
         B_d = B_d.fillna(0.0).reindex(columns=self.investable)
 

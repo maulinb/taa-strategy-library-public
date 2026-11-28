@@ -153,6 +153,9 @@ DMS_TRIAD_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"DMSTriad": ["triad_standard"]}
+
 
 # ============================================================
 # DMS TRIAD

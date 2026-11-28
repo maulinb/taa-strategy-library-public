@@ -67,6 +67,9 @@ def _from_yahoo(start=START):
     cl.index = pd.to_datetime(cl.index).tz_localize(None)
     if cl.empty:
         return None
+    empty_cols = [t for t in TICKERS if cl[t].dropna().empty]
+    if empty_cols:
+        return None
     return cl
 
 
@@ -130,6 +133,10 @@ def main():
         # Drop all-NaN rows (taa_prices weekend stubs); keep XL* history.
         cl = cl.dropna(how="all")
         if cl.empty:
+            return None
+        empty_cols = [t for t in TICKERS if cl[t].dropna().empty]
+        if empty_cols:
+            print(f"[pull_sector_etf_11] taa_prices empty for {empty_cols}", flush=True)
             return None
         return cl
 

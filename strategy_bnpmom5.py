@@ -21,6 +21,16 @@ SOURCE:
     index level via a non-remunerated hypothetical cash position;
     0.50%/yr fee charged daily; ETF legs in excess of 3-month USD LIBOR
     (proxied by the 3-month T-bill rate).
+  - Dual cash (Nov 20, 2026): the `bnpmom5_tbill` mode is the
+    library-principle variant — same selection/weighting/vol-target,
+    but the hypothetical cash position earns the 3-month T-bill
+    rate (TB3MS daily accrual, the same rate the excess legs are
+    measured against) instead of 0. The `bnpmom5` mode keeps the
+    brochure's non-remunerated cash bit-identical. Note the _tbill
+    mode is NOT the brochure index (the brochure index is
+    excess-return throughout); it is a total-return-on-cash variant,
+    and under leverage (scale up to 1.5) a negative cash weight
+    pays the T-bill rate as borrowing cost.
   - Our deviations: BNPP's 7 futures components are not investable via
     Yahoo; we substitute liquid ETF proxies (EWJ, IEF, BWX, IGOV, TLT,
     USO, GLD) -- documented in the substitution table below. The exact
@@ -35,6 +45,10 @@ SOURCE:
     FIND RESULTS. Windows, proxies, and fee treatment differ, so this is
     a shape/direction check (vol lands near the 5% target), not a
     point replication.
+  - Dual-cash trial (Nov 20, 2026; runner FILE_FILTER, Nov-10 panel,
+    2010-04-13 -> 2026-11-10; 2 ran, 0 omitted): bnpmom5 2.51%/0.46/
+    -14.78% bit-identical to the pre-change trial; bnpmom5_tbill
+    figures are in WHERE TO FIND RESULTS below.
 
 ALGORITHM INTUITION:
   The bet: cross-asset momentum persists at 6-month horizons, and a
@@ -95,8 +109,32 @@ PAPER-UNIQUE ITEMS:
     allows leverage at zero borrowing cost but states no cap).
   - Excess-return index: ETF legs enter as (total return - 3m USD LIBOR
     proxied by the 3m T-bill rate); futures legs enter unadjusted (no
-    money-market interest per brochure). Hypothetical cash earns 0.
+    money-market interest per brochure). Hypothetical cash earns 0 in
+    the `bnpmom5` mode; the `bnpmom5_tbill` mode pays the same 3m
+    T-bill rate on the cash sleeve (X[TBILL] = 1 + rf_d, rf_d from
+    TB3MS — the rate already used for the excess legs).
     0.50%/yr fee charged daily as a flat drag on the index level.
+  - rf-leg repair (Nov 2026, PR #183 follow-up): the monthly TB3MS rate
+    must apply EVERY trading day (rf_d = monthly rate / 252). The old
+    line `rf_m.reindex(px.index, method="ffill")` did NOT do that:
+    pandas reindex(method="ffill") is positional on the index, so on the
+    dense fred_cache index (a row most days, TB3MS NaN except the 1sts)
+    it returned NaN -- hence 0 after fillna -- on every day except
+    1st-of-month trading days, and months whose 1st fell on a
+    weekend/holiday contributed no rf at all (rf applied ~12 days/yr,
+    ~3% of the intended drag). PR #183's +0.8bp bnpmom5 move (3.3614% ->
+    3.3694% CAGR) was the difference between two broken variants: the
+    trading-day grid lets every month contribute its one day (562 vs 397
+    nonzero rf days). The repair drops the NaNs first --
+    `rf_m.dropna().reindex(px.index, method="ffill")` -- so the monthly
+    rate carries forward daily on EITHER cache grid (verified
+    bit-identical results on the old calendar-daily grid and the #183
+    trading-day grid). The simpler `.reindex().ffill()` was rejected: on
+    the old grid a Saturday-1st stamp is dropped by reindex and that
+    month silently keeps the previous month's rate (CAGR -0.6bp vs the
+    repair). Effect of the repair on current data (window 2010-04-13 ->
+    2026-11-10): CAGR 3.37% -> 2.51%, Sharpe 0.61 -> 0.46, MaxDD
+    -10.71% -> -14.78%.
   - Component substitution table (brochure component -> our proxy):
       SPY (SPDR S&P 500 ETF Trust)            -> SPY  (direct)
       EFA (iShares MSCI EAFE ETF)             -> EFA  (direct)
@@ -121,7 +159,9 @@ DRAWDOWN ANATOMY (all observed from our 2010-2026 backtest; the index
   1. 2022-2025 grind: peak 2022-03-08, trough 2025-04-08 (-14.78%),
      not recovered by 2026-10-13. Cause: the 2022 joint stock/bond
      selloff left almost no positive-momentum components, parking the
-     index in zero-yield cash while the 0.50% fee accrued; the
+     index in zero-yield cash while the 0.50% fee accrued (in the
+     `bnpmom5_tbill` mode the same stretch earns the T-bill rate on
+     the cash sleeve instead); the
      subsequent low-trend years offered few selectable trends, so the
      index ground sideways net of fees. Mechanism: a momentum
      selector's "defense" is cash, not hedges -- in regimes where
@@ -149,13 +189,39 @@ WHERE TO FIND RESULTS:
     not edit via this file's tooling; row to be added by the map
     maintainer.
   - Full library run: data/final_summary_report.csv (BNPMomentum5 mode).
-  - Smoke validation (2010-04-28 -> 2026-10-13, local taa_prices,
-    weekday calendar, Convention A shift): bnpmom5 2.91% CAGR /
-    0.53 Sharpe / -14.78% MaxDD; realized vol 5.48% (vs the 5% target);
-    avg component exposure 72.1%, avg cash 27.9%. Run
+  - Smoke validation (repaired rf leg, Nov 2026; standalone trial on
+    origin/main code, local taa_prices through 2026-11-10, weekday
+    calendar, Convention A shift): window 2010-04-13 -> 2026-11-10:
+    bnpmom5 2.51% CAGR / 0.46 Sharpe / -14.78% MaxDD; realized vol
+    5.51% (vs the 5% target); avg component exposure 72.4%, avg cash
+    27.6%. Pre-repair (defective rf leg) on the same window/data:
+    3.37% / 0.61 / -10.71% (new-cache grid; 3.36% on the old grid --
+    the PR #183 +0.8bp was the grid difference between two broken
+    variants). The previously recorded 2.91% / 0.53 / -14.78%
+    (2010-04-28 -> 2026-10-13) is superseded; its MaxDD already
+    matched the repaired code, not the shipped code. Run
     `python strategy_bnpmom5.py` for per-mode stats.
   - Published reference: BNP brochure as of Apr 30, 2026 (see SOURCE):
     since-start 4.33%/4.96% vol; 1Y 8.68%; 5Y -0.94%.
+  - Dual-cash (Nov 20, 2026; runner FILE_FILTER, Nov-10 panel,
+    2010-04-13 -> 2026-11-10; 2 ran, 0 omitted): bnpmom5_tbill
+    3.14%/0.57/-9.97% vs bnpmom5 2.51%/0.46/-14.78% (+0.63pp CAGR,
+    MaxDD 4.81pp shallower). Mean cash weight 27.6%; realized
+    gross T-bill yield on cash days 1.75%/yr; 18.1% of days the
+    cash leg is negative (levered — those days pay the T-bill rate
+    as borrowing cost). The earning leg moves this strategy ~6x
+    Maulin's "10bps" expectation: the cash share is large and
+    concentrated in the 2022-2025 grind when rates were high, so
+    the delta exceeds cash share x average yield. Full record in
+    the dual-cash file (see the record path in the trial note
+    above).
+
+  - pandas 3 compatibility (2026-11-16): _daily_targets() writes into
+    an explicit .values.copy() and rebuilds the target frame from it
+    (pandas 3 hands out read-only views under Copy-on-Write; the
+    in-place row writes raised "assignment destination is read-only",
+    and under pandas 2 the .values view shared memory with the frame
+    it now copies). Semantics-preserving; no logic change.
 
 MAINTENANCE NOTE FOR AI AGENTS:
   If you modify this strategy's logic, thresholds, universe, rebalance
@@ -214,20 +280,72 @@ DATA_SOURCES = {
 # ============================================================
 BNP_MOM5_MODE_REGISTRY = {
     "bnpmom5": {
-        "tickers": {"cash": "CASH"},
+        "tickers": {
+            "components": [
+                "SPY",
+                "EFA",
+                "EEM",
+                "IWM",
+                "EWJ",
+                "IEF",
+                "BWX",
+                "IGOV",
+                "TLT",
+                "HYG",
+                "EMB",
+                "USO",
+                "GLD",
+                "IYR",
+            ],
+            "cash": "CASH",
+        },
         "label": "BNP Paribas Momentum Multi-Asset 5 (labeled reconstruction)",
         "citation": (
             "BNP Paribas 'Introducing the BNP Paribas Momentum Multi-Asset "
             "5 Index' brochure (BNPIMOMA Index, launched Jan 27 2017): "
             "daily rebalance; up to 8 of 14 components selected by "
             "risk-adjusted positive momentum; risk-parity weighting; "
-            "5% vol target; 0.50%/yr fee; excess-return over 3m USD LIBOR."
+            "5% vol target; 0.50%/yr fee; excess-return over 3m USD LIBOR; "
+            "hypothetical cash is non-remunerated (earns 0)."
+        ),
+    },
+    "bnpmom5_tbill": {
+        "tickers": {
+            "components": [
+                "SPY",
+                "EFA",
+                "EEM",
+                "IWM",
+                "EWJ",
+                "IEF",
+                "BWX",
+                "IGOV",
+                "TLT",
+                "HYG",
+                "EMB",
+                "USO",
+                "GLD",
+                "IYR",
+            ],
+            "cash": "TBILL",
+        },
+        "label": "BNP Momentum Multi-Asset 5, T-bill cash (labeled reconstruction + library cash principle)",
+        "citation": (
+            "Same BNP Momentum 5 rule as bnpmom5; the hypothetical cash "
+            "position earns the 3-month T-bill rate (TB3MS daily accrual) "
+            "per the library cash principle (Nov 20, 2026) — NOT the "
+            "brochure's non-remunerated cash. A total-return-on-cash "
+            "variant of an excess-return index, not the brochure index."
         ),
     },
 }
 MODE_REGISTRY = {
     "bnpmom5": BNP_MOM5_MODE_REGISTRY["bnpmom5"],
+    "bnpmom5_tbill": BNP_MOM5_MODE_REGISTRY["bnpmom5_tbill"],
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"BNPMomentumMultiAsset5": ["bnpmom5", "bnpmom5_tbill"]}
 
 
 # 14 components: brochure component -> proxy ticker
@@ -288,12 +406,14 @@ TRADING_DAYS = 252
 # ============================================================
 # DATA
 # ============================================================
-def _load_inputs():
+def _load_inputs(components=None):
     """Daily adjusted closes for the 14 proxies + 3m T-bill rate.
 
     Raises loudly if a required file/ticker is missing (never silently
     degrades to a smaller universe).
     """
+    if components is None:
+        components = list(COMPONENTS)
     taa_path = ensure_cache("taa_prices.csv")
     if not os.path.exists(taa_path):
         raise FileNotFoundError(f"BNP Momentum 5 needs {taa_path}; refresh via data/pull_taa_prices.py")
@@ -303,10 +423,10 @@ def _load_inputs():
     # the last close across exchange holidays so no NaN poisons the
     # rolling windows below.
     px = px[px.index.dayofweek < 5]
-    missing = [t for t in COMPONENTS if t not in px.columns]
+    missing = [t for t in components if t not in px.columns]
     if missing:
         raise ValueError(f"BNP Momentum 5 missing price columns: {missing}")
-    px = px[COMPONENTS].astype(float).ffill()
+    px = px[components].astype(float).ffill()
 
     fred_path = ensure_cache("fred_cache.csv")
     if not os.path.exists(fred_path):
@@ -319,7 +439,7 @@ def _load_inputs():
     if "TB3MS" not in fred.columns:
         raise ValueError("fred_cache.csv lacks TB3MS for the LIBOR proxy leg")
     rf_m = fred["TB3MS"].astype(float) / 100.0
-    rf_d = rf_m.reindex(px.index, method="ffill") / TRADING_DAYS
+    rf_d = rf_m.dropna().reindex(px.index, method="ffill") / TRADING_DAYS
     rf_d = rf_d.fillna(0.0)
     return px, rf_d
 
@@ -388,7 +508,7 @@ def _daily_targets(score: pd.DataFrame, lt_vol: pd.DataFrame) -> pd.DataFrame:
     target = pd.DataFrame(0.0, index=idx, columns=cols)
     s_vals = score.values
     v_vals = lt_vol.values
-    t_vals = target.values
+    t_vals = target.values.copy()  # pandas 3: .values is a read-only view (CoW); the loop writes into it
     for i in range(len(idx)):
         s = s_vals[i]
         ok = np.isfinite(s) & (s > 0) & np.isfinite(v_vals[i]) & (v_vals[i] > 0)
@@ -399,7 +519,9 @@ def _daily_targets(score: pd.DataFrame, lt_vol: pd.DataFrame) -> pd.DataFrame:
         inv = 1.0 / v_vals[i][cols.get_indexer(names)]
         raw = pd.Series(inv / inv.sum(), index=names)
         t_vals[i, cols.get_indexer(raw.index)] = _water_fill(raw).values
-    return target
+    # t_vals is a copy (see above), so rebuild the frame from it --
+    # under pandas 2 the .values view shared memory with `target`.
+    return pd.DataFrame(t_vals, index=idx, columns=cols)
 
 
 def _apply_change_limit(target: pd.DataFrame) -> pd.DataFrame:
@@ -443,13 +565,16 @@ class BNPMomentumMultiAsset5(Algo):
         super().__init__(min_history_days=VOL_LT_D, **kwargs)
         self.config = config if config is not None else {}
         self.mode = mode
-        self.investable = list(COMPONENTS)
+        t = self.config.get("tickers") or {}
+        self.components = list(t.get("components", COMPONENTS))
+        self.cash = t.get("cash", CASH)
+        self.investable = list(self.components)
 
     # --------------------------------------------------------
     # DAILY EXECUTION (Convention A: decision-date weights)
     # --------------------------------------------------------
     def run_daily_direct(self, prices_daily: pd.DataFrame = None, initial_wealth: float = 1.0) -> AlgoResult:
-        px, rf_d = _load_inputs()
+        px, rf_d = _load_inputs(self.components)
         if prices_daily is not None:
             px = prices_daily
 
@@ -474,19 +599,24 @@ class BNPMomentumMultiAsset5(Algo):
         scale = scale.clip(lower=0.0)
 
         B = w_comp.mul(scale, axis=0)
-        B[CASH] = 1.0 - B.sum(axis=1)
+        B[self.cash] = 1.0 - B.sum(axis=1)
 
         # Warmup: weights need 252d of vol history + 20d realized vol.
         start = px.index[VOL_LT_D + VOL_REAL_D]
         B = B.loc[start:]
-        cols = COMPONENTS + [CASH]
+        cols = self.components + [self.cash]
         B = B.reindex(columns=cols).fillna(0.0)
 
         # X: excess-return relatives for components, 1.0 for cash,
         # minus the 0.50%/yr fee charged daily on the index level
-        # (flat drag since weights sum to 1).
+        # (flat drag since weights sum to 1). The _tbill mode pays
+        # the 3m T-bill rate on the cash sleeve instead (X[TBILL] =
+        # 1 + rf_d, the same daily rate the excess legs are measured
+        # against); the fee subtraction below still applies to it.
         X = pd.DataFrame(1.0, index=B.index, columns=cols)
-        X[COMPONENTS] = (1.0 + rx.reindex(B.index)[COMPONENTS]).fillna(1.0)
+        X[self.components] = (1.0 + rx.reindex(B.index)[self.components]).fillna(1.0)
+        if self.cash == "TBILL":
+            X[self.cash] = 1.0 + rf_d.reindex(B.index).fillna(0.0)
         X = X - ANNUAL_FEE / TRADING_DAYS
 
         res = AlgoResult(X, B, initial_wealth=initial_wealth)
@@ -513,7 +643,7 @@ def main():
         rets = (res.B.shift(1) * (res.X - 1)).sum(axis=1)
         equity = (1 + rets).cumprod()
         stats = compute_stats(equity)
-        active = res.B[COMPONENTS].sum(axis=1)
+        active = res.B[algo.components].sum(axis=1)
         print(
             f"Window: {equity.index[0].date()} -> {equity.index[-1].date()} | "
             f"CAGR: {stats['CAGR']:.2%} | Sharpe: {stats['Sharpe']:.2f} | "
@@ -521,7 +651,7 @@ def main():
         )
         print(
             f"  Avg component exposure: {active.mean():.1%} | "
-            f"Avg cash: {res.B[CASH].mean():.1%} | "
+            f"Avg cash: {res.B[algo.cash].mean():.1%} | "
             f"Realized vol (ann.): "
             f"{rets.std() * np.sqrt(252):.2%}"
         )

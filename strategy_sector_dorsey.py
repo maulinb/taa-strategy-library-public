@@ -125,6 +125,9 @@ MODE_REGISTRY = {
     "dorsey_bottomq": {"mode": "dorsey_bottomq", "tickers": dict(_TICKERS)},
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"DorseySectorRotation": ["dorsey_topq", "dorsey_bottomq"]}
+
 MODE_PARAMS = list(MODE_REGISTRY)
 
 

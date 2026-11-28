@@ -332,6 +332,7 @@ if _ROOT not in sys.path:
 
 from algo import Algo  # noqa: E402
 from data.ensure_cache import ensure_cache  # noqa: E402
+from taa_common.metrics import perf_stats  # noqa: E402
 
 # Required data cache (registered builder: data/pull_taa_prices.py).
 # No-op while data/taa_prices.csv exists and is non-empty.
@@ -390,6 +391,9 @@ MODE_REGISTRY = {
     "voltarget": {"label": "Vol Target — 4 latched MAs voted, vol-sized TQQQ weight, rest BIL (target_vol 0.35)"},
     "qqq_bh": {"label": "QQQ buy-and-hold benchmark (Nasdaq-100 proxy)"},
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"TripodAlgo": ["tripod", "voltarget", "qqq_bh"]}
 
 _CACHE = {}
 
@@ -642,11 +646,11 @@ def _stats(rets):
     if len(r) == 0:
         return {"n": 0, "cagr": np.nan, "sharpe": np.nan, "maxdd": np.nan, "mar": np.nan}
     eq = (1 + r).cumprod()
-    yrs = len(r) / 252
-    cagr = eq.iloc[-1] ** (1 / yrs) - 1 if yrs > 0 else np.nan
-    vol = r.std(ddof=1) * np.sqrt(252)
-    sharpe = (r.mean() * 252) / vol if vol > 0 else np.nan
-    maxdd = (eq / eq.cummax() - 1).min()
+    # Canonical definitions, proposal #34
+    s = perf_stats(eq)
+    cagr = s["CAGR"]
+    sharpe = s["Sharpe"]
+    maxdd = s["MaxDD"]
     mar = cagr / abs(maxdd) if maxdd < 0 else np.nan
     dd = eq / eq.cummax() - 1
     trough = dd.idxmin()

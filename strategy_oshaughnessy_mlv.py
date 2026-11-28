@@ -40,11 +40,16 @@ SOURCE:
     inception 12/01/2001): gross Sharpe 0.58 vs Russell 1000 Value 0.43;
     upside capture 114.4 / downside 97.6. Our PIT window starts Dec-2017
     (fundamentals panel begins Jan-2016; buyback yield needs T-12), so
-    no exact replication is possible. Observed 2018-01-2026-10:
-    top-decile 9.20%/0.54/-35.2%, top-quintile 10.81%/0.63/-36.9% vs
-    IWD (Russell 1000 Value ETF) 10.75%/0.66/-38.5% and SPY
-    14.59%/0.82/-33.7% — the quintile mode tracks the benchmark OSAM
-    uses almost exactly; the concentrated decile lags on this window.
+    no exact replication is possible. Observed 2018-01-2026-10 (total-
+    return OHLCV, Nov 2026): top-decile 12.49%/0.69/-35.9%,
+    top-quintile 13.20%/0.74/-35.3% vs IWD (Russell 1000 Value ETF)
+    10.75%/0.66/-38.5% and SPY 14.59%/0.82/-33.7% — both modes now
+    beat the benchmark OSAM uses. Split of the Nov 2026 correction:
+    (a) restoring the Dec-2017/2022/2023 rebalances alone (raw panel)
+    gave 9.20%/0.54/-35.2% and 10.81%/0.63/-36.9% -- exactly the
+    Oct-13 validation figures, which the shipped code had failed to
+    reproduce; (b) the total-return panel then added +3.29pp (decile)
+    / +2.39pp (quintile) CAGR -- the raw panel had excluded dividends.
     OSAM's numbers are net of a different (undisclosed) weighting and
     a 2001+ window including the value-friendly 2000s.
 
@@ -82,15 +87,19 @@ PAPER-UNIQUE ITEMS:
   - Costs: 2bps half-turnover at next open (Maulin's standing cost).
 
 DRAWDOWN ANATOMY:
-  (Observed on the Dec-2017-2026 validation window; episode attribution
-  inferred — needs review via holdings-level decomposition.)
+  (Observed on the Dec-2017-2026 validation window, total-return panel,
+  equity_net; episode attribution inferred — needs review via
+  holdings-level decomposition.)
   - Mar-2020: observed MaxDD trough 2020-03-23 for both modes
-    (-35.2% decile, -36.9% quintile; peaks mid-Jan/Feb-2020). The cheap-
+    (-35.9% decile, peak 2020-02-19, recovered 2020-06-08; -35.3%
+    quintile, peak 2020-02-12, recovered 2020-07-31). The cheap-
     cyclical/energy loading in the value pillar fell harder than the
     broad market — the classic value-factor crash signature.
-  - 2022: the composite's natural habitat — rate shock punished
-    long-duration growth; relative drawdown vs S&P 500 should be
-    shallowest here (verify vs IWD attribution).
+  - 2022: second-worst episode, trough 2022-09-30 (-26.4% decile,
+    peak 2021-12-29, recovered 2024-01-30; -24.1% quintile, peak
+    2022-01-04, recovered 2023-07-31). Rate shock punished
+    long-duration growth; the value composite held up relatively
+    better than in Mar-2020 but still drew down with the market.
   - 2023-24 mega-cap rally: tracking-error drawdown vs cap-weighted
     benchmarks (not an absolute drawdown) — the cost of avoiding
     expensive winners.
@@ -124,6 +133,7 @@ import pandas as pd
 
 from algo import Algo
 from result import AlgoResult
+from taa_common.metrics import perf_stats
 from trading_calendar import month_end
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "data"))
@@ -139,13 +149,13 @@ DATA_SOURCES = {
     "yahoo": ["SPY"],
     "fmp": [],
     "fred": [],
-    "parquet": ["fundamentals_ttm_pit.parquet", "sp500_ohlcv.parquet"],
+    "parquet": ["fundamentals_ttm_pit.parquet", "sp500_ohlcv_tr.parquet"],
     "csv": ["divyield_ttm.csv", "oshaughnessy_mlv_validation_20261013.csv"],
 }
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "data")
-SP500_OHLCV = os.path.join(DATA, "sp500_ohlcv.parquet")
+SP500_OHLCV = os.path.join(DATA, "sp500_ohlcv_tr.parquet")
 try:
     FUND_CACHE = ensure_cache("fundamentals_ttm_pit.parquet")
 except Exception:
@@ -189,7 +199,11 @@ MODE_REGISTRY = {k: None for k in MODE_PARAMS}  # filled after class def
 # DATA
 # ============================================================
 def load_ohlcv():
-    px = pd.read_parquet(ensure_cache("sp500_ohlcv.parquet")).sort_index()
+    # Total-return OHLCV (data/build_ohlcv_tr.py): raw FMP OHLCV x Yahoo
+    # total-return-close factor, so dividends are INCLUDED in returns.
+    # The raw panel (sp500_ohlcv.parquet) excludes dividends and
+    # understated this value screen by ~3.3-4.1pp/yr (Nov 2026 fix).
+    px = pd.read_parquet(ensure_cache("sp500_ohlcv_tr.parquet")).sort_index()
     return (px["Close"].astype(float), px["Open"].astype(float), px["Volume"].astype(float))
 
 
@@ -244,13 +258,18 @@ class OShaughnessyMLV(Algo):
     def _composite(self, T, members, closes_m, fund, divy_m):
         """Composite z-score Series for members at month-end T (PIT)."""
 
-        def _row(panel, members):
-            if T in panel.index:
-                return panel.loc[T].reindex(members)
-            # Fundamental panels keep calendar month-end labels while T is
-            # the last trading day (month-end relabel, 9c7781b): match by
-            # month, never by a later month.
-            same = panel.index.to_period("M") == T.to_period("M")
+        def _row(panel, members, when=None):
+            """Row for month-end `when` (default T), month-matched.
+
+            Fundamental panels keep calendar month-end labels while T is
+            the last trading day (month-end relabel, 9c7781b): match by
+            month, never by a later month. Exact-date matching silently
+            returns NaN when the target date is a weekend/holiday.
+            """
+            when = T if when is None else when
+            if when in panel.index:
+                return panel.loc[when].reindex(members)
+            same = panel.index.to_period("M") == when.to_period("M")
             if not same.any():
                 return pd.Series(np.nan, index=members)
             return panel.loc[same].iloc[-1].reindex(members)
@@ -280,11 +299,11 @@ class OShaughnessyMLV(Algo):
         # --- Shareholder-yield pillar ---
         T12 = T - pd.DateOffset(months=12)
         sh_now = _row(fund["shares"], members)
-        sh_prev = (
-            fund["shares"].loc[T12].reindex(members)
-            if T12 in fund["shares"].index
-            else pd.Series(np.nan, index=members)
-        )
+        # Month-matched lookup (fixed Nov 2026): the old exact-date
+        # .loc[T12] returned all-NaN when T12 fell on a weekend --
+        # Dec-2017/2022/2023 rebalances then had an empty composite
+        # and the strategy sat in cash through 2023-24.
+        sh_prev = _row(fund["shares"], members, T12)
         buyback_y = (sh_prev - sh_now) / sh_prev
         y = pd.DataFrame(
             {
@@ -308,7 +327,13 @@ class OShaughnessyMLV(Algo):
         divy_m = month_end(divy[divy.notna().any(axis=1)], "last")
         dv20 = month_end(volumes.rolling(20).mean(), "last") * closes_m
 
-        rebals = [T for T in months if T.month == 12 and T >= pd.Timestamp("2017-12-31")]
+        # First viable rebalance is Dec-2017 (buyback yield needs T-12
+        # shares; the fundamentals panel begins Jan-2016). Cutoff is
+        # 2017-12-01, not 2017-12-31: after the month-end relabel
+        # (9c7781b) Dec-2017's label is the last trading day
+        # (2017-12-29), which a 2017-12-31 cutoff silently excludes
+        # (fixed Nov 2026, same root cause as the sh_prev bug).
+        rebals = [T for T in months if T.month == 12 and T >= pd.Timestamp("2017-12-01")]
         B = pd.DataFrame(0.0, index=rebals, columns=list(closes.columns))
 
         for T in rebals:
@@ -345,17 +370,18 @@ class OShaughnessyMLV(Algo):
 
 MODE_REGISTRY = {k: OShaughnessyMLV for k in MODE_PARAMS}
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"OShaughnessyMLV": ["oshaughnessy_mlv", "oshaughnessy_mlv_quintile"]}
+
 
 # ============================================================
 # VALIDATION
 # ============================================================
 def _metrics(equity):
-    rets = equity.pct_change().dropna()
+    # Canonical definitions, proposal #34
+    s = perf_stats(equity)
     years = (equity.index[-1] - equity.index[0]).days / 365.25
-    cagr = (equity.iloc[-1] / equity.iloc[0]) ** (1 / years) - 1 if years > 0 else 0.0
-    sharpe = rets.mean() / rets.std() * np.sqrt(252) if rets.std() > 0 else 0.0
-    maxdd = (equity / equity.cummax() - 1).min()
-    return cagr, sharpe, maxdd, years
+    return s["CAGR"], s["Sharpe"], s["MaxDD"], years
 
 
 def main():

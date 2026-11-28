@@ -175,6 +175,9 @@ FKO_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"FKOVolTime": ["fko_voltime", "fko_voltime_lev", "fko_voltime_ewma"]}
+
 
 # ============================================================
 # DATA

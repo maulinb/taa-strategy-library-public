@@ -58,10 +58,22 @@ SOURCE:
         library long/short strategies; the inverse-vol tilt is kept.
     (f) No portfolio-level 15% vol rescaling and no transaction costs
         (repo convention: gross).
+    (g) OLS TRAINING PROPAGATION (fixed Nov 17, 2026): each training
+        month's features are propagated with the graph in effect at
+        that month (the year-end graph then in force); training rows
+        whose in-effect graph does not exist yet are skipped. Before
+        the fix, every historical training month was propagated with
+        the refit year's year-end graph — a future-graph lookahead in
+        coefficient estimation that contradicted the "all causal"
+        claim above (the out-of-sample signal path was already
+        causal). Results changed; see Validation.
   - Validation: run `python3 strategy_networkmom.py`; per-mode CSV at
     data/networkmom_validation_*.csv (gitignored, regenerable).
-    Measured 2011-12 -> 2026-10 (monthly): networkmom 1.52% CAGR /
-    0.11 Sharpe / -7.31% MaxDD vs ownmom 1.18% / 0.08 / -11.48%.
+    Measured 2011-12 -> 2026-10 (monthly, __main__ path): networkmom
+    1.82% CAGR / 0.52 Sharpe / -12.31% MaxDD vs ownmom 1.18% / 0.37 /
+    -11.48% (after the Nov 17, 2026 causal-propagation fix (g);
+    pre-fix networkmom measured 1.52% / 0.48 / -7.31% on the same
+    path; ownmom is unaffected by the fix and identical pre/post).
     The paper's 1.51 vs 1.13 Sharpe gap does NOT reproduce on this
     universe/period - documented negative (see WHEN IT DOESN'T).
 
@@ -90,12 +102,14 @@ WHEN IT WORKS:
 
 WHEN IT DOESN'T (observed):
   Our reconstruction earns ~zero on the 17-ETF universe, 2012-2026:
-  networkmom 1.52% CAGR / 0.11 Sharpe / -7.31% MaxDD vs ownmom 1.18% /
-  0.08 / -11.48% - the network adds nothing over the own-momentum
-  baseline, and a daily-frequency diagnostic is outright negative
-  (networkmom -0.70 / ownmom -0.30 Sharpe). The 2021 monthly
-  information coefficient averages -0.016: the lead-lag rank graph
-  carries no predictive power here. Likely causes: (1) 17 equity-beta-
+  networkmom 1.82% CAGR / 0.52 Sharpe / -12.31% MaxDD vs ownmom 1.18% /
+  0.37 / -11.48% - the network adds little over the own-momentum
+  baseline (a modest Sharpe gap bought with a deeper drawdown), and a
+  daily-frequency diagnostic on the pre-fix build was outright
+  negative (networkmom -0.70 / ownmom -0.30 Sharpe). The 2021 monthly
+  information coefficient averaged -0.016 on the pre-fix build: the
+  lead-lag rank graph carries no demonstrated predictive power here.
+  Likely causes: (1) 17 equity-beta-
   dominated ETFs vs the paper's 64 diverse futures - little genuine
   cross-asset spillover to learn; (2) 2012-2026 is a secular bull market
   with few of the crisis regimes where the paper's edge concentrates;
@@ -119,19 +133,21 @@ PAPER-UNIQUE ITEMS:
   - Symmetric non-negative adjacency with D^{-1/2}AD^{-1/2}
     normalization so highly-connected assets don't dominate.
 
-DRAWDOWN ANATOMY (observed):
-  Monthly 2011-12-30 -> 2026-10-12, networkmom mode (1.52% CAGR /
-  0.11 Sharpe). Drawdowns are shallow because the book is return-free,
+DRAWDOWN ANATOMY (observed; re-measured Nov 17, 2026 on the
+  causal-propagation-fixed build — the pre-fix curve's MaxDD was
+  -7.31% over a different episode shape):
+  Monthly 2011-12-30 -> 2026-10-12, networkmom mode (1.82% CAGR /
+  0.52 Sharpe). Drawdowns are shallow because the book is return-free,
   not because it hedges well:
-  1. 2021-07-30 -> 2022-10-31 (-7.3%, MaxDD) -> recovered 2024-07-31.
+  1. 2021-07-30 -> 2022-09-30 (-12.31%, MaxDD) -> recovered 2025-06-30.
      The 2022 bear market: the long-biased book (pooled OLS intercept
      captures the bull-market drift) bled as equity trends broke; the
      network's short signals did not compensate.
-  2. 2015-04-30 -> 2016-03-31 (-4.9%) -> recovered 2019-08-30. A
-     grinding 3+ year underwater period in a directionless market -
-     the network flips positions on noise (324% annualized turnover)
-     with no compensating edge.
-  3. 2019-12-31 -> 2020-03-31 (-3.7%) -> recovered 2020-07-31. COVID
+  2. 2014-06-30 -> 2016-01-29 (-4.55%) -> recovered 2016-06-30. A
+     grinding underwater period in a directionless market - the
+     network flips positions on noise (107% annualized turnover
+     post-fix; 324% pre-fix) with no compensating edge.
+  3. 2020-01-31 -> 2020-03-31 (-3.39%) -> recovered 2020-07-31. COVID
      whipsaw: monthly signals could not react to the vertical crash
      and snapback.
   Lesson: without a real spillover edge, the machinery (graph +
@@ -327,6 +343,9 @@ NETWORKMOM_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"NetworkMomentum": ["networkmom", "ownmom"]}
+
 
 class NetworkMomentum(Algo):
     """Network momentum on a lead-lag momentum-rank graph (monthly)."""
@@ -393,23 +412,44 @@ class NetworkMomentum(Algo):
         month_ends = self._month_ends(days)
         me_pos = np.array([days.get_loc(t) for t in month_ends])
 
-        # Annual graph + OLS refits at year-ends >= REFIT_START_YEAR.
-        graphs, betas = {}, {}
-        for y in range(REFIT_START_YEAR, days[-1].year + 1):
+        # Graphs learned at EVERY year-end (the training fix below needs
+        # the graph that was in effect at each historical training month,
+        # not just refit years >= REFIT_START_YEAR). Windows are identical
+        # to before for every year.
+        rank_df = pd.DataFrame(rank, index=days, columns=assets)
+        graphs = {}
+        for y in range(days[0].year, days[-1].year + 1):
             ye = pd.Timestamp(f"{y}-12-31")
             d0 = ye - pd.offsets.BDay(GRAPH_LOOKBACK * 2)
-            rwin = pd.DataFrame(rank, index=days, columns=assets).loc[d0:ye].tail(GRAPH_LOOKBACK)
-            A = _learn_graph(rwin).values
-            graphs[y] = A
+            rwin = rank_df.loc[d0:ye].tail(GRAPH_LOOKBACK)
+            graphs[y] = _learn_graph(rwin).values
 
+        # Annual OLS refits at year-ends >= REFIT_START_YEAR.
+        betas = {}
+        for y in range(REFIT_START_YEAR, days[-1].year + 1):
             # Pooled OLS training: month-ends up to Nov of year y.
             t1 = pd.Timestamp(f"{y}-11-30")
             tr = me_pos[month_ends <= t1]
+            tr_dates = month_ends[month_ends <= t1]
             Xrows, yrows = [], []
-            for p0, p1 in zip(tr[:-1], tr[1:], strict=True):
+            for (p0, p1), t0 in zip(zip(tr[:-1], tr[1:], strict=True), tr_dates[:-1], strict=True):
                 Ud = Uarr[p0]
                 if self.mode == "networkmom":
-                    Ud = self._propagate(Ud, A)
+                    # CAUSAL PROPAGATION (fixed Nov 17, 2026): propagate
+                    # this training month's features with the graph in
+                    # effect at that month — the same graph the signal
+                    # path would have used (year-end graph of year yy_p).
+                    # Before the fix, ALL historical training months were
+                    # propagated with the refit year's graph (learned from
+                    # data through Dec y) — a future-graph lookahead in
+                    # coefficient estimation. Rows whose in-effect graph
+                    # does not exist or has no edges are skipped: their
+                    # network features cannot be formed causally.
+                    yy_p = t0.year if t0.month == 12 else t0.year - 1
+                    A_p = graphs.get(yy_p)
+                    if A_p is None or not (A_p > 0).any():
+                        continue
+                    Ud = self._propagate(Ud, A_p)
                 ok = np.isfinite(Ud).all(axis=1)
                 if not ok.any():
                     continue

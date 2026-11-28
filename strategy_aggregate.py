@@ -333,6 +333,19 @@ class StrategyAggregator(Algo):
 
 MODE_REGISTRY = {k: StrategyAggregator for k in MODE_PARAMS}
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "StrategyAggregator": [
+        "bates_granger",
+        "strat_risk_parity",
+        "bma",
+        "equal_weight",
+        "stacking",
+        "bg2_minvar",
+        "bg4_discounted",
+    ],
+}
+
 
 def main():
     from utils_plotting import compute_stats

@@ -42,6 +42,8 @@ Builder-grade implementation spec. Source of truth for the code:
 | `targetvol_rv` | Trailing 21-row realized vol | Backward-looking forecast. Best CAGR of the three variants; highest turnover. |
 | `targetvol_iv` | VIX/100 implied vol | Forward-looking forecast. Lowest realized vol (undershoots target — VIX premium); best MaxDD. |
 | `targetvol_combo` | 50/50 average of RV and IV | **Headline mode** (the ledger's quoted variant). Realized vol closest to the 10% target; best Sharpe. |
+| `targetvol_rv_ext` | Trailing 21-row realized vol | Same as `targetvol_rv`; cash leg is the DTB3-accrued TBILL series (§12). |
+| `targetvol_combo_ext` | 50/50 average of RV and IV | Same as `targetvol_combo`; cash leg is the DTB3-accrued TBILL series (§12). |
 | `spy_bh` | — (no forecast) | SPY buy-and-hold benchmark. Its own mode with its own row everywhere — the viability comparison is against this mode. No costs. |
 
 Registry: `TARGETVOL_MODE_REGISTRY` in `strategy_targetvol.py`,
@@ -363,3 +365,30 @@ test if any asserted number moves, and the paper-map rows'
 `results_comparison` if the validation story changes. Stale docs
 are worse than no docs — mark "needs review" rather than leaving
 wrong numbers.
+
+## 12. Low-drawdown `_ext` modes (Nov 25, 2026, batch D1)
+
+Same rules, same 10% vol target; only the cash leg changes from BIL
+to TBILL, the synthetic DTB3-accrued T-bill series (FRED DTB3, monthly
+rate accrued at the prior month-end rate, spread geometrically over
+the month's trading days — the `strategy_ivy.py` pattern; DTB3 in
+`data/fred_cache.csv` covers 1954-01-04→2026-11-06). TBILL earns
+1.52%/yr vs BIL 1.41%/yr over 2007-05-30→2026-11-23 (gross). This
+strategy is SELF_LOADING and ignores the runner panel: `_load_panel`
+substitutes the synthetic TBILL series for the BIL column when
+`cash="TBILL"`, and `run()` generalizes the `"BIL"` literals to
+`cash = self.config["tickers"]["cash"]` (the (1−w) residual, the
+portfolio formula, and the buy-and-hold branch all follow the mode's
+cash leg, including levered negative-cash days).
+
+| Mode | Cash | Full window (total-return leg) | Overlap window 2007-07-02→2026-11-23 |
+|---|---|---|---|
+| `targetvol_rv_ext` | TBILL | 8.22% / 0.74 / −32.55% / −30.83%, 1993-03-03→2026-11-23 | 8.11% / −25.40% / −22.32% vs original 8.10% / −25.33% / −22.25% (+0.01pp) |
+| `targetvol_combo_ext` | TBILL | 7.02% / 0.82 / −26.94% / −25.74%, 1993-03-03→2026-11-23 | 6.62% / −23.76% / −21.27% vs original 6.59% / −23.64% / −21.18% (+0.03pp) |
+
+Figures are CAGR / Sharpe / MaxDD-daily / MaxDD-monthly from the
+FILE_FILTER trial grading output (55 ran, 0 omitted). The deeper
+full-window MaxDDs (−32.55% / −26.94% vs the originals' −25.33% /
+−23.64%) are genuine long-window drawdowns (the extended window
+includes the 2000–02 bear with levered weights), not a cash effect:
+on the shared window the `_ext` reproduces the original to the digit.

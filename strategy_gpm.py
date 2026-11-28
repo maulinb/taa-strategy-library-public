@@ -9,6 +9,14 @@ SOURCE:
   - What we implemented: zi=ri(1-ci); crash-protection share (12-n)/6; top-3 risk assets.
   - Our deviations: Verified.
   - Validation: Ours 5.99%/0.6968/-14.19% (GPM, 2008-06-02→2026-10-08) vs SPY B&H 11.85%/0.60/−50.7%, SPY-200D 9.79%/0.78/−24.4% (same window); no paper figure on file
+  - FIX 2026-11-14 (#13, MONTHEND): month-ends moved from calendar month-ends
+    (`resample("ME").last()`) to last trading days (`trading_calendar.month_end(..., "last")`).
+    The old daily loop skipped every rebalance whose calendar month-end had no panel row
+    (26 of 236 months, 11%). Runner trial, frozen Nov 10, 2026 snapshot: gpm 6.44% -> 7.45%
+    CAGR / 0.78 -> 0.89 Sharpe / -16.03% -> -12.81% MaxDD (2007-05-30 -> 2026-11-10). Signals
+    verified bit-identical (max abs diff 0.00e+00); the move is the restored rebalances,
+    concentrated in skipped-month follow-ons (2008-12 +4.1pp, 2011-08 +4.5pp). The standalone
+    Oct-08 validation figures above are pre-fix; re-measure at the next validation run.
 
 Generalized Protective Momentum (GPM)
 - Faithful replication of Keuning & Keller / AllocateSmartly spec
@@ -68,6 +76,7 @@ import yfinance as yf
 
 from algo import Algo
 from result import AlgoResult
+from trading_calendar import month_end
 from utils_plotting import plot_standard_dashboard
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
@@ -110,6 +119,9 @@ GPM_MODE_REGISTRY = {
 
 MODE_REGISTRY = GPM_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"GeneralizedProtectiveMomentum": ["gpm"]}
+
 
 class GeneralizedProtectiveMomentum(Algo):
     @staticmethod
@@ -143,7 +155,9 @@ class GeneralizedProtectiveMomentum(Algo):
     def _compute_zi(self, prices_m: pd.DataFrame) -> pd.DataFrame:
         """Calculates the GPM Momentum Score (zi) as in Keuning & Keller."""
         # Ensemble Momentum (ri): average of 1, 3, 6, 12-month returns
-        r_avg = pd.concat([prices_m.pct_change(i) for i in [1, 3, 6, 12]], axis=1).groupby(level=0, axis=1).mean()
+        # NOTE (pandas 3): DataFrame.groupby(axis=1) was removed; the transpose
+        # form below is the documented equivalent (same fix as strategy_gpmv.py).
+        r_avg = pd.concat([prices_m.pct_change(i) for i in [1, 3, 6, 12]], axis=1).T.groupby(level=0).mean().T
 
         # Correlation (ci) to equal-weighted risk universe over 12 months
         returns_m = prices_m.pct_change().fillna(0)
@@ -160,8 +174,12 @@ class GeneralizedProtectiveMomentum(Algo):
         # Ensure all tickers valid from a common start
         S_clean, first_valid = self.strip_until_all_tickers_valid(S)
 
-        # Monthly prices (month-end)
-        prices_m = S_clean[S_clean.notna().any(axis=1)].resample("ME").last()
+        # Monthly prices (month-end, last TRADING day — §2.2; the old
+        # resample("ME").last() labelled months with calendar month-ends,
+        # so the daily loop's `date in B_m.index` silently skipped the
+        # rebalances whose calendar month-end had no panel row (26 of 236
+        # months, measured 2026-11-14).
+        prices_m = month_end(S_clean[S_clean.notna().any(axis=1)], "last")
 
         # GPM scores
         zi = self._compute_zi(prices_m)

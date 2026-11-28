@@ -9,6 +9,23 @@ SOURCE:
   - What we implemented: Rank 7 funds on mom/vol/corr: L=1·rank(R)+0.5·rank(V)+0.5·rank(C); top 3; negative 4m return → cash.
   - Our deviations: FIXED Oct 8 2026 to exact paper spec (was: top-4 by 12m ret/vol with dead crash branch). Replication: 14.02% CAGR 1998–2012 vs paper ~14.2%.
   - Validation: Ours 14.02% (1998-2012 (full), MF proxies, QRAAX→^SPGSCI) vs paper ~14.2% (1998–2012) vs BestFolio rebuild 14.6% (1998–2012) — match; NOTE: spy200 'FAA' row 6.55%/0.5085/-32.21% is PRE-FIX (old top-4, no crash filter). NOTE: __main__ demo runs 2008+ daily-data variant (6.81% CAGR/-10.27% MaxDD), not the 1998-2012 paper replication above.
+  - _ext modes (Nov 25, 2026; low-drawdown audit §3): faa2_ext, faa2_sahm_ext,
+    FlexibleAssetAllocation_ext (copy of faa2_sahm) — same rules; VEA leg
+    chain-linked from EFA and BND leg from AGG, both at the ETFs' first
+    valid dates 2007-07-26 (VEA) / 2007-04-10 (BND). PROXY, different
+    index: EFA is the MSCI EAFE index vs VEA's FTSE Developed index; AGG
+    vs BND are the same Bloomberg US Aggregate index via two issuers
+    (splice-equivalent leg). Measured overlap costs (panel, total-return
+    legs): EFA vs VEA −0.45pp/yr (2007-07-26→2026-11-23); AGG vs BND ~0.
+    The ranking panel keeps SPY as an 8th ranked column exactly as the
+    original (compute_monthly_weights ranks every panel column); the
+    proxies EFA/AGG are never ranked. Earliest start 2006-06-30 (DBC
+    2006-02-06 binds at +4m). Trial (Nov 25, 2026): overlap window
+    reproduces the original to the digit for all three modes; full windows
+    2006-06-30→2026-11-23 (CAGR/Sharpe/MaxDD-d/MaxDD-m): faa2_sahm_ext
+    8.69%/0.91/−17.31%/−11.27%; faa2_ext 8.53%/0.93/−10.59%/−9.05%;
+    FlexibleAssetAllocation_ext 8.69%/0.91/−17.31%/−11.27% (identical to
+    faa2_sahm_ext, as designed — same config, same panel).
 
 Flexible Asset Allocation (FAA) — Keller & van Putten (2012)
 Monthly Signal + Daily Fixed-Shares
@@ -60,6 +77,16 @@ PAPER-UNIQUE ITEMS:
   across the 10 defensive algos, ~80% fewer false defensive months, at the
   cost of halved crisis hit rate. Existing modes are untouched.
 
+  Tie-break enforcement (Nov 18, 2026): the spec always defined
+  composite-score ties to go to the earlier fund in the fixed universe
+  order, but the code ranked L in the runner panel's column order, which
+  varied per process (set iteration) — faa2 CAGRs 7.22/7.55/8.35/7.27%
+  across four runs. compute_monthly_weights now reorders L to
+  RISKY_ASSETS order before rank(method="first") (any extra panel ticker
+  falls back to alphabetical order at the end), and
+  run_all_strategies.py sorts per-run tickers so every panel is
+  deterministic. No change to the paper rule itself.
+
 DRAWDOWN ANATOMY:
   - Episode: Mar 2020: -15% to -25% despite diversification
     Cause: correlation breakdown (all assets fell together)
@@ -106,13 +133,14 @@ from matplotlib import gridspec
 
 from algo import Algo
 from result import AlgoResult
+from taa_common.ext_splice import scope_like_runner, splice_and_scope
 from trading_calendar import month_end
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
 # from the FRED caches; parquet/csv are files.
 DATA_SOURCES = {
-    "yahoo": ["BND", "DBC", "SHY", "SPY", "VEA", "VNQ", "VTI", "VWO"],
+    "yahoo": ["AGG", "BND", "DBC", "EFA", "SHY", "SPY", "VEA", "VNQ", "VTI", "VWO"],
     "fmp": [],
     "fred": [],
     "parquet": [],
@@ -145,6 +173,9 @@ FAA2_MODE_REGISTRY = {
 
 MODE_REGISTRY = FAA2_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"FlexibleAssetAllocation": ["faa2", "faa2_sahm", "faa2_ext", "faa2_sahm_ext", "flexibleassetallocation_ext"]}
+
 
 # --- Sahm-gated variants (ticket #78; Maulin decision 2026-10-15) ---
 # Each existing mode gets a "<mode>_sahm" twin that is IDENTICAL except the
@@ -164,6 +195,28 @@ for _k in list(FAA2_MODE_REGISTRY):
 del _k, _cfg
 
 
+# --- Low-drawdown extensions (Nov 25, 2026; audit §3) ---
+# faa2_ext / faa2_sahm_ext / flexibleassetallocation_ext: same rules; the
+# VEA/BND legs are chain-linked from EFA/AGG (PROXY, different index for
+# the VEA leg). flexibleassetallocation_ext copies the faa2_sahm config
+# (the "FlexibleAssetAllocation" §13 row duplicates faa2_sahm); its runner
+# key is lowercase because from_registry lowercases the mode. Overlap
+# window reproduces the original to the digit. Earliest honest start
+# 2006-06-30. Added after the Sahm loop on purpose: _ext modes get no
+# auto-twins.
+_FAA2_EXT_BASES = {
+    "faa2_ext": "faa2",
+    "faa2_sahm_ext": "faa2_sahm",
+    "flexibleassetallocation_ext": "faa2_sahm",
+}
+for _ext, _base in _FAA2_EXT_BASES.items():
+    _cfg = dict(FAA2_MODE_REGISTRY[_base])
+    _cfg["label"] = _cfg.get("label", _base) + " [extended: VEA<-EFA, BND<-AGG proxy]"
+    _cfg["_ext_splice"] = {"VEA": "EFA", "BND": "AGG"}
+    FAA2_MODE_REGISTRY[_ext] = _cfg
+del _ext, _base, _cfg, _FAA2_EXT_BASES
+
+
 class FlexibleAssetAllocation(Algo):
     @staticmethod
     def from_registry(mode: str, **kwargs) -> "FlexibleAssetAllocation":
@@ -176,6 +229,7 @@ class FlexibleAssetAllocation(Algo):
             safe_asset=kwargs.pop("safe_asset", tickers.get("cash", "SHY")),
             config=cfg,
             sahm_gate=cfg.get("sahm_gate", False),
+            _ext_splice=cfg.get("_ext_splice"),
             **kwargs,
         )
 
@@ -194,6 +248,8 @@ class FlexibleAssetAllocation(Algo):
         sahm_gate=False,
         **kwargs,
     ):
+        # _ext chain-link map (None for originals): {"real": "proxy"}.
+        self._ext_splice_map = kwargs.pop("_ext_splice", None)
         # Paper spec: 4-month lookbacks for return/vol/correlation, top N=3,
         # ranking weights wR=1, wV=wC=0.5. ~6 months of history needed for
         # the 4m return + 84-trading-day vol/corr warmup.
@@ -206,6 +262,22 @@ class FlexibleAssetAllocation(Algo):
         self.vol_window = vol_window
         self.wR, self.wV, self.wC = wR, wV, wC
         self.sahm_gate = bool(sahm_gate)
+
+    def prepare_panel(self, panel: pd.DataFrame) -> pd.DataFrame:
+        """Panel contract (Nov 25, 2026): compute_monthly_weights ranks
+        EVERY panel column, so the panel must be exactly the original's
+        8 columns (RISKY_ASSETS + SPY, the 8th ranked column) — never the
+        proxies EFA/AGG, which the splice-map literals would otherwise add
+        to tk. _ext modes chain-link VEA/BND from EFA/AGG and keep the
+        same 8 columns; originals keep the same 8 columns with no splice.
+        Rows trim to the common valid period in both paths (run()
+        blanket-strips, so the panel must be column-scoped or the module
+        trim re-binds the mode)."""
+        _keep = list(dict.fromkeys(list(self.risky_assets) + ["SPY"]))
+        ext = getattr(self, "_ext_splice_map", None)
+        if ext:
+            return splice_and_scope(panel, ext, _keep)
+        return scope_like_runner(panel, _keep, column_scope=True)
 
     @staticmethod
     def _avg_corr_rank(
@@ -255,7 +327,21 @@ class FlexibleAssetAllocation(Algo):
         L = L.loc[valid]
         ret_lb = ret_lb.loc[valid]
 
-        order = L.rank(axis=1, ascending=True, method="first")  # lower L -> 1
+        # Deterministic tie-break (Nov 18, 2026): rank(method="first")
+        # breaks composite-score ties by column position, but the runner's
+        # panel column order used to vary per process (set iteration), so
+        # identical L scores picked different funds run to run (faa2 CAGRs
+        # 7.22/7.55/8.35/7.27% across four runs). The spec (§2/§6) defines
+        # ties to go to the earlier fund in the fixed universe order, so
+        # reorder L's columns to RISKY_ASSETS order before ranking; any
+        # column outside the universe (e.g. an extra panel ticker such as
+        # SPY) falls back to alphabetical order at the end. The runner now
+        # also sorts panel columns, but this makes faa2 deterministic
+        # regardless of the incoming column order.
+        _universe_order = [c for c in self.risky_assets if c in L.columns] + sorted(
+            c for c in L.columns if c not in self.risky_assets
+        )
+        order = L[_universe_order].rank(axis=1, ascending=True, method="first")  # lower L -> 1
         picked = order <= self.n_select
 
         # Crash protection (paper): replace any pick with negative 4m
@@ -280,6 +366,13 @@ class FlexibleAssetAllocation(Algo):
             w[self.safe_asset] = w[self.safe_asset] + cash_w
         else:
             w[self.safe_asset] = cash_w
+
+        # Keep the emitted weights frame itself deterministic: the boolean
+        # ops above inherit the incoming panel's column order, so reorder
+        # to the same universe order as the rank (extra columns last,
+        # alphabetical) — the frame is then bit-identical for any input
+        # column order, not just equal in value.
+        w = w[[c for c in _universe_order if c in w.columns] + sorted(c for c in w.columns if c not in _universe_order)]
 
         return w.reindex(monthly.index).fillna(0.0)
 

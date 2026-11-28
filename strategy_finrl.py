@@ -14,18 +14,28 @@ SOURCE:
   reward = portfolio-value change minus costs, turbulence gate (Eq. 1).
   Paper's claim: TD3/DDPG Sharpe ~1.0-1.4 beats DJIA buy-hold (0.48) and
   min-variance (0.44) over 2019-01-01 -> 2020-09-23. Our reproduction
-  (Oct 10 2026):
-  Phase 1 (paper Table 2 window, DJ29, 10bps): PPO 1.86%/0.19/-13.7%
+  (AlgoResult path, with the strategy's declared costs; re-measured
+  Nov 19, 2026 after the #211 double-lag fix — see the TIMING note in
+  the class docstring):
+  Phase 1 (paper Table 2 window, DJ29, 10bps): PPO 5.48%/0.41/-13.7%
     (88x/yr turnover) -- DOES NOT REPLICATE the paper's TD3
-    21.40%/1.38/-11.52%. SAC/TD3 training was started but killed:
+    21.40%/1.38/-11.52%. Pre-fix on the same path: 7.66%/0.53/-14.7%.
+    (The training run's own recorded metrics, data/finrl_phase1_
+    metrics.csv, are 1.86%/0.19/-13.7% — a different accounting path
+    that charges turnover on the held weights, not the strategy's
+    AlgoResult figures. An independent re-run of that backtest on the
+    current parquet gives 3.27%/0.28/-13.7%. Do not mix the paths.)
+    SAC/TD3 training was started but killed:
     100k-step off-policy runs exceeded 45 min each on CPU without
     finishing; PPO (the most stable of the three) already failed
     decisively, so the replication verdict does not hinge on them.
     Baselines same window: ^DJI 8.21%/0.42/-37.1%; min-var 5.31%/0.34/-30.5%.
   Phase 2 (walk-forward, 10 ETFs weekly, 2019->2026, 2bps): drl_ppo_wf
-    11.91%/0.86/-28.7% (12x/yr) beats mom_top3 (8.70%/0.72) and haa_simple
+    11.41%/0.83/-28.7% (12x/yr) beats mom_top3 (8.70%/0.72) and haa_simple
     (7.25%/0.54), but NOT bench_6040 (10.13%/0.92/-20.8%) on Sharpe; ties
-    bench_ew (10.45%/0.85). Single seed. Full tables in WHERE TO FIND RESULTS.
+    bench_ew (10.45%/0.85). Pre-fix on the same path: 8.59%/0.65/-29.9%.
+    (Training run's own recorded metrics: 11.91%/0.86/-28.7%.)
+    Single seed. Full tables in WHERE TO FIND RESULTS.
 
 ALGORITHM INTUITION:
   A neural policy maps market state (prices + momentum/oscillator
@@ -74,6 +84,15 @@ DRAWDOWN ANATOMY:
 
 WHERE TO FIND RESULTS:
   - Paper map: data/paper_algorithm_map.csv (search strategy_finrl).
+  - Runner note: fee twins (2026-11-20, Maulin's direction) — each phase
+    ships twice: the plain mode is GROSS and the `<mode>_net` twin charges
+    the declared cost (Nov 19, 2026 trial on the pre-#237 runner, which
+    ignored res.fee: phase-1 gross 15.23%/0.94/-13.10%, phase-2 gross
+    11.76%/1.71/-28.53%; the phase-2 Sharpe there is on the runner's
+    pre-#236 sqrt(12) annualization of a weekly series — the
+    weekly-annualized Sharpe is 0.83). The SOURCE figures above are the
+    AlgoResult path with costs; the `_net` twins' runner figures match
+    that path, and the plain modes' runner figures are the gross ones.
   - Phase 1 (paper recreation): data/finrl_phase1_metrics.csv --
     PPO/SAC/TD3 vs DJIA buy-hold vs min-variance, 2019-01-01 -> 2020-09-23.
   - Phase 2 (walk-forward): data/finrl_phase2_metrics.csv -- PPO vs
@@ -174,6 +193,18 @@ MODE_REGISTRY = {
     "finrl_ppo_etf": {"agent": "ppo", "phase": 2},
 }
 
+# Fee twins (2026-11-20, Track 5, Maulin's direction): every fee-charging
+# mode ships as `<mode>_net` with the phase's declared cost applied
+# (10bps phase-1, 2bps phase-2); the plain mode is gross (res.fee = 0).
+# The twin shares the base spec exactly — only `net_of_fee` / `base_mode`
+# differ — so the rule is identical and only the cost accounting changes.
+# __init__ normalizes to base_mode.
+for _m in list(MODE_REGISTRY):
+    MODE_REGISTRY[_m + "_net"] = dict(MODE_REGISTRY[_m], net_of_fee=True, base_mode=_m)
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"FinRLAlgo": ["finrl_ppo_dj", "finrl_ppo_etf", "finrl_ppo_dj_net", "finrl_ppo_etf_net"]}
+
 PHASE1_TICKERS = [
     'AAPL',
     'AXP',
@@ -214,8 +245,13 @@ class FinRLAlgo(Algo):
     Training is expensive and lives in data/train_finrl_phase{1,2}.py;
     this class loads the resulting weight schedules and presents them
     through the standard run() -> AlgoResult interface. Weights are the
-    policy's chosen targets at date t, applied from t+1 (shift(1)),
-    matching the honest backtest in the training scripts.
+    policy's chosen targets at date t; the training env's step() applies
+    those targets immediately and they earn the market move from t to
+    t+1, so the schedules are passed through UNSHIFTED as Convention-A
+    B (B[t] = weights earning the t->t+1 return). #211 fixed a double
+    execution lag here: a w.shift(1) written under the pre-#102
+    contemporaneous-B convention made weights chosen at t earn from t+2
+    (2 days phase-1, 2 weeks phase-2 weekly).
     """
 
     PIT_MANAGED_UNIVERSE = True  # #25 follow-up: loads own panel; runner supplies minimal frame
@@ -227,8 +263,14 @@ class FinRLAlgo(Algo):
         key = mode.lower()
         if key not in MODE_REGISTRY:
             raise ValueError(f"Unknown FinRL mode: {mode}")
-        self.mode = key
-        self.spec = MODE_REGISTRY[key]
+        entry = MODE_REGISTRY[key]
+        self.net_of_fee = bool(entry.get("net_of_fee", False))
+        # Fee twins (2026-11-20): `<mode>_net` charges the phase's declared
+        # cost (10bps phase-1, 2bps phase-2); the plain mode is gross.
+        # The engine keys off self.spec (phase/agent), so normalize the
+        # mode to base and point spec at the base entry.
+        self.mode = entry.get("base_mode", key)
+        self.spec = MODE_REGISTRY[self.mode]
 
     @staticmethod
     def from_registry(mode: str, **kwargs) -> "FinRLAlgo":
@@ -252,11 +294,25 @@ class FinRLAlgo(Algo):
             close = pd.read_parquet(os.path.join(DATA, "finrl_etf_weekly_close.parquet"))
             close = close[PHASE2_TICKERS].loc[w.index[0] : w.index[-1]]
             fee = 0.0002
-        # align: weights chosen at t earn returns from t+1
+        # Fee twins (2026-11-20): only `<mode>_net` charges the phase's
+        # declared cost; the plain mode is gross (fee 0).
+        if not self.net_of_fee:
+            fee = 0.0
+        # align: weights chosen at t earn returns from t+1 (Convention A:
+        # B[t] is decided at close t; AlgoResult applies the single shift)
         w = w.reindex(close.index).ffill().fillna(0.0)
         # guard: weight schedule must only contain known tickers
         w = w[[c for c in w.columns if c in close.columns]]
-        B = w.shift(1).fillna(0.0)
+        # #211: NO shift here. The training env (data/finrl_portfolio_env.py::
+        # step) applies target weights at decision date t and has them earn
+        # the t -> t+1 move, which is exactly Convention-A B semantics
+        # (B[t] = weights earning the t->t+1 return). A w.shift(1) written
+        # under the pre-#102 contemporaneous-B convention made t's targets
+        # earn from t+2 -- a second day (phase-1) / week (phase-2) of lag.
+        # (The training scripts' own honest backtest applies the same single
+        # shift OUTSIDE AlgoResult; the strategy must not repeat it, since
+        # AlgoResult._recalculate already applies B.shift(1).)
+        B = w
         # never emit weights before the first valid signal date
         first = w.ne(0).any(axis=1)
         first = first[first].index.min()

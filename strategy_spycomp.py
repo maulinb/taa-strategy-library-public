@@ -181,6 +181,9 @@ SPYCOMP_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"SpyComp": ["spycomp_standard", "bondcomp_standard"]}
+
 
 # ============================================================
 # SPY-COMP / BOND-COMP

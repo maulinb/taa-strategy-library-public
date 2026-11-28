@@ -75,9 +75,16 @@ Let `m_i(T)` be the 3m momentum of ticker i at T.
 - **Costs:** turnover = `B_s.diff().abs().sum(axis=1)/2` where
   `B_s = B_d.shift(1)`; portfolio return =
   `(B_s·(X_d − 1)).sum(axis=1) − turnover × 0.0002`. (This costed return
-  series is stored as `res.port_rets_`; the **runner** recomputes from
-  `res.B`/`res.X` with its own shift and no explicit cost line — the file
-  documents the two as carrying the same single-day lag, Convention A.)
+  series is stored as `res.port_rets_`.) **Cost policy (explicit,
+  2026-11-14):** 2 bps on traded value is our assumption; the book's
+  numbers are gross. The cost was always in the honest engine — the
+  runner previously recomputed from plain X and never saw it. X is
+  now FILL-AWARE (#177 pattern): the exact costed honest daily return
+  is encoded uniformly into X, so the runner's `(B.shift(1)*(X-1))`
+  reproduces the honest costed equity to machine precision (verified:
+  max daily-return difference 0.0, terminal ratio 1.000000).
+  `res.execution = "open"`; `res.equity_net` carries the honest costed
+  equity; `res.n_cash_mismatch_days = 0`.
 
 ## 6. Tie-breaking and comparison-edge summary (normative)
 
@@ -135,14 +142,18 @@ If instead all four equity momentums were negative (e.g. −3%, −8%, −1%,
 
 ## 11. Reference results (for validation, not for fitting)
 
-**Oct 17, 2026 full-library run** (`data/final_summary_report.csv`):
+**Nov 14, 2026 worktree trial, post fill-aware-X fix** (data through
+2026-11-13; honest = runner, max daily-return difference 0.0):
 
 | Mode | Window | CAGR | Sharpe | MaxDD |
 |---|---|---|---|---|
-| `carter12` | 2008-03-31 → 2026-10-16 | **12.06%** | **1.05** | **−20.40%** |
+| `carter12` | 2008-03-31 → 2026-11-13 | **11.82%** | **1.03** | **−20.48%** |
 
+Runner-before (Nov 11, 2026 full run, close-to-close X, cost
+invisible to the runner): 11.92% / 1.04 / −20.40%. The 0.10pp
+CAGR drop is the 2 bps turnover cost now reaching the runner.
 Consistent with the strategy-side validation (holiday rows dropped, single
-shift, 2 bps): 12.06% / 1.03 / −20.48% full-window; book-window (to
+shift, 2 bps): 12.06% / 1.03 / −20.48% full-window to 2026-10-09; book-window (to
 2017-09-30) 14.13% vs the book's ~12%/yr claim; 2008 (from first signal)
 +9.13% vs SPY −30.32%; Great Recession MaxDD −11.39%; 2020 +36.93%.
 Without the holiday-row drop the same code prints 13.11% / 1.17 / −16.59% —

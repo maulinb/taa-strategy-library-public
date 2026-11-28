@@ -474,6 +474,9 @@ GAT_MODE_REGISTRY = {
 }
 MODE_REGISTRY = GAT_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"Gat": ["gat_main", "gat_topk", "gat_k5", "gat_theta0"]}
+
 
 def _universe(tickers: dict):
     """(risky, cash, duration) from a mode's tickers dict (§2.5).

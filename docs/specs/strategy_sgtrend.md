@@ -24,10 +24,14 @@ below.
 |---|---|---|
 | `sgtrend` | Per market: long when 20-day SMA > 120-day SMA, else short; inverse-vol sizing within each asset class; equal conditional risk per class; 10% portfolio vol target | FAST=20, SLOW=120, VOL_DAYS=60, TARGET_VOL=0.10, GAMMA=0.0002 |
 
-`MODE_PARAMS = {"sgtrend": {"tickers": {}}}`; `MODE_REGISTRY = {k: SGTrend}`.
-Note the registry `tickers` dict is EMPTY — tickers come from the module-level
-`ASSET_CLASSES`. `required_tickers()` returns `["SPY"]` only (to give the
-runner a non-empty panel; the strategy self-loads its data).
+`MODE_PARAMS = {"sgtrend": {"tickers": {class: [members...]}}}`;
+`MODE_REGISTRY = {k: SGTrend}`. The registry `tickers` dict carries the
+four asset classes as roles (built from the module-level `ASSET_CLASSES`
+default); the logic reads only this config (`self.tickers` /
+`self.ticker_list`) — wired 2026-11-17, previously the dict was EMPTY and
+the logic read the module literals directly. `required_tickers()` returns
+the first member of the configured `equity` class (`SPY`) only (to give
+the runner a non-empty panel; the strategy self-loads its data).
 
 ## 2. Universe (exact tickers and roles)
 
@@ -101,6 +105,13 @@ risk sizing and blow up on near-dollar-neutral months):
   `res.equity_net = eq`, `res.daily_turnover = to`.
   Note: the reported `B_d` is the ffilled month-end weight matrix
   (decision-date weights); the actual P&L comes from the local loop.
+  **Runner accounting (fill-aware X, fixed 2026-11-14, #177 pattern):**
+  `X_d` encodes the EXACT honest daily return on every day (not
+  close-to-close), so the runner's `(B.shift(1)*(X-1))` reproduces
+  `res.equity_net` to machine precision (verified: max |daily-return
+  diff| 3.9e-16, terminal-wealth ratio 1.0000, `n_cash_mismatch_days = 0`).
+  The encoding uses `abs(w_sum)` because this book is net-short ~36% of
+  days (net sum −3.3…+3.7); a literal `w_sum > 0` guard would skip them.
 
 ## 6. Tie-breaking and comparison-edge summary (normative)
 
@@ -125,6 +136,10 @@ risk sizing and blow up on near-dollar-neutral months):
 - Costs: 2 bps on half-turnover at each monthly rebalance (in the local
   loop). Monthly rebalance of 12 ETFs keeps realized turnover modest
   (~6.8x/yr measured).
+- Re-measured 2026-11-14 (data through 2026-11-10, honest engine):
+  **6.21% CAGR / 0.48 Sharpe / −35.99% MaxDD**; the runner path now
+  reproduces these exactly (fill-aware X fix, §5) — before the fix the
+  runner read 7.00% CAGR / −36.38% MaxDD.
 
 ## 9. Panel contract
 

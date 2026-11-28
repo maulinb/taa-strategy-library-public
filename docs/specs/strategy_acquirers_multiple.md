@@ -43,8 +43,10 @@ roster. Measured impact on the sibling stock-picker family: −10.5pp CAGR.
   `lvl_debt` (totalDebt), `lvl_cash` (cashAndCashEquivalents),
   `lvl_shares` (weightedAverageShsOutDil). All PIT — only statement rows
   with `acceptedDate ≤ T` enter the panel at T.
-- **Signal calendar:** monthly. `months = stock_pit.monthly_index()` =
-  actual last trading days of each month from 2015-01-31 onward.
+- **Signal calendar:** monthly. `months = trading_calendar.last_trading_days(closes.index)` =
+  actual last trading days of each month from 2015-01-31 onward. (FIX 2026-11-14, #18:
+  was `stock_pit.monthly_index()` — calendar month-end labels, despite the spec's prior
+  'last trading days' claim.)
 - **Self-loaded panels:** the strategy loads its own price and
   PIT-fundamentals data inside `run()`; it does not consume the runner's
   price panel.
@@ -142,12 +144,16 @@ at 2022-01-31.
 
 ## 11. Reference results (for validation, not for fitting)
 
-From `data/final_summary_report.csv`, **Oct 17, 2026 full-library run**:
+From the **Nov 14, 2026 runner trial** (frozen Nov 10 snapshot, post-fix #18;
+`data/final_summary_report.strategy_acquirers_multiple.csv`):
 
-- `acquirer_ebit`: **8.44% CAGR / 0.35 Sharpe / −52.80% MaxDD**
+- `acquirer_ebit`: **8.57% CAGR / 0.35 Sharpe / −52.67% MaxDD**
   (2015-02-02 → 2026-10-09).
-- `acquirer_ebitda`: **8.74% CAGR / 0.35 Sharpe / −56.33% MaxDD**
+- `acquirer_ebitda`: **8.96% CAGR / 0.36 Sharpe / −55.66% MaxDD**
   (2015-02-02 → 2026-10-09).
+
+Pre-fix (Oct 17, 2026 full-library run): 8.44% / 0.35 / −52.80% (EBIT) and 8.74% / 0.35 /
+−56.33% (EBITDA).
 
 **History:** the file docstring's Oct-11 validation (PIT S&P 500,
 monthly, next-open, 2 bps) reported 8.40% / 0.46 / −52.38% (EBIT) and

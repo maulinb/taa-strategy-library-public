@@ -13,6 +13,29 @@ one registry mode.
 | Mode | Risk assets | Defensive leg | Lookback | Rule |
 |---|---|---|---|---|
 | `quintswitch_filtered` | SPY, QQQ, EFA, EEM, TLT | IEF | 3 months | Best of 5 by 3M return held ONLY if all five 3M returns > 0; else 100% IEF |
+| `quintswitch_filtered_ext` | SPY, QQQ, EFA, VEIEX, TLT | IEF | 3 months | Same rule, risk asset EEM→VEIEX |
+
+**Batch E2 `_ext` mode (Nov 25, 2026; low-drawdown audit §2):**
+`quintswitch_filtered_ext` is the same rule with EEM→VEIEX in the risk
+assets (both track the MSCI Emerging Markets index — a same-index fund
+splice). Seam: VEIEX first valid 1994-05-04; window starts 2002-12-23
+(TLT/IEF Jul 2002 + 105 trading days; runner-verified). Measured
+overlap cost (total-return legs, 2003-04-14→2026-11-23): VEIEX trails
+EEM by −0.09pp/yr CAGR, monthly-return corr 0.978. Runner-verified
+(FILE_FILTER trial run 2, Nov 25, 2026, EXIT=0, 79 runs, 0 omitted):
+2002-12-23→2026-11-23, 10.42%/1.02/MaxDD-d −21.89% (MaxDD-m −20.43%),
+daily leg. Overlap vs `quintswitch_filtered`
+(2003-09-05→2026-11-23) +0.52pp CAGR — FAIL on the literal bar
+(0.30pp) in the POSITIVE direction (the `_ext` beats the original).
+Decomposed by the T3 method (standalone reproduction to 0.0
+max|diff|): holdings differ in 40/278 overlap months — 28 pure
+ticker-swap months (EEM↔VEIEX) + 12 true selection flips (e.g. ext QQQ
+vs orig EEM in 2025-09/11/12; ext VEIEX vs orig EFA in 2007-05 and
+2009-11). The conditional VEIEX−EEM gap in the months the mode holds EM
+is −1.62pp/yr (a drag), so the +0.52pp is entirely selection luck in
+the 12 flips, not the fund. KNOWN DISCREPANCY: the `_ext` mode
+outperforms its original on the overlap by 0.52pp/yr — do not read this
+as VEIEX beating EEM.
 
 There is exactly one mode (`QUINTSWITCH_MODE_REGISTRY` has one key).
 

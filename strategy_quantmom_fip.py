@@ -103,6 +103,12 @@ PAPER-UNIQUE ITEMS:
   - Coverage: starts Feb 2017 (12m momentum + 252 trading days from the
     2015-01-02 price panel start). Eligible counts in validation CSV.
   - Turnover: quarterly rotation; reported explicitly per mode.
+  - Execution accounting (fixed 2026-11-14 per #177): the honest engine
+    trades at next open (overnight gap to the old position, 2bps costs).
+    The runner-facing X_d encodes the EXACT honest daily return
+    uniformly on every day (not close-to-close), so the library runner's
+    (B.shift(1)*(X-1)) reproduces the simulated equity to machine
+    precision. Same issue class as #165 (nr7 fill-aware X).
 
 DRAWDOWN ANATOMY:
   (From Oct 11, 2026 validation; episode decomposition not yet run.)
@@ -253,15 +259,44 @@ class QuantMomFip(Algo):
         eq, to = sp.execute_next_open(closes, opens, B_m, self.gamma)
         X_d = closes.pct_change(fill_method=None).add(1.0).fillna(1.0)
         B_d = B_m.reindex(closes.index, method="ffill").fillna(0.0)
-        res = AlgoResult(X_d.loc[eq.index], B_d.loc[eq.index])
+        # Fill-aware X (#177 pattern; cf. strategy_darvas.py _run_open).
+        # The honest engine trades at next open (overnight gap belongs to
+        # the OLD position, new position earns intraday only, minus 2bps
+        # costs), but the runner always computes (B.shift(1)*(X-1)) with
+        # X as close-to-close, which misattributes the overnight gap and
+        # misses the costs. Encode the EXACT honest daily return R[d]
+        # uniformly into X_d[d] so that B.shift(1)[d] @ (X_d[d]-1) == R[d]
+        # to machine precision. B rows sum to 1.0 (long-only), so the
+        # uniform encoding applies on every invested day.
+        idx = eq.index
+        X_d = X_d.loc[idx]
+        B_d = B_d.loc[idx]
+        honest_rets = eq.pct_change().fillna(0.0)
+        B_shifted = B_d.shift(1)
+        n_cash_mismatch = 0
+        for day in idx:
+            R = honest_rets.loc[day]
+            w_sum = float(B_shifted.loc[day].sum())
+            if w_sum > 1e-12:
+                X_d.loc[day] = 1.0 + R / w_sum
+            elif abs(R) > 1e-12:
+                # B=0 but honest return non-zero (e.g., cash-transition
+                # day). Cannot be encoded with zero weights; the runner
+                # will miss it. (Rare.)
+                n_cash_mismatch += 1
+        res = AlgoResult(X_d, B_d)
         res.mode = self.mode
         res.execution = "open"
         res.equity_net = eq
         res.daily_turnover = to
+        res.n_cash_mismatch_days = n_cash_mismatch
         return res
 
 
 MODE_REGISTRY = {k: QuantMomFip for k in MODE_PARAMS}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"QuantMomFip": ["qmom_fip", "qmom_plain"]}
 
 
 # ============================================================

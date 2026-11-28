@@ -13,15 +13,23 @@ specified, no assumptions were needed.
 | Mode | Rule |
 |---|---|
 | `fiveasset_standard` | Rank 5 funds by mean 1/3/6/9/12-month total return; hold top-3 equal-weight |
+| `fiveasset_standard_ext` | Same rule, extended window: AGG → VBMFX (same-index splice), DBC → PCRIX (labeled proxy) |
 
-Single-mode strategy. Registry (`FIVEASSET_MODE_REGISTRY`) carries
-`funds`, `top_n=3`, `score_months=[1,3,6,9,12]`, `label`, `citation`.
+Single-mode strategy plus one extended-window mode (Nov 25, 2026, low-drawdown extension program, batch B). Registry (`FIVEASSET_MODE_REGISTRY`) carries `funds`, `top_n=3`, `score_months=[1,3,6,9,12]`, `label`, `citation`. `fiveasset_standard_ext` funds: `VTI`, `VBMFX`, `VNQ`, `PCRIX`, `GLD`. The `_ext` mode declares `PANEL_UNIVERSE = set(funds)` so `run()`'s blanket strip cannot re-bind it to the module-wide `DATA_SOURCES` union (which now also holds AGG/DBC). Stress throttle: the original runs at 0.5 (`data/stress_throttle_map.csv`, local copy); the `_ext` label carries the same 0.5 factor (`throttle_additions_B.csv`).
 
 ## 2. Universe (exact tickers and roles)
 
 `funds` (the only role; all five are investable candidates):
 `VTI` (US stocks), `AGG` (bonds), `VNQ` (REITs), `DBC` (commodities),
 `GLD` (gold).
+
+`fiveasset_standard_ext` funds: `VTI`, `VBMFX`, `VNQ`, `PCRIX`, `GLD`.
+AGG → VBMFX is a same-index splice (both Bloomberg US Aggregate;
+overlap CAGR diff −0.07pp/yr on 2007-04-10 → 2026-11-23; seam = AGG's
+first valid date 2003-09-29, returns chain-linked). DBC → PCRIX is a
+DIFFERENT-index LABELED PROXY (DBC tracks DBIQ Optimum Yield, PCRIX
+tracks the Bloomberg Commodity index; overlap CAGR diff −0.53pp/yr,
+TE 10.3%/yr) — never called a splice.
 
 There is no cash switch — rotating into bonds and gold is the only
 defense. `investable = sorted(set(funds))` = `[AGG, DBC, GLD, VNQ, VTI]`.
@@ -78,6 +86,13 @@ None modeled (frictionless; library convention).
 - Valid start: `need = max(score_months) + 1 = 13` monthly observations;
   per fund, the 13th month-end index; the strategy start = the max over
   the five funds (`compute_valid_start_date`).
+- `fiveasset_standard_ext` starts **2005-11-30**. CORRECTION to the
+  audit/build list (which claimed 2003-07-31): the audit graded the
+  binder as PCRIX alone (2002-07-01 + 13m = 2003-07-31) but the start
+  is the max over ALL five funds, and GLD (first valid 2004-11-18)
+  binds — its 13th monthly observation is 2005-11-30. The extension is
+  still real (original starts 2007-02-28, DBC-bound) but 15 months
+  shorter than claimed.
 - `run()` first applies `strip_until_all_tickers_valid(S)`, then
   `run_daily_direct` trims the daily panel to `start_date:` and
   forward-fills monthly weights onto the daily index (ffill from the
@@ -114,6 +129,15 @@ AGG and VNQ 0. These take effect one trading day after T.
   (2009-06-30 → 2026-10-15, re-measured after the #199 double-lag fix)
   vs the blog card's 12.00%/1.14/−32.00% (from 1974; much longer window).
   Long-window run: 12.09%/1.01/−32.7% (2001-09 → 2026, pre-#199).
+- `fiveasset_standard_ext`: **10.81% CAGR / 0.88 Sharpe / −30.47%
+  MaxDD** (2005-11-30 → 2026-11-23, runner FILE_FILTER trial, Nov 25,
+  2026, total-return leg, daily basis). Overlap vs original
+  (2007-02-28 → 2026-11-23): 10.18% vs 9.94% (**+0.24pp CAGR**, inside
+  the 0.3pp bar — PASS); MaxDD −30.47% vs −26.30% (−4.17pp deeper, same
+  GFC trough Oct 27, 2008 and same Jul 14, 2008 peak — the PCRIX-vs-DBC
+  proxy cost in the commodity crash; monthly calendar, so no
+  rebalance-phase effect). Both labels throttled at 0.5 in that run, so
+  the comparison is apples-to-apples.
 - Strategy-specific: `data/bestfolio_october_replication.csv`;
   paper map row has our vs source, both windows.
 
@@ -122,6 +146,12 @@ AGG and VNQ 0. These take effect one trading day after T.
 None — the card is fully specified and the implementation follows it
 exactly. Execution timing (T+1) is the library-wide no-lookahead
 convention.
+
+KNOWN DISCREPANCY (`fiveasset_standard_ext` only): the _ext mode rotates
+among a different commodity basket than the published strategy — PCRIX
+(Bloomberg Commodity index), not DBC (DBIQ Optimum Yield). Overlap cost
+−0.53pp/yr CAGR, TE 10.3%/yr; on the shared window the MaxDD is 4.17pp
+deeper, both troughs Oct 27, 2008. Labeled proxy, never a splice.
 
 ## 13. Pseudocode
 

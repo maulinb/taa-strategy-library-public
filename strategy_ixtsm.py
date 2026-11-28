@@ -223,6 +223,9 @@ IXTSM_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"IXTSM": ["ixtsm_1m", "ixtsm_12m", "ixtsm_metals"]}
+
 
 class IXTSM(Algo):
     PRICE_TYPE = "absolute"

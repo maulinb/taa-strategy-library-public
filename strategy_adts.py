@@ -10,9 +10,9 @@ SOURCE:
   - What we implemented: Discount 0.95; sliding 12m; Beta posteriors
   - Our deviations: Paper uses stock universe; we use library strategies as arms.
     Needs review against paper's actual methodology.
-  - Validation: Ours (Oct 2026, yfinance 2010->, full 3-strategy pool):
-    adts_select 6.10% / 1.33 / -8.40%, cadts_select 5.25% / 1.12 / -13.66%
-    (monthly Sharpe). Earlier 12.88%/1.31/-13.22% line was stale.
+  - Validation: Ours (SEEDED reference, Nov 18 2026, yfinance 2010->2026-11-18, full 3-strategy pool):
+    adts_select 6.13% / 1.23 / -7.01%, cadts_select 6.52% / 1.23 / -7.32%
+    (monthly Sharpe). Seeded with local RandomState(42) — bit-identical across runs. Earlier figures were single unseeded draws (adts 6.10%/1.33/-8.40%, cadts 5.25%/1.12/-13.66%; 12.88%/1.31/-13.22% line was stale).
   - FIX (2026-10-12, audit): (1) added run() delegating to run_daily_direct —
     the class had no run(), so all modes raised AttributeError under the
     standard library runner; (2) pool monthly returns now apply the runner's
@@ -50,7 +50,7 @@ ALGORITHM INTUITION:
   Adaptive Discounted Thompson Sampling over a strategy pool: bandit allocation that discounts old performance and shifts weight to the current best strategy. Bets leadership rotates and recent winners persist.
 
 WHEN IT WORKS:
-  Regime changes where single models fail but the ensemble adapts — the combination shifts weight to whatever's working. More stable than any constituent alone. Validated: Ours: 12.88% / 1.31 / -13.22% (monthly)
+  Regime changes where single models fail but the ensemble adapts — the combination shifts weight to whatever's working. More stable than any constituent alone. Validated (SEEDED reference, seed 42): adts_select 6.13% / 1.23 / -7.01%, cadts_select 6.52% / 1.23 / -7.32% (monthly, standalone yfinance 2010->2026-11-18)
 
 WHEN IT DOESN'T:
   When all constituent models share the same blind spot (e.g., all momentum-based in a whipsaw). Ensemble adds complexity and can dilute the best model's edge into mediocrity. Harder to diagnose when it underperforms.
@@ -222,9 +222,17 @@ class ADTSBandit(Algo):
         port_rets = pd.Series(0.0, index=strat_rets.index)
         weights_hist = pd.DataFrame(0.0, index=strat_rets.index, columns=labels)
 
+        # Seeded RNG (Nov 2026): Thompson sampling was unseeded and
+        # non-reproducible. Local RandomState (not np.random.seed) so the
+        # global stream used by other strategies is untouched. Fresh per
+        # call, fixed seed 42 — same convention as strategy_libmeta.py —
+        # so every run of a mode is bit-identical and the figures below
+        # are the seeded reference.
+        rng = np.random.RandomState(42)
+
         for t in range(len(strat_rets)):
             # Thompson sample
-            thetas = np.random.beta(alpha, beta)
+            thetas = rng.beta(alpha, beta)
             # Softmax for smooth weights
             exp_t = np.exp(thetas * 5)
             w = exp_t / exp_t.sum()
@@ -264,9 +272,13 @@ class ADTSBandit(Algo):
 
         port_rets = pd.Series(0.0, index=strat_rets.index)
 
+        # Seeded RNG (Nov 2026): see _adts — same fixed seed 42, fresh
+        # per call, so every run of this mode is bit-identical.
+        rng = np.random.RandomState(42)
+
         for t in range(len(strat_rets)):
             # Sample thetas
-            thetas = np.random.beta(alpha, beta)
+            thetas = rng.beta(alpha, beta)
             # Select top-2 (combinatorial)
             top2_idx = np.argsort(thetas)[-2:]
             w = np.zeros(n)
@@ -381,6 +393,9 @@ class ADTSBandit(Algo):
 
 
 MODE_REGISTRY = {k: ADTSBandit for k in MODE_PARAMS}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"ADTSBandit": ["adts_select", "cadts_select", "letf_anomaly"]}
 
 
 def main():

@@ -208,8 +208,11 @@ s.t.    √((w−w_b)′Σ(w−w_b)) ≤ te_cap        (2% or 4% ann.)
   `weight_implementation_lag=1`.
 - **Costs:** 10 bps per one-way unit of traded notional
   (`res.fee = 0.001`; replication: `rebalancing_costs=0.0010`).
-  The shared runner ignores `res.fee` (library frictionless
-  convention); net-of-cost numbers come from `res.equity`.
+  Fee twins (2026-11-20): each mode has a `<mode>_net` twin that
+  charges the 10 bps (`res.fee = 0.001`); the plain mode declares
+  `res.fee = 0` and is GROSS of cost. The shared runner nets
+  `res.fee` out of its summary stats, so the `_net` runner numbers
+  match `res.equity` while the plain runner numbers are gross.
 - **Track record:** starts at the first valid signal date (no
   zero-filling through warmup); reported on the fixed window
   2009-03-31 → latest data (`REPORT_START`).
@@ -232,7 +235,9 @@ s.t.    √((w−w_b)′Σ(w−w_b)) ≤ te_cap        (2% or 4% ann.)
 | Execution | T+1 | T+1 | T+1 |
 
 *te2/te4 each have three/two signal variants; all other parameters
-identical within the TE-cap group.
+identical within the TE-cap group. Fee twins (2026-11-20): every mode
+has a `<mode>_net` twin charging the 10 bps; the plain mode is gross
+of cost — the table's "Costs" row describes the `_net` twin.
 
 ## 10. Worked example (dimensions)
 
@@ -247,7 +252,8 @@ At month-end 2022-01-31: α = 9 z-scores; TAA program (te2):
 ## 11. Reference results (for validation, not for fitting)
 
 Validation run 2026-10-19, 2009-03-31 → 2026-10-16, NET of 10bp
-(`res.equity`):
+(`res.equity`) — i.e. the `<mode>_net` variant; the plain modes are
+gross of cost (see §8):
 
 | Mode | CAGR | Sharpe | MaxDD |
 |---|---|---|---|
@@ -292,10 +298,13 @@ Article Exhibit 14 (different universe, for context only): Static
   article's Exhibit 14 (labeled). Fallback = HOLD.
 - **D9 (name cap):** 35% on te4 only — author's labeled choice, not
   a paper parameter.
-- **Runner accounting:** the shared runner records frictionless stats
-  from B/X (ignores `res.fee`); net-of-cost figures come from
-  `res.equity`. Runner CAGRs run ~0.2–0.4pp above the net figures
-  for the TAA modes (measured: te2 7.59 vs 7.26, te4 7.73 vs 7.42).
+- **Runner accounting:** before the 2026-11-19 fix the shared runner
+  recorded frictionless stats from B/X (ignoring `res.fee`);
+  net-of-cost figures come from `res.equity`. Pre-fix runner CAGRs
+  ran ~0.2–0.4pp above the net figures for the TAA modes (measured:
+  te2 7.59 vs 7.26, te4 7.73 vs 7.42). Since the 2026-11-20 fee twins
+  the plain modes reproduce those gross runner figures and the
+  `<mode>_net` twins carry the net figures (runner nets `res.fee`).
 
 ## 13. Pseudocode
 

@@ -341,6 +341,9 @@ class DownsideVolAlgo(Algo):
 
 MODE_REGISTRY = {k: DownsideVolAlgo for k in DOWNSIDE_MODE_REGISTRY}
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"DownsideVolAlgo": ["downside_vmm"]}
+
 
 def main():
     import yfinance as yf

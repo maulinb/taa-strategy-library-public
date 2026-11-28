@@ -2,10 +2,10 @@
  "strategy": "strategy_dm3",
  "mode": "dm_paper",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.014600068267451638,
- "sharpe": 0.33574140347171466,
- "maxdd": -0.08205537448747102,
- "final_equity": 1.0559802275567587,
- "n_periods": 947
+ "generated": "2026-11-28",
+ "cagr": 0.019229220717846385,
+ "sharpe": 0.5308235024161164,
+ "maxdd": -0.04168658727009422,
+ "final_equity": 1.1142236766518903,
+ "n_periods": 1431
 }

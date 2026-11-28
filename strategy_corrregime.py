@@ -184,6 +184,9 @@ CORRREGIME_MODE_REGISTRY = {
 
 MODE_REGISTRY = CORRREGIME_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"CorrelationRegime": ["corr_regime"]}
+
 EQUITY_SET = ["SPY", "QQQ", "EFA", "EEM", "VNQ"]
 SECTORS = ["XLK", "XLF", "XLE", "XLV", "XLI", "XLP", "XLU", "XLY", "XLB"]
 

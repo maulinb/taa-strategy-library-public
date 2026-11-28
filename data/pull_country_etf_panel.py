@@ -81,6 +81,10 @@ def main():
         px = px.sort_index(axis=1)
     if px.empty:
         raise SystemExit("[pull_country_etf_panel] empty ETF panel; not writing cache.")
+    _close = px["Close"] if isinstance(px.columns, pd.MultiIndex) else px
+    _missing = [t for t in ETF_TICKERS if t not in _close.columns or _close[t].dropna(how="all").empty]
+    if _missing:
+        raise SystemExit(f"[pull_country_etf_panel] no data for {_missing}; not writing a partial cache.")
     from atomic_io import atomic_write_parquet
 
     atomic_write_parquet(px, PANEL_OUT)
@@ -96,6 +100,9 @@ def main():
     # ^TNX/^IRX are quoted in percent (e.g. 4.25 = 4.25%); keep as-is.
     if closes.empty:
         raise SystemExit("[pull_country_etf_panel] empty yields panel; not writing cache.")
+    _empty_y = [c for c in closes.columns if closes[c].dropna().empty]
+    if _empty_y:
+        raise SystemExit(f"[pull_country_etf_panel] no yield data for {_empty_y}; not writing a partial cache.")
     atomic_write_parquet(closes, YIELDS_OUT)
     print(f"Wrote {YIELDS_OUT} {closes.shape} {closes.index[0].date()} -> {closes.index[-1].date()}", flush=True)
 

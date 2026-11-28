@@ -55,6 +55,9 @@ ASSUMPTIONS (flagged):
   - A3: EPU is a confirmer, not a trigger (coincident, not predictive).
   - A4: month-end signals, next-month application, no lookahead.
   - A5: sentiment_vote thresholds (+1/-1 on 3 votes) are OUR spec.
+  - A6: Nov 2026 (attempt-34 fix): _load_vix raises on a failed/empty
+    ^VIX download, and a failed stress-score load re-raises, instead of
+    the vote silently abstaining (all-NaN on Yahoo 429).
 
 Modes:
   sentiment_vote:      standalone 3-canary SPY/BIL switcher.
@@ -160,6 +163,9 @@ SENTIMENT_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"SentimentCanary": ["sentiment_vote", "sentinel_sentiment"]}
+
 
 # ============================================================
 # DATA LOADERS
@@ -235,6 +241,45 @@ def _load_epu():
     except Exception as e:
         print(f"  [sentiment] EPU load failed ({e}) — abstains")
         return None
+
+
+def _offline_or_snapshot():
+    """Mirror data_loader._offline_or_snapshot: TAA_OFFLINE set decides;
+    unset + TAA_DATA_DIR set means offline."""
+    v = os.environ.get("TAA_OFFLINE")
+    if v is not None:
+        return v.strip().lower() in ("1", "true", "yes", "on")
+    return bool(os.environ.get("TAA_DATA_DIR"))
+
+
+def _load_vix(index) -> pd.Series:
+    """^VIX daily closes, failing loudly (Nov 2026, attempt-34 fix).
+
+    A failed download used to surface as an opaque KeyError, or — on a
+    Yahoo 429 that returns all-NaN closes without raising — as a silent
+    all-NaN series whose vote then abstained. There is no local ^VIX
+    cache read here (data/vix_cache.csv ends Oct 30, 2026 — stale vs a
+    Nov-20 panel), so under TAA_OFFLINE=1 the download is still attempted
+    (yfinance bypasses the socket block taa_testdata installs) and any
+    failure raises instead of degrading.
+    """
+    start = (index[0] - pd.offsets.BDay(400)).date().isoformat()
+    try:
+        raw = yf.download("^VIX", start=start, auto_adjust=True)["Close"]
+    except Exception as e:
+        raise RuntimeError(
+            "[sentiment] Yahoo download failed for ^VIX "
+            f"(start {start}, TAA_OFFLINE={os.environ.get('TAA_OFFLINE')!r}); "
+            f"aborting instead of degrading the VIX vote: {e}"
+        ) from e
+    if isinstance(raw, pd.DataFrame):
+        raw = raw.iloc[:, 0]
+    if raw is None or len(raw) == 0 or raw.notna().sum() == 0:
+        raise RuntimeError(
+            "[sentiment] Yahoo download for ^VIX returned no usable data "
+            f"(start {start}); aborting instead of degrading the VIX vote."
+        )
+    return raw.reindex(index).ffill()
 
 
 # ============================================================
@@ -366,16 +411,16 @@ class SentimentCanary(Algo):
                 v = stress_m.get(date)
                 if pd.notna(v):
                     votes.loc[date, "stress"] = 1 if v < 40.0 else -1
+        except RuntimeError:
+            # Fail-loud (Nov 2026, attempt-34 fix): a failed stress-score
+            # load must abort the run, not silently zero the stress vote.
+            raise
         except Exception as e:
             print(f"  [sentiment] stress ensemble failed ({e})")
 
         # VIX < trailing 252d median
         try:
-            start = (px.index[0] - pd.offsets.BDay(400)).date().isoformat()
-            vix = yf.download("^VIX", start=start, auto_adjust=True)["Close"]
-            if isinstance(vix, pd.DataFrame):
-                vix = vix.iloc[:, 0]
-            vix = vix.reindex(px.index).ffill()
+            vix = _load_vix(px.index)
             vix_med = vix.rolling(252, min_periods=252).median()
             for date in idx:
                 # date is already a month-end trading day; use VIX history
@@ -384,6 +429,10 @@ class SentimentCanary(Algo):
                 vm = vix_med.loc[:date].iloc[-1] if len(vix_med.loc[:date]) else np.nan
                 if pd.notna(vv) and pd.notna(vm):
                     votes.loc[date, "vix"] = 1 if vv < vm else -1
+        except RuntimeError:
+            # Fail-loud (Nov 2026, attempt-34 fix): a failed ^VIX load
+            # must abort the run, not silently zero the VIX vote.
+            raise
         except Exception as e:
             print(f"  [sentiment] VIX load failed ({e})")
 

@@ -9,7 +9,7 @@ SOURCE:
   - Status: verified replication
   - What we implemented: Top 6 of 13-asset ETF universe (IWD, MTUM, IWN, IWM, EFA, EEM, IEF, BWX, LQD, TLT, DBC, GLD, VNQ) by avg(1/3/6/12M) momentum; 1/6 each; below-10M-SMA slots -> BIL. Monthly.
   - Our deviations: None. Exact per PortfolioDB gtaa.py. Distinct from strategy_gtaa4.py gtaa_top6_aggr (2006 mutual-fund universe, different ranking).
-  - Validation: Ours 7.50% CAGR / 0.69 Sharpe / -18.8% MaxDD (2014-07-31 to 2026-10-08) vs PortfolioDB 11.52% / 0.68 / -23.6% (47y). 1Y(Aug-2026): ours +35.4% vs pub +33.5%.
+  - Validation: Ours 8.05% CAGR / 0.76 Sharpe / -16.1% MaxDD (2014-04-30 to 2026-11-10; re-measured Nov 19, 2026 after the #210 double-lag fix; 7.19%/0.67/-18.7% pre-fix on the same path) vs PortfolioDB 11.52% / 0.68 / -23.6% (47y). 1Y(Aug-2026): ours +35.4% vs pub +33.5%.
 
 Created on Fri Oct  9 2026
 
@@ -55,7 +55,7 @@ ALGORITHM INTUITION:
   Bets that ranking assets by recent momentum and holding the top-N captures persistent leadership while diversifying across imperfectly correlated winners. Cross-sectional comparison is inherently whipsaw-resistant — you're always holding something, just rotating which.
 
 WHEN IT WORKS:
-  Dispersed markets where asset classes take turns leading — commodities in 2021-22, bonds in 2008, equities in 2019. The ranking adapts without binary in/out timing risk. Lower drawdowns than single-asset timing because the basket diversifies. Validated: Ours 7.50% CAGR / 0.69 Sharpe / -18.8% MaxDD (2014-07-31 to 2026-10-08) vs PortfolioDB 11.52% / 0.68 / -23.6% (47y). 1Y(Aug-2026): ours +35.4% vs pub +33.5%.
+  Dispersed markets where asset classes take turns leading — commodities in 2021-22, bonds in 2008, equities in 2019. The ranking adapts without binary in/out timing risk. Lower drawdowns than single-asset timing because the basket diversifies. Validated: Ours 8.05% CAGR / 0.76 Sharpe / -16.1% MaxDD (2014-04-30 to 2026-11-10; re-measured Nov 19, 2026 after the #210 double-lag fix; 7.19%/0.67/-18.7% pre-fix on the same path) vs PortfolioDB 11.52% / 0.68 / -23.6% (47y). 1Y(Aug-2026): ours +35.4% vs pub +33.5%.
 
 WHEN IT DOESN'T:
   Correlated crashes where everything falls together (2008 late, 2020 March) — ranking can't help when all candidates are negative; relies on the cash filter which may trigger late. Also underperforms concentrated bets in strong single-asset trends.
@@ -167,25 +167,11 @@ GTAA_AGG6_MODE_REGISTRY = {
     },
 }
 
-
-def _composite_momentum(month_ends: pd.DataFrame, date, periods) -> pd.Series:
-    """Simple average of trailing n-month total returns at `date`."""
-    i = month_ends.index.get_loc(date)
-    scores = {}
-    for t in month_ends.columns:
-        p = month_ends[t].iloc[i]
-        rs = []
-        for n in periods:
-            base = month_ends[t].iloc[i - n]
-            if pd.isna(p) or pd.isna(base) or base == 0:
-                rs = None
-                break
-            rs.append(p / base - 1.0)
-        scores[t] = (sum(rs) / len(rs)) if rs else np.nan
-    return pd.Series(scores)
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"FaberGTAAAgg6": ["gtaa_agg6"]}
 
 
-from taa_common.signals import _above_sma
+from taa_common.signals import _above_sma, _composite_momentum
 
 
 # ============================================================
@@ -293,7 +279,10 @@ class FaberGTAAAgg6(Algo):
 
         combined_index = monthly_weights.index.union(px.index).sort_values()
 
-        B_d = monthly_weights.reindex(combined_index).ffill().shift(1).reindex(px.index)
+        # Convention A (#210): B_d[t] = weights decided at close t; the
+        # runner's B.shift(1) applies the one-day execution lag. The
+        # pre-2026-10-15 inner .shift(1) double-lagged signals to t+2.
+        B_d = monthly_weights.reindex(combined_index).ffill().reindex(px.index)
 
         B_d = B_d.fillna(0.0).reindex(columns=self.investable)
 

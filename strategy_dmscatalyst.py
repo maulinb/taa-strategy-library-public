@@ -10,6 +10,22 @@ SOURCE:
   - What we implemented: Monthly: growth=IWB vs 8m SMA; inflation=5Y breakeven vs 2% + 3m direction; 6-regime table -> XLE / XLE+QQQ / QQQ / SGOL+PDBC+DBMF / +CAOS / CAOS; 15% XLE circuit breaker (dormant); rebalance on regime change or 10pp dri
   - Our deviations: Real-ETF window from CAOS inception (2023); DMS 2003 start uses proxies. Breakeven via fredgraph.csv (FRED API unreliable).
   - Validation: Ours 21.99%/1.49/-14.34% (2023-04-03->2026-10-09) vs DMS 23.9%/-14.4% (May 2003->Oct 2026): MaxDD exact to 0.06pp; CAGR close despite 3.5Y vs 23Y window
+  - 2026-11-14 (#6, warmup-guard fix): the `pd.isna(gu)` warmup guard
+    could never fire (a comparison against NaN is False, never NaN),
+    so the first 7 months ran on a false "growth down" default. The
+    guard now tests the inputs (8m SMA / breakeven / 3m-ago breakeven
+    undefined -> zero weights). Runner trial, frozen Nov 10, 2026
+    snapshot, before -> after: 19.92%/1.33/-14.34%
+    (2023-03-31->2026-11-10) -> 21.98%/1.36/-14.34%
+    (2023-10-31->2026-11-10). NOTE: the #6 investigation predicted
+    standalone Catalyst would be unaffected — wrong: the stripped
+    panel starts at CAOS inception (2023-03-06), so the SMA is
+    undefined for the first 7 months on every path, not just in the
+    blends. MaxDD unchanged.
+    SHORT HISTORY: window 2023-10-31->2026-11-10 (37 months); Sharpe
+    1.36 not meaningful (SE ~ 0.80, 95% CI includes zero);
+    bull-market-only window, no stress episode; not comparable to
+    DMS's 2003-2026 proxy-history figures.
 
 Created on Oct 9 2026
 
@@ -145,6 +161,9 @@ CATALYST_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"DMSCatalyst": ["catalyst_base"]}
+
 BREAKEVEN_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=T5YIE"
 
 
@@ -273,6 +292,7 @@ class DMSCatalyst(Algo):
         be_m = be_m.reindex(prices_m.index).ffill()
         level_high = be_m > self.breakeven_target
         rising = be_m > be_m.shift(self.breakeven_dir_m)
+        be_m_shifted = be_m.shift(self.breakeven_dir_m)
 
         B = pd.DataFrame(0.0, index=prices_m.index, columns=self.investable)
 
@@ -285,7 +305,13 @@ class DMSCatalyst(Algo):
             gu = growth_up.loc[date]
             lh = level_high.loc[date]
             rs = rising.loc[date]
-            if pd.isna(gu) or pd.isna(lh) or pd.isna(rs):
+            # Warmup: test the INPUTS, not the booleans. A comparison
+            # against NaN is False, never NaN, so `pd.isna(gu)` could
+            # never fire and the first 7 months ran on a false "growth
+            # down" default (fixed 2026-11-14, #6). The 8m SMA must be
+            # defined, and the breakeven level and its 3-month-ago
+            # value must exist; otherwise emit zero weights.
+            if pd.isna(sma8.loc[date]) or pd.isna(be_m.loc[date]) or pd.isna(be_m_shifted.loc[date]):
                 B.loc[date] = 0.0  # warmup
                 continue
 

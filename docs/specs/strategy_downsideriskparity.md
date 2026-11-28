@@ -14,6 +14,22 @@ registry mode `downside_rp`.
 | Mode | Universe | Lookback | Rebalance | Weighting |
 |---|---|---|---|---|
 | `downside_rp` | SPY / TLT / GLD / DBC | 252 trading days | Monthly | Inverse downside semideviation, renormalized |
+| `downside_rp_ext` | SPY / TLT / GLD / PCRIX | 252 trading days | Monthly | Inverse downside semideviation, renormalized |
+
+**Batch E2 `_ext` mode (Nov 25, 2026; low-drawdown audit §2):**
+`downside_rp_ext` is the `downside_rp` rule with DBC→PCRIX (different
+commodity index + TIPS collateral — a labeled PROXY, not a same-index
+splice). Seam: PCRIX first valid 2002-07-01; window starts 2005-11-30
+(GLD 2004-11-18 + 252d lookback). Measured overlap cost (total-return
+legs, 2006-02-06→2026-11-23): PCRIX trails DBC by −0.53pp/yr CAGR,
+monthly-return corr 0.907. Runner-verified (FILE_FILTER trial run 2,
+Nov 25, 2026, EXIT=0, 79 runs, 0 omitted): 2005-11-30→2026-11-23,
+7.47%/0.81/MaxDD-d −23.48% (MaxDD-m −21.26%), daily leg. Overlap vs
+`downside_rp` (2007-01-31→2026-11-23) −0.11pp CAGR — PASS (bar 0.30pp).
+MaxDD caveat (disclose per mode, T1 precedent): the `_ext` MaxDD is
+2.53pp deeper daily / 3.16pp deeper monthly — same GFC episode, ext
+trough 2008-10-27 vs orig 2008-11-12 (PCRIX fell harder/longer than
+DBC in 2008).
 
 One mode only. The concrete construction rule (our specification of the
 paper's concept): weights inversely proportional to downside

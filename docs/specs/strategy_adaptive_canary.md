@@ -34,7 +34,9 @@ is missing from the panel, downstream indexing raises.
 ## 3. Data inputs and point-in-time timing
 
 - **Prices:** daily closes for SPY/BIL/TIP (runner panel); VIX daily via
-  `_load_vix` (yfinance, ffill'd to the panel calendar).
+  `_load_vix` (yfinance, ffill'd to the panel calendar). A failed/empty
+  ^VIX download raises instead of degrading the vote (Nov 2026
+  attempt-34 fix).
 - **FRED series** (via `data_loader.load_fred_with_fallback`, ffill'd):
   - HY spread: `BAMLH0A0HYM2`, spliced with a `BAA − GS10` proxy where the
     primary is missing (primary wins where it has > 100 observations).

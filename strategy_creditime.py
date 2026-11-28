@@ -47,6 +47,23 @@ SOURCE:
     Monthly month-end signals, next-trading-day open execution.
   - Validation: run __main__ for per-mode CAGR/Sharpe/MaxDD and
     2008/2020 calendar-year returns vs SPY.
+  - _ext modes (Nov 25, 2026; low-drawdown audit §3): credit_combined_ext,
+    credit_hyg_lqd_3m_ext — same rules; HYG leg chain-linked from VWEHX
+    (Vanguard High-Yield Corporate, 1980-01-02) at HYG's first valid date
+    2007-04-11 (PROXY, different index: VWEHX is an actively managed
+    high-yield corporate fund vs HYG's iBoxx HY index — never called a
+    splice). Measured overlap cost VWEHX vs HYG +0.64pp/yr
+    (2007-04-11→2026-11-23). Unused BIL dropped from the panel (never
+    held). Earliest start 2002-10-31 (LQD/IEF 2002-07-30 + 3m ratio).
+    Trial (Nov 25, 2026): overlap window reproduces the original TO THE
+    DIGIT for both modes (max|equity-ratio − 1| ≈ 1e-15; dCAGR −0.0000pp).
+    The pre-build KNOWN DISCREPANCY (absolute trigger valid from the start
+    in the _ext vs relative-only for the original's first ~6 months) did
+    NOT materialize — the combined signal agrees in every month Aug
+    2007–Jan 2008, so no correction is owed. Full windows 2002-10-31→
+    2026-11-23: credit_combined_ext 9.33%/0.87/−26.79%/−23.75%;
+    credit_hyg_lqd_3m_ext 9.11%/0.77/−28.28%/−25.54% (CAGR/Sharpe/
+    MaxDD-d/MaxDD-m).
 
 ALGORITHM INTUITION:
   Credit markets often crack before equities: when credit stress rises,
@@ -138,12 +155,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from algo import Algo  # noqa: E402
 from result import AlgoResult  # noqa: E402
+from taa_common.ext_splice import scope_like_runner, splice_and_scope  # noqa: E402
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
 # from the FRED caches; parquet/csv are files.
 DATA_SOURCES = {
-    "yahoo": ["BIL", "HYG", "IEF", "LQD", "SPY"],
+    "yahoo": ["BIL", "HYG", "IEF", "LQD", "SPY", "VWEHX"],
     "fmp": [],
     "fred": [],
     "parquet": [],
@@ -238,6 +256,28 @@ del _k, _cfg
 MODE_PARAMS.update({k: {"tickers": list(ALL_TICKERS)} for k in CREDITIME_MODE_REGISTRY if k.endswith("_sahm")})
 
 
+# --- Low-drawdown extensions (Nov 25, 2026; audit §3) ---
+# credit_combined_ext / credit_hyg_lqd_3m_ext: same rules; the HYG leg is
+# chain-linked from VWEHX at 2007-04-11 (PROXY, different index). The
+# unused BIL column is dropped from the _ext panel (never held). Trial
+# (Nov 25, 2026): overlap window reproduces the original TO THE DIGIT for
+# BOTH modes — the predicted credit_combined MA-validity gap did not
+# materialize (see docstring). Added after the Sahm loop on purpose:
+# _ext modes get no auto-twins.
+_CREDITIME_EXT_BASES = {
+    "credit_combined_ext": "credit_combined",
+    "credit_hyg_lqd_3m_ext": "credit_hyg_lqd_3m",
+}
+for _ext, _base in _CREDITIME_EXT_BASES.items():
+    _cfg = dict(CREDITIME_MODE_REGISTRY[_base])
+    _cfg["label"] = _cfg.get("label", _base) + " [extended: HYG<-VWEHX proxy]"
+    _cfg["_ext_splice"] = {"HYG": "VWEHX"}
+    _cfg["exclude_tickers"] = ["BIL"]
+    CREDITIME_MODE_REGISTRY[_ext] = _cfg
+    MODE_PARAMS[_ext] = {"tickers": [t for t in ALL_TICKERS if t != "BIL"]}
+del _ext, _base, _cfg, _CREDITIME_EXT_BASES
+
+
 class CreditTime(Algo):
     """Credit-spread equity timing, three modes. Original synthesis."""
 
@@ -256,9 +296,12 @@ class CreditTime(Algo):
         self.ig = tickers["ig"]
         self.defensive = tickers["defensive"]
         self.signal = cfg["signal"]
-        self.tickers = list(ALL_TICKERS)
-        self.full_universe = list(ALL_TICKERS)
-        self.investable = list(INVESTABLE)
+        # _ext chain-link map (None for originals) + panel exclusions.
+        self._ext_splice_map = self.config.get("_ext_splice")
+        _excl = set(self.config.get("exclude_tickers", []))
+        self.tickers = [t for t in ALL_TICKERS if t not in _excl]
+        self.full_universe = list(self.tickers)
+        self.investable = [t for t in INVESTABLE if t not in _excl]
         self.non_investable_assets = list(SIGNAL_TICKERS)
 
     @classmethod
@@ -267,6 +310,19 @@ class CreditTime(Algo):
             raise ValueError(f"Unknown credit-time mode: {mode}. Available: {list(CREDITIME_MODE_REGISTRY)}")
         cfg = CREDITIME_MODE_REGISTRY[mode].copy()
         return cls(mode=mode, config=cfg, **kwargs)
+
+    def prepare_panel(self, panel: pd.DataFrame) -> pd.DataFrame:
+        """Panel contract (Nov 25, 2026): _ext modes chain-link the HYG leg
+        from VWEHX, then restrict to the mode's tickers and trim to the
+        common valid period (run() blanket-strips, so the panel must be
+        column-scoped or the module trim re-binds the mode; run_daily_direct
+        also raises if any of self.tickers is missing). Originals keep the
+        runner's exact panel: rows trimmed on the mode's tickers list, all
+        columns kept (no column scope)."""
+        ext = getattr(self, "_ext_splice_map", None)
+        if ext:
+            return splice_and_scope(panel, ext, self.tickers)
+        return scope_like_runner(panel, self.tickers, column_scope=False)
 
     # ----------------------------------------------------------
     # Monthly signal weights (signal-date, month-end index)
@@ -363,6 +419,20 @@ class CreditTime(Algo):
 
 
 MODE_REGISTRY = {k: CreditTime for k in CREDITIME_MODE_REGISTRY}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "CreditTime": [
+        "credit_hyg_lqd_3m",
+        "credit_hyg_ma10m",
+        "credit_combined",
+        "credit_hyg_lqd_3m_sahm",
+        "credit_hyg_ma10m_sahm",
+        "credit_combined_sahm",
+        "credit_combined_ext",
+        "credit_hyg_lqd_3m_ext",
+    ],
+}
 
 
 from taa_common.metrics import stats_550c74a as _stats

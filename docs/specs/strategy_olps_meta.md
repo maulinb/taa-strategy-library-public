@@ -28,11 +28,18 @@ Modes differ only in the state machine (`_ExpertMixtureState` for aa/fu,
 ## 2. Universe (exact tickers and roles)
 
 Ticker role (per-algorithm, declared in `MODE_REGISTRY`): `"universe": "sp500"`.
-Resolves at run time to **PIT S&P 500 members as of the panel's first date**
-(`members_on("sp500", first_date)`, fallback 1996-01-01), intersected with
-tickers having complete (all-non-NaN) Open **and** Close history in
-`data/<index>_ohlcv.parquet`. Requires ≥2 tickers. Static (fixed at panel
-start).
+Resolves at run time to a **rolling point-in-time membership** (#21, Nov 14
+2026): a name is decision-active on day `t` iff it is an S&P 500 member as
+of `t` (membership spells in `data/membership/sp500.csv`, renames mapped via
+`canonical_alias`) AND has valid Open and Close at `t+1` (so the trade at
+open `t+1` is possible); it is hold-active past close `t` iff it is a
+member at `t` with valid Close at `t` and at `t+1` (so a name whose last
+valid close is `t` exits with its weight redistributed at that close).
+State dimension = union of ever-decision-active names (613 on the
+2015-2026 panel; 396-505 active/day; median 475). Requires ≥2 tickers.
+Membership date convention: as of the DECISION date `t`; data validity as
+of the trade/hold dates. Names not trading on a day observe a flat (1.0)
+close-to-close relative so the state never sees NaN.
 
 ## 3. Data inputs and point-in-time timing
 
@@ -84,11 +91,21 @@ All states return simplex vectors — **long-only, fully invested, no leverage**
 
 ## 8. Warmup, validity, panel contract, rebalance
 
-- **Warmup:** first `WARMUP = 30` trading days held at uniform `1/n` while the
+- **Warmup:** first `WARMUP = 30` trading days held at uniform `1/n` over the
+  names active each day (masked + renormalised like the main loop) while the
   state observes (steps on) daily relatives.
 - **Rebalance:** daily, **next-open** (same engine as `strategy_olps_extended.py`):
   `b_{t+1}` decided at close `t`; overnight on old weights; trade at
   `open_{t+1}` paying gamma; intraday on new weights.
+- **Reporting basis (known discrepancy, disclosed Nov 17, 2026):** the
+  next-open model above is the engine's internal accounting
+  (`equity_net`, gamma = 2bps on turnover). Library-reported results are
+  recomputed by the runner from the returned `B_d` / `X_d`; `X_d` is
+  plain close-to-close relatives, so the reported series is
+  **close-execution and costless**. `equity_net` is a validation
+  reference only and is NOT the reported series. Unlike the sibling
+  OLPS files, this file does not encode `equity_net` into `X_d`
+  (no fill-aware X; see the docstring's REPORTING BASIS note).
 - **Panel contract (Oct 18, 2026):** `PIT_MANAGED_UNIVERSE = True`; the strategy
   **self-loads** `data/<index>_ohlcv.parquet`. It does not override
   `Algo.prepare_panel`; the runner's default panel contract is effectively
@@ -98,17 +115,45 @@ All states return simplex vectors — **long-only, fully invested, no leverage**
 
 ## 9. Reference results (for validation, not for fitting)
 
-No own CAGR/Sharpe/MaxDD figures are recorded in the module docstring —
-**not recorded in docstring — re-run before quoting**. The docstring's
-DRAWDOWN ANATOMY is qualitative only (mixture-method false tracking, OGU/ONU
-reversal whipsaws, FLH regime-break clustering); "specific dates/depths are
-in the results CSV." Results CSV: `research/olps_meta_20261012.csv` (per the
-docstring; verify the file exists before citing).
+Runner trial Nov 14–15 2026 (issue #21, rolling-PIT 613-name universe),
+runner-reported basis (close-execution, costless — see §8 reporting
+basis), 2015-01-02 → 2026-10-09, 7/7 modes, 0 skipped.
+Before = Nov 11 2026 full run on the survivorship-biased 397-name
+fixed universe. (CAGR / Sharpe / MaxDD.)
+
+| mode | before | after |
+|---|---|---|
+| aa | 13.97% / 0.74 / −26.34% | 11.74% / 0.609 / −37.03% |
+| fu | 13.97% / 0.74 / −26.32% | 11.74% / 0.609 / −37.03% |
+| ogu | 29.73% / 0.49 / −44.33% | 11.23% / 0.345 / −58.82% |
+| ogu_agg | 37.55% / 0.53 / −43.34% | 3.94% / 0.104 / −73.81% |
+| onu | 10.47% / 0.27 / −44.07% | 5.40% / 0.208 / −60.21% |
+| flh | 10.40% / 0.56 / −29.04% | 9.50% / 0.522 / −40.12% |
+| flh_wide | 10.40% / 0.56 / −29.04% | 9.51% / 0.522 / −40.12% |
+
+The 37.55% ogu_agg figure was almost entirely survivorship bias, as
+issue #21 predicted. Worst drawdowns (after): aa/fu COVID −37.03%
+(2020-02-19 → 2020-03-23 → 2020-08-28); ogu −58.82% 4-year grind
+(2020-06-08 → 2024-04-15 → 2026-01-22); ogu_agg −73.81%
+(2020-06-08 → 2024-11-18 → 2026-05-29); onu −60.21% (2020-01-16 →
+2025-04-08 → 2025-11-10); flh/flh_wide COVID −40.12% (2020-02-12 →
+2020-03-23 → 2020-11-09). S&P 500 benchmark over the same window:
+10.74% CAGR / −55.19% MaxDD. flh and flh_wide are near-identical.
+Results CSV: `data/final_summary_report.strategy_olps_meta.csv`
+(runner trial); the docstring's old `research/olps_meta_20261012.csv`
+reference does not exist in the live checkout and was removed.
 
 ## 10. Known deviations from the papers
 
-1. **Execution:** next-open vs the papers' close-to-close.
-2. **Universe:** PIT S&P 500 ∩ complete-history tickers, not the papers' datasets.
+1. **Execution:** the engine models next-open vs the papers'
+   close-to-close, but library-reported results are close-execution and
+   costless (the runner recomputes from `B_d` / `X_d`; the engine's
+   next-open, 2bps-costed `equity_net` is not the reported series) —
+   known discrepancy, disclosed Nov 17, 2026 (see §8).
+2. **Universe:** rolling PIT S&P 500 membership (#21) — see §2; previously
+   PIT members at panel start ∩ complete-history tickers (survivorship-biased,
+   397 names; ogu_agg 37.55% CAGR on that universe). Still not the papers'
+   datasets.
 3. **AA/FU expert sets are finite** (uniform + single-stock + 50 Dirichlet CRPs);
    the papers' theory uses richer sets. AA and FU share one code path
    (different RNG seed only) — labeled as such in code.
@@ -121,14 +166,18 @@ docstring; verify the file exists before citing).
 
 ```
 INPUT: self-loaded daily Open/Close panel (data/<index>_ohlcv.parquet)
-U = PIT sp500 members at panel start ∩ complete open+close history tickers
-X[d] = close_{d+1}/close_d
+U = rolling PIT membership (#21): D[t] = members at t with valid open+close
+    at t+1 (decision-active); H[t] = members at t with valid close at t
+    and t+1 (hold-active); state dimension = union of ever-active names
+X[d] = close_{d+1}/close_d, NaN -> 1.0 for names not trading that day
 state = per-mode state machine (aa/fu/ogu/onu/flh)
-hold uniform 1/n for first 30 days while state.steps on X
+hold uniform over active names for first 30 days while state.steps on X
 for each day t from 30 to T-2:
-    b_next = state.b                                     # through close t
-    overnight = open_{t+1}/close_t; trade at open, gamma*turnover
-    intraday  = close_{t+1}/open_{t+1}; hold b_next
+    b_next = mask_renorm(state.b, D[t])                  # through close t
+    overnight = open_{t+1}/close_t on b_hat (masked to H[t] at close t)
+    trade at open, gamma*turnover
+    intraday  = close_{t+1}/open_{t+1} on b_next; hold b_next
+    b_hat = mask_renorm(drift(intraday, b_next), H[t+1]) # exits at close t+1
     state.step(X[t])
 r_net(d) = (overnight*intraday - 1) with (1 - gamma*turnover) drag
 ```

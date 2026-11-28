@@ -12,7 +12,7 @@ SOURCE:
     of the spread: z > +1 -> short Y / long X; z < -1 -> long Y /
     short X; exit at z = 0.
   - Replication status: LABELED RECONSTRUCTION — faithful port of the
-    EG two-step + z-score rules to our framework with next-open
+    EG two-step + z-score rules to our framework with Convention-A close
     execution. No published CAGR/Sharpe to validate against.
   - What we implemented: rolling 250-day EG cointegration test on
     ETF pairs; when cointegrated, dollar-neutral long/short on the
@@ -22,8 +22,9 @@ SOURCE:
   - Validation: run `python3 strategy_pairtrade.py`; per-mode CSV at
     data/pairtrade_validation_20261012.csv.
   - NOTE 2026-10-13: removed internal pos.shift(1) (was double-lagging every signal by a day under the runner's B.shift(1); B is now decision-aligned). main() now uses B.shift(1).
-  - Our deviations: (1) next-open execution — the original trades at
-    the signal close; we shift by 1. (2) Simplified: skip the ECM
+  - Our deviations: (1) Convention-A close execution — the original
+    trades at the signal close; the runner's B.shift(1) applies the
+    decision at the next close. (2) Simplified: skip the ECM
     adjustment-coefficient check; require ADF p <= 0.05 only.
     (3) No leverage; 50/50 dollar-neutral.
 
@@ -123,6 +124,9 @@ PAIR_MODE_REGISTRY = {
     },
 }
 MODE_REGISTRY = PAIR_MODE_REGISTRY
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"PairTrade": ["pair_spy_qqq", "pair_gld_xle", "pair_spy_uso"]}
 
 
 class PairTrade(Algo):
@@ -276,8 +280,12 @@ def main():
             res = a.run_daily_direct()
             # Runner convention: B is decision-aligned; shift(1) for
             # next-day execution (same-day would be a 1-day lookahead).
-            rets = (res.B.shift(1) * (res.X - 1)).sum(axis=1)
+            rets = (res.B.shift(1).fillna(0.0) * (res.X - 1)).sum(axis=1)
             eq = (1 + rets).cumprod()
+            # NOTE 2026-11-14: no warmup trim needed — run_daily_direct
+            # already starts B at the first active day (verified: B.index[0]
+            # == first-active for all three modes; the Oct-19 finding's
+            # flat-prefix premise does not hold for the returned B).
             s = compute_stats(eq)
             rows.append({"mode": mode, "cagr": s["CAGR"], "sharpe": s["Sharpe"], "maxdd": s["MaxDD"]})
             print(f"  CAGR {s['CAGR']:.2%}  Sharpe {s['Sharpe']:.3f}  MaxDD {s['MaxDD']:.2%}", flush=True)

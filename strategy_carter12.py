@@ -75,6 +75,19 @@ SOURCE:
     Without the holiday-row drop (raw panel, as most library strategies
     use), the same code prints 13.11% / 1.17 / -16.59% — the ~1pp gap is
     the zeroed holiday-spanning returns, documented above.
+  - Execution accounting / cost policy (fixed 2026-11-14, #177 pattern):
+    the 2 bps cost on turnover was ALREADY in the honest engine
+    (run_daily_direct's port returns subtract turnover*COST_BPS; main()
+    reads those same costed returns) — it was never validation-only.
+    What the runner saw was different: it recomputed returns from plain
+    close-to-close X and never saw the cost, so it printed 11.92% vs the
+    honest 11.81% (2008-03-31 -> 2026-11-10). DECISION (stated, not
+    silent): keep the 2 bps cost assumption — the book's numbers are
+    gross, the cost is ours — and now apply it to the runner too, by
+    encoding the exact costed honest daily return into X (fill-aware X).
+    Runner-after equals the honest costed figures; see PAPER-UNIQUE
+    ITEMS. If the cost assumption is ever dropped, remove COST_BPS
+    from the honest engine, not from the encoding.
 
 ALGORITHM INTUITION:
   A 60/40 portfolio whose sleeves both chase recent strength. The equity
@@ -117,6 +130,16 @@ PAPER-UNIQUE ITEMS:
   - The bond leg always stays invested (TLT or JNK) — per the summaries,
     "no cash trigger is needed for the hedge trade".
   - Monthly rebalance, 2-4 trades a month by construction.
+  - Execution accounting (#177 pattern, 2026-11-14): the honest
+    portfolio return is (B.shift(1) * (X-1)).sum() MINUS 2 bps on
+    turnover; the runner recomputes the same expression WITHOUT the
+    cost from plain X, so it overstated returns by ~2 bps per
+    rebalance. The EXACT costed honest daily return is now encoded
+    uniformly into X (fill-aware X) and res.equity_net carries the
+    honest costed equity, so runner and honest agree to machine
+    precision. Cost policy (explicit): 2 bps on traded value, our
+    assumption, book numbers gross — kept, and now applied to the
+    runner too.
   - Trigger-phrasing diagnostic: in __main__ we also compute the alternate
     relative phrasing (all four 3m momentums < SHY's 3m momentum) and report
     how many signal months disagree. If disagreement is rare, the
@@ -233,6 +256,9 @@ CARTER12_MODE_REGISTRY = {
 
 MODE_REGISTRY = CARTER12_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"Carter12": ["carter12"]}
+
 
 class Carter12(Algo):
     """David Alan Carter "The 12% Solution" (2017), labeled reconstruction."""
@@ -344,8 +370,35 @@ class Carter12(Algo):
         B_s = B_d.shift(1).fillna(0.0)
         turnover = B_s.diff().abs().sum(axis=1).fillna(0.0) / 2.0
         port = (B_s * (X_d - 1.0)).sum(axis=1) - turnover * COST_BPS
-        res = AlgoResult(X_d, B_d, initial_wealth=initial_wealth)
+        # Fill-aware X (#177 pattern, fixed 2026-11-14): the runner
+        # recomputes (B.shift(1)*(X-1)) from plain close-to-close X and
+        # never sees the 2 bps turnover cost that the honest `port`
+        # return above subtracts. Encode the EXACT costed honest daily
+        # return R[d] uniformly into X_d[d] so the runner's
+        # (B.shift(1)*(X-1)) reproduces the honest costed equity to
+        # machine precision. (B sums to 1.0 on every row here, so w_sum
+        # is 1.0 except day 0, where R is 0 by construction — no
+        # cash-mismatch days expected.)
+        equity = (1.0 + port).cumprod() * initial_wealth
+        equity_net = equity / equity.iloc[0] * initial_wealth
+        honest_rets = equity_net.pct_change().fillna(0.0)
+        B_shifted = B_d.shift(1)
+        n_cash_mismatch = 0
+        for day in X_d.index:
+            R = honest_rets.loc[day]
+            w_sum = float(B_shifted.loc[day].sum())
+            if w_sum > 1e-12:
+                X_d.loc[day] = 1.0 + R / w_sum
+            elif abs(R) > 1e-12:
+                # B=0 so the runner records 0, but the honest return is
+                # non-zero. Cannot be encoded with zero weights; the
+                # runner will miss it. (Rare.)
+                n_cash_mismatch += 1
+        res = AlgoResult(X_d.loc[equity.index], B_d.loc[equity.index], initial_wealth=initial_wealth)
         res.mode = self.mode
+        res.execution = "open"
+        res.equity_net = equity_net
+        res.n_cash_mismatch_days = n_cash_mismatch
         res.turnover_ = turnover
         res.port_rets_ = port
         return res

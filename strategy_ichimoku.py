@@ -11,7 +11,7 @@ SOURCE:
     components: Tenkan-sen (9), Kijun-sen (26), Senkou Span A/B (52),
     displacement 26.
   - Replication status: LABELED RECONSTRUCTION — standard Hosoda
-    rules ported to our framework with next-open execution and a BIL
+    rules ported to our framework with Convention-A close execution and a BIL
     cash leg. No published CAGR/Sharpe to validate against.
   - What we implemented: two modes on SPY daily bars.
     ichi_trend: 100% SPY when Close > cloud top AND Tenkan > Kijun,
@@ -20,8 +20,8 @@ SOURCE:
       Tenkan crosses below Kijun.
   - Validation: run `python3 strategy_ichimoku.py`; per-mode CSV at
     data/ichimoku_validation_20261012.csv.
-  - Our deviations: next-open execution (signals at close t apply at
-    open t+1); BIL cash leg; SPY only. Cloud displacement handled
+  - Our deviations: Convention-A close execution (signals at close t,
+    positions effective from the next trading day); BIL cash leg; SPY only. Cloud displacement handled
     causally: the cloud "visible" at t is the span computed at t-26
     (shifted forward 26); Chikou evaluated as Close[t] > Close[t-26],
     never using future data.
@@ -125,6 +125,9 @@ ICHI_MODE_REGISTRY = {
     },
 }
 MODE_REGISTRY = ICHI_MODE_REGISTRY
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"Ichimoku": ["ichi_trend", "ichi_full"]}
 
 
 from taa_common.ohlc import _ohlc_from_closes, _ticker_ohlc

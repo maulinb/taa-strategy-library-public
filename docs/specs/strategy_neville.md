@@ -17,6 +17,7 @@ All modes hold **60/40 SPY/AGG outside inflation regimes** and rotate into a sle
 |---|---|---|
 | `neville_trend` | `trend` | 12m time-series momentum sleeve over SPY/EFA/AGG/DBC/GLD: equal-weight the positive-momentum assets; if none positive → 100% BIL |
 | `neville_commodities` | `commodities` | 50% DBC / 50% GLD |
+| `neville_commodities_ext` | `commodities` | 50% DBC / 50% GLD — trim-only: BIL never held, TBILL only unbinds the panel trim (§13) |
 | `neville_energies` | `energies` | 100% XLE |
 | `neville_defensive` | `defensive` | 1/3 DBC + 1/3 GLD + 1/3 trend sleeve |
 
@@ -188,3 +189,27 @@ for each month-end T:
     if row empty → 60/40; zero rows before all required tickers valid
     emit w for T                          # forward-filled daily; effective T+1 via runner shift
 ```
+
+## 13. Low-drawdown `_ext` mode (Nov 25, 2026, batch D1) — TRIM-ONLY
+
+`neville_commodities` never holds BIL: in-inflation it is 50% DBC /
+50% GLD, out-of-inflation 60% SPY / 40% AGG, and the trend-sleeve
+cash fallback is unused by this sleeve (`REQUIRED_BY_SLEEVE
+["commodities"]` omits cash). The `_ext` therefore carries NO cash
+swap and builds NO DTB3 series. Its only change is the registry
+entry's `"cash": "TBILL"`, which unbinds BIL from the panel trim so
+the mode's window extends to DBC inception. Carries the original's
+0.5 stress throttle.
+
+| Mode | Cash role | Full window (total-return leg) | Overlap window 2007-05-31→2026-11-23 |
+|---|---|---|---|
+| `neville_commodities_ext` | TBILL (panel-scope only; never held) | 8.01% / 0.85 / −28.52% / −25.57%, 2006-02-28→2026-11-23 | 7.90% / −28.52% / −25.57% vs original 7.90% / −28.52% / −25.57% (+0.00pp) |
+
+Figures are CAGR / Sharpe / MaxDD-daily / MaxDD-monthly from the
+FILE_FILTER trial grading output (55 ran, 0 omitted). The overlap
+reproduces the original exactly — as expected for a trim-only mode.
+
+**Honest start (corrected from the build list):** 2006-02-28, not
+2004-11-30. DBC is a required and held sleeve leg (first valid
+2006-02-06); the audit §10 row assumed GLD binds. The panel-scope
+line confirms the panel starts 2006-02-06 with 6 tickers.

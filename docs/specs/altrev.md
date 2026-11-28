@@ -15,8 +15,28 @@ Status: promoted to the library root Oct 27, 2026. FAITHFUL RECONSTRUCTION of th
 
 - Short signal at close t: close_t == max of trailing N closes (incl. t). Long signal at close t: close_t == min of trailing N closes (incl. t). N ∈ {5, 10, 20}.
 - Position held over the close-to-close return t → t+1 (one trading day); re-entered each day the condition persists, so a run of new highs/lows is a continuous hold.
-- Each day, capital is split equally across all active positions (combined mode: longs and shorts share one equal-weight pool). Days with no signal: capital uninvested, 0% return. Tie-break: on the (near-impossible) day an asset is both its N-day high and its N-day low (flat window), the long leg wins in comb mode and no short financing is charged on it.
+- Each day, capital is split equally across all active positions (combined mode: longs and shorts share one equal-weight pool). Days with no signal: capital uninvested — 0% return in the paper modes; BIL in the `_bil` twins (Nov 20, 2026 dual-cash fix, see below). Tie-break: on the (near-impossible) day an asset is both its N-day high and its N-day low (flat window), the long leg wins in comb mode and no short financing is charged on it.
 - Short-leg daily return = −r_asset − r_BIL (BIL charged as the financing cost of the short). All three readings were tested on the article window: BIL-charged fits best (short_n5 Sharpe exact at 1.28, CAR within 0.09pp); BIL-credited (short proceeds earn BIL) overshoots CAR by ~1.6pp; pure short (−r_asset) by ~0.75pp. Sensitivities printed by main().
+
+## Dual cash (Nov 20, 2026)
+
+The article is silent in words on what undeployed capital earns ("If no
+assets meet the criterion, no capital is deployed"), but the published
+tables embody 0%: the 0%-cash implementation reproduces all 10 modes
+within 1.5pp CAR / 0.2pp vol / 0.14 Sharpe / 2.3pp MaxDD, while a
+BIL-earning variant fits worse on every mode and breaches the 1.5pp CAR
+tolerance on 3 of 9 (comb_n10 +1.71pp, comb_n20 +1.61pp, long_n20
++1.55pp vs published). Per the Nov 20 dual-mode precedent the 10 paper
+modes are kept paper-faithful at 0% (bit-identical — verified 0.00e+00
+on standalone daily returns, and identical runner figures) and 9
+BIL-earning twins (`_bil`) are added alongside per the library cash
+principle (every cash leg earns the 3-month T-bill rate). No bench twin:
+the benchmark is fully invested every day, so a `_bil` bench would be
+bit-identical. BIL starts 2007-05-30, before the 2007-12-27 window, so
+the twins use the fund directly (no synthetic TBILL needed). The `_bil`
+twins start 2007-12-26 (first BIL-earning day) vs the paper modes'
+first-signal starts in Jan–May 2008 — the extra days are real
+BIL-earning days, not a data difference.
 
 ## Modes (one row per mode; modes are never collapsed)
 
@@ -32,6 +52,18 @@ Status: promoted to the library root Oct 27, 2026. FAITHFUL RECONSTRUCTION of th
 | `comb_n10` | Long on low + short on high | 10 | 73.7% |
 | `comb_n20` | Long on low + short on high | 20 | 60.1% |
 | `bench_ew` | Benchmark: EW buy-and-hold, monthly rebalanced | — | 100% |
+| `short_n5_bil` | Short on high, N=5 — BIL cash | 5 | 64.9% of days |
+| `short_n10_bil` | Short on high, N=10 — BIL cash | 10 | 54.6% |
+| `short_n20_bil` | Short on high, N=20 — BIL cash | 20 | 45.8% |
+| `long_n5_bil` | Long on low, N=5 — BIL cash | 5 | 48.6% |
+| `long_n10_bil` | Long on low, N=10 — BIL cash | 10 | 32.6% |
+| `long_n20_bil` | Long on low, N=20 — BIL cash | 20 | 21.2% |
+| `comb_n5_bil` | Long on low + short on high, N=5 — BIL cash | 5 | 87.8% |
+| `comb_n10_bil` | Long on low + short on high, N=10 — BIL cash | 10 | 73.7% |
+| `comb_n20_bil` | Long on low + short on high, N=20 — BIL cash | 20 | 60.1% |
+
+The `_bil` twins share the paper modes' signals, sizing, and invested
+ratios; only the uninvested-capital yield differs (BIL vs 0%).
 
 ## Panel contract
 
@@ -48,7 +80,7 @@ reproduces the standalone daily returns exactly (verified in
 
 ## Portfolio construction
 
-- No leverage: at most 100% of capital deployed, split equally across active positions; residual in cash at 0%.
+- No leverage: at most 100% of capital deployed, split equally across active positions; residual in cash at 0% in the paper modes, at the BIL rate in the `_bil` twins (Nov 20, 2026).
 - No transaction costs (the article models none in its tables but warns explicitly that costs, low liquidity and intraday volatility would erode the edge in practice — gross figures here are an upper bound; the strategy trades almost daily).
 - Benchmark: monthly-rebalanced equal-weight buy-and-hold of the four ETFs, assets entering as they list.
 
@@ -66,6 +98,26 @@ reproduces the standalone daily returns exactly (verified in
 | comb_n10 | 16.04% / 9.54% / 1.61 / −21.07% | 14.63% / 9.58% / 1.47 / −19.91% |
 | comb_n20 | 10.71% / 9.10% / 1.16 / −21.50% | 9.62% / 9.08% / 1.06 / −21.20% |
 | bench_ew | 2.72% / 10.98% / 0.30 / −43.44% | 2.48% / 11.11% / 0.28 / −43.32% |
+
+_BIL twins (article window, same convention; uninvested capital earns BIL):_
+
+| Mode | Ours CAGR / vol / Sharpe(mean) / MaxDD (article window) | Δ CAR vs zero twin |
+|---|---|---|
+| short_n5_bil | 9.32% / 6.82% / 1.37 / −11.05% | +0.49pp |
+| short_n10_bil | 9.10% / 5.52% / 1.65 / −9.42% | +0.59pp |
+| short_n20_bil | 7.31% / 4.95% / 1.48 / −6.90% | +0.70pp |
+| long_n5_bil | 15.97% / 9.36% / 1.70 / −20.03% | +0.66pp |
+| long_n10_bil | 9.98% / 8.96% / 1.11 / −21.82% | +0.87pp |
+| long_n20_bil | 6.22% / 8.41% / 0.74 / −21.13% | +1.02pp |
+| comb_n5_bil | 20.36% / 10.05% / 2.03 / −20.03% | +0.16pp |
+| comb_n10_bil | 16.34% / 9.54% / 1.71 / −20.74% | +0.33pp |
+| comb_n20_bil | 11.23% / 9.11% / 1.23 / −20.82% | +0.54pp |
+
+Runner FILE_FILTER trial (Nov 20, 2026, full window to 2026-10-27):
+all 10 paper modes bit-identical to the pre-fix run; `_bil` twins run
++0.15 to +0.99pp CAGR above their zero twins (comb_n5_bil 20.41% vs
+comb_n5 20.26%; long_n20_bil 6.48% vs long_n20 5.49%). 19 modes ran,
+0 omitted.
 
 Full window (to panel end 2026-10-27): comb_n5 20.28% / 1.91 / −19.98%; comb_n10 16.20% / 1.64 / −21.07%; comb_n20 11.01% / 1.20 / −21.50%; short_n5 8.72% / 1.27 / −11.59%; long_n5 15.89% / 1.64 / −19.98%; bench_ew 2.88% / 0.32 / −43.44%. Ranking survives extension.
 

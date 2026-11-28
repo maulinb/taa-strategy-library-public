@@ -155,6 +155,9 @@ EARNINGS_BREADTH_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"EarningsBreadth": ["earnings_breadth", "earnings_breadth_smooth"]}
+
 
 # ============================================================
 # BREADTH INDEX

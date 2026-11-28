@@ -166,6 +166,7 @@ import pandas as pd
 from algo import Algo
 from data.ensure_cache import ensure_cache
 from result import AlgoResult
+from taa_common.metrics import perf_stats
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
@@ -268,17 +269,24 @@ BLITZVV_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "BlitzVanVlietGTAA": [
+        "blitzvv_longonly",
+        "blitzvv_hedge",
+        "blitzvv_hedge_volw",
+        "blitzvv_hedge_value",
+        "blitzvv_hedge_mom1m",
+        "blitzvv_hedge_mom121",
+    ],
+}
+
 MODE_PARAMS = list(BLITZVV_MODE_REGISTRY)
 
 
 def monthly_stats(equity):
-    # equity may be daily: resample to month-end before annualizing
-    eq = (
-        equity[equity.notna().any(axis=1)]
-        .groupby(equity[equity.notna().any(axis=1)].index.to_period("M"))
-        .tail(1)
-        .dropna()
-    )
+    # Canonical definitions, proposal #34
+    eq = equity.dropna()
     if len(eq) < 2:
         return {
             "Start": None,
@@ -289,19 +297,14 @@ def monthly_stats(equity):
             "MaxDD": np.nan,
             "Turnover": np.nan,
         }
-    years = (eq.index[-1] - eq.index[0]).days / 365.25
-    cagr = (eq.iloc[-1] / eq.iloc[0]) ** (1 / years) - 1
-    mrets = eq.pct_change().dropna()
-    vol = mrets.std() * np.sqrt(12)
-    sharpe = (mrets.mean() * 12 / vol) if vol > 0 else 0.0
-    maxdd = (eq / eq.cummax() - 1).min()
+    s = perf_stats(eq)
     return {
-        "Start": eq.index[0].date(),
-        "End": eq.index[-1].date(),
-        "CAGR": cagr,
-        "Vol": vol,
-        "Sharpe": sharpe,
-        "MaxDD": maxdd,
+        "Start": s["Start"],
+        "End": s["End"],
+        "CAGR": s["CAGR"],
+        "Vol": s["Vol"],
+        "Sharpe": s["Sharpe"],
+        "MaxDD": s["MaxDD"],
     }
 
 

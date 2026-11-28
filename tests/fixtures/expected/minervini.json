@@ -2,10 +2,10 @@
  "strategy": "strategy_minervini",
  "mode": "minervini_template",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.16504716443631784,
- "sharpe": 0.7604330784157338,
- "maxdd": -0.5130524544163515,
- "final_equity": 112.15115695395471,
- "n_periods": 7786
+ "generated": "2026-11-28",
+ "cagr": 0.1643164699066515,
+ "sharpe": 0.7579332537231523,
+ "maxdd": -0.49279081709955475,
+ "final_equity": 110.26410566735258,
+ "n_periods": 7790
 }

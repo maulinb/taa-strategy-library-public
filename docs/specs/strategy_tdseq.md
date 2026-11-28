@@ -30,7 +30,11 @@ position state machine.
   `data/fred_cache.csv` (`tb3ms_daily`), forward-filled — i.e. the
   cash column earns the T-bill rate, not BIL ETF returns (see §11
   note 2).
-- `CASH = "BIL"`; `self.tickers = ["SPY", CASH]`.
+- Ticker roles (wired 2026-11-17): `MODE_PARAMS[mode]["tickers"]` =
+  `{"equity": "SPY", "cash": "BIL"}`; `__init__` exposes them as
+  `self.equity`/`self.cash` (`self.tickers = [equity, cash]`) and the
+  logic reads only those. The module constant `CASH = "BIL"` remains
+  as the registry default.
 
 ## 3. Data inputs and point-in-time timing
 
@@ -38,7 +42,12 @@ position state machine.
   `taa_common.loaders.read_ohlc_parquet` (columns close/high/low),
   self-loaded in `_load_spy_ohlc()`.
 - **Cash rate:** `data/fred_cache.csv` via
-  `taa_common.loaders.tb3ms_daily(dates)` (FRED TB3MS).
+  `taa_common.loaders.tb3ms_daily(dates, lag_months=1)` (FRED TB3MS).
+  Since 2026-11-17 the monthly rate is lagged one month to
+  publication: TB3MS for month M is M's average, published after M
+  ends, so a day in month M accrues M-1's published average. The
+  unlagged fill accrued the concurrent month's average before it was
+  knowable (small lookahead, Nov 15 audit).
 - `DATA_SOURCES` declares `yahoo: ["BIL", "SPY"]`, `fred: ["TB3MS"]`,
   `parquet: ["spy_ohlc_daily.parquet"]`, `csv: ["fred_cache.csv",
   "tdseq_validation.csv"]` — the OHLC and TB3MS series are the ones
@@ -77,6 +86,14 @@ State machine over bars i ≥ 4:
   `buy_cd_done[i] = True`, countdown stops.
 - While sell countdown active: if `c[i] ≥ h[i−2]`, `sell_count += 1`;
   at 13 → `sell_cd_done[i] = True`.
+- **Countdown bar-1 (DeMark source-confirmed 2026-11-14):** the
+  setup-completion bar itself CAN be countdown bar 1 — "The close of
+  bar 9 should be less than the low two bars earlier. If satisfied
+  bar 9 of the setup becomes bar 1 of the countdown" (mql5.com
+  TD Sequential reference, after Jason Perl's DeMark book). The code
+  counts the setup-completion bar in the same iteration that activates
+  the countdown; the `<=` / `>=` comparison is likewise per that
+  source ("less than, or equal to, the low two bars earlier").
 
 ### 4.3 Position state machine (long-only)
 
@@ -100,8 +117,13 @@ day t — close-to-close approximation of next-open execution):
 ## 5. Portfolio construction (per trading day)
 
 - `B_d["SPY"] = w_spy` (decision-date weight), `B_d["BIL"] = 1 − w_spy`.
-- `X_d["SPY"] = 1 + spy close-to-close return`;
-  `X_d["BIL"] = 1 + TB3MS daily rate`.
+- X is FILL-AWARE (#177 pattern, 2026-11-14): the exact honest daily
+  return is encoded uniformly into X so the runner's
+  `(B.shift(1)*(X-1))` reproduces the honest equity to machine
+  precision (verified: max daily-return difference 0.0, terminal
+  ratio 1.000000 for both modes). `res.execution = "open"`;
+  `res.equity_net` carries the honest equity (normalized to start at
+  `initial_wealth`); `res.n_cash_mismatch_days = 0`.
 - Binary weights only (0/1 on SPY); sums to 1.0 by construction.
 
 ## 6. Comparison-edge summary (normative)
@@ -133,9 +155,16 @@ day t — close-to-close approximation of next-open execution):
 
 ## 9. Reference results (for validation, not for fitting)
 
-**Not recorded in the docstring — re-run before quoting.** The
-docstring's validation line reads only: "Validation: run main() for
-our numbers." `main()` writes `data/tdseq_validation.csv` with
+Honest = runner (fill-aware X, 2026-11-14), full window 1999-01-04 ->
+2026-11-13: **tdseq_9: CAGR 2.321% / Sharpe 0.16 / MaxDD -52.39%**,
+terminal 1.90x; **tdseq_13: CAGR 1.666% / Sharpe 0.16 / MaxDD
+-52.39%**, terminal 1.59x (runner Sharpe = CAGR/vol convention).
+Note (Nov 17, 2026, batch-D2): the TB3MS cash-leg publication-lag fix
+moved tdseq_9 from 2.327% to 2.321% and tdseq_13 from 1.668% to 1.666%
+(Sharpes 0.1624 → 0.1620 and 0.1599 → 0.1597); see the docstring and
+the paper-map row (synced in PR #229).
+Runner-before agreed with the honest equity to ~2e-16 (plain close-to-close X);
+the encoding makes the agreement exact. `main()` writes `data/tdseq_validation.csv` with
 per-mode CAGR/Sharpe/MaxDD, window, and setup/countdown counts
 (columns: mode, n_setups9, n_countdowns13, start, end, plus stats).
 Do NOT fabricate numbers.
@@ -148,7 +177,8 @@ Do NOT fabricate numbers.
 3. **Long-only adaptation** (A3): buy setup → 100% SPY, sell setup →
    100% BIL (DeMark's system is directional both ways).
 4. **Opposite setup cancels an active countdown** (A4, per DeMark).
-5. **Flat earns the T-bill rate** (TB3MS, forward-filled daily; A5).
+5. **Flat earns the T-bill rate** (TB3MS, forward-filled daily with a
+   one-month publication lag since 2026-11-17 — see §3; A5).
 
 ## 11. Notes and ambiguity flags
 

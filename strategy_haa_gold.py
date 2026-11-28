@@ -87,6 +87,35 @@ MAINTENANCE NOTE FOR AI AGENTS:
   Do not leave stale documentation. A file whose docs contradict its code
   is worse than a file with no docs. When in doubt, mark a section
   "needs review" rather than leaving it wrong.
+
+EXTENDED MODE — haa_gold_standard_ext (Nov 24, 2026, defensive-extension
+program, PUSHED to the honest limit per Maulin's Nov 24 amendment; audit
+~/workspace/goals/full-strategy-library-run-and-ranked-results/hidden_files/defensive_extension_audit_2026-11-24.md §5):
+  SOURCE: same BestFolio HAA Gold card as the original mode. Labeled
+  proxy mode, NOT a replacement: the original haa_gold_standard mode
+  (GLDM, 2019-06-28, attempt-37 14.34%/-15.64%) is unchanged.
+  Proxies (three, all labeled): GLD for GLDM — same gold bullion, 1x
+  (overlap corr 0.9986; -0.30pp/yr = exactly the expense-ratio gap,
+  0.40% vs 0.10%, already embedded in prices); EFA for VEA
+  (developed ex-US; MSCI-EAFE vs FTSE-Developed, near-identical);
+  VFISX for BIL in the defensive leg. Rules, canary, and top-4
+  construction are identical; only the three tickers change.
+  Window: 2007-02-28 → present. Steps: GLD alone -> 2008-07-31 (VEA
+  binds); +EFA -> 2008-05-30 (BIL binds); +VFISX -> 2007-02-28 (DBC
+  binds next — the honest limit with ETF proxies; DBC->PCRIX would go
+  further but PCRIX is a mutual-fund proxy, not taken). RETURNS to the
+  GFC set (Feb 2007 start, ≤ Dec 31, 2007).
+  VFISX MEANING CHANGE (prominent): the defensive leg is now ~2y
+  duration, not 1-3mo bills — defensive months hold VFISX and the
+  defensive pick is best-of-IEF/VFISX by momentum, so the mode can
+  lose in a rate shock where BIL would not (2022: VFISX -4.7% vs BIL
+  +1.4%).
+  Validation (runner path, prepare_panel -> algo.run, re-verified
+  Nov 24, 2026): 10.72%/0.89/-15.70% over 2007-02-28 → 2026-11-23.
+  (GLD-only intermediate: 10.98%/0.94/-15.66% over 2008-07-31;
+  EFA-only intermediate: 10.49%/0.90/-15.78% over 2008-05-30.)
+  WHERE TO FIND RESULTS: paper map row for this file (haa_gold_standard_ext
+  row); full library run CSV.
 """
 
 from algo import Algo  # noqa: F401  (imported for style parity)
@@ -98,6 +127,8 @@ DATA_SOURCES = {
     "yahoo": [
         "BIL",
         "DBC",
+        "EFA",
+        "GLD",
         "GLDM",
         "IEF",
         "IWM",
@@ -106,6 +137,7 @@ DATA_SOURCES = {
         "TIP",
         "TLT",
         "VEA",
+        "VFISX",
         "VNQ",
         "VWO",
     ],
@@ -156,7 +188,56 @@ HAA_GOLD_MODE_REGISTRY = {
             "TIP canary; defense = best of IEF/BIL."
         ),
     },
+    "haa_gold_standard_ext": {
+        # Own ticker roles: the cash leg is VFISX, not BIL (see citation —
+        # pushed to the honest limit Nov 24, 2026; BIL->VFISX is what
+        # unlocks the Feb-2007 start once VEA->EFA is in place).
+        "tickers": {
+            "canary_trend": "^GSPC",
+            "cash_like_preferred": "VFISX",
+            "cash_like": "VFISX",
+        },
+        "label": "HAA Gold — GLD as 10th offensive candidate (extended window, labeled proxies)",
+        "offensive_assets": [
+            "SPY",
+            "QQQ",
+            "IWM",
+            "EFA",
+            "VWO",
+            "VNQ",
+            "DBC",
+            "IEF",
+            "TLT",
+            "GLD",
+        ],
+        "top_offensive": 4,
+        "defensive_assets": ["IEF", "VFISX"],
+        "canary_assets": ["TIP"],
+        "non_investable_assets": ["TIP"],
+        "citation": (
+            "Extended-window proxy mode (Nov 24, 2026 defensive-extension "
+            "program, pushed to the honest limit): identical rules to "
+            "haa_gold_standard with three labeled substitutions — GLD for "
+            "GLDM (same gold bullion, 1x; -0.30pp/yr expense-ratio gap, "
+            "overlap corr 0.9986), EFA for VEA (developed ex-US; "
+            "MSCI-EAFE vs FTSE-Developed, near-identical), and VFISX for "
+            "BIL in the defensive leg. Steps: GLD alone -> 2008-07-31 "
+            "(VEA binds); +EFA -> 2008-05-30 (BIL binds); +VFISX -> "
+            "2007-02-28 (DBC binds next — the honest limit with ETF "
+            "proxies; DBC->PCRIX would go further but is a mutual-fund "
+            "proxy, not taken). VFISX MEANING CHANGE (annotated): the "
+            "defensive leg is now ~2y duration, not 1-3mo bills — "
+            "defensive months hold VFISX and the defensive pick is "
+            "best-of-IEF/VFISX by momentum, so the mode can lose in a "
+            "rate shock where BIL would not (2022: VFISX -4.7% vs BIL "
+            "+1.4%). Returns to the GFC set (Feb 2007 start). The "
+            "original haa_gold_standard mode is unchanged."
+        ),
+    },
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"HAAGold": ["haa_gold_standard", "haa_gold_standard_ext"]}
 
 
 # ============================================================

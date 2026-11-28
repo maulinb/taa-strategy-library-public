@@ -33,6 +33,31 @@ Modes (monthly screen, next-open execution, 2bps half-turnover cost):
                     fished for small/mid-cap growth, not mega-cap S&P 500
                     names — this is the more faithful universe.
 
+EXECUTION NOTE (Nov 14, 2026; #100 Pattern-A):
+  X is fill-aware: each day's X_d encodes the EXACT honest next-open
+  daily return (overnight on the old position + intraday on the new,
+  minus 2bps costs) uniformly, so the runner's close-to-close
+  recomputation (B.shift(1)*(X-1)) reproduces equity_net to machine
+  precision. Verified: runner CAGR -1.36%/Sharpe -0.30/MaxDD -22.19%
+  == equity_net, 2019-11-01 -> 2026-10-09 (Nov 11 data vintage). The
+  all-zero (trade-to-cash) month-end row in B_d is delayed by one day
+  so the trade-day return has weights to attach to. Before this fix
+  the runner reported -1.22%/-0.29/-22.59% (it credited the new
+  position with the overnight gap and missed the compounding split).
+
+CASH-LEG NOTE (Nov 20, 2026; library cash principle):
+  The strict 6/6 screen passes in only 3 of 142 months (2019-10-31,
+  2020-01-31, 2025-02-28), so the strategy sits in cash ~96% of days
+  (mean BIL weight 96.44% over 2019-11-01 -> 2026-10-09). Cash now
+  earns the 3-month T-bill rate via BIL: runner trial Nov 20, 2026
+  (Nov-20 panel, 0 omitted) — canslim and canslim_nogate both
+  +1.24% CAGR / +0.22 Sharpe / -14.14% MaxDD, vs -1.36% / -0.30 /
+  -22.19% before (cash at 0%). Standalone reproduces the runner
+  MaxDD exactly (-14.1425%) with a +0.000% final-equity gap. The two
+  modes stay identical: the M gate never binds differentially over
+  this window (it fails only in months the screen also passes
+  nothing). BIL is an explicit column in B and X; B rows sum to 1.0.
+
 SURVIVORSHIP/PIT NOTES:
   Membership is point-in-time (data/investable_universe.py); price panel
   covers 786 S&P 500 names from 2015. Delisted ever-members missing from
@@ -62,8 +87,10 @@ SOURCE:
       * S: "increasing volume on advances" -> 20d avg volume >= 50d avg
         volume at T (mild demand confirmation; S&P 500 names all liquid).
       * M: O'Neil follow-through days -> breadth gate: fraction of PIT
-        members above 200d MA >= 55%. Cash leg earns 0% (T-bill yield
-        omitted — conservative, documented).
+        members above 200d MA >= 55%. Cash leg earns the 3-month
+        T-bill rate via BIL (Nov 20, 2026, library cash principle —
+        see below; the book specifies no cash yield and publishes no
+        composite backtest, so there is no paper-zero to preserve).
       * Universe: canslim/canslim_nogate use PIT S&P 500 (large-cap) vs
         O'Neil's all-cap growth hunting ground — expect few true CAN SLIM
         names (the strict screen is a watchlist on large caps).
@@ -93,25 +120,47 @@ PAPER-UNIQUE ITEMS:
     volume ratios use data strictly before T.
   - RS percentile and breadth gate are cross-sectional at T over PIT
     members with valid prices.
-  - Cash (M-gate failure) earns 0% — no T-bill credit; this understates
-    the gated mode in high-rate regimes (2022-2023) by design.
+  - Cash (M-gate failure) earns the 3-month T-bill rate via BIL —
+    the cash sleeve is an explicit BIL position in B and X (Nov 20,
+    2026, library cash principle). Before Nov 20, 2026 cash earned
+    0% (T-bill yield omitted — conservative, documented); that
+    understated the gated mode in high-rate regimes (2022–2023)
+    by design. The O'Neil book specifies no cash yield and
+    publishes no composite backtest, so there is no paper-zero
+    figure to preserve: no dual mode, the cash leg itself changes.
   - Selection: pass-all -> rank by 12-1 momentum -> top 25 EW. Empty
-    pass set -> cash (0% return), not forced picks.
+    pass set -> cash (BIL return), not forced picks.
 
 DRAWDOWN ANATOMY:
-  (From Oct 12, 2026 validation; episode decomposition not yet run.)
-  - Expect the screen's MaxDD to concentrate in growth selloffs (2022
-    bear: high-multiple earners de-rated 30-50%) with the M gate cutting
-    exposure only after breadth breaks — the gate is coincident, not
-    predictive.
-  - Mar-2020: V-crash — monthly screen holds pre-crash leaders into the
-    fall; the M gate fires for April, missing the rebound's first leg.
-  - Observed vs inferred: depths observed; gate-timing attribution
-    inferred — needs review via holdings-level decomposition.
+  (Measured Nov 20, 2026 on the post-BIL equity; both episodes observed.)
+  - Mar 2025 (worst, -14.14%): peak 1.1745 on 2025-02-28 -> trough
+    2025-03-13 (eq 1.0084). The Feb-28 signal's top-25 entered Mar 3
+    into the growth selloff; the position rode the drawdown through
+    March. NOT recovered as of 2026-10-09 (final equity 1.0891 vs
+    peak 1.1745).
+  - Feb 2020 (-11.27%): peak 1.1494 on 2020-02-19 -> trough 2020-02-27
+    (eq 1.0198). The Jan-31 signal's top-25 rode the Feb selloff and
+    exited Mar 2 (eq 1.0418) — BEFORE the March COVID crash, which the
+    strategy sat out in cash. Recovered 2024-09-06, entirely via
+    T-bill accrual in the cash years (no stock position in between).
+  - Pre-BIL MaxDD was -22.19% (same episodes, deeper relative to the
+    flat-cash peak); BIL compounding lifts the equity between
+    episodes, shallowing the worst to -14.14%.
+  - Observed vs inferred: depths observed; the M gate's role is
+    inferred and minor — the gate never binds differentially over
+    this window, so no drawdown episode is attributable to it.
 
 WHERE TO FIND RESULTS:
   - Paper map: data/paper_algorithm_map.csv (search "strategy_canslim.py")
-  - Strategy-specific: data/canslim_validation_20261012.csv
+  - Strategy-specific: data/canslim_validation_20261012.csv (Oct 12
+    validation; superseded by the runner — retained for provenance)
+  - Cash leg (Nov 20, 2026): runner trial, Nov-20 panel, 0 omitted —
+    canslim and canslim_nogate both +1.24% CAGR / +0.22 Sharpe /
+    -14.14% MaxDD, 2019-11-01 -> 2026-10-09 (was -1.36% / -0.30 /
+    -22.19% with cash at 0%; the +2.60pp CAGR swing is the T-bill
+    yield on a ~96% cash sleeve). tests/fixtures/expected/canslim.json
+    locks the post-BIL golden (regenerated Nov 20, 2026; the prior
+    golden was already stale — Oct-17 figures, pre-#100 fix).
   - Plots: plots/ (dashboard PNGs named by strategy)
 
 MAINTENANCE NOTE FOR AI AGENTS:
@@ -144,15 +193,16 @@ from trading_calendar import month_end
 
 # Explicit data sources: only yahoo/fmp names reach the price loader.
 # Self-loading PIT universes (screened tickers are dynamic); BIL is the
-# declared cash role / required_tickers() entry but no BIL price data is
-# ever loaded (M-gate cash leg earns 0%). "L" was a junk discovery token
-# (CAN SLIM factor letter) and stays out.
+# cash leg (Nov 20, 2026): loaded from taa_prices.csv via ensure_cache
+# in run() (raises loudly if missing) and credited to the uninvested
+# remainder in the honest engine and in B/X. "L" was a junk discovery
+# token (CAN SLIM factor letter) and stays out.
 DATA_SOURCES = {
     "yahoo": ["BIL"],
     "fmp": [],
     "fred": [],
     "parquet": ["fundamentals_ttm_pit.parquet", "sp500_ohlcv.parquet", "sp600_ohlcv.parquet"],
-    "csv": ["canslim_validation_20261012.csv"],
+    "csv": ["canslim_validation_20261012.csv", "taa_prices.csv"],
 }
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -199,6 +249,28 @@ def load_ohlcv(universe="sp500"):
 def load_fund_panel():
     panel = pd.read_parquet(FUND_CACHE)
     return {f: panel[f] for f in panel.columns.levels[0]}
+
+
+def load_bil_returns(idx):
+    """Daily BIL returns aligned to ``idx`` (raises loudly if missing).
+
+    BIL (3-month T-bill ETF, first valid 2007-05-30) is the cash leg
+    (Nov 20, 2026, library cash principle). Loaded from the shared
+    taa_prices.csv panel via ensure_cache — the same single source for
+    standalone and runner runs, so the two paths cannot disagree.
+    """
+    path = ensure_cache("taa_prices.csv")
+    px = pd.read_csv(path, index_col=0, parse_dates=True)
+    if "BIL" not in px.columns:
+        raise RuntimeError(f"BIL missing from taa_prices.csv ({path}) — cash leg cannot earn T-bills")
+    bil = px["BIL"].astype(float).sort_index()
+    bil = bil.reindex(pd.to_datetime(idx), method="ffill")
+    if bil.isna().all():
+        raise RuntimeError(f"BIL has no valid prices over the canslim window ({path})")
+    rets = bil.pct_change(fill_method=None).fillna(0.0)
+    if (rets.loc[bil.notna()] == 0.0).all():
+        raise RuntimeError("BIL returns are all zero over the canslim window — cash leg not earning")
+    return rets
 
 
 # ============================================================
@@ -301,11 +373,24 @@ class CanSlim(Algo):
         return B
 
     # --------------------------------------------------------
-    def _run_open(self, closes, opens, B_m, initial_wealth=1.0):
-        """Monthly decisions, honest next-open execution (long-only)."""
+    def _run_open(self, closes, opens, B_m, initial_wealth=1.0, bil_rets=None):
+        """Monthly decisions, honest next-open execution (long-only).
+
+        The uninvested remainder earns the 3-month T-bill rate via BIL
+        (Nov 20, 2026, library cash principle): ``bil_rets`` is the
+        daily BIL return series aligned to ``closes.index``. The cash
+        held at the previous close earns the full day's BIL return in
+        the overnight step — the same convention the runner applies to
+        a BIL weight via B.shift(1)*(X-1) — and 1.0 intraday, so a
+        full-cash day returns exactly r_bil.
+        """
         tickers = list(closes.columns)
         n = len(tickers)
         idx = closes.index
+        if bil_rets is None:
+            bil_arr = np.zeros(len(idx))
+        else:
+            bil_arr = np.asarray(bil_rets.reindex(idx).fillna(0.0), dtype=float)
         trade_map = {}
         for T, w in B_m.iterrows():
             pos = idx.searchsorted(T, side="right")
@@ -322,7 +407,7 @@ class CanSlim(Algo):
         for d in range(1, n_days):
             o_rel = np.where(np.isfinite(O[d] / P[d - 1]), O[d] / P[d - 1], 1.0)
             c_rel = np.where(np.isfinite(P[d] / O[d]), P[d] / O[d], 1.0)
-            W *= float(b_hat @ o_rel) + (1.0 - b_hat.sum())  # overnight
+            W *= float(b_hat @ o_rel) + (1.0 - b_hat.sum()) * (1.0 + bil_arr[d])  # overnight
             day = idx[d]
             if day in trade_map:
                 bo = b_hat * o_rel
@@ -350,11 +435,70 @@ class CanSlim(Algo):
 
         X_d = closes.pct_change(fill_method=None).add(1.0).fillna(1.0)
         B_d = B_m.reindex(idx, method="ffill").fillna(0.0)
+        # Delay all-zero (trade-to-cash) month-end rows by one day: on a
+        # trade-to-cash day the honest return is the overnight gap on the
+        # OLD position plus exit costs, but B.shift(1)[trade day] would
+        # be the NEW (all-zero) weights, leaving the fill-aware X below
+        # nothing to attach that day's return to. Recording the old
+        # weights on the month-end row itself (the zero takes effect on
+        # the trade day, when the exit actually happens) closes that gap
+        # without touching re-entry days, where the NEW weights are what
+        # B.shift(1) must carry. (#100 Pattern-A refinement of #177.)
+        for T in B_m.index:
+            if float(B_m.loc[T].sum()) == 0.0 and T in B_d.index:
+                pos = idx.get_loc(T)
+                if pos > 0:
+                    B_d.loc[T] = B_d.iloc[pos - 1].values
+
+        # Cash sleeve as an explicit BIL position (Nov 20, 2026): the
+        # uninvested remainder, computed AFTER the zero-row delay above
+        # so it reflects the final stock weights. B rows sum to 1.0 from
+        # the first signal month on.
+        B_d["BIL"] = 1.0 - B_d.sum(axis=1)
+        X_d["BIL"] = 1.0 + pd.Series(bil_arr, index=idx)
+
+        # Fill-aware X (fixed 2026-11-14 per #100 Pattern-A; same issue
+        # class as #177 darvas / #178 defabsret / #165 nr7). The honest
+        # engine compounds overnight (close->open) and intraday
+        # (open->close) separately, and trades at the OPEN of the day
+        # after month-end T (overnight gap belongs to the OLD position,
+        # new position earns intraday only, minus 2bps costs). The runner
+        # always computes (B.shift(1)*(X-1)) with X as close-to-close,
+        # which (a) credits the new position with the overnight gap it
+        # never earned, and (b) misses the overnight/intraday compounding
+        # split. Instead, encode the EXACT honest daily return R[d]
+        # uniformly into X_d[d] so that B.shift(1)[d] @ (X_d[d]-1) == R[d]
+        # to machine precision.
+        wealth_s = pd.Series(wealth, index=idx)
+        honest_rets = wealth_s.pct_change().fillna(0.0)
+        n_cash_mismatch = 0
+        B_shifted = B_d.shift(1)
+        for day in idx:
+            if day not in X_d.index or day not in B_shifted.index:
+                continue
+            R = honest_rets.loc[day]
+            b_row = B_shifted.loc[day].fillna(0.0)
+            w_sum = float(b_row[tickers].sum())
+            cash_w = float(b_row["BIL"])
+            r_bil = float(bil_arr[idx.get_loc(day)])
+            if w_sum > 1e-12:
+                # Stocks carry R minus the BIL leg's contribution: the
+                # runner credits BIL via its own column (cash_w * r_bil),
+                # so the stock columns must encode only the remainder.
+                # X_d["BIL"] above already carries 1 + r_bil.
+                X_d.loc[day, tickers] = 1.0 + (R - cash_w * r_bil) / w_sum
+            elif abs(R - cash_w * r_bil) > 1e-12:
+                # No stock weight and the BIL leg does not cover R either
+                # (only the very first trade day, which the runner drops
+                # anyway). All-cash days are covered: the runner records
+                # cash_w * r_bil = r_bil via the BIL column.
+                n_cash_mismatch += 1
         res = AlgoResult(X_d.loc[eq.index], B_d.loc[eq.index], initial_wealth=initial_wealth)
         res.mode = self.mode
         res.execution = "open"
         res.equity_net = eq / eq.iloc[0] * initial_wealth
         res.daily_turnover = to_s
+        res.n_cash_mismatch_days = n_cash_mismatch
         return res
 
     # --------------------------------------------------------
@@ -365,19 +509,23 @@ class CanSlim(Algo):
     def run(self, S=None, n_jobs=1, log_progress=True):
         closes, opens, volumes = load_ohlcv(self.universe)
         fund = load_fund_panel()
+        bil_rets = load_bil_returns(closes.index)
         B_m = self._monthly_weights(closes, volumes, fund)
-        res = self._run_open(closes, opens, B_m)
+        res = self._run_open(closes, opens, B_m, bil_rets=bil_rets)
         self._last_result = res
         return res
 
 
 MODE_REGISTRY = {k: CanSlim for k in MODE_PARAMS}
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"CanSlim": ["canslim", "canslim_nogate"]}
+
 # Per-algorithm ticker roles — the single place to update tickers
 # for canslim. Algo logic reads tickers from here; never
 # hardcode ticker literals in logic. Role names are strategy-specific.
 _TICKERS = {
-    "cash": "BIL",  # M-gate cash leg (engine credits 0%; T-bill yield omitted)
+    "cash": "BIL",  # M-gate cash leg (earns BIL; Nov 20, 2026)
 }
 
 

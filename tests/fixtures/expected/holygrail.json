@@ -2,10 +2,10 @@
  "strategy": "strategy_holygrail",
  "mode": "holygrail_long",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.025461779801812856,
- "sharpe": 1.3642947343484229,
- "maxdd": -0.05847230215928123,
- "final_equity": 2.33212825546772,
- "n_periods": 8487
+ "generated": "2026-11-28",
+ "cagr": 0.026876694448701555,
+ "sharpe": 1.4311472511362917,
+ "maxdd": -0.03790170132325166,
+ "final_equity": 2.442722284929217,
+ "n_periods": 8486
 }

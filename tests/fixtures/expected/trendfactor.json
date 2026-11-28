@@ -2,10 +2,10 @@
  "strategy": "strategy_trendfactor",
  "mode": "tf_ls",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": -0.017111739164787254,
- "sharpe": -0.16489326832694623,
- "maxdd": -0.4851348911524306,
- "final_equity": 0.5969766093475763,
- "n_periods": 7532
+ "generated": "2026-11-28",
+ "cagr": -0.017717980457376492,
+ "sharpe": -0.17061094329876766,
+ "maxdd": -0.4989191814285556,
+ "final_equity": 0.5859023550575033,
+ "n_periods": 7536
 }

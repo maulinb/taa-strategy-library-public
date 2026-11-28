@@ -158,6 +158,9 @@ VIXBURST_MODE_REGISTRY = {
     "vixburst_base": {"label": "VIX burst (VIXY, sized)", "tickers": {"vol": "VIXY", "signal": "VIX", "cash": CASH}},
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"VixBurst": ["vixburst_base"]}
+
 LOOKBACK = 252  # trailing window for the burst percentiles
 BURST_PCT = 0.90  # VIX above this quantile -> burst regime (half size)
 FULL_PCT = 0.95  # VIX above this quantile -> full size

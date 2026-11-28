@@ -10,6 +10,15 @@ SOURCE:
   - What we implemented: 1/3/6m momentum; SPY vs VINEX; both negative → VUSTX (classic) or 6m-momentum-selected bond fund (dynamic_bond mode).
   - Our deviations: Verified (Antonacci publicly criticized it as data-mined). dynamic_bond mode (2026-10-11, at user's request): defensive sleeve picks best 6m momentum among VFISX/SHY/IEF/VUSTX instead of fixed VUSTX — avoids long-bond drawdowns like 2022.
   - Validation: Ours 12.01%/0.7833/-33.11% (ADM, 2008-06-02→2026-10-08) vs SPY B&H 11.85%/0.60/−50.7%, SPY-200D 9.79%/0.78/−24.4% (same window); no paper figure on file. dynamic_bond mode: 15.83%/1.17/-21.19% vs classic 16.43%/1.15/-33.13% (2003-02-04→2026-10-09, same window) — gives up 0.6pp CAGR for 12pp less drawdown.
+  - _ext mode (Nov 25, 2026; low-drawdown audit §3): dynamic_bond_ext — same
+    rules; SHY leg chain-linked from VFISX and IEF leg from VFITX, both at
+    the ETFs' first valid date 2002-07-30 (SPLICE, same Treasury buckets).
+    Measured overlap costs (audit §3.2): VFISX vs SHY +0.18pp/yr,
+    VFITX vs IEF −0.30pp/yr (2002–2026). Earliest start 1997-05-30 (VINEX
+    1996-11-04 binds at +6m); trial track starts 1997-06-02. Trial (Nov 25,
+    2026): overlap window reproduces the original to the digit; full
+    window 1997-06-02→2026-11-23, 16.24%/1.19/−30.94%/−21.22%
+    (CAGR/Sharpe/MaxDD-d/MaxDD-m).
 
 Accelerated Dual Momentum (ADM)
 Faithful to your original logic:
@@ -65,6 +74,14 @@ MAINTENANCE NOTE FOR AI AGENTS:
   Do not leave stale documentation. A file whose docs contradict its code
   is worse than a file with no docs. When in doubt, mark a section
   "needs review" rather than leaving it wrong.
+  CHANGE NOTE (2026-11-16, pandas 3 migration): resample offset aliases
+  updated for pandas 3.0.6 — "M" -> "ME" (monthly prices, 2 sites) and
+  'Y' -> 'YE' (annual-returns helper, 2 sites). Semantics-preserving
+  (month-end / year-end .last()); strategy logic and results unchanged.
+  Also in _select_defensive_bond: pandas 3 idxmax(axis=1) raises on
+  all-NaN rows (pandas 2 returned NaN), so the idxmax is now computed
+  only on rows with a valid 6m momentum; all-NaN rows stay NaN and the
+  caller falls back to the safe asset exactly as under pandas 2.
 """
 
 import matplotlib.pyplot as plt
@@ -75,12 +92,13 @@ import yfinance as yf
 
 from algo import Algo
 from result import AlgoResult
+from taa_common.ext_splice import scope_like_runner, splice_and_scope
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
 # from the FRED caches; parquet/csv are files.
 DATA_SOURCES = {
-    "yahoo": ["IEF", "SHY", "SPY", "VFISX", "VINEX", "VUSTX"],
+    "yahoo": ["IEF", "SHY", "SPY", "VFISX", "VFITX", "VINEX", "VUSTX"],
     "fmp": [],
     "fred": [],
     "parquet": [],
@@ -106,6 +124,22 @@ MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"AcceleratedDualMomentum": ["classic", "dynamic_bond", "dynamic_bond_ext"]}
+
+
+# --- Low-drawdown extension (Nov 25, 2026; audit §3) ---
+# dynamic_bond_ext: same rules; the SHY/IEF bond legs are chain-linked from
+# VFISX/VFITX at 2002-07-30 (SPLICE, same Treasury buckets). Overlap window
+# reproduces the original to the digit. Earliest honest start 1997-05-30.
+_ADM_EXT = dict(MODE_REGISTRY["dynamic_bond"])
+_ADM_EXT["label"] = (
+    "Dynamic bond sleeve (6m momentum picks VFISX/SHY/IEF/VUSTX) [extended: SHY<-VFISX, IEF<-VFITX splice]"
+)
+_ADM_EXT["_ext_splice"] = {"SHY": "VFISX", "IEF": "VFITX"}
+MODE_REGISTRY["dynamic_bond_ext"] = _ADM_EXT
+del _ADM_EXT
+
 
 class AcceleratedDualMomentum(Algo):
     PRICE_TYPE = "absolute"
@@ -120,6 +154,9 @@ class AcceleratedDualMomentum(Algo):
         bond_universe=None,
         **kwargs,
     ):
+        # _ext chain-link map (None for originals): {"real": "proxy"}.
+        # Popped before super().__init__ so it never lands in self.kwargs.
+        self._ext_splice_map = kwargs.pop("_ext_splice", None)
         # ADM uses monthly momentum, so require at least 6 months of history
         super().__init__(min_history_months=6, **kwargs)
 
@@ -136,6 +173,18 @@ class AcceleratedDualMomentum(Algo):
 
         self._start_date = None
 
+    def prepare_panel(self, panel: pd.DataFrame) -> pd.DataFrame:
+        """Panel contract (Nov 25, 2026): _ext modes chain-link the SHY/IEF
+        legs from VFISX/VFITX, then restrict to the mode's tickers and trim
+        to the common valid period (run() blanket-strips, so the panel must
+        be column-scoped or the module trim re-binds the mode). Originals
+        keep the runner's exact panel: rows trimmed on the mode's tickers
+        list, all columns kept (no column scope)."""
+        ext = getattr(self, "_ext_splice_map", None)
+        if ext:
+            return splice_and_scope(panel, ext, self.tickers)
+        return scope_like_runner(panel, self.tickers, column_scope=False)
+
     @classmethod
     def from_registry(cls, mode="classic", **kwargs):
         """Instantiate from MODE_REGISTRY (used by run_all_strategies.py)."""
@@ -151,7 +200,14 @@ class AcceleratedDualMomentum(Algo):
         if not avail:
             return pd.Series(self.safe_asset, index=prices_m.index)
         mom6 = prices_m[avail].pct_change(6)
-        return mom6.idxmax(axis=1)
+        # pandas 3: idxmax(axis=1) raises on all-NaN rows (warmup months)
+        # instead of returning NaN as pandas 2 did. Compute only on rows
+        # with at least one valid momentum; leave NaN elsewhere (the
+        # caller falls back to the safe asset on NaN, as before).
+        best = pd.Series(np.nan, index=prices_m.index, dtype=object)
+        valid = mom6.notna().any(axis=1)
+        best.loc[valid] = mom6.loc[valid].idxmax(axis=1)
+        return best
 
     # ----------------------------------------------------------------------
     # MOMENTUM SCORE: 1m + 3m + 6m (monthly)
@@ -175,7 +231,7 @@ class AcceleratedDualMomentum(Algo):
             return AlgoResult(pd.DataFrame(), pd.DataFrame(), initial_wealth)
 
         # Convert to month-end prices
-        prices_m = S_clean[S_clean.notna().any(axis=1)].resample("M").last()
+        prices_m = S_clean[S_clean.notna().any(axis=1)].resample("ME").last()
 
         # Ensure required tickers exist (strict mode)
         for t in [self.us_equity, self.international, self.safe_asset]:
@@ -240,7 +296,7 @@ class AcceleratedDualMomentum(Algo):
                 return AlgoResult(pd.DataFrame(), pd.DataFrame(), initial_wealth)
 
         # Monthly prices + monthly weights
-        prices_m = S_clean[S_clean.notna().any(axis=1)].resample("M").last()
+        prices_m = S_clean[S_clean.notna().any(axis=1)].resample("ME").last()
         mom = self._compute_momentum(prices_m)
 
         m_us = mom[self.us_equity]
@@ -357,8 +413,8 @@ def main():
     bh_dd = bh.apply(calculate_drawdown)
 
     # Annual returns
-    equity_annual = equity.resample('Y').last().pct_change().dropna()
-    bh_annual = bh.resample('Y').last().pct_change().dropna()
+    equity_annual = equity.resample('YE').last().pct_change().dropna()
+    bh_annual = bh.resample('YE').last().pct_change().dropna()
 
     years = equity_annual.index.year
     adm_ann = equity_annual.values

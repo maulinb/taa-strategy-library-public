@@ -35,6 +35,8 @@ have finished the calibration, which is the article's rule. If no
 sleeve clears X, the book is that equal-weight. The headline does not
 start until all eight sleeves have `calib_months` of history.
 
+Headline, 2025-12-01 to 2026-11-06 only (the sleeves are not old enough for a longer 20-year test): runner calendar CAGR 4.45%, Sharpe 0.63, MaxDD -6.67%; 252-session CAGR 3.58%, Sharpe 0.528, same MaxDD, on 236 sessions. The earlier 3.65% was the 252-session CAGR of the drifted sleeve-return book; corrected 2026-11-09. Cached-panel re-run 2026-11-09 (232 sessions to 2026-11-02; sector closes in taa_prices.csv are stale to Nov 2): calendar CAGR 5.02%, 252-session 4.15%, same MaxDD. Versus equal-weight CAGR 4.12%, Sharpe 0.433, MaxDD -7.28% (PR-cache figures; not re-run).
+
 `run().sleeves` is the sleeve-return panel. `main()` compares the
 strategy to the equal-weight of those sleeves. The attribute used to
 be missing, and `main()` raised `AttributeError`.
@@ -61,6 +63,7 @@ history on GLD does not silently drop GLD and keep going.
 | `x70_y3_y20` | 0.70 | 3 | 240 months | Stricter distance. Not the headline. |
 | `x50_y3_m60` | 0.50 | 3 | 60 months | Labeled sensitivity. Not the 20-year protocol. |
 
+Headline 20-year gate, decision-date ETF weights: 252-session CAGR 3.58%, Sharpe 0.528, MaxDD -6.67% on 236 sessions (2025-12-01 to 2026-11-06). The runner's calendar-year print on that short path is CAGR 4.45%, Sharpe 0.63, same MaxDD. The earlier 3.65% was the 252-session CAGR of the drifted sleeve-return book. 4.91% is not the headline x50 daily-path figure under either annualization; it reproduces exactly as the x70 mode's monthly-marks calendar CAGR on the cached panel (2026-11-09 re-run). The 60-month sensitivity is CAGR 6.50%, Sharpe 0.872, MaxDD -14.37%, still behind equal weight. No PDF.
 X and Y were frozen from the article before the run. They were not
 searched.
 
@@ -83,8 +86,7 @@ forward-filled, runner shifts once.
 The 20-year gate leaves 236 sessions because the sleeves themselves
 only have a long history once GLD exists. On that window the runner's
 calendar-year CAGR (4.45%) and the 252-session CAGR (3.58%) disagree
-because the sample is shorter than a year. An outside figure of 4.91%
-is not this cache. The 60-month sensitivity loses to equal weight.
+because the sample is shorter than a year. An outside figure of 4.91% is not the headline x50 daily-path figure under either annualization; it reproduces exactly as the x70 mode's monthly-marks calendar CAGR on the cached panel (2026-11-09 re-run). The 60-month sensitivity loses to equal weight.
 No published CAGR. Verdict: the source's negative result stands.
 
 ## 8. Deviations

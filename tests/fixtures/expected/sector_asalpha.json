@@ -2,10 +2,10 @@
  "strategy": "strategy_sector_asalpha",
  "mode": "asalpha",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.02568666386975904,
- "sharpe": 0.2364186823810501,
- "maxdd": -0.24443932738314222,
- "final_equity": 1.066639279541821,
+ "generated": "2026-11-28",
+ "cagr": 0.05812899056527043,
+ "sharpe": 0.45219934175440557,
+ "maxdd": -0.1887647709524879,
+ "final_equity": 1.1545630734079948,
  "n_periods": 641
 }

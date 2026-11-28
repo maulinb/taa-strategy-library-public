@@ -334,6 +334,7 @@ if REPO_ROOT not in sys.path:
 from algo import Algo  # noqa: F401  (imported for style parity)
 from data.ensure_cache import ensure_cache  # noqa: E402
 from result import AlgoResult  # noqa: F401
+from taa_common.metrics import perf_stats  # noqa: E402
 
 ensure_cache("vxtlt_overlay_cache.csv")
 
@@ -438,6 +439,9 @@ VXTLT_MODE_REGISTRY = {
 }
 
 MODE_REGISTRY = VXTLT_MODE_REGISTRY
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"VxtltOverlay": ["vx6040_control", "vxtlt_c1", "vxtlt_c15", "vxtlt_c2", "move_c1", "move_c15", "move_c2"]}
 
 
 # ============================================================
@@ -581,20 +585,18 @@ def _run_overlay(panel: pd.DataFrame, vol_col: str, threshold, est_start=None, c
 
 def _stats(equity: pd.Series, panel: pd.DataFrame) -> dict:
     r = equity.pct_change(fill_method=None).dropna()
-    yrs = (equity.index[-1] - equity.index[0]).days / 365.25
-    cagr = float(equity.iloc[-1] ** (1.0 / yrs) - 1.0) if yrs > 0 else np.nan
+    # Canonical definitions, proposal #34
+    s = perf_stats(equity)
     rf_d = panel["DTB3"].reindex(r.index).ffill() / 100.0 / 252.0
     ex = r - rf_d.fillna(0.0)
+    # PAPER-CONVENTION: excess over cash, not library canonical
     sharpe = float(ex.mean() / ex.std() * np.sqrt(252)) if ex.std() > 0 else np.nan
-    sharpe_total = float(r.mean() / r.std() * np.sqrt(252)) if r.std() > 0 else np.nan
-    vol = float(r.std() * np.sqrt(252))
-    maxdd = float((equity / equity.cummax() - 1.0).min())
     return {
-        "cagr": cagr,
+        "cagr": s["CAGR"],
         "sharpe": sharpe,
-        "sharpe_total": sharpe_total,
-        "vol": vol,
-        "maxdd": maxdd,
+        "sharpe_total": s["Sharpe"],
+        "vol": s["Vol"],
+        "maxdd": s["MaxDD"],
         "start": equity.index[0],
         "end": equity.index[-1],
     }

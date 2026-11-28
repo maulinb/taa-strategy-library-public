@@ -254,6 +254,9 @@ IQRMOM_MODE_REGISTRY = {
 
 MODE_REGISTRY = IQRMOM_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"IqrMom": ["iqrmom_ls", "iqrmom_ls_timed"]}
+
 
 @dataclass
 class IqrMomResults:

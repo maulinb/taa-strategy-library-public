@@ -89,6 +89,15 @@ actual turnover separately.)
 
 ## 9. Reference results (for validation, not for fitting)
 
+Runner after the Nov 14 #100 fill-aware-X fix (Nov 11 data vintage;
+verified to reproduce the honest next-open equity_net to machine
+precision):
+
+- `tco1_trend`: **0.83% CAGR / −93.99% MaxDD** (2015-01-02 → 2026-10-09).
+  Before the fix the runner reported 12.12% / −93.91% (the old
+  close-to-close X overstated it by 11.3pp).
+- `tco2_w5`: **6.59% CAGR / −89.69% MaxDD**. Before: 9.50% / −88.20%.
+
 No own CAGR/Sharpe/MaxDD figures are recorded in the module docstring —
 **not recorded in docstring — re-run before quoting**. The docstring's
 DRAWDOWN ANATOMY is marked "(observed — fill after first validation run)".

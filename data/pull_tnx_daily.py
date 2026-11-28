@@ -52,7 +52,11 @@ def main():
     d = d.rename(columns={d.columns[0]: TICKER})
     d.index.name = "Date"
     d = d.dropna()
-    d.to_csv(OUT)
+    if d.empty:
+        raise SystemExit("[pull_tnx_daily] download returned no rows (rate-limited?); not writing an empty cache.")
+    from atomic_io import atomic_write_csv
+
+    atomic_write_csv(d, OUT)
     print(f"[pull_tnx_daily] wrote {OUT} ({len(d)} rows, {d.index[0].date()} -> {d.index[-1].date()})")
     return 0
 

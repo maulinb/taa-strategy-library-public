@@ -166,6 +166,9 @@ SACEMS_MODE_REGISTRY = {
 # Alias expected by the runner's discovery convention
 MODE_REGISTRY = SACEMS_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"SACEMSMomentum": ["sacems_top1", "sacems_top2", "sacems_top3"]}
+
 
 # ============================================================
 # DATA

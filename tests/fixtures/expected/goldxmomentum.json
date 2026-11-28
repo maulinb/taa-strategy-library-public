@@ -2,10 +2,10 @@
  "strategy": "strategy_goldxmomentum",
  "mode": "goldx_standard",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": -0.009187535841307048,
- "sharpe": -0.1466978406648245,
- "maxdd": -0.13878706349699066,
- "final_equity": 0.9724761126696606,
+ "generated": "2026-11-28",
+ "cagr": -0.018710833152932316,
+ "sharpe": -0.3737736946445793,
+ "maxdd": -0.15209454441324888,
+ "final_equity": 0.9444863891078609,
  "n_periods": 762
 }

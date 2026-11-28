@@ -29,6 +29,13 @@ SOURCE:
         26-week annualized vol). The article does not spell out the
         scaling mechanics.
     D4: No transaction costs modeled (paper likewise reports gross).
+    D5: Cash leg = BIL (3-month T-bill rate). The article's absolute
+        filter parks the sleeve in cash; the original build left the
+        unallocated weight earning 0% (no cash column at all — the
+        runner's flat-1.0 CASH synthesis applied). Fixed Nov 2026 per
+        the library cash-leg principle: every cash leg earns the
+        3-month Treasury rate. The vol-cap scale-down remainder also
+        sits in BIL now.
   - Validation: see WHERE TO FIND RESULTS.
 
 Created on Sun Oct 11 2026
@@ -39,9 +46,9 @@ CITATIONS:
 ASSUMPTIONS / DEVIATIONS:
   - Momentum = trailing total return over the lookback (n weekly bars).
   - Relative winner = higher trailing return; ties go to gold.
-  - Absolute filter: winner's trailing return < 0 -> 100% cash. With a
-    two-asset universe this is identical to "cash when both lookbacks
-    print negative".
+  - Absolute filter: winner's trailing return < 0 -> 100% BIL
+    (3-month T-bill rate). With a two-asset universe this is
+    identical to "cash when both lookbacks print negative".
   - Wednesday close = last available bar on or before Wednesday
     (holiday-safe). Decision-date weights; the runner shifts by 1, so
     positions take effect the next trading day (no lookahead).
@@ -50,9 +57,10 @@ ALGORITHM INTUITION:
   Gold and Bitcoin are competing "stores of value" whose leadership
   rotates with the macro regime (debasement fear, liquidity, risk
   appetite). Relative momentum rides whichever store of value the
-  market currently prefers; the absolute filter steps aside to cash
-  when both are falling — the classic Antonacci dual-momentum bet that
-  trends persist but broad drawdowns should not be ridden.
+  market currently prefers; the absolute filter steps aside to
+  T-bills (BIL) when both are falling — the classic Antonacci
+  dual-momentum bet that trends persist but broad drawdowns should
+  not be ridden.
 
 WHEN IT WORKS:
   Clean leadership regimes: Bitcoin manias (2020-21, 2024-25) and
@@ -117,7 +125,7 @@ from algo import Algo
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
 # from the FRED caches; parquet/csv are files.
 DATA_SOURCES = {
-    "yahoo": ["BTC-USD", "GLD"],
+    "yahoo": ["BTC-USD", "GLD", "BIL"],
     "fmp": [],
     "fred": [],
     "parquet": [],
@@ -130,7 +138,11 @@ DATA_SOURCES = {
 _GB_TICKERS = {
     "gold": "GLD",  # physical gold leg
     "crypto": "BTC-USD",  # digital gold leg
-    "cash": "CASH",  # absolute-filter fallback; earns 0%
+    # Cash leg earns the 3-month Treasury rate via BIL (Nov 2026 cash-leg
+    # fix; was synthetic "CASH" earning 0% — the runner synthesizes a
+    # flat-1.0 series for CASH, so the absolute filter's cash months and
+    # the vol-cap remainder earned nothing).
+    "cash": "BIL",  # absolute-filter fallback; earns BIL (3m T-bill rate)
 }
 
 GOLDBTC_DUALMOM_MODE_REGISTRY: Dict[str, Dict] = {
@@ -172,6 +184,9 @@ GOLDBTC_DUALMOM_MODE_REGISTRY: Dict[str, Dict] = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"GoldBtcDualMomentum": ["gb_4w", "gb_8w", "gb_12w", "gb_comp_4812"]}
+
 
 @dataclass
 class GoldBtcDualMomResults:
@@ -206,7 +221,7 @@ class GoldBtcDualMomentum(Algo):
 
     def required_tickers(self) -> List[str]:
         t = self.config["tickers"]
-        return [t["gold"], t["crypto"]]
+        return [t["gold"], t["crypto"], t["cash"]]
 
     @staticmethod
     def _wednesday_closes(prices: pd.DataFrame) -> pd.DataFrame:
@@ -227,10 +242,10 @@ class GoldBtcDualMomentum(Algo):
 
     def run(self, price_df: pd.DataFrame) -> GoldBtcDualMomResults:
         t = self.config["tickers"]
-        gold, crypto = t["gold"], t["crypto"]
-        cols = [c for c in (gold, crypto) if c in price_df.columns]
-        if len(cols) < 2:
-            raise ValueError(f"Need {gold} and {crypto} in price data")
+        gold, crypto, cash = t["gold"], t["crypto"], t["cash"]
+        cols = [c for c in (gold, crypto, cash) if c in price_df.columns]
+        if len(cols) < 3:
+            raise ValueError(f"Need {gold}, {crypto} and {cash} in price data")
         prices = price_df[cols].sort_index()
         prices = prices[~prices.index.duplicated(keep="first")]
         prices = prices.replace(0, np.nan).ffill()
@@ -254,6 +269,14 @@ class GoldBtcDualMomentum(Algo):
 
         # Map Wednesday decisions to daily (decision-date convention).
         B = w_wk.reindex(prices.index, method="ffill").fillna(0.0)
+
+        # Cash leg (Nov 2026 fix): every unallocated dollar — the
+        # absolute filter's cash months plus the vol-cap scale-down
+        # remainder — sits in BIL and earns the 3-month T-bill rate.
+        # Previously the sleeve weights summed to < 1 with the remainder
+        # implicitly earning 0% (no cash column existed at all).
+        B[cash] = (1.0 - B[[gold, crypto]].sum(axis=1)).clip(lower=0.0)
+        B = B[[gold, crypto, cash]]
 
         # Never emit weights before the signal is defined: first Wednesday
         # with a defined sleeve signal for EVERY lookback (AND, not OR — the

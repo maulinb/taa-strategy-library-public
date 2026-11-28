@@ -2,10 +2,10 @@
  "strategy": "strategy_longterm_reversal",
  "mode": "ltr_losers_36h",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 41.99752553180391,
- "sharpe": 4.204765764391933,
- "maxdd": -0.589175602831646,
- "final_equity": 146.20451363335377,
+ "generated": "2026-11-28",
+ "cagr": 42.96097040727178,
+ "sharpe": 4.219583558632692,
+ "maxdd": -0.5920411279650207,
+ "final_equity": 150.56226669105044,
  "n_periods": 334
 }

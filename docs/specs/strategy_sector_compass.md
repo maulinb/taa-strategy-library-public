@@ -159,14 +159,15 @@ If T5YIE = 1.8%: gate shut → "falling" column → XLK (if growth-up) or
 
 ## 11. Reference results (for validation, not for fitting)
 
-Docstring validation (2026-10-11; monthly; 2bps; POST the 2026-10-11
-indicator fix):
+Docstring validation (re-run 2026-11-14, data to 2026-10-29; monthly;
+2bps; POST the 2026-10-11 indicator fix and the 2026-11-14
+Convention-A fix — standalone and runner paths now agree exactly):
 
 | Sampling | Window | CAGR | Sharpe | MaxDD |
 |---|---|---|---|---|
-| daily-sampled (file's `main()` path) | 2003-02-03 → 2026-10-09 | **23.18%** | **1.20** | **−23.71%** |
+| daily-sampled (file's `main()` path) | 2003-01-31 → 2026-10-29 | **23.40%** | **1.21** | **−23.71%** |
 | daily-sampled | → 2026-06-30 (Varadi's article window) | 23.48% | 1.22 | −23.59% |
-| **monthly-sampled (Varadi's convention)** | 2003-02-03 → 2026-06-30 | **23.59%** | **1.41** | **−16.22%** |
+| **monthly-sampled (Varadi's convention)** | 2003-01-31 → 2026-06-30 | **23.48%** | **1.41** | **−16.22%** |
 | Varadi's own 2003–2026 backtest | — | 23.5% | 1.41 | −16.2% |
 
 Monthly-sampled: exact match on all four headline statistics.
@@ -175,6 +176,14 @@ Year-by-year 2003–2025 matches his published table to ±0.2pp
 The survey's "17.3%/0.98 (Feb 1951–2026)" is a different
 window/construction (index/mutual-fund proxy chains + trailing-CPI
 gauge pre-2003), not comparable.
+
+Runner validation (trial 2026-11-14, 9 modes, 0 omitted):
+2003-01-31 → 2026-11-13: 22.72% / 1.19 / −23.69% (was 22.49% /
+1.18 / −23.69% on the Nov 11 run; the fix moves terminal +0.2%
+on the common window — the runner move is mostly the 3-day tail
+on the Nov 10–13 XLK rally). Runner CAGR differs from standalone
+23.40% by the calendar-year annualization convention on
+identical equities.
 
 ## 12. Known deviations from the source
 
@@ -209,22 +218,20 @@ B_d = Bm forward-filled to daily
 
 ## 14. Notes / honest ambiguity flags
 
-1. **File's own `port_rets_` does not shift (code governs):** in
-   `run_daily_direct`, the comment says "month-end signal -> next
-   trading day: ffill then shift(1)" but the code only forward-fills —
-   `port = (B_d·(X_d−1)).sum() − turnover·COST_BPS` uses the
-   **unshifted** decision weights, so `B_d[t]` (decided at close t)
-   earns the return over (t−1, t]. That is the pre-Convention-A
-   pattern `AlgoResult._recalculate` explicitly fixed as lookahead
-   bias. The docstring's recorded validation figures (23.18%/1.20/
-   −23.71% daily-sampled; `data/compass_validation_20261011.csv`)
-   come from `main()` → `res.port_rets_`, i.e. this unshifted path.
-   The runner/`res.equity` path applies `B.shift(1)` per Convention A
-   (next-trading-day execution, matching the docstring's stated
-   convention). **Follow the code's runner path for the spec; expect a
-   runner-path re-run to differ slightly from the recorded figures.**
-   Do not "fix" the file's port path without updating the documented
-   numbers.
+1. **Fixed 2026-11-14 (forensic audit batch 2):** `run_daily_direct`
+   now shifts the decision weights once — `port = (B_d.shift(1) ·
+   (X_d−1)).sum() − turnover·COST_BPS` — so the standalone path
+   earns the decision day's return at the OLD weights and the new
+   weights from the next trading day, exactly like the runner/
+   `res.equity` path (verified: standalone == runner-equiv exactly,
+   max abs diff 0.0). The audit's expectation that the documented
+   numbers were "slightly optimistic" was backwards: on current data
+   the fix RAISES the standalone CAGR (+0.32pp, 23.08% → 23.40%),
+   because the same-day execution had been slightly pessimistic.
+   The docstring's recorded validation figures are now 23.40%/1.21/
+   −23.71% daily-sampled (`data/compass_validation_20261114.csv`).
+   The Varadi-window monthly-sampled match (23.48%/1.41/−16.22% vs
+   his 23.5%/1.41/−16.2%) is unchanged by the fix.
 2. Varadi reports MaxDD monthly-sampled (−16.2%); the file's −23.71%
    is daily-sampled — the deeper daily episodes are real intra-month
    paths, not a spec deviation (monthly-sampled ours = −16.22%, exact

@@ -203,6 +203,9 @@ MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"DMSBamboo": ["bamboo", "bamboo_plus", "bamboo_plusplus"]}
+
 # Sleeve roles that each receive a fixed 20% weight (tickers per entry).
 SLEEVE_ROLES = ["bond", "trend", "gold"]
 DRAWDOWN_TRIGGER = 0.15

@@ -173,6 +173,9 @@ TURTLESOUP_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"TurtleSoup": ["soup_long", "soup_short", "soup_both", "soup_plus1"]}
+
 
 # ============================================================
 # DATA

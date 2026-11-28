@@ -104,8 +104,10 @@ DRAWDOWN ANATOMY:
   (From this file's validation run, Oct 13 2026 — depth/timing/recovery
   OBSERVED from the equity curve; causes INFERRED from the equity curve
   plus market history, not from sleeve-level attribution — needs review.
-  Window 2014-02-28 -> 2026-10-31; istec_full 1.63% CAGR / 0.30 Sharpe /
-  -16.09% MaxDD; istec_notail 0.69% / 0.16 / -15.51%.)
+  Window 2014-02-28 -> 2026-11-10; istec_full 1.39% CAGR / 0.23 Sharpe /
+  -16.31% MaxDD; istec_notail 0.51% / 0.10 / -15.73% (standalone run
+  2026-11-14, canonical definitions per proposal #34; episodes below
+  from the Oct 13 validation run.)
   - Episode 1 (worst): peak 2015-01-31 -> trough 2019-02-28: -16.31%,
     recovered 2020-03-31. Cause (inferred): a four-year grind — the trend
     sleeves whipsawed through the 2015-16 commodity/FX chop and the
@@ -155,6 +157,8 @@ import pandas as pd
 from algo import Algo
 from data.ensure_cache import ensure_cache
 from result import AlgoResult
+from taa_common.metrics import perf_stats
+from trading_calendar import month_end
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
@@ -200,7 +204,7 @@ def load_inputs():
     px = px.join(vt, how="left")
     px = px.sort_index()
     # month-end closes; require all trend assets present
-    m = px[px.notna().any(axis=1)].resample("ME").last()
+    m = month_end(px[px.notna().any(axis=1)], "last")
     return px, m
 
 
@@ -281,7 +285,7 @@ class ISTEC(Algo):
         ma44 = dly.rolling(44, min_periods=44).mean()
         sig_d = np.sign(dly - ma44)
         # sample the daily signal at each month-end (PIT: uses closes <= T)
-        sig_st = sig_d[sig_d.notna().any(axis=1)].resample("ME").last().reindex(m.index).fillna(0.0)
+        sig_st = month_end(sig_d[sig_d.notna().any(axis=1)], "last").reindex(m.index).fillna(0.0)
         w_st, _ = _sleeve_weights(sig_st, vols[assets], self.st_vol, rets[assets])
 
         # --- Sleeve C: structural long VIXM, hedged with long SPY ---
@@ -406,17 +410,19 @@ class ISTEC(Algo):
 
 MODE_REGISTRY = {k: ISTEC for k in MODE_PARAMS}
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"ISTEC": ["istec_full", "istec_notail"]}
+
 
 # ============================================================
 # VALIDATION
 # ============================================================
 def _metrics(equity):
-    rets = equity.pct_change().dropna()
+    # Canonical definitions, proposal #34 (monthly equity: sqrt(12) vol basis
+    # already applied inside perf_stats; only Sharpe changes to CAGR/Vol)
+    s = perf_stats(equity)
     years = (equity.index[-1] - equity.index[0]).days / 365.25
-    cagr = (equity.iloc[-1] / equity.iloc[0]) ** (1 / years) - 1 if years > 0 else 0.0
-    sharpe = rets.mean() / rets.std() * np.sqrt(12) if rets.std() > 0 else 0.0
-    maxdd = (equity / equity.cummax() - 1).min()
-    return cagr, sharpe, maxdd, years
+    return s["CAGR"], s["Sharpe"], s["MaxDD"], years
 
 
 def main():

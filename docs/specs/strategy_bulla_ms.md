@@ -20,6 +20,39 @@ for the paper's 2-state Markov-switching MLE).
 | `bulla_qqq` | QQQ | SHY | 1260 trading days | > 0.50 |
 | `grobys_spy_0075` | SPY | SHY | 1260 trading days | > 0.925 |
 | `grobys_spy_0050` | SPY | SHY | 1260 trading days | > 0.95 |
+| `bulla_spy_ext` | SPY | VFISX | 1260 trading days | > 0.50 |
+
+**Batch E2 `_ext` mode (Nov 25, 2026; low-drawdown audit §2):**
+`bulla_spy_ext` is the `bulla_spy` rule with the cash leg SHY→VFISX
+(1–5y vs 1–3y Treasuries — same short-Treasury family, slightly longer
+duration band, so a labeled PROXY, not a same-index splice). The cash
+leg IS held (100% in high-vol months); the audit's method for this mode
+is the VFISX swap (not the DTB3 synthetic series — that rule covers
+BIL-held legs). Seam: VFISX first valid 1991-10-28; window starts
+1997-11-28 (SPY 1993-01-29 + 1260d HMM fit window). Measured overlap
+cost (total-return legs, 2002-07-30→2026-11-23): VFISX exceeds SHY by
++0.18pp/yr CAGR, monthly-return corr 0.963. The high-vol probability
+cache (`data/bulla_ms_phigh_SPY_1260.parquet`, gitignored) is shared
+with `bulla_spy` by design — probabilities depend only on SPY.
+Runner-verified (FILE_FILTER trial run 2, Nov 25, 2026, EXIT=0, 79
+runs, 0 omitted): 1997-11-28→2026-11-23, 7.28%/0.61/MaxDD-d −42.53%
+(MaxDD-m −34.57%), daily leg. Overlap vs `bulla_spy`
+(2002-07-31→2026-11-23) +0.13pp CAGR — PASS (bar 0.30pp); overlap
+MaxDDs IDENTICAL to the original (−18.76% daily, −16.22% monthly).
+The full-window MaxDD −42.53% is the 2000-01-19→2002-07-23 dot-com
+drawdown inside the pre-2002 extension window — NOT the VFISX swap.
+SHARED-CACHE NOTE (Nov 25, 2026): this trial's `_ext` run filled 16
+gaps in the shared HMM probability cache (gitignored), months present
+only under a calendar month-end date (e.g. 2002-08-31) that the code
+looks up by last trading day (2002-08-30). The original `bulla_spy`
+could not fit those months itself (panel starts 2002-07-30, <1260d
+history) and sat FLAT (0% invested) in them, so its attempt-39 8.64%
+rested on 16 flat months; with the filled cache it prints 9.31% in this
+trial (SPY in 15 of the 16 months, SHY in 2002-08). The overlap verdict
+above is against the trial-run original (9.31%); against attempt-39's
+8.64% the gap would be +0.80pp. The filled cache does NOT travel with
+the PR (gitignored) — attempt-40 reproduces 9.31% only with the filled
+cache, or if `bulla_spy_ext` runs before `bulla_spy` in the same run.
 
 All modes share identical universe structure, HMM machinery, and weighting
 logic; they differ only in the risk ticker and the probability threshold.

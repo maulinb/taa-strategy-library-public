@@ -90,6 +90,15 @@ reframed mode's momentum gate.
   (`self._turnover`); the `AlgoResult` B/X frames are the gross
   close-to-close approximation (`res.execution = "open"` is stamped on the
   result).
+- **Runner accounting (fill-aware X, fixed 2026-11-14, #177 pattern):**
+  the returned `X_d` now encodes the EXACT honest daily return on every
+  day, so the runner's `(B.shift(1)*(X-1))` reproduces `res.equity_net`
+  to machine precision (verified all five modes: max |daily-return diff|
+  ≤ 6.3e-17, terminal-wealth ratio 1.0000, `n_cash_mismatch_days = 0`).
+  The L/S modes are dollar-neutral (sum w = 0 every day), so a uniform X
+  cannot encode a nonzero return there; zero-net days use the
+  minimum-norm encoding `X_i = 1 + R*w_i/||w||^2` (exact by construction).
+  The B/X frames are now sliced to `eq_net.index` (first traded day).
 
 Observed (docstring): true next-open execution beats the shifted
 close-to-close approximation by ~1-1.4pp/yr GROSS (`weekly_ls` 4.75% vs 3.33%
@@ -127,6 +136,13 @@ Measured reference points quoted in the docstring (2015-01 -> 2026-10, net of
 
 - `weekly_ls` gross: 4.75% vs 3.33% close-to-close approximation (execution
   note; zero-cost gross).
+- Re-measured 2026-11-14 (data through 2026-10-09, honest net engine;
+  runner path now reproduces these exactly — fill-aware X fix, §5):
+  `weekly_ls` 3.82%/0.40/−31.37%, `weekly_longonly` 14.72%/0.67/−58.85%,
+  `monthly_ls` −0.72%/−0.02/−32.44%, `monthly_longonly` 8.99%/0.47/−51.33%,
+  `monthly_reframed` 3.03%/0.31/−29.49%. Before the fix the runner read
+  3.23%, 13.61%, −0.41%, 9.29%, 1.81% respectively — the docstring's
+  ~1–1.4pp/yr gap is closed on all five modes.
 - Drawdown anatomy (observed, net): COVID crash `weekly_ls` peak 2019-08-06
   -> trough 2020-03-18 (-31.4%), recovered 2020-04-28; `weekly_longonly`
   COVID peak 2020-01-16 -> trough 2020-03-18 (-58.8%), recovered 2020-06-08

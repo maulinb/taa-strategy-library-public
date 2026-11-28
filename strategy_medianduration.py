@@ -194,6 +194,9 @@ class MedianDuration(Algo):
 
 MODE_REGISTRY = {k: MedianDuration for k in MEDIANDUR_MODE_REGISTRY}
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"MedianDuration": ["medianduration"]}
+
 
 def main():
     from data_loader import load_prices_with_fallback

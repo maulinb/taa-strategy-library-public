@@ -65,12 +65,27 @@ SOURCE:
     8.0 bps/day vs out-of-window 4.0 bps/day (4-day window, 19.1% of
     trading days); 34.4% of SPY's cumulative log-return accrues
     in-window (6-day window: 47.9% in 28.7% of days). Strategy
-    2007-05-30 -> 2026-10-09: tom_4d 3.79% / 0.47 / -15.81%, tom_6d
-    4.50% / 0.44 / -32.85%; tom_spy_only (1993-01-29 ->) 3.62% / 0.46 /
-    -18.36%. VERDICT: the anomaly's DIRECTION replicates (in-window
-    daily mean 2x out-of-window) but is attenuated vs the papers'
-    "bulk" claim — consistent with post-publication decay. Labeled
-    anomaly, not risk-based (A5).
+    2007-05-30 -> 2026-10-09: tom_4d 3.69% / 0.45 / -15.81%, tom_6d
+    4.28% / 0.41 / -32.85%; tom_spy_only (1993-01-29 ->) 3.55% / 0.45 /
+    -18.36% (Nov 11 run, after the Nov 14 #100 fix below). VERDICT: the
+    anomaly's DIRECTION replicates (in-window daily mean 2x
+    out-of-window) but is attenuated vs the papers' "bulk" claim —
+    consistent with post-publication decay. Labeled anomaly, not
+    risk-based (A5).
+  - EXECUTION NOTE (Nov 14, 2026; #100 Pattern-A): A4 says the weights
+    are calendar-known and applied directly to the day's return, but
+    the runner's B.shift(1) made them earn the day AFTER the window
+    (one day late — the runner reported tom_4d 3.60% / 0.41 / −27.72%,
+    tom_6d 3.43% / 0.34 / −29.59%, tom_spy_only 4.35% / 0.53 / −28.96%).
+    Now each day's weights are recorded one day early (B[d] = W[d+1])
+    so the runner's shift lands them on the correct day, and
+    res.equity_net is the honest A4 equity. Verified Nov 14: the runner
+    now reproduces equity_net to machine precision (max|dret| =
+    1.11e-16), and the MaxDDs match the documented A4 figures exactly.
+    This is a B-recording fix, not fill-aware X: fill-aware X cannot
+    encode tom_spy_only's window-entry days (B.shift(1) is all-zero
+    coming out of cash). Recording calendar-known weights a day early
+    is sanctioned by A4 — it is not data lookahead.
 
 ALGORITHM INTUITION:
   Bets that the turn-of-the-month return concentration documented by
@@ -195,6 +210,9 @@ TURNMONTH_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"TurnMonthAlgo": ["tom_4d", "tom_6d", "tom_spy_only"]}
+
 
 # ============================================================
 # DATA
@@ -281,10 +299,29 @@ class TurnMonthAlgo(Algo):
             W.loc[~in_window, self.cash] = 1.0
         # cash_mode == "zero": out-of-window weight sits in 0 (uninvested)
 
+        # Execution fix (2026-11-14 per #100 Pattern-A): A4 says the
+        # weights are calendar-known ex ante, so they are applied directly
+        # to the day's return (W[d] earns day d's return — "equivalent to
+        # setting the position at the prior close"). The runner always
+        # computes B.shift(1)*(X-1), so recording W as-is makes the
+        # window-day weights earn the day AFTER the window (one day late).
+        # Record each day's weights one day early (B[d] = W[d+1]) so the
+        # runner's shift lands them on the correct day. This is a
+        # B-recording fix, not a fill-aware-X one: fill-aware X cannot
+        # encode tom_spy_only's window-entry days (B.shift(1) is all-zero
+        # when coming out of cash, so no X can attach that day's return).
+        # The weights are calendar-known, so recording them a day early
+        # is sanctioned by A4 itself — it is not data lookahead.
+        B = W.shift(-1)
+        B.iloc[-1] = W.iloc[-1].values  # last row: no next day; keep the holding
         X_d = px.pct_change(fill_method=None).add(1.0).fillna(1.0)
-        res = AlgoResult(X_d, W, initial_wealth=initial_wealth)
+        # Honest A4 equity: W[d] applied directly to day d's return.
+        honest_rets = (W * (X_d - 1.0)).sum(axis=1)
+        eq = (1.0 + honest_rets).cumprod() * initial_wealth
+        res = AlgoResult(X_d, B, initial_wealth=initial_wealth)
         res.mode = self.mode
         res.execution = "open"  # calendar-known weights (A4)
+        res.equity_net = eq
         res.in_window_frac = float(in_window.mean())
         return res
 

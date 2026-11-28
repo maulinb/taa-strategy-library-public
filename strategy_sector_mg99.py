@@ -108,6 +108,7 @@ import pandas as pd
 
 from algo import Algo
 from result import AlgoResult
+from taa_common.metrics import perf_stats
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
@@ -157,6 +158,9 @@ MODE_REGISTRY = {
     "mg99_longonly": {"mode": "mg99_longonly", "tickers": dict(_TICKERS)},
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"IndustryMomentumMG99": ["mg99_longshort", "mg99_longonly"]}
+
 MODE_PARAMS = list(MODE_REGISTRY)
 
 
@@ -181,19 +185,15 @@ def monthly_stats(equity):
             "equity": None,
             "final_weights": None,
         }
-    years = (eq.index[-1] - eq.index[0]).days / 365.25
-    cagr = (eq.iloc[-1] / eq.iloc[0]) ** (1 / years) - 1
-    mrets = eq.pct_change().dropna()
-    vol = mrets.std() * np.sqrt(12)
-    sharpe = (mrets.mean() * 12 / vol) if vol > 0 else 0.0
-    maxdd = (eq / eq.cummax() - 1).min()
+    # Canonical definitions, proposal #34
+    s = perf_stats(eq)
     return {
-        "Start": eq.index[0].date(),
-        "End": eq.index[-1].date(),
-        "CAGR": cagr,
-        "Vol": vol,
-        "Sharpe": sharpe,
-        "MaxDD": maxdd,
+        "Start": s["Start"],
+        "End": s["End"],
+        "CAGR": s["CAGR"],
+        "Vol": s["Vol"],
+        "Sharpe": s["Sharpe"],
+        "MaxDD": s["MaxDD"],
         "equity": eq.copy(),
         "final_weights": None,
     }

@@ -66,6 +66,17 @@ SOURCE:
   - Deviations: 17-area G20+Spain country set (A1); latest-vintage
     OECD data, not real-time vintages (source's own caveat).
   - Validation: none on file [needs review].
+  - Fix 2026-11-14 (Pattern-B double-lag, cf. #81/PR #83): run_daily_direct
+    pre-shifted B_d (.shift(1)); AlgoResult._recalculate and the runner
+    each shift B again, so every monthly rebalance applied a trading day
+    late (decision first held t+2). B_d is now decision-date aligned
+    (Convention A). The file carried a CLEAN audit verdict, so the
+    finding had never been recorded in the verdict record — no verdict
+    change is needed. Runner trial (data asof 2026-11-13):
+    ggce_standard 12.68% / 1.29 / -18.76% (was 12.69% / 1.29 /
+    -18.76%) — the timing fix is real (decision now applies t+1, not
+    t+2, verified against a re-paired standalone), but the headline is
+    essentially unchanged because decisions are sticky month to month.
 
 ALGORITHM INTUITION:
   The OECD CLI diffusion index is a breadth gauge of the global
@@ -91,14 +102,23 @@ PAPER-UNIQUE ITEMS:
   country count.
 
 DRAWDOWN ANATOMY:
-  - No measured drawdown episodes recorded for this implementation yet
-    [needs review].
+  - Worst (observed, post-fix runner curve): Feb-Apr 2025 — peak
+    2025-02-19 -> trough 2025-04-08 (-18.8%), recovered 2025-06-30
+    Cause: growth-cycle regime whipsaw (diffusion flipped as the cycle
+    turned; momentum leg caught the tariff selloff)
+    [depth/dates observed; mechanism inferred — needs review]
+  - Episode: Sep 2020 — peak 2020-09-02 -> trough 2020-09-23 (-9.4%),
+    recovered 2020-10-14 [observed]
+  - Episode: Jul-Aug 2024 — peak 2024-07-16 -> trough 2024-08-05
+    (-8.4%), recovered 2024-08-13 [observed]
 
 WHERE TO FIND RESULTS:
   - Paper map: data/paper_algorithm_map.csv (search for this filename —
     has our result vs the source's claimed result, both windows stated)
   - Full library run: data/final_summary_report.csv (CAGR/Sharpe/MaxDD
-    across all strategies, same window)
+    across all strategies, same window) — Nov 11, 2026 run rows are
+    pre-fix; post-fix numbers from the targeted runner trial
+    (2026-11-14, data asof 2026-11-13) in the SOURCE fix record above
   - Plots: plots/ (dashboard PNGs named by strategy)
 
 MAINTENANCE NOTE FOR AI AGENTS:
@@ -149,6 +169,9 @@ GGCE_MODE_REGISTRY = {
         ),
     },
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"GlobalGrowthCycleEnhanced": ["ggce_standard"]}
 
 
 # ============================================================
@@ -287,7 +310,15 @@ class GlobalGrowthCycleEnhanced(Algo):
 
         combined_index = monthly_weights.index.union(px.index).sort_values()
 
-        B_d = monthly_weights.reindex(combined_index).ffill().shift(1).reindex(px.index)
+        # Convention A (fix 2026-11-14, Pattern-B double-lag, cf. #81/PR #83):
+        # B_d holds the weights DECIDED at each month-end close. Do NOT
+        # shift here — AlgoResult._recalculate and the runner each apply
+        # B.shift(1) once, supplying the one-day execution lag. The
+        # pre-#102 inner .shift(1) double-lagged every monthly rebalance
+        # by a trading day (decision first held t+2, not t+1). This also
+        # fixes the ggce sleeve inside strategy_ensemble_goc.py, which
+        # blends res.r directly: res.r is now honest.
+        B_d = monthly_weights.reindex(combined_index).ffill().reindex(px.index)
 
         B_d = B_d.fillna(0.0).reindex(columns=self.investable)
 

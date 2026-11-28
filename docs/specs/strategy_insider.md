@@ -17,6 +17,7 @@ quintile series; `main` is validation-only.
 | `insider_contrarian` | Q5 → 100% SPY; Q1 → 100% BIL; Q2–Q4 → 60% SPY / 40% BIL |
 | `insider_tilt` | graduated: 40% + 8% × quintile (Q1=48%, Q2=56%, Q3=64%, Q4=72%, Q5=80%), rest BIL |
 | `insider_opportunistic` | same quintile ladder as contrarian, but on the Cohen/Malloy/Pomorski filtered signal (routine traders discarded; cluster events 3+ buyers/30d counted 2x) |
+| `insider_opportunistic_ext` | Same quintile ladder and filtered signal as `insider_opportunistic`; cash leg is the DTB3-accrued TBILL series (§13) |
 
 Ticker roles per mode (identical for all 3, from `INSIDER_MODE_REGISTRY`):
 `{"equity": "SPY", "cash": "BIL"}` — `self.funds = [equity, cash]`
@@ -150,3 +151,30 @@ for each month-end M (last trading day):
     B[M] = {SPY: eq, BIL: 1-eq}
 daily: ffill; start at compute_valid_start_date; runner shifts for execution
 ```
+
+## 13. Low-drawdown `_ext` mode (Nov 25, 2026, batch D1)
+
+Same quintile ladder and the same Cohen/Malloy/Pomorski filtered
+signal as `insider_opportunistic`; only the cash leg changes from
+BIL to TBILL, the synthetic DTB3-accrued T-bill series (FRED DTB3,
+monthly rate accrued at the prior month-end rate, spread
+geometrically over the month's trading days — the `strategy_ivy.py`
+pattern; DTB3 in `data/fred_cache.csv` covers 1954-01-04→2026-11-06).
+TBILL earns 1.52%/yr vs BIL 1.41%/yr over 2007-05-30→2026-11-23
+(gross). The runner's panel never contains TBILL; `run_daily_direct`
+injects it at the top (covering `_compute_monthly_weights` and
+`compute_valid_start_date`, which loads the contrarian signal for the
+start date), dispatches on the base mode name
+(`self.mode.removesuffix("_ext")`), and `run()` strips on the mode's
+own fund set only — the runner may hand extra columns (e.g. BIL,
+kept by row-scoped panel prep), and stripping on those would re-bind
+the `_ext` to BIL inception.
+
+| Mode | Cash | Full window (total-return leg) | Overlap window 2007-05-30→2026-11-23 |
+|---|---|---|---|
+| `insider_opportunistic_ext` | TBILL | 7.20% / 0.75 / −21.31% / −16.27%, 2005-05-02→2026-11-23 | 7.50% / −21.31% / −16.27% vs original 7.47% / −21.27% / −16.36% (+0.04pp) |
+
+Figures are CAGR / Sharpe / MaxDD-daily / MaxDD-monthly from the
+FILE_FILTER trial grading output (55 ran, 0 omitted). Graded start
+2005-05-02 (first ranked quintile, first trading day of May 2005),
+two days after the build list's 2005-04-30.

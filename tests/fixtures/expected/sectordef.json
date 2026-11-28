@@ -2,10 +2,10 @@
  "strategy": "strategy_sectordef",
  "mode": "secdef_spread_ls",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.008476940085727636,
- "sharpe": 0.14061146310288153,
- "maxdd": -0.27261132823065604,
- "final_equity": 1.0535033541557848,
+ "generated": "2026-11-28",
+ "cagr": 0.023128879325674978,
+ "sharpe": 0.34662540629425437,
+ "maxdd": -0.16297272681502528,
+ "final_equity": 1.1516378502188647,
  "n_periods": 1556
 }

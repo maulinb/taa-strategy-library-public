@@ -236,6 +236,9 @@ EMUS_SPREAD_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"EMUSSpread": ["sma_ls_comp", "roc_ls_comp", "sma6_ls", "roc12_ls", "roc_comp_rotate"]}
+
 
 class EMUSSpread(Algo):
     PRICE_TYPE = "absolute"
@@ -257,7 +260,10 @@ class EMUSSpread(Algo):
         self.cfg_kind = self.config.get("config", "longshort")
         self.composite = bool(self.config.get("composite", True))
         self.lookback = self.config.get("lookback")
-        self.tickers = [EM_TICKER, US_TICKER]
+        t = self.config.get("tickers") or {}
+        self.em = t.get("em", EM_TICKER)
+        self.us = t.get("us", US_TICKER)
+        self.tickers = [self.em, self.us]
 
     # ---- signal machinery (monthly) ---------------------------------
     def _monthly(self, prices_daily: pd.DataFrame) -> pd.DataFrame:
@@ -272,11 +278,11 @@ class EMUSSpread(Algo):
         if self.variant == "roc":
             lbs = [self.lookback] if not self.composite else [n for n in ROC_LOOKBACKS if n != COMPOSITE_EXCLUDE]
             return {
-                n: np.sign((m[EM_TICKER] / m[EM_TICKER].shift(n) - 1.0) - (m[US_TICKER] / m[US_TICKER].shift(n) - 1.0))
+                n: np.sign((m[self.em] / m[self.em].shift(n) - 1.0) - (m[self.us] / m[self.us].shift(n) - 1.0))
                 for n in lbs
             }
         lbs = [self.lookback] if not self.composite else [n for n in SMA_LOOKBACKS if n != COMPOSITE_EXCLUDE]
-        spread_level = (m[EM_TICKER].pct_change() - m[US_TICKER].pct_change()).cumsum()
+        spread_level = (m[self.em].pct_change() - m[self.us].pct_change()).cumsum()
         return {n: np.sign(spread_level - spread_level.rolling(n).mean()) for n in lbs}
 
     def _monthly_weights(self, prices_daily: pd.DataFrame) -> pd.DataFrame:
@@ -288,13 +294,13 @@ class EMUSSpread(Algo):
         live = active > 0
         if self.cfg_kind == "longshort":
             # dollar-neutral spread: +avg on EM, -avg on US
-            w.loc[live, EM_TICKER] = avg[live]
-            w.loc[live, US_TICKER] = -avg[live]
+            w.loc[live, self.em] = avg[live]
+            w.loc[live, self.us] = -avg[live]
         elif self.cfg_kind == "rotate":
             in_em = (avg > 0) & live
             in_us = (avg <= 0) & live
-            w.loc[in_em, EM_TICKER] = 1.0
-            w.loc[in_us, US_TICKER] = 1.0
+            w.loc[in_em, self.em] = 1.0
+            w.loc[in_us, self.us] = 1.0
         else:
             raise ValueError(f"Unknown config {self.cfg_kind}")
         return w
@@ -320,13 +326,12 @@ class EMUSSpread(Algo):
         res.mode = self.mode
         return res
 
-    @staticmethod
-    def _load_prices() -> pd.DataFrame:
+    def _load_prices(self) -> pd.DataFrame:
         px = pd.read_csv(TAA_PRICES, index_col=0, parse_dates=True).sort_index()
-        missing = [t for t in (EM_TICKER, US_TICKER) if t not in px.columns]
+        missing = [t for t in (self.em, self.us) if t not in px.columns]
         if missing:
             raise ValueError(f"taa_prices.csv missing {missing}")
-        return px[[EM_TICKER, US_TICKER]]
+        return px[[self.em, self.us]]
 
     def run(self, S=None, n_jobs=1, log_progress=True):
         if S is None:
@@ -340,7 +345,7 @@ def main():
     warnings.filterwarnings("ignore")
     from utils_plotting import compute_stats
 
-    px = EMUSSpread._load_prices()
+    px = EMUSSpread.from_registry(next(iter(EMUS_SPREAD_MODE_REGISTRY)))._load_prices()
     print(f"panel: {px.index[0].date()} -> {px.index[-1].date()}")
     for mode in EMUS_SPREAD_MODE_REGISTRY:
         algo = EMUSSpread.from_registry(mode)

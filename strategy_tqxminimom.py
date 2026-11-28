@@ -206,7 +206,8 @@ WHERE TO FIND RESULTS:
     +20.4%, multi-week holds, avg loss -6.5%) match the author's
     described profile (avg win ~30%, 51d winning holds, avg loss ~10%).
   - COST SENSITIVITY (2026-10-19; AlgoResult fee on traded notional;
-    gross = 0 bps; shared-runner stats are frictionless, net numbers
+    gross = 0 bps; shared-runner stats were frictionless before the
+    2026-11-19 fix — the runner now nets res.fee; net numbers
     come from res.equity with fee_bps set):
     Measured 2026-10-19 on the promoted pair (window 2016-01-04 ->
     2026-10-09, 2,708 days; fee = bps x traded notional, AlgoResult
@@ -251,6 +252,7 @@ import numpy as np
 import pandas as pd
 
 from algo import Algo
+from data.investable_universe import ever_members, spells_for
 from result import AlgoResult
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -258,7 +260,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # where REPO_ROOT was HERE/../..). DATA resolves under the repo root.
 REPO_ROOT = HERE
 DATA = os.path.join(REPO_ROOT, "data")
-MEMBERSHIP = os.path.join(DATA, "membership")
 
 DATA_SOURCES = {
     "yahoo": [],
@@ -321,6 +322,9 @@ TQXMINIMOM_MODE_REGISTRY = {
 }
 MODE_REGISTRY = TQXMINIMOM_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"TQXMiniMom": ["tqxminimom_us_pullback", "tqxminimom_us_nopullback"]}
+
 
 # ======================================================================
 # data loading
@@ -348,26 +352,20 @@ def _load_panel(which: str) -> Tuple[pd.DataFrame, pd.DataFrame]:
     return close, vol
 
 
-def _load_members(which: str) -> pd.DataFrame:
-    path = os.path.join(MEMBERSHIP, f"{which}.csv")
-    m = pd.read_csv(path, parse_dates=["date_added", "date_removed"])
-    m["date_added"] = pd.to_datetime(m["date_added"]).dt.as_unit("ns")
-    m["date_removed"] = pd.to_datetime(m["date_removed"]).dt.as_unit("ns")
-    return m
+def _member_matrix(idx: pd.DatetimeIndex, which: str, cols: List[str]) -> pd.DataFrame:
+    """PIT membership boolean matrix aligned to the price index.
 
-
-def _member_matrix(idx: pd.DatetimeIndex, m: pd.DataFrame, cols: List[str]) -> pd.DataFrame:
-    """PIT membership boolean matrix aligned to the price index."""
+    Built from data.investable_universe.spells_for — #33. Same spell
+    rule as the old local CSV loop (added <= t < removed, per-ticker
+    spells OR-ed); a ticker with no spells is never eligible.
+    """
     mat = pd.DataFrame(False, index=idx, columns=cols)
     for t in cols:
-        spells = m[m["ticker"] == t]
-        if spells.empty:
-            continue  # ticker in price panel but not in membership -> never eligible
         sel = pd.Series(False, index=idx)
-        for _, r in spells.iterrows():
-            s = idx >= r["date_added"]
-            if pd.notna(r["date_removed"]):
-                s &= idx < r["date_removed"]
+        for a, r in spells_for(t, which):
+            s = idx >= pd.Timestamp(a)
+            if r is not None:
+                s &= idx < pd.Timestamp(r)
             sel |= s
         mat[t] = sel.values
     return mat
@@ -450,8 +448,8 @@ class TQXMiniMom(Algo):
         applies the one-row shift. Execution is SAME-CLOSE (closing-auction
         convention per the article) — see the F1 optimistic-bias caveat in
         the module docstring. Costs via res.fee = fee_bps/10000 per unit of
-        traded notional; the shared runner computes its summary stats
-        frictionless from B/X and ignores res.fee — net-of-cost numbers
+        traded notional; the shared runner nets res.fee out of its
+        summary stats (since 2026-11-19) — net-of-cost numbers
         come from res.equity (see the cost-sensitivity table in the module
         docstring). Registry default fee_bps=0 (gross, matching the
         validated headline numbers).
@@ -475,15 +473,15 @@ class TQXMiniMom(Algo):
             factor = s.get("factor", cfg.get("factor", "mom252"))
 
             close, volume = _load_panel(panel)
-            members = _load_members(panel)
-            cols = [c for c in close.columns if c in set(members["ticker"].unique())]
+            members = ever_members(panel)
+            cols = [c for c in close.columns if c in set(members)]
             if len(cols) < top_n:
                 raise ValueError(
                     f"Sleeve '{s['name']}' ({panel}): only {len(cols)} PIT tickers with prices, need >= {top_n}."
                 )
             close = close[cols].replace(0, np.nan).ffill()
             volume = volume.reindex(columns=cols)
-            mem_mat = _member_matrix(close.index, members, cols)
+            mem_mat = _member_matrix(close.index, panel, cols)
 
             # _data_ok is returned for API symmetry; run() does not use it
             # (warmup gating is baked into the screens) — F6 dead code removed.
@@ -630,8 +628,9 @@ class TQXMiniMom(Algo):
         res = AlgoResult(X.astype(np.float64), Bbook.astype(np.float64))
         # fee_bps per unit of traded notional (AlgoResult convention).
         # Registry default 0.0 = gross (validated headline numbers); the
-        # shared runner ignores res.fee in its summary stats — net numbers
-        # come from res.equity when fee_bps > 0 (cost table in docstring).
+        # shared runner nets res.fee in its summary stats (since
+        # 2026-11-19) — net numbers come from res.equity when fee_bps
+        # > 0 (cost table in docstring).
         res.fee = float(cfg.get("fee_bps", 0.0) or 0.0) / 10000.0
         res.mode = self.mode
         self._last_result = res
@@ -665,7 +664,8 @@ def describe_results(res) -> Dict[str, float]:
 if __name__ == "__main__":
     # Validation entry: the 2 promoted modes. Stats are GROSS of costs
     # (registry fee_bps=0), from res.equity; the shared runner records
-    # frictionless stats from B/X as well. Net-of-cost numbers are in the
+    # the same gross stats from B/X (fee_bps=0 nets nothing).
+    # Net-of-cost numbers are in the
     # cost-sensitivity table in the module docstring.
     for _mode in TQXMINIMOM_MODE_REGISTRY:
         _algo = TQXMiniMom.from_registry(_mode)

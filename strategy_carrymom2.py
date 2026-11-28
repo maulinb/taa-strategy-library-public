@@ -381,6 +381,9 @@ class CarryMom2(Algo):
 
 MODE_REGISTRY = {k: CarryMom2 for k in MODE_PARAMS}
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"CarryMom2": ["carrymom2"]}
+
 
 # ============================================================
 # VALIDATION

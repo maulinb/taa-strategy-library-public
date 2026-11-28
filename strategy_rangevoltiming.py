@@ -139,18 +139,27 @@ RANGEVOL_MODE_REGISTRY = {
 
 MODE_REGISTRY = RANGEVOL_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"RangeVolTiming": ["rangevol_timing"]}
+
 _ANN = np.sqrt(252.0)
 _LN2_4 = 4.0 * np.log(2.0)
 
 
-def _load_spy_ohlc() -> pd.DataFrame:
-    """SPY daily OHLC from the registered cache [D3]."""
+def _load_spy_ohlc(equity=None) -> pd.DataFrame:
+    """Equity-leg daily OHLC from the registered cache [D3].
+
+    The ticker comes from the registry 'equity' role (config), never a
+    literal; direct callers without config get the registry default.
+    """
+    if equity is None:
+        equity = _TICKERS["equity"]
     path = ensure_cache("sgtrend_etf_ohlc.parquet")
     df = pd.read_parquet(path)
     ohlc = pd.DataFrame(
         {
-            "high": df[("SPY", "High")].astype(float),
-            "low": df[("SPY", "Low")].astype(float),
+            "high": df[(equity, "High")].astype(float),
+            "low": df[(equity, "Low")].astype(float),
         }
     ).dropna()
     ohlc.index = pd.to_datetime(ohlc.index)
@@ -192,20 +201,20 @@ class RangeVolTiming(Algo):
     # --------------------------------------------------------
     # MONTHLY SIGNALS + WEIGHTS
     # --------------------------------------------------------
-    @staticmethod
-    def _get_spy_ohlc(prices_daily: pd.DataFrame) -> pd.DataFrame:
-        """SPY OHLC, preferring the supplied panel.
+    def _get_spy_ohlc(self, prices_daily: pd.DataFrame) -> pd.DataFrame:
+        """Equity-leg OHLC, preferring the supplied panel.
 
         If prices_daily carries high/low columns (e.g. a MultiIndex panel
-        or SPY_High/SPY_Low columns), derive OHLC from it. Otherwise fall
-        back to the disk OHLC cache (the runner passes close-only panels).
+        or <equity>_High/<equity>_Low columns), derive OHLC from it.
+        Otherwise fall back to the disk OHLC cache (the runner passes
+        close-only panels).
         """
         if isinstance(prices_daily.columns, pd.MultiIndex):
             try:
                 ohlc = pd.DataFrame(
                     {
-                        "high": prices_daily[("SPY", "High")].astype(float),
-                        "low": prices_daily[("SPY", "Low")].astype(float),
+                        "high": prices_daily[(self.spy, "High")].astype(float),
+                        "low": prices_daily[(self.spy, "Low")].astype(float),
                     }
                 ).dropna()
                 if len(ohlc) > 100:
@@ -213,7 +222,7 @@ class RangeVolTiming(Algo):
                     return ohlc.sort_index()
             except KeyError:
                 pass
-        for hcol, lcol in [("SPY_High", "SPY_Low"), ("High", "Low")]:
+        for hcol, lcol in [(f"{self.spy}_High", f"{self.spy}_Low"), ("High", "Low")]:
             if hcol in prices_daily.columns and lcol in prices_daily.columns:
                 ohlc = pd.DataFrame(
                     {
@@ -224,7 +233,7 @@ class RangeVolTiming(Algo):
                 if len(ohlc) > 100:
                     ohlc.index = pd.to_datetime(ohlc.index)
                     return ohlc.sort_index()
-        return _load_spy_ohlc()
+        return _load_spy_ohlc(self.spy)
 
     def _compute_monthly_weights(self, prices_daily: pd.DataFrame):
         # Prefer supplied data for OHLC; fall back to disk cache.

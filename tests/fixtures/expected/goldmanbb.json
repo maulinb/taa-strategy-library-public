@@ -2,10 +2,10 @@
  "strategy": "strategy_goldmanbb",
  "mode": "goldman_bb",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.0025339252873686213,
- "sharpe": 0.07624538491235754,
- "maxdd": -0.08609440332604168,
- "final_equity": 1.0127238267428618,
+ "generated": "2026-11-28",
+ "cagr": 0.021202476134458914,
+ "sharpe": 0.275475338966372,
+ "maxdd": -0.19348898527635183,
+ "final_equity": 1.110511698005861,
  "n_periods": 1259
 }

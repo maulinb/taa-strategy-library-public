@@ -32,10 +32,15 @@ SOURCE:
     diagnosed negative; see D8.
   - Library-path convention: run() returns AlgoResult(X, B) with
     Convention A (B[t] decided at close t earns (t, t+1]); costs via
-    res.fee = 0.001 (10 bps). The shared runner computes its summary
-    stats frictionless from B/X and ignores res.fee; net-of-cost
-    numbers come from res.equity (precedent: strategy_gayedvix2.py,
-    strategy_brodt_regime.py).
+    res.fee = 0.001 (10 bps) on the `<mode>_net` twins only — the plain
+    modes are gross (res.fee = 0). The shared runner nets res.fee out
+    of its summary stats (|dB| x fee per rebalance, result.py
+    convention), so each variant's runner figures match its own
+    res.equity (precedent: strategy_gayedvix2.py,
+    strategy_brodt_regime.py). Fee twins added 2026-11-20 at Maulin's
+    direction ("a mode that changes 10bps and one that does not"):
+    6 plain modes + 6 `_net` twins, same rule, only the cost
+    accounting differs.
   - What the reference pins down exactly (ported below):
       * HCGL covariance, three steps: (1) Ward-linkage clusters from
         EWMA(36m) Pearson correlations of demeaned asset returns,
@@ -292,10 +297,11 @@ WHERE TO FIND RESULTS:
       (e) HCGL sanity: covariance PSD at every fit, clusters stable
           (G in a plausible range), residual variances positive.
   - Validation run 2026-10-19 (full window 2009-03-31 -> 2026-10-16,
-    T+1 execution, repo Yahoo adjusted closes). Figures below are NET
-    of the 10bp fee (res.equity via AlgoResult.fee); the shared runner
-    records frictionless stats from B/X (ignores res.fee), which run
-    ~0.2-0.4pp higher on CAGR for the TAA modes (measured 2026-10-19:
+    T+1 execution, repo Yahoo adjusted closes). Figures below are the
+    `<mode>_net` twins, NET of the 10bp fee (res.equity via
+    AlgoResult.fee). The plain modes are gross; their runner figures
+    ran ~0.2-0.4pp higher on CAGR for the TAA modes (measured
+    2026-10-19:
     te2 7.59%/1.14, te2_momonly 8.58%/1.11, te2_lowbetaonly 5.45%/1.05,
     te4 7.73%/0.96, te4_lowbetaonly 4.68%/0.79, saa 5.97%/0.91):
       rosaa_saa:               5.82% CAGR / 0.87 Sharpe / -19.05% MaxDD
@@ -537,6 +543,32 @@ ROSAA_MODE_REGISTRY = {
 }
 
 MODE_REGISTRY = ROSAA_MODE_REGISTRY
+
+# Fee twins (2026-11-20, Track 5, Maulin's direction): every fee-charging
+# mode ships as `<mode>_net` with the declared 10bp cost applied; the plain
+# mode is gross (res.fee = 0). The twin shares the base config exactly —
+# only `net_of_fee` / `base_mode` differ — so the rule is identical and
+# only the cost accounting changes. __init__ normalizes to base_mode.
+for _m in list(ROSAA_MODE_REGISTRY):
+    ROSAA_MODE_REGISTRY[_m + "_net"] = dict(ROSAA_MODE_REGISTRY[_m], net_of_fee=True, base_mode=_m)
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "Rosaa": [
+        "rosaa_saa",
+        "rosaa_taa_te2",
+        "rosaa_taa_te4",
+        "rosaa_taa_te2_momonly",
+        "rosaa_taa_te2_lowbetaonly",
+        "rosaa_taa_te4_lowbetaonly",
+        "rosaa_saa_net",
+        "rosaa_taa_te2_net",
+        "rosaa_taa_te4_net",
+        "rosaa_taa_te2_momonly_net",
+        "rosaa_taa_te2_lowbetaonly_net",
+        "rosaa_taa_te4_lowbetaonly_net",
+    ],
+}
 
 
 # ============================================================
@@ -839,8 +871,12 @@ class Rosaa(Algo):
         super().__init__(**kwargs)
         if mode not in ROSAA_MODE_REGISTRY:
             raise ValueError(f"Unknown Rosaa mode: {mode}")
-        self.mode = mode
-        self.cfg = ROSAA_MODE_REGISTRY[mode]
+        entry = ROSAA_MODE_REGISTRY[mode]
+        self.net_of_fee = bool(entry.get("net_of_fee", False))
+        # Fee twins (2026-11-20): `<mode>_net` charges the declared 10bp
+        # cost; the plain mode is gross. Engine sees the base mode/config.
+        self.mode = entry.get("base_mode", mode)
+        self.cfg = ROSAA_MODE_REGISTRY[self.mode]
         # diagnostics filled by run()
         self.diag = {}
 
@@ -872,7 +908,7 @@ class Rosaa(Algo):
         q_dates = [t for t in me_r if t.month in (3, 6, 9, 12)]
         cov, betas, resid_vars = {}, {}, {}
         n_clusters, min_eigvals, sparsity = [], [], []
-        for qi, t in enumerate(q_dates):
+        for _qi, t in enumerate(q_dates):
             k = me_r.get_loc(t)
             if k + 1 < HCGL_WARMUP:
                 continue
@@ -1006,10 +1042,12 @@ class Rosaa(Algo):
         decided at close t and earns returns over (t, t+1]; the runner
         (and AlgoResult._recalculate) apply the one-row shift.
 
-        The shared runner computes its summary stats frictionless from
-        B/X and ignores res.fee; net-of-cost (10 bps) numbers come from
-        res.equity (precedent: strategy_gayedvix2.py,
-        strategy_brodt_regime.py).
+        Fee twins (2026-11-20): the plain mode is gross (res.fee = 0)
+        and the `<mode>_net` twin charges the declared 10 bps cost.
+        The shared runner nets res.fee out of its summary stats, so the
+        plain mode's runner numbers are gross and the `_net` twin's are
+        net of cost, each matching its own res.equity (precedent:
+        strategy_gayedvix2.py, strategy_brodt_regime.py).
         """
         me, saa_monthly, taa_monthly, px = self._solve_signals()
         idx = px.index
@@ -1039,9 +1077,11 @@ class Rosaa(Algo):
 
         res = AlgoResult(X, B)
         # 10 bps per one-way unit of traded notional (replication:
-        # rebalancing_costs=0.0010). Net-of-cost equity lives in
-        # res.equity; the runner's recorded stats are frictionless.
-        res.fee = COST
+        # rebalancing_costs=0.0010). Fee twins (2026-11-20): only
+        # `<mode>_net` charges it; the plain mode is gross (res.fee = 0).
+        # Each variant's res.equity matches its own runner stats: the
+        # runner nets res.fee out of its summary stats.
+        res.fee = COST if self.net_of_fee else 0.0
         res.mode = self.mode
         res.monthly_w = sig  # signal-date target weights (diagnostics)
         return res
@@ -1054,7 +1094,7 @@ if __name__ == "__main__":
 
     def _stats(eq: pd.Series):
         eq = eq.dropna()
-        n = len(eq)
+        _n = len(eq)
         yrs = (eq.index[-1] - eq.index[0]).days / 365.25
         cagr = float(eq.iloc[-1] ** (1.0 / yrs) - 1.0)
         r = eq.pct_change().dropna()
@@ -1066,30 +1106,38 @@ if __name__ == "__main__":
         _c, _s, _d, _a, _b = _stats(eq)
         print(f"  {tag}: CAGR={_c:.2%} Sharpe={_s:.2f} MaxDD={_d:.2%} ({_a} -> {_b})", flush=True)
 
-    # Validation entry: the 6 promoted modes (rosaa_taa_te4_momonly is
-    # EXCLUDED - mechanically invalid under the turnover cap; it stays
-    # in the sandbox file as a labeled diagnosed negative). Stats are
-    # NET of the 10bp fee via res.equity; the shared runner records
-    # frictionless stats from B/X (ignores res.fee).
-    _saa_eq = Rosaa.from_registry("rosaa_saa").run().equity
-    _saa_r = _saa_eq.pct_change()
+    # Validation entry: the 6 promoted modes + their 6 `_net` twins
+    # (rosaa_taa_te4_momonly is EXCLUDED - mechanically invalid under
+    # the turnover cap; it stays in the sandbox file as a labeled
+    # diagnosed negative). Stats are NET of the 10bp fee via res.equity
+    # on the `_net` twins and GROSS on the plain modes; the shared
+    # runner nets res.fee the same way per mode.
+    _saa_eq = {
+        False: Rosaa.from_registry("rosaa_saa").run().equity,
+        True: Rosaa.from_registry("rosaa_saa_net").run().equity,
+    }
     for _m in ROSAA_MODE_REGISTRY:
         _algo = Rosaa.from_registry(_m)
         print(f"== {_m} ==", flush=True)
         print(f"   {ROSAA_MODE_REGISTRY[_m]['label']}", flush=True)
         _res = _algo.run()
         assert isinstance(_res, AlgoResult), "run() must return AlgoResult"
-        assert _res.fee is not None, "res.fee must be set (10bp convention)"
-        _report(_res.equity, "net of 10bp fee")
+        # res.fee is a per-asset Series (the AlgoResult setter broadcasts
+        # scalars); compare element-wise, not with `==` on the Series.
+        _want = COST if _algo.net_of_fee else 0.0
+        assert bool((_res.fee == _want).all()), (
+            f"res.fee must be {_want} on {'_net' if _algo.net_of_fee else 'plain'} modes (got {_res.fee.unique()})"
+        )
+        _report(_res.equity, "net of 10bp fee" if _algo.net_of_fee else "gross")
         for _k, _v in _algo.diag.items():
             _val = f"{_v:.4f}" if isinstance(_v, float) else _v
             print(f"   diag.{_k} = {_val}", flush=True)
-        if _m != "rosaa_saa":
+        if _m not in ("rosaa_saa", "rosaa_saa_net"):
             _ar = _res.equity.pct_change()
-            _al = _ar.align(_saa_r, join="inner")
+            _al = _ar.align(_saa_eq[_algo.net_of_fee].pct_change(), join="inner")
             _te = float((_al[0] - _al[1]).std() * np.sqrt(252.0))
             print(f"   realized TE vs rosaa_saa = {_te:.2%} (cap {ROSAA_MODE_REGISTRY[_m]['te_cap']:.0%})", flush=True)
-    print("PROMOTED MODES: " + ", ".join(sorted(ROSAA_MODE_REGISTRY)), flush=True)
+    print("PROMOTED MODES (6 plain + 6 _net twins): " + ", ".join(sorted(ROSAA_MODE_REGISTRY)), flush=True)
     print(
         "EXCLUDED (sandbox only): rosaa_taa_te4_momonly - 91/229 "
         "fallback months under the turnover cap (diagnosed negative).",

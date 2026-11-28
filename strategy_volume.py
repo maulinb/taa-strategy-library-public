@@ -104,6 +104,22 @@ WHERE TO FIND RESULTS:
     across all strategies, same window)
   - Strategy-specific: none — see paper map and full library run
   - Plots: plots/ (dashboard PNGs named by strategy)
+  - _ext MODE (low-drawdown extension, Nov 25 2026 — branch
+    batch/lowdd-ext-D1, merged Nov 25, 2026): vol_filter_overlay_ext holds the
+    synthetic DTB3 T-bill series (TBILL) as the cash leg instead of
+    the BIL fund, and wraps the _ext base adapt_lookback_ext (TBILL
+    cash). BIL is HELD (the scaled-down remainder sleeve). VEA is a
+    pure panel artifact for this mode (never held) and drops out via
+    per-mode panel scoping. Cash-leg construction:
+    _synthetic_tbill_prices (this file; ivy / kalmantrend
+    construction — monthly DTB3/12 accrued at the prior month-end
+    rate, spread geometrically over the month's trading days). Seam:
+    none — TBILL is a series, not a splice. SPY-volume scaling is
+    absent before SPY volume history starts (2005) — base weights
+    pass through unscaled there. Measured overlap cost and
+    full-window figures: see docs/specs/strategy_volume.md and the
+    batch-D1 report (lowdd_ext_batch_D1_2026-11-25.md). No stress
+    throttle on this mode.
 
 MAINTENANCE NOTE FOR AI AGENTS:
   If you modify this strategy's logic, thresholds, universe, rebalance
@@ -123,6 +139,7 @@ import importlib
 import logging
 import os
 import sys
+from functools import lru_cache
 
 import numpy as np
 import pandas as pd
@@ -141,9 +158,9 @@ from result import AlgoResult
 DATA_SOURCES = {
     "yahoo": ["BIL", "IWM", "QQQ", "SPY", "VEA"],
     "fmp": [],
-    "fred": [],
+    "fred": ["DTB3"],
     "parquet": [],
-    "csv": [],
+    "csv": ["fred_cache.csv"],
 }
 
 CITATIONS = {
@@ -164,7 +181,67 @@ MODE_PARAMS = {
     "chaikin_mf": {"tickers": ["SPY", "BIL"]},
     "mfi_rev": {"tickers": ["SPY", "BIL"]},
     "vol_filter_overlay": {"tickers": ["SPY", "BIL"], "base": "adapt_lookback"},
+    # _ext mode (low-drawdown extension, Nov 25 2026): the held BIL
+    # cash leg is replaced by the synthetic DTB3 T-bill series (TBILL;
+    # see _synthetic_tbill_prices below) and the base strategy is the
+    # _ext adapt_lookback (TBILL cash), so no BIL leg binds the window.
+    # VEA is a pure panel artifact for this mode (listed in
+    # DATA_SOURCES for ls_volmom; never held here) and drops out via
+    # per-mode panel scoping. Volume scaling is simply absent before
+    # SPY volume history starts (2005) — the base weights pass through
+    # unscaled. No stress throttle on this mode.
+    "vol_filter_overlay_ext": {"tickers": ["SPY", "TBILL"], "base": "adapt_lookback_ext"},
 }
+
+
+# ============================================================
+# SYNTHETIC T-BILL CASH LEG (low-drawdown _ext, Nov 25, 2026)
+# ============================================================
+# Same PIT-fixed construction as strategy_ivy.py /
+# strategy_kalmantrend.py: monthly simple return = (DTB3 annualized %)
+# / 12, spread evenly (geometric) across the month's trading days,
+# accruing at the rate observed at the end of month m-1 — the rate
+# actually known when month m begins. Validated Nov 2026 (ivy):
+# 1.52% CAGR vs BIL's 1.39% over 2007-05-30 -> 2026-11-10 (gap ~
+# BIL's expense ratio; the synthetic series carries no fund fee).
+# The _ext mode holds TBILL, never VFISX (VFISX is 1-3y duration,
+# not cash — audit §3.1 rule 4 / §4).
+
+
+def _repo_data_path(*parts):
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", *parts)
+
+
+@lru_cache(maxsize=1)
+def _load_dtb3():
+    """Daily 3-month T-bill rate (annualized %, FRED DTB3), local cache."""
+    from data_loader import load_fred_with_fallback
+
+    dtb3 = load_fred_with_fallback("DTB3", csv_path=_repo_data_path("fred_cache.csv"), force_local=True)
+    if dtb3 is None or dtb3.dropna().empty:
+        raise ValueError("FRED DTB3 unavailable — cannot build T-bill leg.")
+    return dtb3.ffill()
+
+
+def _synthetic_tbill_prices(dates: pd.DatetimeIndex, dtb3: pd.Series) -> pd.Series:
+    """Daily synthetic T-bill total-return price series (see above)."""
+    dtb3 = dtb3.reindex(dates).ffill().bfill()
+    me = dtb3.dropna(how="all").groupby(dtb3.dropna(how="all").index.to_period("M")).tail(1)
+    me.index = pd.DatetimeIndex(me.index).to_period("M").to_timestamp("M")
+    monthly_ret = me / 100.0 / 12.0
+    # Shift by one month: month m's accrual uses month m-1's month-end
+    # rate. The first month has no prior rate; the bfill below covers
+    # that single edge month.
+    monthly_ret = monthly_ret.set_axis(monthly_ret.index.to_period("M")).shift(1)
+    monthly_ret.index = monthly_ret.index.to_timestamp("M")
+    month_end = dates.to_period("M").to_timestamp("M")
+    months = pd.DatetimeIndex(sorted(set(month_end)))
+    r_m = monthly_ret.reindex(months).ffill().bfill()
+    n_days = month_end.value_counts()
+    r_m_day = r_m.reindex(month_end).to_numpy()
+    n_day = n_days.reindex(month_end).to_numpy()
+    r_d = (1.0 + r_m_day) ** (1.0 / n_day) - 1.0
+    return pd.Series(1.0 + r_d, index=dates).cumprod()
 
 
 class VolumeStrategy(Algo):
@@ -206,17 +283,27 @@ class VolumeStrategy(Algo):
     def run_daily_direct(self, prices_daily, initial_wealth=1.0):
         # Need volume data - fetch separately
         # prices_daily only has Close; get Volume via yfinance
+        # _ext mode: the runner's panel carries no TBILL column (it is
+        # a synthetic series, not a ticker) — build it on the handed
+        # index from FRED DTB3 before selecting the legs. Fails loudly
+        # if DTB3 is unavailable; never silently degrades to 0% cash.
+        if "TBILL" in self.tickers:
+            prices_daily = prices_daily.copy()
+            prices_daily["TBILL"] = _synthetic_tbill_prices(prices_daily.index, _load_dtb3())
         px = prices_daily[self.tickers].dropna(how="all")
 
-        if self.mode == "ls_volmom":
+        # Dispatch on the base mode: _ext modes share the original's
+        # rule (only the cash leg / base mode differs).
+        mode = self.mode.removesuffix("_ext")
+        if mode == "ls_volmom":
             B_d = self._lee_swaminathan(px)
-        elif self.mode == "obv_ma":
+        elif mode == "obv_ma":
             B_d = self._obv_ma(px)
-        elif self.mode == "chaikin_mf":
+        elif mode == "chaikin_mf":
             B_d = self._chaikin(px)
-        elif self.mode == "mfi_rev":
+        elif mode == "mfi_rev":
             B_d = self._mfi(px)
-        elif self.mode == "vol_filter_overlay":
+        elif mode == "vol_filter_overlay":
             B_d = self._vol_overlay(px)
 
         X_d = px.pct_change(fill_method=None).add(1.0).fillna(1.0)
@@ -431,6 +518,7 @@ class VolumeStrategy(Algo):
         base_map = {
             "adapt_lookback": ("strategy_adaptive", "adapt_lookback"),
             "adapt_volregime": ("strategy_adaptive", "adapt_volregime"),
+            "adapt_lookback_ext": ("strategy_adaptive", "adapt_lookback_ext"),
         }
 
         if self.base_mode not in base_map:
@@ -467,12 +555,14 @@ class VolumeStrategy(Algo):
                 else:
                     scale = 0.5
 
-                # Scale SPY weight, remainder to BIL
+                # Scale SPY weight, remainder to the cash leg (BIL in
+                # the original, TBILL in the _ext — never a literal).
+                cash_col = "TBILL" if "TBILL" in B_d.columns else "BIL"
                 if "SPY" in B_d.columns:
                     spy_w = B_d.loc[dt, "SPY"] * scale
                     B_d.loc[dt, "SPY"] = spy_w
-                    if "BIL" in B_d.columns:
-                        B_d.loc[dt, "BIL"] = B_d.loc[dt, "BIL"] + (base_B.loc[dt, "SPY"] - spy_w)
+                    if cash_col in B_d.columns:
+                        B_d.loc[dt, cash_col] = B_d.loc[dt, cash_col] + (base_B.loc[dt, "SPY"] - spy_w)
 
         return B_d
 
@@ -483,6 +573,11 @@ class VolumeStrategy(Algo):
 
 
 MODE_REGISTRY = {k: VolumeStrategy for k in MODE_PARAMS}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "VolumeStrategy": ["ls_volmom", "obv_ma", "chaikin_mf", "mfi_rev", "vol_filter_overlay", "vol_filter_overlay_ext"]
+}
 
 
 def main():

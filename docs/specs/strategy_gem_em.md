@@ -7,7 +7,8 @@
 built on Gary Antonacci's GEM framework ("Dual Momentum Investing", 2014).
 **Replication status:** verified replication of the PortfolioDB card rule
 (per file docstring; note the window-mismatch caveat in §11).
-**Spec scope:** the single mode `gem_em` in `GEMEM_MODE_REGISTRY`.
+**Spec scope:** the two modes `gem_em` and `gem_em_ext` in
+`GEMEM_MODE_REGISTRY`.
 ⚠️ Registry has **no top-level `MODE_REGISTRY` alias** in this file.
 
 ## 1. Modes
@@ -15,6 +16,7 @@ built on Gary Antonacci's GEM framework ("Dual Momentum Investing", 2014).
 | Mode | Absolute gate | Relative leg | Defensive leg |
 |---|---|---|---|
 | `gem_em` | SPY 12m > BIL 12m (strict) | 100% strongest of SPY / EFA / EEM by 12m return | 100% AGG |
+| `gem_em_ext` | SPY 12m > VFISX 12m (strict) | 100% strongest of SPY / EFA / VEIEX by 12m return | 100% VBMFX |
 
 ## 2. Universe (exact tickers and roles)
 
@@ -27,6 +29,20 @@ defensive parking).
 Roles: `us` = SPY (absolute-momentum gate reference), `tbill` = BIL
 (absolute-momentum benchmark), `defensive` = AGG (parking when the gate
 fails). `us` doubles as one of the three equity candidates.
+
+**Extension mode `gem_em_ext` (Nov 24, 2026; audit §2, pushed to the honest
+pre-GFC limit per Maulin's Nov 24 12:54 amendment):** `tbill` = VFISX,
+`defensive` = VBMFX, equities = [SPY, EFA, VEIEX]. Proxy fidelity
+(measured Nov 24, 2026): VBMFX vs AGG dCAGR 0.00pp on the overlap window
+(same Bloomberg Aggregate index); VEIEX vs EEM monthly-ret corr 0.978,
+overlap cost dCAGR −0.64pp (FTSE vs MSCI EM index + expense-ratio gap —
+disclosed). Earliest honest start 2002-10-10 (binder EFA 2001-08-27 + 294
+warmup rows). NOTE: on the common window from 2002-10-10,
+`gem_em_ext`'s equity curve is identical to `gem_3way_equity_ext`'s
+(max |diff| 0.0000, daily-return corr 1.0000) — same gate (SPY vs VFISX),
+same candidates (SPY/EFA/VEIEX), same defensive leg (VBMFX), both always
+100% in one asset; the two engines differ only in the warmup gate
+(294 vs 262 rows → 6-week later start for `gem_em_ext`).
 
 Full traded universe = {SPY, EFA, EEM, BIL, AGG} (5 tickers). DATA_SOURCES
 declares yahoo: AGG, BIL, EEM, EFA, SPY.
@@ -88,6 +104,8 @@ there is no Sahm gate, trend filter, or vol cap in this file.
 - `compute_valid_start_date`: every asset needs ≥ 294 daily observations
   (14×21); the track record starts at the latest 294th-observation date
   across assets — 2008-07-28 in the reference data.
+- **Extension mode:** `gem_em_ext` starts 2002-10-10 (binder EFA
+  2001-08-27 + 294 rows on the proxy universe SPY/EFA/VEIEX/VFISX/VBMFX).
 - **Panel contract (Oct 18, 2026):** GEM+EM does **not** override
   `Algo.prepare_panel` — the runner's default trim applies
   (`dropna(how="any")` over the panel). `run()` additionally calls
@@ -97,6 +115,13 @@ there is no Sahm gate, trend filter, or vol cap in this file.
   month-end closes (13 month-ends → first 12m read), i.e. a genuine
   12-month window — no pre-trim full-history SMA-style indicator reaches
   behind the trim date, so the default contract is safe here.
+- **Per-mode panel scoping (Nov 24, 2026):** the class sets
+  `self.PANEL_UNIVERSE = set(self.investable)`, so the runner restricts
+  its panel to the active mode's tickers. Without this, the module's
+  `DATA_SOURCES` (which still lists BIL for the original mode) binds the
+  `_ext` mode's panel to BIL's 2007 inception — the first runner trial
+  showed `gem_em_ext` starting 2008-07-14 instead of 2002-10-10 before
+  this was set. Same opt-in as `GEMExact`.
 
 ## 9. Rebalance schedule and execution timing
 
@@ -130,6 +155,15 @@ years (bounded by EFA/AGG-era ETF history and the 294-day start rule), so
 the CAGR gap is not an apples-to-apples replication miss. Detailed
 replication rows: `data/portfoliodb_replication.csv`.
 
+### 11a. Extension mode (runner-trial verified Nov 24, 2026; unthrottled —
+`gem_em_ext` is not in `data/stress_throttle_map.csv`, so the runner
+applies no throttle to it, unlike the throttled original)
+
+- `gem_em_ext`: **9.91% CAGR / 0.64 Sharpe / −38.52% MaxDD daily
+  (−27.45% monthly)** (2002-10-10 → 2026-11-23). Proxy chain
+  VEIEX/VFISX/VBMFX (overlap costs in §2). Original `gem_em` attempt-37:
+  7.06%/−24.19% monthly-basis MaxDD (2008-07-14 →, throttled).
+
 ## 12. Known deviations from the paper
 
 1. **None material** per the file docstring — the absolute check is
@@ -139,6 +173,11 @@ replication rows: `data/portfoliodb_replication.csv`.
    PortfolioDB rule faithfully in the current Algo style.
 3. Execution is next-trading-day (library no-lookahead convention); the card
    does not specify execution timing.
+4. **Defensive-extension `gem_em_ext` (Nov 24, 2026):** labeled proxy
+   reconstruction (VEIEX for EEM, VFISX for BIL, VBMFX for AGG — §1, §11a).
+   It is NOT the card's rule on the card's universe; it extends the
+   backtest window with real mutual-fund proxies at measured overlap cost
+   (VEIEX −0.64pp CAGR vs EEM, disclosed). Original mode unchanged.
 
 ## 13. Pseudocode
 

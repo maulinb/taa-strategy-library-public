@@ -299,6 +299,17 @@ ZAMBRANO_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "ZambranoMomentum": [
+        "zambrano_scores_half",
+        "zambrano_scores_third",
+        "zambrano_ensemble",
+        "zambrano_protect_low",
+        "zambrano_protect_mid",
+    ],
+}
+
 
 # ============================================================
 # ZAMBRANO / VITRAL MULTI-ASSET MOMENTUM
@@ -574,7 +585,14 @@ class ZambranoMomentum(Algo):
         combined_index = monthly_weights.index.union(px.index).sort_values()
 
         # Signal at month-end M applies to month M+1 (no lookahead).
-        B_d = monthly_weights.reindex(combined_index).ffill().shift(1).reindex(px.index)
+        # #204: B must be decision-date aligned per Convention A
+        # (result.py #102: B[t] = weights decided at close t, held during
+        # t+1). The runner applies its own unconditional B.shift(1), so the
+        # inner .shift(1) that used to sit here double-lagged every monthly
+        # rebalance by a trading day (#135 bug class). Dropped; the runner's
+        # single shift already activates each month-end signal on the next
+        # trading day.
+        B_d = monthly_weights.reindex(combined_index).ffill().reindex(px.index)
 
         B_d = B_d.fillna(0.0).reindex(columns=self.investable)
 

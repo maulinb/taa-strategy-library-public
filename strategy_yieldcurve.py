@@ -293,6 +293,9 @@ class YieldCurveTiming(Algo):
 
 MODE_REGISTRY = {k: YieldCurveTiming for k in YIELDCURVE_MODE_REGISTRY}
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"YieldCurveTiming": ["binary_bil", "binary_ief", "gradual"]}
+
 
 # ============================================================
 # MAIN

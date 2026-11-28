@@ -171,6 +171,9 @@ MODE_REGISTRY = {
     "bl_ew_benchmark": {"mode": "bl_ew_benchmark", "tickers": dict(_TICKERS)},
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"BlackLittermanSector": ["bl_sector", "bl_ew_benchmark"]}
+
 MODE_PARAMS = list(MODE_REGISTRY)
 
 

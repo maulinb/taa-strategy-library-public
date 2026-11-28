@@ -21,6 +21,7 @@ backtest).
 | Mode | Rule | Allocations |
 |---|---|---|
 | `goldman_bb` | 6-factor composite (0–100%): > 70% → defensive; < 40% → equities; between → hold current | 100% BIL / 100% SPY |
+| `goldman_bb_ext` | 6-factor composite, same thresholds; defensive leg is the DTB3-accrued TBILL series (§14) | 100% TBILL / 100% SPY |
 
 The hysteresis band dominates the profile: only 3 allocation changes in 26
 years in the reference data.
@@ -213,3 +214,25 @@ B = Bm ffwd onto daily index; B[dates < first signal date] = 0
 X = daily gross returns (SPY, BIL)
 # runner evaluates (B.shift(1) * (X - 1)).sum(axis=1)
 ```
+
+## 14. Low-drawdown `_ext` mode (Nov 25, 2026, batch D1)
+
+Same 6-factor composite, same 70/40 hysteresis thresholds; only the
+defensive leg changes from BIL to TBILL, the synthetic DTB3-accrued
+T-bill series (FRED DTB3, monthly rate accrued at the prior month-end
+rate, spread geometrically over the month's trading days — the
+`strategy_ivy.py` pattern; DTB3 in `data/fred_cache.csv` covers
+1954-01-04→2026-11-06). TBILL earns 1.52%/yr vs BIL 1.41%/yr over
+2007-05-30→2026-11-23 (gross). The runner's panel never contains
+TBILL; `run_daily_direct` injects it after column selection and
+before the 2-column check (required because `required_tickers()`
+makes the runner hand a SPY-only panel).
+
+| Mode | Defensive leg | Full window (total-return leg) | Overlap window 2007-05-31→2026-11-23 |
+|---|---|---|---|
+| `goldman_bb_ext` | TBILL | 9.48% / 0.95 / −19.35% / −16.22%, 1993-01-29→2026-11-23 | 9.95% / −19.35% / −16.22% vs original 9.92% / −19.35% / −16.22% (+0.04pp) |
+
+Figures are CAGR / Sharpe / MaxDD-daily / MaxDD-monthly from the
+FILE_FILTER trial grading output (55 ran, 0 omitted). MaxDD matches
+the original exactly on both windows — the drawdown episode is
+unchanged; the cash swap is a pure yield residual.

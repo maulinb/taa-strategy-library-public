@@ -379,6 +379,9 @@ MODE_REGISTRY = {
     "cjtu_rvol": CJTUDownsideTiming,  # realized-vol predictor, gamma=5, [0,1.5]
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"CJTUDownsideTiming": ["cjtu_downside", "cjtu_rvol"]}
+
 
 def main():
     from data.ensure_cache import ensure_cache

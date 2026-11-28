@@ -72,6 +72,7 @@ from matplotlib import gridspec
 
 from algo import Algo
 from result import AlgoResult
+from taa_common.metrics import perf_stats
 from trading_calendar import month_end
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
@@ -97,6 +98,9 @@ VANGUARD_DUAL2_MODE_REGISTRY = {
 }
 
 MODE_REGISTRY = VANGUARD_DUAL2_MODE_REGISTRY
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"VanguardDual": ["vanguard_dual"]}
 
 
 class VanguardDual(Algo):
@@ -351,13 +355,12 @@ class VanguardDual(Algo):
 
 
 def pv_summary_stats(portfolio_rets, equity_curve):
-    years = len(equity_curve) / 12
-    cagr = equity_curve.iloc[-1] ** (1 / years) - 1
-    vol = float(portfolio_rets.std(ddof=1) * np.sqrt(12))
-    sharpe = (portfolio_rets.mean() * 12) / vol
-
-    dd = (equity_curve / equity_curve.cummax()) - 1
-    max_dd = float(dd.min())
+    # Canonical definitions, proposal #34
+    s = perf_stats(equity_curve)
+    cagr = float(s["CAGR"])
+    vol = float(s["Vol"])
+    sharpe = float(s["Sharpe"])
+    max_dd = float(s["MaxDD"])
 
     calmar = cagr / abs(max_dd) if abs(max_dd) > 0 else np.nan
 

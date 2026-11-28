@@ -214,7 +214,16 @@ class Volume2Strategy(Algo):
             px = pd.DataFrame({"SPY": d["Close"], "BIL": bil["Close"]})
         px = px.sort_index()
         px = px[~px.index.duplicated(keep="first")].ffill()
-        long = long.reindex(px.index).fillna(False)
+        # Pandas 3 (Nov 18, 2026): reindex() of a bool Series with missing
+        # labels (180 US-holiday dates present in taa_prices but absent
+        # from the yfinance OHLCV panel) upcasts to object dtype, and
+        # fillna(False) no longer downcasts back to bool as it did under
+        # pandas 2. `~` on the object-dtype Series then applies Python's
+        # bitwise invert to the bool objects (~True == -2, ~False == -1),
+        # so `B_d.loc[~long, "BIL"]` raises KeyError. Cast explicitly to
+        # bool: value-identical to the pandas-2 behavior (missing dates
+        # get False -> BIL, exactly as fillna(False) produced there).
+        long = long.reindex(px.index).fillna(False).astype(bool)
 
         B_d = pd.DataFrame(0.0, index=px.index, columns=["SPY", "BIL"])
         B_d.loc[long, "SPY"] = 1.0
@@ -241,6 +250,9 @@ class Volume2Strategy(Algo):
 
 
 MODE_REGISTRY = {k: Volume2Strategy for k in MODE_PARAMS}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"Volume2Strategy": ["emv"]}
 
 
 def main():

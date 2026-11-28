@@ -326,6 +326,9 @@ class PrePeakAlgo(Algo):
 
 MODE_REGISTRY = {k: PrePeakAlgo for k in PREPEAK_MODE_REGISTRY}
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"PrePeakAlgo": ["prepeak_top3", "endpoint_top3"]}
+
 
 def main():
     import yfinance as yf

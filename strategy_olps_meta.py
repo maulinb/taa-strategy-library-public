@@ -32,9 +32,37 @@ SOURCE:
   - Deviations / reconstruction choices:
       * Next-OPEN execution per Maulin's rule (signal at close t, trade
         at open t+1); all papers assume close-to-close execution.
-      * Universe: PIT S&P 500 members at the test start intersected
-        with tickers having complete open+close history -- NOT the
-        papers' benchmark datasets.
+      * REPORTING BASIS -- KNOWN DISCREPANCY (disclosed Nov 17, 2026,
+        verdict burn-down batch B1): the next-open execution above is
+        the engine's INTERNAL accounting. Its equity_net compounds the
+        overnight + intraday legs and charges gamma (2bps) on
+        turnover. The library-reported results (final_summary_report.csv,
+        dashboards) are NOT that series: the runner recomputes
+        performance from the returned B_d / X_d arrays, and X_d here
+        is plain close-to-close relatives, so the reported series is
+        close-execution and costless (Convention A). equity_net is
+        attached to the result as a validation reference only; the
+        runner never reads it. The two series differ day by day, so
+        the distinction is results-changing even where headline
+        CAGR / Sharpe / MaxDD currently land close. The DRAWDOWN
+        ANATOMY and WHERE TO FIND RESULTS figures below are the
+        runner-reported (close-basis) numbers, per their provenance
+        (the Nov 14-15 2026 runner trial). Sibling OLPS files
+        (olps_meanreversion, olps_modern2, olps_pattern, olps_recent,
+        olps_recent2, olps_tco) encode equity_net into X_d (fill-aware
+        X, #100 Pattern-A), so their reported series matches their
+        docstrings; this file's rolling-PIT mask/renorm engine was
+        not converted, and this note is the disclosure until it is.
+      * Universe (Nov 14, 2026, issue #21): ROLLING PIT S&P 500
+        membership -- a name is held only while it is an index member
+        as of the decision date with valid open+close data for the
+        trade day; delisted names exit with weight redistributed on
+        their last valid close. 613 names ever active (396-505/day).
+        Previously (pre-#21): PIT members at panel start intersected
+        with tickers having complete full-sample history -- a
+        survivorship-biased universe of 397 names that excluded every
+        mid-sample delisting (ogu_agg 37.55% CAGR on that universe).
+        Still NOT the papers' benchmark datasets.
       * AA/FU expert sets are finite (uniform + m single-stock + 50
         Dirichlet CRPs); the papers' theory uses richer sets.
       * FLH base learners use the ONS update from strategy_olps_classic
@@ -69,7 +97,7 @@ WHEN IT DOESN'T:
   AA/FU: strong trends -- the mixture dilutes the winner (same
   pathology as UP); expert-set choice drives everything.
   OGU: the projected-gradient step whipsaws in chop; eta is arbitrary.
-  ONU: the A_t matrix over ~400 assets is heavy and can go stale.
+  ONU: the A_t matrix over ~613 assets is heavy and can go stale.
   FLH: calm markets -- the learner zoo is pure overhead vs plain ONS.
 
 PAPER-UNIQUE ITEMS:
@@ -77,22 +105,69 @@ PAPER-UNIQUE ITEMS:
   - FU: Dirichlet CRP pool, performance-weighted; Akcoglu et al.
   - OGU: projected gradient on log-wealth, eta=0.5; Das & Banerjee.
   - ONU: Newton-style with A_t accumulation, beta=1; Das & Banerjee.
-  - FLH: multi-start ONS learners, wealth-weighted, prune to 8;
-    Hazan & Seshadhri 2009.
+  - FLH: multi-start ONS learners, wealth-weighted, prune to 8 (flh)
+    or 16 (flh_wide); Hazan & Seshadhri 2009.
 
 DRAWDOWN ANATOMY:
-  (Observed on our 2015-2026 S&P 500 run; see WHERE TO FIND RESULTS.)
-  Mixture methods (AA/FU) draw down when the expert zoo collectively
-  mis-tracks -- typically fast momentum episodes where no fixed mix
-  helps. OGU/ONU draw down on sharp reversals that invalidate the
-  local quadratic model. FLH's drawdowns cluster at regime breaks
-  before fresh learners take over. Specific dates/depths are in the
-  results CSV.
+  (Observed on our 2015-2026 S&P 500 rolling-PIT run, Nov 14-15 2026,
+  issue #21; runner-reported basis -- close-execution, costless; see
+  REPORTING BASIS in SOURCE and WHERE TO FIND RESULTS.)
+  - aa / fu (11.74% CAGR / 0.609 Sharpe / -37.03% MaxDD): worst is
+    COVID, peak 2020-02-19 -> trough 2020-03-23 -> recovered
+    2020-08-28, -37.03% -- the expert zoo collectively mis-tracked
+    the crash/recovery; no fixed mix helped. 2nd: -28.93%,
+    2021-12-27 -> 2022-10-14 -> 2024-02-02 (2022 bear grind).
+    3rd: -21.73%, 2024-12-04 -> 2025-04-08 -> 2025-07-03.
+  - ogu (11.23% / 0.345 / -58.82%): worst is a 4-year grind, peak
+    2020-06-08 -> trough 2024-04-15 -> recovered 2026-01-22,
+    -58.82% -- the projected-gradient step kept chasing a moving
+    optimum through the 2022 bear and 2023-24 chop. 2nd: COVID,
+    -35.64%.
+  - ogu_agg (3.94% / 0.104 / -73.81%): worst, peak 2020-06-08 ->
+    trough 2024-11-18 -> recovered 2026-05-29, -73.81% -- eta=1.0
+    gradient concentrates in winners and then rides them down; the
+    pre-#21 37.55% CAGR was almost entirely survivorship bias.
+  - onu (5.40% / 0.208 / -60.21%): worst, peak 2020-01-16 -> trough
+    2025-04-08 -> recovered 2025-11-10, -60.21% -- the stale A_t
+    matrix (second-order state over ~613 names) could not adapt
+    through the 2022 bear and 2025 correction. 2nd: -38.52%,
+    2015-02-25 -> 2016-01-20 -> 2017-06-19. 3rd: -30.44%,
+    2018-01-26 -> 2018-12-24 -> 2019-04-22.
+  - flh / flh_wide (9.50% / 0.522 / -40.12%): worst is COVID, peak
+    2020-02-12 -> trough 2020-03-23 -> recovered 2020-11-09,
+    -40.12% -- regime break before fresh learners took over.
+    2nd: -21.76%, 2022-01-04 -> 2022-09-30 -> 2024-02-15.
+    3rd: -19.86%, 2018-09-21 -> 2018-12-24 -> 2019-04-12.
+    flh and flh_wide are near-identical (CAGR differs by 0.00007);
+    the wider learner pool does not change the wealth-weighted
+    average meaningfully.
+  Lesson: the pre-#21 fixed 397-name universe flattered every mode,
+  most of all ogu_agg; on the rolling-PIT universe all seven modes
+  draw down deeper than the benchmark's -55.19% in the worst case
+  (ogu_agg -73.81%) and none beats the S&P 500's 10.74% CAGR.
 
 WHERE TO FIND RESULTS:
-  - Paper map: data/paper_algorithm_map.csv (strategy_olps_meta.py).
-  - Full library run: data/final_summary_report.csv (after re-run).
-  - Strategy-specific validation: research/olps_meta_20261012.csv.
+  - Paper map: data/paper_algorithm_map.csv (strategy_olps_meta.py
+    rows; ogu_agg and flh_wide have no rows -- out of scope for #21).
+  - Full library run: data/final_summary_report.strategy_olps_meta.csv
+    (runner trial Nov 14-15 2026, issue #21, 7/7 modes, 0 skipped).
+  - Before/after, runner-reported basis (close-execution, costless;
+    see REPORTING BASIS in SOURCE), 2015-01-02 -> 2026-10-09
+    (before = Nov 11 2026 full run on the survivorship-biased
+    397-name universe; after = rolling-PIT 613-name universe):
+      aa:       13.97% / 0.74 / -26.34%  ->  11.74% / 0.609 / -37.03%
+      fu:       13.97% / 0.74 / -26.32%  ->  11.74% / 0.609 / -37.03%
+      ogu:      29.73% / 0.49 / -44.33%  ->  11.23% / 0.345 / -58.82%
+      ogu_agg:  37.55% / 0.53 / -43.34%  ->   3.94% / 0.104 / -73.81%
+      onu:      10.47% / 0.27 / -44.07%  ->   5.40% / 0.208 / -60.21%
+      flh:      10.40% / 0.56 / -29.04%  ->   9.50% / 0.522 / -40.12%
+      flh_wide: 10.40% / 0.56 / -29.04%  ->   9.51% / 0.522 / -40.12%
+    (CAGR / Sharpe / MaxDD.) The 37.55% ogu_agg figure was almost
+    entirely survivorship bias, as issue #21 predicted.
+  - Golden: tests/fixtures/expected/olps_meta.json (mode aa,
+    regenerated Nov 15 2026 for the #21 logic change: CAGR 11.76% /
+    0.674 Sharpe / -37.03% MaxDD on the fixture panel; the golden
+    measures res.equity, the close-to-close proxy, not equity_net).
 
 MAINTENANCE NOTE FOR AI AGENTS:
   Modifying logic/thresholds/universe/rebalance/data MUST update the
@@ -101,15 +176,17 @@ MAINTENANCE NOTE FOR AI AGENTS:
   it "needs review" rather than leaving it silently stale.
 """
 
+import logging
 import os
 
 import numpy as np
 import pandas as pd
 
 from algo import Algo
-from data.investable_universe import members_on
 from result import AlgoResult
 from utils import simplex_proj
+
+logger = logging.getLogger(__name__)
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
@@ -150,6 +227,9 @@ MODE_REGISTRY = {
     }
     for key, val in MODE_PARAMS.items()
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"OLPSMeta": ["aa", "fu", "ogu", "ogu_agg", "onu", "flh", "flh_wide"]}
 
 
 # ============================================================
@@ -331,17 +411,85 @@ class OLPSMeta(Algo):
         df = pd.read_parquet(path)
         return df["Open"], df["Close"]
 
-    def _universe(self, closes, opens):
-        """PIT index members at the first date, intersected with tickers
-        having complete open AND close history."""
-        start = closes.index[0].date().isoformat()
-        members = members_on(self.index, start)
-        if not members:
-            members = members_on(self.index, "1996-01-01")
-        avail = [t for t in members if t in closes.columns and t in opens.columns]
-        sub_c = closes.loc[:, avail]
-        sub_o = opens.loc[:, avail]
-        return [t for t in avail if sub_c[t].notna().all() and sub_o[t].notna().all()]
+    def _rolling_universe(self, closes, opens):
+        """Rolling point-in-time index membership (#21, Nov 14 2026).
+
+        Returns (tickers, D, H):
+        - tickers: union of names ever decision-active during the run
+          (sorted, deterministic).
+        - D: boolean DataFrame (dates x tickers). D[t] = names the decision
+          at close t may BUY: members as of t with valid open AND close at
+          t+1, so the trade at open t+1 is possible.
+        - H: boolean DataFrame. H[t] = names that may be HELD overnight
+          past close t: members as of t with valid close at t AND at t+1.
+          A name whose last valid close is t drops out of H[t] -- its
+          weight is redistributed at that close ("exit on last valid
+          close", issue #21 option (a)).
+
+        This replaces the old fixed universe (PIT members at panel start
+        intersected with tickers having complete full-sample history),
+        which only ever held survivors: it excluded every name that
+        delisted mid-sample (its history ends -> NaN -> excluded) while
+        keeping the 68 names that had left the index by the end. Measured
+        on the 2015-2026 panel: old universe 397 names, all complete
+        history; new union 613 names, 396-505 active per day.
+        Membership date convention: as of the DECISION date t (the
+        membership known when the decision is made); data validity is
+        as of the trade/hold dates. Ticker renames are mapped via
+        canonical_alias (FB -> META) so a rename does not look like an
+        exit/re-entry.
+        """
+        from data.investable_universe import _load_spells, canonical_alias
+
+        idx = closes.index
+        cols = list(closes.columns)
+        col_idx = {t: i for i, t in enumerate(cols)}
+        n_days, n_col = len(idx), len(cols)
+        M = np.zeros((n_days, n_col), dtype=bool)
+        for ticker, da, dr in _load_spells(self.index):
+            t2 = canonical_alias(ticker)
+            if t2 not in col_idx:
+                continue
+            j = col_idx[t2]
+            s = idx.searchsorted(pd.Timestamp(da))
+            e = idx.searchsorted(pd.Timestamp(dr)) if dr else n_days
+            if s < e:
+                M[s:e, j] = True
+        C = closes.notna().values
+        O = opens.reindex(index=idx).notna().values
+        D = np.zeros((n_days, n_col), dtype=bool)
+        H = np.zeros((n_days, n_col), dtype=bool)
+        D[:-1] = M[:-1] & O[1:] & C[1:]
+        H[:-1] = M[:-1] & C[:-1] & C[1:]
+        union = D.any(axis=0)
+        tickers = [c for c, u in zip(cols, union, strict=True) if u]
+        D = pd.DataFrame(D[:, union], index=idx, columns=tickers)
+        H = pd.DataFrame(H[:, union], index=idx, columns=tickers)
+        n_active = D.sum(axis=1)
+        # Last row of D is all-False by construction (no t+1 to trade
+        # into); exclude it from the min so the log is not misleading.
+        logger.info(
+            f"[olps_meta] rolling PIT universe: {len(tickers)} names ever active; "
+            f"active/day min {int(n_active.iloc[:-1].min())} / median {int(n_active.median())} "
+            f"/ max {int(n_active.max())} (old fixed universe: 397)"
+        )
+        return tickers, D, H
+
+    @staticmethod
+    def _mask_renorm(b: np.ndarray, active: np.ndarray) -> np.ndarray:
+        """Zero weights on inactive names, redistribute pro-rata over active.
+
+        Falls back to uniform over the active set if the input puts no
+        weight on any active name; uniform over everything if (defensively)
+        nothing is active that day.
+        """
+        b = np.where(active, b, 0.0)
+        s = b.sum()
+        if s > 1e-12:
+            return b / s
+        if active.any():
+            return np.where(active, 1.0 / active.sum(), 0.0)
+        return np.full_like(b, 1.0 / len(b))
 
     def _make_state(self, n):
         if self.algo_kind == "aa":
@@ -364,8 +512,13 @@ class OLPSMeta(Algo):
     # -- engine ----------------------------------------------------------
     def _run_open(self, closes, opens, initial_wealth=1.0):
         """Next-open execution (Maulin's rule), same structure as
-        strategy_olps_extended.py."""
-        tickers = self._universe(closes, opens)
+        strategy_olps_extended.py. Universe is rolling PIT (#21): at
+        every decision the state portfolio is masked to the names active
+        that day and renormalised (delisted / exited names are
+        redistributed, never held past their last valid close). Names
+        that are not trading on a day observe a flat (1.0) relative so
+        the state never sees a NaN."""
+        tickers, D, H = self._rolling_universe(closes, opens)
         if len(tickers) < 2:
             raise ValueError(f"Need >=2 tickers; got {len(tickers)}")
         px = closes[tickers].copy()
@@ -374,37 +527,52 @@ class OLPSMeta(Algo):
         n = len(tickers)
         P = px.to_numpy().T
         O = op.to_numpy().T
-        X = P[:, 1:] / P[:, :-1]  # X[:,d] = close_{d+1}/close_d
+        # Close-to-close relatives; NaN (name not trading that day) -> 1.0.
+        with np.errstate(invalid="ignore", divide="ignore"):
+            X = P[:, 1:] / P[:, :-1]  # X[:,d] = close_{d+1}/close_d
+        X = np.nan_to_num(X, nan=1.0, posinf=1.0, neginf=1.0)
+        Dv = D.to_numpy().T  # (n, T) decision-active
+        Hv = H.to_numpy().T  # (n, T) hold-active
 
         state = self._make_state(n)
         uni = np.full(n, 1.0 / n)
-        b_hat = uni.copy()
+        # Held portfolio at close WARMUP (start of the main loop).
+        b_hat = self._mask_renorm(uni, Hv[:, WARMUP])
 
         B_d = pd.DataFrame(0.0, index=px.index, columns=tickers)
-        B_d.iloc[: WARMUP + 1, :] = 1.0 / n
         turnover = np.zeros(n_days)
         on_rets = np.ones(n_days)
         id_rets = np.ones(n_days)
 
-        # Warmup: observe, hold uniform.
+        def _rel(num, den):
+            with np.errstate(invalid="ignore", divide="ignore"):
+                r = num / den
+            return np.nan_to_num(r, nan=1.0, posinf=1.0, neginf=1.0)
+
+        # Warmup: observe, hold uniform over the names active each day.
         for d in range(1, min(WARMUP + 1, n_days)):
             state.step(X[:, d - 1])
-            on_rets[d] = np.dot(uni, O[:, d] / P[:, d - 1])
-            id_rets[d] = np.dot(uni, P[:, d] / O[:, d])
+            held = self._mask_renorm(uni, Hv[:, d - 1])
+            on_rets[d] = np.dot(held, _rel(O[:, d], P[:, d - 1]))
+            id_rets[d] = np.dot(held, _rel(P[:, d], O[:, d]))
+            B_d.iloc[d - 1, :] = self._mask_renorm(uni, Dv[:, d - 1])
 
         for t in range(WARMUP, n_days - 1):
-            b_next = state.b.copy()
+            b_next = self._mask_renorm(state.b.copy(), Dv[:, t])
 
             # Overnight t -> t+1 on the old portfolio.
-            o_rel = O[:, t + 1] / P[:, t]
+            o_rel = _rel(O[:, t + 1], P[:, t])
             on_rets[t + 1] = np.dot(b_hat, o_rel)
             # Trade at the open from the drifted portfolio.
             b_open = self._drift(o_rel, b_hat)
             turnover[t + 1] = np.abs(b_next - b_open).sum() / 2.0
             # Intraday t+1 on the new weights.
-            c_rel = P[:, t + 1] / O[:, t + 1]
+            c_rel = _rel(P[:, t + 1], O[:, t + 1])
             id_rets[t + 1] = np.dot(b_next, c_rel)
             b_hat = self._drift(c_rel, b_next)
+            # Delisted / exited names leave at this close: redistribute
+            # their drifted weight over the names still held past t+1.
+            b_hat = self._mask_renorm(b_hat, Hv[:, t + 1])
 
             # Observe day t+1's close-to-close move for tomorrow's decision.
             state.step(X[:, t])

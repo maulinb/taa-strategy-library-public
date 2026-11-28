@@ -28,10 +28,14 @@ sys.path.insert(0, os.path.join(HERE, "data"))
 
 def check_builders():
     """Static validation of every registered builder. No network."""
-    from data.ensure_cache import BUILDERS
+    from data.ensure_cache import BUILDERS, BUNDLED_ONLY
 
     failures = []
     for cache, script in sorted(BUILDERS.items()):
+        if cache in BUNDLED_ONLY:
+            if not os.path.exists(os.path.join(HERE, "data", cache)):
+                failures.append((cache, "bundled cache file missing"))
+            continue
         path = os.path.join(HERE, "data", script)
         if not os.path.exists(path):
             failures.append((cache, f"builder script missing: {script}"))

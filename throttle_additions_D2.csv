@@ -1,0 +1,4 @@
+label,file,throttle,verdict,d_sharpe,d_cagr,d_maxdd,reason
+SPFRecession [spf_recession_ext],strategy_spfrecession.py,0.5,IMPROVED,+0.067,-0.0119,+0.0222,"inherited from SPFRecession [spf_recession] Oct-10 test (same signals, DTB3 cash leg); _ext not separately throttle-tested (Nov 25 2026, batch D2)"
+PiardSeasonality [piardseasonality_standard_ext],strategy_piardseasonality.py,0.5,IMPROVED,+0.063,-0.0080,+0.0966,"inherited from PiardSeasonality [piardseasonality_standard] Oct-10 test (same signals, DTB3 cash leg); _ext not separately throttle-tested (Nov 25 2026, batch D2)"
+SellInMay [sellinmay_standard_ext],strategy_sellinmay.py,0.5,IMPROVED,+0.051,-0.0088,+0.0589,"inherited from SellInMay [sellinmay_standard] Oct-10 test (same signals, DTB3 cash leg); _ext not separately throttle-tested (Nov 25 2026, batch D2)"

@@ -57,13 +57,21 @@ def ensure_weekly_cache():
         return
     print("pulling ETF daily data via yfinance...", flush=True)
     px = yf.download(ETFS + ["TIP"], start="2014-06-01", end="2026-10-10", auto_adjust=True, progress=False)
+    if px is None or getattr(px, "empty", True):
+        raise RuntimeError("empty yfinance download; not writing weekly caches")
+    _close = px["Close"]
+    _missing = [t for t in ETFS + ["TIP"] if t not in _close.columns or _close[t].dropna().empty]
+    if _missing:
+        raise RuntimeError(f"yfinance returned no data for {_missing}; not writing partial weekly caches")
     agg = {"Open": "first", "High": "max", "Low": "min", "Close": "last", "Volume": "sum"}
+    from atomic_io import atomic_write_parquet
+
     for f_api, f in [("Open", "open"), ("High", "high"), ("Low", "low"), ("Close", "close"), ("Volume", "volume")]:
         d = px[f_api]
         if isinstance(d, pd.Series):  # single-ticker fallback
             d = d.to_frame(d.name or "SPY")
         w = d.resample("W-FRI").agg(agg[f_api])
-        w.to_parquet(os.path.join(HERE, f"finrl_etf_weekly_{f}.parquet"))
+        atomic_write_parquet(w, os.path.join(HERE, f"finrl_etf_weekly_{f}.parquet"))
     print("weekly cache written", flush=True)
 
 

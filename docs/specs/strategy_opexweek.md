@@ -55,6 +55,7 @@ is not held.
 
 ## 6. Results
 
+OEF plus lagged DTB3: 252-session CAGR 1.96%, Sharpe 0.255, MaxDD -30.11%. The runner's calendar-year print is CAGR 1.96%, Sharpe 0.21, same MaxDD. Logged in REJECTED.md. Journal PDF: SSRN 1571786 verified 2026-11-09; not yet downloaded (SSRN 403 to direct download, needs a browser download).
 OEF, 2000-11-13 to 2026-11-06, n=6534.
 
 | Convention | CAGR | Sharpe | Max DD |

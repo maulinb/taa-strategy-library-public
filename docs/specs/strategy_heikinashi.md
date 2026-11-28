@@ -6,7 +6,7 @@
 implementation of the Heikin-Ashi candlestick technique (Investopedia /
 quantiacs.com "Intro to Algorithmic Trading with Heikin-Ashi").
 **Replication status:** LABELED RECONSTRUCTION — faithful port of the
-repo's signal rules to this framework (daily SPY, next-open execution,
+repo's signal rules to this framework (daily SPY, Convention-A close execution,
 BIL cash leg). The original backtests 2015–2018 SPY with same-day
 execution; **no published CAGR/Sharpe to validate against.**
 **Spec scope:** both registry modes (`ha_maru3`, `ha_maru1`). The class is
@@ -114,10 +114,11 @@ flattens on bullish marubozu. Weights always sum to 1.0 (SPY + BIL).
   (and `Algo.compute_daily_returns()`) already applies the single
   execution shift. The standalone `main()` applies `B.shift(1)`
   explicitly (same-day execution would be a lookahead vs the original
-  repo, which the docstring lists as a deliberate deviation — next-open
-  execution here).
+  repo, which the docstring lists as a deliberate deviation — Convention-A
+  close execution here).
 - The source repo used same-day-close execution; this implementation
-  uses next-trading-day execution (no lookahead).
+  uses Convention-A close execution (B[t] decided at close t; the
+  runner's single shift applies it the next trading day; no lookahead).
 
 ## 9. Costs
 
@@ -147,7 +148,7 @@ from the cache's first bar.
 
 ## 12. Known deviations from the source
 
-1. **Next-open execution** (original: same-day close).
+1. **Convention-A close execution** (original: same-day close).
 2. **BIL cash leg** (original: unspecified cash).
 3. SPY only (original also SPY).
 4. Vectorized where possible, but the signal loop is inherently

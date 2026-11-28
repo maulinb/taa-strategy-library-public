@@ -54,6 +54,11 @@ WHEN IT DOESN'T:
 
 PAPER-UNIQUE ITEMS:
   No documented deviations — implemented per source spec. Replication status: verified.
+  Optimizer-failure contract (issue #23): _optimize_weights returns None
+  on failure instead of silently returning equal weights; the caller counts
+  the failure, carries the prior month's weights (forward-fill), and raises
+  if the first rebalance fails or >25% of rebalances fail (OPT_FAIL_MAX_RATE).
+  res.opt_failures / res.opt_failure_dates record the count and dates.
 
 DRAWDOWN ANATOMY:
   - Episode: Post-crash: slow re-risk misses rebound (e.g., Apr-Jun 2020)
@@ -121,6 +126,12 @@ ASSUMPTIONS = [
     "A3: Universe: SPY (equity), AGG (bonds), DBC (commodities), VNQ (RE).",
     "A4: Objective: minimize max CVaR contribution.",
 ]
+
+# QF-01: optimizer-failure contract. A failed rebalance carries the prior
+# quarter's weights (forward-fill) and is counted; the run raises if the
+# first attempted rebalance fails (no prior weights exist) or if more
+# than this share of attempted rebalances fail.
+OPT_FAIL_MAX_RATE = 0.25
 
 # Paper universe: bonds, commodities, equities, real estate
 UNIVERSE = {
@@ -196,7 +207,13 @@ class CVaRConcentration(Algo):
         return cls(mode=mode, **kwargs)
 
     def _optimize_weights(self, returns):
-        """Find weights minimizing max CVaR contribution (or ERC deviation)."""
+        """Find weights minimizing max CVaR contribution (or ERC deviation).
+
+        Returns the weight vector, or None if the optimizer fails
+        (exception or unsuccessful result). The caller carries the prior
+        quarter's weights and counts the failure (QF-01) — a failed
+        quarter is never silently reported as an equal-weight month.
+        """
         n = len(self.tickers)
 
         # cvar_conc_erc targets equal CVaR contributions (risk parity);
@@ -227,10 +244,11 @@ class CVaRConcentration(Algo):
                 w = np.maximum(w, 0)
                 w = w / w.sum()
                 return w
+            logger.warning(f"[cvarconc] optimizer unsuccessful ({result.message}); no weights")
         except Exception as e:
-            logger.warning(f"[cvarconc] optimizer failed ({e}); falling back to equal weights")
+            logger.warning(f"[cvarconc] optimizer failed ({e}); no weights")
 
-        return w0
+        return None
 
     def run_daily_direct(self, prices_daily, initial_wealth=1.0):
         px = prices_daily[self.tickers].dropna(how="all")
@@ -246,6 +264,15 @@ class CVaRConcentration(Algo):
         month_ends = px[px.notna().any(axis=1)].groupby(px[px.notna().any(axis=1)].index.to_period("M")).tail(1).index
         Bm = pd.DataFrame(0.0, index=month_ends, columns=self.tickers)
 
+        # QF-01: optimizer failures are counted and explicit. A failed
+        # quarter leaves its Bm row at 0.0, which the 0->NaN forward-fill
+        # below turns into the prior quarter's weights — never a silent
+        # equal-weight month. Raise if the first attempted rebalance
+        # fails (no prior weights exist) or if >OPT_FAIL_MAX_RATE of
+        # attempted rebalances fail.
+        attempts = 0
+        failures = []
+        have_prior = False
         for me in month_ends:
             me_ts = pd.Timestamp(me)
             if me_ts.month not in reb_months:
@@ -278,11 +305,34 @@ class CVaRConcentration(Algo):
             window = rets_m.iloc[start_idx : end_idx + 1]
 
             if len(window) < 24:
-                # Not enough data, equal weight
+                # Not enough data, equal weight (data-availability
+                # decision, not an optimizer failure — not counted).
                 Bm.loc[me] = 1.0 / len(self.tickers)
+                have_prior = True
             else:
+                attempts += 1
                 w = self._optimize_weights(window)
+                if w is None:
+                    failures.append(me)
+                    if not have_prior:
+                        raise RuntimeError(
+                            f"[cvarconc] optimizer failed on the first attempted rebalance "
+                            f"({me.date()}); no prior weights to carry (QF-01)"
+                        )
+                    continue  # row stays 0.0 -> forward-filled with prior weights
                 Bm.loc[me] = w
+                have_prior = True
+
+        if failures:
+            logger.warning(
+                f"[cvarconc] optimizer failed on {len(failures)}/{attempts} rebalances "
+                f"({[d.date() for d in failures]}); failed quarters carry prior weights"
+            )
+            if len(failures) / max(attempts, 1) > OPT_FAIL_MAX_RATE:
+                raise RuntimeError(
+                    f"[cvarconc] optimizer failed on {len(failures)}/{attempts} rebalances "
+                    f"(>{OPT_FAIL_MAX_RATE:.0%}); failing loudly per QF-01"
+                )
 
         # Forward fill (hold between rebalances)
         Bm = Bm.replace(0, np.nan).ffill().fillna(1.0 / len(self.tickers))
@@ -295,10 +345,15 @@ class CVaRConcentration(Algo):
         X_d = px.pct_change(fill_method=None).add(1.0).fillna(1.0)
         res = AlgoResult(X_d, B_d, initial_wealth=initial_wealth)
         res.mode = self.mode
+        res.opt_failures = len(failures)
+        res.opt_failure_dates = [d.date() for d in failures]
         return res
 
 
 MODE_REGISTRY = {k: CVaRConcentration for k in MODE_PARAMS}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"CVaRConcentration": ["cvar_conc", "cvar_conc_erc"]}
 
 
 def main():

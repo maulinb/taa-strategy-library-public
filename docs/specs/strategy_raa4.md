@@ -30,6 +30,22 @@ rule (`category`). Registry key `raa` maps to internal mode `raa_paper`.
 Only `raa` is the paper replication; `gt/ue/strict/loose/risky/cash` are
 documented non-paper extensions.
 
+Plus 3 labeled low-drawdown extension modes (Nov 25, 2026; audit §3) —
+NEW modes only, originals untouched (the `gt/ue/daa/loose/cash` modes
+are not extended in this batch):
+
+| Mode | Proxy chain | Seam | Label |
+|---|---|---|---|
+| `raa_ext` | BND ← AGG | 2007-04-10 | SPLICE (same Bloomberg US Aggregate index) |
+| `raa_strict_ext` | BND ← AGG | 2007-04-10 | SPLICE (same Bloomberg US Aggregate index) |
+| `raa_risky_ext` | BND ← AGG | 2007-04-10 | SPLICE (same Bloomberg US Aggregate index) |
+
+Same parameters as their base modes. The `_ext` modes are NOT
+auto-twinned with `_sahm` — they are added after the Sahm loop in the
+file. Measured overlap cost AGG vs BND ~0 (audit §3.2: VBMFX vs AGG
+−0.01pp/yr; AGG/BND are the same index via two issuers). Earliest track
+start 2005-03-31 (runner-verified §8a).
+
 ## 2. Universe (exact tickers and roles)
 
 **Risky universe (5):** `QQQ, IWN, IEF, TLT, GLD` (per-algorithm role
@@ -118,6 +134,30 @@ paper mode):
 - Same window: SPY buy-and-hold 11.85% / 0.60 / −50.7%; SPY-200D
   9.79% / 0.78 / −24.4%.
 - **No paper-published figure on file** to validate the paper mode against.
+
+### 8a. Extension modes (runner-trial verified Nov 25, 2026)
+
+MaxDD is daily-basis unless stated; the monthly-basis figure follows in
+parentheses. All figures total-return legs, window ends 2026-11-23.
+
+- `raa_ext`: **8.87% / 0.96 / −24.04% (−21.82% monthly)**
+  (2005-03-31 → 2026-11-23). Proxy chain BND←AGG (SPLICE, seam
+  2007-04-10). KNOWN DISCREPANCY: overlap-window dCAGR −0.1257pp (orig
+  8.63% vs _ext 8.51%), 42 divergent days, first 2008-02-01 — the
+  _ext panel starts Mar 2005, so its 13612W canary momentum on VWO is
+  valid from Mar 2006 and bearish in Jan/Mar 2008 → defensive (IEF/TLT)
+  in Feb/Apr 2008, while the original's run() strip truncates its VWO
+  history to Apr 2007 (BND's inception) so its canary momentum is NaN
+  and it stays risk-on; from May 2008 both canaries agree. See the file
+  docstring for the mechanism.
+- `raa_strict_ext`: **8.87% / 0.96 / −24.04% (−21.82% monthly)**
+  (2005-03-31 → 2026-11-23). Same proxy chain, same KNOWN DISCREPANCY
+  as `raa_ext` (identical figures — same canary, same months).
+- `raa_risky_ext`: **8.64% / 0.92 / −24.04% (−21.82% monthly)**
+  (2005-03-31 → 2026-11-23). Proxy chain BND←AGG (SPLICE, seam
+  2007-04-10). Overlap window reproduces the original to the digit —
+  `raa_risky` never uses the canary, so the swap is pure artifact
+  removal.
 
 ## 9. Known deviations from the source
 

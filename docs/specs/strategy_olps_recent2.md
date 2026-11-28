@@ -104,6 +104,18 @@ open execution):
 - `load_k8`: **−2.25% / 0.284 / −93.35%**
 Results CSV: `research/olps_recent2_20261012.csv`.
 
+Runner after the Nov 14 #100 fill-aware-X fix (Nov 11 data vintage;
+verified to reproduce the honest next-open equity_net to machine
+precision; identical to the Oct 12 standalone validation above):
+
+- `deg`: **10.51% CAGR / −40.77% MaxDD** (before: 10.40% / −40.84%).
+- `deg_agg`: **10.52% CAGR / −40.69% MaxDD** (before: 10.41% / −40.77%).
+- `egab`: **10.56% CAGR / −40.60% MaxDD** (before: 10.44% / −40.67%).
+- `egab_agg`: **10.60% CAGR / −40.41% MaxDD** (before: 10.48% / −40.49%).
+- `egab_std`: **10.56% CAGR / −40.59% MaxDD** (before: 10.45% / −40.67%).
+- `load`: **1.52% CAGR / −88.63% MaxDD** (before: 5.40% / −86.16% —
+  the old close-to-close X overstated it by 3.9pp).
+
 ## 10. Known deviations from the papers
 
 1. **Execution:** next-open vs papers' close-to-close.

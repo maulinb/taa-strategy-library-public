@@ -69,8 +69,9 @@ Per June rebalance date `rdate`, fiscal year `fyear = rdate.year − 1`:
    (the annual cache lacks `operatingIncome`; `_load_fund` documents:
    "Net income is after ALL expenses incl. R&D, so the add-back is valid.
    (GP+R&D) would double-count since R&D sits below the GP line."). The
-   registry/docstring labels ("Operating Income / Assets", "OI+R&D") are
-   **stale labels for a net-income implementation** — see Ambiguity flags.
+   net-income proxy is disclosed in the docstring (SOURCE deviation 5)
+   and, since Nov 2026, in the registry labels themselves, which name
+   the computed NI measures — see Ambiguity flags.
 4. Sanity filter: keep `score ∈ [−0.5, 1.0]` (outside = data errors).
    Fewer than 20 survivors → no picks.
 5. Sort descending; `n_q = max(5, n // 5)`; longs = top quintile tickers
@@ -144,7 +145,11 @@ The 2026-10-12 print (all three modes negative: −4.94%/−2.94%/−1.13%
 CAGR) is **superseded** — it was a data-coverage artifact (330-symbol
 cache), not a verdict on the measure. Lesson recorded in the docstring:
 judge the economics only with the coverage gap closed.
-`data/profitability_validation.csv` is written by `__main__`.
+`data/profitability_validation.csv` is written by `__main__`. (Nov 2026:
+`__main__` now attaches the SHY cash leg from `taa_prices.csv` before
+calling `run()` — `run()` requires the cash leg in the passed panel, as
+the runner supplies it, and the standalone entry point previously
+crashed with RuntimeError on the SPY-only panel.)
 
 ## 10. Known deviations from the paper
 
@@ -184,12 +189,14 @@ DAILY: B_d = B forward-filled on trading days from first valid signal (Conventio
 ```
 
 **Ambiguity flags (code-vs-docstring) — FOLLOW THE CODE:**
-- **Measurement:** registry/docstring labels say "Operating Income /
-  Assets" and "(OI+R&D)/Assets"; the CODE computes `(netIncome +
-  researchAndDevelopmentExpenses)/totalAssets` and `netIncome/totalAssets`
-  (`_load_fund` is explicit that the annual cache lacks operatingIncome).
-  The "oi"/"oird" registry values are labels only. Spec documents the
-  net-income implementation; the OI/GP wording in labels is stale.
+- **Measurement:** the modes are NAMED for the paper's Operating Income
+  measures ("Operating Income / Assets", "(OI+R&D)/Assets"); the CODE
+  computes `(netIncome + researchAndDevelopmentExpenses)/totalAssets`
+  and `netIncome/totalAssets` (`_load_fund` is explicit that the annual
+  cache lacks operatingIncome). Since Nov 2026 this NI-for-OI proxy is
+  disclosed in the docstring (SOURCE deviation 5) and in the registry
+  labels, which name the computed NI measures. Spec documents the
+  net-income implementation.
 - The docstring SOURCE section frames the contribution as "(GP+R&D)/Assets
   vs plain GP/Assets" — the paper's framing — while the implementation is
   net-income-based per the cache constraint. Do not present this build as

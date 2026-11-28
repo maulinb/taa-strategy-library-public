@@ -2,10 +2,10 @@
  "strategy": "strategy_canslim",
  "mode": "canslim",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": -0.012224263541158242,
- "sharpe": -0.1938879131803144,
- "maxdd": -0.22587967112751006,
- "final_equity": 0.9184011488954539,
+ "generated": "2026-11-20",
+ "cagr": 0.012406945751209264,
+ "sharpe": 0.24847137025191335,
+ "maxdd": -0.14142547499637959,
+ "final_equity": 1.089082558682957,
  "n_periods": 1744
 }

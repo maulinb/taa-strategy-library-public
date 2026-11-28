@@ -239,12 +239,9 @@ DATA = os.path.join(HERE, "data")  # validation CSV out only (not cache reads)
 
 CASH = "BIL"
 
-# Sleeve universes
-TREND_U = ["SPY", "VEA", "VWO", "TLT", "DBC", "GLD"]
-CARRY_COM = ["DBC", "GSG", "USO", "DBA", "DBB", "GLD", "SLV"]
-CARRY_FX = ["FXE", "FXY", "FXA", "FXC", "FXB"]
-CARRY_BD = ["TLT", "IEF", "AGG", "SHY"]
-VALUE_U = ["EWA", "EWG", "EWJ", "EEM", "EWC", "EWU", "EWP", "SPY"]
+# Sleeve universes live in the per-mode "tickers" dict (MODE_PARAMS):
+# trend / carry_com / carry_fx / carry_bd / value / defensive /
+# bond_carry_ref. Logic reads them from the mode config, never literals.
 
 SLEEVES = ["trend", "carry", "value", "defensive"]
 
@@ -263,7 +260,16 @@ MODE_PARAMS = {
         "independence gate and inverse-vol allocation "
         "(Zlotnikov et al., JAI)",
         "style": "crowddiv",
-        "tickers": {"cash": CASH},
+        "tickers": {
+            "cash": CASH,
+            "trend": ["SPY", "VEA", "VWO", "TLT", "DBC", "GLD"],
+            "carry_com": ["DBC", "GSG", "USO", "DBA", "DBB", "GLD", "SLV"],
+            "carry_fx": ["FXE", "FXY", "FXA", "FXC", "FXB"],
+            "carry_bd": ["TLT", "IEF", "AGG", "SHY"],
+            "value": ["EWA", "EWG", "EWJ", "EEM", "EWC", "EWU", "EWP", "SPY"],
+            "defensive": ["GLD", "TLT"],
+            "bond_carry_ref": "SHY",  # short-duration reference for the bond-carry leg
+        },
         "citation": (
             "Zlotnikov, Stukalo, Halperin, Huang & Pena, 'Questioning the "
             "Wisdom of Crowds to Design Portfolio Diversification "
@@ -314,7 +320,16 @@ class CrowdDiv(Algo):
         self.gamma = float(gamma)
         self.tickers = dict(tickers or MODE_PARAMS[mode]["tickers"])
         self.cash = self.tickers["cash"]
-        self.all_assets = sorted(set(TREND_U + CARRY_COM + CARRY_FX + CARRY_BD + VALUE_U + [self.cash]))
+        self.trend_u = list(self.tickers["trend"])
+        self.carry_com = list(self.tickers["carry_com"])
+        self.carry_fx = list(self.tickers["carry_fx"])
+        self.carry_bd = list(self.tickers["carry_bd"])
+        self.value_u = list(self.tickers["value"])
+        self.defensive = list(self.tickers["defensive"])
+        self.bond_carry_ref = self.tickers["bond_carry_ref"]
+        self.all_assets = sorted(
+            set(self.trend_u + self.carry_com + self.carry_fx + self.carry_bd + self.value_u + [self.cash])
+        )
         self._divy = _load_divyields()
         if self._divy is None:
             warnings.warn(
@@ -326,9 +341,9 @@ class CrowdDiv(Algo):
     # SLEEVE SIGNALS (monthly, strictly PIT; month-end closes)
     # --------------------------------------------------------
     def _sleeve_weights(self, px_m: pd.DataFrame, T):
-        w_trend = pd.Series(0.0, index=TREND_U + [self.cash])
+        w_trend = pd.Series(0.0, index=self.trend_u + [self.cash])
         pos = []
-        for t in TREND_U:
+        for t in self.trend_u:
             s = px_m[t].loc[:T].dropna()
             c = px_m[self.cash].loc[:T].dropna()
             if len(s) < 14 or len(c) < 14:
@@ -345,18 +360,18 @@ class CrowdDiv(Algo):
         # --- carry: pooled long-only carry rank, top-4 (month-end closes:
         #     commodities basis = 3m ret - 12m ret/4; FX = 3m ret;
         #     bonds = 12m excess vs SHY)
-        w_carry = pd.Series(0.0, index=CARRY_COM + CARRY_FX + CARRY_BD + [self.cash])
+        w_carry = pd.Series(0.0, index=self.carry_com + self.carry_fx + self.carry_bd + [self.cash])
         carry = {}
-        for t in CARRY_COM:
+        for t in self.carry_com:
             s = px_m[t].loc[:T].dropna()
             if len(s) >= 14:
                 carry[t] = (s.iloc[-1] / s.iloc[-4] - 1.0) - (s.iloc[-1] / s.iloc[-13] - 1.0) / 4.0
-        for t in CARRY_FX:
+        for t in self.carry_fx:
             s = px_m[t].loc[:T].dropna()
             if len(s) >= 5:
                 carry[t] = s.iloc[-1] / s.iloc[-4] - 1.0
-        shy = px_m["SHY"].loc[:T].dropna()
-        for t in CARRY_BD:
+        shy = px_m[self.bond_carry_ref].loc[:T].dropna()
+        for t in self.carry_bd:
             s = px_m[t].loc[:T].dropna()
             if len(s) >= 14 and len(shy) >= 14:
                 carry[t] = (s.iloc[-1] / s.iloc[-13] - 1.0) - (shy.iloc[-1] / shy.iloc[-13] - 1.0)
@@ -368,19 +383,19 @@ class CrowdDiv(Algo):
             w_carry[self.cash] = 1.0
 
         # --- value: high dividend yield (fallback: 12m reversal)
-        w_value = pd.Series(0.0, index=VALUE_U + [self.cash])
+        w_value = pd.Series(0.0, index=self.value_u + [self.cash])
         if self._divy is not None:
             per = self._divy.index.to_period("M")
             tgt = pd.Period(T, freq="M")
             if tgt in per.values:
                 row = self._divy.iloc[list(per).index(tgt)].dropna()
-                row = row[row.index.isin(VALUE_U)]
+                row = row[row.index.isin(self.value_u)]
                 if len(row) >= TOP_VALUE:
                     picks = row.sort_values(ascending=False).head(TOP_VALUE).index
                     w_value[picks] = 1.0 / len(picks)
         if w_value.sum() < 1e-12:  # labeled fallback
             rev = {}
-            for t in VALUE_U:
+            for t in self.value_u:
                 s = px_m[t].loc[:T].dropna()
                 if len(s) >= 14:
                     rev[t] = s.iloc[-1] / s.iloc[-13] - 1.0
@@ -391,11 +406,11 @@ class CrowdDiv(Algo):
             else:
                 w_value[self.cash] = 1.0
 
-        # --- defensive: static 50/50 GLD/TLT
-        w_def = pd.Series(0.0, index=["GLD", "TLT", self.cash])
-        if px_m["GLD"].loc[:T].notna().sum() > 2 and px_m["TLT"].loc[:T].notna().sum() > 2:
-            w_def["GLD"] = 0.5
-            w_def["TLT"] = 0.5
+        # --- defensive: static 50/50 on the defensive pair
+        w_def = pd.Series(0.0, index=self.defensive + [self.cash])
+        if px_m[self.defensive[0]].loc[:T].notna().sum() > 2 and px_m[self.defensive[1]].loc[:T].notna().sum() > 2:
+            w_def[self.defensive[0]] = 0.5
+            w_def[self.defensive[1]] = 0.5
         else:
             w_def[self.cash] = 1.0
         return {"trend": w_trend, "carry": w_carry, "value": w_value, "defensive": w_def}
@@ -407,10 +422,10 @@ class CrowdDiv(Algo):
         eqs = {}
         for s in SLEEVES:
             cols = {
-                "trend": TREND_U + [self.cash],
-                "carry": CARRY_COM + CARRY_FX + CARRY_BD + [self.cash],
-                "value": VALUE_U + [self.cash],
-                "defensive": ["GLD", "TLT", self.cash],
+                "trend": self.trend_u + [self.cash],
+                "carry": self.carry_com + self.carry_fx + self.carry_bd + [self.cash],
+                "value": self.value_u + [self.cash],
+                "defensive": self.defensive + [self.cash],
             }[s]
             B = pd.DataFrame(0.0, index=months, columns=cols)
             for T in months:
@@ -514,6 +529,9 @@ class CrowdDiv(Algo):
 
 
 MODE_REGISTRY = {k: CrowdDiv for k in MODE_PARAMS}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"CrowdDiv": ["crowddiv"]}
 
 
 # ============================================================

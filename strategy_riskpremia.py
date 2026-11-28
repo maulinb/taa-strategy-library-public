@@ -175,6 +175,9 @@ RISKPREMIA_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"RiskPremia": ["riskpremia_equity", "riskpremia_multi", "riskpremia_ct"]}
+
 
 # ============================================================
 # PREMIA LOADERS

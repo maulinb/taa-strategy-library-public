@@ -223,6 +223,9 @@ RMM_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"RiskManagedMomentum": ["riskmanagedmom_barroso", "riskmanagedmom_semivar", "riskmanagedmom_panic"]}
+
 TARGET_VOL = 0.12  # 12% annualized volatility target
 VOL_WINDOW = 126  # 6 months of trading days
 PANIC_VOL_MEDIAN_WINDOW = 5 * 252  # 5 years of trading days

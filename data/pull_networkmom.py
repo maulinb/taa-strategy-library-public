@@ -55,6 +55,9 @@ def main():
     px = px.dropna(how="all")
     if px.empty:
         raise SystemExit("[pull_networkmom] empty panel; not writing cache.")
+    empty = [c for c in TICKERS if c not in px.columns or px[c].dropna().empty]
+    if empty:
+        raise SystemExit(f"[pull_networkmom] no data for {empty}; not writing a partial cache.")
     from atomic_io import atomic_write_csv
 
     atomic_write_csv(px, OUT)

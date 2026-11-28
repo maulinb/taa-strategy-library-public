@@ -34,7 +34,7 @@ from strategy_targetvol import (  # noqa: E402
     _load_panel,
 )
 
-MODES = {"targetvol_rv", "targetvol_iv", "targetvol_combo", "spy_bh"}
+MODES = {"targetvol_rv", "targetvol_iv", "targetvol_combo", "spy_bh", "targetvol_combo_ext", "targetvol_rv_ext"}
 
 # Validated root run 2026-10-22 (2007 -> 2026-10-22): sane (loose)
 # bounds per mode: (CAGR lo, hi, Sharpe lo, hi, MaxDD lo, hi)

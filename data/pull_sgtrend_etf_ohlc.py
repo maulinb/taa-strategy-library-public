@@ -50,6 +50,11 @@ def _download(start=START):
     missing = [t for t in TICKERS if t not in set(lvl)]
     if missing:
         return None
+    if isinstance(px.columns, pd.MultiIndex):
+        closes = px.xs("Close", axis=1, level=1)
+        empty_t = [t for t in TICKERS if t not in closes.columns or closes[t].dropna().empty]
+        if empty_t:
+            return None
     px.index = pd.to_datetime(px.index).tz_localize(None)
     return px
 

@@ -25,89 +25,13 @@ def annualized_vol_and_sharpe(equity, cagr):
     Compute annualized volatility and Sharpe, robust to geometric day-split
     monthly returns.
 
-    Meta-strategies (libmeta, aggregators, selectors) split each month's
-    return geometrically across that month's trading days, producing daily
-    returns that are constant within each month.  Naively annualizing those
-    with sqrt(252) understates true vol ~4.6x and inflates Sharpe ~4.6x.
-
-    Detection: if >90% of calendar months have near-zero within-month
-    return variance, the series is day-split -> resample to month-end and
-    annualize with sqrt(12).  Otherwise use native frequency with sqrt(252)
-    for daily or sqrt(12) for monthly input.
-
-    Returns (vol, sharpe).  CAGR/MaxDD callers are unaffected.
+    Thin delegate to the canonical implementation in taa_common.metrics
+    (proposal #34 — one definition library-wide). See that module's
+    docstring for the canonical definitions and the day-split detection.
     """
-    if isinstance(equity, pd.DataFrame):
-        equity = equity.iloc[:, 0]
-    eq = pd.Series(equity).dropna()
-    if len(eq) < 2:
-        return np.nan, np.nan
+    from taa_common.metrics import annualized_vol_and_sharpe as _canonical
 
-    rets = eq.pct_change().dropna()
-    if len(rets) < 2:
-        return 0.0, 0.0
-
-    # Detect day-split: daily index but constant returns within months
-    use_monthly = False
-    try:
-        inferred = pd.infer_freq(eq.index)
-        is_daily_like = inferred is not None and inferred in (
-            "D",
-            "B",
-            "C",
-            "h",
-            "H",
-        )
-    except Exception:
-        is_daily_like = False
-    # Fallback: median day-gap <= 4 days suggests daily-ish data
-    if not is_daily_like and len(eq) > 10:
-        try:
-            gaps = pd.Series(eq.index).diff().dt.total_seconds().dropna() / 86400.0
-            is_daily_like = bool((gaps.median() <= 4.0) and (len(eq) > 60))
-        except Exception:
-            pass
-
-    if is_daily_like:
-        try:
-            grp = rets.groupby(rets.index.to_period("M"))
-            n_months = grp.ngroups
-            if n_months >= 6:
-                zero_var = sum(1 for _, g in grp if len(g) > 2 and g.std() < 1e-10)
-                if zero_var / n_months > 0.90:
-                    use_monthly = True
-        except Exception:
-            pass
-
-    # Fallback detection: compare daily-annualized vol vs monthly-annualized
-    # vol.  For a true daily series both estimate the same quantity (ratio
-    # ~1.0).  Day-split/smoothed series show daily vol << monthly vol.
-    if not use_monthly and is_daily_like:
-        try:
-            m = eq.resample("ME").last().dropna()
-            if len(m) >= 12:
-                mrets = m.pct_change().dropna()
-                vol_d = rets.std() * np.sqrt(252)
-                vol_m = mrets.std() * np.sqrt(12)
-                if vol_m > 0 and vol_d / vol_m < 0.5:
-                    use_monthly = True
-        except Exception:
-            pass
-
-    if use_monthly:
-        m = eq.resample("ME").last().dropna()
-        mrets = m.pct_change().dropna()
-        if len(mrets) < 2:
-            return 0.0, 0.0
-        vol = mrets.std() * np.sqrt(12)
-    elif is_daily_like:
-        vol = rets.std() * np.sqrt(252)
-    else:
-        # Monthly or coarser native frequency
-        vol = rets.std() * np.sqrt(12)
-
-    sharpe = (cagr / vol) if vol and vol != 0 else 0
-    return vol, sharpe
+    return _canonical(equity, cagr)
 
 
 def plot_standard_dashboard(equity, benchmark, port_rets, weights, title):
@@ -199,14 +123,25 @@ def plot_standard_dashboard(equity, benchmark, port_rets, weights, title):
 
     # 4. Asset Allocation
     ax4 = fig.add_subplot(gs[3], sharex=ax1)
+    # PLOT-01 (Oct 17, 2026): stock pickers pass 900-3,150 columns, most of
+    # them never held. Stacking (and a legend entry for) every column made a
+    # single dashboard take minutes and GBs at dpi=300 (the 28-min plotting
+    # stall in the Oct-17 run). Columns that are never non-zero add zero-height
+    # bands, so dropping them leaves the stacked areas unchanged; the legend
+    # is capped to the largest last-row holdings. Results are not affected.
+    _held = weights.fillna(0).ne(0).any(axis=0).to_numpy()
+    if _held.sum() < len(weights.columns):
+        weights = weights.iloc[:, np.flatnonzero(_held)] if _held.any() else weights.iloc[:, :1]
     w_plot = (weights * 100).fillna(0)
 
     # Use positional .iloc to handle potential duplicate column name bugs
     last_alloc = weights.iloc[-1]
+    _LEGEND_MAX = 30
+    _show = set(np.argsort(-last_alloc.fillna(0).abs().to_numpy(), kind="stable")[:_LEGEND_MAX])
     legend_labels = []
     for i, col in enumerate(weights.columns):
         val = last_alloc.iloc[i] * 100
-        legend_labels.append(f"{col}: {val:.1f}%")
+        legend_labels.append(f"{col}: {val:.1f}%" if i in _show else "_nolegend_")
 
     ax4.stackplot(w_plot.index, w_plot.T, labels=legend_labels, alpha=0.8)
     # Don't hard-cap at 100: leveraged strategies (e.g. 122% GSPC) would be
@@ -241,68 +176,25 @@ def compute_stats(equity, final_weights=None):
     """
     Compute CAGR, Volatility, Sharpe, Max Drawdown from an equity curve.
     Also stores equity, Start, End, and final allocation weights.
+
+    Thin delegate to the canonical implementation taa_common.metrics.perf_stats
+    (proposal #34 — one definition library-wide). Return contract unchanged.
     """
-    if isinstance(equity, pd.DataFrame):
-        equity = equity.iloc[:, 0]
+    from taa_common.metrics import perf_stats
 
-    if equity.empty or len(equity) < 2:
-        return {
-            "Start": None,
-            "End": None,
-            "CAGR": np.nan,
-            "Vol": np.nan,
-            "Sharpe": np.nan,
-            "MaxDD": np.nan,
-            "equity": None,
-            "final_weights": final_weights,
-        }
-
-    start_date = equity.index[0]
-    if hasattr(start_date, 'date'):
-        start_date = start_date.date()
-
-    end_date = equity.index[-1]
-    if hasattr(end_date, 'date'):
-        end_date = end_date.date()
-
-    years = (equity.index[-1] - equity.index[0]).days / 365.25
-    if years <= 0:
-        return {
-            "Start": start_date,
-            "End": end_date,
-            "CAGR": 0,
-            "Vol": 0,
-            "Sharpe": 0,
-            "MaxDD": 0,
-            "equity": equity.copy(),
-            "final_weights": final_weights,
-        }
-
-    # CAGR
-    cagr = (equity.iloc[-1] / equity.iloc[0]) ** (1 / years) - 1
-
-    # Volatility + Sharpe (day-split aware: see annualized_vol_and_sharpe)
-    vol, sharpe = annualized_vol_and_sharpe(equity, cagr)
-
-    # Max Drawdown
-    max_dd = (equity / equity.cummax() - 1).min()
-
-    return {
-        "Start": start_date,
-        "End": end_date,
-        "CAGR": cagr,
-        "Vol": vol,
-        "Sharpe": sharpe,
-        "MaxDD": max_dd,
-        "equity": equity.copy(),
-        "final_weights": final_weights,
-    }
+    return perf_stats(equity, final_weights)
 
 
 def compute_stats2(equity):
     """
     Compute CAGR, Volatility, Sharpe, Max Drawdown from an equity curve.
+
+    Thin delegate to the canonical implementation taa_common.metrics.perf_stats
+    (proposal #34). Return contract preserved exactly, including the
+    years<=0 quirk (no "End" key) and the absence of "equity"/"final_weights".
     """
+    from taa_common.metrics import perf_stats
+
     if isinstance(equity, pd.DataFrame):
         equity = equity.iloc[:, 0]
 
@@ -310,18 +202,19 @@ def compute_stats2(equity):
         return {"Start": None, "End": None, "CAGR": np.nan, "Vol": np.nan, "Sharpe": np.nan, "MaxDD": np.nan}
 
     start_date = equity.index[0]
-    if hasattr(start_date, 'date'):
+    if hasattr(start_date, "date"):
         start_date = start_date.date()
-    end_date = equity.index[-1]
-    if hasattr(end_date, 'date'):
-        end_date = end_date.date()
 
     years = (equity.index[-1] - equity.index[0]).days / 365.25
     if years <= 0:
         return {"Start": start_date, "CAGR": 0, "Vol": 0, "Sharpe": 0, "MaxDD": 0}
 
-    cagr = (equity.iloc[-1] / equity.iloc[0]) ** (1 / years) - 1
-    vol, sharpe = annualized_vol_and_sharpe(equity, cagr)
-    max_dd = (equity / equity.cummax() - 1).min()
-
-    return {"Start": start_date, "End": end_date, "CAGR": cagr, "Vol": vol, "Sharpe": sharpe, "MaxDD": max_dd}
+    s = perf_stats(equity)
+    return {
+        "Start": s["Start"],
+        "End": s["End"],
+        "CAGR": s["CAGR"],
+        "Vol": s["Vol"],
+        "Sharpe": s["Sharpe"],
+        "MaxDD": s["MaxDD"],
+    }

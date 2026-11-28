@@ -146,6 +146,9 @@ VIXSHIELD_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"VIXShield": ["vixshield_standard", "vixshield_leveraged"]}
+
 VIX_SMA_DAYS = 10
 PANIC_VIX = 35.0
 CRISIS_SMA = 30.0

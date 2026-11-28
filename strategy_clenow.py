@@ -108,7 +108,6 @@ WHERE TO FIND RESULTS:
     data/clenow/clenow_SPY_daily.csv (Yahoo, vendored).
   - Source numbers: Quanter Lab Version A 2006-2025: $1->$6.11,
     2015-2025 7.5%/yr, Sharpe 0.57, MaxDD 30%; B Sharpe 0.53.
-  - Our smoke-run numbers: filled in after the first run below.
   - Smoke run 2026-10-18 (2015-10-30 -> 2026-10-09, price-only):
       clenow_A: 9.50% CAGR / 0.54 Sharpe / -34.21% MaxDD
       clenow_B: 12.23% / 0.66 / -30.57%
@@ -124,7 +123,26 @@ WHERE TO FIND RESULTS:
     window and remains unvalidated by us. During build, a cap-handling
     bug briefly put 50% into each of 2 names (2020: +52%); fixed to
     cap-and-cash (residual stays in cash when <7 names qualify).
-  - Paper map row: added only if/when promoted to strategy_clenow.py.
+  - Runner, targeted trial 2026-11-10 (FILE_FILTER trial, 5 modes
+    planned, 0 skipped; window 2015-10-30 -> 2026-10-09, price-only,
+    gross of costs; runner Sharpe = CAGR/vol, CAGR annualized by
+    calendar years):
+      clenow_A: 10.41% CAGR / 0.50 Sharpe / -34.13% MaxDD
+      clenow_B: 13.18% / 0.64 / -30.49%
+      clenow_C: 10.63% / 0.50 / -35.27%
+    Runner sits above standalone because it applies no transaction
+    costs (standalone nets 0.1%/trade); timing now matches (see
+    execution fix below).
+  - Execution fix 2026-11-10 (GitHub issue #81): run() previously
+    returned the pre-shifted book Be = B.shift(1), so the runner
+    shifted once more and applied each month-end book from t+2.
+    Fixed to return the decision-date-aligned B; the runner's single
+    shift now supplies the execution lag and books apply from t+1,
+    matching the standalone equity. Pre-fix runner (Nov 1
+    full-library run): A 8.39%/0.40/-33.12%, B 11.66%/0.56,
+    C 8.50%/0.40.
+  - Paper map row: added on promotion (data/paper_algorithm_map.csv
+    line 1020); updated 2026-11-10 with post-fix runner numbers.
 
 MAINTENANCE NOTE FOR AI AGENTS:
   If you modify this strategy's logic, thresholds, universe, rebalance
@@ -147,6 +165,7 @@ import numpy as np
 import pandas as pd
 
 from algo import Algo  # noqa: F401  (imported for style parity)
+from data.investable_universe import members_on
 from result import AlgoResult  # noqa: F401
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -184,13 +203,6 @@ def _load_panel() -> pd.DataFrame:
     return px[px.index.dayofweek < 5]
 
 
-def _load_membership() -> pd.DataFrame:
-    m = pd.read_csv(os.path.join(REPO_ROOT, "data", "membership", "sp500.csv"))
-    m["date_added"] = pd.to_datetime(m["date_added"], errors="coerce")
-    m["date_removed"] = pd.to_datetime(m["date_removed"], errors="coerce")
-    return m
-
-
 def _load_spy() -> pd.Series:
     df = pd.read_csv(os.path.join(DATA_DIR, "clenow_SPY_daily.csv"), index_col=0, parse_dates=True, header=[0, 1])
     # yfinance multi-header CSV: columns are (Price, Ticker)
@@ -198,11 +210,6 @@ def _load_spy() -> pd.Series:
     s = s.dropna()
     s.index = pd.to_datetime(s.index)
     return s.sort_index()
-
-
-def _pit_members(m: pd.DataFrame, t: pd.Timestamp) -> list:
-    sub = m[(m["date_added"] <= t) & (m["date_removed"].isna() | (m["date_removed"] > t))]
-    return sub["ticker"].unique().tolist()
 
 
 def _slope_r2(logp: np.ndarray):
@@ -256,6 +263,9 @@ CLENOW_MODE_REGISTRY = {
 
 MODE_REGISTRY = CLENOW_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"Clenow": ["clenow_A", "clenow_B", "clenow_C"]}
+
 
 @dataclass
 class ClenowResults:
@@ -288,7 +298,6 @@ class Clenow(Algo):
 
     def run(self, price_df: pd.DataFrame = None) -> ClenowResults:
         prices = _load_panel().replace(0, np.nan)
-        m = _load_membership()
         spy = _load_spy()
         idx = prices.index
         spy = spy.reindex(idx).ffill()
@@ -321,7 +330,7 @@ class Clenow(Algo):
 
         for t in sel_dates:
             j = sel_pos[t]  # close index of selection
-            members = set(_pit_members(m, t))
+            members = set(members_on("sp500", t))
             cand = [c for c in cols if c in members]
             ci = [cols.index(c) for c in cand]
             if len(ci) < HOLD_N:
@@ -412,7 +421,7 @@ class Clenow(Algo):
         turnover = (Be - Be.shift(1).fillna(0.0)).abs().sum(axis=1)
         port = (Be * (Xg - 1.0)).sum(axis=1) - turnover * COST
         equity = (1.0 + port.fillna(0.0)).cumprod()
-        return ClenowResults(B=Be, X=Xg, equity=equity)
+        return ClenowResults(B=B, X=Xg, equity=equity)
 
 
 __all__ = ["Clenow", "CLENOW_MODE_REGISTRY", "ClenowResults", "MODE_REGISTRY"]

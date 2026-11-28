@@ -29,6 +29,8 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "research", "sandbox"))
 
+from litscan_common import runner_simple_returns  # noqa: E402
+
 from result import AlgoResult  # noqa: E402
 
 SECTIONS = [
@@ -43,11 +45,11 @@ SECTIONS = [
 ]
 
 MODULES = [
-    "sandbox_strategy_corraccel",
-    "sandbox_strategy_adaptlevvol",
+    "sandbox_strategy_corraccel_litscan",
+    # adaptlevvol/fomccycle live at root now (promoted PR #80); their B/X
+    # coverage is the root panels in test_run_returns_algo_result_with_bx.
     "sandbox_strategy_seasmlv",
     "sandbox_strategy_opexweek",
-    "sandbox_strategy_fomccycle",
     "sandbox_strategy_eqcurve",
     "sandbox_strategy_distresstaa",
     "sandbox_strategy_trendedmom",
@@ -58,11 +60,11 @@ MODULES = [
 ]
 
 EXPECTED_REGISTRY = {
-    "sandbox_strategy_corraccel": "CORRACCEL_MODE_REGISTRY",
-    "sandbox_strategy_adaptlevvol": "ADAPTLEVVOL_MODE_REGISTRY",
+    "sandbox_strategy_corraccel_litscan": "CORRACCEL_LITSCAN_MODE_REGISTRY",
+    "strategy_adaptlevvol": "ADAPTLEVVOL_MODE_REGISTRY",
+    "strategy_fomccycle": "FOMCCYCLE_MODE_REGISTRY",
     "sandbox_strategy_seasmlv": "SEASMLV_MODE_REGISTRY",
     "sandbox_strategy_opexweek": "OPEXWEEK_MODE_REGISTRY",
-    "sandbox_strategy_fomccycle": "FOMCCYCLE_MODE_REGISTRY",
     "sandbox_strategy_eqcurve": "EQCURVE_MODE_REGISTRY",
     "sandbox_strategy_distresstaa": "DISTRESSTAA_MODE_REGISTRY",
     "sandbox_strategy_trendedmom": "TRENDEDMOM_MODE_REGISTRY",
@@ -144,7 +146,8 @@ def test_asymnco_approval_and_no_lookahead():
     assert "November 8, 2026" in (mod.__doc__ or "")
     assert mod.PRESIDENT_APPROVAL == "2026-11-08"
     assert not os.path.exists(os.path.join(ROOT, "strategy_asymnco.py"))
-    assert not os.path.exists(os.path.join(ROOT, "strategy_asymstickynco.py"))
+    # Promoted Nov 10, 2026 (PR #80): the paper-code engine is now the root file.
+    assert os.path.exists(os.path.join(ROOT, "strategy_asymstickynco.py"))
     assert os.path.exists(os.path.join(ROOT, "research", "sandbox", "sandbox_strategy_asymstickynco.py"))
     idx = pd.bdate_range("2016-01-29", periods=36, freq="BME")
     rng = np.random.default_rng(2)
@@ -169,7 +172,8 @@ def test_asymnco_approval_and_no_lookahead():
 
 
 def test_corraccel_weight_is_the_same_day_signal():
-    mod = _load("sandbox_strategy_corraccel")
+    import strategy_corraccel as mod
+
     idx = pd.bdate_range("2018-01-01", periods=120)
     rng = np.random.default_rng(1)
     data = {}
@@ -222,7 +226,8 @@ def test_opex_expiration_day():
 
 
 def test_fomc_week_index():
-    fomc = _load("sandbox_strategy_fomccycle")
+    import strategy_fomccycle as fomc
+
     idx = pd.bdate_range("2024-01-02", "2024-03-29")
     week = fomc.week_index(idx, pd.DatetimeIndex(["2024-01-31"]))
     loc = int(idx.searchsorted(pd.Timestamp("2024-01-31")))
@@ -242,9 +247,278 @@ def test_rbmv_toy_weights_sum_to_one():
     assert (w >= -1e-8).all()
 
 
-def test_no_root_asymnco_file():
+def _synthetic_prices(tickers, start, periods, seed, drift=0.0004, vol=0.012):
+    idx = pd.bdate_range(start, periods=periods)
+    rng = np.random.default_rng(seed)
+    data = {}
+    for t in tickers:
+        shocks = rng.normal(drift, vol, len(idx))
+        data[t] = 100.0 * np.cumprod(1.0 + shocks)
+    return pd.DataFrame(data, index=idx)
+
+
+def test_run_returns_algo_result_with_bx():
+    """Regression (2026-11-09): run() must return the AlgoResult (B/X).
+
+    Ten files used to wrap run_daily_direct in a bare XxxResult object with
+    .returns/.stats but no .B/.X; the runner reads res.B at
+    run_all_strategies.py:1614-1615. For every mode of every fixed file,
+    run(panel) must return an AlgoResult whose B/X rebuild
+    (B.shift(1) * (X - 1)).sum equals the runner's own returns exactly.
+    Synthetic panels only; no data files (except the repo's membership CSV,
+    which trendedmom/reversal5 read for PIT membership) and no network.
+    build_sleeves calls tbill_daily, which would read the missing FRED
+    cache, so eqcurve/distresstaa run under a constant-rate stub.
+    """
+    import litscan_common
+
+    stub = lambda index, series="DTB3": pd.Series(0.04 / 252.0, index=pd.DatetimeIndex(index)).shift(1)  # noqa: E731
+    orig_tbill = litscan_common.tbill_daily
+    litscan_common.tbill_daily = stub
+    try:
+        eqcurve = _load("sandbox_strategy_eqcurve")
+        distresstaa = _load("sandbox_strategy_distresstaa")
+        for mod in (eqcurve, distresstaa):
+            if hasattr(mod, "tbill_daily"):
+                mod.tbill_daily = stub
+        sectors9 = list(eqcurve.SECTORS9)
+        sleeve_tickers = ["SPY", "TLT", "GLD", "QQQ", "EFA", "IEF", "SHY", *sectors9]
+        sleeve_px = _synthetic_prices(sleeve_tickers, "2019-01-01", 1260, seed=7)
+        sleeve_px["DTB3"] = 4.0
+        # distresstaa needs 240 months of sleeve history before its y20
+        # modes emit any weight (calib_months=240), so it gets its own
+        # 25-year panel; the m60 mode qualifies after 60 months.
+        distress_px = _synthetic_prices(sleeve_tickers, "2000-01-03", 6500, seed=10)
+        distress_px["DTB3"] = 4.0
+
+        panels = {
+            "sandbox_strategy_corraccel_litscan": _synthetic_prices(
+                [*_load("sandbox_strategy_corraccel_litscan").SECTORS, "SPY", "BIL"],
+                "2018-01-01",
+                120,
+                seed=1,
+            ),
+            "strategy_adaptlevvol": None,  # root now (promoted PR #80; built below, needs DFF)
+            "sandbox_strategy_seasmlv": pd.DataFrame(
+                {
+                    "PDP": np.linspace(100, 130, 252),
+                    "DVOL": np.linspace(50, 55, 252),
+                },
+                index=pd.bdate_range("2019-01-01", periods=252),
+            ),
+            "sandbox_strategy_opexweek": None,  # built below (needs DTB3)
+            "strategy_fomccycle": None,  # root now (promoted PR #80; built below, needs DTB3)
+            "sandbox_strategy_eqcurve": sleeve_px,
+            "sandbox_strategy_distresstaa": distress_px,
+            "sandbox_strategy_trendedmom": None,  # built below (member tickers)
+            "sandbox_strategy_reversal5": None,  # built below (long OHLCV)
+            "sandbox_strategy_rbmv": None,  # built below (needs DTB3)
+        }
+        ivv = _synthetic_prices(["IVV"], "2020-01-01", 400, seed=3)
+        ivv["DFF"] = 4.0
+        panels["strategy_adaptlevvol"] = ivv
+        opex = _synthetic_prices(["OEF", "SPY"], "2024-01-01", 120, seed=4)
+        opex["DTB3"] = 4.0
+        panels["sandbox_strategy_opexweek"] = opex
+        fomc = _synthetic_prices(["SPY"], "2024-01-02", 65, seed=5)
+        fomc["DTB3"] = 4.0
+        panels["strategy_fomccycle"] = fomc
+        rbmv_px = _synthetic_prices(sectors9, "2021-01-01", 756, seed=6)
+        rbmv_px["DTB3"] = 4.0
+        panels["sandbox_strategy_rbmv"] = rbmv_px
+
+        # trendedmom: real long-time S&P 500 members (PIT lookup reads the
+        # repo membership CSV) with synthetic prices; 13+ month-ends so
+        # cohorts form, 200+ sessions per 12m window for the clarity fit.
+        members = [
+            "AAPL",
+            "MSFT",
+            "AMZN",
+            "NVDA",
+            "GOOGL",
+            "META",
+            "BRK-B",
+            "JPM",
+            "JNJ",
+            "XOM",
+            "UNH",
+            "HD",
+            "PG",
+            "MA",
+            "V",
+            "CVX",
+            "ABBV",
+            "LLY",
+            "BAC",
+            "WMT",
+            "AVGO",
+            "COST",
+            "MRK",
+            "CRM",
+            "AMD",
+            "NFLX",
+            "TMO",
+            "ACN",
+            "CSCO",
+            "ABT",
+            "DHR",
+            "LIN",
+            "TXN",
+            "NEE",
+            "HON",
+            "PM",
+            "UNP",
+            "IBM",
+            "AMGN",
+            "LOW",
+            "CAT",
+            "SPG",
+            "ADP",
+            "MDLZ",
+            "GILD",
+            "SBUX",
+            "AXP",
+            "GS",
+            "MS",
+            "BLK",
+            "SCHW",
+            "CB",
+            "MMC",
+            "AON",
+            "KO",
+            "PEP",
+            "MCD",
+            "DIS",
+            "NKE",
+            "CHTR",
+            "APH",
+            "ADI",
+            "ISRG",
+            "REGN",
+            "VRTX",
+            "ADBE",
+            "INTC",
+            "QCOM",
+            "AMAT",
+            "MU",
+            "LRCX",
+        ]
+        panels["sandbox_strategy_trendedmom"] = _synthetic_prices(members, "2022-01-03", 750, seed=8)
+
+        # reversal5: long OHLCV panel. Uptrend (close above a rising 200d
+        # SMA) plus an engineered 5-day dip ending on a Friday, so the
+        # bottom-decile reversal signal fires at least once.
+        rev_tickers = [
+            "AAPL",
+            "MSFT",
+            "JPM",
+            "JNJ",
+            "XOM",
+            "UNH",
+            "HD",
+            "PG",
+            "V",
+            "CVX",
+            "BAC",
+            "WMT",
+            "COST",
+            "MRK",
+            "ABT",
+            "DHR",
+            "TXN",
+            "NEE",
+            "HON",
+            "IBM",
+        ]
+        rev_idx = pd.bdate_range("2023-01-03", periods=300)
+        rng = np.random.default_rng(9)
+        closes = {}
+        for t in rev_tickers:
+            shocks = rng.normal(0.0006, 0.012, len(rev_idx))
+            closes[t] = 100.0 * np.cumprod(1.0 + shocks)
+        closes = pd.DataFrame(closes, index=rev_idx)
+        fridays = rev_idx[rev_idx.weekday == 4]
+        dip_end = fridays[fridays > rev_idx[220]][0]
+        dip_loc = int(rev_idx.get_loc(dip_end))
+        for j in range(5):
+            closes.iloc[dip_loc - 4 + j] *= 0.99 ** (j + 1)
+        mdy = pd.Series(
+            400.0 * np.cumprod(1.0 + rng.normal(0.0004, 0.008, len(rev_idx))),
+            index=rev_idx,
+            name="MDY",
+        )
+        rows = []
+        for t in rev_tickers:
+            c = closes[t]
+            o = c.shift(1).fillna(c.iloc[0])
+            rows.append(
+                pd.DataFrame(
+                    {
+                        "date": rev_idx,
+                        "ticker": t,
+                        "open": o.to_numpy(),
+                        "high": np.maximum(o, c).to_numpy() * 1.002,
+                        "low": np.minimum(o, c).to_numpy() * 0.998,
+                        "close": c.to_numpy(),
+                        "volume": 2_000_000.0,
+                    }
+                )
+            )
+        rows.append(
+            pd.DataFrame(
+                {
+                    "date": rev_idx,
+                    "ticker": "MDY",
+                    "open": mdy.to_numpy(),
+                    "high": mdy.to_numpy() * 1.002,
+                    "low": mdy.to_numpy() * 0.998,
+                    "close": mdy.to_numpy(),
+                    "volume": 5_000_000.0,
+                }
+            )
+        )
+        panels["sandbox_strategy_reversal5"] = pd.concat(rows, ignore_index=True)
+
+        for name, panel in panels.items():
+            mod = _load(name)
+            cls = _algo_class(mod)
+            reg = getattr(mod, EXPECTED_REGISTRY[name])
+            assert panel is not None, name
+            for mode in reg:
+                algo = cls.from_registry(mode)
+                result = algo.run(panel)
+                assert isinstance(result, AlgoResult), f"{name}.{mode}: run() did not return AlgoResult"
+                assert hasattr(result, "B") and hasattr(result, "X"), f"{name}.{mode}: no .B/.X"
+                assert result.B.shape[0] == result.X.shape[0], f"{name}.{mode}: B/X length mismatch"
+                assert len(result.B.columns) > 0, f"{name}.{mode}: empty B"
+                assert result.B.notna().any().any(), f"{name}.{mode}: B all-NaN"
+                rebuilt = (result.B.shift(1) * (result.X - 1.0)).sum(axis=1, min_count=1).dropna()
+                gross = runner_simple_returns(result).dropna()
+                assert len(rebuilt) > 0 and len(gross) > 0, f"{name}.{mode}: empty returns"
+                common = rebuilt.index.intersection(gross.index)
+                assert len(common) > 0, f"{name}.{mode}: no common returns"
+                assert np.max(np.abs(rebuilt.reindex(common) - gross.reindex(common))) <= 1e-12, (
+                    f"{name}.{mode}: rebuilt != runner returns"
+                )
+        # reversal5: a separately passed MDY series merges as MDY rows.
+        rev = _load("sandbox_strategy_reversal5")
+        no_mdy = panels["sandbox_strategy_reversal5"]
+        no_mdy = no_mdy[no_mdy["ticker"] != "MDY"]
+        merged = rev.Reversal5.from_registry("sp500_pit_ledger").run(no_mdy, mdy)
+        assert isinstance(merged, AlgoResult), "reversal5 merge path did not return AlgoResult"
+        assert len(merged.B.columns) > 0, "reversal5 merge path empty B"
+    finally:
+        litscan_common.tbill_daily = orig_tbill
+        for mod_name in ("sandbox_strategy_eqcurve", "sandbox_strategy_distresstaa"):
+            if mod_name in sys.modules:
+                sys.modules[mod_name].tbill_daily = orig_tbill
+
+
+def test_root_asymstickynco_promoted_litscan_engine_stays_sandbox():
+    # Nov 10, 2026 (PR #80): the paper-code engine is promoted to root;
+    # the litscan engine (strategy_asymnco.py) stays sandbox-only.
+    assert os.path.exists(os.path.join(ROOT, "strategy_asymstickynco.py"))
     assert not os.path.exists(os.path.join(ROOT, "strategy_asymnco.py"))
-    assert not os.path.exists(os.path.join(ROOT, "strategy_asymstickynco.py"))
 
 
 def _synthetic_sleeve_prices(n: int = 900) -> pd.DataFrame:
@@ -345,7 +619,8 @@ def _level(idx: pd.DatetimeIndex, seed: int, drift: float, vol: float, start: fl
 
 
 def _smoke_adaptlevvol() -> None:
-    mod = _load("sandbox_strategy_adaptlevvol")
+    import strategy_adaptlevvol as mod
+
     risky = mod.ADAPTLEVVOL_MODE_REGISTRY["ivv_control"]["tickers"]["risky"]
     idx = pd.bdate_range("2006-01-03", periods=400)
     px = pd.DataFrame({risky: _level(idx, 1, 0.0004, 0.012), "DFF": 1.5}, index=idx)
@@ -383,7 +658,8 @@ def _smoke_asymnco() -> None:
 
 
 def _smoke_corraccel() -> None:
-    mod = _load("sandbox_strategy_corraccel")
+    import strategy_corraccel as mod
+
     idx = pd.bdate_range("2018-01-01", periods=120)
     names = list(mod.CORRACCEL_MODE_REGISTRY["overlay_x115_bil"]["tickers"].values())
     data = {name: _level(idx, i + 1, 0.0003, 0.01) for i, name in enumerate(names)}
@@ -421,7 +697,8 @@ def _smoke_sleeves() -> None:
 
 
 def _smoke_fomccycle() -> None:
-    mod = _load("sandbox_strategy_fomccycle")
+    import strategy_fomccycle as mod
+
     idx = pd.bdate_range("2018-01-02", periods=80)
     equity = mod.FOMCCYCLE_MODE_REGISTRY["even_spy"]["tickers"]["equity"]
     px = pd.DataFrame({equity: _level(idx, 4, 0.0004, 0.01), "DTB3": 1.5}, index=idx)
@@ -545,7 +822,8 @@ def main() -> int:
         test_opex_expiration_day,
         test_fomc_week_index,
         test_rbmv_toy_weights_sum_to_one,
-        test_no_root_asymnco_file,
+        test_run_returns_algo_result_with_bx,
+        test_root_asymstickynco_promoted_litscan_engine_stays_sandbox,
         test_distresstaa_and_eqcurve_main_expose_sleeves,
         test_smoke_ten_strategies_on_synthetic_panels,
         test_smoke_opexweek_or_skip,

@@ -87,12 +87,12 @@ def main():
     var = Etfrot.from_registry("etfrot_1m").run()
 
     # --- windows ---------------------------------------------------------
-    assert len(head.equity) == 6061
+    assert len(head.equity) == 6057
     assert head.equity.index[0] == pd.Timestamp("2003-07-31")
-    assert head.equity.index[-1] == pd.Timestamp("2026-10-22")
-    assert len(var.equity) == 6105
+    assert head.equity.index[-1] == pd.Timestamp("2026-10-16")
+    assert len(var.equity) == 6101
     assert var.equity.index[0] == pd.Timestamp("2003-05-30")
-    assert var.equity.index[-1] == pd.Timestamp("2026-10-22")
+    assert var.equity.index[-1] == pd.Timestamp("2026-10-16")
     for res in (head, var):
         assert np.isfinite(res.equity).all() and (res.equity > 0).all()
         assert res.B.index.equals(res.equity.index)

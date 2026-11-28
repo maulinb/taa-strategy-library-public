@@ -87,6 +87,19 @@ WHERE TO FIND RESULTS:
     across all strategies, same window)
   - Strategy-specific: none — see paper map and full library run
   - Plots: plots/ (dashboard PNGs named by strategy)
+  - _ext MODE (low-drawdown extension, Nov 25 2026 — branch
+    batch/lowdd-ext-D1, merged Nov 25, 2026): neville_commodities_ext. BIL is
+    TRIM-ONLY for this sleeve (never held — see the registry note),
+    so there is NO cash swap and NO DTB3 series is built; the cash
+    role is TBILL solely to unbind BIL from the panel trim. Sleeve
+    rules unchanged (in-inflation 50% DBC / 50% GLD; out 60% SPY /
+    40% AGG). KNOWN DISCREPANCY vs the build list: the _ext starts
+    2006-02-28, not 2004-11-30 — DBC is a required + held sleeve leg
+    (first valid 2006-02-06) and binds. Measured overlap cost and
+    full-window figures: see docs/specs/strategy_neville.md and the
+    batch-D1 report (lowdd_ext_batch_D1_2026-11-25.md). Throttle:
+    the _ext carries the original's 0.5 stress throttle (local map
+    copy + throttle_additions_D1.csv).
 
 MAINTENANCE NOTE FOR AI AGENTS:
   If you modify this strategy's logic, thresholds, universe, rebalance
@@ -106,6 +119,7 @@ import numpy as np
 import pandas as pd
 
 from algo import Algo
+from taa_common.metrics import perf_stats
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
@@ -137,6 +151,31 @@ NEVILLE_MODE_REGISTRY = {
     "neville_commodities": {"sleeve": "commodities", "tickers": _TICKERS},
     "neville_energies": {"sleeve": "energies", "tickers": _TICKERS},
     "neville_defensive": {"sleeve": "defensive", "tickers": _TICKERS},
+    # _ext mode (low-drawdown extension, Nov 25 2026): BIL is TRIM-ONLY
+    # for the commodities sleeve — it is never held (in-inflation: 50%
+    # DBC + 50% GLD; out: 60% SPY / 40% AGG; the trend-sleeve cash
+    # fallback is not used by this sleeve, and REQUIRED_BY_SLEEVE for
+    # commodities does not list cash). The _ext therefore carries NO
+    # cash swap and builds NO DTB3 series: the cash role is TBILL
+    # solely so BIL drops out of the mode's panel trim, and the window
+    # extends to the next binder. That binder is DBC (first valid
+    # 2006-02-06, required + held 50%), NOT GLD — so the _ext starts
+    # 2006-02-28, NOT the build list's 2004-11-30 (the audit's date
+    # assumed GLD binds; DBC was missed). Throttle: the _ext carries
+    # the original's 0.5 stress throttle (local map copy +
+    # throttle_additions_D1.csv).
+    "neville_commodities_ext": {"sleeve": "commodities", "tickers": {**_TICKERS, "cash": "TBILL"}},
+}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "NevilleInflation": [
+        "neville_trend",
+        "neville_commodities",
+        "neville_energies",
+        "neville_defensive",
+        "neville_commodities_ext",
+    ]
 }
 
 TREND_UNIVERSE = ["SPY", "EFA", "AGG", "DBC", "GLD"]
@@ -281,14 +320,10 @@ class NevilleInflation(Algo):
 
 def _stats(equity: pd.Series):
     eq = equity.dropna()
-    n = len(eq)
-    yrs = n / 252.0
-    cagr = (eq.iloc[-1] / eq.iloc[0]) ** (1 / yrs) - 1 if yrs > 0 else np.nan
-    dd = (eq / eq.cummax() - 1).min()
-    r = eq.pct_change().dropna()
-    vol = r.std() * np.sqrt(252)
-    sharpe = (r.mean() * 252 / vol) if vol > 0 else np.nan
-    return cagr, sharpe, dd
+    # Canonical definitions, proposal #34 (CAGR now calendar years, was n/252;
+    # Sharpe now CAGR/Vol, was mean*252/vol)
+    s = perf_stats(eq)
+    return s["CAGR"], s["Sharpe"], s["MaxDD"]
 
 
 def main():

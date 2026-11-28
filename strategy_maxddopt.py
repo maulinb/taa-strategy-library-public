@@ -47,8 +47,31 @@ CONSTRAINED MAX DRAWDOWN (Dorador 2024)
      [D3] Walk-forward monthly (paper: one 3-month train / 3-month
           test split, Feb-May 2020 -> May-Aug 2020).
      [D4] Model 6 MILP not implemented (see above).
-     [D5] Fallback: previous month's weights, then EW, if the LP is
-          infeasible (e.g. every asset has negative trailing mean).
+     [D5] Fallback chain (Nov 14, 2026, issue #27; QF-02 counting):
+          (1) if the LP is infeasible (HiGHS status 2), retry ONCE
+          with rho relaxed to just below the max achievable trailing
+          mean under the 50% ceiling (greedy fill by descending mu at
+          max_w, minus 1e-12); (2) only if the retry also fails, the
+          previous month's weights are reused, counted, and logged
+          (QF-02); the run raises if the first attempted rebalance
+          fails (the initial equal-weight vector is not a real prev)
+          or if >25% of attempted rebalances fail. NOTE: the issue's
+          literal patch (rho_eff = mu.max()) does NOT work -- with the
+          0.5 ceiling the max achievable mean is below mu.max() unless
+          the top two means tie, so the literal retry stays infeasible
+          on all four 2022 months; the corrected relaxation (max
+          achievable mean) is what is implemented. Cause: rho=0 while
+          the 50% ceiling forces a second holding whose trailing-252d
+          mean is negative, so max achievable mu.x < 0 (BIL's mean is
+          slightly positive; SPY/IEF/GLD are negative in those months).
+          Retry count depends on the panel: main() on the raw CSV
+          fires 5 retries (Jul-Oct 2022, Feb 2023); the runner fires 3
+          (Aug-Oct 2022 only) because its panel (ffill + weekday
+          filter) retains ~171 ffilled market-holiday rows, so the
+          252-row window spans ~243 trading days and Jul 2022 /
+          Feb 2023 solve at rho=0 there. Same-panel before/after:
+          raw 2.82%/0.845/-14.58% -> 2.88%/0.839/-14.89%; runner
+          2.79%/0.838/-15.36% -> 2.81%/0.839/-15.31%.
    Validation: paper Table 2 (OOS, COVID crash window): MD 9.4%
    3-month return / -3.3% max drawdown vs Markowitz 5.7% / -6.1%;
    MD-constrained (MILP) 8.5% / -3.3%. No long-horizon CAGR table
@@ -93,11 +116,11 @@ CONSTRAINED MAX DRAWDOWN (Dorador 2024)
      allocation perturbation vs 47.1% for the LP).
 
 5. DRAWDOWN ANATOMY (observed; run `python3 strategy_maxddopt.py`;
-   maxddopt 2008-05-30->2026-10-13: 2.82% / 0.845 / -14.58%. Average
+   maxddopt 2008-05-30->2026-11-14: 2.88% / 0.839 / -14.89%. Average
    mix: BIL 0.50 (at the ceiling) / IEF 0.36 / SPY 0.09 / GLD 0.05 --
    minimax on worst daily return pins the lowest-worst-day asset.)
-   - Worst: -14.58%, peak 2020-08-06 -> trough 2022-10-20 ->
-     recovered 2024-09-10 (observed). The 2022 rate shock: IEF, the
+   - Worst: -14.89%, peak 2020-08-06 -> trough 2022-09-26 ->
+     recovered 2024-08-13 (observed). The 2022 rate shock: IEF, the
      main risk asset in the mix, drew down ~-18%; the 50% BIL ceiling
      capped the hedge. Mechanism: minimax protects against the worst
      DAY, not a grinding multi-month rate repricing -- no single day
@@ -109,8 +132,8 @@ CONSTRAINED MAX DRAWDOWN (Dorador 2024)
      recovered 2020-07-07 (observed). COVID crash: the objective's
      home turf -- worst-day minimization dodged the March gap days.
    Lesson (inferred): the minimax objective delivers what it promises
-   (-14.58% worst drawdown across GFC + COVID + 2022) at the price of
-   return (2.82% CAGR): it is over-insurance in bull markets, and it
+   (-14.89% worst drawdown across GFC + COVID + 2022) at the price of
+   return (2.88% CAGR): it is over-insurance in bull markets, and it
    guards single bad days better than slow grinds.
 
 6. WHERE TO FIND RESULTS
@@ -169,11 +192,51 @@ MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"MaxDDOpt": ["maxddopt"]}
+
+
+# QF-02: LP-failure contract. A failed month reuses the previous
+# month's weights explicitly and is counted; the run raises if the first
+# attempted rebalance fails (no real prev exists) or if more than this
+# share of attempted rebalances fail.
+OPT_FAIL_MAX_RATE = 0.25
+
+
+def _max_achievable_mean(mu: np.ndarray, max_w: float) -> float:
+    """Max portfolio mean return attainable under the per-asset ceiling.
+
+    Greedy fill: take the highest-mean assets at max_w until the weights
+    sum to 1. This is the feasibility ceiling for the mu.x >= rho
+    constraint -- no feasible x can beat it.
+    """
+    order = np.argsort(-mu)
+    remaining = 1.0
+    total = 0.0
+    for i in order:
+        take = min(max_w, remaining)
+        total += take * mu[i]
+        remaining -= take
+        if remaining <= 1e-12:
+            break
+    return total
+
 
 def _md_lp(R: np.ndarray, rho: float, max_w: float) -> np.ndarray | None:
     """Solve Dorador Model 5 exactly via LP. R: (T, n) daily returns.
 
     Returns weight vector or None if infeasible/unbounded.
+
+    #27 (Nov 14, 2026): if the LP is infeasible (status 2), retry ONCE
+    with rho relaxed to just below the max achievable mean return under
+    the ceiling. NOTE on the issue's literal patch (rho_eff = mu.max()):
+    it cannot work -- the max_w ceiling forces at least two holdings,
+    so the max achievable mean is 0.5*mu_(1) + 0.5*mu_(2), which is below
+    mu.max() whenever the top two means differ. Measured Aug-Oct 2022:
+    BIL mu ~ +0.00001..0.00003 (max) but GLD/SPY/IEF all negative, so the
+    max achievable mean is ~ -0.0001 < rho = 0 and the literal retry stays
+    infeasible (verified in scratch: status 2 for all four months).
+    The corrected relaxation solves all four months.
     """
     T, n = R.shape
     mu = R.mean(axis=0)
@@ -185,22 +248,44 @@ def _md_lp(R: np.ndarray, rho: float, max_w: float) -> np.ndarray | None:
     for t in range(T):
         A_ub[t, :n] = -R[t]
         A_ub[t, n] = 1.0  # -R_t.x + y <= 0
-    A_ub[T, :n] = -mu  # -mu.x <= -rho
-    b_ub[T] = -rho
     A_eq = np.zeros((1, n + 1))
     A_eq[0, :n] = 1.0
     b_eq = np.ones(1)
     bounds = [(0.0, max_w)] * n + [(None, None)]
-    try:
-        res = linprog(c, A_ub=A_ub, b_ub=b_ub, A_eq=A_eq, b_eq=b_eq, bounds=bounds, method="highs")
-    except Exception as e:
-        logger.warning(f"[maxddopt] LP solver failed ({e}); returning None")
-        return None
-    if res.status != 0:
-        return None
-    w = np.clip(res.x[:n], 0.0, max_w)
-    s = w.sum()
-    return w / s if s > 1e-12 else None
+
+    def _solve(rho_eff: float):
+        A_ub[T, :n] = -mu  # -mu.x <= -rho_eff
+        b_ub[T] = -rho_eff
+        try:
+            return linprog(c, A_ub=A_ub, b_ub=b_ub, A_eq=A_eq, b_eq=b_eq, bounds=bounds, method="highs")
+        except Exception as e:
+            logger.warning(f"[maxddopt] LP solver failed ({e}); returning None")
+            return None
+
+    def _weights(res):
+        if res is None or res.status != 0:
+            return None
+        w = np.clip(res.x[:n], 0.0, max_w)
+        s = w.sum()
+        return w / s if s > 1e-12 else None
+
+    w = _weights(_solve(rho))
+    if w is not None:
+        return w
+    # Infeasible: the y-rows can never bind (y is free below) and the
+    # simplex/bounds are feasible for n >= 2, so status 2 means the
+    # return constraint is unreachable -- relax it to feasibility.
+    rho_eff = _max_achievable_mean(mu, max_w) - 1e-12
+    if rho_eff < rho:
+        logger.warning(
+            f"[maxddopt] LP infeasible at rho={rho:.6f} "
+            f"(mu.max()={mu.max():.6f}, max achievable={rho_eff + 1e-12:.6f}); "
+            f"#27 retry with rho_eff={rho_eff:.6f}"
+        )
+        w = _weights(_solve(rho_eff))
+        if w is not None:
+            return w
+    return None
 
 
 class MaxDDOpt(Algo):
@@ -234,6 +319,14 @@ class MaxDDOpt(Algo):
         month_ends = px[tickers].groupby(px[tickers].index.to_period("M")).tail(1).index
         Wm = pd.DataFrame(np.nan, index=month_ends, columns=tickers)
         prev = np.full(len(tickers), 1.0 / len(tickers))
+        # QF-02: LP failures are counted and explicit. A failed month
+        # reuses the previous month's weights (never silently), and the
+        # run raises if the first attempted rebalance fails (the initial
+        # equal-weight vector is not a real prev) or if >25% of
+        # attempted rebalances fail.
+        attempts = 0
+        failures = []
+        have_prior = False
         for me in month_ends:
             loc = dret.index.get_loc(me)
             if loc < self.lookback:
@@ -241,12 +334,32 @@ class MaxDDOpt(Algo):
             R = dret[tickers].iloc[loc - self.lookback + 1 : loc + 1].values
             if np.isnan(R).any():
                 continue
+            attempts += 1
             w = _md_lp(R, self.rho, self.max_w)
             if w is None:  # [D5] fallback chain
-                logger.warning(f"[maxddopt] LP failed for {me.date()}; using previous weights")
+                failures.append(me)
+                if not have_prior:
+                    raise RuntimeError(
+                        f"[maxddopt] LP failed on the first attempted rebalance "
+                        f"({me.date()}); no previous weights to reuse (QF-02)"
+                    )
+                logger.warning(f"[maxddopt] LP failed for {me.date()}; reusing previous weights (counted)")
                 w = prev
             prev = w
+            have_prior = True
             Wm.loc[me] = w
+        self._opt_failures = failures
+        self._opt_attempts = attempts
+        if failures:
+            logger.warning(
+                f"[maxddopt] LP failed on {len(failures)}/{attempts} rebalances "
+                f"({[d.date() for d in failures]}); failed months reuse previous weights"
+            )
+            if len(failures) / max(attempts, 1) > OPT_FAIL_MAX_RATE:
+                raise RuntimeError(
+                    f"[maxddopt] LP failed on {len(failures)}/{attempts} rebalances "
+                    f"(>{OPT_FAIL_MAX_RATE:.0%}); failing loudly per QF-02"
+                )
         return Wm.dropna(how="all")
 
     def run_daily_direct(self, prices_daily=None, initial_wealth=1.0) -> AlgoResult:
@@ -276,6 +389,8 @@ class MaxDDOpt(Algo):
         X_d = X_d.loc[B_d.index]
         res = AlgoResult(X_d, B_d[tickers], initial_wealth=initial_wealth)
         res.mode = self.mode
+        res.opt_failures = len(getattr(self, "_opt_failures", []))
+        res.opt_failure_dates = [d.date() for d in getattr(self, "_opt_failures", [])]
         return res
 
     def run(self, S, n_jobs=1, log_progress=True):

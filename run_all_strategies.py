@@ -8,6 +8,12 @@ Run EVERYTHING in Maulin's framework in one file:
   - SPY buy & hold benchmark
 on ONE shared price download.
 
+Modes are DECLARED, not guessed (#31): every strategy module defines a
+module-level MODES dict {class_name: [mode, ...]} and the runner plans
+exactly those modes. A module without MODES falls back to registry
+inference with a warning — never a silent drop. Use --mode NAME to run
+only matching modes, and --plan-only to print the plan and exit.
+
 Per strategy it draws the standard dashboard (utils_plotting) and records
 the full summary row. Output: ./data/final_summary_report.csv
 (masterRun25-style columns) + per-strategy plots in ./plots/.
@@ -69,9 +75,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 
 from algo import Algo
-from data.ensure_cache import BUILDERS, ensure_cache
+from data.ensure_cache import BUILDERS, ensure_cache, validate_cache_file
 from data_loader import load_fred_with_fallback, load_prices_with_fallback
 from universe8 import LAA, get_all_known_tickers
+from utils import to_rebalance
 from utils_plotting import compute_stats as _compute_stats
 from utils_plotting import plot_standard_dashboard as _plot_dashboard
 
@@ -153,25 +160,31 @@ def _build_all_caches():
 def _collect_prebuild_result(future, name):
     """Collect one prebuild future, tolerating externally-healed caches.
 
-    If the builder raised but the cache file now exists and is non-empty
-    (e.g. it was rebuilt manually while the prebuild was running), print a
-    loud warning and treat the cache as ready instead of killing the run.
-    Otherwise re-raise the original error: a genuinely missing cache must
-    fail loudly, never silently skip (standing rule).
+    If the builder raised but the cache file now exists and is a VALID
+    cache (readable and non-empty — the same standard ensure_cache
+    applies to files it builds; see data.ensure_cache.validate_cache_file),
+    print a loud warning and treat the cache as ready instead of killing
+    the run. Otherwise re-raise the original error: a genuinely missing
+    (or corrupt) cache must fail loudly, never silently skip (standing
+    rule).
 
     Fixed Oct 18, 2026 (issue #67): pull_brodt_factors.py crashed early in
     prebuild (missing openpyxl); the stale exception sat in its future and
     killed the full run at collection time even though the cache had been
     rebuilt and was valid.
+    Extended Nov 14, 2026 (fix/fred-py314): existence alone is not a
+    re-verification — a crashed builder can leave a non-empty but corrupt
+    partial (header-only CSV, truncated parquet; issue #20), which the old
+    size>0 check blessed as healed. Validate readability too.
     """
     try:
         return future.result()
     except Exception as exc:
         path = os.path.join(HERE, "data", name)
-        if os.path.exists(path) and os.path.getsize(path) > 0:
+        if os.path.exists(path) and validate_cache_file(path, name):
             print(
                 f"[prebuild] WARNING: builder for {name} failed ({exc}), "
-                f"but {path} now exists (healed externally) — continuing",
+                f"but {path} now exists and validates (healed externally) — continuing",
                 flush=True,
             )
             return name
@@ -224,6 +237,69 @@ def load_stress_throttle_map():
     except FileNotFoundError:
         pass
     return m
+
+
+# ── stress-input fingerprint (fix 3, attempt-34 lesson) ──
+# In attempt 34 the HY-spread leg (FRED BAMLH0A0HYM2) of the stress score
+# was silently absent for the whole run: a stale fred_daily_cache.csv was
+# rejected, the live FRED download failed, and a bare except swallowed it.
+# The runner cannot see the component set actually used (that lives inside
+# strategy_stress_ensemble.py), but it CAN pin what it can see — the local
+# cache files feeding the score — and record their hashes + vintages per
+# shard, so a future component-drop is visible without reproduction.
+_STRESS_INPUT_FILES = ("fred_daily_cache.csv", "fred_cache.csv", "stress_throttle_map.csv")
+_STRESS_INPUTS_CACHE = None
+
+
+def _file_fingerprint(path):
+    """sha256 (first 16 hex) + size + mtime + last data date of one cache
+    file. Missing/unreadable files are reported, never fatal — the
+    fingerprint's job is to make the run's inputs visible."""
+    try:
+        _h = hashlib.sha256()
+        with open(path, "rb") as _f:
+            for _chunk in iter(lambda: _f.read(1 << 20), b""):
+                _h.update(_chunk)
+        _st = os.stat(path)
+        _info = {
+            "sha256": _h.hexdigest()[:16],
+            "bytes": _st.st_size,
+            "mtime_utc": datetime.utcfromtimestamp(_st.st_mtime).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        }
+        try:
+            _df = pd.read_csv(path, index_col=0, parse_dates=True)
+            _info["rows"] = int(len(_df))
+            if len(_df):
+                _info["last_date"] = str(_df.index.max().date())
+            if "BAMLH0A0HYM2" in _df.columns:
+                _s = _df["BAMLH0A0HYM2"].dropna()
+                if len(_s):
+                    _info["last_hy"] = str(_s.index.max().date())
+        except Exception:
+            pass
+        return _info
+    except FileNotFoundError:
+        return {"missing": True}
+    except OSError as _e:
+        return {"unreadable": f"{type(_e).__name__}: {_e}"}
+
+
+def stress_input_fingerprint():
+    """Hash + vintage the stress-score inputs (fix 3): the HY leg
+    (fred_daily_cache.csv) and the curve leg (fred_cache.csv) of the
+    stress score are local cache files, and stress_throttle_map.csv gates
+    which modes the score throttles. Hashed once per process (launch-time
+    values); recorded in the run log and in checkpoint state.json meta.
+    NOTE: the VIX/VIX3M/DXY legs are live Yahoo downloads with no local
+    file, and the component set actually used can only be recorded from
+    inside strategy_stress_ensemble.py — a follow-up hook for the owner
+    of that file, not added here."""
+    global _STRESS_INPUTS_CACHE
+    if _STRESS_INPUTS_CACHE is None:
+        _STRESS_INPUTS_CACHE = {
+            _name: _file_fingerprint(os.path.join(HERE, "data", _name)) for _name in _STRESS_INPUT_FILES
+        }
+    return _STRESS_INPUTS_CACHE
 
 
 SKIP_PLOTS = os.environ.get("SKIP_PLOTS", "0") == "1"
@@ -376,6 +452,68 @@ def _portfolio_returns(B, X, chunk_rows=1024):
         np.putmask(prod, np.isnan(prod), 0.0)
         out[i:j] = np.ascontiguousarray(prod.T).sum(axis=1)
     return pd.Series(out, index=B.index).dropna()
+
+
+def _apply_declared_fee(rets, B, X, fee):
+    """Net the strategy-declared transaction cost out of daily returns.
+
+    Fix-triage (a), 2026-11-19: the runner used to compute its summary
+    stats frictionless from B/X and ignore ``res.fee`` entirely, so every
+    fee-declaring strategy (rosaa 10 bps, gayedvix2 5 bps, erptiming /
+    sector_miao / finrl-phase-2 2 bps, brodt_regime 0.15%, finrl-phase-1
+    10 bps) printed gross-of-cost figures while ``res.equity`` was net.
+    Reported figures are now net of declared costs.
+
+    Convention — reused from ``AlgoResult._recalculate`` (result.py),
+    nothing invented here: the fee charged on day ``t`` is
+    ``sum |to_rebalance(B, X)[t]| * fee`` — traded notional at the
+    close-``t`` rebalance times the per-unit fee — subtracted from that
+    day's return (the return earned by ``B[t-1]`` over ``(t-1, t]``,
+    Convention A, same row the fee is charged against in result.py).
+    ``to_rebalance`` measures the trade against return-grown weights,
+    so a buy-and-hold position with no trading is charged 0; a plain
+    ``B.diff()`` would overcharge it. ``fee`` is ``res.fee`` as stored
+    by the ``AlgoResult`` fee setter: a per-asset Series indexed by the
+    strategy's X columns, or the float 0.0 default when the strategy
+    declares no fee.
+
+    Guarantees:
+    - Fee 0 / undeclared / all-zero: ``rets`` returned unchanged, so
+      those strategies are bit-identical to before.
+    - Legs the strategy's own X does not carry (runner-added BIL from
+      the stress throttle, synthesized CASH) have no entry in a Series
+      fee, so they contribute 0 — exactly as ``AlgoResult`` treats
+      them. No fee-declaring strategy is throttled today, so the
+      throttle-BIL case is currently moot.
+    - NaN-safe: warmup rows where B is NaN give a 0.0 fee (pandas
+      skipna sum), never a NaN return; the result is reindexed to
+      ``rets.index`` so no extra rows appear.
+    - Daily return factor floored at 1e-10, mirroring
+      ``AlgoResult._recalculate`` (``r = maximum(r, 1e-10)``); a fee
+      can only push the factor below zero on an already ~-100% day.
+    - Tax stats are untouched: ``get_tax_stats`` derives LT/ST split,
+      turnover and holding period from weights B only, so netting the
+      fee out of ``rets`` cannot double-count it there.
+    """
+    if fee is None:
+        return rets
+    if isinstance(fee, pd.Series):
+        if not (fee != 0).any():
+            return rets
+    elif isinstance(fee, dict):
+        fee = pd.Series(fee)
+        if not (fee != 0).any():
+            return rets
+    else:
+        try:
+            if float(fee) == 0.0:
+                return rets
+        except (TypeError, ValueError):
+            return rets
+    fee_cost = (to_rebalance(B, X).abs() * fee).sum(axis=1)
+    fee_cost = fee_cost.reindex(rets.index).fillna(0.0)
+    net = rets - fee_cost
+    return net.clip(lower=1e-10 - 1.0)
 
 
 def _append_missing_relatives(X, B, prices):
@@ -585,6 +723,121 @@ def find_tickers(obj, _seen=None, _depth=0, _legacy=False):
     return out
 
 
+def _mode_panel_universe(algo):
+    """Per-mode universe a strategy declares, for panel scoping (Nov 24, 2026).
+
+    Returns (tickers, column_scope): a set of tickers, or (None, False)
+    when the mode declares no per-mode universe (the caller then keeps
+    the module-wide panel exactly as before).
+
+    Priority — first non-empty declaration wins:
+      1. PANEL_UNIVERSE (explicit opt-in; gem4/haa3/paa2/dm3/...).
+      2. required_tickers() (per-mode declared tickers; CAA).
+      3. A `universe` attribute holding the mode's tickers (volretro).
+      4. A `tickers` attribute — list/set of tickers, or a role->ticker
+         dict (the standing ticker-role convention; commsat blend).
+      5. The instance's own discovered tickers (find_tickers): whatever
+         the mode stores in its attributes (LAA risky_assets/safe_asset/
+         pp_weights; any other attribute-held universe).
+
+    column_scope is True only for declarations that assert the handed
+    panel is complete for run(): PANEL_UNIVERSE, required_tickers()
+    and the `universe` attribute. Many run() implementations
+    blanket-strip the handed panel first (strip_until_all_tickers_valid),
+    so handing them extra columns would re-bind them to the module-wide
+    trim. For those, the column set is the declared universe UNION the
+    instance's own tickers, so a leg stored separately from the declared
+    universe (e.g. GTAA5's cash leg, held as self.cash / self.investable
+    rather than in self.universe) is never dropped. `tickers` /
+    find_tickers are need-lists that may omit a canary or benchmark
+    run() also reads (LAA's SPY is a code literal, not an attribute),
+    so they scope rows only and keep every column.
+
+    Only ticker-like strings count (TICKER_RE); labels, mode names and
+    prose are ignored. The caller intersects the set with the panel
+    columns, so names absent from the panel (e.g. LAA's all-NaN SCGDX,
+    or a fallback ticker) can never bind the trim.
+    """
+    own = getattr(algo, "PANEL_UNIVERSE", None)
+    if own:
+        try:
+            tickers = {t for t in own if isinstance(t, str) and t}
+        except TypeError:
+            tickers = set()
+        if tickers:
+            return tickers, True
+    req = getattr(algo, "required_tickers", None)
+    if callable(req):
+        try:
+            tickers = {t for t in find_tickers(req()) if isinstance(t, str) and t}
+        except Exception:
+            tickers = set()
+        if tickers:
+            return tickers | _instance_tickers(algo), True
+    _val = getattr(algo, "universe", None)
+    if _val:
+        tickers = {t for t in find_tickers(_val) if isinstance(t, str) and t}
+        if tickers:
+            return tickers | _instance_tickers(algo), True
+    _val = getattr(algo, "tickers", None)
+    if _val:
+        tickers = {t for t in find_tickers(_val) if isinstance(t, str) and t}
+        if tickers:
+            return tickers, False
+    tickers = _instance_tickers(algo)
+    return (tickers, False) if tickers else (None, False)
+
+
+def _instance_tickers(algo):
+    """Ticker-like strings the mode's own instance holds (find_tickers)."""
+    return {t for t in find_tickers(algo) if isinstance(t, str) and t}
+
+
+def _prepare_panel_for_mode(algo, sub):
+    """Prepare one mode's panel with per-mode scoping (Nov 24, 2026).
+
+    The default Algo.prepare_panel trims to the common valid period of
+    every column in the handed panel — the module's whole DATA_SOURCES
+    list — so a mode is bound by tickers it never holds (audit
+    2026-11-24 §cross-cutting #2: LAA bound by SHV, CAA by WOOD).
+    When the mode declares its own universe (_mode_panel_universe),
+    trim rows on that universe only; when the declaration asserts the
+    panel is complete for run() (PANEL_UNIVERSE / required_tickers() /
+    `universe`), hand run() only the declared universe plus the
+    instance's own tickers — the existing PANEL_UNIVERSE semantic — so
+    a blanket strip inside run() cannot re-bind the mode to the
+    module-wide trim. Otherwise all columns are KEPT, so a strategy
+    can still read a ticker outside its universe (e.g. LAA's SPY
+    canary) — only the row trim is scoped.
+
+    Strategies that override prepare_panel own their panel contract
+    (compute-then-trim: PAA, defrot, cashtrigger, lazy, ...) and are
+    called exactly as before — never pre-trimmed. Modes with no declared
+    universe keep the default trim unchanged.
+    """
+    if type(algo).prepare_panel is not Algo.prepare_panel:
+        return algo.prepare_panel(sub)
+    universe, column_scope = _mode_panel_universe(algo)
+    if universe:
+        _default = sub.dropna(axis=0, how="any")
+        if column_scope:
+            _keep = [c for c in sub.columns if c in universe]
+            if _keep:
+                sub = sub[_keep]
+        _cols = [c for c in sub.columns if c in universe]
+        if _cols:
+            _scoped = sub.dropna(axis=0, how="any", subset=_cols)
+            if len(_scoped) > len(_default):
+                print(
+                    f"  panel-scope {type(algo).__name__}: {len(_cols)} tickers, "
+                    f"panel starts {_scoped.index[0].date()} "
+                    f"(module trim {_default.index[0].date()})",
+                    flush=True,
+                )
+            return _scoped
+    return algo.prepare_panel(sub)
+
+
 def registry_for_class(mod, cls):
     """Match a MODE_REGISTRY dict to a class.
 
@@ -637,6 +890,78 @@ def registry_for_class(mod, cls):
             ",".join(probe_failures),
         )
     return None
+
+
+def _registry_modes_for_class(mod, cls):
+    """Legacy inference: the mode list registry_for_class() implies for cls.
+
+    Returns (modes, registry_name), or (None, None) when no registry
+    matches (standalone class). For mode->class registries only the modes
+    mapped to cls are returned; for config-dict registries all keys.
+    """
+    reg = registry_for_class(mod, cls)
+    if not reg:
+        return None, None
+    reg_name, reg_dict = reg
+    vals = list(reg_dict.values())
+    is_class_registry = vals and all(inspect.isclass(v) for v in vals)
+    modes = [m for m in reg_dict if not (is_class_registry and reg_dict[m] is not cls)]
+    return modes, reg_name
+
+
+def declared_modes(mod, cls):
+    """Explicit MODES declaration for a class, or None if the module does not declare it.
+
+    Module-level MODES is a dict {class_name: [mode, ...]}. A standalone
+    class (no from_registry) declares a single mode named after the class.
+    A single string entry is accepted and treated as a one-mode list.
+    """
+    modes_decl = getattr(mod, "MODES", None)
+    if not isinstance(modes_decl, dict):
+        return None
+    entry = modes_decl.get(cls.__name__)
+    if entry is None:
+        return None
+    if isinstance(entry, str):
+        return [entry]
+    return list(entry)
+
+
+def modes_for_class(mod, cls):
+    """(modes, source) for planning a class. Declared MODES wins (#31).
+
+    Returns (list_of_modes, "declared" | "inferred") or (None, "standalone")
+    for a class with no registry (constructed directly, one run).
+    When MODES is present but disagrees with the registry, a warning names
+    the drift and the declaration still wins. When MODES is absent the
+    legacy registry inference runs with a warning, so a file that forgets
+    its declaration still runs instead of silently dropping modes.
+    """
+    declared = declared_modes(mod, cls)
+    if declared is not None:
+        inferred, _reg_name = _registry_modes_for_class(mod, cls)
+        if inferred is not None and set(inferred) != set(declared):
+            log.warning(
+                "MODES drift in %s.%s: declared %s but registry infers %s "
+                "(declared wins; update MODES or the registry)",
+                getattr(mod, "__name__", mod),
+                cls.__name__,
+                sorted(declared),
+                sorted(inferred),
+            )
+        return declared, "declared"
+    inferred, _reg_name = _registry_modes_for_class(mod, cls)
+    if inferred is not None:
+        log.warning(
+            "%s.%s has no MODES declaration; inferring %d modes from the registry "
+            "(add MODES = {%r: [...]} to the module)",
+            getattr(mod, "__name__", mod),
+            cls.__name__,
+            len(inferred),
+            cls.__name__,
+        )
+        return inferred, "inferred"
+    return None, "standalone"
 
 
 def _write_run_provenance(path, **fields):
@@ -738,6 +1063,23 @@ def main():
         "data vintage, plan hash, and speed-run checks still apply. Prints "
         "a loud warning naming the old and new commits.",
     )
+    parser.add_argument(
+        "--mode",
+        dest="modes",
+        metavar="NAME",
+        action="append",
+        default=None,
+        help="Run only these modes (repeatable or comma-separated, e.g. "
+        "--mode gem4 --mode haa). Matches the declared mode name; a "
+        "standalone run matches its class name. Exits non-zero if no "
+        "planned run matches.",
+    )
+    parser.add_argument(
+        "--plan-only",
+        action="store_true",
+        help="Print the planned runs (file, label) and exit without running "
+        "anything. Use with --mode to verify a mode filter.",
+    )
     args = parser.parse_args()
     if args.speed_run:
         os.environ["TAA_SKIP_TAX_STATS"] = "1"
@@ -768,6 +1110,12 @@ def main():
         _strategy_filter = args.strategy
         # Don't build all caches upfront; let ensure_cache build on demand
         print(f"Single-strategy mode: {_strategy_filter}", flush=True)
+    elif os.environ.get("FILE_FILTER") or os.environ.get("SHARD"):
+        # PREBUILD-01 (Oct 17, 2026): a FILE_FILTER/SHARD run selects a subset
+        # of files; prebuilding every cache in the library made it fail on
+        # caches none of its files read (e.g. an offline snapshot without
+        # pcr.csv). Like --strategy, build on demand via ensure_cache().
+        print("Subset run (FILE_FILTER/SHARD): caches build on demand", flush=True)
     else:
         _build_all_caches()  # up-front cache build (#69: no longer at import time)
     files = sorted(glob.glob(os.path.join(HERE, "strategy_*.py")))
@@ -839,6 +1187,15 @@ def main():
             reason = "skipped (needs FMP_API_KEY): " + reason
         omitted.append((label, reason, "legit" if legit else "unexpected"))
 
+    # --mode NAME (#31): run only matching modes (declared mode name; a
+    # standalone run matches its class name). Repeatable / comma-separated.
+    _mode_filter = None
+    if args.modes:
+        _mode_filter = set()
+        for _m in args.modes:
+            _mode_filter.update(x.strip() for x in _m.split(",") if x.strip())
+        print(f"--mode filter: {sorted(_mode_filter)}", flush=True)
+
     print(">>> Loading FRED UNRATE for RAA/LAA...", flush=True)
     ue_rate = load_fred_with_fallback("UNRATE")
 
@@ -900,18 +1257,18 @@ def main():
             continue
 
         for cls in classes:
-            reg = registry_for_class(mod, cls)
-            if reg:
-                reg_name, reg_dict = reg
-                # For mode->class registries, only try modes mapped to this cls;
-                # for config-dict registries, try all modes.
-                reg_vals = list(reg_dict.values())
-                is_class_registry = reg_vals and all(inspect.isclass(v) for v in reg_vals)
-                for mode in reg_dict:
-                    if is_class_registry and reg_dict[mode] is not cls:
+            # #31: modes come from the module's declared MODES dict; the
+            # legacy registry inference is only the fallback (see
+            # modes_for_class). A class WITHOUT from_registry is standalone
+            # regardless of MODES: one run, constructed directly, mode name
+            # = class name (its MODES entry, if present, is just [cls]).
+            _modes, _source = modes_for_class(mod, cls)
+            if _modes is not None and hasattr(cls, "from_registry"):
+                for mode in _modes:
+                    if _mode_filter is not None and mode not in _mode_filter:
                         continue
                     try:
-                        if cls.__name__ in ("RiskAdjustedAllocation", "BondUI1"):
+                        if cls.__name__ in ("RiskAdjustedAllocation", "BondUI1", "LethargicAssetAllocation"):
                             algo = cls.from_registry(mode, ue_rate=ue_rate)
                         else:
                             algo = cls.from_registry(mode)
@@ -927,6 +1284,8 @@ def main():
                         label = f"{cls.__name__} [{mode}]"
                     plan.append((mod_name, label, algo, cls, ""))
             else:
+                if _mode_filter is not None and cls.__name__ not in _mode_filter:
+                    continue
                 try:
                     algo = cls()
                 except Exception as e:
@@ -935,6 +1294,14 @@ def main():
                 plan.append((mod_name, f"{cls.__name__}", algo, cls, ""))
 
     print(f"Planned runs: {len(plan)}  (omitted at build: {len(omitted)})", flush=True)
+    if _mode_filter is not None and not plan:
+        print(f"!!! --mode matched no planned runs: {sorted(_mode_filter)}", flush=True)
+        sys.exit(1)
+    if args.plan_only:
+        for _f, _label, _a, _c, _t in plan:
+            print(f"  {_f} :: {_label}", flush=True)
+        print(f"--plan-only: {len(plan)} planned runs, exiting without running.", flush=True)
+        sys.exit(0)
 
     # ── ticker discovery + one shared download ──
     union = set(get_all_known_tickers()) | {"SPY", "BIL", "^IRX", "^GSPC", "CASH"}
@@ -950,184 +1317,14 @@ def main():
     # Oct 12, 2026: filter out non-ticker strings that pollute the union
     # (FRED series names, factor names, strategy names, etc.). These cause
     # Yahoo download errors and waste time.
-    _NON_TICKERS = {
-        # FRED series
-        "DFF",
-        "BAA",
-        "RRSFS",
-        "HOUST",
-        "KCFSI",
-        "TB3MS",
-        "GS10",
-        "DFII10",
-        "DGS10",
-        "DTB3",
-        "UNRATE",
-        "INDPRO",
-        "PERMIT",
-        "IPDCONGD",
-        "CPIAUCSL",
-        "BAMLH0A0HYM2",
-        "M1346BUSM156NNBR",
-        "DGS1",
-        "DGS2",
-        "FEDFUNDS",
-        "TBILL",
-        "T5YIE",
-        # Factor names (Fama-French, etc.)
-        "HML",
-        "RMW",
-        "QMJ",
-        "CMA",
-        "MKT-RF",
-        "SMB",
-        "MOM",
-        "ST_REV",
-        "TSMOM",
-        "BM",
-        "IRX",
-        # Strategy/mode names that leak in
-        "BLL1992",
-        "RSI2",
-        "DAA",
-        "CAA",
-        "AWEA",
-        "SOP",
-        "NORMAL",
-        "VOL",
-        "SYSTEMIC",
-        "IXTSM",
-        "WARMUP",
-        "GTAA",
-        "OOPS",
-        # "GEM" is gem4's label default (label="GEM"), not a holding; the
-        # real Goldman EM ETF GEM (2015-09) truncated gem4 to 2016-09-30
-        # once Yahoo started returning it (Oct 15 2026).
-        "GEM",
-        # Metric name in source strings; Yahoo returns a real "CAGR" series
-        # from 2009-07 that would truncate the common period (Oct 15 2026).
-        "CAGR",
-        # Day names / misc
-        "W-FRI",
-        "W-WED",
-        "Y",
-        "L1",
-        "L2",
-        "L3",
-        "K",
-        # CBOE index names (not Yahoo tickers)
-        "BXMD",
-        "BXY",
-        "SMILE",
-        "RXM",
-        "CNDR",
-        "LMMS",
-        "BXM",
-        "BXMC",
-        "VXTH",
-        "PUTY",
-        "WPUT",
-        "PPUT",
-        "PUT",
-        "CLLZ",
-        "LOVOL",
-        "SLSQP",
-        "CMBO",
-        "BFLY",
-        "CLL",
-        # Other non-tickers
-        "SBG",
-        "TNX",
-        "VIX",
-        "VIX3M",
-        "SPX",
-        "SCGDX",
-        # Pseudo-assets (zero-yield cash legs, etc.)
-        "CASH",
-        # Invalid composites (also filtered by "/" check below)
-        "GLD/TLT",
-        "SPY/IEF",
-        "VNQ/IEF",
-        "IEF/TIP/BIL",
-        "XLU/XLP/XLV",
-        # FRED series missed earlier (Oct 15, 2026 download audit)
-        "M2REAL",
-        "WPSID62",
-        "DGS3MO",
-        "VIXCLS",
-        "CPILFESL",
-        "DCOILWTICO",
-        "PCOPPUSDM",
-        # Strategy/mode/optimizer names leaking via tickers_from_source
-        "CPPI",
-        "FAA",
-        "HAA",
-        "EAA",
-        "HRP",
-        "L-BFGS-B",
-        "VOL-MANAGED",
-        "LTDC-HRP",
-        "OLPSFTL",
-        "OLPSKTPTSCRP",
-        "AOLNPM",
-        "DLTIIT",
-        # English words / misc non-tickers (Oct 15, 2026 download audit)
-        "BONDS",
-        "STOCKS",
-        "SIMPLE",
-        "YES",
-        "OFF",
-        "FAIL",
-        "PASS",
-        "MISSED",
-        "BETTER",
-        "WORSE",
-        "HIGHER",
-        "IMPROVED",
-        "FLAT",
-        "DAY",
-        "QUARTER",
-        "ANSWERS",
-        "COOP",
-        "SEE",
-        "QTAA",
-        "MISS",
-        "RECESS2",
-        "RECESS3",
-        "RECESS4",
-        "RECESS5",
-        "YYYY-MM-DD",
-        # Round 2 (Oct 16, 2026): more junk from download audit
-        "PAYEMS",
-        "TBOND",
-        "KISS",
-        "GSPC",
-        "GDP",
-        "GFC",
-        "HFEA",
-        "HY-IG",
-        "AL",
-        "CA",
-        "CH",
-        "FI",
-        "GB",
-        "JP",
-        "LA",
-        "LR",
-        "DNS",
-        "RBI",
-        "ROR",
-        # Oct 16, 2026 download audit (main): more junk tokens
-        "D-10",
-        "OK",
-        "SP500",
-        "NDX",
-        "GSAVE",
-        "ERN12",
-        "MG99",
-        "TCODE",
-        "GPDI",
-    }
+    # Nov 20, 2026: single source of truth -- tools/collect_tickers.py
+    # NON_TICKERS. The local snapshot this replaces is deleted; its extra
+    # entries (e.g. "GEM", "CPPI", "FAA"/"HAA"/"EAA", English words) never
+    # occur in the seed union (universe8 + lazy + hardcoded), so the
+    # filtered union is identical (236 tickers either way; only CASH and
+    # SCGDX are removed). Per-run tickers bypass this filter entirely
+    # (added to the union after it, "/" + blank only).
+    _NON_TICKERS = set(_collect_tickers_mod().NON_TICKERS)
     union = {t for t in union if t not in _NON_TICKERS and "/" not in t and t.strip() != ""}
     per_run_tickers = []
     # TAA_DISCOVERY_DUMP=path: write per-run old (regex) vs new (definition)
@@ -1317,7 +1514,15 @@ def main():
     print(f"prices: {prices.shape} {prices.index[0].date()} -> {prices.index[-1].date()}", flush=True)
     valid60 = {c for c in prices.columns if prices[c].notna().sum() >= 60}
     print(f"{len(valid60)}/{len(prices.columns)} columns have usable data", flush=True)
-    per_run_tickers = [(tk_obj | (tk_src & valid60)) for tk_obj, tk_src in per_run_tickers]
+    # Deterministic ticker order (Nov 18, 2026): tk_obj/tk_src are sets, so
+    # iterating them varied per process (PYTHONHASHSEED) and the panel column
+    # order handed to each strategy varied with it. Strategies that break
+    # ties by column position (e.g. faa2 rank(method="first")) then produced
+    # different results run to run (faa2 CAGRs 7.22/7.55/8.35/7.27% across
+    # four runs). Sort once here so every downstream panel is in alphabetical
+    # ticker order; downstream uses only iterate / sorted() / set() over tk,
+    # so a list is a drop-in replacement for the set.
+    per_run_tickers = [sorted(tk_obj | (tk_src & valid60)) for tk_obj, tk_src in per_run_tickers]
 
     _spy_px0 = prices["SPY"].dropna()
     benchmark = _spy_px0 / _spy_px0.iloc[0]
@@ -1362,6 +1567,10 @@ def main():
             "plan_hash": _ckpt_plan_hash(),
             "speed_run": bool(args.speed_run),
             "shard_suffix": _shard_suffix,
+            # Fix 3: stress-score input fingerprint (cache hashes +
+            # vintages) so a future component-drop is visible per shard
+            # in the checkpoint itself, not just the console log.
+            "stress_inputs": stress_input_fingerprint(),
         }
 
     def _ckpt_write_state(completed_count):
@@ -1382,10 +1591,29 @@ def main():
         state-independent work is done; state.json is bumped after this, so a
         torn record is simply re-run on resume."""
         os.makedirs(_CKPT_RECORDS, exist_ok=True)
-        rec = {"plan_index": idx, "plan_label": plan_label, "entries": {}}
+        # Fix 4: stamp each record with the vintage it was computed under.
+        # The shard-level state.json gate cannot catch a stale record that
+        # survives a fresh launch (state.json is reset at launch); the
+        # per-record stamp is what lets _ckpt_load / finalize reject it.
+        rec = {
+            "plan_index": idx,
+            "plan_label": plan_label,
+            "vintage": {
+                "git_commit": _ckpt_meta_static["git_commit"],
+                "data_as_of": _ckpt_meta_static["data_as_of"],
+                "plan_hash": _ckpt_meta_static["plan_hash"],
+            },
+            "entries": {},
+        }
         for _el in entry_labels:
             _fp = results_summary[_el].get("_fp")
             _w = _WEIGHTS_BY_EQUITY.get((_el, _fp), _WEIGHTS_BY_EQUITY.get(_fp))
+            # MEM-02 (Oct 17, 2026): the record only feeds current_composition()
+            # (weights.iloc[-1]) at finalize, so persist just the last row.
+            # Full frames made the checkpoint 5.2 GB (one record 86 MB) and
+            # every finalize unpickled them all.
+            if isinstance(_w, pd.DataFrame) and len(_w) > 1:
+                _w = _w.iloc[[-1]].copy()
             rec["entries"][_el] = {
                 "stats": results_summary[_el],
                 "tickers": strategy_tickers_audit.get(_el, ""),
@@ -1434,6 +1662,82 @@ def main():
                     _WEIGHTS_BY_EQUITY[(_el, _fpk) if _el else _fpk] = _w
             strategy_tickers_audit[_el] = _ent.get("tickers", "")
             _data_used[_el] = _ent.get("data_used", {})
+
+    def _ckpt_quarantine(_path):
+        """Move a rejected record out of records/ — finalize streams every
+        .pkl in that folder, so a rejected (stale) record left in place would
+        resurface in the final summary if its re-run SKIPs."""
+        try:
+            _qd = os.path.join(_CKPT_DIR, "rejected")
+            os.makedirs(_qd, exist_ok=True)
+            os.replace(_path, os.path.join(_qd, os.path.basename(_path)))
+        except OSError as _e:
+            print(f"!!! could not move rejected record {_path}: {_e}", flush=True)
+
+    def _ckpt_record_vintage_ok(_rec, _now, _allow_code_change=False):
+        """Per-record vintage check (fix 4, attempt-34 latent hole).
+        Returns (ok, reason). A record whose stamped vintage differs from
+        the current run must never be restored silently — it is quarantined
+        and re-run. Records written before the stamp existed have no
+        vintage; they are accepted — the shard-level state.json gate in
+        _ckpt_load still covers them on --resume."""
+        _v = _rec.get("vintage")
+        if not isinstance(_v, dict):
+            return True, ""
+        _bad = []
+        if str(_v.get("data_as_of")) != str(_now.get("data_as_of")):
+            _bad.append(f"data_as_of: record={_v.get('data_as_of')!r} now={_now.get('data_as_of')!r}")
+        if str(_v.get("plan_hash")) != str(_now.get("plan_hash")):
+            _bad.append(f"plan_hash: record={_v.get('plan_hash')!r} now={_now.get('plan_hash')!r}")
+        if str(_v.get("git_commit")) != str(_now.get("git_commit")) and not _allow_code_change:
+            _bad.append(f"git_commit: record={str(_v.get('git_commit'))[:8]!r} now={str(_now.get('git_commit'))[:8]!r}")
+        return (not _bad), "; ".join(_bad)
+
+    def _ckpt_clear_stale_records():
+        """Fresh launch (fix 4, attempt-34 latent hole): state.json is
+        reset at launch but records/ was NOT cleared — a surviving old
+        record whose label matches the current plan would be silently
+        restored by a later --resume (the state.json gate cannot catch it:
+        it was already reset). Move the old records aside (one previous
+        generation kept for forensics) and start empty."""
+        if not os.path.isdir(_CKPT_RECORDS):
+            return
+        _old = [f for f in os.listdir(_CKPT_RECORDS) if f.endswith(".pkl")]
+        if not _old:
+            return
+        for _d in os.listdir(_CKPT_DIR):
+            if _d.startswith("records.prev-"):
+                shutil.rmtree(os.path.join(_CKPT_DIR, _d), ignore_errors=True)
+        _stamp = _ckpt_meta_static["started_utc"].replace(":", "").replace("-", "")
+        _arch = os.path.join(_CKPT_DIR, f"records.prev-{_stamp}-{os.getpid()}")
+        try:
+            os.replace(_CKPT_RECORDS, _arch)
+        except OSError as _e:
+            print(f"!!! fresh launch: could not archive stale records ({_e}); deleting instead", flush=True)
+            shutil.rmtree(_CKPT_RECORDS, ignore_errors=True)
+            return
+        print(
+            f">>> fresh launch: moved {len(_old)} stale checkpoint record(s) to {_arch} "
+            "(old records are never restored)",
+            flush=True,
+        )
+
+    def _ckpt_snapshot_stress_inputs():
+        """Fix 3: snapshot fred_daily_cache.csv (the HY leg of the stress
+        score) into the checkpoint dir at launch, so the exact inputs the
+        run started from survive even if the live cache is rewritten
+        mid-run. On --resume the launch snapshot is kept, not
+        overwritten."""
+        _src = os.path.join(HERE, "data", "fred_daily_cache.csv")
+        _dst = os.path.join(_CKPT_DIR, "fred_daily_cache.snapshot.csv")
+        if args.resume and os.path.isfile(_dst):
+            print(f">>> stress-inputs: keeping launch snapshot {_dst}", flush=True)
+            return
+        try:
+            shutil.copyfile(_src, _dst)
+            print(f">>> stress-inputs: snapshotted fred_daily_cache.csv -> {_dst}", flush=True)
+        except OSError as _e:
+            print(f"!!! stress-inputs: could not snapshot fred_daily_cache.csv: {_e}", flush=True)
 
     def _ckpt_load():
         """Load checkpoint for --resume. Restores results/equity/audit state
@@ -1517,6 +1821,7 @@ def main():
             if _rec.get("plan_index") != _i:
                 print(f"!!! checkpoint record {_i} index mismatch; re-running plan entry {_i}", flush=True)
                 _skipped.append(_i)
+                _ckpt_quarantine(_p)
                 continue
             _plan_label = plan[_i][1]
             if _rec.get("plan_label") != _plan_label:
@@ -1526,6 +1831,18 @@ def main():
                     flush=True,
                 )
                 _skipped.append(_i)
+                _ckpt_quarantine(_p)
+                continue
+            # Fix 4: per-record vintage — a stale record whose label
+            # matches the current plan must not be restored silently.
+            _vok, _vwhy = _ckpt_record_vintage_ok(_rec, _now, args.resume_allow_code_change)
+            if not _vok:
+                print(
+                    f"!!! checkpoint record {_i} vintage mismatch ({_vwhy}); re-running plan entry {_i}",
+                    flush=True,
+                )
+                _skipped.append(_i)
+                _ckpt_quarantine(_p)
                 continue
             _ckpt_restore_record(_rec, _heavy=False)
             _done.add(_i)
@@ -1548,6 +1865,10 @@ def main():
     else:
         _resume_done = set()
         os.makedirs(_CKPT_DIR, exist_ok=True)
+        # Fix 4: a fresh launch must not leave a previous run's records in
+        # place — state.json is reset below, so a surviving old record
+        # would be silently restored by a later --resume.
+        _ckpt_clear_stale_records()
         with open(_CKPT_LOG, "a") as _f:
             _f.write(
                 f"=== run started {_ckpt_meta_static['started_utc']} "
@@ -1555,12 +1876,26 @@ def main():
             )
         _ckpt_write_state(0)
         print(f">>> checkpointing to {_CKPT_DIR} (--resume can continue this run)", flush=True)
+    # Fix 3: snapshot the HY cache into the checkpoint dir at launch.
+    _ckpt_snapshot_stress_inputs()
 
     # Per-strategy stress-throttle lock-in: strategies whose Oct-10 test
     # verdict was IMPROVED (meaningful gain) run throttled by default.
     throttle_map = load_stress_throttle_map()
     n_thr = sum(1 for v in throttle_map.values() if v < 1.0)
     print(f"stress-throttle lock-in: {n_thr} labels at 0.5, {len(throttle_map) - n_thr} at 1.0", flush=True)
+    # Fix 3 (attempt-34 lesson): pin + record the stress-score inputs per
+    # shard — file hashes and cache vintages in the run log and in
+    # checkpoint state.json meta, so a future component-drop is visible
+    # without reproduction.
+    _stress_inputs = stress_input_fingerprint()
+    print(f">>> stress-inputs: {json.dumps(_stress_inputs, sort_keys=True)}", flush=True)
+    for _fn, _info in sorted(_stress_inputs.items()):
+        if _info.get("missing"):
+            print(
+                f"!!! stress-inputs: {_fn} MISSING from data/ — the stress score will fall back to a live download",
+                flush=True,
+            )
 
     def record(label, equity, port_rets, weights, tickers_str, file_tag="", algo=None):
         eq = pd.Series(equity).dropna()
@@ -1622,7 +1957,12 @@ def main():
         # (default: trim to the common valid period). Strategies that
         # compute rolling indicators on full history override the hook to
         # keep their warmup history instead of having it trimmed away.
-        sub = algo.prepare_panel(sub)
+        # Nov 24, 2026: per-mode panel scoping — when the mode declares
+        # its own universe, _prepare_panel_for_mode trims rows on that
+        # universe only (module-wide binders like LAA's SHV / CAA's WOOD
+        # no longer truncate the mode); overrides and undeclared modes
+        # keep the previous behavior exactly.
+        sub = _prepare_panel_for_mode(algo, sub)
         if len(sub) < 120:
             raise ValueError(f"insufficient common history ({len(sub)} rows)")
         res = algo.run(sub)
@@ -1649,6 +1989,10 @@ def main():
         for _cc in _missing_cash:
             X[_cc] = 1.0
         rets = _portfolio_returns(B, X)
+        # Fix-triage (a), 2026-11-19: net the strategy-declared fee
+        # (res.fee) out of returns — see _apply_declared_fee. Fee 0 /
+        # undeclared returns rets unchanged (bit-identical).
+        rets = _apply_declared_fee(rets, B, X, getattr(res, "fee", None))
         _check_returns_sane(label, rets)
         if not STRESS_TEST:
             del X, res  # MEM-05: drop our refs to the strategy's frames before record()
@@ -1667,6 +2011,9 @@ def main():
                 # (price relatives, never raw prices).
                 Xt = _append_missing_relatives(Xt, Bt, prices)
                 rt = (Bt.shift(1) * (Xt - 1)).sum(axis=1).dropna()
+                # Fix-triage (a): same declared-fee netting as the
+                # canonical path, on the throttled weights.
+                rt = _apply_declared_fee(rt, Bt, Xt, getattr(res, "fee", None))
                 _check_returns_sane(label + " [stress]", rt)
                 if len(rt) >= 30:
                     record(label + " [stress]", (1 + rt).cumprod(), rt, Bt, tickers_str, file_tag)
@@ -1932,6 +2279,35 @@ def main():
                     )
                 except Exception as e:
                     _omit(f"LAA {laa_key}", f"{type(e).__name__}: {str(e)[:140]}")
+            # ── bespoke: LAA2 classic_laa_ext_gcf (lowdd _ext, Nov 25 2026) ──
+            # Same Classic Keller LAA rules; the 25% gold sleeve is the chain-linked
+            # GC=F -> GLD series (seam 2004-11-18). Panel must include GC=F (the
+            # splice leg) alongside GLD. "classic_laa_ext_gcf" is NOT in
+            # strategy_laa2.py MODES (removed on merge to avoid a duplicate row
+            # under the generic label "LethargicAssetAllocation
+            # [classic_laa_ext_gcf]").
+            try:
+                _ext_lp = get_safe(["QQQ", "IWD", "GLD", "GC=F", "IEF", "SHY", "VFINX", "SPY"])
+                if _ext_lp.empty or len(_ext_lp) < 100:
+                    raise ValueError("no data")
+                _ext_algo = LethargicAssetAllocation(
+                    risky_assets=["QQQ", "IWD", "GOLD", "IEF"],
+                    safe_asset="SHY",
+                    pp_weights={"QQQ": 0.25, "IWD": 0.25, "GOLD": 0.25, "IEF": 0.25},
+                    gold_ticker="GOLD",
+                )
+                _ext_res = _ext_algo.run(_ext_lp, mode="classic_laa", ue_rate=ue_rate)
+                _ext_rets = (_ext_res.B.shift(1) * (_ext_res.X - 1)).sum(axis=1).dropna()
+                record(
+                    "LAA Classic Keller LAA_ext_gcf",
+                    (1 + _ext_rets).cumprod(),
+                    _ext_rets,
+                    _ext_res.B,
+                    "QQQ, IWD, GLD, GC=F, IEF, SHY, VFINX, SPY",
+                    "strategy_laa2.py",
+                )
+            except Exception as e:
+                _omit("LAA Classic Keller LAA_ext_gcf", f"{type(e).__name__}: {str(e)[:140]}")
         except Exception as e:
             _omit("LAA2", f"{type(e).__name__}: {str(e)[:140]}")
         else:
@@ -1988,6 +2364,27 @@ def main():
             _rets = (res.B.shift(1) * (res.X - 1)).sum(axis=1).dropna()
             record("GTT_Strategy", (1 + _rets).cumprod(), _rets, res.B, "SPY, BIL", "strategy_gtt.py")
             omitted[:] = [o for o in omitted if o[0] != "GTT_Strategy" and not o[0].startswith("strategy_gtt.")]
+            # ── low-drawdown _ext twin (Nov 25 2026, batch D2): the
+            # bespoke block above is the only path that produces the
+            # bare "GTT_Strategy" row (default mode="original"); the
+            # registry path produces "GTT_Strategy [original]" and
+            # "[redux]". This twin is the _ext analogue: same "original"
+            # logic, held cash = synthetic DTB3-accrued T-bill series
+            # ("TBILL", built in GTT_Strategy.run() from FRED DTB3),
+            # panel SPY-only so nothing re-binds to BIL 2007. Additive
+            # only; the original block above is untouched.
+            g_ext = GTT_Strategy(safe_asset="TBILL", mode="original")
+            res_ext = g_ext.run(prices[["SPY"]].ffill(), _econ)
+            _rets_ext = (res_ext.B.shift(1) * (res_ext.X - 1)).sum(axis=1).dropna()
+            record(
+                "GTT_Strategy_ext",
+                (1 + _rets_ext).cumprod(),
+                _rets_ext,
+                res_ext.B,
+                "SPY, TBILL",
+                "strategy_gtt.py",
+            )
+            omitted[:] = [o for o in omitted if o[0] != "GTT_Strategy_ext"]
         except Exception as e:
             _omit("GTT_Strategy", f"{type(e).__name__}: {str(e)[:140]}")
             print(f"  SKIP GTT_Strategy: {type(e).__name__}: {str(e)[:100]}", flush=True)
@@ -2015,7 +2412,27 @@ def main():
                 continue
             try:
                 with open(os.path.join(_CKPT_RECORDS, _fn), "rb") as _f:
-                    _ckpt_restore_record(pickle.load(_f), _heavy=True)
+                    _rec = pickle.load(_f)
+                # Fix 4: finalize streams every .pkl in records/ — validate
+                # index / label / vintage here too, so a stale record can
+                # never resurface in the summary for a mode that SKIPped.
+                _fi = int(_fn[:5])
+                if _fi >= len(plan):
+                    _fok, _fwhy = False, f"index {_fi} beyond plan length ({len(plan)})"
+                elif _rec.get("plan_index") != _fi:
+                    _fok, _fwhy = False, "plan_index mismatch"
+                elif _rec.get("plan_label") != plan[_fi][1]:
+                    _fok, _fwhy = False, f"label mismatch ({_rec.get('plan_label')!r} vs plan {plan[_fi][1]!r})"
+                else:
+                    _fok, _fwhy = _ckpt_record_vintage_ok(_rec, _ckpt_meta_static, args.resume_allow_code_change)
+                if not _fok:
+                    print(
+                        f"!!! finalize: record {_fn} rejected ({_fwhy}); quarantining, not restoring",
+                        flush=True,
+                    )
+                    _ckpt_quarantine(os.path.join(_CKPT_RECORDS, _fn))
+                    continue
+                _ckpt_restore_record(_rec, _heavy=True)
                 _n_rec += 1
             except Exception as _e:
                 print(f"!!! finalize: record {_fn} unreadable ({type(_e).__name__}); skipping", flush=True)

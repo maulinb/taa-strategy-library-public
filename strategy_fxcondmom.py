@@ -53,6 +53,30 @@ SOURCE:
         rule is trailing-36m; ours uses trailing-36m with min 24 obs.
       * Execution: month-end signal, one-day execution lag (Convention A);
         paper assumes month-end close execution.
+      * Fix 2026-11-14 (Pattern-B double-lag, cf. #81/PR #83): run()
+        built hold_m = B_m.shift(1) and ffilled from month-end labels,
+        so the month-t decision only reached B_d from the month-(t+1)
+        label and the runner held it from month t+2 — every signal
+        traded a month late. B_d is now ffilled directly from B_m
+        (decision-date aligned, Convention A as stated above). Runner
+        trial (data asof 2026-11-13; window ends 2026-02-27 on FRED
+        rates): unconditional -2.49% / -0.25 / -51.26% (was -2.52% /
+        -0.25 / -54.58%), conditional 2.11% / 0.22 / -18.69% (was 2.51%
+        / 0.25 / -21.83%), fd 1.10% / 0.11 / -24.16% (was 2.68% / 0.27
+        / -27.98%), fxvol -1.21% / -0.12 / -42.26% (was -2.96% / -0.30
+        / -54.84%), dispersion -0.33% / -0.03 / -30.68% (was -3.09% /
+        -0.31 / -58.40%). Note the fd gate's CAGR falls: the month of
+        lag had flattered it. Re-measured Nov 19, 2026 after the #208
+        fd_d fix (daily carry leg no longer shifted an extra month;
+        window 2006-05-31 -> 2026-02-27): unconditional -2.58% / -0.26
+        / -53.44%, conditional 2.08% / 0.21 / -20.26%, fd 1.12% / 0.11
+        / -25.79%, fxvol -1.19% / -0.12 / -42.50%, dispersion -0.22% /
+        -0.02 / -27.21%. The fd_d remainder is numerically negligible
+        (conditional moves -0.01pp); the Nov-14 vs Nov-19 level
+        differences are data vintage. The forensic-audit MAJOR finding is
+        resolved by this fix; the audit verdict flips MAJOR -> CLEAN
+        when data/library_ranking_prelim.csv (gitignored, not in the
+        repo) is updated at the next site-data rebuild.
       * Sample: common full-coverage window 2002-04 -> 2026-01 (bound by
         JPY 3m rates at the start, GBP/EUR 3m rates — OECD discontinued —
         at the end); first positions 2006-06 after the 49m warmup.
@@ -106,24 +130,27 @@ PAPER-UNIQUE ITEMS:
     Fleming et al. performance fee at gamma=2.
 
 DRAWDOWN ANATOMY:
-  (Observed on the 2006-06 -> 2026-01 validation window.)
-  - Unconditional MOM: a single grinding 14-year drawdown, peak
-    2010-02-19 -> trough 2024-11-26, -54.6%. Post-GFC currency momentum
-    never recovered in our window — the paper's "no positive returns
-    after the GFC" in the flesh. A slow bleed, not a crash.
-  - Conditional (3 gates): MaxDD -21.8%, peak 2007-11-21 -> trough
-    2009-01-21 (GFC). The book was long MOM 62.5% of 2008-09, so it ate
-    part of the momentum crash before the VOL/ORD gates flipped it
-    short — the whipsaw cost of backward-looking 36m percentiles.
+  (Observed on the 2006-06 -> 2026-02 validation window; post-fix runner
+  curves, data asof 2026-11-13.)
+  - Unconditional MOM: a single grinding 18-year drawdown, peak
+    2007-08-16 -> trough 2025-08-19, -51.3%, still unrecovered at the
+    window end. Post-GFC currency momentum never recovered in our
+    window — the paper's "no positive returns after the GFC" in the
+    flesh. A slow bleed, not a crash.
+  - Conditional (3 gates): MaxDD -18.7%, peak 2008-05-01 -> trough
+    2008-12-30 (GFC), recovered 2009-10-08. The book was long MOM
+    58.3% of 2008-09 (was 62.5% pre-fix), so it ate part of the
+    momentum crash before the VOL/ORD gates flipped it short — the
+    whipsaw cost of backward-looking 36m percentiles.
   - 2020 COVID: conditional was short MOM all 12 months (0% long),
     dodging the March FX volatility spike the VOL gate was built for.
+    [observed post-fix]
   - 2022 dollar bull market: short MOM all year (AFD pinned negative as
     US rates exceeded foreign) — the structurally-short regime working
-    as designed.
+    as designed. [observed post-fix]
   - Inferred (needs review): gate-by-gate attribution of the 2008-09
-    episode; the AFD leg likely did most of the post-2014 work since the
-    single-gate runs show VOL/ORD added nothing in this window.
-
+    episode; the AFD leg likely did most of the post-2014 work since
+    the single-gate runs show VOL/ORD added nothing in this window.
 WHERE TO FIND RESULTS:
   - Paper map: data/paper_algorithm_map.csv (search "strategy_fxcondmom.py")
   - Data builders: data/pull_fx_g10.py (registered in data/ensure_cache.py
@@ -153,6 +180,8 @@ from scipy.optimize import brentq
 from algo import Algo
 from data.ensure_cache import ensure_cache
 from result import AlgoResult
+from taa_common.metrics import perf_stats
+from trading_calendar import month_end, relabel_month_end
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
@@ -286,6 +315,10 @@ def _load_fx():
 def _monthly_panel(ccys, us_rate):
     """Build the PIT monthly signal panel. Returns dict of Series/DataFrames."""
     spot_d, rates_m = _load_fx()
+    # Rates arrive stamped on calendar month-ends; relabel onto the spot
+    # panel's last trading days so fd_m.reindex(de_m.index) below aligns
+    # exactly with the trading-labeled spot months.
+    rates_m = relabel_month_end(rates_m, spot_d.index)
     ccys = [_ccy(c) for c in ccys]
     ccys = [c for c in ccys if c in spot_d.columns]
     if len(ccys) < 8:
@@ -299,7 +332,7 @@ def _monthly_panel(ccys, us_rate):
     # all are valid (binds on JPY 3m rates, 2002-04); fail loudly on any
     # interior hole rather than interpolating economics.
     e_d = np.log(spot_d)  # log USD-per-foreign
-    e_m = e_d.resample("ME").last()  # month-end log spot
+    e_m = month_end(e_d, "last")  # month-end log spot
     de_m = e_m.diff()  # monthly log spot change
 
     # Forward-discount proxy via CIP: fd ~= r_foreign - r_US (decimal p.a.)
@@ -329,7 +362,7 @@ def _monthly_panel(ccys, us_rate):
 
     # --- FX volatility: mean |daily spot return| (Menkhoff et al. 2012b) -
     abs_de_d = e_d.diff().abs()
-    vol = abs_de_d.mean(axis=1).resample("ME").mean()
+    vol = month_end(abs_de_d.mean(axis=1), "mean")
 
     # --- orthogonalized dispersion: expanding OLS RD ~ VOL --------------
     # ORD_t = residual of RD_t vs the OLS fit on strictly-prior history
@@ -448,15 +481,25 @@ class FXCondMom(Algo):
         # (spot move + carry accrued evenly over the holding month).
         e_d, fd_m = panel["e_d"], panel["fd_m"]
         de_d = e_d.diff().fillna(0.0)
-        fd_d = (fd_m.shift(1) / 12.0).reindex(e_d.index, method="ffill")
+        # Carry for the holding month = forward discount known at the prior
+        # month-end (PIT). ffill already looks back to the previous
+        # month-end label, so no .shift(1) is needed here: the old shift(1)
+        # made daily carry one month staler than the monthly panel's rx
+        # (same extra-month lag class as #208).
+        fd_d = (fd_m / 12.0).reindex(e_d.index, method="ffill")
         ndays = e_d.index.to_series().groupby(e_d.index.to_period("M")).transform("size")
         carry_d = fd_d.div(ndays, axis=0).fillna(0.0)
         X_d = np.exp(de_d + carry_d)
 
-        # hold_m[t+1] = B_m[t]; ffill to daily (Convention A: one-day
-        # execution lag is applied via B_d.shift(1) below).
-        hold_m = B_m.shift(1)
-        B_d = hold_m.reindex(X_d.index, method="ffill").fillna(0.0)
+        # B_m[t] holds the weights decided at month-end t, held during
+        # month t+1: ffill to daily (Convention A — the one-day execution
+        # lag is applied by the runner / AlgoResult via B_d.shift(1),
+        # NOT here). Fix 2026-11-14, Pattern-B double-lag (cf. #81/PR
+        # #83): the old monthly hold_m = B_m.shift(1) double-lagged —
+        # the month-end ffill carried B_m[t-1] through month t+1 and the
+        # runner then held it from t+2 (a Jan 31 decision first held
+        # Mar 1). B_d is now decision-date aligned.
+        B_d = B_m.reindex(X_d.index, method="ffill").fillna(0.0)
 
         # No weights before data is available: trim the warmup.
         first = B_d.ne(0).any(axis=1).idxmax()
@@ -472,20 +515,30 @@ class FXCondMom(Algo):
 
 MODE_REGISTRY = {k: FXCondMom for k in MODE_PARAMS}
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "FXCondMom": [
+        "fxcondmom_unconditional",
+        "fxcondmom_conditional",
+        "fxcondmom_fd",
+        "fxcondmom_fxvol",
+        "fxcondmom_dispersion",
+    ],
+}
+
 
 # ============================================================
 # VALIDATION
 # ============================================================
 def _metrics(equity):
+    # Canonical definitions, proposal #34
+    s = perf_stats(equity)
     r = equity.resample("ME").last().pct_change().dropna()
     years = (r.index[-1] - r.index[0]).days / 365.25
-    cagr = (equity.iloc[-1] / equity.iloc[0]) ** (1 / years) - 1
-    sharpe = r.mean() / r.std() * np.sqrt(12) if r.std() > 0 else 0.0
-    maxdd = (equity / equity.cummax() - 1).min()
     # Certainty equivalent, gamma=2 (paper eq. 13), annualized
     mu_a, va_a = r.mean() * 12, r.var() * 12
     cer = mu_a - 0.5 * 2.0 * va_a
-    return {"cagr": cagr, "sharpe": sharpe, "maxdd": maxdd, "cer": cer, "years": years, "n": len(r)}
+    return {"cagr": s["CAGR"], "sharpe": s["Sharpe"], "maxdd": s["MaxDD"], "cer": cer, "years": years, "n": len(r)}
 
 
 def _perf_fee(r_test, r_bm, gamma=2.0):

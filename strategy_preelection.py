@@ -189,6 +189,8 @@ if _ROOT not in sys.path:
 
 from algo import Algo  # noqa: E402
 from data.ensure_cache import ensure_cache  # noqa: E402
+from taa_common.metrics import _fmt
+from taa_common.metrics import stats_daily_252 as _stats
 
 # Data sources (declare-then-use): this strategy self-loads its own
 # daily ^GSPC cache (registered builder: data/pull_gspc_daily.py);
@@ -210,6 +212,9 @@ MODE_REGISTRY = {
     "preel_d5d1": {"label": "Long S&P 500, D-5 to D-1 (excl. election day)", "start_off": 5, "end_off": 1},
     "preel_d0": {"label": "Long S&P 500, election day D-0 only", "start_off": 0, "end_off": 0},
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"PreelectionAlgo": ["preel_d5d0", "preel_d5d1", "preel_d0"]}
 
 _CACHE = {}
 
@@ -289,37 +294,6 @@ def compute_mode_returns(mode):
     return daily
 
 
-def _stats(rets):
-    r = pd.Series(rets).dropna()
-    if len(r) == 0:
-        return {
-            "n": 0,
-            "cagr": np.nan,
-            "ann_mean": np.nan,
-            "vol": np.nan,
-            "sharpe": np.nan,
-            "maxdd": np.nan,
-            "calmar": np.nan,
-        }
-    eq = (1 + r).cumprod()
-    yrs = len(r) / 252
-    cagr = eq.iloc[-1] ** (1 / yrs) - 1 if yrs > 0 else np.nan
-    ann_mean = r.mean() * 252
-    vol = r.std(ddof=1) * np.sqrt(252)
-    sharpe = ann_mean / vol if vol > 0 else np.nan
-    maxdd = (eq / eq.cummax() - 1).min()
-    calmar = cagr / abs(maxdd) if maxdd < 0 else np.nan
-    return {
-        "n": int(len(r)),
-        "cagr": cagr,
-        "ann_mean": ann_mean,
-        "vol": vol,
-        "sharpe": sharpe,
-        "maxdd": maxdd,
-        "calmar": calmar,
-    }
-
-
 def _event_stats(rets, events):
     """Per-election stats: mean, total flat (compounded) return,
     win rate, best/worst event, implied p.a. (events/2 per year)."""
@@ -388,14 +362,6 @@ class PreelectionAlgo(Algo):
 
 def run_mode(mode):
     return PreelectionAlgo.from_registry(mode).run()
-
-
-def _fmt(st):
-    return (
-        f"CAGR {st['cagr'] * 100:6.2f}%  ann.mean {st['ann_mean'] * 100:6.2f}%  "
-        f"vol {st['vol'] * 100:5.2f}%  Sharpe {st['sharpe']:5.3f}  "
-        f"MaxDD {st['maxdd'] * 100:6.2f}%  Calmar {st['calmar']:5.2f}"
-    )
 
 
 def main():

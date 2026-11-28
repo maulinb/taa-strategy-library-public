@@ -2,10 +2,10 @@
  "strategy": "strategy_qvm",
  "mode": "qvm_base",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.13266653633871295,
- "sharpe": 0.6257426918321366,
- "maxdd": -0.5743616675486882,
- "final_equity": 43.65386135404076,
- "n_periods": 7639
+ "generated": "2026-11-28",
+ "cagr": 0.1303525959187466,
+ "sharpe": 0.6172711714951072,
+ "maxdd": -0.5743616801995558,
+ "final_equity": 41.10975543340326,
+ "n_periods": 7643
 }

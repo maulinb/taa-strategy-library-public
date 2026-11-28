@@ -242,6 +242,9 @@ class AntonacciParity(Algo):
 
 MODE_REGISTRY = {k: AntonacciParity for k in MODE_PARAMS}
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"AntonacciParity": ["antonacci_parity_base"]}
+
 
 def main():
     from utils_plotting import compute_stats

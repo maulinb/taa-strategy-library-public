@@ -115,6 +115,16 @@ WHERE TO FIND RESULTS:
   - Full library run: data/final_summary_report.csv (via
     run_all_strategies.py, auto-discovers MODE_REGISTRY).
 
+_ext MODES (Nov 25, 2026 - low-drawdown batch D2):
+  - vov_scaled_ext: BIL cash leg -> synthetic DTB3-accrued TBILL. Signals, thresholds and allocations identical to the original. Full-window 6.39%/0.6860/-36.52% (1993-01-29->2026-11-23). Overlap vs original: +0.05pp CAGR. No discrepancy.
+  Cash leg construction (all _ext modes): synthetic DTB3-accrued T-bill
+  series (TBILL) built from FRED DTB3 via load_fred_with_fallback
+  (force_local=True), monthly rate DTB3%/12 spread geometrically across
+  trading days, accruing at the prior month-end rate (PIT-fixed; same
+  construction as strategy_shu_jump.py). Standalone check 2007-05-30 to
+  2026-11-23: TBILL 1.52% vs BIL 1.41%/yr (+0.11pp, expense-ratio level).
+  Originals untouched by construction.
+
 MAINTENANCE NOTE FOR AI AGENTS:
   This file uses the standard 7-section docstring format. Modifying logic/
   thresholds/universe/rebalance/data MUST update the matching sections.
@@ -124,6 +134,7 @@ MAINTENANCE NOTE FOR AI AGENTS:
 
 import os
 import sys
+from functools import lru_cache
 
 import numpy as np
 import pandas as pd
@@ -139,10 +150,55 @@ from result import AlgoResult  # noqa: E402
 DATA_SOURCES = {
     "yahoo": ["BIL", "IEF", "SPY", "^VIX"],
     "fmp": [],
-    "fred": [],
+    "fred": ["DTB3"],
     "parquet": [],
     "csv": ["vix_cache.csv"],
 }
+
+
+def _repo_data_path(*parts):
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", *parts)
+
+
+@lru_cache(maxsize=1)
+def _load_dtb3():
+    """Daily 3-month T-bill rate (annualized %, FRED DTB3), local cache."""
+    from data_loader import load_fred_with_fallback
+
+    dtb3 = load_fred_with_fallback("DTB3", csv_path=_repo_data_path("fred_cache.csv"), force_local=True)
+    if dtb3 is None or dtb3.dropna().empty:
+        raise ValueError("FRED DTB3 unavailable — cannot build T-bill leg.")
+    return dtb3.ffill()
+
+
+def _synthetic_tbill_prices(dates: pd.DatetimeIndex, dtb3: pd.Series) -> pd.Series:
+    """Daily synthetic T-bill total-return price series.
+
+    Same PIT-fixed construction as strategy_shu_jump.py: monthly simple
+    return = (DTB3 annualized %) / 12, spread evenly (geometric) across
+    the month's trading days, accruing at the rate observed at the end of
+    month m-1 — the rate actually known when month m begins. Validated
+    Nov 2026: 1.52% CAGR vs BIL's 1.39% over 2007-05-30→2026-11-10
+    (gap ≈ BIL's expense ratio; the synthetic series carries no fund fee).
+    """
+    dtb3 = dtb3.reindex(dates).ffill().bfill()
+    me = dtb3.dropna(how="all").groupby(dtb3.dropna(how="all").index.to_period("M")).tail(1)
+    me.index = pd.DatetimeIndex(me.index).to_period("M").to_timestamp("M")
+    monthly_ret = me / 100.0 / 12.0
+    # Shift by one month: month m's accrual uses month m-1's month-end
+    # rate. The first month has no prior rate; the bfill below covers
+    # that single edge month.
+    monthly_ret = monthly_ret.set_axis(monthly_ret.index.to_period("M")).shift(1)
+    monthly_ret.index = monthly_ret.index.to_timestamp("M")
+    month_end = dates.to_period("M").to_timestamp("M")
+    months = pd.DatetimeIndex(sorted(set(month_end)))
+    r_m = monthly_ret.reindex(months).ffill().bfill()
+    n_days = month_end.value_counts()
+    r_m_day = r_m.reindex(month_end).to_numpy()
+    n_day = n_days.reindex(month_end).to_numpy()
+    r_d = (1.0 + r_m_day) ** (1.0 / n_day) - 1.0
+    return pd.Series(1.0 + r_d, index=dates).cumprod()
+
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 VIX_CACHE = os.path.join(HERE, "data", "vix_cache.csv")
@@ -222,6 +278,28 @@ VOLOFVOL_MODE_REGISTRY = {
         "style": "scaled",
         "defensive": "cash",
         "citation": "Original synthesis — scaled sizing ours.",
+    },
+    # _ext mode (low-drawdown extension, Nov 25 2026, batch D2): the held
+    # BIL blend leg (SPY weight = 1 - percentile, rest cash) is the
+    # synthetic DTB3-accrued T-bill series ("TBILL", built in run() from
+    # FRED DTB3 — same construction as strategy_shu_jump.py), so the
+    # track record extends to SPY inception (1993-01-29; first signal
+    # month-end Jan 1993, VIX cache supplies the 2.25y warmup) with no
+    # duration change. The vol-of-vol gate, percentile mapping, and
+    # monthly cadence are identical to the original; only the cash leg's
+    # return series changes (DTB3 ≈ BIL + ~0.13pp/yr, the fund's expense
+    # ratio — measured overlap cost in the docstring). NOTE: the scaled
+    # mode never holds IEF, so its _ext universe is {SPY, TBILL, ^VIX}
+    # via PANEL_UNIVERSE (see __init__) — without it the runner's
+    # module-wide trim would bind the mode to IEF 2002-07-30, a ticker
+    # it never holds (Nov 24 panel-scoping fix).
+    "vov_scaled_ext": {
+        "tickers": {"equity": "SPY", "cash": "TBILL", "bond": "IEF", "vix": "^VIX"},
+        "label": "Vol-of-vol timing, extended: SPY weight = 1 - percentile, rest TBILL",
+        "style": "scaled",
+        "defensive": "cash",
+        "fred": ["DTB3"],
+        "citation": "Original synthesis — scaled sizing ours. _ext: held cash is the DTB3-accrued synthetic T-bill series, not the BIL fund.",
     },
 }
 
@@ -332,9 +410,21 @@ class VolOfVol(Algo):
         self.vix_ticker = tickers["vix"]
         self.style = cfg["style"]
         self.defensive = tickers[cfg["defensive"]]
-        self.tickers = list(ALL_TICKERS)
-        self.full_universe = list(ALL_TICKERS)
-        self.investable = list(INVESTABLE)
+        if mode.endswith("_ext"):
+            # _ext: derive the mode's holdings from its config roles
+            # (the module literals ALL_TICKERS/INVESTABLE hardcode BIL
+            # and drag in IEF, which the scaled mode never holds).
+            # PANEL_UNIVERSE (gem4/haa3 pattern) scopes the runner's
+            # panel to {SPY, TBILL, ^VIX} so the trim binds on SPY
+            # 1993-01-29, not on IEF 2002-07-30 or BIL 2007-05-30.
+            self.tickers = [self.equity, self.cash, self.bond, self.vix_ticker]
+            self.investable = [self.equity, self.cash]
+            self.PANEL_UNIVERSE = {self.equity, self.cash, self.vix_ticker}
+        else:
+            # Originals: literals unchanged, bit-identical by construction.
+            self.tickers = list(ALL_TICKERS)
+            self.investable = list(INVESTABLE)
+        self.full_universe = list(self.tickers)
         self.non_investable_assets = list(SIGNAL_TICKERS)
 
     @classmethod
@@ -409,11 +499,23 @@ class VolOfVol(Algo):
     def run(self, S, n_jobs=1, log_progress=True):
         # Repo runner pattern: algo.run(Close frame) delegates to
         # run_daily_direct; the runner applies B.shift(1).
+        if self.cash == "TBILL":
+            # _ext mode: the held cash leg is the synthetic DTB3-accrued
+            # T-bill series, built here over the handed panel's index.
+            # Select equity+vix first, so run()'s strip below cannot
+            # re-bind the mode to the BIL fund's 2007 inception (or to
+            # IEF, which the scaled mode never holds). Originals
+            # (cash == "BIL") are untouched.
+            S = S[[self.equity, self.vix_ticker]].copy()
+            S[self.cash] = _synthetic_tbill_prices(S.index, _load_dtb3())
         S_clean, _ = self.strip_until_all_tickers_valid(S)
         return self.run_daily_direct(S_clean)
 
 
 MODE_REGISTRY = {k: VolOfVol for k in VOLOFVOL_MODE_REGISTRY}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"VolOfVol": ["vov_defensive_bil", "vov_defensive_ief", "vov_scaled", "vov_scaled_ext"]}
 
 
 from taa_common.metrics import stats_550c74a as _stats

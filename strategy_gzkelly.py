@@ -80,6 +80,25 @@ WHERE TO FIND RESULTS:
     across all strategies, same window)
   - Strategy-specific: none — see paper map and full library run
   - Plots: plots/ (dashboard PNGs named by strategy)
+  - _ext MODES (low-drawdown extension, Nov 25 2026 — merged into
+    feature/lowdd-extensions-20261125 Nov 25, 2026; branch
+    batch/lowdd-ext-D1): gz_kelly_30_ext / gz_kelly_50_ext
+    hold the synthetic DTB3 T-bill series (TBILL) as the cash leg
+    instead of the BIL fund; same Kelly/D rules, same 60d warmup.
+    Cash-leg construction: _synthetic_tbill_prices (this file; ivy /
+    kalmantrend construction — monthly DTB3/12 accrued at the prior
+    month-end rate, spread geometrically over the month's trading
+    days). Seam: none — TBILL is a series, not a splice; the cash leg
+    earns the 3-month T-bill rate from 1954. Measured overlap cost
+    (shared window vs the throttled originals; DTB3 cash ≈ BIL to
+    within the expense-ratio-level residual) and full-window figures:
+    see docs/specs/strategy_gzkelly.md and the batch-D1 report
+    (lowdd_ext_batch_D1_2026-11-25.md). Throttle: gz_kelly_30_ext
+    carries the original's 0.5 stress throttle (local map copy +
+    throttle_additions_D1.csv); gz_kelly_50_ext is unthrottled (1.0),
+    like gz_kelly_50. The T3 VFISX variant (+0.93pp CAGR clean) was
+    measured for the record only and is NOT shipped — the _ext cash
+    leg is DTB3, per Maulin's direction.
 
 MAINTENANCE NOTE FOR AI AGENTS:
   If you modify this strategy's logic, thresholds, universe, rebalance
@@ -95,6 +114,9 @@ MAINTENANCE NOTE FOR AI AGENTS:
   "needs review" rather than leaving it wrong.
 """
 
+import os
+from functools import lru_cache
+
 import numpy as np
 import pandas as pd
 import yfinance as yf
@@ -108,9 +130,9 @@ from result import AlgoResult
 DATA_SOURCES = {
     "yahoo": ["BIL", "SPY"],
     "fmp": [],
-    "fred": [],
+    "fred": ["DTB3"],
     "parquet": [],
-    "csv": [],
+    "csv": ["fred_cache.csv"],
 }
 
 CITATIONS = {
@@ -135,7 +157,70 @@ MODE_PARAMS = {
     "gz_kelly_30": {"tickers": {"stocks": "SPY", "cash": "BIL"}, "D": 0.30},
     "gz_kelly_20": {"tickers": {"stocks": "SPY", "cash": "BIL"}, "D": 0.20},
     "gz_kelly_50": {"tickers": {"stocks": "SPY", "cash": "BIL"}, "D": 0.50},
+    # _ext modes (low-drawdown extension, Nov 25 2026): the held BIL
+    # cash leg is replaced by the synthetic DTB3 T-bill series (TBILL;
+    # see _synthetic_tbill_prices below). BIL the fund starts
+    # 2007-05-30 and binds the originals; TBILL extends the window to
+    # SPY inception + the 60d Kelly warmup. Rule and D unchanged.
+    # Throttle: gz_kelly_30_ext carries the original's 0.5 stress
+    # throttle (data/stress_throttle_map.csv, local copy — see
+    # throttle_additions_D1.csv); gz_kelly_50_ext is unthrottled (1.0),
+    # like gz_kelly_50. Measured overlap cost vs the throttled
+    # originals is reported in WHERE TO FIND RESULTS below.
+    "gz_kelly_30_ext": {"tickers": {"stocks": "SPY", "cash": "TBILL"}, "D": 0.30},
+    "gz_kelly_50_ext": {"tickers": {"stocks": "SPY", "cash": "TBILL"}, "D": 0.50},
 }
+
+
+# ============================================================
+# SYNTHETIC T-BILL CASH LEG (low-drawdown _ext, Nov 25, 2026)
+# ============================================================
+# Same PIT-fixed construction as strategy_ivy.py /
+# strategy_kalmantrend.py: monthly simple return = (DTB3 annualized %)
+# / 12, spread evenly (geometric) across the month's trading days,
+# accruing at the rate observed at the end of month m-1 — the rate
+# actually known when month m begins. Validated Nov 2026 (ivy):
+# 1.52% CAGR vs BIL's 1.39% over 2007-05-30 -> 2026-11-10 (gap ~
+# BIL's expense ratio; the synthetic series carries no fund fee).
+# The _ext modes hold TBILL, never VFISX (VFISX is 1-3y duration,
+# not cash — audit §3.1 rule 4 / §4; T3 measured the VFISX swap at
+# +0.93pp CAGR / -0.62pp MaxDD clean, which is NOT shipped here).
+
+
+def _repo_data_path(*parts):
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", *parts)
+
+
+@lru_cache(maxsize=1)
+def _load_dtb3():
+    """Daily 3-month T-bill rate (annualized %, FRED DTB3), local cache."""
+    from data_loader import load_fred_with_fallback
+
+    dtb3 = load_fred_with_fallback("DTB3", csv_path=_repo_data_path("fred_cache.csv"), force_local=True)
+    if dtb3 is None or dtb3.dropna().empty:
+        raise ValueError("FRED DTB3 unavailable — cannot build T-bill leg.")
+    return dtb3.ffill()
+
+
+def _synthetic_tbill_prices(dates: pd.DatetimeIndex, dtb3: pd.Series) -> pd.Series:
+    """Daily synthetic T-bill total-return price series (see above)."""
+    dtb3 = dtb3.reindex(dates).ffill().bfill()
+    me = dtb3.dropna(how="all").groupby(dtb3.dropna(how="all").index.to_period("M")).tail(1)
+    me.index = pd.DatetimeIndex(me.index).to_period("M").to_timestamp("M")
+    monthly_ret = me / 100.0 / 12.0
+    # Shift by one month: month m's accrual uses month m-1's month-end
+    # rate. The first month has no prior rate; the bfill below covers
+    # that single edge month.
+    monthly_ret = monthly_ret.set_axis(monthly_ret.index.to_period("M")).shift(1)
+    monthly_ret.index = monthly_ret.index.to_timestamp("M")
+    month_end = dates.to_period("M").to_timestamp("M")
+    months = pd.DatetimeIndex(sorted(set(month_end)))
+    r_m = monthly_ret.reindex(months).ffill().bfill()
+    n_days = month_end.value_counts()
+    r_m_day = r_m.reindex(month_end).to_numpy()
+    n_day = n_days.reindex(month_end).to_numpy()
+    r_d = (1.0 + r_m_day) ** (1.0 / n_day) - 1.0
+    return pd.Series(1.0 + r_d, index=dates).cumprod()
 
 
 class GrossmanZhouKelly(Algo):
@@ -163,6 +248,13 @@ class GrossmanZhouKelly(Algo):
         return cls(mode=mode, config=cfg, **kwargs)
 
     def run_daily_direct(self, prices_daily, initial_wealth=1.0):
+        # _ext modes: the runner's panel carries no TBILL column (it is
+        # a synthetic series, not a ticker) — build it on the handed
+        # index from FRED DTB3 before selecting the legs. Fails loudly
+        # if DTB3 is unavailable; never silently degrades to 0% cash.
+        if self.cash == "TBILL":
+            prices_daily = prices_daily.copy()
+            prices_daily["TBILL"] = _synthetic_tbill_prices(prices_daily.index, _load_dtb3())
         # AUDIT FIX 2026-10-13: dropna(how="any") not "all". The old "all"
         # let the backtest start at SPY inception while BIL had no prices;
         # the (1-w) cash leg then earned a fabricated 0% (NaN pct_change ->
@@ -230,6 +322,9 @@ class GrossmanZhouKelly(Algo):
 
 
 MODE_REGISTRY = {k: GrossmanZhouKelly for k in MODE_PARAMS}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"GrossmanZhouKelly": ["gz_kelly_30", "gz_kelly_20", "gz_kelly_50", "gz_kelly_30_ext", "gz_kelly_50_ext"]}
 
 
 def main():

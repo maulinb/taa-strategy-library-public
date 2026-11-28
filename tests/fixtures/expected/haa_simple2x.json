@@ -2,10 +2,10 @@
  "strategy": "strategy_haa_simple2x",
  "mode": "haa_simple_2x_qld",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.10568800439531012,
- "sharpe": 0.5039433791019031,
- "maxdd": -0.35229191613352795,
- "final_equity": 1.3549917945631937,
+ "generated": "2026-11-28",
+ "cagr": -0.012891491311887271,
+ "sharpe": -0.0627163584595901,
+ "maxdd": -0.25762893602909753,
+ "final_equity": 0.9615248598298008,
  "n_periods": 762
 }

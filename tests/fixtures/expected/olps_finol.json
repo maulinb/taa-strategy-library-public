@@ -2,10 +2,10 @@
  "strategy": "strategy_olps_finol",
  "mode": "ppt_w10",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-31",
- "cagr": 0.2155041869791785,
- "sharpe": 0.6459748786430101,
- "maxdd": -0.9610056995813088,
- "final_equity": 9.905773542170316,
+ "generated": "2026-11-28",
+ "cagr": -0.04170285215571001,
+ "sharpe": 0.3533038971908548,
+ "maxdd": -0.9808007022532478,
+ "final_equity": 0.6062158650677555,
  "n_periods": 2961
 }

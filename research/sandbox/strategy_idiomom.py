@@ -45,20 +45,31 @@ SOURCE:
     top10_capm 16.70% / 0.78 / -52.98%; top30_capm 15.57% / 0.75 /
     -52.89%; longshort_ff3 (paper analog, dollar-neutral) 0.70% /
     0.10 / -28.60% vs same-universe 12-1 total-momentum long-short
-    ablation -2.20% / -0.17 / -77.07%. The paper's RELATIVE claims
-    replicate cleanly: residual vol 7.25% vs total-mom 13.06% (~half,
-    as claimed), Sharpe 0.16 vs -0.17, MaxDD -27.45% vs -77.07%.
+    ablation -2.47% / -0.18 / -79.02% (re-measured Nov 2026). The
+    paper's RELATIVE claims replicate cleanly: residual vol 7.16% vs
+    total-mom 13.64% (~half, as claimed), Sharpe 0.10 vs -0.18, MaxDD
+    -28.60% vs -79.02%.
     (Ablation fix history: Oct 2026 — ablation momentum corrected from
     11-1 to true 12-1 (P(t-1)/P(t-13)); pre-fix ablation was
     -2.07% / -0.16 / -75.07%. Main residual signal was already correct.)
     But the ABSOLUTE premium is ~zero on this universe/window: the
-    residual spread peaked 2008-01-09, never recovered (0.96x of peak
+    residual spread peaked 2000-09-29, never recovered (0.89x of peak
     in Oct 2026), positive in only 49% of rolling 12m windows.
     Cross-sectional momentum long-short is essentially dead money on
     S&P 500 PIT large-caps post-1998 (consistent with the library's
     pead.py documented negative) — the residual construction loses
     less, it does not win. Long-only legs are strong stock pickers
     (15-16.5% CAGR) but carry full market beta.
+    (Nov 2026 #42: the 1.43pp drift vs the Oct 15 baseline is NOT the
+    month-end conversion — pre/post code are bit-identical on the same
+    data on all 5 modes — and the other two commits since the baseline
+    (63a70cd SELF_LOADING flag, 5fa559b DATA_SOURCES) are
+    result-neutral by construction. The drift predates the month-end
+    change and is data vintage: the Oct 15 23:41 panel pull gives
+    top10_ff3 14.19% vs the baseline's 13.17%, and the Oct 16 rerun on
+    snapshot data gave 13.87% — the baseline's exact pull is not among
+    the survivors. No logic change; re-baseline on a frozen snapshot
+    to close the gate.)
   - Regression verified: vectorized per-stock OLS matches a manual
     lstsq recomputation exactly (AAPL, 2020-01-31); signal uses data
     only through t-2 (no lookahead).
@@ -104,21 +115,33 @@ PAPER-UNIQUE ITEMS:
   - The paper's headline comparison is long-short residual vs long-short
     total momentum: same return, half the vol. Our longshort_ff3 mode +
     totalmom_ls ablation reproduce that comparison on our universe.
+  - Nov 2026 #42 verdict: month-end conversion result-neutral
+    (bit-identical pre/post on the same data, all 5 modes); 63a70cd /
+    5fa559b result-neutral by construction; drift vs the Oct 15
+    baseline is data vintage (see SOURCE). No logic change in this fix.
 
-DRAWDOWN ANATOMY (longshort_ff3, measured 1998-03-31 -> 2026-10-09):
-  - Episode 1 (the MaxDD): peak 2008-01-09, trough 2022-01-14, -27.45%,
-    NEVER recovered (0.96x of peak in Oct-2026). Cause: not a crash but
-    a 14-year grind — the cross-sectional momentum premium decayed to
-    ~zero on large-cap PIT after 2008. Mechanism: post-publication
+DRAWDOWN ANATOMY (longshort_ff3, measured 1998-03-31 -> 2026-10-09,
+re-measured Nov 2026):
+  - Episode 1 (the MaxDD): peak 2000-09-29, trough 2020-11-10, -28.60%,
+    NEVER recovered (0.89x of peak in Oct-2026). Cause: not a crash but
+    a 20-year grind — the cross-sectional momentum premium decayed to
+    ~zero on large-cap PIT after 2000. Mechanism: post-publication
     crowding/decay plus the coverage gap (delisted losers unshortable);
     the spread earned nothing while grinding sideways. [observed]
-  - Episode 2: peak 2020-01-31, trough 2020-03-23, -14.02% within the
-    episode above, recovered 2020-08-31. Cause: COVID crash — residual
-    winners (factor-neutral) still sold off together. Mechanism:
-    correlated idiosyncratic shock; recovered in 5 months vs the
-    total-momentum ablation's 14-month hole. [observed]
+    (On the Oct 12 data vintage this episode read peak 2008-01-09,
+    trough 2022-01-14, -27.45%, 0.96x of peak — the early-2000s peak
+    is vintage-sensitive; the grind itself is not.)
+  - Episode 2: peak 1999-01-28, trough 1999-09-13, -10.15%, recovered
+    2000-02-15. Cause: 1999 growth melt-up — raw momentum's factor
+    loading paid and the residual version lagged by construction.
+    Mechanism: factor-neutral ranking holds no growth tilt into a
+    single-factor melt-up. [observed]
+    (COVID-2020, previously documented here as a -14.02% dip, is far
+    shallower on current data: from the Jan-2020 level the spread
+    dipped at most -5.3% in 2020 — the crash-hedge property held up
+    better than the Oct 12 vintage showed.)
   Lesson: factor-neutralization dampens momentum's left tail (the
-  paper's crash claim holds: -27.45% vs ablation -77.07%) but cannot
+  paper's crash claim holds: -28.60% vs ablation -79.02%) but cannot
   manufacture a premium where none exists — on this universe the
   residual spread is capital preservation vs total momentum, not
   alpha.
@@ -149,8 +172,6 @@ MAINTENANCE NOTE FOR AI AGENTS:
   "needs review" rather than leaving it wrong.
 """
 
-import os
-
 import numpy as np
 import pandas as pd
 
@@ -171,10 +192,9 @@ DATA_SOURCES = {
     "csv": [],
 }
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-DATA = os.path.join(HERE, "data")
-CLOSE_CACHE = os.path.join(DATA, "sp500_prices.parquet")  # 1995+ daily closes
-FF_CACHE = os.path.join(DATA, "french_ff5_monthly.parquet")  # FF factors
+# All caches resolve via data.ensure_cache (repo data dir); the old
+# HERE/data/... constants were dead (panels already loaded that way)
+# and are removed (Nov 2026 #42).
 
 EST_WIN = 36  # estimation window (months) for the factor regression
 FORM_WIN = 12  # formation window (months) for residual averaging

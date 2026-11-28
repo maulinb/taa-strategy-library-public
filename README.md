@@ -1,6 +1,6 @@
 # Tactical Asset Allocation Strategy Library
 
-A backtest library of 543 tactical asset allocation strategy files (1,700 modes), each implemented
+A backtest library of 587 tactical asset allocation strategy files (1,980 modes, Nov 24, 2026), each implemented
 as an `Algo` subclass in the style of `algo.py`, run over shared price history and
 ranked by risk-adjusted return.
 
@@ -18,7 +18,7 @@ to work productively on this repo.
 | `universe8.py` | Ticker universes and PIT membership helpers |
 | `lazy_portfolios.py`, `strategy_lazy.py` | Static lazy-portfolio definitions (158 portfolios) and registry runner |
 | `run_all_strategies.py` | Full-library runner — every strategy, every mode |
-| `generate_dashboard.py` | Builds the HTML dashboard from runner outputs |
+| `tools/generate_dashboard.py` | Builds the HTML dashboard from runner outputs |
 | `data/` | Price caches, runner outputs (`final_summary_report.csv`, equity curves) |
 | `docs/` | `PAPER_ALGORITHM_MAP.md` — paper→algorithm map with results-vs-source |
 | `docs/literature/` | Per-source notes and reference material for the implementations |
@@ -28,18 +28,18 @@ to work productively on this repo.
 
 ## Quick start
 
-**Python 3.11 required.** The pinned `requirements.txt` fails on Python 3.12 and 3.13.
+**Python 3.12+ required** (see `requirements.txt`).
 
 <details>
-<summary>Installing Python 3.11</summary>
+<summary>Installing Python 3.12+</summary>
 
 ```bash
 # Ubuntu/Debian
-sudo add-apt-repository ppa:deadsnakes/ppa && sudo apt update && sudo apt install python3.11 python3.11-venv
+sudo add-apt-repository ppa:deadsnakes/ppa && sudo apt update && sudo apt install python3.12 python3.12-venv
 # macOS
-brew install python@3.11
+brew install python@3.12
 # Any OS (via pyenv)
-pyenv install 3.11 && pyenv local 3.11
+pyenv install 3.12 && pyenv local 3.12
 ```
 </details>
 
@@ -48,15 +48,15 @@ pyenv install 3.11 && pyenv local 3.11
 git clone --depth 1 https://github.com/maulinb/taa-strategy-library-public.git
 cd taa-strategy-library-public
 
-python3.11 -m venv .venv
+python3.12 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt   # ~10-20 min; includes torch/xgboost (CPU)
 pip install -r requirements-dev.txt  # ruff, pytest (for §7.6 pre-push checks)
-python run_all_strategies.py   # full run: hours for 1,699 modes (2026-10-31; verify with tools/count_modes.py and update this number when it changes)
+python run_all_strategies.py   # full run: hours for 1,980 modes (2026-11-24; verify with tools/count_modes.py and update this number when it changes)
 python run_all_strategies.py --strategy strategy_gem4  # single strategy: builds only its caches
 python run_all_strategies.py --speed-run  # speed run: skips tax-lot stats (alias --no-taxes); omit for official baselines/reports (AGENT_PROCEDURES §6.6)
 python run_all_strategies.py --no-plots  # skip dashboard PNGs (same as SKIP_PLOTS=1; results identical, ~1 s/mode faster); plots are on by default (AGENT_PROCEDURES §6.6a-b)
-python generate_dashboard.py   # rebuilds the HTML dashboard
+python tools/generate_dashboard.py   # rebuilds the HTML dashboard
 ```
 
 **What to expect:** first run builds data caches from the network (Yahoo/FMP/FRED) — allow 1GB+ disk and be patient with rate limits; a single `--strategy` run typically takes minutes. If something stalls, see `docs/AGENT_PROCEDURES.md` §6 (testing) and §8 (data rules).

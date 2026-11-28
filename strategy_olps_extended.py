@@ -62,6 +62,21 @@ SOURCE:
   - Deviations / reconstruction choices:
       * Next-OPEN execution per Maulin's rule (signal at close t, trade
         at open t+1); all papers assume close-to-close execution.
+      * EXECUTION NOTE (Nov 14, 2026; #100 Pattern-A): X is fill-aware
+        — each day's X_d encodes the EXACT honest next-open daily return
+        (overnight on the old portfolio + intraday on the new, minus
+        gamma on turnover), so the runner's close-to-close recomputation
+        (B.shift(1)*(X-1)) reproduces equity_net to machine precision.
+        Verified Nov 14 (Nov 11 data vintage): corn 10.49%, corn_w10
+        10.49%, eg 10.56%, eg_agg 11.87%, rmr_w10 27.52%, tppt 10.51%,
+        tppt_ens 10.73%, up 13.77%, up_norand 14.44%, wmamr 0.72%,
+        wmamr_w10 15.93% CAGR; MaxDD −40.79% / −40.78% / −40.58% /
+        −38.63% / −86.61% / −40.58% / −39.60% / −37.49% / −36.84% /
+        −91.49% / −88.62% — identical to the Oct 12 standalone
+        validation CSV. Before the fix the runner reported rmr_w10
+        34.86%, wmamr 7.37%, wmamr_w10 22.64%: the old close-to-close X
+        overstated the mean-reversion modes by ~7pp; the others were
+        nearly exact (+0.1pp).
       * Universe: PIT S&P 500 members at the test start intersected
         with tickers having complete open+close history -- NOT the
         papers' NYSE(O)/NYSE(N)/TSE/DJIA/MSCI benchmark datasets.
@@ -79,6 +94,12 @@ SOURCE:
       * Warmup 30 trading days (uniform hold) so CORN/RMR/WMAMR/TPPT
         windows and UP expert wealths have history; papers do not
         specify a warmup.
+      * TPPT ensemble (tppt_ens) expert scoring is causal: each expert
+        is scored on today's return with the portfolio it chose
+        yesterday, and only then updated; the ensemble mix uses the
+        updated wealths. Fixed Nov 17, 2026 — previously each expert's
+        same-day-updated portfolio was scored on the very return it had
+        just been fitted to (in-sample wealth weighting).
   - Validation: honest -- the papers' datasets are unavailable, so no
     verified replication is claimed. Our 2015->2026 S&P 500 numbers are
     in WHERE TO FIND RESULTS. Paper headlines (cited, not verified):
@@ -273,6 +294,23 @@ EXTENDED_MODE_REGISTRY = {
 }
 # Back-compat alias.
 MODE_REGISTRY = EXTENDED_MODE_REGISTRY
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "OLPSExtended": [
+        "corn",
+        "corn_w10",
+        "rmr_w10",
+        "wmamr",
+        "wmamr_w10",
+        "up",
+        "up_norand",
+        "eg",
+        "eg_agg",
+        "tppt",
+        "tppt_ens",
+    ],
+}
 
 
 # --------------------------------------------------------------------------
@@ -598,11 +636,18 @@ class _TPPTEnsState:
 
     def step(self, x, close_px):
         x = np.asarray(x, dtype=float)
-        b_list = [e.step(x, close_px) for e in self.experts]
         # Score each expert's *yesterday-chosen* portfolio on today's move:
-        # use the portfolios returned (chosen from data through yesterday).
-        r = np.array([max(float(b @ x), 1e-300) for b in b_list])
+        # the portfolio it held coming into today, captured BEFORE the
+        # expert observes x. Only then do the experts update, and their
+        # new portfolios are mixed by the updated wealths below. Before
+        # Nov 17, 2026 the experts were stepped first and their
+        # same-day-updated portfolios scored on the very return they had
+        # just been fitted to — in-sample expert weighting, contradicting
+        # this comment (verdict burn-down batch C1 fix).
+        prev = [e.b.copy() for e in self.experts]
+        r = np.array([max(float(b @ x), 1e-300) for b in prev])
         self.logW += np.log(r)
+        b_list = [e.step(x, close_px) for e in self.experts]
         m = self.logW.max()
         w = np.exp(self.logW - m)
         s = w.sum()
@@ -764,6 +809,36 @@ class OLPSExtended(Algo):
         to_s = pd.Series(turnover, index=px.index).fillna(0.0)
         rets_net = (1.0 + rets_gross) * (1.0 - self.gamma * to_s) - 1.0
         equity_net = (1.0 + rets_net).cumprod() * initial_wealth
+        # Fill-aware X (fixed 2026-11-14 per #100 Pattern-A; same issue
+        # class as #177 darvas / #178 defabsret / #165 nr7). The honest
+        # engine compounds overnight (close->open) and intraday
+        # (open->close) separately, and trades at the OPEN of the day
+        # after the signal close t (overnight gap belongs to the OLD
+        # portfolio, the new weights earn intraday only, minus gamma on
+        # turnover). The runner always computes (B.shift(1)*(X-1)) with
+        # X as close-to-close, which (a) credits the new weights with
+        # the overnight gap they never earned, and (b) misses the
+        # overnight/intraday compounding split. Instead, encode the
+        # EXACT honest daily return R[d] uniformly into X_d[d] so that
+        # B.shift(1)[d] @ (X_d[d]-1) == R[d] to machine precision.
+        # B_d is always simplex here (uniform warmup, simplex b_next),
+        # so w_sum == 1 and no trade-to-cash delay is needed — the
+        # zero-weight case below is a guard only.
+        n_cash_mismatch = 0
+        B_shifted = B_d.shift(1)
+        for day in px.index:
+            if day not in X_d.index or day not in B_shifted.index:
+                continue
+            R = rets_net.loc[day]
+            b = B_shifted.loc[day].values
+            w_sum = b.sum()
+            if w_sum > 1e-12:
+                X_d.loc[day] = 1.0 + R / w_sum
+            elif abs(R) > 1e-12:
+                # B=0 so the runner records 0, but the honest return is
+                # non-zero. Cannot be encoded with zero weights; the
+                # runner will miss it. (Guard only — B_d is simplex.)
+                n_cash_mismatch += 1
 
         res = AlgoResult(X_d, B_d, initial_wealth=initial_wealth)
         res.mode = self.mode
@@ -771,6 +846,7 @@ class OLPSExtended(Algo):
         res.daily_turnover = to_s
         res.equity_net = equity_net
         res.tickers_used = tickers
+        res.n_cash_mismatch_days = n_cash_mismatch
         return res
 
     def run(self, S, n_jobs=1, log_progress=True, opens=None):

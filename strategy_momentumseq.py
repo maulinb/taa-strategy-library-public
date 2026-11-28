@@ -140,6 +140,9 @@ SEQ_MODE_REGISTRY = {
 }
 MODE_REGISTRY = SEQ_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"MomentumSeq": ["seq5_long", "seq3_long", "seq5_both", "seq5_long_2r"]}
+
 MAX_HOLD_DAYS = 20
 
 

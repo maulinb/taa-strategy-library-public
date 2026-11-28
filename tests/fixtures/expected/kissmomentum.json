@@ -2,10 +2,10 @@
  "strategy": "strategy_kissmomentum",
  "mode": "kiss_combined",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.11284703902702731,
- "sharpe": 0.7611817396205226,
- "maxdd": -0.21825923522985324,
- "final_equity": 1.4360858272839543,
+ "generated": "2026-11-28",
+ "cagr": 0.04396757119919936,
+ "sharpe": 0.5787452519709831,
+ "maxdd": -0.14107113287455308,
+ "final_equity": 1.1567887070353244,
  "n_periods": 853
 }

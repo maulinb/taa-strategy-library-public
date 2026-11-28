@@ -31,6 +31,7 @@ def main():
         print(f"[pull_gspc_daily] {OUT} exists, skipping.")
         return
 
+    import pandas as pd
     import yfinance as yf
 
     df = yf.download("^GSPC", start="1950-01-01", progress=False, auto_adjust=True)
@@ -40,14 +41,18 @@ def main():
         s = df["Close"]
     else:
         s = df.iloc[:, 0]
-    if hasattr(s, "columns"):
+    # yfinance >= 0.2.40 returns MultiIndex columns, so df["Close"] is a
+    # one-column DataFrame, not a Series; flatten before renaming.
+    if isinstance(s, pd.DataFrame):
         s = s.iloc[:, 0]
     s = s.rename("GSPC")
     s.index.name = "Date"
     s = s.dropna()
     if s.empty:
         raise RuntimeError("[pull_gspc_daily] ^GSPC series empty after cleaning.")
-    s.to_csv(OUT)
+    from atomic_io import atomic_write_csv
+
+    atomic_write_csv(s, OUT)
     print(f"[pull_gspc_daily] wrote {OUT}: {len(s)} rows, {s.index.min().date()} -> {s.index.max().date()}.")
 
 

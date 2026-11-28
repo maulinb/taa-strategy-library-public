@@ -85,6 +85,11 @@ WHERE TO FIND RESULTS:
   - Strategy-specific: none — see paper map and full library run
   - Plots: plots/ (dashboard PNGs named by strategy)
 
+  - pandas 3 compatibility (2026-11-16): the trend-sleeve winner
+    idxmax(axis=1) is computed only on rows with at least one valid
+    momentum (pandas 3 raises on all-NaN rows; pandas 2 returned NaN).
+    Semantics-preserving; no logic change.
+
 MAINTENANCE NOTE FOR AI AGENTS:
   If you modify this strategy's logic, thresholds, universe, rebalance
   rules, or data sources, you MUST update the documentation sections
@@ -139,6 +144,9 @@ MOVEMENT_MODE_REGISTRY = {
         ),
     },
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"MovementComposite": ["movement_composite"]}
 
 
 # ============================================================
@@ -286,7 +294,14 @@ class MovementComposite(Algo):
             mom[a] = tot / n_valid.replace(0, np.nan)
 
         mom_df = pd.DataFrame(mom)
-        winner = mom_df[self.trend_universe].idxmax(axis=1)
+        # pandas 3: idxmax(axis=1) raises on all-NaN rows (warmup months
+        # where no momentum window is valid yet) instead of returning NaN
+        # as pandas 2 did. Compute only on rows with at least one valid
+        # momentum; leave NaN elsewhere (trend_valid below gates those
+        # months out, as before).
+        winner = pd.Series(np.nan, index=prices_m.index, dtype=object)
+        _valid = mom_df[self.trend_universe].notna().any(axis=1)
+        winner.loc[_valid] = mom_df.loc[_valid, self.trend_universe].idxmax(axis=1)
         winner_mom = mom_df[self.trend_universe].max(axis=1)
         shv_mom = mom_df[self.trend_cash_proxy]
         trend_pick = pd.Series(

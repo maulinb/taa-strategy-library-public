@@ -205,9 +205,12 @@ ELECTIONDRIFT_MODE_REGISTRY = {
         "citation": "Dujava (Quantpedia, Oct 2026): IEF rotation 0.43% p.a., Sharpe 0.48, MaxDD -2.87% (2002-2024).",
         "direction": "ief_rotation",
         "window": "ief",
-        "tickers": {"duration": "IEF"},
+        "tickers": {"duration": "IEF", "calendar": "SPY"},  # SPY: trading-day calendar proxy, never held
     },
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"ElectionDrift": ["electiondrift", "electiondrift_d0long", "electiondrift_ief"]}
 
 
 # ============================================================
@@ -230,10 +233,9 @@ _VERIFIED_ELECTIONS = [
     date(2024, 11, 5),
 ]
 
-# 7-leg basket: 3 spread legs (long leg / short SPY when the basket is
-# bought) + 4 outright legs.
-_SPREAD_LEGS = [("XLK", "SPY"), ("EEM", "SPY"), ("IYR", "SPY")]
-_OUTRIGHT_LEGS = ["HYG", "GLD", "USO", "UDN"]
+# 7-leg basket: 3 spread legs (long leg / short bench when the basket is
+# bought) + 4 outright legs. Leg definitions live in the per-mode
+# "tickers" dicts (roles tech/em/re + benches, hy/gold/oil/fx).
 
 
 def _election_date(year: int) -> date:
@@ -286,28 +288,37 @@ class ElectionDrift(Algo):
         if key not in ELECTIONDRIFT_MODE_REGISTRY:
             raise ValueError(f"Unknown ElectionDrift mode: {key}")
         cfg = ELECTIONDRIFT_MODE_REGISTRY[key].copy()
-        cfg.pop("tickers")
-        return ElectionDrift(mode=key, **cfg, **kwargs)
+        tickers = kwargs.pop("tickers", cfg.pop("tickers"))
+        return ElectionDrift(mode=key, tickers=tickers, **cfg, **kwargs)
 
-    def __init__(self, mode="electiondrift", direction="short", window="d1", **kwargs):
+    def __init__(self, mode="electiondrift", direction="short", window="d1", tickers=None, **kwargs):
         super().__init__(**kwargs)
         self.mode = mode
         self.direction = direction
         self.window = window
+        t = dict(tickers) if tickers is not None else dict(ELECTIONDRIFT_MODE_REGISTRY[mode]["tickers"])
+        self.tickers = t
+        # Spread legs: (long leg, benchmark) pairs, from the roles.
+        self.spread_legs = (
+            [(t["tech"], t["tech_bench"]), (t["em"], t["em_bench"]), (t["re"], t["re_bench"])] if "tech" in t else []
+        )
+        self.outright_legs = [t[k] for k in ("hy", "gold", "oil", "fx") if k in t]
+        self.duration = t.get("duration")
+        self.calendar = t.get("calendar", t.get("tech_bench"))
 
     def _needed_tickers(self):
         if self.window == "ief":
-            return ["IEF", "SPY"]
-        out = {"SPY"}
-        for a, b in _SPREAD_LEGS:
+            return sorted({self.duration, self.calendar})
+        out = {self.calendar}
+        for a, b in self.spread_legs:
             out |= {a, b}
-        out |= set(_OUTRIGHT_LEGS)
+        out |= set(self.outright_legs)
         return sorted(out)
 
     def run_daily_direct(self, prices_daily=None, initial_wealth=1.0) -> AlgoResult:
         cols = self._needed_tickers()
         px = _load_prices(cols) if prices_daily is None else prices_daily[cols]
-        tdays = px.index[px["SPY"].notna()]
+        tdays = px.index[px[self.calendar].notna()]
         tset = set(tdays)
 
         X_d = px[cols].pct_change(fill_method=None).add(1.0).fillna(1.0)
@@ -332,12 +343,12 @@ class ElectionDrift(Algo):
             elif self.window == "ief":
                 if pos - 4 < 0 or pos + 2 >= len(tdays):
                     continue
-                # short IEF over X-days D-4..D-1
+                # short duration leg over X-days D-4..D-1
                 for k in range(1, 5):
-                    B.loc[tdays[pos - k], "IEF"] = -1.0
-                # long IEF over X-days D0..D+2
+                    B.loc[tdays[pos - k], self.duration] = -1.0
+                # long duration leg over X-days D0..D+2
                 for k in range(0, 3):
-                    B.loc[tdays[pos + k], "IEF"] = 1.0
+                    B.loc[tdays[pos + k], self.duration] = 1.0
                 n_events += 1
 
         # Convention A (library standard): B[t] is the target decided at
@@ -353,16 +364,15 @@ class ElectionDrift(Algo):
         res.event_frac = float((B.abs().sum(axis=1) > 1e-12).mean())
         return res
 
-    @staticmethod
-    def _apply_basket(B, px, d_prev, d_day, sign):
+    def _apply_basket(self, B, px, d_prev, d_day, sign):
         """Write one event's basket weights onto the X-day d_day.
 
-        sign=+1 buys each leg (spread leg = long sector / short SPY);
+        sign=+1 buys each leg (spread leg = long sector / short bench);
         sign=-1 shorts each leg. Legs without valid prices on both
         d_prev and d_day are skipped (PIT); the basket notional is
         split equally over the available legs."""
         legs = []
-        for a, b in _SPREAD_LEGS:
+        for a, b in self.spread_legs:
             if (
                 pd.notna(px.loc[d_day, a])
                 and pd.notna(px.loc[d_prev, a])
@@ -370,7 +380,7 @@ class ElectionDrift(Algo):
                 and pd.notna(px.loc[d_prev, b])
             ):
                 legs.append(("spread", a, b))
-        for t in _OUTRIGHT_LEGS:
+        for t in self.outright_legs:
             if pd.notna(px.loc[d_day, t]) and pd.notna(px.loc[d_prev, t]):
                 legs.append(("outright", t, None))
         if not legs:

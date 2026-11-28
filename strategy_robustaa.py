@@ -186,6 +186,9 @@ ROBUSTAA_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"RobustAssetAllocation": ["raa_balanced", "raa_aggressive"]}
+
 
 # ============================================================
 # ROBUST ASSET ALLOCATION

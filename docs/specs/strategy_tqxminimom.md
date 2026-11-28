@@ -138,8 +138,8 @@ Per sleeve, per day `t`, for each eligible ticker with close `C`:
   disclose instead.
 - Costs: registry default `fee_bps = 0` (gross). `run()` sets
   `res.fee = fee_bps/10000`; AlgoResult charges fee × |rebalanced
-  notional|. The shared runner records frictionless stats from B/X and
-  ignores `res.fee`; net numbers come from `res.equity` with `fee_bps`
+  notional|. The shared runner nets `res.fee` out of its stats (since
+  2026-11-19); net numbers come from `res.equity` with `fee_bps`
   set. Cost sensitivity measured 2026-10-19 (AlgoResult fee path,
   2016-01-04 → 2026-10-09, 2,708 days):
   — pullback (turnover 14.2×/yr): 0 bps 17.17%/0.78/−31.2% →

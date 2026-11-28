@@ -235,6 +235,9 @@ TAAMACRO25_MODE_REGISTRY = {
 
 MODE_REGISTRY = TAAMACRO25_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"TaaMacro25": ["taamacro25"]}
+
 N_REGIMES = 6  # Regime 0 (outliers) + Regimes 1..5
 
 

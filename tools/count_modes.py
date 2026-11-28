@@ -7,6 +7,8 @@ update the README. The runner's final report prints the actual planned count;
 compare the two as a cross-check that no strategy was silently dropped.
 
 Mirrors the class/registry collection logic in run_all_strategies.py main().
+Mode enumeration itself is shared: it calls run_all_strategies.modes_for_class(),
+so a declared MODES dict is read exactly the way the runner reads it.
 Takes ~30s with warm caches (imports every strategy module; ensure_cache()
 checks file existence only).
 """
@@ -62,15 +64,9 @@ for fp in sorted(glob.glob(os.path.join(HERE, "strategy_*.py"))):
     if not classes:
         continue
     for cls in classes:
-        reg = R.registry_for_class(mod, cls)
-        if reg:
-            _, reg_dict = reg
-            vals = list(reg_dict.values())
-            is_class_registry = vals and all(inspect.isclass(v) for v in vals)
-            for mode in reg_dict:
-                if is_class_registry and reg_dict[mode] is not cls:
-                    continue
-                total += 1
+        modes, source = R.modes_for_class(mod, cls)
+        if modes is not None:
+            total += len(modes)
         else:
             standalone += 1
             total += 1

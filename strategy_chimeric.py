@@ -210,6 +210,9 @@ CHIMERIC_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"ChimericAssetAllocation": ["chimeric_standard", "chimeric_full_retreat"]}
+
 # Signal lookbacks (months) and matching daily-trading-day windows.
 SIGNAL_MONTHS = [3, 6, 12]
 TRADING_DAYS = {3: 63, 6: 126, 12: 252}

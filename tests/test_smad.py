@@ -16,10 +16,14 @@ end-to-end with sane-bounds checks against the validated numbers,
 AlgoResult accounting (equity == cumprod(r), i.e. B carries no inner
 shift — Convention A), and determinism.
 
-Validated numbers (sandbox ledger + root build 2026-10-22, current
-caches, compute_stats convention, 1996-01-31 -> 2026-10-09):
-  smad_ls        5.10% / 0.70 / -14.10%
-  smad_longonly 19.78% / 0.92 / -53.92% (flattered by the panel's
+Validated numbers (re-baselined 2026-11-18, fix/smad-stable-sort:
+stable sort by percentile + ticker tie-break; was default quicksort,
+which ordered the quantized-percentile ties differently across numpy
+versions. Old headline: smad_ls 5.10% / 0.70 / -14.10%,
+smad_longonly 19.78% / 0.92 / -53.92%. Current caches,
+compute_stats convention, 1996-01-31 -> 2026-10-09):
+  smad_ls        5.06% / 0.69 / -14.88%
+  smad_longonly 20.26% / 0.94 / -56.04% (flattered by the panel's
                  delisted-coverage gap; the L/S mode is the headline)
 Bounds below are sane ranges, not exact values, so data-vintage
 drift does not flake the test.
@@ -145,7 +149,7 @@ def main():
 
     # --- decile construction ---------------------------------------------------
     picks = algo._picks
-    assert len(picks) == 370, len(picks)
+    assert len(picks) == 369, len(picks)  # 371 signal months on the Nov-18 panel (370 on the Oct-9 panel)
     assert min(picks) == pd.Timestamp("1996-01-31")
     pct = algo._pct
     for T, legs in picks.items():

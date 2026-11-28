@@ -37,7 +37,8 @@ Keller & Keuning HAA canary (TIP 13612U momentum) + StressEnsemble score + VIX r
 - **VIX (c):** `^VIX` downloaded at runtime via `yfinance` (from 400 business days before
   the panel start), forward-filled to the panel calendar; vote risk-on iff
   `VIX(T) < trailing-252-trading-day median of VIX` at T. The 252d median requires a
-  full 252 observations (`min_periods=252`).
+  full 252 observations (`min_periods=252`). A failed/empty download raises
+  instead of degrading the vote (Nov 2026 attempt-34 fix).
 - **HY spread (d):** FRED `BAMLH0A0HYM2` (ICE BofA US High Yield OAS), spliced with a
   `BAA − GS10` proxy **before** the HY OAS history starts (the splice keeps the long
   history; wherever OAS exists it overrides the proxy). Series forward-filled to the

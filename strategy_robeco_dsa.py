@@ -214,6 +214,9 @@ ROBECO_DSA_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"RobecoDSA": ["dsa_base", "dsa_static"]}
+
 
 # ============================================================
 # ROBECO DSA
@@ -398,7 +401,11 @@ class RobecoDSA(Algo):
 
         combined_index = monthly_weights.index.union(px.index).sort_values()
 
-        B_d = monthly_weights.reindex(combined_index).ffill().shift(1).reindex(px.index)
+        # Convention A: monthly_weights holds decision-date weights; the
+        # runner's B.shift(1) supplies the one-day execution lag. The old
+        # .shift(1) here double-lagged the tilt by an extra trading day
+        # (Oct-19 forensic MINOR finding; fixed 2026-11-14).
+        B_d = monthly_weights.reindex(combined_index).ffill().reindex(px.index)
 
         B_d = B_d.fillna(0.0).reindex(columns=self.investable)
 

@@ -252,15 +252,14 @@ class SeasMLV(Algo):
         return result
 
     def run(self, prices: pd.DataFrame | None = None):
-        result = self.run_daily_direct(prices)
-        r = runner_simple_returns(result).dropna()
-        out = type("SeasMLVResult", (), {})()
-        out.mode = self.mode
-        out.returns = r
-        out.equity = (1.0 + r).cumprod()
-        out.stats = perf(r)
-        out.result = result
-        return out
+        """Runner contract: return the AlgoResult (B/X) from run_daily_direct.
+
+        (2026-11-09) run() used to wrap the result in a bare SeasMLVResult
+        object with .returns/.stats but no .B/.X, which the runner reads at
+        run_all_strategies.py:1614-1615. The wrapper is gone; main() now
+        computes its stats from the AlgoResult instead.
+        """
+        return self.run_daily_direct(prices)
 
 
 def main():
@@ -273,9 +272,10 @@ def main():
     print(f"Common PDP/DVOL sample: {both.index[0].date()} -> {both.index[-1].date()} n={len(both)}")
     for mode in SEASMLV_MODE_REGISTRY:
         res = SeasMLV.from_registry(mode).run(px)
-        print(f"{mode}: {fmt_perf(res.stats)}")
+        r = runner_simple_returns(res).dropna()
+        print(f"{mode}: {fmt_perf(perf(r))}")
         if mode == "switch_drift":
-            for ep in drawdown_episodes(res.returns, 3):
+            for ep in drawdown_episodes(r, 3):
                 print(f"  dd {ep['peak']} -> {ep['trough']} {ep['depth'] * 100:.2f}% recovered {ep['recovered']}")
     print("FMP filled:", fmp_report() or "none")
 

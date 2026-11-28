@@ -38,7 +38,10 @@ SOURCE:
     upsilon* = monthly share volume / trailing-12m mean monthly volume
     (labeled proxy; preserves the "relative trading intensity" ordering the
     mass is meant to capture); (4) monthly rebalance at month-end with
-    next-trading-day execution (library Convention A).
+    next-trading-day execution (library Convention A); (5) the
+    dollar-neutral book (0.5 long / 0.5 short, weights summing to 0)
+    holds no cash leg, so reported returns are spread-only and omit
+    the T-bill carry on the capital.
 
 ALGORITHM INTUITION:
   Treat each stock's log-price as a particle's position: its log return is the
@@ -199,6 +202,9 @@ PHYSMOM_MODE_REGISTRY = {
 }
 
 MODE_REGISTRY = PHYSMOM_MODE_REGISTRY
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"PhysicalMomentum": ["physmom"]}
 
 
 def load_panels():

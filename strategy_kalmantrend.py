@@ -37,13 +37,34 @@ SOURCE:
       the dividend yield; compare Sharpe/MaxDD/exit counts, not raw CAGR.
       (3) Cash leg earns nothing (CASH pseudo-asset, exactly like the
       article) rather than the library's usual BIL — required to match
-      the article's arithmetic.
+      the article's arithmetic. DUAL-CASH (Nov 20, 2026): the
+      `kalmantrend_tbill` / `kalmantrend_200d_tbill` modes are the
+      library-principle variants — same rule, cash earns the 3-month
+      T-bill rate via a synthetic TBILL series from FRED DTB3 (same
+      PIT-fixed construction as strategy_ivy.py /
+      strategy_shu_jump.py). BIL the fund starts 2007-05-30 and
+      would truncate the 2000 start, so the synthetic series
+      preserves the full window. The zero-cash modes are unchanged
+      and remain the paper-faithful ones.
       (4) No 0.02%/trade cost modeled (library convention; negligible at
       ~18 exits / 26 yrs).
       (5) The article's walk-forward "fitted twin" (yearly refit on a
       10x10 grid) is NOT implemented — only the headline "set once" rule.
       (6) Backtest window 2000-01-03 -> present (article: 2000-2025
       walks); filter burn-in from SPY inception 1993-01-29.
+      (7) Weekend/holiday rows in _load_prices (Nov 20, 2026):
+      the shared CSV carries all-NaN weekend rows and NaN SPY on
+      US holidays; the standalone path now filters to weekdays and
+      forward-fills, mirroring the runner's panel exactly
+      (load_prices_with_fallback returns prices.ffill()). Before
+      the fix main() read 6.02% vs the runner's 6.78% (Monday
+      returns wiped by pct_change across weekend NaNs). Side
+      effect, verified: the filter sees flat closes on holidays,
+      which moves its slope path — the trading-day-only panel
+      reads 7.28%/-29.18% (matching the article's -29.1% MaxDD),
+      while the runner's ffilled panel reads 6.78%/-31.99%.
+      Standalone now reproduces the runner exactly; the article
+      comparison in the paper map uses the runner figures.
   - Noise choice (documented per spec): we use the article's PUBLISHED
     tuned values verbatim — Q_level = Q_slope = 1e-4, R = 300 — and
     verified the horizon match ourselves: the slope estimate's
@@ -55,6 +76,19 @@ SOURCE:
   - Validation: see __main__ output and data/kalmantrend_validation.csv.
     Compare against the article's SPY row: Kalman 5.83%/0.53/-29.1%/18
     exits vs 200-day 4.14%/0.42/-25.7%/92 exits (price-only, 2000-2025).
+  - Dual-cash trial (Nov 20, 2026; runner FILE_FILTER, Nov-10 panel,
+    2000-01-03 -> 2026-11-10; 4 ran, 0 omitted): zero-cash modes
+    bit-identical to the pre-change trial — kalmantrend 6.78%/0.55/
+    -31.99%, kalmantrend_200d 5.97%/0.53/-30.33%. TBILL variants:
+    kalmantrend_tbill 7.33%/0.60/-29.11% (+0.55pp CAGR, MaxDD
+    2.88pp shallower), kalmantrend_200d_tbill 6.52%/0.58/-25.10%
+    (+0.55pp CAGR, MaxDD 5.23pp shallower). Cash share 26.6% /
+    25.8% of days (1,863 / 1,805 days); realized T-bill yield on
+    cash days 1.88% / 1.95% per year. The earning leg moves this
+    strategy ~5.5x Maulin's "10bps" expectation — the delta is
+    cash share x T-bill rate (~26% x ~1.9% ≈ 0.50pp), not a
+    rounding effect; MaxDD improves because cash days now
+    compound upward instead of sitting flat through drawdowns.
 
 ALGORITHM INTUITION:
   A moving average is pure geometry — a line on the chart with no idea
@@ -108,35 +142,43 @@ PAPER-UNIQUE ITEMS:
   - 200-day MA baseline is the article's yardstick, implemented as the
     `kalmantrend_200d` mode with identical execution/data.
   - Article costs (0.02%/trade) and zero-yield cash: costs not modeled;
-    cash modeled exactly (CASH pseudo-asset, zero yield).
+    cash modeled exactly (CASH pseudo-asset, zero yield) in the
+    paper-faithful modes; the `_tbill` modes earn the 3-month T-bill
+    rate instead (library cash principle, Nov 20, 2026 — see SOURCE
+    deviation (3)).
 
 DRAWDOWN ANATOMY (article Table 3 episodes; VERIFIED in our backtest —
-exit dates below are ours, 2000-01-03 -> 2026-10-13, TR data):
-  - Episode: Feb-Mar 2020 fast crash. OUR filter exited 2020-03-18 (~20
+exit dates below are ours, 2000-01-03 -> 2026-11-10, TR data, runner
+panel — see SOURCE deviation (7) for why exit dates moved a day from
+the earlier trading-day-panel verification):
+  - Episode: Feb-Mar 2020 fast crash. OUR filter exited 2020-03-17 (~20
     sessions after the 2020-02-19 peak, matching the article's 20); the
-    200-day line was out 2020-02-28 (article: 7 sessions at -12.4%).
+    200-day line was out 2020-02-27 (article: 7 sessions at -12.4%).
     Cause: vertical crash faster than the filter's ~66-session memory.
     Mechanism: the slope state needs sustained negative fixes to turn;
     a 30% drop in a month is "noise" until it persists.
     Lesson: the filter is anti-whipsaw insurance, not crash insurance.
-  - Episode: 2000-2002 grinding bear. OUR filter exited 2000-10-13
+  - Episode: 2000-2002 grinding bear. OUR filter exited 2000-10-12
     (~140 sessions after the Mar-2000 peak, matching the article's 140
-    at -13.3%) with only 4 exits total across 2000-2003 (2000-10-13,
-    2002-02-08, 2002-05-03, 2003-01-28); OUR 200-day line exited 10
+    at -13.3%) with only 4 exits total across 2000-2003 (2000-10-12,
+    2002-02-21, 2002-05-02, 2003-01-30); OUR 200-day line exited 11
     times in 2000 alone (article: 12 false re-entries 2000-2002).
     Cause/mechanism: slow exit, but near-zero whipsaw on the way down —
     this episode is where the filter earned its edge.
     Lesson: the strategy monetizes persistence; it will always be late
     at the top.
-  - Episode: 2008 GFC. OUR filter exited 2007-11-27 (~32 sessions after
+  - Episode: 2008 GFC. OUR filter exited 2007-11-23 (~30 sessions after
     the Oct-2007 peak, matching the article's 32 at -7.9%) with zero
-    whipsaw exits in 2008-2009; the 200-day line exited 9 times across
+    whipsaw exits in 2008-2009; the 200-day line exited 12 times across
     2007-2008 (article: 5 false starts).
     Cause/mechanism: early enough exit, no whipsaw — the filter's
     cleanest win.
-  - Overall: 16 exits / 73.3% invested (Kalman) vs 92 exits / 74.4%
-    invested (200-day) in our window — the article's 18 vs 92 reproduced
-    almost exactly.
+  - Overall (runner panel, 2000-01-03 -> 2026-11-10): 19 exits / 73.4%
+    invested (Kalman) vs 99 exits / 74.2% invested (200-day) — the
+    article's 18 vs 92 (2000-2025 window) reproduced closely; the
+    extra exits vs the earlier 16/92 count are flat holiday closes
+    in the runner's ffilled panel shifting the filter path slightly
+    (see SOURCE deviation (7)).
 
 WHERE TO FIND RESULTS:
   - Paper map: data/paper_algorithm_map.csv (search "kalmantrend")
@@ -172,7 +214,7 @@ from result import AlgoResult
 DATA_SOURCES = {
     "yahoo": ["SPY"],
     "fmp": [],
-    "fred": [],
+    "fred": ["DTB3"],
     "parquet": [],
     "csv": ["kalmantrend_validation.csv", "taa_prices.csv"],
 }
@@ -183,10 +225,18 @@ TAA_PRICES = os.path.join(DATA, "taa_prices.csv")
 
 # Per-algorithm ticker roles. CASH is a pseudo-asset earning exactly
 # nothing (the article: "cash earns nothing") — required to match the
-# article's arithmetic; NOT the library's usual BIL.
+# article's arithmetic; NOT the library's usual BIL. The `_tbill`
+# modes use TBILL instead: a synthetic T-bill total-return series
+# from FRED DTB3 (see _synthetic_tbill_prices), because BIL the fund
+# starts 2007-05-30 and would truncate the 2000 start.
 _TICKERS = {
     "equity": "SPY",
     "cash": "CASH",
+}
+
+_TICKERS_TBILL = {
+    "equity": "SPY",
+    "cash": "TBILL",
 }
 
 # Kalman Trend card parameters, article's published tuned values
@@ -199,6 +249,52 @@ MA_WINDOW = 200  # 200-day baseline
 
 # Backtest window (article walked SPY from 2000; filter burn-in from 1993).
 TEST_START = "2000-01-03"
+
+
+# ============================================================
+# SYNTHETIC T-BILL CASH LEG (dual-cash, Nov 20, 2026)
+# ============================================================
+# Same PIT-fixed construction as strategy_ivy.py /
+# strategy_shu_jump.py (which matches strategy_carlsonvanguard.py):
+# monthly simple return = (DTB3 annualized %) / 12, spread evenly
+# (geometric) across the month's trading days, accruing at the rate
+# observed at the end of month m-1 — the rate actually known when
+# month m begins. Validated Nov 2026 (ivy): 1.52% CAGR vs BIL's
+# 1.39% over 2007-05-30 -> 2026-11-10 (gap ~ BIL's expense ratio;
+# the synthetic series carries no fund fee).
+from functools import lru_cache
+
+
+@lru_cache(maxsize=1)
+def _load_dtb3():
+    """Daily 3-month T-bill rate (annualized %, FRED DTB3), local cache."""
+    from data_loader import load_fred_with_fallback
+
+    dtb3 = load_fred_with_fallback("DTB3", csv_path=os.path.join(DATA, "fred_cache.csv"), force_local=True)
+    if dtb3 is None or dtb3.dropna().empty:
+        raise ValueError("FRED DTB3 unavailable — cannot build T-bill leg.")
+    return dtb3.ffill()
+
+
+def _synthetic_tbill_prices(dates: pd.DatetimeIndex, dtb3: pd.Series) -> pd.Series:
+    """Daily synthetic T-bill total-return price series (see above)."""
+    dtb3 = dtb3.reindex(dates).ffill().bfill()
+    me = dtb3.dropna(how="all").groupby(dtb3.dropna(how="all").index.to_period("M")).tail(1)
+    me.index = pd.DatetimeIndex(me.index).to_period("M").to_timestamp("M")
+    monthly_ret = me / 100.0 / 12.0
+    # Shift by one month: month m's accrual uses month m-1's month-end
+    # rate. The first month has no prior rate; the bfill below covers
+    # that single edge month.
+    monthly_ret = monthly_ret.set_axis(monthly_ret.index.to_period("M")).shift(1)
+    monthly_ret.index = monthly_ret.index.to_timestamp("M")
+    month_end = dates.to_period("M").to_timestamp("M")
+    months = pd.DatetimeIndex(sorted(set(month_end)))
+    r_m = monthly_ret.reindex(months).ffill().bfill()
+    n_days = month_end.value_counts()
+    r_m_day = r_m.reindex(month_end).to_numpy()
+    n_day = n_days.reindex(month_end).to_numpy()
+    r_d = (1.0 + r_m_day) ** (1.0 / n_day) - 1.0
+    return pd.Series(1.0 + r_d, index=dates).cumprod()
 
 
 # ============================================================
@@ -226,9 +322,34 @@ KALMANTREND_MODE_REGISTRY = {
             "to kalmantrend; the method is the only difference."
         ),
     },
+    "kalmantrend_tbill": {
+        "tickers": _TICKERS_TBILL,
+        "label": "Kalman Trend, T-bill cash: hold SPY while filter heading (slope) > 0; else TBILL",
+        "rule": "kalman",
+        "citation": (
+            "Same Kalman rule as kalmantrend; cash earns the 3-month "
+            "T-bill rate (synthetic TBILL from FRED DTB3) per the "
+            "library cash principle (Nov 20, 2026) — NOT the "
+            "article's zero-yield cash. BIL would truncate the 2000 "
+            "start, so the DTB3 synthetic preserves the window."
+        ),
+    },
+    "kalmantrend_200d_tbill": {
+        "tickers": _TICKERS_TBILL,
+        "label": "200-day MA baseline, T-bill cash: hold SPY while close > 200d SMA; else TBILL",
+        "rule": "ma200",
+        "citation": (
+            "Same 200-day rule as kalmantrend_200d; cash earns the "
+            "3-month T-bill rate (synthetic TBILL from FRED DTB3) "
+            "per the library cash principle (Nov 20, 2026)."
+        ),
+    },
 }
 
 MODE_REGISTRY = KALMANTREND_MODE_REGISTRY
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"KalmanTrend": ["kalmantrend", "kalmantrend_200d", "kalmantrend_tbill", "kalmantrend_200d_tbill"]}
 
 
 def _kalman_gains():
@@ -297,6 +418,24 @@ class KalmanTrend(Algo):
     def _load_prices(self):
         px = pd.read_csv(TAA_PRICES, index_col=0, parse_dates=True).astype(float)
         px = px.sort_index()
+        # Weekdays only + forward-fill (Nov 20, 2026 fix): the shared
+        # CSV carries all-NaN weekend rows, and pct_change() across
+        # them yields NaN on every Monday — filled to 1.0, wiping
+        # Monday's return. Standalone main() read 6.02% vs the
+        # runner's 6.78% on the same panel until the weekday filter
+        # was added. The runner's panel is ALSO forward-filled
+        # (load_prices_with_fallback returns prices.ffill()), so
+        # holiday rows carry flat closes — and the Kalman filter
+        # sees those flat closes, which moves its slope path:
+        # dropping holidays instead reads 7.28%/-29.18%, while the
+        # ffilled panel reproduces the runner exactly
+        # (6.78%/0.55/-31.99% — verified). Mirror the runner here
+        # so the standalone path reproduces library figures; the
+        # flat-holiday-close effect vs the article's trading-day
+        # closes is noted in SOURCE deviation (7). No signal-rule
+        # changes.
+        px = px[px.index.dayofweek < 5]
+        px = px.ffill()
         if self.equity not in px.columns:
             raise ValueError(f"taa_prices.csv missing: {self.equity}")
         return px
@@ -339,7 +478,15 @@ class KalmanTrend(Algo):
         px = px.loc[start:].sort_index()
         X_d = pd.DataFrame(index=px.index)
         X_d[self.equity] = px[self.equity].pct_change(fill_method=None).add(1.0).fillna(1.0)
-        X_d[self.cash] = 1.0  # cash earns nothing (article)
+        if self.cash == "TBILL":
+            # Library-principle variant: cash earns the 3-month T-bill
+            # rate (synthetic total-return series from FRED DTB3).
+            # Fails loudly if the FRED series is missing — never
+            # silently degrades to zero-yield cash.
+            tbill_px = _synthetic_tbill_prices(px.index, _load_dtb3())
+            X_d[self.cash] = tbill_px.pct_change(fill_method=None).add(1.0).fillna(1.0)
+        else:
+            X_d[self.cash] = 1.0  # cash earns nothing (article)
         B_d = B_d.loc[start:]
         # Validate weights sum to 1 on active days
         sums = B_d.sum(axis=1)

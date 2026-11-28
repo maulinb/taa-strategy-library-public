@@ -167,12 +167,13 @@ WHERE TO FIND RESULTS:
   - Smoke run: python3 strategy_btcregime.py (runs all 5 modes, prints
     CAGR/Sharpe/MaxDD vs SPY and QQQ buy-and-hold over the same window).
   - Measured 2014-11-11 -> 2026-10-21 (weekly, T+1 close execution,
-    gross; fresh root-file run 2026-10-22, sandbox-convention stats on
-    res.returns): btcregime_qqq 18.14% CAGR / 1.42 Sharpe / -16.36%
-    MaxDD; btcregime_sma50_only 18.49% / 1.34 / -18.44%;
-    btcregime_mom20_only 17.19% / 1.20 / -21.16%; qqq_buyhold 18.78% /
-    0.90 / -35.12%; spygate_qqq_spy50 (our control) 11.56% / 0.82 /
-    -24.26%. Same-window benchmarks: SPY 13.67% / 0.82 / -33.72%,
+    gross; fresh root-file run 2026-10-22, canonical stats
+    (proposal #34) on res.returns): btcregime_qqq 18.14% CAGR /
+    1.47 Sharpe / -16.36% MaxDD; btcregime_sma50_only 18.48% /
+    1.38 / -18.44%; btcregime_mom20_only 17.18% / 1.22 / -21.16%;
+    qqq_buyhold 18.77% / 0.86 / -35.12%; spygate_qqq_spy50 (our
+    control) 11.55% / 0.79 / -24.26%. Same-window benchmarks:
+    SPY 13.67% / 0.78 / -33.72%,
     QQQ 18.71% / 0.90 / -35.12%. (Ledger window to 2026-10-16 read
     18.17% / 18.30% / 17.22% / 18.56% / 11.46% — the small moves are
     data extension to 2026-10-21, not code: the Batch A re-run of the
@@ -207,6 +208,7 @@ if REPO_ROOT not in sys.path:
 
 from algo import Algo  # noqa: E402
 from data.ensure_cache import ensure_cache  # noqa: E402
+from taa_common.metrics import perf_stats  # noqa: E402
 
 # Explicit data sources (declare-then-use): the strategy self-loads the
 # shared repo price panel data/taa_prices.csv via ensure_cache
@@ -273,6 +275,11 @@ BTCREGIME_MODE_REGISTRY = {
 }
 
 MODE_REGISTRY = BTCREGIME_MODE_REGISTRY
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "BtcRegime": ["btcregime_qqq", "btcregime_sma50_only", "btcregime_mom20_only", "qqq_buyhold", "spygate_qqq_spy50"],
+}
 
 SMA_N = 50
 ROC_N = 20
@@ -479,12 +486,9 @@ __all__ = ["BtcRegime", "BTCREGIME_MODE_REGISTRY", "BtcRegimeResults", "MODE_REG
 
 
 def _stats(equity: pd.Series):
-    r = equity.pct_change().dropna()
-    yrs = (equity.index[-1] - equity.index[0]).days / 365.25
-    cagr = float(equity.iloc[-1] ** (1 / yrs) - 1)
-    sharpe = float(r.mean() / r.std() * np.sqrt(252)) if r.std() else np.nan
-    dd = float((equity / equity.cummax() - 1).min())
-    return cagr, sharpe, dd
+    # Canonical definitions, proposal #34
+    s = perf_stats(equity)
+    return float(s["CAGR"]), float(s["Sharpe"]), float(s["MaxDD"])
 
 
 if __name__ == "__main__":

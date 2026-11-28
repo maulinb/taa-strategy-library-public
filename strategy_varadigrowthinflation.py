@@ -229,6 +229,9 @@ VARADI_GI_MODE_REGISTRY = {
 # Backwards-friendly alias
 MODE_REGISTRY = VARADI_GI_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"VaradiGrowthInflation": ["growth_inflation_timing"]}
+
 
 # ============================================================
 # VARADI GROWTH & INFLATION SECTOR TIMING

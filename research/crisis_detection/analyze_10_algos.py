@@ -13,8 +13,8 @@ warnings.filterwarnings("ignore")
 sys.path.insert(0, os.path.expanduser("~/workspace/taa-repo"))
 os.chdir(os.path.expanduser("~/workspace/taa-repo"))
 
-import pandas as pd
 import numpy as np
+import pandas as pd
 
 # Crisis definitions (peak to trough)
 CRISES = {
@@ -27,17 +27,24 @@ CRISES = {
 }
 
 # The 10 current signals: (label, module, registry_name, mode, class_name)
+# class_name pins the Algo subclass when a module defines more than one
+# (strategy_paa2 defines both PAABreadth and the legacy
+# ProtectiveAssetAllocation); None keeps the first-found subclass.
 SPECS = [
-    ("HAA Balanced", "strategy_haa3", "HAA_MODE_REGISTRY", "haa_balanced_g8t4"),
-    ("HAA Simple", "strategy_haa3", "HAA_MODE_REGISTRY", "haa_simple_spy"),
-    ("HAA Gold", "strategy_haa_gold", "HAA_GOLD_MODE_REGISTRY", "haa_gold_standard"),
-    ("BAA G12", "strategy_baa4", "BAA_MODE_REGISTRY", "baa_g12"),
-    ("VAA G12", "strategy_vaa8", "VAA_MODE_REGISTRY", "vaa_g12"),
-    ("PAA Legacy", "strategy_paa2", "PAA_MODE_REGISTRY", "paa"),
-    ("PAA Breadth", "strategy_paa2", "PAA_MODE_REGISTRY", "paa_cpr"),
-    ("DAA", "strategy_daa3", None, None),
-    ("FAA", "strategy_faa2", None, None),
-    ("HAA Cap Rotation", "strategy_richman2026", "MODE_REGISTRY", "richman_base"),
+    ("HAA Balanced", "strategy_haa3", "HAA_MODE_REGISTRY", "haa_balanced_g8t4", None),
+    ("HAA Simple", "strategy_haa3", "HAA_MODE_REGISTRY", "haa_simple_spy", None),
+    ("HAA Gold", "strategy_haa_gold", "HAA_GOLD_MODE_REGISTRY", "haa_gold_standard", None),
+    ("BAA G12", "strategy_baa4", "BAA_MODE_REGISTRY", "baa_g12", None),
+    ("VAA G12", "strategy_vaa8", "VAA_MODE_REGISTRY", "vaa_g12", None),
+    # PAA Legacy is the legacy ProtectiveAssetAllocation class (top-3 of 8
+    # on 12m momentum; risk set VTI/EFA/VNQ/VEIEX) — NOT the PAABreadth
+    # paper-spec breadth mode "paa" it previously pointed at. No registry:
+    # the legacy class takes no mode.
+    ("PAA Legacy", "strategy_paa2", None, None, "ProtectiveAssetAllocation"),
+    ("PAA Breadth", "strategy_paa2", "PAA_MODE_REGISTRY", "paa_cpr", None),
+    ("DAA", "strategy_daa3", None, None, None),
+    ("FAA", "strategy_faa2", None, None, None),
+    ("HAA Cap Rotation", "strategy_richman2026", "MODE_REGISTRY", "richman_base", None),
 ]
 
 # Risk assets (equity-like) vs defensive for defensive-intensity calc
@@ -50,6 +57,8 @@ RISK_ASSETS = {
     "VTI",
     "VEA",
     "VWO",
+    "VEIEX",  # legacy PAA emerging-markets leg (was missing: VEIEX holdings
+    # were scored as defensive, understating PAA Legacy's risk weight)
     "DIA",
     "^GSPC",
     "MDY",
@@ -61,21 +70,33 @@ RISK_ASSETS = {
 }
 
 
-def get_monthly_defensive(label, mod_name, reg_name, mode):
+def get_monthly_defensive(label, mod_name, reg_name, mode, class_name=None):
     """Run strategy, return monthly defensive intensity series (0-100)."""
     import importlib
 
     m = importlib.import_module(mod_name)
 
-    # Find the Algo subclass DEFINED in this module (not imported)
+    # Find the Algo subclass DEFINED in this module (not imported).
+    # class_name pins the subclass when a module defines more than one:
+    # strategy_paa2 defines PAABreadth AND ProtectiveAssetAllocation, and
+    # dir() order puts PAABreadth first, so the first-found default would
+    # run the breadth class for the "PAA Legacy" row.
     from algo import Algo
 
     algo_cls = None
-    for n in dir(m):
-        obj = getattr(m, n)
+    if class_name:
+        obj = getattr(m, class_name, None)
         if isinstance(obj, type) and issubclass(obj, Algo) and obj is not Algo and obj.__module__ == m.__name__:
             algo_cls = obj
-            break
+        if algo_cls is None:
+            print(f"  {label}: no Algo subclass {class_name} in {mod_name}")
+            return None
+    else:
+        for n in dir(m):
+            obj = getattr(m, n)
+            if isinstance(obj, type) and issubclass(obj, Algo) and obj is not Algo and obj.__module__ == m.__name__:
+                algo_cls = obj
+                break
     if algo_cls is None:
         print(f"  {label}: no Algo subclass defined in {mod_name}")
         return None
@@ -94,6 +115,11 @@ def get_monthly_defensive(label, mod_name, reg_name, mode):
         algo = algo_cls()
         # DAA/FAA - get universe from class
         tickers = set(getattr(algo, "UNIVERSE", [])) or set(getattr(algo_cls, "TICKERS", []))
+        # Legacy PAA has neither class attr: the instance carries
+        # full_universe (PAA_UNIVERSE + safe asset). Without this the
+        # loader is skipped and the row silently drops out.
+        if not tickers:
+            tickers = set(getattr(algo, "full_universe", []) or getattr(algo, "universe", []))
 
     # Load prices using the module's loader if available
     loader = getattr(m, "load_prices_with_fallback", None)
@@ -137,7 +163,15 @@ def crisis_stats(defensive, label):
             continue
         hit = crisis_months.mean()  # fraction of crisis months defensive
         # Lead: first defensive month before crisis start (within 6 months prior)
-        pre = sig_monthly[:start].last("6ME")
+        # pandas 3 removed Series.last(offset); the mask below is the exact
+        # equivalent (entries strictly after last_index - 6ME), verified
+        # identical to .last("6ME") under pandas 2.2.3 and 3.0.6.
+        pre_all = sig_monthly[:start]
+        if len(pre_all):
+            cutoff = pre_all.index[-1] - pd.tseries.frequencies.to_offset("6ME")
+            pre = pre_all.loc[pre_all.index > cutoff]
+        else:
+            pre = pre_all
         defensive_before = pre[pre == 1]
         if len(defensive_before) > 0:
             first_def = defensive_before.index[-1]
@@ -148,7 +182,7 @@ def crisis_stats(defensive, label):
 
     # False positive: defensive months outside any crisis window
     all_crisis_months = set()
-    for cname, (start, end) in CRISES.items():
+    for _cname, (start, end) in CRISES.items():
         all_crisis_months.update(pd.date_range(start, end, freq="ME").strftime("%Y-%m"))
 
     total_months = len(sig_monthly)
@@ -177,10 +211,10 @@ def main():
     os.makedirs(outdir, exist_ok=True)
 
     signals = {}
-    for label, mod_name, reg_name, mode in SPECS:
+    for label, mod_name, reg_name, mode, class_name in SPECS:
         print(f"\nProcessing {label}...")
         try:
-            sig = get_monthly_defensive(label, mod_name, reg_name, mode)
+            sig = get_monthly_defensive(label, mod_name, reg_name, mode, class_name)
             if sig is not None:
                 signals[label] = sig
                 sig.to_csv(f"{outdir}/signal_{label.replace(' ', '_')}.csv")

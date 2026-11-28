@@ -50,7 +50,9 @@ def main() -> None:
     out = out.dropna().drop_duplicates("Date").sort_values("Date").reset_index(drop=True)
     if len(out) < 1000:
         raise RuntimeError(f"PSP pull suspiciously short: {len(out)} rows")
-    out.to_csv(OUT, index=False, date_format="%Y-%m-%d")
+    from atomic_io import atomic_write_csv
+
+    atomic_write_csv(out, OUT, index=False, date_format="%Y-%m-%d")
     print(f"wrote {OUT}: {len(out)} rows, {out['Date'].iloc[0].date()} -> {out['Date'].iloc[-1].date()}")
 
 

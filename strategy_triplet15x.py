@@ -181,6 +181,9 @@ TRIPLET15X_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"TripletSmartLeverage15x": ["triplet_smartleverage_15x"]}
+
 
 # ============================================================
 # TRIPLET SMARTLEVERAGE 1.5X

@@ -68,16 +68,24 @@ whose deletion still meets the 95% target.
 factor it is most correlated with (absolute correlation).
 
 **Stage 3 — ERC within and across.** Equal Risk Contribution is solved
-by cyclical coordinate descent (multiplicative update toward equal
-risk contributions, tolerance 1e-10, max 1000 iterations, no matrix
-inversion) — first within each cluster, then across the cluster
-composite return series. Final weights = within-cluster weight ×
-cluster weight, renormalized to sum to 1.
+by cyclical coordinate descent (Spinu 2013 log-barrier form:
+closed-form coordinate updates toward equal risk contributions,
+tolerance 1e-10 on the largest single-sweep weight change, max 1000
+sweeps, no matrix inversion) — first within each cluster, then across
+the cluster composite return series. Final weights = within-cluster
+weight × cluster weight, renormalized to sum to 1. (Corrected
+2026-11-17: the previous implementation was a simultaneous
+multiplicative update, not CCD, and failed to converge on 26 of 915
+solver calls in a full run — see §9.)
 
 If fewer than 60 observations or fewer than 2 tickers are available in
-the window, the month is skipped (zero weights). Optimizer failures
-log a warning and skip the month (zero weights) — never a silent
-stale weight.
+the window, the month is skipped (zero weights) — a data gate, not
+counted as a failure. Optimizer failures are counted and leave the
+month's B row NaN so the forward-fill carries the prior month's weights
+— never a silent all-cash month. The run raises if the first attempted
+rebalance fails or >25% of rebalances fail (`OPT_FAIL_MAX_RATE`,
+issue #25 / QF-03); failures are recorded on `res.opt_failures` /
+`res.opt_failure_dates`.
 
 ## 5. Per-mode parameter table
 
@@ -129,6 +137,17 @@ Recorded in the docstring SOURCE block (Convention A t+1 execution):
   originals when a near-duplicate SPY clone is injected, vs +2.5–9.0%
   for HRP/HERC/ERC).
 - Beats plain ERC on the same window (0.51 Sharpe / −34.34% MaxDD).
+- **2026-11-17 solver fix (result-changing):** `_erc_ccd` replaced with
+  true cyclical coordinate descent. The old simultaneous multiplicative
+  update oscillated without converging on 26 of 915 solver calls in a
+  full run (worst risk-contribution imbalance ~4.9× the equal share;
+  weight error up to 0.51 on a 3-asset cluster), silently. Post-fix all
+  915 calls converge (max residual 4.7e-10, ≤25 sweeps); weights on
+  previously converged calls change by at most 2.8e-08. Runner trial
+  on the Nov-13-2026 panel (2007-10-31 → 2026-11-13): **4.94% CAGR /
+  0.68 Sharpe / −23.56% MaxDD before → 5.05% / 0.70 / −22.04% after.**
+  Duplication-invariance check (main() date, 2026-06-30) still exact
+  (0.00e+00) post-fix.
 
 Honesty note: the docstring's WHEN IT WORKS section quotes slightly
 different figures (5.38% / 0.78 / −20.81%, 2002-11-01 → 2026-10-09) from

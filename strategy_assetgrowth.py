@@ -47,6 +47,13 @@ SOURCE:
   - 2026-10-13 audit fix: removed the extra .shift(1) in _run_ls; B_d[t] now
     carries the signal decided at close t (Convention A) and the runner's
     B.shift(1) applies the one-day execution lag. Previously double-shifted.
+  - FIX 2026-11-14 (#17, MONTHEND): formations moved from calendar month-ends
+    (`resample("ME")`) to last trading days (`trading_calendar.month_end(..., "last")`);
+    the PIT fundamentals panels are relabelled to the same trading-day labels via
+    `relabel_month_end`, and the T-12m lookup is now positional. Runner trial, frozen
+    Nov 10, 2026 snapshot: assetgrowth_ls 0.09% -> 0.06% / 0.02 -> 0.01 / -15.50% ->
+    -15.77% MaxDD; assetgrowth_long 10.51% -> 10.47% / 0.53 / -39.44% unchanged
+    (2017-06-30 -> 2026-10-09).
 
 ALGORITHM INTUITION:
   The bet: balance-sheet expansion is a revealed-preference signal of
@@ -75,6 +82,15 @@ PAPER-UNIQUE ITEMS:
   - June formation (paper timing); the annual cohort rides all year.
   - LS leg ffill'd through AlgoResult with no costs (paper short); the
     long-only leg uses honest next-open execution with 2bps costs.
+  - Execution accounting (fixed 2026-11-14 per #177, Pattern-A #100):
+    the long-only leg's honest engine trades at next open, crediting the
+    overnight gap to the OLD position. The runner-facing X_d encodes the
+    EXACT honest daily return uniformly on every day (not close-to-close),
+    so the library runner's (B.shift(1)*(X-1)) reproduces the simulated
+    equity to machine precision. The LS leg needs no encoding: _run_ls
+    already returns Convention-A B/X whose runner recomputation IS the
+    honest equity (verified: terminal ratio 1.000000, max daily diff
+    1.7e-16).
 
 DRAWDOWN ANATOMY:
   (From Oct 12, 2026 validation; episode decomposition not yet run.)
@@ -111,6 +127,7 @@ import pandas as pd
 
 from algo import Algo
 from result import AlgoResult
+from trading_calendar import month_end, relabel_month_end
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "data"))
 from ensure_cache import ensure_cache  # noqa: E402
@@ -193,7 +210,14 @@ class AssetGrowth(Algo):
 
     # --------------------------------------------------------
     def _annual_weights(self, closes, fund):
-        months = closes[closes.notna().any(axis=1)].resample("ME").last().index
+        # Month labels are last TRADING days (§2.2; fixed 2026-11-14, #17):
+        # the old resample("ME").last() labelled June anchors with
+        # calendar month-ends. Same month coverage, labels moved.
+        months = month_end(closes[closes.notna().any(axis=1)], "last").index
+        # Fundamental panels are indexed by calendar month-ends; relabel
+        # them to the same last-trading-day labels so reindex(months)
+        # aligns (otherwise ~30% of months would reindex to NaN).
+        fund = {k: relabel_month_end(v, closes.index) for k, v in fund.items()}
         tickers = list(closes.columns)
         ta = fund["ta"].reindex(months)
         fcols = set(ta.columns)
@@ -205,7 +229,10 @@ class AssetGrowth(Algo):
             members = [t for t in members_on("sp500", tstr) if t in closes.columns and t in fcols]
             if not members:
                 continue
-            T12 = T - pd.DateOffset(months=12)
+            # 12-months-back lookup is positional: T - DateOffset(12) is a
+            # calendar month-end that no longer exists in the relabelled
+            # (last-trading-day) months index.
+            T12 = months[months.get_loc(T) - 12]
             ta0 = ta.loc[T].reindex(members)
             ta1 = ta.loc[T12].reindex(members)
             g = (ta0 / ta1 - 1.0).dropna()
@@ -279,11 +306,37 @@ class AssetGrowth(Algo):
 
         X_d = closes.pct_change(fill_method=None).add(1.0).fillna(1.0)
         B_d = B_m.reindex(idx, method="ffill").fillna(0.0)
-        res = AlgoResult(X_d.loc[eq.index], B_d.loc[eq.index], initial_wealth=initial_wealth)
+        eq_net = eq / eq.iloc[0] * initial_wealth
+        X_s = X_d.loc[eq_net.index]
+        B_s = B_d.loc[eq_net.index]
+
+        # Fill-aware X (#177 pattern, cf. strategy_darvas.py). The honest
+        # engine compounds overnight (close->open) and intraday (open->close)
+        # separately and trades at the OPEN of the day after formation, while
+        # the runner always computes (B.shift(1)*(X-1)) with X as
+        # close-to-close. Encode the EXACT honest daily return R[d] uniformly
+        # into X_s[d] so the runner reproduces the honest equity to machine
+        # precision. (The LS sleeve needs no encoding: _run_ls already returns
+        # Convention-A B/X whose runner recomputation IS the honest equity.)
+        honest_rets = eq_net.pct_change().fillna(0.0)
+        B_shifted = B_s.shift(1)
+        n_cash_mismatch = 0
+        for day in X_s.index:
+            R = honest_rets.loc[day]
+            w_sum = float(B_shifted.loc[day].sum())
+            if w_sum > 1e-12:
+                X_s.loc[day] = 1.0 + R / w_sum
+            elif abs(R) > 1e-12:
+                # B=0 (all cash) so the runner records 0, but the honest
+                # return is non-zero. Cannot be encoded with zero weights;
+                # the runner will miss it. (Not observed for this sleeve.)
+                n_cash_mismatch += 1
+        res = AlgoResult(X_s, B_s, initial_wealth=initial_wealth)
         res.mode = self.mode
         res.execution = "open"
-        res.equity_net = eq / eq.iloc[0] * initial_wealth
+        res.equity_net = eq_net
         res.daily_turnover = to_s
+        res.n_cash_mismatch_days = n_cash_mismatch
         return res
 
     # --------------------------------------------------------
@@ -320,6 +373,9 @@ class AssetGrowth(Algo):
 
 
 MODE_REGISTRY = {k: AssetGrowth for k in MODE_PARAMS}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"AssetGrowth": ["assetgrowth_ls", "assetgrowth_long"]}
 
 # Per-algorithm ticker roles — the single place to update tickers
 # for assetgrowth. Algo logic reads tickers from here; never

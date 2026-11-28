@@ -49,6 +49,13 @@ SOURCE:
         benchmark datasets (NYSE(O) 1962-1984, NYSE(N), TSE, SP500
         1998-2003) are not available to us, so paper numbers below are
         cited, not replicated.
+      * SURVIVORSHIP IMPLICATION (labeled Nov 17, 2026, verdict
+        burn-down batch E1): the complete-history requirement above
+        conditions the universe on survival to the panel end -- a
+        member that delisted, was acquired, or stopped trading
+        mid-panel is excluded from the start. Reported returns are
+        therefore UPPER BOUNDS relative to a survivorship-free
+        universe; the size of the bias is unquantified.
       * ONS learning update uses close-to-close relatives with the
         day's target portfolio (the papers' single-period portfolio);
         P&L accounting keeps the overnight/intraday split.
@@ -116,6 +123,15 @@ PAPER-UNIQUE ITEMS:
   - ONS is long-only by construction (simplex projection); Anticor is
     long-only by transfer normalization (never shorts, can zero out a
     name entirely -- the paper notes it is "aggressive" vs CBAL).
+  - Execution accounting (#100 Pattern-A, Nov 2026): the honest
+    engine's daily return (overnight on the old portfolio x intraday
+    on the new, net of 2bps) is encoded into the returned X_d
+    uniformly across columns, so the runner's (B.shift(1)*(X-1))
+    reproduces equity_net exactly; X_d is NOT plain close-to-close
+    relatives. The internal X used by the Anticor/ONS state machine
+    is unaffected. Runner numbers now match the honest numbers in
+    WHERE TO FIND RESULTS (previously e.g. anticor_w30 runner
+    13.00% CAGR vs honest 19.42%).
 
 DRAWDOWN ANATOMY (observed, 2015-2026, sp500, 2bps, open execution):
   All four modes are high-CAGR / catastrophic-drawdown profiles -- the
@@ -154,7 +170,9 @@ WHERE TO FIND RESULTS:
   - Paper map: data/paper_algorithm_map.csv (OLPS / Borodin 2004 and
     Agarwal et al. 2006 rows).
   - Full-library run: data/final_summary_report.csv (modes anticor_w10,
-    anticor_w30, ons, ons_lowreg).
+    anticor_w30, ons, ons_lowreg). Since the #100 fill-aware-X fix
+    (Nov 2026) the runner figures equal the honest equity_net figures;
+    pre-fix runner rows (Nov 11, 2026) understated them.
   - Mode-level validation: data/olps_classic_validation_20261012.csv.
   - Plots: plots/<mode>_*.png via utils_plotting.plot_standard_dashboard.
 
@@ -632,12 +650,39 @@ class OLPSClassic(Algo):
         rets_net = (1.0 + rets_gross) * (1.0 - self.gamma * to_s) - 1.0
         equity_net = (1.0 + rets_net).cumprod() * initial_wealth
 
-        res = AlgoResult(X_d, B_d, initial_wealth=initial_wealth)
+        # Fill-aware X (#100 Pattern-A): encode the EXACT honest daily
+        # return R[d] into X_d[d] so the runner's (B.shift(1)*(X-1))
+        # reproduces the honest equity to machine precision. The honest
+        # engine compounds overnight (close->open on the OLD portfolio)
+        # and intraday (open->close on the NEW portfolio) separately,
+        # net of 2bps costs; plain close-to-close relatives credit the
+        # new portfolio with the overnight gap it never earned. Uniform
+        # X across columns is intended: the runner only uses the
+        # weighted sum. The internal X used by the Anticor/ONS state
+        # machine above is untouched.
+        honest_rets = equity_net.pct_change().fillna(0.0)
+        B_shifted = B_d.shift(1)
+        n_cash_mismatch = 0
+        for day in X_d.index:
+            R = honest_rets.loc[day]
+            w_sum = float(B_shifted.loc[day].sum())
+            if w_sum > 1e-12:
+                X_d.loc[day] = 1.0 + R / w_sum
+            elif abs(R) > 1e-12:
+                # B = 0 but honest return non-zero; runner will miss it.
+                n_cash_mismatch += 1
+
+        res = AlgoResult(
+            X_d.loc[equity_net.index],
+            B_d.loc[equity_net.index],
+            initial_wealth=initial_wealth,
+        )
         res.mode = self.mode
         res.execution = "open"
         res.daily_turnover = to_s
         res.equity_net = equity_net
         res.tickers_used = tickers
+        res.n_cash_mismatch_days = n_cash_mismatch
         return res
 
     def run(self, S, n_jobs=1, log_progress=True, opens=None):
@@ -651,6 +696,9 @@ class OLPSClassic(Algo):
 
 
 MODE_REGISTRY = {k: OLPSClassic for k in MODE_PARAMS}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"OLPSClassic": ["anticor_w10", "anticor_w30", "ons", "ons_lowreg"]}
 
 # ============================================================
 if __name__ == "__main__":

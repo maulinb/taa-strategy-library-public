@@ -64,9 +64,13 @@ There is no ensemble-level signal. For each sleeve s with registry weight
 w_s, run the sleeve independently (`_run_sleeve`) to get its daily gross
 return series r_s(d):
 
-- **GGCE** (`exec: "pre_shifted"`): `run_daily_direct` pre-shifts inside, so
-  `res.r` is already execution-shifted (signal at t earns from t+1). Used
-  as-is.
+- **GGCE** (`exec: "convention_a"` since 2026-11-14; was `"pre_shifted"`):
+  `run_daily_direct` now returns decision-date-aligned B, so `res.r` is
+  re-paired inside `_run_sleeve` exactly like the other sleeves (weights
+  shifted, not returns). Before the fix the ggce sleeve double-lagged:
+  ggce's own B_d was pre-shifted AND `_recalculate` shifted B again, so
+  the ggce decision first earned from t+2. (The `"pre_shifted"` concept
+  is retired; all sleeves are Convention-A.)
 - **Overnight** and **CDaR** (`exec: "convention_a"`): the sleeve returns
   B[t] = weights DECIDED at close t. Because the ensemble blends `res.r`
   directly and never passes through the runner's `B.shift(1)`, the
@@ -102,7 +106,7 @@ r_ensemble(d) = w_ggce × r_ggce(d) + w_on × r_on(d) + w_cdar × r_cdar(d)
 |---|---|
 | Sleeve date coverage | Inner join of sleeve indexes; a sleeve missing a common date contributes 1.0 (flat) |
 | Sleeve-weight normalization | Registry weights must sum to 1.0 (hard error); no renormalization |
-| Execution honesty | `pre_shifted` sleeves used as-is; `convention_a` sleeves re-paired (weights shifted, not returns) |
+| Execution honesty | All sleeves `convention_a` (since 2026-11-14): re-paired (weights shifted, not returns); the `pre_shifted` tag is retired |
 | Empty overlap | No common dates → `RuntimeError` (fail loudly) |
 
 ## 7. Sleeve pinning and execution honesty
@@ -118,6 +122,17 @@ Audit-measured impact on `goc_equal`: 10.4445%/1.7904/−10.4498% →
 flattered the blend by ~0.00pp CAGR; MaxDD deepens 0.08pp without the
 signal-day cushion. The 151 affected days are exactly the monthly signal
 dates.
+
+2026-11-14 (Pattern-B double-lag, cf. #81/PR #83): the ggce sleeve was
+tagged `"pre_shifted"` because strategy_ggce.py pre-shifted its own B_d —
+but `_recalculate` shifted B again, so `res.r` (used as-is) already
+carried a double lag (decision first earned from t+2). The ggce B_d is
+now decision-date aligned and the sleeve is retagged `"convention_a"`;
+`_run_sleeve` re-pairs it from B and X exactly like the other sleeves
+(verified: re-paired r identical to res.r, max abs diff 0.0 over 5124
+rows). Runner trial (data asof 2026-11-13): goc_equal 11.11% / 1.67 /
+−9.54% (was 11.25% / 1.70 / −9.29%), goc_ggce50_overnight50 14.16% /
+1.55 / −14.08% (was 14.37% / 1.58 / −14.08%).
 
 ## 8. Warmup, validity, and start of track record
 
@@ -141,9 +156,11 @@ dates.
 - **Rebalance frequency:** daily (return-level). The blend weights are
   fixed; no threshold rebalancing.
 - **Signal → execution:** per-sleeve (see §4); the ensemble itself adds no
-  lag beyond the sleeves' own execution-shifted returns. The synthetic
-  `GOC_BLEND` asset has B = 1.0, so the runner's `B.shift(1)` is harmless
-  (shifting a constant-1.0 weight frame changes nothing).
+  lag beyond the sleeves' own execution-shifted returns. All sleeves are
+  now Convention-A (the ggce `"pre_shifted"` tag was retired 2026-11-14;
+  see §4/§7). The synthetic `GOC_BLEND` asset has B = 1.0, so the
+  runner's `B.shift(1)` is harmless (shifting a constant-1.0 weight frame
+  changes nothing).
 
 ## 10. Worked example
 
@@ -169,7 +186,14 @@ Strategy's own full-panel computation (standalone, 2012-01-31 →
 2026-10-12): `goc_equal` 9.40% CAGR / 1.64 Sharpe / −11.47% MaxDD;
 `goc_ggce50_overnight50` 12.43% / 1.58 / −14.53% (study runner-up). The gap
 between the two rows is the pre-trim information loss described in §8 —
-use the standalone figures as the strategy's intended baseline.
+use the standalone figures as the strategy's intended baseline. Both
+standalone figures were measured pre-fix and need re-measurement
+post-fix (the ggce sleeve timing changed; see §7).
+
+Post-fix runner trial 2026-11-14 (data asof 2026-11-13, same runner
+windows): `goc_equal` 11.11% / 1.67 / −9.54% (was 11.25% / 1.70 /
+−9.29% on the pre-fix trial), `goc_ggce50_overnight50` 14.16% / 1.55 /
+−14.08% (was 14.37% / 1.58 / −14.08%).
 
 ## 12. Known deviations from the paper / write-up
 
@@ -187,11 +211,12 @@ for each sleeve spec (class, mode, weight, exec) in the mode's registry entry:
     sleeve = class.from_registry(mode)
     res = sleeve.run_daily_direct(P)          # sleeves strip own universes internally
     r = gross-return series from res
-    if exec == "convention_a":                 # CDaR, Overnight
+    if exec == "convention_a":                 # all sleeves since 2026-11-14
         # re-pair decision-date weights with next-day returns (the lookahead fix)
         r = (res.B.shift(1) * (res.X - 1)).sum(axis=1) + 1.0
         r = r.fillna(1.0)
-    # exec == "pre_shifted" (GGCE): r used as-is
+    # (the retired "pre_shifted" branch — GGCE used res.r as-is — was removed
+    # 2026-11-14: ggce's B_d is now Convention-A; see §4/§7)
 common = intersection of all sleeve r indexes, sorted     # GGCE start is binding
 blended(d) = Σ_sleeves weight_s × r_s(d)  (missing date → 1.0)
 X = DataFrame({"GOC_BLEND": blended});  B = 1.0 on the same index

@@ -2,10 +2,10 @@
  "strategy": "strategy_carrymom2",
  "mode": "carrymom2",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.022337262059078933,
- "sharpe": 0.2960297501290179,
- "maxdd": -0.306487957351643,
- "final_equity": 1.7398106395365163,
+ "generated": "2026-11-28",
+ "cagr": 0.022337347871874247,
+ "sharpe": 0.2960307019340684,
+ "maxdd": -0.306487850655804,
+ "final_equity": 1.7398143002911024,
  "n_periods": 6317
 }

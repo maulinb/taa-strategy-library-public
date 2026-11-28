@@ -16,6 +16,7 @@ Tickers:
 """
 
 import os
+import sys
 
 import yfinance as yf
 
@@ -40,11 +41,16 @@ def main():
         if hasattr(close, "columns"):
             close = close.iloc[:, 0]
         close = close.dropna()
+        if close.empty:
+            raise RuntimeError(f"empty download for {ticker} after cleaning")
         close.index = close.index.tz_localize(None)
         out = close.to_frame("close")
         out = out[~out.index.duplicated(keep="first")]
         path = os.path.join(HERE, fname)
-        out.to_csv(path)
+        sys.path.insert(0, os.path.join(HERE, ".."))
+        from atomic_io import atomic_write_csv
+
+        atomic_write_csv(out, path)
         print(f"{ticker:6s} -> {fname}  {out.index[0].date()}..{out.index[-1].date()} ({len(out)} rows)")
 
 

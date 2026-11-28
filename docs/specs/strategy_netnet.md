@@ -112,6 +112,15 @@ For each December T:
   (close→open) and intraday (open→close) legs separately; positions evolve with price
   (`b_hat` renormalized by leg relatives); trades at the open pay the turnover cost.
 - **Between signals:** the cohort is held all year (buy-and-hold within the cohort).
+- **Empty formations trade to cash:** an all-zero December row enters
+  `trade_map` like any other formation — the engine exits to cash at that
+  next open (paying the exit turnover cost). Fixed Nov 17, 2026:
+  `_run_open` previously skipped all-zero rows (`w.sum() > 0` guard), so
+  `equity_net` held the stale basket through empty years while the
+  runner's `B_d` path went to cash (verified divergence on the Oct 2026
+  vintage: equity_net final 0.2528 vs runner-path 1.3201). Post-fix
+  validation (netnet_sc, 2021-01-04 → 2026-10-09): 5.37% CAGR /
+  −44.27% MaxDD, vs −21.24% / −89.69% pre-fix.
 - The returned `AlgoResult` carries `res.execution = "open"`, `res.equity_net`
   (authoritative track record), and `res.daily_turnover`; `B_d`/`X_d` are
   month-end-ffill diagnostics.
@@ -162,7 +171,7 @@ for each December T (≥13m history; sp600: T ≥ 2020-12-31):
     qual = members with finite ncavps>0, shares>0, price>0, and price < thresh × ncavps
     picks = 50 cheapest qualifiers by price/ncavps (equal-weight 1/N)
     emit w for T (0 row if no qualifiers)
-trade at next open after T; 2 bps half-turnover on open turnover
+trade at next open after T (a 0 row trades to cash); 2 bps half-turnover on open turnover
 hold cohort all year; overnight+intraday compounding with price-drifted positions
 ```
 

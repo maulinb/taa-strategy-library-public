@@ -73,6 +73,11 @@ SOURCE:
       mom_only (12-1) - the benchmark the F-score was tested against, not a
         Piotroski claim; kept so the +0.7pp marginal contribution stays
         visible.
+    Re-measured 2026-11-15 (#41/#43, same window/panels, next-open, 2bps):
+      mom_3x2 16.95%/0.90/-38.71%, strong_mom 18.11%/0.80/-37.76%,
+      only 10.37%/0.61/-38.31%, mom_only 18.04%/0.73/-38.48%.
+      Drift vs Oct 10 is a data-vintage/baseline anomaly (baseline panels
+      irreproducible - the Oct 16 snapshot is gone); no logic change.
 
 ALGORITHM INTUITION:
   F-score separates financially strong firms (profitable, liquid,
@@ -161,13 +166,22 @@ import pandas as pd
 from algo import Algo
 from result import AlgoResult
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "data"))
+_HERE = os.path.dirname(os.path.abspath(__file__))
+# Repo data dir (Oct 17, 2026): this file lives at root when promoted, or in
+# research/sandbox/ while quarantined — the Oct 16 quarantine move broke the
+# relative "data" assumption, so fresh clones crashed with FileNotFoundError.
+if os.path.exists(os.path.join(_HERE, "data", "ensure_cache.py")):
+    _DATA_DIR = os.path.join(_HERE, "data")
+else:
+    _DATA_DIR = os.path.normpath(os.path.join(_HERE, "..", "..", "data"))
+sys.path.insert(0, _DATA_DIR)
 from investable_universe import members_on  # noqa: E402
 
 from data.ensure_cache import ensure_cache  # noqa: E402
+from taa_common.signals import _num
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-DATA = os.path.join(HERE, "data")
+HERE = _HERE
+DATA = _DATA_DIR
 OHLCV = os.path.join(DATA, "sp500_ohlcv.parquet")
 FUND_PIT_Q = os.path.join(DATA, "fundamentals_pit_q.csv")
 FSCORE_CACHE = os.path.join(DATA, "piotroski_fscores_pit.parquet")
@@ -212,10 +226,6 @@ def load_ohlcv():
     return closes, opens
 
 
-def _num(s):
-    return pd.to_numeric(s, errors="coerce")
-
-
 def compute_pit_fscore_panel(force=False):
     """Monthly PIT F-score panel (month-end x ticker), cached to parquet.
 
@@ -233,6 +243,9 @@ def compute_pit_fscore_panel(force=False):
     df["q"] = df["date"].dt.normalize()
     closes, _ = load_ohlcv()
     months = closes[closes.notna().any(axis=1)].resample("ME").last().index
+    # Oct 17, 2026: normalize explicitly — resample may yield non-nano
+    # resolution on newer pandas; merge_asof needs [ns] like q_avail.
+    months = months.astype("datetime64[ns]")
     months = months[months >= "2015-01-31"]
 
     out = {}
@@ -537,6 +550,9 @@ class PiotroskiMomentum(Algo):
 
 
 MODE_REGISTRY = {k: PiotroskiMomentum for k in MODE_PARAMS}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"PiotroskiMomentum": ["piotroski_mom_3x2", "piotroski_strong_mom", "piotroski_only", "mom_only"]}
 
 # Per-algorithm ticker roles — the single place to update tickers
 # for piotroski. Algo logic reads tickers from here; never

@@ -111,6 +111,9 @@ ACA_DAILY_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"ACADailyDynamicBond": ["aca_daily_dynamic_bond"]}
+
 
 # ============================================================
 # ACA DAILY [DYNAMIC BOND]

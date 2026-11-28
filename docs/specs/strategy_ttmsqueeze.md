@@ -41,19 +41,19 @@ come from `data/taa_prices.csv`. If the runner passes a closes-only
 - All indicators are causal: Bollinger/Keltner bands, ATR and the
   momentum slope use only data through day t (rolling windows ending
   at t). The squeeze state at t is known at t's close.
-- **CODE-QUIRK — effective execution is T+2, not T+1:** the position
-  loop evaluates the signal at bar `k−1` (`fired.iloc[k-1]`,
-  `mom.iloc[k-1]`) but records the resulting position in `w.iloc[k]`
-  (§4). Under the library-wide Convention A (`AlgoResult` applies
-  `B.shift(1)` internally — B[t] = weights decided at close t, earning
-  returns over (t, t+1]), the position decided from close-(k−1)
-  information is held over (k, k+1]. So a squeeze that fires at close
-  t is entered at the **open of t+2**, and an exit signaled at close t
-  takes effect at the open of t+2. The in-code comment ("enter at open
-  k") describes the position series as if no runner shift applied; the
-  measured track record (`main()` → `res.equity`) reflects the T+2
-  behavior. A builder replicating the *documented* "next-open"
-  behavior would record the k−1 signal in B at k−1.
+- **EXECUTION — honest next-open (fixed Nov 14, 2026, #100 Pattern-A):**
+  the position loop evaluates the signal at bar `k−1` (`fired.iloc[k-1]`,
+  `mom.iloc[k-1]`) and records the resulting position in `w.iloc[k]`
+  (§4) — the position entered at open k. The loop output is then
+  shifted back one day (#205, `w.shift(-1)`) so B is decision-date
+  aligned (B[t] = weights decided at close t), and the runner's single
+  `B.shift(1)` restores exactly one day of execution lag. So a squeeze
+  that fires at close t is entered at the **open of t+1**, and an exit
+  signaled at close t takes effect at the open of t+1. Before the fix
+  the file had no honest engine — `res` carried close-to-close X and
+  daily B, so the runner's shift executed every signal one day late
+  (effective T+2); the Oct 12 standalone figures in §10 (parentheses)
+  are those T+2 numbers.
 
 ## 4. Signal computation (per bar k)
 
@@ -143,10 +143,12 @@ Daily returns use `rets = px_close[cols].pct_change().add(1.0)` and
 
 - **Rebalance frequency:** daily — the state machine is evaluated
   every bar; positions change only on fire/exit events.
-- **Signal → execution:** signal information at close t is recorded
-  in B at t+1 and, via Convention A, earns returns over (t+1, t+2]
-  — effective **T+2** execution (§3 quirk). The docstring's "next-open
-  execution" describes T+1; the code delivers T+2.
+- **Signal → execution:** honest next-open — signal information at
+  close t is entered at the open of t+1 (§3; fixed Nov 14, 2026,
+  #100 Pattern-A). B is decision-date aligned (B[t] = weights decided
+  at close t) via the #205 shift-back, so the runner's single
+  `B.shift(1)` restores exactly one day of execution lag. Before the
+  fix the code delivered effective T+2 execution (§10 parentheses).
 - Between events the position is held constant (the state machine
   carries `pos`/`hold` forward bar to bar).
 
@@ -157,21 +159,26 @@ Suppose at close t: 20-day BB = [585, 615] on SPY while 20-day KC =
 [583, 617], KC = [582, 618] → squeeze false → `fired` true at t+1.
 The 12-bar regression slope of close at t+1 is +0.85 (> 0).
 - Bar k = t+2 in the loop reads `fired`/`mom` at k−1 = t+1 → enters
-  long: `w[t+2] = 1`. Under Convention A this earns SPY returns over
-  (t+2, t+3] — i.e. the t+1-close signal executes at the open of t+3
-  in return terms (two trading days after the fire bar's close).
+  long: `w[t+2] = 1`. The #205 shift-back records this decision in
+  B at t+1, and the honest next-open engine enters it at the open of
+  t+2 — i.e. the t+1-close signal executes at the next open, one
+  trading day after the fire bar's close.
 - The long is held until the 12-bar slope prints negative at some
-  close s (exit recorded at s+1, effective s+2) or 20 bars elapse.
+  close s (exit decided at close s, effective at open s+1) or 20 bars
+  elapse.
 
 ## 10. Reference results (for validation, not for fitting)
 
-From the docstring's DRAWDOWN ANATOMY (`python3
-strategy_ttmsqueeze.py`; per-mode CSV at
-`data/ttmsqueeze_validation_20261012.csv`; figures reflect the
-as-coded T+2 execution):
+Runner after the Nov 14 #100 fill-aware-X fix (Nov 11 data vintage;
+verified to reproduce the honest next-open equity_net EXACTLY,
+max|dret| = 0.00e+00). The file previously had no honest engine — the
+runner's B.shift(1) executed the signal one day late (T+2 effective);
+the Oct 12 standalone figures below in parentheses were the T+2 numbers:
 
-- `squeeze_long`: **0.76% CAGR / 0.151 Sharpe / −24.42% MaxDD**.
-- `squeeze_both`: **−2.18% CAGR / −0.255 Sharpe / −69.05% MaxDD**
+- `squeeze_long`: **0.77% CAGR / 0.15 Sharpe / −24.43% MaxDD**
+  (Oct 12 T+2 standalone: 0.76% / 0.151 / −24.42%).
+- `squeeze_both`: **−2.36% CAGR / −0.27 Sharpe / −68.89% MaxDD**
+  (Oct 12 T+2 standalone: −2.18% / −0.255 / −69.05%)
   (the short side is catastrophic — shorting volatility expansions
   on SPY fights the long-term uptrend).
 
@@ -181,8 +188,11 @@ a standalone directional system on daily SPY.
 
 ## 11. Known deviations from the source
 
-1. Next-open (in code: T+2, §3) execution throughout; the original
-   stays in the instrument rather than rotating to a cash leg.
+1. Next-open execution throughout (fixed Nov 14, 2026, #100 Pattern-A:
+   the code previously executed at T+2 via the runner's B.shift(1);
+   now an honest next-open engine + fill-aware X reproduces T+1-open
+   exactly); the original stays in the instrument rather than rotating
+   to a cash leg.
 2. BIL cash leg when flat (original has no cash leg).
 3. SPY daily only.
 4. Simplified momentum = 12-bar linear-regression slope of close
@@ -205,7 +215,9 @@ for each bar k = 1..N-1:                       # signal inputs read at k-1
     w[k] = pos
 w[:60] = NaN; trim to first valid row
 B[SPY] = w;  B[BIL] = 2.0 where w<0 else 1.0 - |w|
-# effective execution: signal at close t -> position in B at t+1 ->
-#   returns over (t+1, t+2]  (T+2 quirk, §3)
+# honest next-open execution (fixed Nov 14, 2026, #100 Pattern-A):
+#   signal at close t -> entered at open t+1; B is decision-date
+#   aligned (#205 shift-back) so the runner's B.shift(1) restores
+#   exactly one day of lag (§3)
 daily portfolio return: r(d) = B_shifted(d) . (X(d) - 1)
 ```

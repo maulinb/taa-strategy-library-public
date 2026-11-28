@@ -62,9 +62,15 @@ company's share of the eligible-universe total):
   **Buybacks are NOT included** (unavailable in the fundamentals cache;
   RAFI's "dividends + buybacks" metric uses dividends only — documented).
 
-Companies must be positive on all four metrics; ≥ 20 names required, else
+Eligibility: book / sales / cash flow must be positive (a share of the
+universe total is defined only for a positive measure). A zero dividend
+does NOT exclude: per the FTSE RAFI Ground Rules (5.7.1D/5.7.2) the
+company's dividend share is zero and its fundamental weight is the
+average of the three remaining metric shares. ≥ 20 names required, else
 `None` (no formation that quarter). Fewer than 3 December observations →
-`None`.
+`None`. (Before Nov 2026 the screen required all four metrics positive,
+silently excluding every non-dividend payer; corrected to the Ground
+Rules treatment.)
 
 ## 5. Factor formation (at each quarter-end q, all PIT)
 
@@ -153,8 +159,10 @@ aggregation is ours.
 Smoke validation (2021-03-31 → 2026-10-09, S&P 500 PIT universe,
 Convention A shift):
 
-- `rafidynamic`: **15.63% CAGR / 1.16 Sharpe / −17.33% MaxDD**
+- `rafidynamic`: **15.58% CAGR / 1.14 Sharpe / −17.37% MaxDD**
   vs SPY 14.51% / 0.87 / −24.50% on the same window.
+  (Nov 2026 zero-dividend fix; previously 15.63% / 1.16 / −17.33% on
+  the payer-only universe.)
 
 No published point figures exist for the dynamic US index to replicate
 against (RAFI publishes index levels via licensees, not a free history).

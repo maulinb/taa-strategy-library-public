@@ -29,7 +29,7 @@ def main():
     # 1. Registry + construction
     assert hasattr(hg, "MODE_REGISTRY"), "MODE_REGISTRY missing"
     modes = list(hg.MODE_REGISTRY.keys())
-    assert set(modes) == {"schwoerer", "hentea"}, f"unexpected modes: {modes}"
+    assert set(modes) == {"schwoerer", "hentea", "schwoerer_ext_gcf"}, f"unexpected modes: {modes}"
     for mode in modes:
         algo = hg.HolyGrailDmAlgo.from_registry(mode)
         print(f"{mode}: constructed OK")

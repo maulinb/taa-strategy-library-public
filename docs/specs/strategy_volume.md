@@ -18,6 +18,7 @@ indicator-rule implementations for `obv_ma`, `chaikin_mf`, `mfi_rev`;
 | `chaikin_mf` | Simplified CMF(21) > 0 AND SPY > 21d SMA → SPY; CMF < −0.15 OR SPY < 21d SMA → BIL; else BIL. | SPY or BIL |
 | `mfi_rev` | MFI(14) cross above 20 (with SPY > 200d SMA) → SPY; cross below 80 (or SPY < 200d SMA) → BIL; else hold rule (§4). | SPY or BIL |
 | `vol_filter_overlay` | Takes the BASE strategy's daily weights (`strategy_adaptive`, `adapt_lookback` by default) and scales the SPY sleeve by a volume confirmation factor. | Scaled base weights |
+| `vol_filter_overlay_ext` | Same as `vol_filter_overlay`, with base `adapt_lookback_ext` (TBILL cash) (§12). | Scaled base weights |
 
 All five modes share the same execution convention (Convention A, §8).
 
@@ -246,3 +247,41 @@ overlay:     B = base_strategy(SPY/BIL panel)   # base exceptions -> RuntimeErro
              B[SPY] *= scale; B[BIL] += base_SPY - scaled_SPY
 DAILY: ffill monthly targets to each trading day; runner applies t+1 execution lag
 ```
+
+## 12. Low-drawdown `_ext` mode (Nov 25, 2026, batch D1)
+
+Same overlay, same volume-confirmation scaling; the base mode is
+`adapt_lookback_ext` (TBILL cash) instead of `adapt_lookback` (BIL
+cash), so the scaled-down remainder also earns the DTB3-accrued
+TBILL series (FRED DTB3, monthly rate accrued at the prior month-end
+rate, spread geometrically over the month's trading days — the
+`strategy_ivy.py` pattern; DTB3 in `data/fred_cache.csv` covers
+1954-01-04→2026-11-06). TBILL earns 1.52%/yr vs BIL 1.41%/yr over
+2007-05-30→2026-11-23 (gross). The scale-remainder block generalizes
+the `"BIL"` literal to a `cash_col` (`TBILL` if present else `BIL`);
+`run_daily_direct` dispatches on the base mode name
+(`self.mode.removesuffix("_ext")`).
+
+| Mode | Base | Full window (total-return leg) | Overlap window 2007-05-31→2026-11-23 |
+|---|---|---|---|
+| `vol_filter_overlay_ext` | `adapt_lookback_ext` | 9.10% / 0.89 / −19.03% / −16.90%, 1993-01-29→2026-11-23 | 8.35% / −12.71% / −9.25% vs original 8.54% / −12.79% / −9.34% (−0.19pp) |
+
+Figures are CAGR / Sharpe / MaxDD-daily / MaxDD-monthly from the
+FILE_FILTER trial grading output (55 ran, 0 omitted).
+
+**Overlap gap, explained (warmup clock, not cash):** the base
+`adapt_lookback` is warmup-forced into cash for its first ~12 months
+on the original's truncated panel (see the adaptive spec §12) while
+the `_ext` base trades live — the two are not on the same signal
+clock on the literal overlap. Measured on the post-warmup window
+2008-06-01→2026-11-23, both signals live, the `_ext` reproduces the
+original to +0.08pp (8.91% vs 8.83%), MaxDD −12.71% vs −12.79%.
+Note the original itself moved 8.57% (attempt-39/audit) → 8.54% in
+this run with its window moving 2007-07-31 → 2007-05-31: the live
+SPY-volume download (yfinance) is a fresh vintage, and per-mode
+panel scoping (PR #288) no longer lets VEA bind the panel. The
+graded window starts at the panel start (1993-01-29); the first live
+base signal is ~1994-01-31, with the mode defaulting to cash before
+that. Pre-2005 the volume ratio is NaN (no SPY volume history), so
+no scaling is applied and the overlay equals its base — hence the
+full-window MaxDD (−19.03%) equals the base mode's.

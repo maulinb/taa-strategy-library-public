@@ -17,6 +17,8 @@ mode name to the class.
 | `gz_kelly_30` | 30% |
 | `gz_kelly_20` | 20% |
 | `gz_kelly_50` | 50% |
+| `gz_kelly_30_ext` | 30% (cash TBILL; §12) |
+| `gz_kelly_50_ext` | 50% (cash TBILL; §12) |
 
 All three share the universe, Kelly estimator, and daily simulation; only
 D differs.
@@ -170,3 +172,50 @@ for i in 1..n-1:
 B[SPY] = w; B[BIL] = 1 - w;  B.loc[:px.index[60]] = 0.0   # 60d warmup
 X = close-to-close gross returns
 ```
+
+## 12. Low-drawdown `_ext` modes (Nov 25, 2026, batch D1)
+
+Same rule, same D, same Kelly estimator and drawdown-control simulation;
+only the cash leg changes: `tickers = {"stocks": "SPY", "cash": "TBILL"}`,
+where TBILL is the synthetic DTB3-accrued T-bill series (FRED DTB3,
+monthly rate accrued at the prior month-end rate, spread geometrically
+over the month's trading days — the `strategy_ivy.py` pattern; DTB3 in
+`data/fred_cache.csv` covers 1954-01-04→2026-11-06). TBILL earns
+1.52%/yr vs BIL 1.41%/yr over 2007-05-30→2026-11-23 (gross). The
+runner's panel never contains TBILL; `run_daily_direct` injects it
+before selecting legs and includes TBILL relatives in `res.X`.
+
+| Mode | D | Cash | Throttle | Full window (total-return leg) | Overlap window 2007-08-23→2026-11-23 |
+|---|---|---|---|---|---|
+| `gz_kelly_30_ext` | 30% | TBILL | 0.5 (same as original) | 7.20% / 0.56 / −20.70% / −18.50%, 1993-04-26→2026-11-23 (CORRECTED from batch-trial 6.87% / 0.54 / −23.14% / −19.89% — see §12) | 7.39% / −20.02% / −18.58% vs original 7.57% / −20.12% / −18.69% (both throttled; pre-fix — post-fix overlap not re-measured) |
+| `gz_kelly_50_ext` | 50% | TBILL | 1.0 | 9.88% / 0.54 / −42.51% / −38.69%, 1993-04-26→2026-11-23 | 11.40% / −28.89% / −26.92% vs original 11.71% / −29.06% / −27.10% |
+
+Figures are CAGR / Sharpe / MaxDD-daily / MaxDD-monthly from the
+FILE_FILTER trial grading output (D1 batch trial: 55 ran, 0 omitted).
+CORRECTION (combined merge trial, Nov 25-26, 2026: 482 ran, 0 omitted):
+`gz_kelly_30_ext` is 7.20% / 0.56 / −20.70% / −18.50%, not the batch-trial
+6.87% / 0.54 / −23.14% / −19.89%. The merged tree carries the D2 TBILL
+throttle fix (`stress_overlay.py`: TBILL is now a safe ticker and the
+preferred safe_col when BIL is absent), so freed weight lands in TBILL
+instead of BIL for TBILL-leg modes. The overlap gap (−0.18pp) was measured
+under the pre-fix throttle behavior; the post-fix overlap was not re-measured. The overlap
+gaps are NOT a cash-yield effect: the pure DTB3-vs-BIL effect,
+measured by running the `_ext` on the original's own short panel
+(same drawdown state at the window start), is +0.05pp (`gz_kelly_30`)
+and +0.03pp (`gz_kelly_50`). The rest is drawdown-state path
+dependence — the `_ext` enters the overlap window having lived through
+1993–2007 (incl. the 2000–02 bear), so its Grossman–Zhou multiplier
+path differs on the shared window (mean |Δw| 0.062 for the 50 mode,
+18.6% of days differ by > 0.05 in weight). Unthrottled, the 30 mode is
+8.31% vs the original's 8.44% (clean −0.13pp); the throttle costs
+−0.87pp on the original and −0.92pp on the `_ext`, so the as-run gap
+(−0.18pp) is the clean effect plus a −0.05pp throttle interaction.
+The throttled curves were reproduced from `run_daily_direct` +
+`apply_stress_throttle` to 0.0 max |diff| against the runner's recorded
+curves. Note (pre-fix behavior, batch-D1 trial): the throttle's freed weight
+landed in BIL, not TBILL (`SAFE_TICKERS` had no TBILL entry — the freed
+weight was swept to a new BIL column and earned BIL's return via
+`_append_missing_relatives`). Since the D2 fix (merged Nov 25, 2026), TBILL
+is a safe ticker and freed weight lands in TBILL for TBILL-leg modes — this
+is why the combined-trial `gz_kelly_30_ext` figure (7.20%) differs from the
+batch-trial figure (6.87%).

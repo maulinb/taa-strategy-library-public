@@ -27,6 +27,25 @@ untouched. Research (research/beargate_reentry/, Oct 2026): +0.7pp to
 +3.7pp CAGR across the 10 defensive algos, ~80% fewer false defensive
 months, at the cost of halved crisis hit rate.
 
+Plus 3 labeled low-drawdown extension modes (Nov 25, 2026; audit §3) —
+NEW modes only, originals untouched (the runner key
+`flexibleassetallocation_ext` is a copy of `faa2_sahm` under the class
+label `FlexibleAssetAllocation`, as the original is):
+
+| Mode | Proxy chain | Seam | Label |
+|---|---|---|---|
+| `faa2_ext` | VEA ← EFA, BND ← AGG | 2007-07-26 / 2007-04-10 | PROXY (EFA) + SPLICE-equivalent (AGG) |
+| `faa2_sahm_ext` | VEA ← EFA, BND ← AGG | 2007-07-26 / 2007-04-10 | PROXY (EFA) + SPLICE-equivalent (AGG) |
+| `FlexibleAssetAllocation_ext` | VEA ← EFA, BND ← AGG | 2007-07-26 / 2007-04-10 | PROXY (EFA) + SPLICE-equivalent (AGG) |
+
+Same parameters as their base modes. The `_ext` modes are NOT
+auto-twinned with `_sahm` — they are added after the Sahm loop in the
+file. Measured overlap costs (panel, total-return legs): EFA vs VEA
+−0.45pp/yr (2007-07-26→2026-11-23); AGG vs BND ~0. The ranking panel
+keeps SPY as an 8th ranked column exactly as the original; the proxies
+EFA/AGG are never ranked. Earliest track start 2006-06-30
+(runner-verified §11a).
+
 ## 2. Universe (exact tickers and roles)
 
 **Risky universe (7 assets, fixed order):** `VTI, VEA, VWO, BND, SHY, DBC,
@@ -96,7 +115,7 @@ good picks keep their slots, bad picks' slots go to the safe asset.
 
 | Decision | Rule |
 |---|---|
-| Composite-score ties | Deterministic: `rank(method="first")` — earlier in the §2 universe order (VTI, VEA, VWO, BND, SHY, DBC, VNQ) wins the tie. The paper does not specify tie handling |
+| Composite-score ties | Deterministic: `rank(method="first")` — earlier in the §2 universe order (VTI, VEA, VWO, BND, SHY, DBC, VNQ) wins the tie. The paper does not specify tie handling. Enforced in code Nov 18, 2026: `compute_monthly_weights` reorders L to §2 universe order before ranking (any extra panel ticker, e.g. SPY, falls back to alphabetical order at the end); previously the rank followed the runner panel's per-process column order, so identical L scores picked different funds run to run (faa2 CAGRs 7.22/7.55/8.35/7.27% across four runs). `run_all_strategies.py` now also sorts per-run tickers, so every panel is deterministic |
 | Negative-momentum test | Strict `ret_lb < 0`; exactly 0.0 counts as good (kept) |
 | Crash-protection trigger | `faa2`: every negative-momentum pick replaced. `faa2_sahm`: replaced only when Sahm ≥ 0.5 (recession); otherwise kept |
 | Warmup months | Zero weights (not cash); the runner trims leading all-zero rows |
@@ -168,7 +187,28 @@ Paper replication (1998–2012, mutual-fund proxies, QRAAX→^SPGSCI):
 ours 14.02% CAGR vs paper ~14.2% vs BestFolio rebuild 14.6% — match
 (`data/faa2_paper_replication.csv`). Note: the 1998–2012 replication uses
 the paper's own fund history; the daily-data ETF variant (2008+) is what
-the runner reports above.
+the runner reports above. Note (Nov 18, 2026): the runner-window figures
+above are single draws from the pre-fix noisy distribution — identical L
+scores picked different funds run to run (faa2 CAGRs 7.22/7.55/8.35/7.27%
+across four runs; the Nov 13 run showed 7.22%). The post-fix figure is
+set by the next full-library run; do not treat the pre-fix numbers as
+exact.
+
+### 11a. Extension modes (runner-trial verified Nov 25, 2026)
+
+MaxDD is daily-basis unless stated; the monthly-basis figure follows in
+parentheses. All figures total-return legs, window ends 2026-11-23.
+Overlap window reproduces the original to the digit for all three modes
+(max|equity-ratio − 1| ≈ 1e-15).
+
+- `faa2_sahm_ext`: **8.69% / 0.91 / −17.31% (−11.27% monthly)**
+  (2006-06-30 → 2026-11-23). Proxy chain VEA←EFA, BND←AGG (seams
+  2007-07-26 / 2007-04-10).
+- `faa2_ext`: **8.53% / 0.93 / −10.59% (−9.05% monthly)**
+  (2006-06-30 → 2026-11-23). Same proxy chain.
+- `FlexibleAssetAllocation_ext`: **8.69% / 0.91 / −17.31% (−11.27%
+  monthly)** (2006-06-30 → 2026-11-23). Same proxy chain — identical to
+  `faa2_sahm_ext`, as designed (copy of the `faa2_sahm` config).
 
 ## 12. Known deviations from the paper / write-up
 

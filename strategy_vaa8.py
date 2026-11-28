@@ -96,6 +96,7 @@ import pandas as pd
 from algo import Algo
 from result import AlgoResult
 from strategy_haa3 import load_prices_with_fallback, plot_haa_comparison_dashboard
+from taa_common.metrics import perf_stats
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
@@ -243,6 +244,24 @@ VAA_MODE_REGISTRY = {
         "breadth_B": 4,
         "gradual_cf": True,
     },
+}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "VigilantAssetAllocation": [
+        "vaa_g12",
+        "vaa_g4",
+        "vaa_u15",
+        "vaa_u6",
+        "vaa_balanced",
+        "vaa_g12_et",
+        "vaa_g12_sahm",
+        "vaa_g4_sahm",
+        "vaa_u15_sahm",
+        "vaa_u6_sahm",
+        "vaa_balanced_sahm",
+        "vaa_g12_et_sahm",
+    ],
 }
 
 
@@ -746,28 +765,17 @@ def calculate_metrics(res):
 
     cumulative = (1 + clean_rets).prod()
 
-    years = len(clean_rets) / 252
-
-    cagr = cumulative ** (1 / years) - 1
-
-    vol = clean_rets.std() * np.sqrt(252)
-
-    sharpe = cagr / vol if vol != 0 else np.nan
-
     wealth = (1 + clean_rets).cumprod()
 
-    running_max = wealth.cummax()
-
-    drawdown = (wealth / running_max) - 1
-
-    max_drawdown = drawdown.min()
+    # Canonical definitions, proposal #34
+    s = perf_stats(wealth)
 
     return {
         "Cumulative": cumulative,
-        "CAGR": cagr,
-        "Volatility": vol,
-        "Sharpe": sharpe,
-        "Max Drawdown": max_drawdown,
+        "CAGR": s["CAGR"],
+        "Volatility": s["Vol"],
+        "Sharpe": s["Sharpe"],
+        "Max Drawdown": s["MaxDD"],
     }
 
 

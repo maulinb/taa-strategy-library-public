@@ -167,6 +167,17 @@ DATA_SOURCES = {
 
 
 SECTORS = ["XLB", "XLE", "XLF", "XLI", "XLK", "XLP", "XLU", "XLV", "XLY"]
+SECTOR_ROLES = [
+    "s_materials",
+    "s_energy",
+    "s_financials",
+    "s_industrials",
+    "s_tech",
+    "s_staples",
+    "s_utils",
+    "s_health",
+    "s_discretion",
+]
 LOOKBACK = 252  # trailing trading days, per the post
 
 
@@ -191,6 +202,7 @@ INTRAMONTH_MODE_REGISTRY = {
             "s_utils": "XLU",
             "s_health": "XLV",
             "s_discretion": "XLY",
+            "calendar": "SPY",  # trading-day calendar proxy, never held
         },
     },
     "intramonth_neutral": {
@@ -214,6 +226,9 @@ INTRAMONTH_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"Intramonth": ["intramonth", "intramonth_neutral"]}
+
 
 # ============================================================
 # DATA
@@ -221,12 +236,12 @@ INTRAMONTH_MODE_REGISTRY = {
 _px_cache = {}
 
 
-def _load_prices():
-    if "px" in _px_cache:
-        return _px_cache["px"]
-    cols = SECTORS + ["SPY"]
-    px = read_price_csv(ensure_cache("taa_prices.csv"), cols)
-    _px_cache["px"] = px
+def _load_prices(cols):
+    key = tuple(cols)
+    if key in _px_cache:
+        return _px_cache[key]
+    px = read_price_csv(ensure_cache("taa_prices.csv"), list(cols))
+    _px_cache[key] = px
     return px
 
 
@@ -245,24 +260,28 @@ class Intramonth(Algo):
             raise ValueError(f"Unknown Intramonth mode: {key}")
         cfg = INTRAMONTH_MODE_REGISTRY[key].copy()
         variant = cfg.pop("variant")
-        cfg.pop("tickers")
-        return Intramonth(mode=key, variant=variant, **cfg, **kwargs)
+        tickers = kwargs.pop("tickers", cfg.pop("tickers"))
+        return Intramonth(mode=key, variant=variant, tickers=tickers, **cfg, **kwargs)
 
-    def __init__(self, mode="intramonth", variant="longshort", **kwargs):
+    def __init__(self, mode="intramonth", variant="longshort", tickers=None, **kwargs):
         super().__init__(**kwargs)
         self.mode = mode
         self.variant = variant
+        t = dict(tickers) if tickers is not None else dict(INTRAMONTH_MODE_REGISTRY[mode]["tickers"])
+        self.tickers = t
+        self.sectors = [t[r] for r in SECTOR_ROLES]
+        self.market = t.get("market")
+        self.calendar = t.get("calendar", self.market)
 
-    @staticmethod
-    def _rank_at(px, mend):
+    def _rank_at(self, px, mend):
         """Trailing-252-trading-day total returns through the close of
         month-end `mend`, ranked best -> worst. Strictly causal (PIT);
         None when any sector lacks the full lookback."""
         i = px.index.get_loc(mend)
         if i < LOOKBACK:
             return None
-        base = px[SECTORS].iloc[i - LOOKBACK]
-        last = px[SECTORS].iloc[i]
+        base = px[self.sectors].iloc[i - LOOKBACK]
+        last = px[self.sectors].iloc[i]
         r = last / base - 1.0
         if r.isna().any() or bool((base <= 0).any()):
             return None
@@ -270,7 +289,7 @@ class Intramonth(Algo):
 
     def _weights(self, ranked, reversed_):
         """Position weights for one X-day given a ranking."""
-        w = pd.Series(0.0, index=SECTORS + ["SPY"])
+        w = pd.Series(0.0, index=self.sectors + [self.calendar])
         top3 = ranked.head(3).index.tolist()
         bot3 = ranked.tail(3).index.tolist()
         if self.variant == "longshort":
@@ -280,18 +299,18 @@ class Intramonth(Algo):
             else:
                 w[bot3] = 1.0 / 3.0
                 w[top3] = -1.0 / 3.0
-        else:  # neutral: top-3 vs SPY
+        else:  # neutral: top-3 vs market leg
             if not reversed_:
                 w[top3] = 1.0 / 3.0
-                w["SPY"] = -1.0
+                w[self.market] = -1.0
             else:
-                w["SPY"] = 1.0
+                w[self.market] = 1.0
                 w[top3] = -1.0 / 3.0
         return w
 
     def run_daily_direct(self, prices_daily=None, initial_wealth=1.0) -> AlgoResult:
-        px = _load_prices() if prices_daily is None else prices_daily
-        cols = SECTORS + ["SPY"]
+        px = _load_prices(self.sectors + [self.calendar]) if prices_daily is None else prices_daily
+        cols = self.sectors + [self.calendar]
         X_d = px[cols].pct_change(fill_method=None).add(1.0).fillna(1.0)
         B = pd.DataFrame(0.0, index=px.index, columns=cols)
 
@@ -299,7 +318,7 @@ class Intramonth(Algo):
         # (crypto weekend bars); all day-counting and the 252-day
         # lookback run on market days only, or "D-10" lands on weekends
         # and .iloc[i-252] is not 252 trading days.
-        tdays = px.index[px["SPY"].notna()]
+        tdays = px.index[px[self.calendar].notna()]
         px_t = px.loc[tdays]
 
         month_of = tdays.to_period("M")

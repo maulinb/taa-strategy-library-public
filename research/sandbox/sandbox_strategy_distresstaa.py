@@ -332,16 +332,14 @@ class DistressTAA(Algo):
         return result
 
     def run(self, prices: pd.DataFrame | None = None):
-        result = self.run_daily_direct(prices)
-        r = runner_simple_returns(result).dropna()
-        out = type("DistressResult", (), {})()
-        out.mode = self.mode
-        out.returns = r
-        out.equity = (1.0 + r).cumprod() if len(r) else r
-        out.stats = perf(r)
-        out.result = result
-        out.sleeves = result.sleeves
-        return out
+        """Runner contract: return the AlgoResult (B/X) from run_daily_direct.
+
+        (2026-11-09) run() used to wrap the result in a bare DistressResult
+        object with .returns/.stats but no .B/.X, which the runner reads at
+        run_all_strategies.py:1614-1615. The wrapper is gone; main() now
+        computes its stats from the AlgoResult instead.
+        """
+        return self.run_daily_direct(prices)
 
 
 def main():
@@ -354,15 +352,20 @@ def main():
     px = load_etf(need)
     for mode in DISTRESSTAA_MODE_REGISTRY:
         res = DistressTAA.from_registry(mode).run(px)
-        print(f"{mode}: {fmt_perf(res.stats)}")
-        if len(res.returns) >= 5:
-            avg = res.sleeves.reindex(res.returns.index).mean(axis=1)
+        r = runner_simple_returns(res).dropna()
+        print(f"{mode}: {fmt_perf(perf(r))}")
+        if len(r) >= 5:
+            # (2026-11-09) run() never exposed .sleeves — the old wrapper
+            # had no such attribute, so this block raised AttributeError
+            # and main() could never finish it. Rebuild the sleeves from
+            # the same panel with the same builder the weights use.
+            sleeves = build_sleeves(px)[list(SLEEVE_NAMES)]
+            avg = sleeves.reindex(r.index).mean(axis=1)
             print(f"  equal-weight sleeves on same dates: {fmt_perf(perf(avg.dropna()))}")
             if mode == "x50_y3_y20":
-                for ep in drawdown_episodes(res.returns, 3):
+                for ep in drawdown_episodes(r, 3):
                     print(f"  dd {ep['peak']} -> {ep['trough']} {ep['depth'] * 100:.2f}% recovered {ep['recovered']}")
-    filled = fmp_report()
-    print("FMP filled:", filled if filled else "none")
+    print("FMP filled:", fmp_report() or "none")
 
 
 if __name__ == "__main__":

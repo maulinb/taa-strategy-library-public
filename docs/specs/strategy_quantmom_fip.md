@@ -87,8 +87,11 @@ per rebalance (written to the validation CSV).
   rebalances (B_m has no rows in non-rebalance months).
 - `res.equity_net = eq` (net of costs); `res.daily_turnover = to`;
   `res.execution = "open"`. `X_d`/`B_d` are built for the AlgoResult frame
-  (B_d = B_m forward-filled daily), but the reference equity is the
-  `execute_next_open` net series.
+  (B_d = B_m forward-filled daily). **Fill-aware X (fixed 2026-11-14,
+  #177):** `X_d` encodes the EXACT honest daily return uniformly
+  (`X_d[d] = 1 + R[d]/sum(B)`; B rows sum to 1.0, long-only), so the
+  runner's `B.shift(1) * (X−1)` reproduces the `execute_next_open` net
+  series to machine precision instead of a close-to-close approximation.
 - Turnover: quarterly rotation; reported per mode (2.4x/yr fip, 2.1x/yr
   plain in validation).
 

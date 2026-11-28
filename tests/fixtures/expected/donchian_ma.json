@@ -2,10 +2,10 @@
  "strategy": "strategy_donchian_ma",
  "mode": "donchian_ma_base",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.0801364544983969,
- "sharpe": 0.6856547382322074,
- "maxdd": -0.38171354290609694,
- "final_equity": 12.858155934343175,
- "n_periods": 8349
+ "generated": "2026-11-28",
+ "cagr": 0.0787978902204658,
+ "sharpe": 0.6764317692667924,
+ "maxdd": -0.38171179813790634,
+ "final_equity": 12.348037248307516,
+ "n_periods": 8351
 }

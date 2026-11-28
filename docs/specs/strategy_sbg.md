@@ -227,3 +227,24 @@ B_d = B forward-filled to daily
    care (the docstring states this).
 3. Solver-fallback months are counted, not hidden
    (`B.attrs["solver_fallbacks"]`, also written to the validation CSV).
+
+## 15. `_ext_gcf` modes (low-drawdown extension, Nov 25, 2026)
+
+Same rules; all three legs that bind before 2004 are CHAIN-LINKED
+series in `run()` via `_splice_gold_prices` / `_splice_bond_prices` /
+`_splice_cash_prices` (generalised `_splice_chain`): gold GC=F ->
+GLD (seam 2004-11-18), bonds VBMFX -> AGG (seam 2003-09-29,
+same Bloomberg US Aggregate index), cash VFISX -> SHY (seam
+2002-07-30, close-duration proxy — see KNOWN DISCREPANCY in the
+docstring). Post-seam levels equal the ETF exactly on every leg.
+`_TICKERS_GCF = {"stocks": "SPY", "bonds": "BONDS", "gold": "GOLD",
+"cash": "CASH"}`; DATA_SOURCES yahoo += VBMFX, VFISX.
+
+| Mode | New start | CAGR / Sharpe / MaxDD-d / MaxDD-m | Overlap vs original |
+|---|---|---|---|
+| `sbg_vc6040_ext_gcf` | 2000-09-29 | 6.09% / 0.823 / -16.87% / -14.98% | digit-exact (dCAGR ±0.00pp, 0 diff days) — PASS |
+| `sbg_vc503020_ext_gcf` | 2000-09-29 | 7.02% / 0.959 / -14.78% / -13.88% | digit-exact — PASS |
+| `sbg_simple_markowitz_ext_gcf` | 2000-11-30 | 9.37% / 1.045 / -15.52% / -14.56% | dCAGR +0.13pp, dMaxDD 0.00pp — PASS (within 0.3pp bar); EWMA-alpha + w_prev estimation-history effect, not a splice defect (truncated-history control: +0.13pp -> -0.01pp) |
+
+Window end 2026-11-23 for all three. Figures standalone,
+runner-equivalent panel, canonical `compute_stats`; runner-trial verified (coordinator-run FILE_FILTER trial, Nov 25, 2026: 45 ran, 0 omitted). Starts match the audit's predicted starts exactly.

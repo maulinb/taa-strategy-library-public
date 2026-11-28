@@ -129,6 +129,9 @@ GTAA5_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"FaberGTAA5": ["gtaa5"]}
+
 
 from taa_common.signals import _above_sma
 

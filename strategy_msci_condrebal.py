@@ -58,6 +58,14 @@ DEVIATIONS from the MSCI methodology (all documented, none silent):
     point-in-time). Backtest starts at the first scheduled review on/after
     24 months of panel data so the threshold is never computed on a stub
     history.
+  - D8 (CORRECTED Nov 2026): the scheduled path used to compute z6/z12
+    over the FULL panel (all ever-members, including stocks not in the
+    index at the review and delisted names) and PIT-filter afterwards,
+    so non-members' momentum polluted the standardization. It now
+    standardizes over PIT members only, matching the adhoc path (which
+    was always PIT-first). Effect: -0.11pp CAGR (condrebal) / -0.18pp
+    (plain), -0.3pp MaxDD; the shipped numbers were slightly flattered
+    by the lookahead.
 
 SOURCE:
   - MSCI Inc. (2025), "MSCI Momentum Indexes Methodology", April 2025.
@@ -93,7 +101,7 @@ WHEN IT WORKS:
   book months before the next scheduled review. In principle that
   freshness should cut the stale-winner drag in crashes; on our
   1997-2026 window the freshness was real but the payoff was not —
-  condrebal trails plain by 0.6pp CAGR, so treat the "works" case as
+  condrebal trails plain by 0.85pp CAGR, so treat the "works" case as
   hypothesis, not evidence.
 
 WHEN IT DOESN'T:
@@ -117,28 +125,28 @@ PAPER-UNIQUE ITEMS:
     reversal guard), z-score standardization with +/-3 winsorization.
 
 DRAWDOWN ANATOMY (msci_condrebal, measured 1997-05-30 -> 2026-10-09):
-  - Episode 1: peak 2007-12-26, trough 2009-03-05, -53.41%, recovered
-    2012-12-18. Cause: GFC momentum crash — pre-crisis winners
+  - Episode 1: peak 2007-12-26, trough 2009-03-09, -53.87%, recovered
+    2013-01-15. Cause: GFC momentum crash — pre-crisis winners
     (financials/energy) kept falling; the 2009 rebound favored prior
     losers the long-only book could not own. Mechanism: classic momentum
     reversal; the 2008-10 adhoc trigger (delta +56.7%) rotated to
     defensive 6m winners but the book still carried full equity beta
     into the March-2009 trough. [observed]
-  - Episode 2: peak 2000-09-01, trough 2002-07-23, -51.32%, recovered
-    2005-06-14. Cause: dot-com unwind — top momentum names were tech,
+  - Episode 2: peak 2000-09-01, trough 2002-07-23, -50.28%, recovered
+    2005-06-13. Cause: dot-com unwind — top momentum names were tech,
     the bust's epicenter. Mechanism: semi-annual scheduled reviews were
     too slow; the 2001-10 and 2002-08 adhoc triggers fired mid-decline
     and rotated into "less-bad" 6m winners, extending the episode vs the
-    plain mode (whose trough came 2001-09-21 at -50.30%). [observed]
-  - Episode 3: peak 2020-02-19, trough 2020-03-23, -35.77%, recovered
-    2020-07-08. Cause: COVID crash — the fastest vol spike on record
+    plain mode (whose trough came 2002-10-09 at -49.28%). [observed]
+  - Episode 3: peak 2020-02-19, trough 2020-03-23, -35.74%, recovered
+    2020-07-22. Cause: COVID crash — the fastest vol spike on record
     (delta +238% in April) fired back-to-back adhoc rebalances at the
     bottom on 6m-only scores, whipsawing into the snap-back. Mechanism:
     the trigger reacts to realized vol; a V-bottom punishes the refresh.
     [observed]
   Lesson: on this window the Appendix III brake does not buy crash
   protection for a long-only book — it buys freshness at the cost of
-  whipsaw (condrebal trails plain by 0.6pp CAGR and draws down 1.4pp
+  whipsaw (condrebal trails plain by 0.85pp CAGR and draws down 1.3pp
   deeper). The trigger fires at the right moments (2008-10, 2020-03);
   the 6m-only rotation just cannot outrun equity beta.
 
@@ -174,7 +182,8 @@ from algo import Algo
 from data.ensure_cache import ensure_cache
 from data.investable_universe import members_on
 from result import AlgoResult
-from trading_calendar import last_trading_days, month_end
+from taa_common.signals import month_ends_from_panel as _month_ends
+from trading_calendar import month_end
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
@@ -227,6 +236,9 @@ MSCI_CONDREBAL_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"MsciCondRebalAlgo": ["msci_condrebal", "msci_plain"]}
+
 
 # ============================================================
 # DATA LOADING
@@ -243,11 +255,6 @@ def _load_panels():
     spy = tq["SPY"]["Close"].sort_index()
     _panel_cache["panels"] = (px, spy)
     return _panel_cache["panels"]
-
-
-def _month_ends(px_daily):
-    """Last tradable day of each month (labels only; values unchanged)."""
-    return last_trading_days(px_daily.index[px_daily.notna().any(axis=1)])
 
 
 def _monthly_closes(px_daily):
@@ -294,14 +301,30 @@ class MsciCondRebalAlgo(Algo):
         self._diag = {}  # month -> dict (rebalance type, delta, threshold, ...)
 
     # --------------------------------------------------------
-    def _scheduled_weights(self, m, px_m, z6, z12):
-        """May/November review: 0.5*z6 + 0.5*z12, top 30%, score-weighted."""
+    def _scheduled_weights(self, m, px_m, m6, m12):
+        """May/November review: 0.5*z6 + 0.5*z12, top 30%, score-weighted.
+
+        PIT-first z-scores (fixed Nov 2026): standardize each momentum
+        value over PIT members only, matching the adhoc path. The old
+        code standardized over the FULL panel (all ever-members,
+        including stocks not in the index at m and delisted names)
+        and PIT-filtered afterwards, so non-members' momentum
+        polluted the standardization mean/sd. Effect: -0.11pp
+        (condrebal) / -0.18pp (plain) CAGR, -0.3pp MaxDD.
+        """
         pit = set(members_on(self.index, m.date()))
-        score = (0.5 * z6.loc[m] + 0.5 * z12.loc[m]).dropna()
-        cand = [c for c in score.index if c in pit]
-        if not cand:
+        v6 = m6.loc[m].dropna()
+        v12 = m12.loc[m].dropna()
+        cand6 = [c for c in v6.index if c in pit]
+        cand12 = [c for c in v12.index if c in pit]
+        if not cand6 or not cand12:
             return None
-        return self._select(score.loc[cand])
+        z6 = _zscore_winsorized(v6.loc[cand6].to_frame().T).iloc[0]
+        z12 = _zscore_winsorized(v12.loc[cand12].to_frame().T).iloc[0]
+        score = (0.5 * z6 + 0.5 * z12).dropna()
+        if score.empty:
+            return None
+        return self._select(score)
 
     def _adhoc_weights(self, m, px):
         """Appendix III adhoc date: 6-month-ONLY momentum scores at T-9."""
@@ -345,10 +368,12 @@ class MsciCondRebalAlgo(Algo):
         px_m = _monthly_closes(px)
 
         # --- momentum values: most recent month excluded (methodology) ---
+        # z-scores are computed per review over PIT members only (see
+        # _scheduled_weights); m6/m12 are kept raw here (no full-panel
+        # standardization -- the old code standardized over all
+        # ever-members, fixed Nov 2026).
         m6 = px_m.shift(SKIP_M) / px_m.shift(SKIP_M + MOM6_M) - 1.0
         m12 = px_m.shift(SKIP_M) / px_m.shift(SKIP_M + MOM12_M) - 1.0
-        z6 = _zscore_winsorized(m6)
-        z12 = _zscore_winsorized(m12)
 
         # --- Appendix III trigger series: parent (SPY) vol, monthly ---
         spy_ret = spy.pct_change()
@@ -374,7 +399,7 @@ class MsciCondRebalAlgo(Algo):
             trig_delta, trig_thr = np.nan, np.nan
             if m.month in SCHED_MONTHS:
                 rtype = "scheduled"
-                w = self._scheduled_weights(m, px_m, z6, z12)
+                w = self._scheduled_weights(m, px_m, m6, m12)
             elif self.use_adhoc and m in delta.index:
                 hist = delta.loc[: months[i - 1]].dropna()
                 if len(hist) >= MIN_DELTA_HIST:

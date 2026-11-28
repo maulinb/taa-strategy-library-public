@@ -1,0 +1,518 @@
+strategy,source_type,local_pdf,first_url,url_http_status,status_line,replication_status_line
+strategy_200dmadefense.py,none,,,,,ORIGINAL RESEARCH — not a replication
+strategy_2ytrend.py,none,,,,,RULES VERIFIED from the full article text
+strategy_52wkhigh.py,"paper(cited,no pdf)",,,,verified rules (price / trailing-52-week-max sort; decile,
+strategy_aaa2.py,web,,https://ssrn.com/abstract=2328254,403,verified replication,verified
+strategy_aahide.py,web,,https://www.mutualfunds.com/etfs/hide-alpha-architect-high-inflation-and-deflation-etf/,200,"LABELED RECONSTRUCTION — the fund's exact trend signals, lookback",labeled reconstruction
+strategy_aapl_earnings.py,web,,https://stocksearning.com/stocks/AAPL/stock-chart,403,original research (labeled synthesis) — no practitioner has published an,
+strategy_absorption.py,web,,https://doi.org/10.3905/jpm.2011.37.4.112,302,,FAITHFUL RECONSTRUCTION of the paper's measure
+strategy_aca.py,"paper(cited,no pdf)",,,,verified replication,verified
+strategy_aca_daily.py,web,,https://bestfolio.app/strategies/aca,404,verified replication,verified
+strategy_aca_goldsleeve.py,web,,https://bestfolio.app/strategies/aca,404,verified replication,verified
+strategy_aca_reitsleeve.py,web,,https://bestfolio.app/strategies/aca,404,verified replication,verified
+strategy_aca_stockssleeve.py,web,,https://bestfolio.app/strategies/aca,404,verified replication,verified
+strategy_accruals.py,"paper(cited,no pdf)",,,,"labeled reconstruction (NOT ""verified replication"").",
+strategy_acquirers_multiple.py,"paper(cited,no pdf)",,,,labeled reconstruction (book rules are prose; the monthly,
+strategy_adapmom.py,none,,,,original research,unmapped
+strategy_adaptive.py,"paper(cited,no pdf)",,,,original research,
+strategy_adaptive6040.py,web,,https://bestfolio.app/strategies,200,labeled reconstruction,likely
+strategy_adaptive_canary.py,"paper(cited,no pdf)",,,,original research,n/a
+strategy_adaptiveaa.py,web,,https://www.portfoliodb.com/portfolios/adaptive-asset-allocation,200,verified replication,verified
+strategy_adaptivemom.py,"paper(cited,no pdf)",,,,original research,
+strategy_adm.py,paper(pdf),docs/literature/priority/allocatesmartly-accelerating-dual-momentum.pdf,https://allocatesmartly.com/taa-strategy-accelerating-dual-momentum/,,verified replication of the public spec (original version),verified
+strategy_adm6.py,paper(pdf),docs/literature/priority/allocatesmartly-accelerating-dual-momentum.pdf,,,verified replication,verified
+strategy_adts.py,web,,https://arxiv.org/abs/2410.04217,200,labeled reconstruction (NOT verified replication),
+strategy_aggregate.py,"paper(cited,no pdf)",,,,verified replication,verified
+strategy_ahlspeed.py,web,,https://www.man.com/maninstitutional,404,LABELED RECONSTRUCTION — the paper publishes the speed,labeled reconstruction
+strategy_allweather.py,web,,https://www.portfoliodb.com/portfolios/ray-dalios-all-weather-portfolio,200,verified replication,verified
+strategy_amp.py,web,,https://doi.org/10.1111/jofi.12021,403,labeled reconstruction,unmapped
+strategy_anomalyhedge.py,none,,,,rule-replicated (paywalled paper; rules from the authors',
+strategy_anomalyorient.py,"paper(cited,no pdf)",,,,LABELED RECONSTRUCTION — built from the paper's abstract/,
+strategy_antonacci_parity.py,web,,https://www.turingtrader.com/portfolios/antonacci-dual-momentum/,200,"verified replication (rules per TuringTrader's published summary,",verified (rule set per published summary)
+strategy_aqrsize.py,none,,,,rule-replicated (the paper's headline result -- the size,
+strategy_assetgrowth.py,"paper(cited,no pdf)",,,,"labeled reconstruction (NOT ""verified replication"").",
+strategy_asymma.py,web,,https://quantpedia.com/analysis-of-asymmetrical-moving-average-for-buysell-signals/,466,,LABELED RECONSTRUCTION of the paper's core rule
+strategy_asymmetric.py,"paper(cited,no pdf)",,,,original research,unmapped
+strategy_atrtiming.py,web,,https://tradeintelligent.substack.com/p/atr-backtests-on-spy-and-qqq-worth,200,"rule-replicated from the article text (NOT ""verified",
+strategy_attribselect.py,none,,,,original research,unmapped
+strategy_awea.py,web,,https://bestfolio.app/strategies/awea,200,labeled reconstruction,assumed
+strategy_awesome.py,web,,https://github.com/je-suis-tm/quant-trading,200,,LABELED RECONSTRUCTION — faithful port of the
+strategy_baa4.py,"paper(cited,no pdf)",,,,verified replication,verified
+strategy_bab.py,none,,,,"labeled reconstruction (paper: 1968-2012 CRSP universe,",
+strategy_babcrash.py,"paper(cited,no pdf)",,,,LABELED RECONSTRUCTION — built from the paper's abstract/,
+strategy_bac.py,web,,https://ssrn.com/abstract=2913508,403,,labeled reconstruction of the paper's core sort
+strategy_barbelltrend.py,web,,https://arxiv.org/abs/2510.23150,200,LABELED RECONSTRUCTION. The paper reallocates across,
+strategy_bearfade.py,none,,,,original research (not a replication); no published figures,
+strategy_benfelixtiming.py,web,,https://www.portfoliodb.com/portfolios/ben-felix-model-portfolio-timing,200,verified replication,verified
+strategy_bfsector.py,web,,https://bestfolio.app/blog/gtaa-vs-sector-rotation-universe-choice,200,verified replication,verified
+strategy_bhansali_rptrend.py,web,,https://www.longtailalpha.com/wp-content/uploads/2025/09/LongTail-Alpha-Risk-Parity-With-Trend-Following.pdf,200,"VERIFIED replication of the paper's construction, with labeled",
+strategy_blitzvv.py,web,,https://repub.eur.nl/pub/12598/ERS-2008-033-F&A.pdf,200,,VERIFIED (paper read directly; Exhibit 3/4/10
+strategy_bll1992.py,web,,https://doi.org/10.1111/j.1540-6261.1992.tb04686.x,403,RULE REPLICATION on a different sample. The paper's rules,
+strategy_bnpmom5.py,web,,https://momentum5index.bnpparibas.com/pdfDocuments/bnpparibas-momentum-5-index-brochure-1.pdf,200,labeled reconstruction (brochure-level detail). The daily,
+strategy_bollinger.py,web,,https://github.com/je-suis-tm/quant-trading,200,,LABELED RECONSTRUCTION — faithful port of the
+strategy_bondclass_mom.py,"paper(cited,no pdf)",,,,labeled original synthesis — building blocks from Jostova,
+strategy_bondintl.py,web,,https://onlinelibrary.wiley.com/doi/10.1111/jofi.12021,403,original research — do not attribute to any paper.,
+strategy_bondui1.py,none,,,,verified replication of the public spec,verified (window-driven gap vs AS 30Y documented)
+strategy_breadth.py,"paper(cited,no pdf)",,,,verified replication,assumed
+strategy_breadth_hmm.py,web,,https://papers.ssrn.com/sol3/papers.cfm?abstract_id=6965179,403,,faithful re-implementation of the paper's composite
+strategy_breakbadtrend.py,web,,https://people.duke.edu/~charvey/Research/Published_Papers/P167_Breaking_bad_trends.pdf,200,"VERIFIED SPEC — kSLOW=12/kFAST=2, four-state definition,",
+strategy_breakdown.py,none,,,,original research (no paper to verify against). Context:,
+strategy_brodt_regime.py,web,,https://github.com/lorenzjbrodt/macro-factor-timing,200,,FAITHFUL RECONSTRUCTION of the paper's rule-based
+strategy_buffetteffect.py,none,,,,,labeled reconstruction (original research with
+strategy_bulla_ms.py,web,,https://mpra.ub.uni-muenchen.de/21154/,200,,FAITHFUL RECONSTRUCTION of the paper's trading
+strategy_caa.py,"paper(cited,no pdf)",,,,verified replication,verified
+strategy_calluzzo_mom.py,"paper(cited,no pdf)",,,,LABELED RECONSTRUCTION (not a verified replication — the paper,
+strategy_canslim.py,"paper(cited,no pdf)",,,,"labeled reconstruction (NOT ""verified replication""). O'Neil",
+strategy_capevalue.py,web,,https://papers.ssrn.com/sol3/papers.cfm?abstract_id=2129474,403,labeled reconstruction,unmapped
+strategy_capitalmind_chase.py,web,,https://www.capitalmind.in/podcasts/podcast-31-how-trend-following-can-make-buy-and-hold-better,200,LABELED RECONSTRUCTION. The signal rule (10d vs 60d SMA,
+strategy_carlsonadapt6040.py,web,,https://portfoliooptimizer.io/blog/tom-carlson-adaptive-60-40-portfolio-momentum-based-selection-of-stock-diversifiers/,200,labeled reconstruction from the review's stated construction,
+strategy_carlsonvanguard.py,web,,https://papers.ssrn.com/sol3/papers.cfm?abstract_id=5369659,403,labeled reconstruction from the SSRN abstract + build-spec,
+strategy_carry.py,web,,https://doi.org/10.1016/j.jfineco.2017.11.002,200,labeled reconstruction,unmapped
+strategy_carrymom2.py,"paper(cited,no pdf)",,,,LABELED RECONSTRUCTION. The closest identified works are:,
+strategy_carrytsmom.py,"paper(cited,no pdf)",,,,LABELED RECONSTRUCTION. Exact signal definitions (basis,
+strategy_carter12.py,none,,,,,LABELED RECONSTRUCTION (rules from secondary
+strategy_cashoverlay.py,none,,,,,FAITHFUL RECONSTRUCTION of both published
+strategy_cashtranche.py,web,,https://github.com/valuecodes/market-simulation-lab,200,,"FAITHFUL PORT of the concept with FIXED,"
+strategy_catbrake.py,web,,https://bestfolio.app/blog/catastrophe-brake-leveraged-portfolios,200,verified replication,verified
+strategy_cboe_optidx.py,web,,https://www.cboe.com,200,LABELED REPLICATION of CBOE-published index methodologies,
+strategy_cdaropt.py,web,,https://ssrn.com/abstract=223323,403,verified replication,verified
+strategy_cefmarkov.py,web,,https://arxiv.org/pdf/2604.03946,200,,LABELED RECONSTRUCTION
+strategy_centurymomentum.py,web,,https://bestfolio.app/blog/five-momentum-strategies-1928,200,verified replication,verified
+strategy_chimeric.py,web,,https://bestfolio.app/strategies/chimeric-asset-allocation,200,labeled reconstruction,assumed
+strategy_cjtu_downside.py,web,,http://www.mysmu.edu/faculty/tujun/PortfolioChina2014Jan13.pdf,000,,LABELED RECONSTRUCTION + GEOGRAPHY ADAPTATION
+strategy_comcarry.py,none,,,,,
+strategy_commdualmom.py,web,,https://quantpedia.com/dual-vs-single-momentum-in-commodities-enhancing-risk-adjusted-returns-through-absolute-trend-filtering/,466,RULE REPLICATION of a practitioner's published backtest,
+strategy_commodityvalue.py,none,,,,labeled reconstruction (paywalled paper; the commodity-,
+strategy_commsat.py,"paper(cited,no pdf)",,,,"labeled reconstruction (NOT ""verified replication"": validation",labeled reconstruction (not yet validated vs paper figures)
+strategy_commsat_defrot.py,web,,https://bestfolio.app/strategies/defensive-rotation,200,ORIGINAL RESEARCH — ensemble discovered by exhaustive,
+strategy_compositedm.py,web,,https://www.portfoliodb.com/portfolios/composite-dual-momentum,200,verified replication,verified
+strategy_compositemomentum.py,web,,https://bestfolio.app/strategies/composite-momentum,200,labeled reconstruction,assumed
+strategy_concealedcarry.py,"paper(cited,no pdf)",,,,"LABELED RECONSTRUCTION. Exact portfolio rules (country set,",
+strategy_condvol.py,web,,https://doi.org/10.1080/0015198X.2020.1790853,403,implemented per paper with labeled ETF-translation,needs review
+strategy_conover.py,web,,https://paperswithbacktest.com/api/paper/sector-rotation-and-monetary-conditions/pdf,403,verified replication,verified
+strategy_consensus_canary.py,"paper(cited,no pdf)",,,,original research,n/a
+strategy_conservative.py,"paper(cited,no pdf)",,,,labeled reconstruction (rank definitions are the papers';,
+strategy_correlation.py,web,,https://rybn.org/halloffame/PDFS/2012-09_The,404,verified replication (MCA verified against the paper's,
+strategy_corrregime.py,"paper(cited,no pdf)",,,,original research,n/a
+strategy_cpiaccel.py,web,,https://quantpedia.com/using-inflation-data-for-systematic-gold-and-treasury-investment-strategies/,466,,RULE-REPLICATED from the article text (practitioner
+strategy_creditime.py,none,,,,,not applicable (original research)
+strategy_crisisalpha.py,web,,https://paperswithbacktest.com/api/paper/crisis-proof-alpha-portfolio-dynamic-sector-rotation-strategy-with-adaptive-leverage-for-crisis-resilient-alpha/pdf,403,"community spec (practitioner paper, not peer-reviewed;",
+strategy_crisisrot.py,"paper(cited,no pdf)",,,,,LABELED RECONSTRUCTION (paper paywalled; concept
+strategy_crowddiv.py,web,,https://www.econbiz.de/Record/questioning-the-wisdom-of-crowds-to-design-portfolio-diversification-strategies-zlotnikov-vadim/10014231015,200,LABELED RECONSTRUCTION of the paper's diversification design,
+strategy_ctascratch.py,none,,,,LABELED RECONSTRUCTION — the source spec is concept-level,
+strategy_cutlerrsi.py,paper(pdf),docs/literature/priority/quantifiedstrategies-cutler-rsi.pdf,https://quantifiedstrategies.substack.com/p/cutler-rsi-strategy-better-than-the,,"LABELED RECONSTRUCTION (NOT ""verified replication""). The",
+strategy_cvar_dynamic.py,web,,https://www.mdpi.com/1911-8074/19/9/733,403,,VERIFIED RULES from the open-access full text
+strategy_cvarconc.py,paper(pdf),docs/literature/ssrn-1885293-cvar-budgets.pdf,https://ssrn.com/abstract=1885293,,verified replication,verified
+strategy_daa3.py,"paper(cited,no pdf)",,,,verified replication,verified
+strategy_darvas.py,none,,,,"labeled reconstruction (NOT ""verified replication""). Darvas",
+strategy_defabsret.py,"paper(cited,no pdf)",,,,LABELED RECONSTRUCTION. We do not have the authors' exact,
+strategy_defcyc.py,none,,,,original research,unmapped
+strategy_defensefirst.py,"paper(cited,no pdf)",,,,verified replication,verified
+strategy_defensiverotation.py,web,,https://bestfolio.app/strategies/defensive-rotation,200,verified replication,verified
+strategy_defrot.py,"paper(cited,no pdf)",,,,original research (synthesis of published factor-regime,original (no source result to match)
+strategy_delongis.py,"paper(cited,no pdf)",,,,labeled reconstruction (the regime-classification rule is,labeled reconstruction
+strategy_desert.py,web,,https://www.portfoliodb.com/portfolios/desert-portfolio,200,verified replication,verified
+strategy_dfzweig.py,"paper(cited,no pdf)",,,,original research,unmapped
+strategy_dga.py,"paper(cited,no pdf)",,,,verified replication,verified
+strategy_dikhit.py,web,,https://ssrn.com/abstract=6009657,403,verified replication,verified
+strategy_diversifieddm.py,web,,https://blog.thinknewfound.com/2019/01/fragility-case-study-dual-momentum-gem/amp/,200,verified replication of the public spec,
+strategy_divstreak.py,none,,,,,ORIGINAL RESEARCH / community spec — the >=10-year
+strategy_dm3.py,"paper(cited,no pdf)",,,,verified replication,verified
+strategy_dmbear.py,web,,https://doi.org/10.1016/j.jfineco.2015.12.002,200,labeled adaptation (SPY timing adaptation of the paper's,labeled adaptation
+strategy_dmdualroc.py,web,,https://quantpedia.com,466,labeled reconstruction (rules implemented from the published,labeled reconstruction from published rules summary
+strategy_dmrebound.py,web,,https://doi.org/10.1016/j.jfineco.2016.06.002,200,labeled reconstruction,
+strategy_dms_triad.py,web,,https://bestfolio.app/strategies/dms-triad,200,verified replication of the public spec,verified vs public spec
+strategy_dmsbamboo.py,web,,https://bestfolio.app/strategies/dms-bamboo,200,verified replication of the public spec (base; +/++ per,
+strategy_dmsblends.py,web,,https://dualmomentumsystems.com/strategies/permanent-portfolio-dms,200,verified replication,verified
+strategy_dmscarrier.py,web,,https://dualmomentumsystems.com/strategies/carrier,200,verified replication,verified
+strategy_dmscatalyst.py,web,,https://dualmomentumsystems.com/strategies/catalyst,200,verified replication,verified
+strategy_dmsglobalnav.py,web,,https://dualmomentumsystems.com/strategies/global-navigator,200,verified replication,verified
+strategy_dmsltgain.py,web,,https://dualmomentumsystems.com/strategies/lt-gain-200,200,labeled reconstruction from public pages/decks (no published,
+strategy_dmstriadplusplus.py,web,,https://dualmomentumsystems.com/strategies/triad/,200,labeled reconstruction from public pages (no published,
+strategy_dogsofthedow.py,"paper(cited,no pdf)",,,,,verified replication of the disclosed rule on the
+strategy_donchian.py,none,,,,"labeled reconstruction (NOT ""verified replication"": validation",labeled reconstruction (not yet validated vs published figur
+strategy_donchian_ma.py,web,,https://quantifiedstrategies.substack.com/p/donchian-breakout-strategy,200,"LABELED RECONSTRUCTION (NOT ""verified replication""). The",
+strategy_downsideriskparity.py,"paper(cited,no pdf)",,,,LABELED RECONSTRUCTION (paper paywalled; concept-level,
+strategy_downsidevol.py,"paper(cited,no pdf)",,,,local research build (NOT pushed) — labeled reconstruction.,
+strategy_dualgate.py,web,,https://bestfolio.app/strategies/tqqq-tlt-dual-gate,200,labeled reconstruction,assumed
+strategy_dualthrust.py,web,,https://steemit.com/fmz/@fmz.com/implementation-of-dual-thrust-trading-algorithm-by-using-mylanguage-on-fmz-quant-platform,200,,LABELED RECONSTRUCTION + DAILY-BAR ADAPTATION
+strategy_durham.py,paper(pdf),docs/literature/ssrn-2377379.pdf,https://papers.ssrn.com/sol3/papers.cfm?abstract_id=2377379,,"labeled reconstruction (NOT ""verified replication"": validation",labeled reconstruction (not yet validated vs paper figures)
+strategy_dynamicmacro.py,web,,https://bestfolio.app/strategies/dynamic-macro-allocation,200,labeled reconstruction,assumed
+strategy_dynmom.py,web,,https://doi.org/10.1016/j.jfineco.2016.03.003,200,labeled reconstruction. The file itself labels the,
+strategy_eaa.py,web,,https://papers.ssrn.com/sol3/papers.cfm?abstract_id=2543979,403,verified replication,unmapped
+strategy_earnings_breadth.py,web,,https://doi.org/10.1111/j.1540-6261.1996.tb02670.x,404,verified replication,verified
+strategy_earnrev.py,web,,https://blankcapitalresearch.com/learn/chan-jegadeesh-lakonishok-earnings-momentum,402,,labeled reconstruction with a documented data proxy
+strategy_ebp.py,"paper(cited,no pdf)",,,,local research build (NOT pushed) — the papers publish a,
+strategy_econmoat.py,web,,https://va.indexologyblog.com/2024/05/15/identifying-economic-moats-using-a-quantitative-lens-the-sp-500-economic-moat-index/,000,,LABELED RECONSTRUCTION
+strategy_efaspyspread.py,none,,,,,LABELED RECONSTRUCTION
+strategy_efficiente.py,web,,https://allocatesmartly.com/testing-efficiente-index/,200,labeled reconstruction — AllocateSmartly notes the,
+strategy_elder.py,none,,,,"labeled reconstructions (NOT ""verified replication""). Neither",
+strategy_electiondrift.py,web,,https://quantpedia.com/trading-the-multi-asset-drift-around-u-s-elections/,466,RULE REPLICATION on the same event set. We implement the,
+strategy_elm.py,web,,https://elmwealth.com/,200,labeled reconstruction,
+strategy_emus_spread.py,web,,https://quantpedia.com/systematic-tactical-allocation-in-emerging-markets-vs-u-s-a-momentum-based-approach/,466,VERIFIED REPLICATION (rules fully specified in the article:,
+strategy_ensemble_goc.py,none,,,,ORIGINAL RESEARCH — ensemble study conducted 2026-10-12.,
+strategy_equalrisk_factors.py,"paper(cited,no pdf)",,,,original research — no source strategy to replicate.,n/a
+strategy_equity_pct.py,web,,https://www.financialplanningassociation.org/,200,verified replication,
+strategy_equitymanagedfutures.py,web,,https://bestfolio.app/strategies/equity-managed-futures,200,labeled reconstruction,assumed
+strategy_erbmom.py,web,,https://ssrn.com/abstract=693083,403,verified rule description from the paper's tactical-strategy,
+strategy_ern12.py,web,,https://earlyretirementnow.com/,200,,FAITHFUL PORT of the repo's signal/allocation
+strategy_erptiming.py,web,,http://www.econ.yale.edu/~shiller/data/ie_data.xls,000,labeled reconstruction / original research (no single paper's,
+strategy_eydynamic.py,web,,https://allocatesmartly.com/excess-earnings-yield-dynamic-valuation-strategy/,200,verified replication,verified
+strategy_faa2.py,"paper(cited,no pdf)",,,,verified replication,verified
+strategy_faabestfolio.py,paper(pdf),docs/literature/priority/bestfolio-faa.pdf,https://bestfolio.app/strategies/faa,,verified replication,verified
+strategy_faber12mhigh.py,web,,https://papers.ssrn.com/sol3/papers.cfm?abstract_id=5271323,403,verified rule description from the abstract + Faber's own,
+strategy_faber_hysteresis.py,none,,,,labeled reconstruction (Capital Spectator discusses the,labeled reconstruction
+strategy_faber_nearhigh.py,web,,https://ssrn.com/abstract=5271323,403,LABELED RECONSTRUCTION — rule fully specified in the,
+strategy_fabersectorrs.py,web,,https://papers.ssrn.com/sol3/papers.cfm?abstract_id=1585517,403,verified spec (rules summarized from the public paper).,
+strategy_factormom.py,none,,,,labeled reconstruction (paper uses academic long-short,
+strategy_fastslow.py,web,,https://jpm.pmresearch.com,000,"verified rules (signal definitions, regime rule, threshold);",
+strategy_fcfaristocrats.py,none,,,,"LABELED RECONSTRUCTION. The screen, the two 5-year ratios,",
+strategy_feargreed.py,web,,https://backtest.substack.com/p/cnn-fear-greed-index-strategy-reddit,200,RULE REPLICATION of a practitioner's published backtest,
+strategy_fidcycle.py,none,,,,,MATRIX VERIFIED from Fidelity's published chart;
+strategy_finrl.py,none,,,,,labeled
+strategy_fiveasset.py,paper(pdf),docs/literature/priority/bestfolio-five-asset-momentum-rotation.pdf,https://bestfolio.app/strategies/five-asset-momentum-rotation,,verified replication,verified
+strategy_fko_voltime.py,web,,https://doi.org/10.1111/0022-1082.00327,403,RULE ADAPTATION (multi-asset -> single-asset). The,
+strategy_flexshort.py,web,,https://www.nber.org/papers/w27106,200,"LABELED RECONSTRUCTION — the paper is an event study, not",
+strategy_freefincal_dmma.py,web,,https://freefincal.com/this-buy-high-sell-low-market-timing-strategy-surprisingly-works/,200,verified replication (rules quoted verbatim from the article),verified replication of the stated rules
+strategy_fx_safehaven.py,web,,https://doi.org/10.1093/rof/rfq007,403,original synthesis of the safe-haven literature into an,
+strategy_fxcondmom.py,web,,https://doi.org/10.1016/j.irfa.2025.103964,200,LABELED RECONSTRUCTION (implementable-proxy). The paper uses,direction-of-effect check
+strategy_fxequity.py,web,,https://doi.org/10.1093/rof/rfq007,403,ORIGINAL SYNTHESIS. The papers document safe-haven FX,
+strategy_fxhedge.py,paper(pdf),docs/literature/ssrn-5047797.pdf,https://ssrn.com/abstract=5047797,,LABELED RECONSTRUCTION (ETF-implementable). The paper hedges,
+strategy_fxxsmr.py,web,,https://quantpedia.com/how-to-build-mean-reversion-strategies-in-currencies/,466,rule ADAPTATION from the published article (the article's,
+strategy_gayedlrs.py,web,,https://github.com/whiplash9102/,200,,FAITHFUL PORT of the repo's fixed-rule core:
+strategy_gem4.py,"paper(cited,no pdf)",,,,verified replication,verified
+strategy_gem_em.py,web,,https://www.portfoliodb.com/portfolios/gem-emerging-markets-dual-momentum,200,verified replication,verified
+strategy_gemvolcap.py,web,,https://github.com/donjuanbonbon/dual-momentum-bot,200,,FAITHFUL PORT of the repo's three rules; the
+strategy_ggce.py,web,,https://grzegorz.link/momentum-enhanced,200,verified spec from Link's public page (AllocateSmartly,
+strategy_gh_credit.py,"paper(cited,no pdf)",,,,labeled reconstruction,unmapped
+strategy_goldbtc_dualmom.py,web,,https://quantpedia.com/dual-momentum-allocation-between-physical-gold-and-bitcoin-digital-gold/,466,implemented from the public rules as stated in the article,
+strategy_goldencross.py,none,,,,,ORIGINAL RESEARCH / community spec — a faithful
+strategy_goldhaven.py,web,,https://ssrn.com/abstract=4465614,403,verified replication,verified
+strategy_goldmanbb.py,web,,https://finimize.com/content/goldmans-bear-market-indicator-is-urging-you-to-be-cautious?,405,LABELED RECONSTRUCTION — reconstructed from secondary,
+strategy_goldsilver.py,none,,,,practitioner synthesis — do NOT present as academic.,
+strategy_goldxmomentum.py,web,,https://allocatesmartly.com/gold-cross-asset-momentum/,200,verified replication,verified
+strategy_gonzalez.py,web,,https://www.linkedin.com/pulse/beating-buy-hold-tactical-allocation-model-built-signals-gonz%C3%A1lez-f7uve,200,verified replication,verified
+strategy_gpm.py,"paper(cited,no pdf)",,,,verified replication,verified
+strategy_gpmv.py,"paper(cited,no pdf)",,,,labeled reconstruction,likely
+strategy_growthcycle.py,web,,https://bestfolio.app/strategies/ggcem,200,labeled reconstruction,assumed
+strategy_gscore.py,"paper(cited,no pdf)",,,,"labeled reconstruction (paper uses annual Compustat,",
+strategy_gtaa13.py,paper(pdf),docs/literature/priority/faber-2007-quantitative-approach-tactical-asset-allocation.pdf,https://www.portfoliodb.com/portfolios/global-tactical-asset-allocation-13-gtaa-13-meb-faber,,verified replication,verified
+strategy_gtaa4.py,"paper(cited,no pdf)",,,,verified replication,verified
+strategy_gtaa5.py,paper(pdf),docs/literature/priority/faber-2007-quantitative-approach-tactical-asset-allocation.pdf,https://www.portfoliodb.com/portfolios/global-tactical-asset-allocation-5-gtaa-5-meb-faber,,verified replication,verified
+strategy_gtaa_agg3.py,paper(pdf),docs/literature/priority/faber-2007-quantitative-approach-tactical-asset-allocation.pdf,https://www.portfoliodb.com/portfolios/global-tactical-asset-allocation-agg-3-meb-faber,,verified replication,verified
+strategy_gtaa_agg6.py,paper(pdf),docs/literature/priority/faber-2007-quantitative-approach-tactical-asset-allocation.pdf,https://www.portfoliodb.com/portfolios/global-tactical-asset-allocation-agg-6-meb-faber,,verified replication,verified
+strategy_gtt.py,none,,,,verified replication,verified (on revised data)
+strategy_gzkelly.py,web,,https://doi.org/10.1111/j.1467-9965.1993.tb00038.x,403,verified replication,verified
+strategy_haa3.py,"paper(cited,no pdf)",,,,verified replication,verified
+strategy_haa_gold.py,paper(pdf),docs/literature/priority/bestfolio-haa.pdf,https://bestfolio.app/strategies/haa,,verified replication,verified
+strategy_haa_gold2x.py,web,,https://bestfolio.app/strategies/haa,200,verified replication,verified
+strategy_haa_simple2x.py,paper(pdf),docs/literature/priority/bestfolio-haa.pdf,https://bestfolio.app/strategies/haa,,verified replication,likely
+strategy_haavrp.py,"paper(cited,no pdf)",,,,original research,unmapped
+strategy_heikinashi.py,web,,https://github.com/je-suis-tm/quant-trading,200,,LABELED RECONSTRUCTION — faithful port of the
+strategy_herc.py,web,,https://papers.ssrn.com/sol3/papers.cfm?abstract_id=3237540,403,verified replication,verified
+strategy_hestonsadka.py,"paper(cited,no pdf)",,,,,FAITHFUL RECONSTRUCTION of the paper's portfolio
+strategy_hfea_real.py,web,,https://www.bogleheads.org/forum/viewtopic.php?t=272007,403,verified replication,verified
+strategy_highswitch.py,web,,https://bestfolio.app/strategies/faber-12m-high,200,verified replication,verified
+strategy_highvix.py,"paper(cited,no pdf)",,,,verified replication (rule faithfully implements the paper's,
+strategy_holygrail.py,web,,https://tradersmastermind.com/linda-raschke-trading-strategy/,200,RULE ADAPTATION (intraday stop -> daily). The book's,
+strategy_hrp.py,"paper(cited,no pdf)",,,,RECONSTRUCTION FROM PAPER TEXT (open-access preprint read;,
+strategy_huatai_sync.py,web,,https://crm.htsc.com.cn/doc/2017/10750101/128dcb8e-5319-4986-9f38-39e2e25b1f08.pdf,200,,LABELED RECONSTRUCTION + ADAPTATION
+strategy_hymom.py,"paper(cited,no pdf)",,,,verified replication,unmapped
+strategy_ichimoku.py,web,,https://github.com/sakshamverma2030/,200,,LABELED RECONSTRUCTION — standard Hosoda
+strategy_idiomom.py,"paper(cited,no pdf)",,,,verified rules via the paper's procedure as documented in,
+strategy_indmom.py,"paper(cited,no pdf)",,,,,labeled reconstruction with a documented industry
+strategy_industry_trends.py,web,,https://papers.ssrn.com,403,,verified replication of the disclosed rules; the
+strategy_inflationcompass.py,paper(pdf),docs/literature/priority/cssanalytics-inflation-compass-2026.pdf,https://cssanalytics.wordpress.com/2026/07/27/the-inflation-compass-model/,,verified replication,verified
+strategy_inflationthreshold.py,none,,,,LABELED RECONSTRUCTION. The paper is paywalled; only the,
+strategy_insider.py,web,,https://doi.org/10.1111/0022-1082.00326,403,verified replication,verified
+strategy_intlvalue.py,web,,https://papers.ssrn.com/abstract=2129474,403,labeled approximation — do NOT attribute our numbers to,
+strategy_intramonth.py,web,,https://quantpedia.com/sectoral-intramonth-momentum-cycle/,466,RULE REPLICATION on the same universe and window. We,
+strategy_investclock.py,"paper(cited,no pdf)",,,,,labeled reconstruction — implementation is ours
+strategy_istec.py,web,,https://thehedgefundjournal.com/cfm-is-trends-equity-capped-istec/,200,"LABELED RECONSTRUCTION (do-not-attribute). CFM's exact signals,",
+strategy_ivol.py,"paper(cited,no pdf)",,,,,labeled reconstruction with a documented factor
+strategy_ivy.py,none,,,,verified replication,verified
+strategy_ivy_top3.py,none,,,,verified replication (rule set as published in the book),verified (rule set as published)
+strategy_ivytiming.py,web,,https://www.portfoliodb.com/portfolios/ivy-portfolio-timing,200,verified replication,verified
+strategy_ixtsm.py,"paper(cited,no pdf)",,,,LABELED RECONSTRUCTION — rule faithfully follows the,
+strategy_jetsholiday.py,web,,https://quantpedia.com/do-airline-stocks-take-off-around-u-s-holidays/,466,RULE REPLICATION on the same window. We implement the post's,
+strategy_jpmduration.py,none,,,,,LABELED RECONSTRUCTION
+strategy_jump01.py,web,,http://arxiv.org/pdf/2402.05272v2,000,,RECONSTRUCTION FROM THE TASK SPEC
+strategy_kalmantrend.py,web,,https://quanterlab.com/research/a-stochastic-model-against-a-geometric-rule-the-kalman-filter-and-the-200-day,200,,LABELED RECONSTRUCTION
+strategy_kda.py,web,,https://allocatesmartly.com/ilya-kipnis-defensive-adaptive-asset-allocation/,200,verified replication,verified
+strategy_keltner.py,web,,https://github.com/fincell-xaviers/keltner-channels-indicator,404,,LABELED RECONSTRUCTION — faithful port of the
+strategy_kissmomentum.py,web,,https://bestfolio.app/strategies/kiss-momentum,200,labeled reconstruction,assumed
+strategy_kisssimple.py,none,,,,labeled reconstruction / original-research synthesis — there is,
+strategy_kmeansregime.py,"paper(cited,no pdf)",,,,LABELED RECONSTRUCTION. We do not have the authors' exact,
+strategy_laa2.py,"paper(cited,no pdf)",,,,verified replication,verified
+strategy_lazy.py,none,,,,,
+strategy_lean_examples.py,web,,https://github.com/QuantConnect/Lean/blob/master/Algorithm.Python/ETFGlobalRotationAlgorithm.py,200,LABELED RECONSTRUCTION — faithful port of the ranking and,
+strategy_lemperiere.py,web,,https://arxiv.org/abs/1404.3274,200,labeled reconstruction (paper trades futures incl. shorts,labeled reconstruction (futures -> ETFs)
+strategy_lethalcombo.py,web,,https://faculty.chicagobooth.edu/-/media/faculty/eugene-fama/teaching/private/readings/choosing-factors.pdf,200,LABELED RECONSTRUCTION. The lethal-combination is a paper,
+strategy_libmeta.py,web,,https://arxiv.org/abs/1911.05309,200,verified replication,verified
+strategy_liqmom.py,none,,,,verified rules (12-1 momentum ranking); liquidity filter is,
+strategy_lmms.py,web,,https://blog.iese.edu/jestrada/files/2026/02/LMMS.pdf,200,verified (rules + numbers read directly from the paper).,
+strategy_longterm_reversal.py,"paper(cited,no pdf)",,,,,labeled reconstruction with a documented
+strategy_ltdchrp.py,web,,https://papers.ssrn.com/sol3/papers.cfm?abstract_id=3513399,403,verified replication,verified
+strategy_ma_adaptive.py,"paper(cited,no pdf)",,,,,LABELED RECONSTRUCTION of the indicator
+strategy_ma_envelope.py,"paper(cited,no pdf)",,,,,"N/A (textbook rule, not a paper replication)"
+strategy_ma_guppy.py,"paper(cited,no pdf)",,,,,LABELED RECONSTRUCTION — do-not-attribute
+strategy_ma_hull.py,none,,,,,LABELED RECONSTRUCTION
+strategy_ma_multitimeframe.py,none,,,,,labeled reconstruction — no source claim to
+strategy_ma_triple.py,"paper(cited,no pdf)",,,,,LABELED RECONSTRUCTION / textbook spec —
+strategy_macroholdings.py,none,,,,verified replication,verified
+strategy_macroregime_taa.py,web,,https://arxiv.org/pdf/2503.11499.pdf,200,"LABELED RECONSTRUCTION. The paper's two-stage clustering,",
+strategy_madistance.py,web,,https://aligrithm.com/moving-average-distance-the-technical-indicator-that-passed-the-cross-section/,200,LABELED RECONSTRUCTION. Forum/practitioner source with limited,
+strategy_mag7_regime.py,web,,https://paperswithbacktest.com/api/paper/regime-aware-risk-management-in-concentrated-equity-portfolios-evidence-from-the-magnificent-seven/pdf,403,,RULES FROM PUBLISHED SOURCE (verbatim spec from the
+strategy_magicquality.py,web,,https://quanterlab.com/research/one-half-of-the-magic-formula-beat-the-whole-thing-greenblatt-s-two-ranks-tested,200,labeled reconstruction. The paper states its two legs as the,
+strategy_mamabear.py,web,,https://bestfolio.app/strategies/mama-bear,200,verified replication,verified
+strategy_margrabe.py,web,,https://ideas.repec.org/a/eee/finana/v81y2022ics105752191830190x.html,200,labeled reconstruction (the paper's exact calibration,
+strategy_mattei_mom.py,web,,https://doi.org/10.3390/ijfs6010015,403,LABELED RECONSTRUCTION (not a verified replication — we use ETF,
+strategy_mavote.py,none,,,,,ORIGINAL RESEARCH — not a replication
+strategy_maxddopt.py,web,,https://export.arxiv.org/pdf/2401.02601,200,,LABELED RECONSTRUCTION -- faithful
+strategy_maxsharpe.py,web,,https://allocatesmartly.com/testing-popular-portfolio-optimization-techniques/,200,verified replication (rules fully specified; no headline numbers published — cha,verified on rules; no headline figures exist to validate aga
+strategy_mctriplet.py,web,,https://bestfolio.app/strategies/momentum-correlation-triplet,200,labeled reconstruction,assumed
+strategy_medianduration.py,none,,,,verified replication,unmapped
+strategy_mediansector.py,web,,https://mdpi-res.com/d_attachment/jrfm/jrfm-19-00070/article_deploy/jrfm-19-00070.pdf,200,verified replication,verified
+strategy_merton_rule.py,"paper(cited,no pdf)",,,,labeled reconstruction,labeled
+strategy_merton_rule2.py,"paper(cited,no pdf)",,,,verified replication,verified
+strategy_metalearner.py,web,,https://doi.org/10.1111/1467-9965.00058,403,labeled reconstruction (the Hedge update w_i *= exp(eta *,labeled reconstruction
+strategy_metatrader_nn.py,web,,https://arxiv.org/abs/2210.01774,200,labeled reconstruction,labeled reconstruction
+strategy_miffrerallis.py,web,,https://ssrn.com/abstract=702281,403,verified rule description (cross-sectional ranking by trailing,
+strategy_minervini.py,"paper(cited,no pdf)",,,,,"RULES FROM PUBLISHED SOURCE, with labeled proxies"
+strategy_mlrank.py,"paper(cited,no pdf)",,,,"methodology adapted, NOT a replication -- G-K-X used 94",
+strategy_momentumseq.py,web,,https://www.tradingview.com/script/mmrInMTp-Momentum-Sequence-Strategy-Herman/,200,,LABELED RECONSTRUCTION — faithful port of the candle-
+strategy_momentumturningpoints.py,web,,https://papers.ssrn.com/sol3/papers.cfm?abstract_id=3489539,403,"verified replication of the ""Simple"" adaptation (paper itself is long/short)",
+strategy_momscale.py,none,,,,original research,n/a
+strategy_movement.py,web,,https://allocatesmartly.com/movement-capitals-composite-strategy-balancing-strategy-and-asset-risk/,200,verified replication (rules fully specified on the page),verified on published rules
+strategy_msci_condrebal.py,web,,https://www.msci.com/documents/10199/698e8a1a-541f-84e0-ea6c-d6fb22146e1f,200,methodology implementation (labeled). The methodology document,
+strategy_multicanary.py,"paper(cited,no pdf)",,,,original research,unmapped
+strategy_multifactor_risk.py,none,,,,rule-replicated (paywalled paper; the closed-form active-,
+strategy_multiindicator.py,"paper(cited,no pdf)",,,,"LABELED RECONSTRUCTION. Exact indicator set, lookback windows,",
+strategy_naaim.py,web,,https://www.naaim.org/programs/naaim-exposure-index/,200,,ORIGINAL IMPLEMENTATION of the specified rule
+strategy_netnet.py,"paper(cited,no pdf)",,,,"labeled reconstruction (NOT ""verified replication"").",
+strategy_networkmom.py,web,,https://arxiv.org/abs/2308.11294,200,,LABELED RECONSTRUCTION (simplified graph
+strategy_neville.py,web,,https://papers.ssrn.com/sol3/papers.cfm?abstract_id=3813202,403,verified replication,unmapped
+strategy_newfound_duration.py,web,,https://blog.thinknewfound.com/2018/10/a-carry-trend-hedge-approach-to-duration-timing/,403,verified replication,verified
+strategy_nightmom.py,web,,https://dx.doi.org/10.2139/ssrn.4139328,403,,"LABELED ADAPTATION (stock-level, our rule"
+strategy_ninesig.py,web,,https://bestfolio.app/blog/kelly-signal-danger,200,verified replication of BestFolio's corrected engine,
+strategy_nordea.py,web,,https://www.slideshare.net/slideshow/presentacin-nordea-funds-experience-2016/67334287,200,,LABELED RECONSTRUCTION
+strategy_novelltacticalbond.py,web,,https://allocatesmartly.com/paul-novells-tactical-bond-strategy/,200,verified replication (rules fully specified; includes AS's documented gotchas),verified on rules including AS gotchas
+strategy_nr7.py,web,,https://therobusttrader.com/title-nr7-trading-strategy-the-narrow-range-7-by-toby-crabel/,200,labeled reconstruction / daily-bar adaptation.,
+strategy_nrtz.py,web,,https://fraser.stlouisfed.org/title/9029/item/716554,000,verified replication of the 2010 working-paper spec,verified (2010 spec)
+strategy_ocrp.py,web,,https://cssanalytics.wordpress.com/2026/10/04/orthogonal-cluster-risk-parity-ocrp/,200,verified replication,verified
+strategy_olps_classic.py,web,,https://www.cs.cmu.edu/afs/cs/project/jair/pub/volume21/borodin04a.pdf,200,RECONSTRUCTION FROM PAPER,
+strategy_olps_extended.py,paper(pdf),docs/literature/priority/corn.pdf,,,RECONSTRUCTION FROM PAPER TEXT +,
+strategy_olps_finol.py,web,,https://github.com/laizhr/ppt,200,RECONSTRUCTION FROM AUTHOR REFERENCE CODE -- the MATLAB,
+strategy_olps_ftl.py,"paper(cited,no pdf)",,,,RECONSTRUCTION FROM SURVEY FORMULAS,
+strategy_olps_ktpt_scrp.py,"paper(cited,no pdf)",,,,LABELED RECONSTRUCTION — implemented from the FinOL,
+strategy_olps_meanreversion.py,none,,,,RECONSTRUCTION FROM PAPER TEXT (open access). PAMR closed,
+strategy_olps_meta.py,"paper(cited,no pdf)",,,,RECONSTRUCTION FROM SURVEY DESCRIPTION (Li &,
+strategy_olps_modern.py,paper(pdf),docs/literature/doi-10_1155_2020_6595329-olps-kernel.pdf,https://hkumath.hku.hk/~wkc/talks/OLPS(RUC,,RECONSTRUCTION FROM TALK SLIDES (not a peer-reviewed paper;,
+strategy_olps_modern2.py,none,,,,RECONSTRUCTION FROM PAPER DESCRIPTION. We,
+strategy_olps_pattern.py,"paper(cited,no pdf)",,,,"RECONSTRUCTION FROM SURVEY FORMULAS (Li & Hoi,",
+strategy_olps_recent.py,paper(pdf),docs/literature/priority/Discrete,https://onlinelibrary.wiley.com/doi/10.1155/2020/5956146,,RECONSTRUCTION FROM PAPER DESCRIPTION. The,
+strategy_olps_recent2.py,"paper(cited,no pdf)",,,,RECONSTRUCTION FROM PAPER DESCRIPTION. The,
+strategy_olps_relp.py,web,,https://arxiv.org/abs/2206.01064,200,FAITHFUL RECONSTRUCTION from the paper's equations and,
+strategy_olps_tco.py,paper(pdf),docs/literature/priority/transactioncost.pdf,https://ink.library.smu.edu.sg/,,LABELED RECONSTRUCTION -- ported from the Marigold,
+strategy_oops.py,web,,https://brameshtechanalysis.com/2012/11/24/oops-trading-system/,200,RULE ADAPTATION (intraday -> daily). Williams traded the,
+strategy_openmomentumtrio.py,web,,https://bestfolio.app/blog/replicating-a-closed-rules-taa-portfolio,200,verified replication of the blog's blend methodology,"verified — Sharpe/DD near-exact vs blog, CAGR gap is window-"
+strategy_optimum3.py,web,,https://allocatesmartly.com/financial-mentors-optimum3-strategy/,200,LABELED RECONSTRUCTION — do NOT attribute to Tresidder/FinancialMentor,"labeled reconstruction, do-not-attribute"
+strategy_opttrend.py,none,,,,,LABELED RECONSTRUCTION
+strategy_oshaughnessy.py,none,,,,labeled reconstruction. The rules below are the book's; the,
+strategy_oshaughnessy_mlv.py,web,,https://www.osam.com/factsheets/Market,200,LABELED RECONSTRUCTION. OSAM discloses the factor families,
+strategy_overnight.py,"paper(cited,no pdf)",,,,mixed — haghani_overnight is a direct leg implementation (unlevered SPY overnigh,
+strategy_paa2.py,paper(pdf),docs/literature/priority/allocatesmartly-protective-asset-allocation-paa.pdf,,,verified replication,verified
+strategy_paaa.py,"paper(cited,no pdf)",,,,,LABELED RECONSTRUCTION
+strategy_pairedswitch.py,web,,https://www.portfoliodb.com/portfolios/paired-switching-lewis-glenn,200,verified replication,verified
+strategy_pairtrade.py,web,,https://github.com/je-suis-tm/quant-trading,200,,LABELED RECONSTRUCTION — faithful port of the
+strategy_papabear.py,web,,https://www.portfoliodb.com/portfolios/papa-bear-portfolio,200,labeled reconstruction,assumed
+strategy_parabolicsar.py,web,,https://github.com/je-suis-tm/quant-trading,200,,LABELED RECONSTRUCTION — faithful port of the
+strategy_payout.py,web,,https://doi.org/10.1111/j.1540-6261.2007.01216.x,403,verified academic basis; trading rule is OUR SPEC (labeled),academic basis verified; rule labeled original
+strategy_pcp.py,"paper(cited,no pdf)",,,,labeled reconstruction,unmapped
+strategy_pead.py,"paper(cited,no pdf)",,,,"verified rules (SUE deciles, ~60-day drift window); SUE",
+strategy_percentilechannels.py,web,,https://allocatesmartly.com/david-varadis-percentile-channels/,200,verified replication (rules fully specified by,
+strategy_permgave.py,web,,https://bestfolio.app/strategies/permanent-portfolio-gave,200,verified replication,verified
+strategy_permlequeux.py,web,,https://bestfolio.app/strategies/permanent-portfolio-lequeux,404,labeled reconstruction,assumed
+strategy_physmom.py,none,,,,,LABELED RECONSTRUCTION
+strategy_piardseasonality.py,web,,https://allocatesmartly.com/piards-annual-seasonality/,200,verified replication (rules fully specified),
+strategy_piotroski.py,"paper(cited,no pdf)",,,,labeled reconstruction (original research assembly of published,
+strategy_portfolioinsurance.py,paper(pdf),docs/literature/risks-11-00105-v2.pdf,https://www.mdpi.com/2227-9091/11/6/105,,verified replication,verified
+strategy_pragmatic_aa.py,web,,https://quantpedia.com/pragmatic-asset-allocation-model-for-semi-active-investors/?a=6080,466,implemented from the public rules as stated in the article,
+strategy_pragmaticaa.py,web,,https://papers.ssrn.com/sol3/papers.cfm?abstract_id=4715415,403,,
+strategy_prefomc.py,web,,https://doi.org/10.1111/jofi.12196,403,RULE ADAPTATION (timing). The paper measures the drift on,
+strategy_preholiday.py,web,,https://doi.org/10.1111/j.1540-6261.1990.tb03731.x,403,RULE REPLICATION on a different sample. Ariel's rule is,
+strategy_prepeak.py,web,,https://papers.ssrn.com/sol3/papers.cfm,403,needs review (verify citation details against the paper),
+strategy_profiler.py,"paper(cited,no pdf)",,,,verified replication,verified
+strategy_profitability.py,web,,https://www.nber.org/papers/w33601,200,,FAITHFUL RECONSTRUCTION of the paper's core
+strategy_qlib_tra.py,web,,https://github.com/microsoft/qlib/tree/main/examples/benchmarks/TRA,200,,faithful re-implementation of the
+strategy_qlib_tra_daily.py,none,,,,,faithful
+strategy_qmj.py,web,,https://doi.org/10.1007/s11142-018-9470-2,302,rules replicated from the published paper (quality composite,
+strategy_qtaasectors.py,web,,https://bestfolio.app/strategies/sector-rotation,200,labeled reconstruction,labeled reconstruction (assumed card rules)
+strategy_quadrantstack.py,web,,https://bestfolio.app/strategies/tqqq-quadrant-stack,200,labeled reconstruction,assumed
+strategy_quantmom_fip.py,none,,,,labeled reconstruction (book prose + published formulas;,
+strategy_quantpedia_gtaa.py,web,,https://quantpedia.com/active-dual-momentum-gtaa-strategy/,466,VERIFIED REPLICATION (rules fully specified in the article:,
+strategy_quintswitch.py,web,,https://www.portfoliodb.com/portfolios/quint-switching-filtered,200,verified replication,verified
+strategy_qvm.py,"paper(cited,no pdf)",,,,,ORIGINAL RESEARCH / community spec — no single
+strategy_raa4.py,"paper(cited,no pdf)",,,,verified replication,verified
+strategy_racontrarian.py,"paper(cited,no pdf)",,,,,
+strategy_rafidynamic.py,web,,https://www.sec.gov/Archives/edgar/data/1479360/000119312517306900/d468821d497k.htm,403,partial reconstruction. Factor construction (selection,
+strategy_ramp.py,web,,https://papers.ssrn.com/sol3/papers.cfm?abstract_id=6980898,403,,faithful re-implementation of the specified rules;
+strategy_rangevoltiming.py,"paper(cited,no pdf)",,,,rule-replicated (paywalled paper; rules from the build,
+strategy_rbreaker.py,web,,https://medium.com/@emily19980210/r-breaker-for-stocks-forex-and-gold-how-to-turn-real-time-market-data-into-a-scalable-trading-pipeline,403,,LABELED RECONSTRUCTION + DAILY-BAR ADAPTATION
+strategy_rebalflow.py,web,,https://concretumgroup.substack.com/p/can-we-exploit-predictable-institutional,200,"LABELED RECONSTRUCTION (NOT ""verified replication""). The",
+strategy_regimes.py,web,,https://papers.ssrn.com/sol3/papers.cfm?abstract_id=5164863,403,labeled reconstruction (paper is 4 pages; the exact K and the,labeled reconstruction (see SOURCE deviations)
+strategy_regimeswitch.py,web,,https://arxiv.org/pdf/2410.14841.pdf,200,,LABELED RECONSTRUCTION
+strategy_regimev2.py,"paper(cited,no pdf)",,,,verified replication,verified
+strategy_reitseas.py,web,,https://quantpedia.com/anomaly-based-trading-strategies-in-the-real-estate-sector-can-the-market-be-beaten/,466,rule replication from the published article text.,
+strategy_reliefgate.py,web,,https://arxiv.org/abs/2607.06117,200,,VERIFIED signal stack
+strategy_richman2026.py,web,,https://papers.ssrn.com/sol3/papers.cfm?abstract_id=6096427,403,,VERIFIED RULES — the implementation follows the paper's
+strategy_riskconscious.py,web,,https://isaim2026.cs.ou.edu/papers/Risk-concious_Alqarni.pdf,000,labeled reconstruction - do NOT attribute the mathematical,
+strategy_riskmanagedmom.py,web,,https://ssrn.com/abstract=2041429,403,verified replication (mechanism; long-only single-asset,
+strategy_riskparitytf.py,web,,https://allocatesmartly.com/taa-strategy-combining-risk-parity-trend-following/,200,original research,
+strategy_riskpremia.py,web,,https://pages.stern.nyu.edu/~adamodar/,200,labeled reconstruction,assumed
+strategy_robeco_dsa.py,web,,https://www.robeco.com/en-int/insights/2026/09/5-year-expected-returns-the-great-rewiring,200,labeled reconstruction — Robeco publishes the expected-,
+strategy_robustaa.py,web,,https://www.portfoliodb.com/portfolios/robust-asset-allocation-balanced,200,verified replication,verified
+strategy_rp3.py,web,,https://bestfolio.app/strategies/rp3-trend-tilted-core,200,adapted-reconstruction,adapted-reconstruction
+strategy_rpgoldscv.py,web,,https://bestfolio.app/strategies/schwoerer-rp-gold-scv,200,verified replication,verified
+strategy_rpmomentum.py,web,,https://bestfolio.app/blog/taa-scoreboard-2026-09,200,labeled reconstruction,assumed
+strategy_rsi2.py,none,,,,verified replication (rules); converted from the,
+strategy_rtrc.py,web,,https://www.pm-research.com/content/iijpormgmt/47/4/180,302,,LABELED RECONSTRUCTION
+strategy_russelldms.py,web,,https://www.docdroid.net/file/download/QtkTKyc/dms-strategies-2021-september-pdf.pdf,200,labeled reconstruction,likely
+strategy_rvolshifter.py,web,,https://bestfolio.app/strategies/rvol-shifter,200,labeled reconstruction,assumed
+strategy_sacems.py,none,,,,,unmapped
+strategy_sacevs.py,web,,https://cxoadvisory.com/value-strategy/,200,labeled reconstruction (NOT verified replication — see Validation),
+strategy_saltydog.py,web,,https://saltydog.zendesk.com/hc/en-gb/articles/360008905437-The-two-indicators-for-moving-your-money-a-significant-trend-and-out-performance,200,"LABELED RECONSTRUCTION. The tier concept, the 4-week",
+strategy_sbg.py,web,,https://github.com/cvxgrp/simple-portfolio-code,200,VERIFIED REPLICATION (VC modes: exact rule from the paper,
+strategy_secmom.py,web,,https://ssrn.com/abstract=3695892,403,"verified rules (6/6 Sharpe-style momentum, 1-month lag,",
+strategy_sector_andreu.py,"paper(cited,no pdf)",,,,labeled reconstruction of the J/K long-short (paper-faithful);,
+strategy_sector_asalpha.py,web,,https://allocatesmartly.com/sector-rotation-fama-french-alphas/,200,verified (rule); verdict negative (documented below),
+strategy_sector_bcm.py,web,,https://etf.investbcm.com/hubfs/Brochures/BCM%20Sector%20Brochure.pdf,200,process specified; exact trend parameters not extracted,"specified process,"
+strategy_sector_blacklitterman.py,web,,https://github.com/l3wisdang/black-litterman-sector-rotation,200,,labeled reconstruction (re-implemented from the
+strategy_sector_compass.py,web,,https://cssanalytics.wordpress.com/2026/07/27/the-inflation-compass-model/,200,"fully specified - ""most precisely documented regime rule in the",
+strategy_sector_dns.py,web,,https://digitalninjasystems.wpcomstaging.com/2026/09/13/sector-rotation-and-momentum-trading-capturing-leading-industries/,200,specified; macro overlay rules not specified -> core only,core
+strategy_sector_dorsey.py,web,,https://docs.pro.dorseywright.us-east-1.aws.nasdaq.com/X/j/f/Xjfmu27UfLzGUoP5.pdf,200,,labeled reconstruction (formation window was not
+strategy_sector_finimize.py,web,,https://finimize.com/content/strategies-update-december-2024-after-a-strong-month-time-to-shake-things-up,405,fully specified per survey,specified; the only published number is a YTD
+strategy_sector_graph.py,web,,https://github.com/saint-broseph/sector-rotation-via-graph-centrality,200,fully specified + public code (construction below mirrors the,
+strategy_sector_hec.py,web,,https://github.com/flashlasagna/alternative-investments-sector-rotation-strategy,200,VERIFIED NEGATIVE. Forensic replication (Oct 2026) diffed our,
+strategy_sector_mg99.py,web,,https://EconPapers.repec.org/RePEc:bla:jfinan:v:54:y:1999:i:4:p:1249-1290,200,,verified replication (rules re-implemented on a
+strategy_sector_miao.py,web,,https://arxiv.org/abs/2304.09947,200,labeled reconstruction (simplified; core MWUM algorithm and,
+strategy_sector_rbi.py,web,,https://static.fmgsuite.com/media/documents/e99f9ab2-d4d4-411f-a2c2-7748adea3402.pdf,200,specified (factsheet table not extracted — see PAPER-UNIQUE ITEMS),
+strategy_sector_salotra.py,web,,https://mdpi-res.com/d_attachment/risks/risks-14-00188/article_deploy/risks-14-00188.pdf,200,benchmark rule fully specified and REPLICATED on the paper's,
+strategy_sector_sarwar.py,web,,https://openaccess.city.ac.uk/id/eprint/18733/,200,labeled reconstruction,
+strategy_sector_sassetti.py,web,,https://ssrn.com/abstract=548162,403,labeled reconstruction,
+strategy_sector_varadi.py,web,,https://allocatesmartly.com/david-varadis-growth-and-inflation-sector-timing-a-wildcard-strategy/,200,fully specified (survey verdict),
+strategy_sector_zarattini.py,web,,https://papers.ssrn.com/sol3/papers.cfm?abstract_id=4857230,403,,labeled reconstruction — MONTHLY DUAL-MOMENTUM
+strategy_sectordef.py,none,,,,original research,
+strategy_sectorts.py,web,,https://ideas.repec.org/a/taf/ufajxx/v79y2023i3p136-154.html,200,LABELED RECONSTRUCTION — the paper identifies INDICATORS of,
+strategy_sellinmay.py,web,,https://allocatesmartly.com/category/taa-analysis/seasonality/,200,needs review (AS member-page variant is gated; this is the,
+strategy_sentiment_canary.py,web,,https://www.aaii.com/sentimentsurvey,403,community spec,community
+strategy_sentinel.py,none,,,,original research,
+strategy_sepplucic.py,web,,https://arxiv.org/abs/2607.19497,200,RULE REPLICATION (ETF-adapted) of the paper's three complete,
+strategy_sgtrend.py,web,,https://lakehillgroup.com/static/files/The_Trend_is_Your_Friend.pdf,200,,LABELED RECONSTRUCTION
+strategy_shareholder_yield.py,none,,,,labeled reconstruction (book formula is public; the missing,
+strategy_shootingstar.py,web,,https://github.com/je-suis-tm/quant-trading,200,,LABELED RECONSTRUCTION — faithful port of the
+strategy_shortinterest.py,web,,https://cdn.finra.org/equity/regsho/daily/,403,LABELED RECONSTRUCTION — papers document the cross-sectional,
+strategy_shorttrend.py,web,,https://doi.org/10.3905/jpm.2020.1.186,302,LABELED RECONSTRUCTION — the paper is paywalled; this,
+strategy_shu_jump.py,web,,https://arxiv.org/abs/2402.05272,200,,faithful re-implementation of the disclosed procedure
+strategy_sigdays.py,web,,https://quantpedia.com/automated-trading-edge-analysis/?a=6080,466,rule replication from the published article text (the,
+strategy_siliconsatoshi.py,web,,https://quantpedia.com/silicon-vs-satoshi-tactical-asset-rotation-between-nasdaq-100-and-bitcoin/,466,implemented from the public rules as stated in the article,
+strategy_sinalittle.py,web,,https://www.aqr.com/Insights/Research/Journal-Article/Market-Timing-Sin-a-Little,200,labeled reconstruction (the paper's headline design is a,labeled reconstruction
+strategy_skewtrade.py,none,,,,,LABELED RECONSTRUCTION
+strategy_sop.py,web,,https://doi.org/10.1016/j.jfineco.2011.02.003,200,FAITHFUL REPLICATION (method). The paper decomposes the,
+strategy_soxlsoxspair.py,web,,https://tradeintelligent.substack.com/p/member-backtest-request-timing-soxs,200,RULE REPLICATION of a practitioner's published backtest,
+strategy_spectralarb.py,web,,https://aligrithm.com/stat-arb-is-a-clustering-problem-multi-view-spectral-any-signal/,200,,LABELED RECONSTRUCTION (simplified clustering)
+strategy_spfrecession.py,web,,https://allocatesmartly.com/navigating-economic-downturns-with-survey-based-recession-indicators/,200,verified replication (rules),
+strategy_spillover.py,"paper(cited,no pdf)",,,,verified replication,unmapped
+strategy_splitlookback.py,web,,https://bestfolio.app/blog/five-momentum-strategies-1928,200,labeled reconstruction,
+strategy_spycomp.py,web,,https://allocatesmartly.com/paul-novells-flagship-strategy-spy-comp/,200,labeled reconstruction — do NOT attribute the leverage,
+strategy_stockmom.py,none,,,,original research,
+strategy_stockmom2.py,none,,,,original research,
+strategy_stockmom3.py,none,,,,original research,
+strategy_stockpick.py,none,,,,verified rules; UNIVERSE HAS LABELED SURVIVORSHIP BIAS (A1),
+strategy_stockpick_pit.py,"paper(cited,no pdf)",,,,verified replication — fixes the A1 survivorship bias of,
+strategy_stress_ensemble.py,none,,,,original research,unmapped
+strategy_stressreversal.py,web,,https://quantpedia.com/short-term-correlated-stress-reversal-trading/,466,verified (rules and numbers read directly from the article,
+strategy_streversal.py,"paper(cited,no pdf)",,,,,LABELED RECONSTRUCTION
+strategy_sts.py,web,,http://kirklindstrom.com/Charts/SyHardingMACD.html,000,labeled reconstruction (newsletter itself is offline; rules taken,
+strategy_supplychain.py,web,,https://github.com/MauveAndromeda/Alpha-Research,200,,LABELED RECONSTRUCTION — NOT a replication of
+strategy_syyshort.py,web,,https://tevgeniou.github.io/EquityRiskFactors/bibliography/IdiosyncraticVolatilityFactor.pdf,200,LABELED RECONSTRUCTION (not a replication). We approximate the,
+strategy_taamacro25.py,"paper(cited,no pdf)",,,,,LABELED RECONSTRUCTION
+strategy_tacticalpp.py,web,,https://www.portfoliodb.com/portfolios/tactical-permanent-portfolio,200,labeled reconstruction,assumed
+strategy_tacticalyield.py,paper(pdf),docs/literature/priority/allocatesmartly-faber-tactical-yield.pdf,https://allocatesmartly.com/meb-fabers-tactical-yield-simple-and-intuitive/,,verified replication (rules fully specified by,verified
+strategy_tango_fundtiming.py,web,,https://ssrn.com/abstract=3252887,403,,LABELED RECONSTRUCTION + ADAPTATION
+strategy_taylor3day.py,web,,https://www.smbtraining.com/blog/the-taylor-rhythm,200,LABELED RECONSTRUCTION. Taylor's book is notoriously,
+strategy_tco.py,web,,https://doi.org/10.1080/14697688.2017.1357831,403,labeled reconstruction (daily OLPS algorithm adapted to our,
+strategy_tdseq.py,web,,https://oxfordstrat.com/indicators/td-sequential-2/,200,labeled reconstruction (book rules are published and widely,
+strategy_tfbeta.py,web,,https://papers.ssrn.com/sol3/papers.cfm?abstract_id=4990063,403,LABELED RECONSTRUCTION of the paper's baseline concept. The,
+strategy_thinkselect.py,web,,https://arxiv.org/pdf/1111.2249,200,original research / simplified reconstructions (not verified,"original research — simplified reconstructions,"
+strategy_thinkv2.py,"paper(cited,no pdf)",,,,original research / simplified reconstructions (not verified,"original research — simplified reconstructions,"
+strategy_threeway.py,web,,https://www.portfoliodb.com/portfolios/three-way-model-by-ned-davis,200,verified replication,verified
+strategy_tlh.py,web,,https://research.wealthfront.com/whitepapers/tax-loss-harvesting/,200,labeled reconstruction,unmapped
+strategy_tlh_stock.py,web,,https://doi.org/10.1080/0015198X.2020.1760064,403,verified replication,
+strategy_tqqqband.py,web,,https://bestfolio.app/blog/taa-scoreboard-2026-09,200,community spec,community
+strategy_tqqquptrend.py,web,,https://bestfolio.app/strategies/tqqq-trend,200,labeled reconstruction,assumed
+strategy_tqxdiversifier.py,web,,https://www.tradequantixnewsletter.com/p/momentum-mini-portfolio-development-e1e,200,verified replication of the stated rules (no in-sample /,
+strategy_treasurymedian.py,web,,https://www.mdpi.com/2674-1032/5/2/29,403,"verified replication (paper read in full, Oct 13 2026).",
+strategy_treasuryreturns.py,web,,https://bestfolio.app/strategies/predicting-treasury,200,labeled reconstruction,assumed
+strategy_trendbonds.py,web,,https://www.portfoliodb.com/portfolios/trend-following-bonds-by-paul-novell,200,labeled reconstruction,assumed
+strategy_trendcluster.py,web,,https://www.researchgate.net/publication/373267634_A_New_Approach_To_Trend-Following,403,LABELED RECONSTRUCTION. We worked from the abstract-level,
+strategy_trendfactor.py,"paper(cited,no pdf)",,,,,FAITHFUL RECONSTRUCTION of the paper's portfolio
+strategy_trendfolios.py,web,,https://arxiv.org/abs/2506.09330,200,labeled reconstruction,unmapped
+strategy_trendfriend.py,web,,https://www.portfoliodb.com/portfolios/the-trend-is-our-friend-global,200,verified replication,verified
+strategy_trending_value.py,none,,,,labeled reconstruction (book rules are prose with Compustat/,
+strategy_trendycmacro.py,web,,https://allocatesmartly.com/testing-trendycmacro-from-durian-and-vojtko-of-quantpedia/,200,verified replication (rules fully specified),
+strategy_trinity.py,web,,https://bestfolio.app/strategies/trinity,200,verified replication,verified
+strategy_triplet15x.py,web,,https://bestfolio.app/strategies/momentum-correlation-triplet,200,labeled reconstruction,assumed
+strategy_tscsblend.py,web,,https://www.pm-research.com/content/iijpormgmt/47/4/160,302,LABELED RECONSTRUCTION. The exact optimal-combination derivation,
+strategy_tsmboundaries.py,web,,https://quantpedia.com/boundaries-of-time-series-momentum/,466,,LABELED RECONSTRUCTION
+strategy_tsmom_factor.py,"paper(cited,no pdf)",,,,labeled reconstruction,unmapped
+strategy_ttmsqueeze.py,none,,,,,LABELED RECONSTRUCTION — faithful port of the
+strategy_turbulence.py,web,,https://doi.org/10.2469/faj.v66.n5.3,403,,FAITHFUL RECONSTRUCTION of the paper's core
+strategy_turnmonth.py,"paper(cited,no pdf)",,,,rule replication of the classic TOM window definitions on,
+strategy_turntuesday.py,web,,https://www.tradequantixnewsletter.com/p/market-effect-research-turnaround,200,RULE REPLICATION of the practitioner's published research.,
+strategy_turtle_multi.py,"paper(cited,no pdf)",,,,LABELED ADAPTATION. The Turtle system was specified for,
+strategy_turtlesoup.py,"paper(cited,no pdf)",,,,RULE REPLICATION of the book's pattern with OUR exit,
+strategy_tutor_student.py,paper(pdf),docs/literature/choi-kim-2024-tutor-student.pdf,https://doi.org/10.1016/j.knosys.2024.111739,,labeled reconstruction,
+strategy_tutor_student_keller.py,"paper(cited,no pdf)",,,,original research,unmapped
+strategy_uis.py,paper(pdf),docs/literature/priority/logicalinvest-uis-universal-investment-strategy.pdf,https://www.r-bloggers.com/2015/02/the-logical-invest-universal-invest-strategy-a-walk-forward-process-on-spy-and-tlt/,,,VERIFIED (complete R code published and reproduced)
+strategy_uscam.py,web,,https://allocatesmartly.com/cross-asset-signals-and-time-series-momentum/,200,verified replication,
+strategy_usdma.py,web,,https://quantpedia.com/evaluating-long-term-performance-of-equities-bonds-and-commodities-relative-to-strength-of-the-us-dollar/,466,,LABELED RECONSTRUCTION
+strategy_utilrs.py,web,,https://allocatesmartly.com/beware-strategies-that-fall-down-on-good-data/,200,verified replication,verified
+strategy_v19d.py,web,,https://github.com/rarejae/regime-engine,200,LABELED RECONSTRUCTION from the written spec (the author's,
+strategy_vaa8.py,paper(pdf),docs/literature/priority/allocatesmartly-vaa-balanced.pdf,,,labeled reconstruction,labeled
+strategy_vanguard_dual2.py,"paper(cited,no pdf)",,,,verified replication,verified
+strategy_vapswitch.py,"paper(cited,no pdf)",,,,LABELED RECONSTRUCTION — built from the paper's abstract/,
+strategy_varadigrowthinflation.py,web,,https://allocatesmartly.com/david-varadis-growth-and-inflation-sector-timing-a-wildcard-strategy/,200,,
+strategy_vcp.py,"paper(cited,no pdf)",,,,LABELED RECONSTRUCTION of a practitioner method — original,
+strategy_verdad_countercyclical.py,web,,https://verdadcap.com/archive/designing-a-countercyclical-strategy,200,labeled reconstruction (Verdad publishes the framework and,
+strategy_verma_hmm.py,web,,https://arxiv.org/abs/2605.27848,200,,faithful re-implementation of the RULE-BASED rotation
+strategy_virag.py,paper(pdf),docs/literature/priority/allocatesmartly-virag-momentum-based-balancing.pdf,,,labeled reconstruction,labeled reconstruction (the four model structures
+strategy_vixadaptive.py,web,,https://bestfolio.app/strategies/vix-adaptive-momentum,200,verified replication,verified
+strategy_vixbackreentry.py,"paper(cited,no pdf)",,,,"labeled reconstruction of an interpretation, NOT a paper",
+strategy_vixbackward.py,"paper(cited,no pdf)",,,,verified replication (open-access paper; full text read),
+strategy_vixbottom.py,"paper(cited,no pdf)",,,,verified replication,unmapped
+strategy_vixburst.py,web,,https://concretumgroup.substack.com/p/you-can-trade-almost-like-mulvaney,200,"LABELED RECONSTRUCTION (NOT ""verified replication""). The",
+strategy_vixshield.py,web,,https://bestfolio.app/strategies/vix-shield,200,labeled reconstruction,assumed
+strategy_vixterm.py,web,,https://www.cboe.com,200,labeled synthesis (original construction),
+strategy_vmm.py,"paper(cited,no pdf)",,,,verified replication,verified
+strategy_volcarry.py,"paper(cited,no pdf)",,,,LABELED RECONSTRUCTION. The authors' implementation is,
+strategy_volmanaged.py,web,,https://doi.org/10.1111/jofi.12513,403,verified replication,verified
+strategy_volmanaged_multifactor.py,web,,https://lbsresearch.london.edu/id/eprint/3716/,200,LABELED RECONSTRUCTION. The paper's conditional multifactor,
+strategy_volofvol.py,none,,,,,not applicable (original research)
+strategy_volretro.py,none,,,,original research,unmapped
+strategy_volume.py,web,,https://ssrn.com/abstract=92589,403,labeled reconstruction (ls_volmom); standard indicator,
+strategy_volume2.py,none,,,,labeled 'indicator-rule (practitioner)' — NOT a verified,
+strategy_volweightedmom.py,web,,https://www.portfoliodb.com/portfolios/volatility-weighted-global-momentum-portfolio,200,labeled reconstruction,assumed
+strategy_vrba.py,web,,http://advisorperspectives.com/newsletters10/pdfs/Improving_on_Buy_and_Hold.pdf,000,LABELED RECONSTRUCTION (not a verified replication),
+strategy_vrp.py,"paper(cited,no pdf)",,,,verified replication,unmapped
+strategy_waffr.py,web,,https://assets.contentstack.io/v3/assets/bltabf2a7413d5a8f05/blta8cbf0bccf2fbea3/62e943aa022e5e700e65c9b6/Morningstar-Target-Value-and-Momentum-Indexes.pdf,200,,LABELED RECONSTRUCTION (do-not-attribute)
+strategy_wdppo.py,web,,https://github.com/vipvipvip/swingtraderandoptimizer,200,,FAITHFUL PORT of the stated rule
+strategy_weekend.py,web,,https://doi.org/10.1016/0304-405X(80,404,rule replication -- the weekend definition and the,rule replication; post-publication decay test
+strategy_weinstein.py,none,,,,"labeled reconstruction (NOT ""verified replication""). Weinstein",
+strategy_xsmom.py,none,,,,ORIGINAL RESEARCH (Maulin's construction). The 12-1 ranking is,
+strategy_yccm.py,web,,https://doi.org/10.1093/rof/rfae003,403,verified replication,unmapped
+strategy_yieldcurve.py,web,,https://www.frbsf.org/research-and-insights/publications/economic-letter/2018/03/information-in-the-yield-curve-about-future-recessions,404,practitioner synthesis (no single paper owns this rule; the,synthesis (no source result to match)
+strategy_zakamulin_indrot.py,"paper(cited,no pdf)",,,,,labeled reconstruction (construction from public
+strategy_zakamulin_opt.py,web,,https://ssrn.com/abstract=6376479,403,,labeled reconstruction
+strategy_zambranomomentum.py,paper(pdf),docs/literature/ssrn-4199648.pdf,,,,
+strategy_zweig.py,"paper(cited,no pdf)",,,,verified replication,unmapped

@@ -165,6 +165,9 @@ WDPPO_MODE_REGISTRY = {
 
 MODE_REGISTRY = WDPPO_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"WDPPO": ["wdppo_spy", "wdppo_rotation"]}
+
 
 class WDPPO(Algo):
     PRICE_TYPE = "absolute"

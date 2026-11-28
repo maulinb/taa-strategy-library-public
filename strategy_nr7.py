@@ -161,6 +161,12 @@ CASH = "BIL"
 NR_WINDOW = 7
 SWING_HOLD = 5
 
+# Per-mode ticker roles (the config; Algo logic reads these, never literals).
+MODE_PARAMS = {
+    "nr7_daytrade": {"tickers": {"equity": "SPY", "cash": "BIL"}},
+    "nr7_swing": {"tickers": {"equity": "SPY", "cash": "BIL"}},
+}
+
 
 def _load_spy_ohlc():
     return read_ohlc_parquet(os.path.join(DATA, "spy_ohlc_daily.parquet"), "data/spy_ohlc_daily.parquet missing.")
@@ -250,10 +256,18 @@ class NR7Breakout(Algo):
 
     PRICE_TYPE = "absolute"
 
-    def __init__(self, mode="nr7_daytrade", **kwargs):
+    def __init__(self, mode="nr7_daytrade", tickers=None, **kwargs):
         super().__init__(**kwargs)
         self.mode = mode
-        self.tickers = ["SPY", CASH]
+        if tickers is not None:
+            t = dict(tickers)
+            self.equity = t["equity"]
+            self.cash = t["cash"]
+            self.tickers = [self.equity, self.cash]
+        else:
+            self.equity = "SPY"
+            self.cash = CASH
+            self.tickers = [self.equity, self.cash]
         self.investable = list(self.tickers)
         self.all_assets = list(self.tickers)
 
@@ -261,7 +275,8 @@ class NR7Breakout(Algo):
     def from_registry(cls, mode="nr7_daytrade", **kwargs):
         if mode not in MODE_REGISTRY:
             raise ValueError(f"Unknown NR7 mode: {mode}")
-        return cls(mode=mode, **kwargs)
+        cfg = MODE_PARAMS[mode]
+        return cls(mode=mode, tickers=kwargs.pop("tickers", cfg["tickers"]), **kwargs)
 
     def run_daily_direct(self, spy_ohlc, initial_wealth=1.0):
         spy = spy_ohlc.sort_index()
@@ -280,13 +295,13 @@ class NR7Breakout(Algo):
         # day matches the replay's res.equity_ exactly.
         w_aligned = w_spy.shift(-1).fillna(0.0)
         B_d = pd.DataFrame(0.0, index=dates, columns=self.tickers)
-        B_d["SPY"] = w_aligned.values
-        B_d[CASH] = 1.0 - w_aligned.values
+        B_d[self.equity] = w_aligned.values
+        B_d[self.cash] = 1.0 - w_aligned.values
         spy_r = spy["close"].pct_change(fill_method=None).fillna(0.0).values
         cr = cash_r.values if hasattr(cash_r, "values") else np.asarray(cash_r)
         X_d = pd.DataFrame(index=dates, columns=self.tickers, dtype=float)
-        X_d["SPY"] = 1.0 + spy_r
-        X_d[CASH] = 1.0 + cr
+        X_d[self.equity] = 1.0 + spy_r
+        X_d[self.cash] = 1.0 + cr
         X_d = X_d.fillna(1.0)
         # Entry-price-aware returns: on entry days the position is entered
         # intraday at the fill (NR7 high, or the open on gap-throughs), so
@@ -296,7 +311,7 @@ class NR7Breakout(Algo):
         # as dualthrust's Oct-12 open-to-open fix). Holding/exit days keep
         # close-to-close, matching the replay's mark-to-market.
         entry_mask = entry_rel.notna()
-        X_d.loc[entry_mask, "SPY"] = entry_rel[entry_mask].values
+        X_d.loc[entry_mask, self.equity] = entry_rel[entry_mask].values
 
         res = AlgoResult(X_d, B_d, initial_wealth=initial_wealth)
         res.mode = self.mode
@@ -311,6 +326,9 @@ MODE_REGISTRY = {
     "nr7_daytrade": NR7Breakout,
     "nr7_swing": NR7Breakout,
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"NR7Breakout": ["nr7_daytrade", "nr7_swing"]}
 
 
 from taa_common.metrics import stats_2e707b8 as _stats

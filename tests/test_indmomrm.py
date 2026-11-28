@@ -34,7 +34,7 @@ from strategy_indmomrm import (  # noqa: E402
 )
 
 EXPECTED = {  # standalone, current cache (2026-10-22, monthly _stats)
-    "indmom_plain_12_1": (0.0376, 0.45, -0.5938),
+    "indmom_plain_12_1": (0.0376, 0.41, -0.5938),
     "indmom_rm_12_1": (0.0876, 0.62, -0.6514),
     "indmom_rm_12_1_3m": (0.0870, 0.67, -0.5516),
     "indmom_rm_12_7": (0.0914, 0.63, -0.4163),

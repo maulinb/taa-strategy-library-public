@@ -2,10 +2,10 @@
  "strategy": "strategy_qtaasectors",
  "mode": "qtaa_sectors_top3_nofilter",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.0043072366143879215,
- "sharpe": 2.528719581044062,
- "maxdd": -0.0014200657506617809,
- "final_equity": 1.0130811129638453,
+ "generated": "2026-11-28",
+ "cagr": 0.004804349946498698,
+ "sharpe": 3.042889760886861,
+ "maxdd": -0.0005464075724512796,
+ "final_equity": 1.0145981807169255,
  "n_periods": 762
 }

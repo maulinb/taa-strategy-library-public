@@ -156,3 +156,26 @@ for each month-end T in M:
 B_d = ffill(monthly weights to daily).shift(1)   # strategy's own lag
 # runner applies B.shift(1) again -> effective T+2
 ```
+
+## `_ext_gcf` modes (low-drawdown extension, Nov 25, 2026)
+
+Same rules; the gold leg is a CHAIN-LINKED series — GC=F (COMEX gold
+futures) returns before GLD's first valid date (seam 2004-11-18), GLD
+returns after it; post-seam levels equal GLD exactly. Built by
+`_splice_gold_prices()` in `prepare_panel` (runner path) and in `run()`
+(direct calls). The mode holds a futures contract, not bullion, before
+the seam — roll/contract difference disclosed; the `_gcf` tier label
+marks it.
+
+| Mode | New start | CAGR / Sharpe / MaxDD-d / MaxDD-m | Overlap vs original |
+|---|---|---|---|
+| `volweightedmom_standard_ext_gcf` | 2004-04-30 | 12.86% / 0.926 / -18.28% / -13.36% | dCAGR +0.04pp, dMaxDD 0.00pp, 1 diff day (2005-12-01) — PASS |
+| `volweightedmom_intermediate_ext_gcf` | 2004-04-30 | 12.36% / 0.886 / -18.28% / -15.71% | dCAGR +0.04pp, dMaxDD 0.00pp, 1 diff day — PASS |
+
+Window end 2026-11-23. The single differing day is 2005-12-01: the
+original's Oct-2005 12m scores are all-NaN (its panel starts Nov 2004),
+so it holds the equal-weight fallback that month while the `_ext` holds
+the real top-3 — a warmup artifact of the original's short history, not
+a splice defect. Starts match the audit's predicted 2004-04-30 exactly.
+Figures standalone, runner-equivalent panel, canonical `compute_stats`;
+runner-trial verified (coordinator-run FILE_FILTER trial, Nov 25, 2026: 45 ran, 0 omitted).

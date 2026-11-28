@@ -118,7 +118,7 @@ from algo import Algo
 from data.ensure_cache import ensure_cache
 from data.investable_universe import members_on
 from result import AlgoResult
-from taa_common.loaders import main_plus_pit_panel
+from taa_common.loaders import load_stock_panel
 from trading_calendar import month_end
 
 # Explicit data sources: only yahoo/fmp names reach the price loader.
@@ -161,9 +161,8 @@ QVM_MODE_REGISTRY = {
 
 MODE_REGISTRY = QVM_MODE_REGISTRY
 
-
-def load_stock_panel():
-    return main_plus_pit_panel(ensure_cache("sp500_prices.parquet"), ensure_cache("sp500_pit_prices.parquet"))
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"QVMScreen": ["qvm_base"]}
 
 
 def load_fundamentals():

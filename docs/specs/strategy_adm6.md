@@ -14,6 +14,19 @@
 
 `dynamic_bond` (Oct 11, 2026, at the user's request): in defensive months the bond sleeve goes to the highest 6-month-momentum name among VFISX/SHY/IEF/VUSTX instead of fixed VUSTX — intended to avoid long-bond drawdowns like 2022. All other logic identical between modes.
 
+Plus 1 labeled low-drawdown extension mode (Nov 25, 2026; audit §3) —
+NEW mode only, originals untouched:
+
+| Mode | Proxy chain | Seam | Label |
+|---|---|---|---|
+| `dynamic_bond_ext` | SHY ← VFISX, IEF ← VFITX | 2002-07-30 | SPLICE (same Treasury buckets) |
+
+Same parameters as `dynamic_bond`. The `_ext` mode is NOT auto-twinned
+with `_sahm` — it is added after the Sahm loop in the file. Measured
+overlap costs (audit §3.2): VFISX vs SHY +0.18pp/yr, VFITX vs IEF
+−0.30pp/yr (2002–2026). Earliest track start 1997-06-02
+(runner-verified §11a).
+
 ## 2. Universe (exact tickers and roles)
 
 **classic:** SPY (US equity), VINEX (international; Vanguard International Explorer mutual fund), VUSTX (safe asset; Vanguard Long-Term Treasury mutual fund).
@@ -23,11 +36,11 @@ All traded universe (dynamic): `SPY, VINEX, VUSTX, VFISX, SHY, IEF`. If us_equit
 ## 3. Data inputs & point-in-time timing
 
 - **Prices:** daily total-return closes.
-- **Signal calendar:** `resample("M").last()` on the cleaned daily panel — NOTE: this is `resample("M")` month-end, which can land on a non-trading day and differs from the "last observed trading day" convention used by most other strategies (§6).
+- **Signal calendar:** `resample("ME").last()` on the cleaned daily panel — NOTE: this is `resample("ME")` month-end, which can land on a non-trading day and differs from the "last observed trading day" convention used by most other strategies (§6).
 - **No external inputs.**
 - **Pre-trim:** `run()` calls `strip_until_all_tickers_valid(S)` first (no-op under the runner's default panel contract); `run_monthly`/`run_daily_direct` repeat the strip themselves.
 
-## 4. Signal computation (per signal date T = resample("M") month-end)
+## 4. Signal computation (per signal date T = resample("ME") month-end)
 
 Let P_i(T) be the resampled month-end close.
 
@@ -53,7 +66,7 @@ Single-asset 100% per month: the chosen ticker gets 1.0, all others 0.0. `B_m` c
 | mom_SPY == mom_VINEX (both ≥ 0) | `choose_us` uses `>=` → SPY wins ties |
 | mom exactly 0.0 | `< 0` is strict → 0.0 is NOT "negative"; equity still chosen |
 | Dynamic-bond 6m tie | `idxmax` first-maximum in bond_universe order (VFISX, SHY, IEF, VUSTX) |
-| Month-end convention | `resample("M").last()` — can differ from last-trading-day by construction |
+| Month-end convention | `resample("ME").last()` — can differ from last-trading-day by construction |
 | Missing required ticker | Prints error, returns EMPTY AlgoResult (no exception) — runner treats as failed mode |
 | Early/warmup months | Zero weights (NaN comparisons are False); track record starts at first non-zero month |
 
@@ -88,10 +101,20 @@ Oct 17, 2026 full-library run (`data/final_summary_report.csv`, matched on `File
 - `dynamic_bond`: **15.98% CAGR / 1.21 Sharpe / −21.19% MaxDD** (2003-01-31 → 2026-10-16).
 Dynamic bond gives up ~0.6pp CAGR for ~12pp less drawdown (docstring validation window 2003-02-04→2026-10-09).
 
+### 11a. Extension modes (runner-trial verified Nov 25, 2026)
+
+MaxDD is daily-basis unless stated; the monthly-basis figure follows in
+parentheses. All figures total-return legs, window ends 2026-11-23.
+
+- `dynamic_bond_ext`: **16.24% / 1.19 / −30.94% (−21.22% monthly)**
+  (1997-06-02 → 2026-11-23). Proxy chain SHY←VFISX, IEF←VFITX (SPLICE,
+  seam 2002-07-30). Overlap window reproduces the original to the digit
+  (max|equity-ratio − 1| ≈ 1e-15).
+
 ## 12. Known deviations
 
 1. **Data-mining criticism:** Antonacci publicly criticized ADM as data-mined — documented in the header; implemented as published anyway.
-2. **Month-end convention:** `resample("M").last()` rather than last-observed-trading-day — can emit signals on calendar month-ends that are not trading days; a documented spec deviation from the library norm.
+2. **Month-end convention:** `resample("ME").last()` rather than last-observed-trading-day — can emit signals on calendar month-ends that are not trading days; a documented spec deviation from the library norm.
 3. **dynamic_bond mode** (Oct 11, 2026, at the user's request): defensive-sleeve momentum selection is a library extension, not part of Hanley (2018).
 4. **Sum vs average momentum:** implemented as r1+r3+r6 (sum); behaviorally identical to the averaged score for all comparisons.
 5. **Execution timing:** monthly weights expanded to daily; the one-day execution lag is applied by the runner (Convention A), not baked into the monthly frame.
@@ -100,7 +123,7 @@ Dynamic bond gives up ~0.6pp CAGR for ~12pp less drawdown (docstring validation 
 
 ```
 INPUT: daily adjusted-close panel (already trimmed to common valid period)
-prices_m = resample("M").last() of the cleaned daily panel      # NOTE: calendar month-end
+prices_m = resample("ME").last() of the cleaned daily panel      # NOTE: calendar month-end
 mom = r1 + r3 + r6 for each ticker                              # sum of simple returns
 for each month-end T in prices_m.index:
     mu, mi = mom_SPY(T), mom_VINEX(T)

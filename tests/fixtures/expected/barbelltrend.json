@@ -2,10 +2,10 @@
  "strategy": "strategy_barbelltrend",
  "mode": "barbelltrend",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.08058411555396794,
- "sharpe": 0.7790871974839979,
- "maxdd": -0.18630877490220688,
- "final_equity": 4.529759686674461,
+ "generated": "2026-11-28",
+ "cagr": 0.0805840229479895,
+ "sharpe": 0.7790865685225362,
+ "maxdd": -0.18630841078104055,
+ "final_equity": 4.529752119860064,
  "n_periods": 4912
 }

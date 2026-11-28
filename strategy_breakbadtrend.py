@@ -192,6 +192,9 @@ BREAKBADTREND_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"BreakBadTrend": ["breakbadtrend", "trend_plain"]}
+
 # ASSUMPTIONS (ours — everything else is the paper's spec):
 #  A1: 6 ETF proxies for the paper's 43 futures, grouped into the paper's
 #      3 asset classes (equities/bonds/commodities), equal weight within

@@ -473,6 +473,9 @@ class ThinkingSelector(Algo):
 
 MODE_REGISTRY = {k: ThinkingSelector for k in MODE_PARAMS}
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"ThinkingSelector": ["satzilla_select", "metatrader_select", "llm_regime_select"]}
+
 
 def main():
     from utils_plotting import compute_stats

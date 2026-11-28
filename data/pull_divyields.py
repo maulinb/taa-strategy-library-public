@@ -76,6 +76,9 @@ def main(force=False):
     if isinstance(px.columns, pd.MultiIndex):
         px.columns = px.columns.get_level_values(-1)
     px_m = px.resample("ME").last()
+    no_px = [t for t in tickers if t not in px_m.columns or px_m[t].dropna().empty]
+    if no_px:
+        raise RuntimeError(f"[pull_divyields] Yahoo returned no prices for {no_px}; not writing a partial cache.")
 
     frames = []
     for t in tickers:

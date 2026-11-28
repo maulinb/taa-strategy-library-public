@@ -164,6 +164,9 @@ def main(force=False):
         fut.columns = fut.columns.get_level_values(-1)
     fm = fut.resample("ME").last()
     fm.index = fm.index.to_period("M")
+    missing_fut = [c for c in ("GC=F", "HG=F") if c not in fm.columns or fm[c].dropna().empty]
+    if missing_fut:
+        raise RuntimeError(f"[pull_hec_macro] Yahoo futures returned no data for {missing_fut}")
     legs["gold"] = fm["GC=F"]
     legs["cg_ratio"] = fm["HG=F"] / fm["GC=F"]
     print("[pull_hec_macro] Yahoo futures ok", flush=True)

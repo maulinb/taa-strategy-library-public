@@ -4,9 +4,11 @@
 **Source:** Thomas Carlson, SSRN 5369659, posted Aug 12, 2025 ("Tactical
 Allocation for Vanguard Investors: A Defensive Strategy for Retirement
 Portfolios"), https://papers.ssrn.com/sol3/papers.cfm?abstract_id=5369659.
-**Replication status:** labeled reconstruction from the SSRN abstract +
-build-spec rule statement (full paper text not on file; the rules below are
-the exact stated rules, implemented literally).
+**Replication status:** labeled reconstruction from the full paper text
+(SSRN 5369659 PDF on file since Oct 24, 2026; the earlier "full paper
+text not on file" line was stale and is corrected here — Nov 2026).
+Two ambiguities remain unresolved by the text: bimonthly parity (even
+vs odd months) and hurdle units.
 **Spec scope:** the `CarlsonVanguardRotation` class and its single registry
 mode.
 
@@ -47,7 +49,11 @@ reference only and are NOT used. `PRICE_TYPE = "absolute"`.
   spread evenly (geometrically) across that month's trading days:
   `r_d = (1 + r_m)^(1/n_days) − 1`; cumulative product from 1.0. Built on
   the price panel's daily index at run time (`_with_cash` adds the TBILL
-  column if absent).
+  column if absent). **Timing simplification (labeled):** each month
+  accrues at that month's OWN month-end rate, so days before month-end
+  accrue at a rate only known at month-end — a small point-in-time
+  wrinkle confined to the cash leg (one month of rate drift on a /12
+  monthly return).
 - **Hurdle:** month-end DTB3 / 100 (annualized decimal), forward-filled to
   month-ends. **Hurdle-unit interpretation (OUR CHOICE, flagged):** the
   fund score is a simple average of four total returns (blended-horizon

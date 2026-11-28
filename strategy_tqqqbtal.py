@@ -368,6 +368,9 @@ TQQQBTAL_MODE_REGISTRY = {
 
 MODE_REGISTRY = TQQQBTAL_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"TqqqBtal": ["tqqqbtal_annual", "tqqqbtal_tqxre"]}
+
 W_ANTIBETA = 0.67
 W_LEV = 0.33
 SMA_DAYS = 200  # TradeQuantiX trend gate

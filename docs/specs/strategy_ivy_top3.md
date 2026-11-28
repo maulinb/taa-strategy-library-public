@@ -5,7 +5,8 @@
 (Wiley, 2009) — the published GTAA (Global Tactical Asset Allocation)
 rule from the book.
 **Replication status:** verified (rule set as published in the book).
-**Spec scope:** the single registry mode `ivy_top3_base`. This file is
+**Spec scope:** the two registry modes `ivy_top3_base` and
+`ivy_top3_base_ext`. This file is
 the faithful published top-3 spec and must not be confused with
 `strategy_ivy.py` (top-1 rotation + 10M-SMA gate — a documented
 deviation) or `strategy_ivytiming.py` (5×20% sleeves).
@@ -15,8 +16,9 @@ deviation) or `strategy_ivytiming.py` (5×20% sleeves).
 | Mode | Rule |
 |---|---|
 | `ivy_top3_base` | Rank 5 assets by 3/6/12m composite momentum; hold top 3 equal-weight; any top-3 pick with non-positive composite goes to T-bills instead |
+| `ivy_top3_base_ext` | Same rule with proxies: commodities DBC→PCRIX, bills BIL→VFISX (see §2, §8, §11a) |
 
-Single mode; `MODE_REGISTRY = {k: IvyTop3 for k in MODE_PARAMS}`.
+Single base mode plus one labeled extension mode; `MODE_REGISTRY = {k: IvyTop3 for k in MODE_PARAMS}`.
 
 ## 2. Universe (exact tickers and roles)
 
@@ -35,6 +37,14 @@ the single place tickers are declared; algo logic reads from config):
 Ranked assets = the five book assets only. **BIL is never ranked** (the
 code explicitly excludes it from the composite so it cannot displace a
 3rd-place asset).
+
+**Extension mode `ivy_top3_base_ext` (Nov 24, 2026; audit §2, pushed to
+the honest pre-GFC limit per Maulin's Nov 24 12:54 amendment):**
+`commodities` = PCRIX, `bills` = VFISX; the other four roles unchanged.
+Proxy fidelity (measured Nov 24, 2026): PCRIX vs DBC monthly-ret corr
+0.907, mean |diff| 1.77pp/mo, overlap cost dCAGR −0.65pp (different
+commodity index + TIPS collateral — disclosed); VFISX vs BIL is the
+held-bills caveat in §8/§12 (2022: VFISX −4.7% vs BIL +1.4%).
 
 ## 3. Data inputs and point-in-time timing
 
@@ -102,6 +112,9 @@ the book's QTAA variant and to `strategy_ivy.py`).
   the composite is computed on the trimmed panel.
 - The daily frame starts at the first signal month (`start_month`);
   earlier rows are not part of the track record.
+- **Extension mode:** `ivy_top3_base_ext` starts 2005-09-30 (binder VNQ
+  2004-09-29 + 13 month-end closes on the proxy universe
+  SPY/EFA/AGG/VNQ/PCRIX/VFISX).
 
 ## 8. Panel contract
 
@@ -113,6 +126,15 @@ docstring, **BIL (live since 2007-05-30) binds the backtest start** —
 the 13-close warmup then puts the first live signal around mid-2008 on
 the shared panel. The composite's 12-month leg therefore never reaches
 into pre-trim history by construction.
+
+**Per-mode panel scoping (Nov 24, 2026):** the class sets
+`self.PANEL_UNIVERSE = set(self.investable)`, so the runner restricts
+its panel to the active mode's tickers. Without this, the module's
+`DATA_SOURCES` (which still lists BIL for the original mode) binds the
+`_ext` mode's panel to BIL's 2007 inception — the first runner trial
+showed `ivy_top3_base_ext` starting 2008-05-30 instead of 2005-09-30
+before this was set. Same opt-in as `GEMExact`. The `_ext` panel is
+`[SPY, EFA, AGG, VNQ, PCRIX, VFISX]` (binder VNQ 2004-09-29).
 
 ## 9. Rebalance schedule and execution timing
 
@@ -134,12 +156,19 @@ AGG −0.5%. Top-3: SPY, EFA, AGG. Slots: SPY 1/3, EFA 1/3, AGG's slot
 
 ## 11. Reference results (for validation, not for fitting)
 
-**No reference figures are recorded in the file.** The docstring says
-"Validation: measured in main() on first clean run; figures to be
-recorded here" — the recording never happened. **Reviewer: run
-`python3 strategy_ivy_top3.py` (or check
-`data/paper_algorithm_map.csv` and `data/final_summary_report.csv`)
-and record the measured CAGR/Sharpe/MaxDD here before quoting.**
+**Base mode (runner-trial verified Nov 24, 2026; unthrottled — no
+`ivy_top3` label is in `data/stress_throttle_map.csv`):**
+`ivy_top3_base`: **7.15% CAGR / 0.63 Sharpe / −19.56% MaxDD daily
+(−17.50% monthly)** (2008-05-30 → 2026-11-23). Attempt-37: 7.02% /
+−19.56% monthly-basis (same window, panel through 2026-11-20).
+
+### 11a. Extension mode (runner-trial verified Nov 24, 2026; unthrottled)
+
+- `ivy_top3_base_ext`: **7.54% CAGR / 0.67 Sharpe / −19.56% MaxDD daily
+  (−17.71% monthly)** (2005-09-30 → 2026-11-23). Proxy chain
+  PCRIX/VFISX (overlap costs in §2). The VFISX-held caveat applies:
+  failed-gate slots park in VFISX (1–5y Treasuries, ~2y duration), not
+  1–3mo bills — 2022: VFISX −4.7% vs BIL +1.4%.
 
 ## 12. Known deviations from the paper / write-up
 
@@ -150,6 +179,14 @@ and record the measured CAGR/Sharpe/MaxDD here before quoting.**
    Faber's original series ran further back.
 3. **No per-asset 10M SMA gate** — correct per the book's GTAA (the gate
    belongs to the QTAA variant).
+4. **Defensive-extension `ivy_top3_base_ext` (Nov 24, 2026):** labeled
+   proxy reconstruction (PCRIX for DBC, VFISX for BIL — §1, §11a). It is
+   NOT the book's rule on the book's universe; it extends the backtest
+   window with real mutual-fund proxies at measured overlap cost
+   (PCRIX −0.65pp CAGR vs DBC, disclosed). Original mode unchanged.
+   The VFISX-held caveat: failed-gate slots park in VFISX, so the
+   defensive leg carries ~2y duration — in 2022 VFISX fell −4.7% while
+   BIL gained +1.4%.
 
 ## 13. Pseudocode
 

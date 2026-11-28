@@ -90,8 +90,12 @@ Final asset weight = within-weight × cluster allocation,
 renormalized to sum to 1.0.
 
 **Failure handling:** exceptions from the weight computation are
-caught per month-end, logged, and leave zero weights for that month
-(fail-open on that signal, not a run abort).
+caught per month-end, counted, and leave the month's B row NaN so the
+forward-fill carries the prior month's weights — never a silent
+all-cash month. The run raises if the first attempted rebalance fails
+(no prior weights exist) or if >25% of attempted rebalances fail
+(`OPT_FAIL_MAX_RATE`, issue #25 / QF-03). Failures are recorded on
+`res.opt_failures` / `res.opt_failure_dates`.
 
 ## 5. Portfolio construction
 
@@ -111,7 +115,7 @@ caught per month-end, logged, and leave zero weights for that month
 | Gap-statistic tie/edge | scipy `fcluster` deterministic labeling; k clamped to [2, n−1] |
 | NaN assets in window | Dropped; weight 0.0 after reindex |
 | Short window (< 60 obs or < 2 assets) | Zero weights for that month |
-| Weight computation exception | Zero weights for that month (logged) |
+| Weight computation exception | NaN row → prior month's weights via ffill, counted; raise if first rebalance fails or >25% fail |
 
 ## 7. Warmup, validity, and start of track record
 

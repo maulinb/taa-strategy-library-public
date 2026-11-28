@@ -79,6 +79,17 @@ cash ticker).
   `me(T)/me(T−X) − 1` (X calendar months back); the SMA uses the trailing
   `21·X` daily closes ending at T (`rolling(win, min_periods=win).mean()`
   sampled at month-ends). No partial-window warmup: `min_periods = win`.
+- **Month-end labels are last trading days, and that matters for the SMA
+  (not a label-only change):** before Oct 15, 2026 the month-end panel came
+  from `resample("ME").last()`, which labels month-ends with the calendar
+  date. The SMA is computed on the daily trading-day index and sampled via
+  `.reindex(me.index)`, so on weekend month-ends the SMA came back NaN for
+  all 4 assets; the §4 `valid` gate then failed and no signal was emitted —
+  accidental 100% cash for that month (~29% of month-ends: 69 of 238,
+  Jan 2007–Oct 2026). Commit `82e30f20` switched to
+  `trading_calendar.month_end(prices, "last")`, so the SMA reindex finds real
+  values and a signal is emitted every month. Removing the accidental cash
+  deepens the X=3/M=3 dual MaxDD from −29.69% to −41.00%.
 
 ## 4. Signal computation (per signal date T)
 
@@ -208,8 +219,9 @@ From `data/final_summary_report.csv`, **Oct 17, 2026 full-library run**
 (All end 2026-10-15.) Cross-check: an Oct 18, 2026 standalone smoke run
 of the current code + current data gives commdual_x3_m3_dual 8.87% /
 0.60 / −41.00% — confirming the CSV row. The file docstring's earlier
-"7.48%/0.61/−29.69% near-exact replication" figure is STALE (prior data
-vintage); do not quote it. Grid structure still matches the paper's
+"7.48%/0.61/−29.69% near-exact replication" figure is STALE (measured on the
+pre-fix code, which sat in accidental cash on weekend month-ends — see §3,
+not merely a data-vintage difference); do not quote it. Grid structure still matches the paper's
 claim: dual beats relative-only on Sharpe in 11/12 cells.
 
 ## 12. Known deviations from the paper

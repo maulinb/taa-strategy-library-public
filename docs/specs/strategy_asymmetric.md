@@ -42,7 +42,9 @@ DATA_SOURCES: yahoo `[BIL, SPY, ^VIX]`. `investable = sorted(funds)` = `[BIL, SP
   - `^VIX` is downloaded **live via `yfinance`** at run time
     (`yf.download("^VIX", start = px_start − 700 business days)`), reindexed to
     the panel and forward-filled. **Reproducibility caveat:** not a cached input;
-    a failed or partial download changes the signal (flagged ambiguity, §12).
+    a data revision changes the signal. A failed or partial download now
+    RAISES instead of degrading the VRP (Nov 2026 attempt-34 fix; the old
+    flagged ambiguity in §12 is closed for the failure case).
   - `rv` = trailing-21-day variance of SPY log returns × 252 (`min_periods=21`).
   - `iv` = `VIX² / 10000`.
   - `VRP = iv − rv` (same construction as `strategy_vrp.py`).
@@ -131,11 +133,14 @@ Oct 17, 2026 full-library run (`data/final_summary_report.csv`, matched by File)
    VRP full risk-on at bottoms) is ours; only the components are sourced.
 2. **Assumptions (flagged in file):** A1 throttle = 0.5; A2 VRP exactly as in
    `strategy_vrp.py`; A3 binary VRP override; A4 daily signals, next-day
-   application, no lookahead.
+   application, no lookahead; A5 failed/empty ^VIX download raises (Nov 2026
+   attempt-34 fix).
 3. **Live ^VIX download:** `_vrp_series` downloads `^VIX` via yfinance at run
    time (700 business days before the panel start). Not a versioned cache —
-   network failure or data revision changes the signal. A cached-VIX variant
-   would be more reproducible (robustness note, not a correctness bug).
+   data revision changes the signal. A cached-VIX variant would be more
+   reproducible (robustness note, not a correctness bug). A failed or
+   partial download now RAISES instead of degrading the VRP (Nov 2026
+   attempt-34 fix).
 
 ## 13. Pseudocode
 

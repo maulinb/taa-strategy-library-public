@@ -185,6 +185,9 @@ MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"Wk52HighAlgo": ["52wkhigh_top10", "52wkhigh_top30"]}
+
 
 # ============================================================
 # DATA LOADING

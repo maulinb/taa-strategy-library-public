@@ -35,7 +35,7 @@ SOURCE:
   - Published numbers we validate against: none quoted from the abstract
     (no numeric claim available); validation is directional only — does
     the switch beat a static blend on a risk-adjusted basis?
-  - Validation (measured) 2026-10-14, see WHERE TO FIND RESULTS.
+  - Validation (measured) 2026-11-14, see WHERE TO FIND RESULTS.
 
 ALGORITHM INTUITION:
   Pessimism about future returns is most damaging to momentum precisely
@@ -85,8 +85,8 @@ PAPER-UNIQUE ITEMS:
 DRAWDOWN ANATOMY:
   (Measured 2026-10-14; see WHERE TO FIND RESULTS.)
   - Both modes: MaxDD -33.72%, peak 2020-02-19 -> trough 2020-03-23
-    (COVID crash). Worst months: Mar-2020 -12.5%, Oct-2018 -9.9%,
-    Sep-2022 -9.2%.
+    (COVID crash). Worst months: Mar-2020 -12.5%, Oct-2026 -10.5%,
+    Oct-2018 -9.9%.
   - Mechanism (observed): the drawdown is SPY-like because the strategy
     was IN SPY during the crash — VAP spiked high in Feb-2020, so the
     rule correctly exited MTUM into the market, but the market itself
@@ -97,8 +97,8 @@ DRAWDOWN ANATOMY:
     SPY at 2020-02 month-end) — the counterfactual MTUM path is
     inferred.
   - Honest verdict: over 2014-2026 the switch ≈ buy-and-hold MTUM
-    (15.13% CAGR) on return with a slightly better Sharpe (0.83 vs
-    0.79) and SPY's MaxDD. The median-split VAP is a weak discriminator
+    (13.63% CAGR) on return with a slightly better Sharpe (0.78 vs
+    0.72) and SPY's MaxDD. The median-split VAP is a weak discriminator
     in this sample (in momentum 50% of days) — the paper's abstract
     claims predictive power we cannot verify from the abstract alone.
 
@@ -253,6 +253,9 @@ class VAPSwitch(Algo):
 
 MODE_REGISTRY = {k: VAPSwitch for k in MODE_PARAMS}
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"VAPSwitch": ["vapswitch_base", "vapswitch_vixonly"]}
+
 
 # ============================================================
 # VALIDATION
@@ -265,7 +268,10 @@ def main():
         a = VAPSwitch.from_registry(mode)
         res = a.run()
         active = res.B.sum(axis=1) > 1e-12
-        eq = (1 + (res.B * (res.X - 1)).sum(axis=1)).cumprod()
+        # Convention A: B holds decision-date weights; the runner applies
+        # B.shift(1). main() previously used unshifted B (1-day lookahead
+        # in the printed stats; the engine was already correct).
+        eq = (1 + (res.B.shift(1).fillna(0.0) * (res.X - 1)).sum(axis=1)).cumprod()
         eq = eq.loc[active[active].index[0] :]
         cagr, sharpe, maxdd, years = metrics(eq)
         n_switch = int((res.B.diff().abs().sum(axis=1) > 1e-9).sum())

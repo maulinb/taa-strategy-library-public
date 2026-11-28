@@ -147,6 +147,9 @@ TSMOM_MODE_REGISTRY = {
 # Revisit only with a broader futures/ETF universe.
 MODE_REGISTRY = {}
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"TSMOMFactor": ["tsmom_factor"]}
+
 
 # ============================================================
 # CROSS-ASSET TSMOM FACTOR

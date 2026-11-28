@@ -310,6 +310,9 @@ class FactorMomentum(Algo):
 
 MODE_REGISTRY = {k: FactorMomentum for k in MODE_PARAMS}
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"FactorMomentum": ["top2_12m", "top1_12m", "top2_6m"]}
+
 
 # ============================================================
 # VALIDATION

@@ -16,8 +16,25 @@ contains `strategy_faa2.py` — a DIFFERENT FAA parameterization, top-4 by
 | Mode | Rule |
 |---|---|
 | `faa_bestfolio_top3` | L = rank(4m return) + 0.5·rank(4m vol) + 0.5·rank(4m corr); hold top 3; any pick with negative 4-month return → SHY |
+| `faa_bestfolio_top3_ext` | Same rule; funds VEA→EFA, BND→AGG |
 
-Single mode; no variants.
+**Batch E2 `_ext` mode (Nov 25, 2026; low-drawdown audit §2):**
+`faa_bestfolio_top3_ext` is the same rule with two fund swaps: VEA→EFA
+(developed ex-US; EFA tracks MSCI EAFE vs VEA's FTSE Developed All Cap
+ex US — a labeled PROXY) and BND→AGG (both Bloomberg US Aggregate — a
+same-index splice). Seam: EFA first valid 2001-08-27, AGG 2003-09-29;
+window starts 2006-11-30 (GSG 2006-07-21 + 4m window). Measured overlap
+costs (total-return legs): EFA trails VEA by 0.45pp/yr CAGR
+(2007-07-26→2026-11-23, monthly-return corr 0.996); AGG vs BND 0.00pp/yr
+(2007-04-10→2026-11-23). Stress throttle 0.5 inherited from the
+original (Oct-10 test IMPROVED; see `throttle_additions_E2.csv`).
+Runner-verified (FILE_FILTER trial run 2, Nov 25, 2026, EXIT=0, 79
+runs, 0 omitted): 2006-11-30→2026-11-23, 6.34%/0.83/MaxDD-d −14.68%
+(MaxDD-m −13.61%), monthly leg. Overlap vs `faa_bestfolio_top3`
+(2007-11-30→2026-11-23) +0.06pp CAGR — PASS (bar 0.30pp). MaxDD caveat
+(disclose per mode, T1 precedent): the `_ext` MaxDD is 1.22pp deeper
+daily / 1.53pp deeper monthly — same 2015–16 episode, ext trough
+2016-11-18 vs orig 2016-11-14 (EFA vs VEA in the developed selloff).
 
 ## 2. Universe (exact tickers and roles)
 

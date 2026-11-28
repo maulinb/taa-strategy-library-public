@@ -152,6 +152,20 @@ GTAA_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "GlobalTacticalAssetAllocation": [
+        "gtaa_5_original",
+        "gtaa_top3_aggr",
+        "gtaa_top6_aggr",
+        "gtaa_top3_modern_1m",
+        "gtaa_5_original_sahm",
+        "gtaa_top3_aggr_sahm",
+        "gtaa_top6_aggr_sahm",
+        "gtaa_top3_modern_1m_sahm",
+    ],
+}
+
 
 # --- Sahm-gated variants (ticket #78; Maulin decision 2026-10-15) ---
 # Each existing mode gets a "<mode>_sahm" twin that is IDENTICAL except the

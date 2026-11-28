@@ -50,7 +50,8 @@ SOURCE:
     t -> t+1; re-entered each day the condition persists (so an
     extended run of new highs/lows is a continuous hold). Each day,
     capital is split equally across all active positions (longs and
-    shorts together in the combined mode); uninvested capital earns 0.
+    shorts together in the combined mode); uninvested capital earns 0
+    in the paper modes, BIL in the _bil twins (Nov 20, 2026 — see D7).
     Short-leg daily return = -r_asset - r_BIL (BIL charged as the
     financing cost of the short — the reading that matches the
     published tables best; see SOURCE D6). Long-leg return = r_asset.
@@ -87,6 +88,22 @@ SOURCE:
     proceeds earn BIL) overshoots CAR by ~1.6pp, pure short (-r_asset)
     by ~0.75pp. BIL-credited and pure variants are printed in main()
     as sensitivities.
+    (D7) Uninvested capital (dual cash, Nov 20, 2026): the article is
+    silent in words on what undeployed capital earns ("If no assets
+    meet the criterion, no capital is deployed"). The published tables
+    embody 0%: the 0%-cash implementation reproduces all 10 modes
+    within 1.5pp CAR / 0.2pp vol / 0.14 Sharpe / 2.3pp MaxDD, while a
+    BIL-earning variant fits worse on every mode and breaches the
+    1.5pp CAR tolerance on 3 of 9 (comb_n10 +1.71pp, comb_n20 +1.61pp,
+    long_n20 +1.55pp vs published). Per the Nov 20 dual-mode
+    precedent the 10 paper modes are therefore kept paper-faithful at
+    0% (bit-identical, verified 0.00e+00 on standalone daily returns)
+    and 9 BIL-earning twins (_bil) are added alongside per the
+    library cash principle (every cash leg earns the 3-month T-bill
+    rate). No bench twin: the benchmark is fully invested every day,
+    so a _bil bench would be bit-identical. The _bil twins start
+    2007-12-26 (first BIL-earning day) vs the paper modes'
+    first-signal starts in Jan-May 2008.
   - Validation (2026-10-27, Yahoo adjusted closes, article window
     2007-12-27 -> 2026-02-20, BIL-charged shorts; ours vs published
     CAR / vol / Sharpe(mean) / MaxDD):
@@ -108,7 +125,7 @@ SOURCE:
     The small systematic CAR overshoot (+0.5 to +1.4pp) is consistent
     with EODHD-vs-Yahoo closes. Full-window (to 2026-10-27) numbers
     are in main() output; the ranking survives extension (comb_n5
-    20.28% / 1.91 on the full window).
+    20.26% / 2.04 on the full window).
 
 ALGORITHM INTUITION:
   Niche alternative ETFs (managed futures, merger arb, buy-write)
@@ -157,6 +174,9 @@ PAPER-UNIQUE ITEMS:
     (combined mode: longs and shorts share one equal-weight pool);
     no capital deployed on days with no signal.
   - Short financing: short proceeds allocated to BIL.
+  - Uninvested capital: 0% in the paper modes (the published tables
+    embody 0% — see SOURCE D7); BIL in the _bil twins (Nov 20, 2026
+    dual-cash fix, per the library cash principle).
   - Benchmark: equal-weight buy-and-hold of the four ETFs
     (2.48% CAR / -43.32% MaxDD — the diversifier that isn't: the
     four niche ETFs fell together in stress).
@@ -208,6 +228,16 @@ WHERE TO FIND RESULTS:
     (per-mode CAR / ann. mean / vol / Sharpe / MaxDD / Calmar for
     the article window 2007-12-27 -> 2026-02-20 and the full window,
     plus BIL-charged vs BIL-credited vs pure-short sensitivities).
+  - Dual-cash trial (Nov 20, 2026, runner FILE_FILTER, full window to
+    2026-10-27): all 10 paper modes bit-identical to the pre-fix run;
+    the 9 _bil twins (uninvested capital earns BIL) run +0.15 to
+    +0.99pp CAGR above their zero twins (comb_n5_bil 20.41% vs
+    comb_n5 20.26%; long_n20_bil 6.48% vs long_n20 5.49%). Article
+    window: _bil CARs 9.32%/9.10%/7.31% (short n5/n10/n20),
+    15.97%/9.98%/6.22% (long), 20.36%/16.34%/11.23% (comb) vs
+    published 8.94/7.96/6.15, 14.55/8.53/4.67, 19.37/14.63/9.62 —
+    the BIL twins overshoot published on every mode (up to +1.71pp),
+    which is the evidence the paper's construction uses 0% (see D7).
   - Spec: docs/specs/altrev.md.
   - Literature: docs/literature/web/altrev-niche-etfs/
     (source.md + article text capture; no full-page PDF — no
@@ -239,6 +269,7 @@ if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)
 
 from algo import Algo  # noqa: E402
+from taa_common.metrics import perf_stats  # noqa: E402
 
 # Declare-then-use (AGENT_PROCEDURES §4.2): the five daily-close CSVs
 # this strategy self-loads. csv-only (no "yahoo" key) like strategy_gat:
@@ -261,16 +292,106 @@ ARTICLE_START = "2007-12-27"
 ARTICLE_END = "2026-02-20"
 
 MODE_REGISTRY = {
-    "short_n5": {"label": "Short on N-day high, N=5, multi-asset", "kind": "short", "n": 5},
-    "short_n10": {"label": "Short on N-day high, N=10, multi-asset", "kind": "short", "n": 10},
-    "short_n20": {"label": "Short on N-day high, N=20, multi-asset", "kind": "short", "n": 20},
-    "long_n5": {"label": "Long on N-day low, N=5, multi-asset", "kind": "long", "n": 5},
-    "long_n10": {"label": "Long on N-day low, N=10, multi-asset", "kind": "long", "n": 10},
-    "long_n20": {"label": "Long on N-day low, N=20, multi-asset", "kind": "long", "n": 20},
-    "comb_n5": {"label": "Long on low + short on high, N=5 (headline)", "kind": "comb", "n": 5},
-    "comb_n10": {"label": "Long on low + short on high, N=10", "kind": "comb", "n": 10},
-    "comb_n20": {"label": "Long on low + short on high, N=20", "kind": "comb", "n": 20},
-    "bench_ew": {"label": "Benchmark: EW buy-and-hold of the 4 ETFs, monthly rebalanced", "kind": "bench", "n": 0},
+    "short_n5": {"label": "Short on N-day high, N=5, multi-asset", "kind": "short", "n": 5, "cash": "zero"},
+    "short_n10": {"label": "Short on N-day high, N=10, multi-asset", "kind": "short", "n": 10, "cash": "zero"},
+    "short_n20": {"label": "Short on N-day high, N=20, multi-asset", "kind": "short", "n": 20, "cash": "zero"},
+    "long_n5": {"label": "Long on N-day low, N=5, multi-asset", "kind": "long", "n": 5, "cash": "zero"},
+    "long_n10": {"label": "Long on N-day low, N=10, multi-asset", "kind": "long", "n": 10, "cash": "zero"},
+    "long_n20": {"label": "Long on N-day low, N=20, multi-asset", "kind": "long", "n": 20, "cash": "zero"},
+    "comb_n5": {"label": "Long on low + short on high, N=5 (headline)", "kind": "comb", "n": 5, "cash": "zero"},
+    "comb_n10": {"label": "Long on low + short on high, N=10", "kind": "comb", "n": 10, "cash": "zero"},
+    "comb_n20": {"label": "Long on low + short on high, N=20", "kind": "comb", "n": 20, "cash": "zero"},
+    "bench_ew": {
+        "label": "Benchmark: EW buy-and-hold of the 4 ETFs, monthly rebalanced",
+        "kind": "bench",
+        "n": 0,
+        "cash": "zero",
+    },
+    # --- Dual-cash twins (Nov 20, 2026 cash-leg fix) ---
+    # Same traded rules as the paper modes above, but uninvested capital
+    # earns BIL instead of 0%. Appended after the paper modes so the
+    # golden/headline mode is unchanged. No bench twin: the benchmark is
+    # fully invested every day (uninvested = 0), so a _bil bench would be
+    # bit-identical. BIL starts 2007-05-30, before the 2007-12-27 window.
+    "short_n5_bil": {
+        "label": "Short on N-day high, N=5, multi-asset — BIL cash",
+        "kind": "short",
+        "n": 5,
+        "cash": "bil",
+    },
+    "short_n10_bil": {
+        "label": "Short on N-day high, N=10, multi-asset — BIL cash",
+        "kind": "short",
+        "n": 10,
+        "cash": "bil",
+    },
+    "short_n20_bil": {
+        "label": "Short on N-day high, N=20, multi-asset — BIL cash",
+        "kind": "short",
+        "n": 20,
+        "cash": "bil",
+    },
+    "long_n5_bil": {
+        "label": "Long on N-day low, N=5, multi-asset — BIL cash",
+        "kind": "long",
+        "n": 5,
+        "cash": "bil",
+    },
+    "long_n10_bil": {
+        "label": "Long on N-day low, N=10, multi-asset — BIL cash",
+        "kind": "long",
+        "n": 10,
+        "cash": "bil",
+    },
+    "long_n20_bil": {
+        "label": "Long on N-day low, N=20, multi-asset — BIL cash",
+        "kind": "long",
+        "n": 20,
+        "cash": "bil",
+    },
+    "comb_n5_bil": {
+        "label": "Long on low + short on high, N=5 (headline) — BIL cash",
+        "kind": "comb",
+        "n": 5,
+        "cash": "bil",
+    },
+    "comb_n10_bil": {
+        "label": "Long on low + short on high, N=10 — BIL cash",
+        "kind": "comb",
+        "n": 10,
+        "cash": "bil",
+    },
+    "comb_n20_bil": {
+        "label": "Long on low + short on high, N=20 — BIL cash",
+        "kind": "comb",
+        "n": 20,
+        "cash": "bil",
+    },
+}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "AltrevAlgo": [
+        "short_n5",
+        "short_n10",
+        "short_n20",
+        "long_n5",
+        "long_n10",
+        "long_n20",
+        "comb_n5",
+        "comb_n10",
+        "comb_n20",
+        "bench_ew",
+        "short_n5_bil",
+        "short_n10_bil",
+        "short_n20_bil",
+        "long_n5_bil",
+        "long_n10_bil",
+        "long_n20_bil",
+        "comb_n5_bil",
+        "comb_n10_bil",
+        "comb_n20_bil",
+    ],
 }
 
 PUBLISHED = {
@@ -362,6 +483,9 @@ def _mode_frames(mode, short_conv="bil_minus"):
       "pure":      -r_asset (no BIL leg at all)
     The BIL leg is carried as its own column: W[BIL] = -n_short/n_active
     (bil_minus) so the financing cost scales with the short book.
+    Uninvested capital: 0% in the paper modes ("cash": "zero"); in the
+    _bil twins ("cash": "bil") W[BIL] also carries 1 - sum(|W[TICKERS]|),
+    so no-signal days earn the BIL rate (see below).
     """
     cfg = MODE_REGISTRY[mode]
     px = _load_prices()
@@ -425,6 +549,15 @@ def _mode_frames(mode, short_conv="bil_minus"):
         W[FIN] = 0.0
     else:
         raise ValueError(f"Unknown short_conv: {short_conv}")
+    if cfg.get("cash") == "bil":
+        # Dual-cash twin (Nov 20, 2026 cash-leg fix): uninvested capital
+        # earns BIL. Deployed days have sum(|W[TICKERS]|) == 1 (capital
+        # is split equally across all active positions), so this adds 0
+        # there; no-signal days have 0, so W[BIL] = +1 and the whole
+        # portfolio earns the BIL rate. The paper modes ("cash": "zero")
+        # skip this block and are bit-identical to before.
+        deployed = W[TICKERS].abs().sum(axis=1)
+        W[FIN] = W[FIN] + (1.0 - deployed)
     return W, X
 
 
@@ -433,7 +566,8 @@ def compute_mode_returns(mode, short_conv="bil_minus"):
 
     Signal at close t is held over the close-to-close return t -> t+1.
     Each day, capital is split equally across all active positions;
-    uninvested capital earns 0. Short-leg return by convention:
+    uninvested capital earns 0 in the paper modes and BIL in the _bil
+    twins (see _mode_frames). Short-leg return by convention:
       "bil_minus": -r_asset - r_BIL (BIL charged as financing cost;
                    DEFAULT — matches the published tables best)
       "bil_plus":  r_BIL - r_asset (short proceeds earn BIL)
@@ -468,13 +602,14 @@ def _stats(rets):
             "calmar": np.nan,
         }
     eq = (1 + r).cumprod()
-    yrs = len(r) / 252
-    cagr = eq.iloc[-1] ** (1 / yrs) - 1 if yrs > 0 else np.nan
+    # Canonical definitions, proposal #34
+    s = perf_stats(eq)
+    cagr = s["CAGR"]
     ann_mean = r.mean() * 252
-    vol = r.std(ddof=1) * np.sqrt(252)
-    sharpe = ann_mean / vol if vol > 0 else np.nan
-    sharpe_car = cagr / vol if vol > 0 else np.nan
-    maxdd = (eq / eq.cummax() - 1).min()
+    vol = s["Vol"]
+    sharpe = s["Sharpe"]
+    sharpe_car = s["Sharpe"]
+    maxdd = s["MaxDD"]
     calmar = cagr / abs(maxdd) if maxdd < 0 else np.nan
     return {
         "n": int(len(r)),

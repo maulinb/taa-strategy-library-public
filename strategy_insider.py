@@ -116,6 +116,24 @@ WHERE TO FIND RESULTS:
     Oct 10 2026 — that mode raises FileNotFoundError until the cache is built
     (see load_opportunistic_signal docstring).
   - Plots: plots/ (dashboard PNGs named by strategy)
+  - _ext MODE (low-drawdown extension, Nov 25 2026 — branch
+    batch/lowdd-ext-D1, merged Nov 25, 2026): insider_opportunistic_ext holds
+    the synthetic DTB3 T-bill series (TBILL) as the cash leg instead
+    of the BIL fund; the opportunistic signal and quintile ladder are
+    unchanged. BIL is HELD (Q1 -> 100% cash; 60/40 in the middle
+    quintiles). Cash-leg construction: _synthetic_tbill_prices (this
+    file; ivy / kalmantrend construction — monthly DTB3/12 accrued
+    at the prior month-end rate, spread geometrically over the
+    month's trading days). Seam: none — TBILL is a series, not a
+    splice. First ranked quintile Apr 2005, so the _ext starts
+    2005-04-30 as listed; it sits in cash Apr 2005–Apr 2006 (first
+    opportunistic quintile Apr 2006). Measured overlap cost and
+    full-window figures: see docs/specs/strategy_insider.md and the
+    batch-D1 report (lowdd_ext_batch_D1_2026-11-25.md). No stress
+    throttle on this mode. NOTE: the original insider_opportunistic
+    has no paper-map row of its own; the _ext row is modeled on the
+    contrarian/tilt rows (Lakonishok & Lee 2001 + Cohen/Malloy/
+    Pomorski 2012).
 
 MAINTENANCE NOTE FOR AI AGENTS:
   If you modify this strategy's logic, thresholds, universe, rebalance
@@ -133,6 +151,7 @@ MAINTENANCE NOTE FOR AI AGENTS:
 
 import os
 import warnings
+from functools import lru_cache
 
 import numpy as np
 import pandas as pd
@@ -178,9 +197,10 @@ DATA_SOURCES = {
         "SPY",
     ],
     "fmp": [],
-    "fred": [],
+    "fred": ["DTB3"],
     "parquet": [],
     "csv": [
+        "fred_cache.csv",
         "insider_opportunistic.csv",
         "insider_stats_cache.csv",
     ],
@@ -222,9 +242,77 @@ INSIDER_MODE_REGISTRY = {
             "quintile rule OUR SPEC."
         ),
     },
+    # _ext mode (low-drawdown extension, Nov 25 2026): the held BIL
+    # cash leg is replaced by the synthetic DTB3 T-bill series (TBILL;
+    # see _synthetic_tbill_prices below). BIL the fund starts
+    # 2007-05-30 and binds the original; the opportunistic signal's
+    # first ranked quintile is Apr 2005 (20-quarter warmup on data
+    # from 2000), so the _ext starts 2005-04-30. Signal and quintile
+    # ladder unchanged. No stress throttle on this mode.
+    "insider_opportunistic_ext": {
+        "label": "Insider opportunistic, DTB3 cash (Cohen/Malloy/Pomorski filter; "
+        "opp buys Q5->100% SPY, Q1->100% TBILL, else 60/40)",
+        "tickers": {"equity": "SPY", "cash": "TBILL"},
+        "citation": (
+            "Cohen, Malloy & Pomorski (2012, JF): routine traders discarded; "
+            "signal = opportunistic purchases only (+ cluster 2x weight); "
+            "quintile rule OUR SPEC; cash leg DTB3 TBILL (lowdd _ext)."
+        ),
+    },
+}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "InsiderSentiment": ["insider_contrarian", "insider_tilt", "insider_opportunistic", "insider_opportunistic_ext"]
 }
 
 OPP_CACHE = _safe_ensure_cache("insider_opportunistic.csv")
+
+
+# ============================================================
+# SYNTHETIC T-BILL CASH LEG (low-drawdown _ext, Nov 25, 2026)
+# ============================================================
+# Same PIT-fixed construction as strategy_ivy.py /
+# strategy_kalmantrend.py: monthly simple return = (DTB3 annualized %)
+# / 12, spread evenly (geometric) across the month's trading days,
+# accruing at the rate observed at the end of month m-1 — the rate
+# actually known when month m begins. Validated Nov 2026 (ivy):
+# 1.52% CAGR vs BIL's 1.39% over 2007-05-30 -> 2026-11-10 (gap ~
+# BIL's expense ratio; the synthetic series carries no fund fee).
+# The _ext mode holds TBILL, never VFISX (VFISX is 1-3y duration,
+# not cash — audit §3.1 rule 4 / §4).
+
+
+@lru_cache(maxsize=1)
+def _load_dtb3():
+    """Daily 3-month T-bill rate (annualized %, FRED DTB3), local cache."""
+    from data_loader import load_fred_with_fallback
+
+    dtb3 = load_fred_with_fallback("DTB3", csv_path=os.path.join(DATA, "fred_cache.csv"), force_local=True)
+    if dtb3 is None or dtb3.dropna().empty:
+        raise ValueError("FRED DTB3 unavailable — cannot build T-bill leg.")
+    return dtb3.ffill()
+
+
+def _synthetic_tbill_prices(dates: pd.DatetimeIndex, dtb3: pd.Series) -> pd.Series:
+    """Daily synthetic T-bill total-return price series (see above)."""
+    dtb3 = dtb3.reindex(dates).ffill().bfill()
+    me = dtb3.dropna(how="all").groupby(dtb3.dropna(how="all").index.to_period("M")).tail(1)
+    me.index = pd.DatetimeIndex(me.index).to_period("M").to_timestamp("M")
+    monthly_ret = me / 100.0 / 12.0
+    # Shift by one month: month m's accrual uses month m-1's month-end
+    # rate. The first month has no prior rate; the bfill below covers
+    # that single edge month.
+    monthly_ret = monthly_ret.set_axis(monthly_ret.index.to_period("M")).shift(1)
+    monthly_ret.index = monthly_ret.index.to_timestamp("M")
+    month_end = dates.to_period("M").to_timestamp("M")
+    months = pd.DatetimeIndex(sorted(set(month_end)))
+    r_m = monthly_ret.reindex(months).ffill().bfill()
+    n_days = month_end.value_counts()
+    r_m_day = r_m.reindex(month_end).to_numpy()
+    n_day = n_days.reindex(month_end).to_numpy()
+    r_d = (1.0 + r_m_day) ** (1.0 / n_day) - 1.0
+    return pd.Series(1.0 + r_d, index=dates).cumprod()
 
 
 # ============================================================
@@ -365,7 +453,10 @@ class InsiderSentiment(Algo):
         self._quint = None
 
     def _equity_pct_monthly(self, month_ends: pd.DatetimeIndex) -> pd.Series:
-        if self.mode == "insider_opportunistic":
+        # Dispatch on the base mode: _ext modes share the original's
+        # signal and ladder (only the cash leg differs).
+        mode = self.mode.removesuffix("_ext")
+        if mode == "insider_opportunistic":
             if self._quint is None or getattr(self, "_opp_mode", False) is not True:
                 self._quint = load_opportunistic_signal()
                 self._opp_mode = True
@@ -373,15 +464,15 @@ class InsiderSentiment(Algo):
             self._quint = load_insider_signal()
         q = self._quint.reindex(month_ends).ffill()
 
-        if self.mode == "insider_contrarian":
+        if mode == "insider_contrarian":
             eq = pd.Series(0.60, index=month_ends)
             eq[q == 5] = 1.00
             eq[q == 1] = 0.00
             eq[q.isna()] = np.nan
-        elif self.mode == "insider_tilt":
+        elif mode == "insider_tilt":
             eq = 0.40 + 0.08 * q
             eq[q.isna()] = np.nan
-        elif self.mode == "insider_opportunistic":
+        elif mode == "insider_opportunistic":
             # Same quintile ladder as contrarian, but on the filtered signal:
             # heavy opportunistic buying -> bullish; none -> bearish.
             eq = pd.Series(0.60, index=month_ends)
@@ -416,6 +507,13 @@ class InsiderSentiment(Algo):
         return max(price_start, sig_start)
 
     def run_daily_direct(self, prices_daily, initial_wealth=1.0) -> AlgoResult:
+        # _ext mode: the runner's panel carries no TBILL column (it is
+        # a synthetic series, not a ticker) — build it on the handed
+        # index from FRED DTB3 before any leg is selected. Fails loudly
+        # if DTB3 is unavailable; never silently degrades to 0% cash.
+        if self.funds[1] == "TBILL":
+            prices_daily = prices_daily.copy()
+            prices_daily["TBILL"] = _synthetic_tbill_prices(prices_daily.index, _load_dtb3())
         B_m = self._compute_monthly_weights(prices_daily)
         start = self.compute_valid_start_date(prices_daily)
         px = prices_daily[self.investable].loc[start:].sort_index()
@@ -431,7 +529,11 @@ class InsiderSentiment(Algo):
         return res
 
     def run(self, S, n_jobs=1, log_progress=True):
-        S_clean, _ = self.strip_until_all_tickers_valid(S)
+        # Strip on the mode's own fund set only: the runner may hand extra
+        # columns (e.g. BIL, kept by row-scoped panel prep), and stripping
+        # on those would re-bind an _ext mode to BIL inception.
+        cols = [c for c in self.funds if c in S.columns]
+        S_clean, _ = self.strip_until_all_tickers_valid(S[cols])
         return self.run_daily_direct(S_clean)
 
 

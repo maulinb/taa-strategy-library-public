@@ -3,7 +3,7 @@
 ROC-timed momentum — labeled reconstruction, VALIDATED-WITH-DISCLOSED-GAPS).
 
 Validates:
-  - Both modes construct via from_registry(), with .copy() semantics
+  - All four modes construct via from_registry(), with .copy() semantics
     (mutating an instance never leaks into the registry)
   - DATA_SOURCES declared and PIT_MANAGED_UNIVERSE set
     (declare-then-use compliance); the PIT panel resolves via
@@ -18,9 +18,13 @@ Validates:
     from B/X only, so runner equity is higher by exactly the
     cumulative cost drag — direction checked, not equality); the
     runner's synthetic CASH=1.0 series is applied for the missing
-    CASH column
+    CASH column (paper modes); the `_tbill` twins carry CASH in X
+    with the synthetic TBILL relatives
   - Weight invariants: rows sum to 1.0, weights in [0, 1]; timed mode
     ran the walk-forward optimizer (40 semiannual periods)
+  - `_tbill` twin (Nov 20, 2026): qlab_timed_tbill runs end-to-end
+    with the same 40 periods and a HIGHER CAGR than the paper mode
+    (cash earns the T-bill rate); its runner accounting uses X's CASH
 
 Run: python3 tests/test_quanterlab_rocmom.py
 Exit 0 = pass. Any failure prints the error, exit 1.
@@ -37,7 +41,7 @@ import pandas as pd  # noqa: E402
 import strategy_quanterlab_rocmom as ql  # noqa: E402
 from strategy_quanterlab_rocmom import QuanterLabROC  # noqa: E402
 
-MODES = {"qlab_unhinged", "qlab_timed"}
+MODES = {"qlab_unhinged", "qlab_timed", "qlab_unhinged_tbill", "qlab_timed_tbill"}
 
 
 def _stats(eq: pd.Series):
@@ -121,6 +125,37 @@ def main():
         f"weights outside [0, 1]: min {float(B.min().min())} max {float(B.max().max())}"
     )
     print("weight invariants OK (1e-9 tolerance for drift rounding)")
+
+    # 6. `_tbill` twin (Nov 20, 2026): same 40 periods, cash earns the
+    # T-bill rate, so its CAGR must EXCEED the paper mode's on the same
+    # window; runner accounting uses X's CASH (TBILL relatives) with
+    # the same cost-drag direction check.
+    algo2 = QuanterLabROC.from_registry("qlab_timed_tbill")
+    res2 = algo2.run()
+    eq_t = res2.equity.dropna()
+    assert len(res2.picks) == 40, f"tbill twin: expected 40 periods, got {len(res2.picks)}"
+    cagr2, sharpe2, maxdd2 = _stats(eq_t)
+    assert cagr2 > cagr, f"tbill twin CAGR {cagr2:.2%} not above paper mode {cagr:.2%}"
+    assert 0.02 < cagr2 < 0.25, f"tbill twin CAGR out of sane range: {cagr2:.2%}"
+    assert -0.60 < maxdd2 < -0.10, f"tbill twin MaxDD out of sane range: {maxdd2:.2%}"
+    print(
+        f"qlab_timed_tbill run OK: CAGR={cagr2:.2%} Sharpe={sharpe2:.2f} "
+        f"MaxDD={maxdd2:.2%} (paper mode {cagr:.2%}, delta {cagr2 - cagr:+.2%})"
+    )
+    B2, X2 = res2.B, res2.X
+    assert "CASH" in X2.columns, "tbill twin X must carry CASH (TBILL relatives)"
+    Xf2 = X2.reindex(B2.index)
+    port2 = (B2.shift(1) * (Xf2 - 1)).sum(axis=1).dropna()
+    eq2b = (1 + port2).cumprod()
+    eq2b = eq2b / eq2b.iloc[0]
+    eqa2 = eq_t / eq_t.iloc[0]
+    common2 = eqa2.index.intersection(eq2b.index)
+    assert float((eq2b.loc[common2] - eqa2.loc[common2]).min()) >= -1e-9, (
+        "tbill twin: runner-style equity below standalone equity"
+    )
+    gap2 = float(eq2b.loc[common2].iloc[-1] / eqa2.loc[common2].iloc[-1] - 1.0)
+    assert 0.0 <= gap2 < 2.0, f"tbill twin implausible cost-drag gap: {gap2:.2%}"
+    print(f"tbill twin runner accounting OK (final gap {gap2:.2%})")
 
     print("ALL QUANTERLAB_ROCMOM TESTS PASSED")
     return 0

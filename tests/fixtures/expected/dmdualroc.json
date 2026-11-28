@@ -2,10 +2,10 @@
  "strategy": "strategy_dmdualroc",
  "mode": "dmdualroc",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.048085755694674326,
- "sharpe": 0.571357274354627,
- "maxdd": -0.1099479006051749,
- "final_equity": 1.4048634565665166,
+ "generated": "2026-11-28",
+ "cagr": 0.04965968027936274,
+ "sharpe": 0.595030765434655,
+ "maxdd": -0.11193840951311174,
+ "final_equity": 1.4202053964432984,
  "n_periods": 1824
 }

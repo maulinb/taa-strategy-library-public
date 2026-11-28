@@ -34,7 +34,11 @@ SOURCE:
     setup; Raschke used discretion/trailing stops). (5) Entry-day
     returns are open-to-close (the overnight gap from signal close
     to entry open is not earned); continuation days are
-    close-to-close.
+    close-to-close; the LAST holding day earns open-to-next-open
+    (the exit-day overnight gap IS credited -- the position is
+    exited at the next open, so it earns the gap; fixed Nov 2026,
+    previously the gap was dropped). The exit-day credit is the
+    exact mirror of the entry-day treatment.
   - Validation: Raschke never published aggregate backtest numbers
     for the Holy Grail (discretionary setup). No published figure to
     replicate. We report trade count, hit rate, mean trade return --
@@ -77,13 +81,13 @@ PAPER-UNIQUE ITEMS:
     across strategy_*.py: momentum/RSI files use it differently).
 
 DRAWDOWN ANATOMY (observed, 1993-2026):
-  - Episode 1 (holygrail_long): peak 1998-12-07, trough 1999-01-14,
-    -5.66%, recovered 2000-05-12. Cause: a Holy Grail long into the
-    late-1998 pullback that kept falling -- the 20 EMA broke and the
+  - Episode 1 (holygrail_long): peak 1996-02-22, trough 1996-02-28,
+    -3.79%, recovered 1996-12-03. Cause: a Holy Grail long into the
+    early-1996 pullback that kept falling -- the 20 EMA broke and the
     exit was slow. Tiny in absolute terms because the strategy is
     only invested ~2% of days. [observed]
   - Episode 2 (holygrail_longshort): peak 2008-01-30, trough
-    2022-10-18, -17.06%, NOT recovered by 2026-10-12. Cause: the
+    2020-09-04, -13.42%, recovered 2025-01-16. Cause: the
     short leg -- shorting Holy Grail setups in SPY downtrends loses
     to the market's upward drift and sharp bear-market rallies that
     stop out the 20-EMA-cover rule. [observed]
@@ -162,6 +166,9 @@ HOLYGRAIL_MODE_REGISTRY = {
         "long_short": True,
     },
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"HolyGrail": ["holygrail_long", "holygrail_longshort"]}
 
 
 # ============================================================
@@ -299,14 +306,25 @@ class HolyGrail(Algo):
         # Price relatives: close-to-close baseline, but entry is at the
         # OPEN (next-open execution). On entry days (position 0 -> +-1)
         # the overnight gap from the signal close to the entry open is
-        # not earned -- use open-to-close for those days.
+        # not earned -- use open-to-close for those days. On the LAST
+        # holding day (position +-1 -> 0 the next day) the position is
+        # exited at the NEXT open, so it earns the overnight gap to
+        # that open: use next-open / same-day-open for those days
+        # (the exact mirror of the entry-day treatment). Fixed Nov
+        # 2026: the exit-day gap was previously dropped entirely.
         X_d = pd.DataFrame(index=idx)
         x_cc = cl.pct_change(fill_method=None).add(1.0).fillna(1.0)
         op = o[(t, "Open")].reindex(idx)
         x_oc = (cl / op).fillna(1.0)
+        x_exit = (op.shift(-1) / op).fillna(1.0)  # open_d -> open_{d+1}
         chg = pos.diff().fillna(0.0).abs() > 1e-9
         entry_day = chg & (pos != 0)
-        X_d[self.risky] = x_oc.where(entry_day, x_cc)
+        exit_day = chg & (pos == 0)
+        last_hold = exit_day.shift(-1).fillna(False).astype(bool)
+        # last_hold wins over entry_day on 1-day holds (entered at
+        # open_d, exited at open_{d+1}: the earned return is the
+        # open-to-open gap, not open-to-close).
+        X_d[self.risky] = x_exit.where(last_hold, x_oc.where(entry_day, x_cc))
         rf = _load_rf().reindex(idx).fillna(0.0)
         X_d[self.cash] = 1.0 + rf
 

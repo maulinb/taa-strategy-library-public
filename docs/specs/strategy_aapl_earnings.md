@@ -172,6 +172,14 @@ negative.
 4. **Timing ambiguity** (§4): weight recorded on entry date + runner
    shift(1) = effective entry two trading days after availability; the
    docstring reads as one. Reference numbers follow the code.
+5. **Reporting basis** (docstring A6, disclosed Nov 17, 2026, verdict
+   burn-down batch E1): the reported series uses close-to-close
+   relatives under Convention A, so each trade's credited window
+   opens at a close rather than at the stated next-open fill — it
+   includes an overnight gap the fill would not have earned and does
+   not credit the entry day's open-to-close move. At ≤4 events/yr
+   behind a 45-day availability lag the substituted gap is
+   sign-unbiased noise; no separate next-open series is maintained.
 
 ## 13. Pseudocode
 

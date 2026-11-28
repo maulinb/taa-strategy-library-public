@@ -308,6 +308,9 @@ class AnomalyOrient(Algo):
 
 MODE_REGISTRY = {k: AnomalyOrient for k in MODE_PARAMS}
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"AnomalyOrient": ["anomalyorient_longonly", "anomalyorient_longshort"]}
+
 
 # ============================================================
 # VALIDATION

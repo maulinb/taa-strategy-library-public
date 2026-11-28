@@ -148,6 +148,9 @@ PCP_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"PersistentCoincidentalPrediction": ["pcp_riskparity"]}
+
 
 # ============================================================
 # PERSISTENT COINCIDENTAL PREDICTION

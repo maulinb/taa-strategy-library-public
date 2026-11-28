@@ -112,9 +112,12 @@ only gate. No Sahm gate, trend filter, or vol cap in this file.
 
 - **Rebalance frequency:** monthly; "hold until the final trading day of
   M+1".
-- **Execution:** monthly weights are forward-filled onto the daily index
-  and **shifted by 1 trading day** inside `run_daily_direct` — signals
-  apply to the following month with no lookahead. Leading rows before the
+- **Execution:** monthly weights are forward-filled onto the daily index,
+  decision-date aligned (Convention A) — the inner `.shift(1)` in
+  `run_daily_direct` was removed 2026-11-14 (Pattern-B double-lag fix,
+  cf. #81/PR #83); the runner's single `B.shift(1)` supplies the
+  one-day execution lag. Previously the file pre-shifted AND the runner
+  shifted again (decision first held t+2). Leading rows before the
   first defined signal carry zero weight.
 - Active daily rows must sum to 1.0 within 1e-6, else hard error.
 
@@ -131,6 +134,9 @@ leg).
 block). The rule set is verified against Link's public page, but no
 backtest figures have been recorded. The file's `main()` prints window /
 CAGR / Sharpe / MaxDD / vol and the fraction of time risk-on when run.
+Post-fix runner trial 2026-11-14 (data asof 2026-11-13):
+ggce_standard 12.68% / 1.29 / −18.76% (was 12.69% / 1.29 / −18.76%) —
+timing fixed, headline essentially unchanged (decisions are sticky).
 
 ## 12. Known deviations from the paper
 
@@ -159,6 +165,8 @@ for each month-end t >= start:
     pick = (SPY if mom12[SPY] >= mom12[VXUS] else VXUS) if risk_on
            else (IEF if mom12[IEF] >= mom12[BIL] else BIL)
     B_m[t] = 1.0 on pick
-B_d = B_m ffwd onto daily index, SHIFTED 1 trading day
+B_d = B_m ffwd onto daily index, decision-date aligned (Convention A —
+the inner .shift(1) was removed 2026-11-14; the runner's B.shift(1)
+supplies the one-day lag — see §9)
 portfolio return = (B_d.shift(1) * (X_d - 1)).sum(axis=1)   # evaluation convention
 ```

@@ -184,6 +184,9 @@ TWOYTREND_MODE_REGISTRY = {
 
 MODE_REGISTRY = TWOYTREND_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"TwoYTrend": ["2ytrend"]}
+
 
 class TwoYTrend(Algo):
     """Long/short 12-month ROC trend on front-end Treasuries (SHY proxy).

@@ -2,10 +2,10 @@
  "strategy": "strategy_52wkhigh",
  "mode": "52wkhigh_top10",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.07836758478327854,
- "sharpe": 0.5395512475327771,
- "maxdd": -0.5003752379783156,
- "final_equity": 10.09715807690884,
- "n_periods": 7723
+ "generated": "2026-11-28",
+ "cagr": 0.0772949599650592,
+ "sharpe": 0.5333140957562409,
+ "maxdd": -0.501336594023865,
+ "final_equity": 9.805436868756697,
+ "n_periods": 7727
 }

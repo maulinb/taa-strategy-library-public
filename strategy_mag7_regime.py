@@ -115,6 +115,7 @@ import pandas as pd
 from algo import Algo
 from data.ensure_cache import ensure_cache
 from result import AlgoResult
+from trading_calendar import month_end
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
@@ -159,6 +160,9 @@ MAG7_REGIME_MODE_REGISTRY = {
 
 MODE_REGISTRY = MAG7_REGIME_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"Mag7Regime": ["mag7_regime"]}
+
 
 class Mag7Regime(Algo):
     PRICE_TYPE = "absolute"
@@ -198,7 +202,10 @@ class Mag7Regime(Algo):
             .tail(1)
             .index
         )
-        px_m = px_daily[px_daily.notna().any(axis=1)].resample("ME").last()
+        # month_end() = resample("ME").last() values with last-trading-day
+        # labels (#19 hand conversion); the period reindex below then drops
+        # any month with no tradable day, exactly as before.
+        px_m = month_end(px_daily[px_daily.notna().any(axis=1)], "last")
         px_m = px_m.set_axis(px_m.index.to_period("M")).reindex(_td.to_period("M"))
         px_m.index = _td
         months = px_m.index

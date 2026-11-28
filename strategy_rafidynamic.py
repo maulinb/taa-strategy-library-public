@@ -74,7 +74,12 @@ PAPER-UNIQUE ITEMS:
     current; 5y average sales, cash flow, dividends) of the company's
     share of the eligible universe total per metric (RAFI: "current book
     value, last five years of de-levered sales, cash flow, and dividends
-    plus buybacks").
+    plus buybacks"). Zero-dividend companies stay in the universe per
+    the FTSE RAFI Ground Rules (5.7.1D/5.7.2): their dividend share is
+    zero and their weight is the average of the three remaining metric
+    shares. (An earlier version of this file silently excluded every
+    non-dividend payer via an all-metrics-positive screen; corrected
+    Nov 2026 — results changed, see WHERE TO FIND RESULTS.)
   - Factor definitions per the prospectus: value = high ratio of
     fundamental weight to market-cap weight; low volatility = low
     5-year risk measure; quality = high profitability + low investment;
@@ -101,7 +106,7 @@ PAPER-UNIQUE ITEMS:
     the staggered 4-tranche roll).
 
 DRAWDOWN ANATOMY (observed from our 2021-2026 backtest):
-  1. 2022 rate shock: peak 2022-04-20, trough 2022-10-12 (-17.33%),
+  1. 2022 rate shock: peak 2022-04-20, trough 2022-10-12 (-17.37%),
      recovered 2023-07-24. Cause: joint multiple-compression and
      earnings drawdown; the value sleeve cushioned but quality/low-vol
      sleeves (fundamental weight keeps structurally cheap, often
@@ -125,8 +130,11 @@ WHERE TO FIND RESULTS:
     maintainer.
   - Full library run: data/final_summary_report.csv (RAFIDynamic mode).
   - Smoke validation (2021-03-31 -> 2026-10-09, S&P 500 PIT universe,
-    Convention A shift): rafidynamic 15.63% CAGR / 1.16 Sharpe /
-    -17.33% MaxDD vs SPY 14.51% / 0.87 / -24.50% on the same window.
+    Convention A shift): rafidynamic 15.58% CAGR / 1.14 Sharpe /
+    -17.37% MaxDD vs SPY 14.51% / 0.87 / -24.50% on the same window.
+    (Before the Nov 2026 zero-dividend fix: 15.63% / 1.16 / -17.33% on
+    the payer-only universe; the runner-basis figures moved
+    15.27% -> 15.58% CAGR, MaxDD -17.08% -> -17.37%.)
     Run `python strategy_rafidynamic.py` for per-mode stats.
   - Published reference: RAFI Multi-Factor U.S. ~13.9% 10-yr annualized
     (Research Affiliates/ETF commentary, 10y through ~2026; static
@@ -153,6 +161,7 @@ import pandas as pd
 
 from algo import Algo
 from data.ensure_cache import ensure_cache
+from data.investable_universe import members_on
 from result import AlgoResult
 from trading_calendar import month_end
 
@@ -174,7 +183,6 @@ for _c in ("sp500_prices.parquet", "membership/sp500.csv", "fundamentals_ttm_pit
     ensure_cache(_c)
 
 PX_PATH = os.path.join(DATA, "sp500_prices.parquet")
-MEMBER_PATH = os.path.join(DATA, "membership", "sp500.csv")
 FUND_PATH = os.path.join(DATA, "fundamentals_ttm_pit.parquet")
 DIVY_PATH = os.path.join(DATA, "divyield_ttm.csv")
 
@@ -200,6 +208,9 @@ MODE_REGISTRY = {
     "rafidynamic": RAFI_DYNAMIC_MODE_REGISTRY["rafidynamic"],
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"RAFIDynamicMultiFactor": ["rafidynamic"]}
+
 
 FACTORS = ["value", "lowvol", "quality", "momentum", "size"]
 BASE_W = 0.20  # equal-weight start per factor
@@ -209,7 +220,7 @@ MIN_FUND_MONTHS = 36  # need >=3y of fundamentals before first formation
 FIRST_FORMATION = "2019-03-31"
 MOM_SKIP_D = 21  # 12-1 momentum: skip most recent month
 MOM_D = 252
-LOWVOL_D = 1260  # 5y daily window (min 504)
+LOWVOL_D = 1260  # 5y daily window (std over available history in window; price-history eligibility floor is 200d, see ok_px in _form_factors)
 REV_MIN_M = 24  # reversal signal needs >=24m of factor history
 REV_MAX_M = 60
 
@@ -218,18 +229,13 @@ REV_MAX_M = 60
 # DATA
 # ============================================================
 def _load_inputs(prices_daily=None):
-    """PIT prices, PIT S&P 500 membership, PIT fundamentals, div yields."""
+    """PIT prices, PIT fundamentals, div yields. S&P 500 membership
+    via data.investable_universe.members_on (#33)."""
     if prices_daily is not None:
         px = prices_daily.sort_index()
     else:
         px = pd.read_parquet(ensure_cache("sp500_prices.parquet")).sort_index()
     px = px.loc[:, ~px.columns.duplicated()]
-
-    mem = pd.read_csv(MEMBER_PATH, parse_dates=["date_added", "date_removed"])
-    spells = {}
-    for t, a, r in zip(mem["ticker"], mem["date_added"], mem["date_removed"], strict=True):
-        if t in px.columns:
-            spells.setdefault(t, []).append((a, r))
 
     fund = pd.read_parquet(ensure_cache("fundamentals_ttm_pit.parquet"))
     fields = {}
@@ -238,18 +244,7 @@ def _load_inputs(prices_daily=None):
         fields[f].columns = fields[f].columns.astype(str)
     divy = pd.read_csv(DIVY_PATH, index_col=0, parse_dates=True).sort_index()
     divy.columns = divy.columns.astype(str)
-    return px, spells, fields, divy
-
-
-def _members_at(spells, q: pd.Timestamp):
-    """Tickers whose membership spell covers month-end q (PIT)."""
-    out = []
-    for t, sp in spells.items():
-        for a, r in sp:
-            if a <= q and (pd.isna(r) or r > q):
-                out.append(t)
-                break
-    return out
+    return px, fields, divy
 
 
 def _zscore(s: pd.Series) -> pd.Series:
@@ -269,6 +264,14 @@ def _fundamental_weight(q, members, px_m, fields, divy):
     sales (rev_ttm at Dec year-ends, min 3y), 5y average cash flow
     (cfo_ttm, min 3y), 5y average dividends $ (divyield*price*shares,
     min 3y; buybacks unavailable -> dividends only, documented).
+
+    Zero-dividend treatment follows the FTSE RAFI Ground Rules
+    (5.7.1D / 5.7.2): a company that paid no dividends in the 5y window
+    is NOT excluded -- its dividend representation is zero and its
+    fundamental weight is the average of the three remaining metric
+    shares. Only the three footprint metrics (book / sales / cash flow)
+    must be positive, since a share of the universe total is defined
+    only for a positive measure.
     """
     cols = [t for t in members if t in fields["equity"].columns and t in px_m.columns]
     book = fields["equity"].loc[q, cols].astype(float)
@@ -291,11 +294,19 @@ def _fundamental_weight(q, members, px_m, fields, divy):
 
     frame = pd.DataFrame({"book": book, "sales": sales, "cf": cf, "div": div})
     frame = frame.replace([np.inf, -np.inf], np.nan).dropna()
-    frame = frame[(frame > 0).all(axis=1)]
+    # Eligibility: positive footprint metrics (book/sales/cf). A zero
+    # dividend does NOT exclude (FTSE RAFI 5.7.1D: representation zero).
+    frame = frame[(frame[["book", "sales", "cf"]] > 0).all(axis=1) & (frame["div"] >= 0)]
     if len(frame) < 20:
         return None
     shares = frame.div(frame.sum(axis=0), axis=1)
-    return shares.mean(axis=1)
+    fundw = shares.mean(axis=1)
+    # FTSE RAFI 5.7.2: zero-dividend companies average the three
+    # remaining metric shares instead of the four-share mean.
+    zero_div = frame["div"] == 0
+    if zero_div.any():
+        fundw.loc[zero_div] = shares.loc[zero_div, ["book", "sales", "cf"]].mean(axis=1)
+    return fundw
 
 
 def _form_factors(q, a_q, fundw, px, px_d, fields):
@@ -491,7 +502,7 @@ class RAFIDynamicMultiFactor(Algo):
     # QUARTERLY WEIGHTS
     # --------------------------------------------------------
     def _compute_monthly_weights(self, prices_daily=None):
-        px, spells, fields, divy = _load_inputs(prices_daily)
+        px, fields, divy = _load_inputs(prices_daily)
         px_m = month_end(px[px.notna().any(axis=1)], "last")
 
         fund_qs = [d for d in fields["equity"].index if d >= pd.Timestamp(FIRST_FORMATION) and d.is_quarter_end]
@@ -501,7 +512,7 @@ class RAFIDynamicMultiFactor(Algo):
         formations = {}
         for q in fund_qs:
             a_q = px.index[px.index <= q].max()  # last trading day <= q
-            members = [t for t in _members_at(spells, q) if t in px.columns]
+            members = [t for t in members_on("sp500", q) if t in px.columns]
             fundw = _fundamental_weight(q, members, px_m, fields, divy)
             if fundw is None:
                 continue

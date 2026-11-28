@@ -139,6 +139,9 @@ TREASURYRET_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"TreasuryReturns": ["treasury_4signal"]}
+
 
 def _zscore(s: pd.Series, window: int) -> pd.Series:
     mu = s.rolling(window, min_periods=window).mean()

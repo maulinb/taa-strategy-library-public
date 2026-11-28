@@ -34,10 +34,20 @@ raises `ValueError` on unknown modes.
 - **Fundamentals:** self-loaded `data/fundamentals_ttm_pit.parquet`
   (quarterly PIT panel: `eps_q`, `eps_ttm`, `ni_ttm`, `equity`; at month-end
   T only fundamentals with acceptedDate ≤ T are visible).
-- **Cash role:** `BIL` is the declared cash ticker (`_TICKERS["cash"]`,
-  returned by `required_tickers()` as a non-empty placeholder), but **no
-  BIL price data is ever loaded** — the M-gate cash leg earns 0% by
-  construction (T-bill yield omitted, conservative by design).
+- **Cash role (Nov 20, 2026, library cash principle):** `BIL` is the
+  cash leg (`_TICKERS["cash"]`, returned by `required_tickers()`).
+  BIL daily returns are loaded from the shared `taa_prices.csv` panel
+  via `ensure_cache` (`load_bil_returns`, raises loudly if missing)
+  and credited to the uninvested remainder: in the honest engine the
+  cash held at the previous close earns the full day's BIL return in
+  the overnight step (and 1.0 intraday), and B/X carry an explicit
+  `BIL` column (`B["BIL"] = 1 − stock weights`, `X["BIL"] = 1 +
+  r_bil`). The strict 6/6 screen passes in only 3 of 142 months, so
+  the strategy sits in cash ~96% of days (mean BIL weight 96.44%) —
+  the cash leg is most of this strategy's return. Before Nov 20, 2026
+  cash earned 0% by construction (T-bill yield omitted, conservative
+  by design); the O'Neil book specifies no cash yield and publishes
+  no composite backtest, so there is no paper-zero to preserve.
 - Survivorship note (file docstring): delisted ever-members missing from
   history cannot be traded — measured CAGRs are UPPER BOUNDS.
 
@@ -88,9 +98,9 @@ A-factor 3-year lookback). `T = months[i]`; `T12/T24/T36 = months[i−12/−24/�
 ## 5. Portfolio construction (per signal date T)
 
 - Pass-all screen → top-25 by 12-1 momentum → equal weight; or 100% cash
-  (0% return) when the M gate fails or nothing passes.
-- Cash here means zero weight on all screened names (the engine credits
-  0%; no T-bill yield).
+  (BIL return) when the M gate fails or nothing passes.
+- Cash here means zero weight on all screened names; the uninvested
+  remainder is an explicit BIL position in B and X (Nov 20, 2026).
 
 ## 6. Tie-breaking and comparison-edge summary (normative)
 
@@ -129,11 +139,17 @@ A-factor 3-year lookback). `T = months[i]`; `T12/T24/T36 = months[i−12/−24/�
   `canslim_sm` as a flat 0.00% line (no positions, 2019-01-02 →
   2026-10-09) while the Oct-12 standalone validation
   (`data/canslim_validation_20261012.csv`) shows it trading (8.48% CAGR
-  from 2024-01-02, 2.17× turnover). The gated/ungated sp500 modes also
-  differ materially (runner −1.22% vs standalone +3.55%/+7.96%). Possible
-  causes: fundamentals-vintage or universe-coverage differences between
-  the validation and runner environments, and/or the execution-path
-  discrepancy in §9. Do not treat the runner's canslim rows as settled.
+  from 2024-01-02, 2.17× turnover). That canslim_sm discrepancy is a
+  separate quarantined-mode issue, NOT the execution-path one below.
+- **Resolved (Nov 14, 2026; #100 Pattern-A):** the gated/ungated S&P 500
+  modes no longer differ between paths — the runner now reproduces the
+  honest next-open equity_net exactly (fill-aware X; see §9), both
+  +1.24%/+0.22/−14.14% on the Nov 20, 2026 run (post-BIL cash leg; see
+  §11). Before the cash-leg change they were −1.36%/−0.30/−22.19% on
+  the Nov 11 run. The Oct-12 standalone figures (+3.55%/+7.96%) are
+  superseded: they predate the month-end-label fixes (b66b160b,
+  fdfc718c), which shifted trade dates and moved the first B_m row from
+  2019-04 to 2019-11. The M gate made no difference over this window.
 
 ## 9. Rebalance schedule and execution timing
 
@@ -144,11 +160,19 @@ A-factor 3-year lookback). `T = months[i]`; `T12/T24/T36 = months[i−12/−24/�
   rebalanced to the new weights paying `GAMMA × turnover` (turnover =
   `|w − b_open|₁ / 2`); intraday the new position earns close/open.
   Positions are drift-adjusted (buy-and-hold within the day).
-- **Execution-path discrepancy (flagged):** the standalone path executes at
-  T+1's OPEN, but `res.B`/`res.X` carry decision-date weights, so the
-  runner additionally applies `B.shift(1)` — the runner's reference results
-  effectively execute at T+1's CLOSE. The two paths are not identical; the
-  §11 reference figures are the runner (T+1 close) path.
+- **Execution-path discrepancy — RESOLVED Nov 14, 2026 (#100
+  Pattern-A):** `res.B`/`res.X` now carry a fill-aware X: each day's
+  X_d encodes the exact honest next-open daily return uniformly, so the
+  runner's `(B.shift(1)*(X-1))` recomputation reproduces the standalone
+  T+1-open equity_net to machine precision (verified: runner
+  +1.24%/+0.22/−14.14% == equity_net for both live modes, Nov 20, 2026).
+  The stock columns encode R minus the BIL leg's contribution
+  (`(R − cash_w × r_bil)/w_sum`); the BIL column carries `1 + r_bil`, so
+  all-cash days reproduce exactly (n_cash_mismatch = 0). The
+  all-zero (trade-to-cash) month-end row in B_d is delayed by one day
+  so the trade-day return has weights to attach to. Before the fix the
+  runner effectively executed at T+1's close and reported
+  −1.22%/−0.29/−22.59%.
 - **Costs:** 2 bps half-turnover on every rebalance, both paths.
 
 ## 10. Worked example (illustrative)
@@ -159,23 +183,40 @@ members above their 200-day MA = 62% ≥ 55% → gate passes. The screen:
 take the top 25, weight 1/25 = 4% each. Traded at the next trading day's
 open (standalone) — turnover ≈ 100% of the book if the prior month held a
 disjoint set, costing 2 bps × 1.0. If instead only 200 members were above
-their 200-day MA (40% < 55%), the month is 100% cash earning 0%.
+their 200-day MA (40% < 55%), the month is 100% cash earning the BIL
+return.
 
 ## 11. Reference results (for validation, not for fitting)
 
-Oct 17, 2026 full-library run (`data/final_summary_report.csv`, matched by
-File column `strategy_canslim.py`; runner path = T+1-close execution):
+Nov 20, 2026 single-strategy runner trial (`data/final_summary_report.filtered.csv`,
+0 omitted, Nov-20 panel) after the cash-leg change — runner path == honest
+T+1-open execution (see §9). The strict screen passes in only 3 of 142
+months, so mean BIL weight is 96.44% and the cash leg dominates the result:
 
 | Mode | Start | End | CAGR | Sharpe | MaxDD |
 |---|---|---|---|---|---|
-| `canslim` | 2019-11-01 | 2026-10-09 | −1.22% | −0.29 | −22.59% |
-| `canslim_nogate` | 2019-11-01 | 2026-10-09 | −1.22% | −0.29 | −22.59% |
+| `canslim` | 2019-11-01 | 2026-10-09 | +1.24% | +0.22 | −14.14% |
+| `canslim_nogate` | 2019-11-01 | 2026-10-09 | +1.24% | +0.22 | −14.14% |
 | `canslim_sm` | 2019-01-02 | 2026-10-09 | 0.00% | 0.00 | 0.00% |
+
+Before the cash-leg change (Nov 11, 2026 full-library run, cash at 0%):
+both live modes −1.36% / −0.30 / −22.19%. The +2.60pp CAGR swing is the
+T-bill yield on a ~96% cash sleeve. Standalone reproduces the runner
+MaxDD exactly (−14.1425%) with a +0.000% final-equity gap. Drawdown
+episodes (measured Nov 20, 2026): Mar 2025 −14.14% (peak 2025-02-28 →
+trough 2025-03-13, not recovered as of 2026-10-09); Feb 2020 −11.27%
+(peak 2020-02-19 → trough 2020-02-27, recovered 2024-09-06 via T-bill
+accrual in cash years). The strategy exited Mar 2, 2020, before the
+March COVID crash.
 
 Standalone validation for comparison (`data/canslim_validation_20261012.csv`,
 T+1-open execution): canslim +3.55%/0.30/−22.31%,
 canslim_nogate +7.96%/0.53/−22.31%, canslim_sm +8.48%/0.53/−23.94% —
-see the §8/§9 flags; the two paths disagree materially.
+those figures are SUPERSEDED (they predate the month-end-label fixes
+b66b160b/fdfc718c; re-measured on current code, standalone equity_net is
+−1.36% for both live modes, identical to the runner above). The
+canslim_sm runner flat-line (0.00%) remains an open quarantined-mode
+anomaly — see §8.
 
 ## 12. Known deviations from O'Neil
 
@@ -186,7 +227,10 @@ see the §8/§9 flags; the two paths disagree materially.
 4. **S:** "increasing volume on advances" → 20-day avg volume ≥ 50-day avg
    volume (mild demand confirmation).
 5. **M:** O'Neil follow-through days → 55% breadth-above-200d-MA gate.
-6. **Cash earns 0%** — T-bill yield omitted (conservative).
+6. **Cash earns the 3-month T-bill rate via BIL** (Nov 20, 2026, library
+   cash principle) — the book specifies no cash yield and publishes no
+   composite backtest, so there is no paper-zero to preserve. Before
+   Nov 20, 2026 cash earned 0% (T-bill yield omitted, conservative).
 7. **Universe:** PIT S&P 500 (large-cap) vs O'Neil's all-cap growth hunting
    ground (`canslim_sm` on PIT SmallCap 600 is the more faithful variant).
 8. **A:** "annual EPS +25% each of last 3 years" → TTM diluted EPS +25% YoY

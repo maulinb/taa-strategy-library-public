@@ -54,6 +54,13 @@ SOURCE:
   - 2026-10-13 audit fix: removed the extra .shift(1) in _run_ls; B_d[t] now
     carries the signal decided at close t (Convention A) and the runner's
     B.shift(1) applies the one-day execution lag. Previously double-shifted.
+  - FIX 2026-11-14 (#17, MONTHEND): formations moved from calendar month-ends
+    (`resample("ME")`) to last trading days (`trading_calendar.month_end(..., "last")`);
+    the PIT fundamentals panels are relabelled to the same trading-day labels via
+    `relabel_month_end`, and the T-12m lookup is now positional. Runner trial, frozen
+    Nov 10, 2026 snapshot: accruals_ls 3.92% -> 3.97% / 0.83 -> 0.84 / -7.36% ->
+    -7.40% MaxDD; accruals_long 12.96% / 0.65 / -38.20% unchanged (2018-01-02 ->
+    2026-10-09; LS starts 2017-12-29 post-fix).
 
 ALGORITHM INTUITION:
   The bet is on earnings fixation: investors overweight the bottom line
@@ -124,6 +131,7 @@ import pandas as pd
 
 from algo import Algo
 from result import AlgoResult
+from trading_calendar import month_end, relabel_month_end
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "data"))
 from ensure_cache import ensure_cache  # noqa: E402
@@ -207,7 +215,14 @@ class Accruals(Algo):
 
     # --------------------------------------------------------
     def _annual_weights(self, closes, fund):
-        months = closes[closes.notna().any(axis=1)].resample("ME").last().index
+        # Month labels are last TRADING days (§2.2; fixed 2026-11-14, #17):
+        # the old resample("ME").last() labelled December anchors with
+        # calendar month-ends. Same month coverage, labels moved.
+        months = month_end(closes[closes.notna().any(axis=1)], "last").index
+        # Fundamental panels are indexed by calendar month-ends; relabel
+        # them to the same last-trading-day labels so reindex(months)
+        # aligns (otherwise ~30% of months would reindex to NaN).
+        fund = {k: relabel_month_end(v, closes.index) for k, v in fund.items()}
         tickers = list(closes.columns)
         ni = fund["ni_ttm"].reindex(months)
         cfo = fund["cfo_ttm"].reindex(months)
@@ -221,7 +236,10 @@ class Accruals(Algo):
             members = [t for t in members_on("sp500", tstr) if t in closes.columns and t in fcols]
             if not members:
                 continue
-            T12 = T - pd.DateOffset(months=12)
+            # 12-months-back lookup is positional: T - DateOffset(12) is a
+            # calendar month-end that no longer exists in the relabelled
+            # (last-trading-day) months index.
+            T12 = months[months.get_loc(T) - 12]
             avg_ta = (ta.loc[T].reindex(members) + ta.loc[T12].reindex(members)) / 2.0
             acc = ((ni.loc[T].reindex(members) - cfo.loc[T].reindex(members)) / avg_ta).dropna()
             acc = acc[np.isfinite(acc)]
@@ -366,6 +384,9 @@ class Accruals(Algo):
 
 
 MODE_REGISTRY = {k: Accruals for k in MODE_PARAMS}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"Accruals": ["accruals_ls", "accruals_long"]}
 
 # Per-algorithm ticker roles — the single place to update tickers
 # for accruals. Algo logic reads tickers from here; never

@@ -104,9 +104,11 @@ stale.
   factor-index panel; `fillna(0.0)` for leading gaps.
 - **Costs:** `res.fee = 0.0015` applied to |dW| — equals the paper's
   30bps-one-way on turnover = Σ|dW|/2 exactly. The paper skips the
-  initial-entry turnover; we charge it (one month, negligible). The
-  shared runner ignores `res.fee` — canonical runner numbers below are
-  GROSS of costs; net numbers come from `main()`.
+  initial-entry turnover; we charge it (one month, negligible). Fee
+  twins (2026-11-20): the 0.0015 fee is charged on the `<mode>_net`
+  twins only; the plain modes declare `res.fee = 0` and are GROSS of
+  costs. Canonical runner numbers below are the plain (gross) modes;
+  net numbers come from the `_net` twins (and from `main()`).
 
 ## 6. Tie-breaking and comparison-edge summary (normative)
 
@@ -159,16 +161,21 @@ runner shift earns April's factor returns).
 
 ## 11. Reference results (for validation, not for fitting)
 
-Oct 17, 2026 full-library run (`data/final_summary_report.csv`, File =
+Nov 20, 2026 full-library run (attempt 34; `data/final_summary_report.csv`, File =
 `strategy_brodt_regime.py`; 1968-07-01 → 2026-08-31; **GROSS** of the
-30bps one-way cost — the shared runner ignores `res.fee`):
+30bps one-way cost — the plain modes; the `<mode>_net` twins charge it):
 
-- `brodt_top3_ew`: **9.41% CAGR / 1.24 Sharpe / −15.00% MaxDD**
-- `brodt_proportional`: **7.74% CAGR / 1.32 Sharpe / −10.10% MaxDD**
-- `brodt_longshort`: **6.61% CAGR / 0.67 Sharpe / −29.14% MaxDD**
+- `brodt_top3_ew`: **9.28% CAGR / 1.23 Sharpe / −16.22% MaxDD**
+- `brodt_proportional`: **7.57% CAGR / 1.31 Sharpe / −10.29% MaxDD**
+- `brodt_longshort`: **5.94% CAGR / 0.60 Sharpe / −22.02% MaxDD**
 
-Net-of-cost from `main()` (charges the fee): 8.29% / 1.10 / −17.0%;
-6.83% / 1.18 / −10.4%; 3.90% / 0.39 / −27.2%. The paper's net figures
+Pre-#218 figures (9.41/1.24/−15.00; 7.74/1.32/−10.10; 6.61/0.67/−29.14)
+are superseded — PR #218 mapped calendar month-end labels to last
+trading days (attempt-34 comparison, Nov 21, 2026).
+
+Net-of-cost from `main()` (charges the fee — now also the `<mode>_net`
+runner rows): 8.29% / 1.10 / −17.0%; 6.83% / 1.18 / −10.4%;
+3.90% / 0.39 / −27.2%. The paper's net figures
 (6.9/0.99/−13.0; 5.8/1.09/−10.3; 2.3/0.24/−30.8) are the validation
 target — Sharpe ranking and magnitudes match; the claims leg runs
 slightly hotter than the paper's ISM leg.
@@ -185,9 +192,10 @@ slightly hotter than the paper's ISM leg.
    those anyway; warmup months are excluded by min_history).
 3. **Costs:** framework fee 0.0015 on |dW| = paper's 30bps-one-way on
    turnover = Σ|dW|/2 exactly; we charge the initial-entry turnover
-   (one month, negligible).
+   (one month, negligible). Fee twins (2026-11-20): plain modes declare
+   0 (gross); `<mode>_net` twins declare 0.0015 — see §5.
 4. **Long-short leg:** kept as a documented negative (paper Sharpe 0.24,
-   ours 0.28–0.39) — shorting low-conditional-ER factors systematically
+   ours 0.39 net / 0.60 gross, attempt 34) — shorting low-conditional-ER factors systematically
    fades regime mean-reversion.
 
 ## 13. Pseudocode
@@ -205,7 +213,7 @@ for each month t (index i):
     else: w[t] = top3_ew(er) | proportional(er) | long_short(er)
 w[:60 months] = 0                          # paper warmup
 relabel w.index to end of month t-1 (decision date)
-build daily factor-index panel; ffill w to daily; fee = 0.0015 on |dW|
+build daily factor-index panel; ffill w to daily; fee = 0.0015 on |dW| (_net modes; 0 on plain modes)
 runner B.shift(1) earns month t's factor return with month t's weight
 ```
 

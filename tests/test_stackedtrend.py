@@ -37,7 +37,7 @@ import pandas as pd  # noqa: E402
 import strategy_stackedtrend as st  # noqa: E402
 from strategy_stackedtrend import StackedTrendAlgo  # noqa: E402
 
-MODES = {"stackedtrend", "stackedtrend_live"}
+MODES = {"stackedtrend", "stackedtrend_live", "stackedtrend_ext_gcf", "stackedtrend_live_ext_gcf"}
 
 # Documented standalone numbers (strategy docstring, 2026-10-27 build):
 # mode -> (CAGR, Sharpe, MaxDD, final equity, worst-DD peak/trough).

@@ -234,7 +234,14 @@ def build_panels(specs, months=None, force=False):
     """
     if months is None:
         months = monthly_index()
-    months = pd.DatetimeIndex(months)
+    # Datetime-resolution rule (Oct 17, 2026): normalize BOTH sides of every
+    # pd.merge_asof to datetime64[ns] explicitly. Under pandas 3 the OHLCV
+    # parquet index reads as [us] (pyarrow microsecond default), so months
+    # derived from it are [us] while quarterly `avail` (CSV parse_dates) is
+    # [ns] — merge_asof raises MergeError. Attempt-38 incident (Nov 24, 2026):
+    # acquirer_ebit/ebitda SKIPped on exactly this; attempt-37 never hit it
+    # because its months matched a cached panels entry and the merge never ran.
+    months = pd.DatetimeIndex(months).astype("datetime64[ns]")
     key = (
         CACHE_VERSION,
         tuple((s["name"], s["kind"], s.get("field"), s.get("expr"), s.get("window")) for s in specs),
@@ -260,6 +267,10 @@ def build_panels(specs, months=None, force=False):
             qs = _quarterly_series(q, s["kind"], s.get("field"), s.get("expr"), s.get("window"))
             if len(qs) == 0:
                 continue
+            # Both merge keys normalized to [ns] (see note above); `avail` is
+            # [ns] from CSV today but must not be assumed — it is the other
+            # side of this merge_asof.
+            qs = qs.assign(avail=pd.to_datetime(qs["avail"]).astype("datetime64[ns]"))
             mg = pd.merge_asof(ms.sort_values("T"), qs, left_on="T", right_on="avail", direction="backward")
             out[sym] = mg.set_index("T")["v"].values
         panels[s["name"]] = pd.DataFrame(out, index=months).sort_index(axis=1)

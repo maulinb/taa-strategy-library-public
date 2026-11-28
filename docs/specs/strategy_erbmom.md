@@ -107,13 +107,13 @@ unavailable at the ETF level.
 - **Rebalance frequency:** monthly. The binary DBC/BIL position is
   re-decided every month-end.
 - **Signal → execution:** the month-end signal applies to the following
-  month. `run_daily_direct` bakes the one-day execution lag into B itself
-  (`ffill().shift(1)`) — this strategy is NOT Convention-A. **Caveat
-  (needs review):** the runner's canonical path computes returns as
-  `(B.shift(1) × (X − 1))`, which applies a SECOND one-day lag on top of
-  the baked-in one — a 2-trading-day execution lag under the runner vs the
-  1-day lag the code intends. A builder reimplementing from this spec
-  should pick exactly one execution lag.
+  month. `run_daily_direct` returns decision-date-aligned B (Convention
+  A) — the inner `.shift(1)` was removed 2026-11-14 (Pattern-B
+  double-lag fix, cf. #81/PR #83); the runner's single `B.shift(1)`
+  supplies the one-day execution lag. Previously the file baked the lag
+  into B AND the runner shifted again (2-trading-day lag under the
+  runner). A builder reimplementing from this spec should pick exactly
+  one execution lag (Convention A).
 - **Between signals:** position held constant (forward-filled) daily; no
   intra-month trading.
 - **Daily returns accounting:** r(d) = Σ_i w_i(d−1) × (P_i(d)/P_i(d−1) − 1).
@@ -138,11 +138,16 @@ also given for comparison.
 | `erb_ts12` | 2008-06-02 → 2026-10-16 | 1.32% | 0.097 | −56.65% |
 | `erb_ts6` | 2007-12-03 → 2026-10-16 | 4.50% | 0.321 | −52.94% |
 
-Standalone full-panel (docstring, 2007-05-31 → 2026-10-11): `erb_ts12`
-3.78% / 0.30 / −55.34%; `erb_ts6` 5.18% / 0.41 / −52.24%. Both beat DBC
-buy-and-hold (deeply negative over the window) via the cash leg, but the
-12-month detection lag lets much of the 2008 commodity collapse through
-before the sign flips — the −55% MaxDD is the cost of the slow filter.
+Standalone full-panel (docstring, 2007-05-31 → 2026-11-14, post-fix):
+`erb_ts12` 3.77% / 0.30 / −52.76%; `erb_ts6` 5.16% / 0.41 / −48.80%.
+Both beat DBC buy-and-hold (deeply negative over the window) via the
+cash leg, but the 12-month detection lag lets much of the 2008 commodity
+collapse through before the sign flips — the −53% MaxDD is the cost of
+the slow filter.
+
+Post-fix runner trial 2026-11-14 (data asof 2026-11-13, same vintage as
+the pre-fix trial): `erb_ts12` 1.26% / 0.09 / −52.76% (was 0.81% / 0.06 /
+−56.64%), `erb_ts6` 4.35% / 0.31 / −48.80% (was 3.98% / 0.28 / −52.93%).
 The paper publishes no single-number backtest for Strategy 2 alone (it
 reports the tactical family beats long-only on return and risk); our
 CAGR/Sharpe/MaxDD are reported standalone.
@@ -157,7 +162,7 @@ CAGR/Sharpe/MaxDD are reported standalone.
 4. **N-month trailing return on month-end closes** vs the paper's monthly
    futures settlement prices — equivalent cadence.
 5. **Execution:** month-end signal applied the next trading day (the paper
-   is silent); note the §9 double-lag caveat under the runner.
+   is silent); the §9 double-lag was fixed 2026-11-14 (Convention A).
 
 ## 13. Pseudocode
 
@@ -172,7 +177,7 @@ for each signal date T in M:
     else:          w = {DBC: 0.0, BIL: 1.0}
     emit w for T
 # track record: first valid signal month AND BIL valid (compute_valid_start_date);
-# daily ffill WITH the execution lag baked in (.shift(1)) — NOT Convention A;
-# the runner's extra B.shift(1) would double the lag — see §9
+# daily ffill, decision-date aligned (Convention A — the inner .shift(1)
+# was removed 2026-11-14; the runner's B.shift(1) supplies the one-day lag — see §9)
 portfolio daily return: r(d) = Σ_i w_i(d−1) × (P_i(d)/P_i(d−1) − 1)
 ```

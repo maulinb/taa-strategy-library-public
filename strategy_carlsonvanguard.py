@@ -7,9 +7,11 @@ SOURCE:
     ("Tactical Allocation for Vanguard Investors: A Defensive Strategy
     for Retirement Portfolios").
   - URL: https://papers.ssrn.com/sol3/papers.cfm?abstract_id=5369659
-  - Status: labeled reconstruction from the SSRN abstract + build-spec
-    rule statement (full paper text not on file; rules below are the
-    exact stated rules, implemented literally).
+  - Status: labeled reconstruction from the full paper text (SSRN 5369659
+    PDF on file since Oct 24, 2026; the earlier "full paper text not on
+    file" line was stale and is corrected here). The paper states the
+    rules below; two ambiguities remain unresolved by the text (see
+    PAPER-UNIQUE ITEMS: bimonthly parity and hurdle units).
   - What we implemented: universe VWELX / VWINX / PRPFX / VMNFX; each fund
     earns a 25% slot if its equal-weighted average absolute total return
     over 1, 3, 6, 12 months exceeds the 90-day T-bill rate, otherwise that
@@ -17,8 +19,13 @@ SOURCE:
   - Deviations: (1) hurdle-unit interpretation — see PAPER-UNIQUE ITEMS;
     (2) T-bill leg is a synthetic total-return series built from FRED
     DTB3 (3-month T-bill rate), since no T-bill fund covers the full
-    2000+ window (BIL/SHV start 2007); (3) bimonthly parity (evaluate at
-    even-month month-ends) is our calibrated choice, documented below.
+    2000+ window (BIL/SHV start 2007) — timing simplification, labeled:
+    each month accrues at that month's OWN month-end DTB3 rate spread
+    evenly across the month, so days before month-end accrue at a rate
+    only known at month-end (a small point-in-time wrinkle confined to
+    the cash leg; one month of rate drift on a /12 monthly return);
+    (3) bimonthly parity (evaluate at even-month month-ends) is our
+    calibrated choice, documented below.
   - Validation: published Jan 2000 -> Jun 2025: 6.16% CAGR / 4.09% vol /
     1.02 Sharpe / worst calendar year -1.87%. Our measured numbers on the
     same window are printed by __main__ — see WHERE TO FIND RESULTS.
@@ -62,7 +69,8 @@ PAPER-UNIQUE ITEMS:
     compare it literally against the 90-day T-bill rate as an annualized
     decimal (FRED DTB3 month-end / 100). Alternatives (e.g. annualizing
     the score, or comparing horizon-matched T-bill returns) would change
-    gate behavior materially. If the full paper surfaces, revisit this.
+    gate behavior materially. The full paper is on file (Oct 24, 2026)
+    and is silent on hurdle units, so this remains our choice.
   - Bimonthly parity (OUR CALIBRATED CHOICE, flagged): signals evaluated
     at month-ends of EVEN months (Feb, Apr, Jun, Aug, Oct, Dec); weights
     held through the following odd month. The paper says "bimonthly"
@@ -77,6 +85,14 @@ PAPER-UNIQUE ITEMS:
     comparison (shipped) is the better match.
   - VMNFX is closed to new investors (per build spec) — backtest uses its
     history anyway; live implementation would need a substitute.
+  - Signal timing (#219, fixed Oct 15, 2026): monthly weights are labeled
+    with the last trading day of the month (the decision close) and take
+    effect the next trading day via the runner's standard one-day shift —
+    e.g. the Feb 2026 signal, decided at the Fri 2026-02-27 close, is
+    invested from Mon 2026-03-02. Calendar month-end relabeling (which
+    delayed weekend/holiday month-end signals one extra session, applying
+    the rotation t+2 instead of t+1) was removed; the FRED hurdle is now
+    joined by month period instead. Signal content unchanged by the fix.
   - NO ETF-proxy substitution was needed: VWELX, VWINX, PRPFX, VMNFX are
     all present in the local price panel with daily history (VMNFX from
     Nov 1998). The build-spec proxy formulas (VWELX ~ 65% VTI/35% BND
@@ -106,6 +122,11 @@ WHERE TO FIND RESULTS:
     6.16% / 4.09% / 1.02 / worst-year -1.87%. Measured Oct 2026
     (even-month parity): paper window 6.04% / 3.81% / 1.30 / worst-year
     -2.15%; full window (Nov 1999 -> Oct 2026) 6.39% / 3.84% / 1.35.
+    Re-measured Nov 19, 2026 after the #219 label fix (canonical
+    perf_stats, cached panel through Nov 10): paper window 6.04% /
+    3.80% / 1.59 / worst-year -2.15%; full window (Nov 1999 -> Nov 2026)
+    6.29% / 3.83% / 1.64 / MaxDD -7.79%. Pre-fix on the same path: full
+    window 6.30% (-0.01pp).
     Note the paper's Sharpe 1.02 implies a ~2% risk-free rate
     ((6.16-2)/4.09 = 1.02); ours is no-rf (library convention).
 
@@ -130,6 +151,7 @@ import pandas as pd
 
 from algo import Algo
 from result import AlgoResult
+from taa_common.metrics import perf_stats
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
@@ -175,6 +197,9 @@ CARLSON_VANGUARD_REGISTRY = {
 }
 
 MODE_REGISTRY = CARLSON_VANGUARD_REGISTRY
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"CarlsonVanguardRotation": ["tactical_vanguard"]}
 
 
 def _repo_data_path(*parts):
@@ -283,15 +308,25 @@ class CarlsonVanguardRotation(Algo):
     def _compute_monthly_weights(self, prices_daily: pd.DataFrame) -> pd.DataFrame:
         px = self._with_cash(prices_daily)
         prices_m = px[self.investable].groupby(px.index.to_period("M")).tail(1)
-        # Normalize to month-end timestamps so the FRED hurdle aligns.
-        prices_m.index = pd.DatetimeIndex(prices_m.index).to_period("M").to_timestamp("M")
+        # Keep last-trading-day labels on prices_m (#219): normalizing to
+        # calendar month-end labels would put signal rows on non-trading
+        # days, so the ffill in run_daily_direct would surface them one
+        # session late and the runner's B.shift(1) would apply the rotation
+        # t+2 instead of t+1. The FRED hurdle is joined by month period
+        # instead, so no relabeling of prices_m is needed.
+        month_period = prices_m.index.to_period("M")
 
         mom = self._composite_momentum(prices_m[self.fund_tickers])
 
-        # Hurdle: month-end 90-day T-bill rate as annualized decimal.
+        # Hurdle: month-end 90-day T-bill rate as annualized decimal,
+        # indexed by month Period so it joins without relabeling prices_m.
         me_rate = self.tbill_rate.groupby(self.tbill_rate.index.to_period("M")).tail(1)
-        me_rate.index = pd.DatetimeIndex(me_rate.index).to_period("M").to_timestamp("M")
-        hurdle = (me_rate / 100.0).reindex(prices_m.index).ffill()
+        hurdle_period = me_rate / 100.0
+        hurdle_period.index = hurdle_period.index.to_period("M")
+        hurdle_period = hurdle_period.reindex(
+            pd.period_range(hurdle_period.index.min(), month_period.max(), freq="M")
+        ).ffill()
+        hurdle = pd.Series(month_period.map(hurdle_period), index=prices_m.index)
 
         # Signal weights evaluated every month; applied only on eval
         # months (bimonthly), carried forward otherwise.
@@ -353,12 +388,12 @@ def _load_panel(tickers):
 
 
 def _stats(equity, label):
-    daily_rets = equity.pct_change(fill_method=None).dropna()
-    years = (equity.index[-1] - equity.index[0]).days / 365.25
-    cagr = equity.iloc[-1] ** (1 / years) - 1
-    vol = daily_rets.std() * np.sqrt(252)
-    sharpe = (daily_rets.mean() / daily_rets.std()) * np.sqrt(252) if daily_rets.std() > 0 else np.nan
-    max_dd = (equity / equity.cummax() - 1).min()
+    # Canonical definitions, proposal #34
+    s = perf_stats(equity)
+    cagr = s["CAGR"]
+    vol = s["Vol"]
+    sharpe = s["Sharpe"]
+    max_dd = s["MaxDD"]
     ann = equity.resample("YE").apply(lambda x: x.iloc[-1] / x.iloc[0] - 1)
     worst_yr = ann.min()
     print(

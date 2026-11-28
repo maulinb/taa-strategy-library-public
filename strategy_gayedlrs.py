@@ -152,6 +152,9 @@ GAYEDLRS_MODE_REGISTRY = {
 
 MODE_REGISTRY = GAYEDLRS_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"GayedLRS": ["gayedlrs_sso", "gayedlrs_qqq"]}
+
 
 class GayedLRS(Algo):
     PRICE_TYPE = "absolute"

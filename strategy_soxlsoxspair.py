@@ -231,6 +231,20 @@ def _mk_modes():
 
 SOXLSOXSPAIR_MODE_REGISTRY = _mk_modes()
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "SoxlSoxsPair": [
+        "soxlsoxs_daily_nofilter",
+        "soxlsoxs_daily_vixlt20",
+        "soxlsoxs_daily_vix20plus",
+        "soxlsoxs_daily_vix30plus",
+        "soxlsoxs_weekly_nofilter",
+        "soxlsoxs_weekly_vixlt20",
+        "soxlsoxs_weekly_vix20plus",
+        "soxlsoxs_weekly_vix30plus",
+    ],
+}
+
 
 # ============================================================
 # DATA

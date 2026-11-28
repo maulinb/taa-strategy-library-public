@@ -90,6 +90,9 @@ ASSUMPTIONS (all OUR SPEC, flagged):
   - A4: HY spread = BAMLH0A0HYM2 spliced with BAA-GS10 proxy (FRED
     restricts HY OAS to ~3y history); 1-month reporting lag on FRED.
   - A5: month-end signals apply to the following month (shift(1)).
+  - A7: Nov 2026 (attempt-34 fix): _load_vix / _load_vix_term raise on a
+    failed/empty ^VIX or ^VIX3M download instead of degrading the votes
+    (all-NaN on Yahoo 429). (A6 is the BOND GUARD, above.)
 
 Mode:
   sentinel: as described above.
@@ -137,6 +140,8 @@ MAINTENANCE NOTE FOR AI AGENTS:
   "needs review" rather than leaving it wrong.
 """
 
+import os
+
 import numpy as np
 import pandas as pd
 import yfinance as yf
@@ -171,6 +176,9 @@ SENTINEL_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"Sentinel": ["sentinel"]}
+
 
 # Explicit data sources (§8.10): only yahoo/fmp names reach the price
 # loader. BAMLH0A0HYM2/BAA/GS10/TB3MS are FRED series (loaded via
@@ -185,34 +193,59 @@ DATA_SOURCES = {
 }
 
 
+from taa_common.signals import _month_end
 from taa_common.signals import mom_13612u as _mom_13612U_m
-from trading_calendar import month_end_by_period
 
 
-def _month_end(s: pd.Series) -> pd.Series:
-    return month_end_by_period(s)
+def _offline_or_snapshot():
+    """Mirror data_loader._offline_or_snapshot: TAA_OFFLINE set decides;
+    unset + TAA_DATA_DIR set means offline."""
+    v = os.environ.get("TAA_OFFLINE")
+    if v is not None:
+        return v.strip().lower() in ("1", "true", "yes", "on")
+    return bool(os.environ.get("TAA_DATA_DIR"))
+
+
+def _download_close(ticker, start):
+    """Download one Yahoo close series, failing loudly (Nov 2026,
+    attempt-34 fix): a failed download used to surface as an opaque
+    KeyError, or — on a Yahoo 429 that returns all-NaN closes without
+    raising — as a silent all-NaN series whose votes then abstained.
+    There is no local ^VIX/^VIX3M cache read here (data/vix_cache.csv
+    ends Oct 30 and vix3m_cache.csv ends Oct 9, 2026 — stale vs a Nov-20
+    panel), so under TAA_OFFLINE=1 the download is still attempted
+    (yfinance bypasses the socket block taa_testdata installs) and any
+    failure raises instead of degrading."""
+    try:
+        raw = yf.download(ticker, start=start, auto_adjust=True, progress=False)["Close"]
+    except Exception as e:
+        raise RuntimeError(
+            f"[sentinel] Yahoo download failed for {ticker} "
+            f"(start {start}, TAA_OFFLINE={os.environ.get('TAA_OFFLINE')!r}); "
+            f"aborting instead of degrading the votes: {e}"
+        ) from e
+    if isinstance(raw, pd.DataFrame):
+        raw = raw.iloc[:, 0]
+    if raw is None or len(raw) == 0 or raw.notna().sum() == 0:
+        raise RuntimeError(
+            f"[sentinel] Yahoo download for {ticker} returned no usable "
+            f"data (start {start}); aborting instead of degrading the votes."
+        )
+    raw.index = pd.to_datetime(raw.index)
+    return raw
 
 
 def _load_vix(index) -> pd.Series:
     start = (index[0] - pd.offsets.BDay(400)).date().isoformat()
-    vix = yf.download("^VIX", start=start, auto_adjust=True, progress=False)["Close"]
-    if isinstance(vix, pd.DataFrame):
-        vix = vix.iloc[:, 0]
-    vix.index = pd.to_datetime(vix.index)
+    vix = _download_close("^VIX", start)
     return vix.reindex(index).ffill()
 
 
 def _load_vix_term(index) -> pd.Series:
     """VIX / VIX3M ratio, daily. >1 = backwardation (stress)."""
     start = (index[0] - pd.offsets.BDay(400)).date().isoformat()
-    vix = yf.download("^VIX", start=start, auto_adjust=True, progress=False)["Close"]
-    vix3m = yf.download("^VIX3M", start=start, auto_adjust=True, progress=False)["Close"]
-    if isinstance(vix, pd.DataFrame):
-        vix = vix.iloc[:, 0]
-    if isinstance(vix3m, pd.DataFrame):
-        vix3m = vix3m.iloc[:, 0]
-    vix.index = pd.to_datetime(vix.index)
-    vix3m.index = pd.to_datetime(vix3m.index)
+    vix = _download_close("^VIX", start)
+    vix3m = _download_close("^VIX3M", start)
     ratio = (vix / vix3m).reindex(index).ffill()
     return ratio
 

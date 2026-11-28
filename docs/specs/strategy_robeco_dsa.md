@@ -202,11 +202,13 @@ r(d) = Σ_i w_i(d−1) × (P_i(d)/P_i(d−1) − 1)
    [SPY, AGG]` and no code path ever assigns BIL weight. A builder
    reimplementing from this spec must keep BIL out of the book (fully
    invested SPY/AGG) to match behavior — do not "complete" the cash leg.
-2. **Double-shift execution:** same pattern as `strategy_riskmanagedmom.py`
-   and `strategy_riskparitytf.py` — `run_daily_direct` pre-shifts B by one
-   day AND the runner shifts again (Convention A). Effective lag is 2
-   trading days. Verified in `run_all_strategies.py::_portfolio_returns`
-   (`B.shift(1)` unconditional). Reproduce exactly.
+2. **Double-shift execution — FIXED 2026-11-14 (Oct-19 forensic MINOR
+   batch 1):** `run_daily_direct` previously pre-shifted B by one day
+   AND the runner shifted again (Convention A), an effective lag of 2
+   trading days. The pre-shift was removed; the monthly tilt now takes
+   effect one trading day after month-end via the runner's single shift,
+   as the docstring's "applies to NEXT month" requires. Do NOT
+   reintroduce the pre-shift.
 3. **Possibly stale WHERE TO FIND RESULTS:** the docstring says the paper
    map row and full-library run are "not yet added (this file is
    uncommitted work)" — the file now exists in the repo; check whether

@@ -89,7 +89,9 @@ PAPER-UNIQUE ITEMS:
     rate (daily: y/100/252, rate lagged one trading day) — no lookahead.
   - Warmup: 252+21 trading days of sector history before the first
     signal (~Jan 2000); no weights emitted before that.
-  - Costs: none modeled (gross); the runner applies no fee by default.
+  - Costs: none modeled (gross) — this strategy declares no fee, so
+    the runner nets nothing here; where a strategy declares res.fee
+    the runner nets it (since 2026-11-19).
     Turnover is moderate (monthly, top-5 rotation + regime flips).
 
 DRAWDOWN ANATOMY: [observed 2000-01-31 -> 2026-10-09 validation runs]
@@ -157,6 +159,7 @@ from algo import Algo
 from data.ensure_cache import ensure_cache
 from data_loader import load_fred_with_fallback
 from result import AlgoResult
+from trading_calendar import relabel_month_end
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
@@ -195,9 +198,9 @@ ASSUMPTIONS = [
     "trading day). No weights before the 273-trading-day vol warmup.",
 ]
 
-SECTORS_9 = ["XLU", "XLP", "XLV", "XLK", "XLY", "XLI", "XLB", "XLE", "XLF"]
-DEFENSIVES = ["XLU", "XLP", "XLV"]
-TBILL = "TBILL"  # synthetic; in the runner's _NON_TICKERS, never downloaded
+# Ticker roles live in MODE_PARAMS (the single source); the loader helpers
+# default to the crisisrot entry. TBILL is synthetic; in the runner's
+# _NON_TICKERS, never downloaded.
 
 VOL_WIN = 21  # realized-vol window (trading days)
 VOL_REF = 252  # percentile reference window (trading days)
@@ -213,9 +216,9 @@ MODE_PARAMS = {
         "gate; calm: top-5 momentum sectors; crisis: 50% T-bills + "
         "50% defensives (LABELED RECONSTRUCTION, paper paywalled)",
         "tickers": {
-            "sectors": "9 Select Sector SPDRs (XLC/XLRE excluded, pre-inception)",
-            "defensives": "XLU/XLP/XLV",
-            "bills": "synthetic DTB3",
+            "sectors": ["XLU", "XLP", "XLV", "XLK", "XLY", "XLI", "XLB", "XLE", "XLF"],
+            "defensives": ["XLU", "XLP", "XLV"],
+            "bills": "TBILL",
         },
         "portfolio_type": "long_only",
         "citation": (
@@ -226,7 +229,11 @@ MODE_PARAMS = {
     },
     "crisisrot_notbill": {
         "label": "Sharma et al. (2022) crisis rotation, ablation — crisis leg is 100% defensive sectors, no T-bill leg",
-        "tickers": {"sectors": "9 Select Sector SPDRs", "defensives": "XLU/XLP/XLV"},
+        "tickers": {
+            "sectors": ["XLU", "XLP", "XLV", "XLK", "XLY", "XLI", "XLB", "XLE", "XLF"],
+            "defensives": ["XLU", "XLP", "XLV"],
+            "bills": "TBILL",  # synthetic T-bill panel column, never held in this mode
+        },
         "portfolio_type": "long_only",
         "citation": ("Ablation of crisisrot: isolates the defensive-sector leg from the T-bill leg."),
     },
@@ -234,11 +241,16 @@ MODE_PARAMS = {
 MODE_REGISTRY = {k: None for k in MODE_PARAMS}  # placeholder, replaced below
 
 
-def _load_sector_panel() -> pd.DataFrame:
+def _load_sector_panel(sectors=None, tbill=None) -> pd.DataFrame:
     """Daily close panel: 9 sector SPDRs + synthetic T-bill index."""
+    if sectors is None:
+        sectors = MODE_PARAMS["crisisrot"]["tickers"]["sectors"]
+    if tbill is None:
+        tbill = MODE_PARAMS["crisisrot"]["tickers"]["bills"]
+    sectors = list(sectors)
     cache = ensure_cache("sector_etf_prices_11.parquet")
     px = pd.read_parquet(cache)
-    px = px[SECTORS_9].copy()
+    px = px[sectors].copy()
     px.index = pd.to_datetime(px.index)
     px = px.sort_index()
     px = px[px.index.dayofweek < 5]
@@ -248,21 +260,21 @@ def _load_sector_panel() -> pd.DataFrame:
     dtb3 = pd.to_numeric(dtb3, errors="coerce")
     # dtb3 may be a Series (no .any(axis=1)); drop NA rows robustly
     dtb3_clean = dtb3.dropna() if isinstance(dtb3, pd.Series) else dtb3[dtb3.notna().any(axis=1)]
-    dtb3_m = dtb3_clean.resample("ME").last()
+    dtb3_m = relabel_month_end(dtb3_clean.resample("ME").last(), px.index)
     # Rate for month m = DTB3 published for month m-1 (known at m-1 end),
     # then ffill'd to daily and lagged one trading day for the accrual.
     rate_m = dtb3_m.shift(1)
     rate_d = rate_m.reindex(px.index).ffill() / 100.0 / 252.0
     rate_d = rate_d.shift(1).fillna(0.0)
     bill = (1.0 + rate_d).cumprod()
-    px[TBILL] = bill
-    first = px[SECTORS_9].notna().all(axis=1).idxmax()
+    px[tbill] = bill
+    first = px[sectors].notna().all(axis=1).idxmax()
     return px.loc[first:]
 
 
-def _crisis_states(px: pd.DataFrame) -> pd.Series:
+def _crisis_states(px: pd.DataFrame, sectors) -> pd.Series:
     """Monthly crisis flag (hysteresis state machine) at month-end closes."""
-    rets = px[SECTORS_9].pct_change(fill_method=None)
+    rets = px[list(sectors)].pct_change(fill_method=None)
     mkt = rets.mean(axis=1)
     rv = mkt.rolling(VOL_WIN).std() * np.sqrt(252)
     pct = rv.rolling(VOL_REF).rank(pct=True)
@@ -287,35 +299,42 @@ class CrisisRot(Algo):
 
     PRICE_TYPE = "absolute"
 
-    def __init__(self, mode="crisisrot", **kwargs):
+    def __init__(self, mode="crisisrot", tickers=None, **kwargs):
         super().__init__(**kwargs)
         if mode not in MODE_PARAMS:
             raise ValueError(f"Unknown mode {mode!r}; expected one of {sorted(MODE_PARAMS)}")
         self.mode = mode
-        self.tickers = list(SECTORS_9) + [TBILL]
-        self.investable = list(self.tickers)
-        self.all_assets = list(self.tickers)
+        t = dict(tickers) if tickers is not None else dict(MODE_PARAMS[mode]["tickers"])
+        self.tickers = t
+        self.sectors = list(t["sectors"])
+        self.defensives = list(t["defensives"])
+        self.tbill = t["bills"]
+        self.investable = self.sectors + [self.tbill]
+        self.all_assets = list(self.investable)
 
     @classmethod
     def from_registry(cls, mode="crisisrot", **kwargs):
-        return cls(mode=mode, **kwargs)
+        if mode not in MODE_PARAMS:
+            raise ValueError(f"Unknown mode {mode!r}; expected one of {sorted(MODE_PARAMS)}")
+        cfg = MODE_PARAMS[mode]
+        return cls(mode=mode, tickers=kwargs.pop("tickers", cfg["tickers"]), **kwargs)
 
     def run_daily_direct(self, prices_daily, initial_wealth=1.0):
-        px = prices_daily[self.tickers].dropna(how="all")
-        states = _crisis_states(px)
-        mom = px[SECTORS_9].pct_change(MOM_WIN, fill_method=None)
+        px = prices_daily[self.investable].dropna(how="all")
+        states = _crisis_states(px, self.sectors)
+        mom = px[self.sectors].pct_change(MOM_WIN, fill_method=None)
 
-        Bm = pd.DataFrame(np.nan, index=states.index, columns=self.tickers)
+        Bm = pd.DataFrame(np.nan, index=states.index, columns=self.investable)
         for me in states.index:
-            row = pd.Series(0.0, index=self.tickers)
+            row = pd.Series(0.0, index=self.investable)
             if states.loc[me]:
                 if self.mode == "crisisrot_notbill":
-                    for s in DEFENSIVES:
-                        row[s] = 1.0 / len(DEFENSIVES)
+                    for s in self.defensives:
+                        row[s] = 1.0 / len(self.defensives)
                 else:
-                    row[TBILL] = CRISIS_BILL_SHARE
-                    for s in DEFENSIVES:
-                        row[s] = (1.0 - CRISIS_BILL_SHARE) / len(DEFENSIVES)
+                    row[self.tbill] = CRISIS_BILL_SHARE
+                    for s in self.defensives:
+                        row[s] = (1.0 - CRISIS_BILL_SHARE) / len(self.defensives)
             else:
                 m = mom.loc[me].dropna()
                 top = m.nlargest(min(TOP_N, len(m))).index.tolist()
@@ -339,11 +358,14 @@ class CrisisRot(Algo):
     def run(self, S, n_jobs=1, log_progress=True):
         # Build the strategy's own daily panel (sector cache + synthetic
         # T-bill) so results don't depend on the runner's ticker union.
-        px = _load_sector_panel()
+        px = _load_sector_panel(self.sectors, self.tbill)
         return self.run_daily_direct(px)
 
 
 MODE_REGISTRY = {k: CrisisRot for k in MODE_PARAMS}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"CrisisRot": ["crisisrot", "crisisrot_notbill"]}
 
 
 def main():

@@ -96,7 +96,6 @@ MAINTENANCE NOTE FOR AI AGENTS:
   "needs review" rather than leaving it wrong.
 """
 
-import numpy as np
 import pandas as pd
 import yfinance as yf
 
@@ -105,6 +104,7 @@ from result import AlgoResult
 from strategy_adm import AcceleratingDualMomentum
 from strategy_baa4 import BoldAssetAllocation
 from strategy_haa3 import HybridAssetAllocation
+from taa_common.metrics import perf_stats
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
@@ -159,6 +159,9 @@ TRIO_MODE_REGISTRY = {
         ),
     },
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"OpenMomentumTrio": ["trio_equal", "trio_riskparity"]}
 
 SLEEVES = [
     ("haa", HybridAssetAllocation, "haa_standard"),
@@ -241,13 +244,9 @@ class OpenMomentumTrio(Algo):
 # ============================================================
 def monthly_stats(equity):
     """CAGR/Vol/Sharpe/MaxDD for a MONTHLY equity series."""
-    years = (equity.index[-1] - equity.index[0]).days / 365.25
-    cagr = (equity.iloc[-1] / equity.iloc[0]) ** (1 / years) - 1
-    r = equity.pct_change().dropna()
-    vol = r.std() * np.sqrt(12)
-    sharpe = cagr / vol if vol else 0.0
-    maxdd = (equity / equity.cummax() - 1).min()
-    return cagr, vol, sharpe, maxdd
+    # Canonical definitions, proposal #34
+    s = perf_stats(equity)
+    return s["CAGR"], s["Vol"], s["Sharpe"], s["MaxDD"]
 
 
 def main():

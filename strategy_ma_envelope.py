@@ -200,6 +200,9 @@ ENVELOPE_MODE_REGISTRY = {
 
 MODE_REGISTRY = ENVELOPE_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"MAEnvelope": ["envelope_hyst", "envelope_revert", "envelope_grad", "envelope_wide"]}
+
 
 class MAEnvelope(Algo):
     """Moving-average envelope rules on SPY/BIL."""

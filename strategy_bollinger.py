@@ -12,8 +12,8 @@ SOURCE:
     mid band, a second (higher) bottom touching the lower band, then a
     breakout above the upper band = long signal.
   - Replication status: LABELED RECONSTRUCTION — faithful port of the
-    band math and W-pattern logic to our framework with next-open
-    execution. No published CAGR/Sharpe to validate against.
+    band math and W-pattern logic to our framework with Convention-A
+    close execution. No published CAGR/Sharpe to validate against.
   - What we implemented: three modes on SPY daily bars.
     bb_revert: long SPY when Close < lower band (oversold bounce),
       exit to BIL when Close > mid band. bb_breakout: long SPY when
@@ -22,9 +22,10 @@ SOURCE:
       Bottom-W double bottom, else BIL.
   - Validation: run `python3 strategy_bollinger.py`; per-mode CSV at
     data/bollinger_validation_20261012.csv.
-  - Our deviations: next-open execution (signals at close t apply at
-    open t+1); BIL cash leg; SPY only. The W-pattern uses our own
-    clean-room implementation of the described 4-condition logic.
+  - Our deviations: Convention-A close execution (signals at close t
+    apply at close t+1 via the runner's one-day shift); BIL cash leg;
+    SPY only. The W-pattern uses our own clean-room implementation of
+    the described 4-condition logic.
 
 ALGORITHM INTUITION:
   Bollinger Bands adapt to volatility: the bands widen in volatile
@@ -80,7 +81,7 @@ WHERE TO FIND RESULTS:
     (2026-10-29 vs 2026-10-28) and the strict lookup skipped all 3
     modes. Historical results are unchanged — signals are causal,
     and the only dropped row is the final, unexecutable signal
-    under next-open execution.
+    under Convention-A close execution.
   - Full library run: data/final_summary_report.csv.
 
 MAINTENANCE NOTE FOR AI AGENTS:
@@ -135,6 +136,9 @@ BB_MODE_REGISTRY = {
     },
 }
 MODE_REGISTRY = BB_MODE_REGISTRY
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"BollingerBands": ["bb_revert", "bb_breakout", "bb_wpattern"]}
 
 
 from taa_common.ohlc import _ticker_ohlc

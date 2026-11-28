@@ -199,6 +199,9 @@ CARRY_MODE_REGISTRY = {
 # Revisit legs as hedged/sleeve diagnostics, not standalone strategies.
 MODE_REGISTRY = {"carry_composite": CARRY_MODE_REGISTRY["carry_composite"]}
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"CarryTAA": ["carry_composite", "carry_equity", "carry_bond", "carry_fx"]}
+
 
 EQUITY_UNIVERSE = ["EWA", "EWG", "EWJ", "EEM", "EWC", "EWU", "EWP", "SPY"]
 BOND_UNIVERSE = ["TLT", "IEF", "SHY"]
@@ -238,7 +241,7 @@ def _load_div_yields(tickers, start="2000-01-01"):
             if isinstance(px.columns, pd.MultiIndex):
                 px = px.xs(t, axis=1, level=-1)
             px = px.iloc[:, 0] if isinstance(px, pd.DataFrame) else px
-            px_m = month_end(px[px.notna().any(axis=1)], "last")
+            px_m = month_end(px[px.notna()], "last")
             if div is not None and len(div):
                 div = div.copy()
                 try:

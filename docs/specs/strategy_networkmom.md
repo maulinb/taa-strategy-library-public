@@ -55,7 +55,9 @@ features. **Cross-sectional ranks** per day: `(argsort(argsort(comp)) + 1) / cou
 
 ### 4b. Graph learning (annual, year-end refresh)
 
-At each year-end y ≥ 2011 (`REFIT_START_YEAR`), on the trailing 252 trading days of
+At **every** year-end y (graphs for years before `REFIT_START_YEAR` = 2011
+are also learned — the OLS training in §4d needs the graph that was in
+effect at each historical training month), on the trailing 252 trading days of
 momentum ranks (window starts 504 business days before year-end, tailed to 252):
 
 ```
@@ -85,6 +87,15 @@ next-month vol-scaled return `r(p0→p1) / (σ(p0) × √21)` per asset, where �
 EWM-60d vol. Rows kept iff features finite, target finite, σ > 0. Pooled OLS
 (with intercept) over all assets × months; refit kept iff ≥ `36 × 5 = 180` training rows
 (`OLS_MIN_MONTHS × 5`), else `betas[y] = None` (no signals that year).
+
+**Causal propagation (fixed Nov 17, 2026):** for networkmom, each training
+month p0's features are propagated with the graph in effect at p0 — the
+same year-end graph the signal path (§4e) would have used for that month
+(`yy_p = p0.year if p0.month == 12 else p0.year − 1`). Training rows whose
+in-effect graph does not exist or has no edges are skipped. Before the
+fix, ALL training months were propagated with the refit year's graph
+(learned from data through Dec y) — a future-graph lookahead in
+coefficient estimation; the out-of-sample signal path was already causal.
 
 ### 4e. Month-end signals
 
@@ -137,14 +148,18 @@ Rows with no valid positions are dropped (`B.abs().sum > 1e-12`).
 
 ## 9. Reference results (for validation, not for fitting)
 
-Measured (docstring, monthly, 2011-12 → 2026-10):
+Measured (docstring, monthly, 2011-12 → 2026-10, `__main__` path;
+re-measured Nov 17, 2026 after the causal-propagation fix in §4d):
 
-- `networkmom`: **1.52% CAGR / 0.11 Sharpe / −7.31% MaxDD**
-- `ownmom`: **1.18% CAGR / 0.08 Sharpe / −11.48% MaxDD**
+- `networkmom`: **1.82% CAGR / 0.52 Sharpe / −12.31% MaxDD**
+  (pre-fix: 1.52% / 0.48 / −7.31%)
+- `ownmom`: **1.18% CAGR / 0.37 Sharpe / −11.48% MaxDD** (unchanged by
+  the fix — it never propagates)
 - **The paper's 1.51 vs 1.13 Sharpe gap does NOT reproduce** — documented negative.
-  A daily-frequency diagnostic is outright negative (networkmom −0.70 / ownmom −0.30
-  Sharpe); the 2021 monthly information coefficient averages −0.016 (the lead-lag rank
-  graph carries no predictive power here). Likely causes: (1) 17 equity-beta-dominated
+  A daily-frequency diagnostic on the pre-fix build was outright negative
+  (networkmom −0.70 / ownmom −0.30 Sharpe); the 2021 monthly information
+  coefficient averaged −0.016 on the pre-fix build (the lead-lag rank
+  graph carries no demonstrated predictive power here). Likely causes: (1) 17 equity-beta-dominated
   ETFs vs the paper's 64 diverse futures; (2) 2012–2026 secular bull market with few
   crisis regimes; (3) the lead-lag proxy is far cruder than smooth graph learning.
   "Keep as a documented negative; do NOT present as a working strategy."

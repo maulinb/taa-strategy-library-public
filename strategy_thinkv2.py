@@ -560,6 +560,9 @@ class ThinkingV2(Algo):
 
 MODE_REGISTRY = {k: ThinkingV2 for k in MODE_PARAMS}
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"ThinkingV2": ["overlap_penalty", "hodges_ang", "two_level", "factor_diversity"]}
+
 
 def main():
     from utils_plotting import compute_stats

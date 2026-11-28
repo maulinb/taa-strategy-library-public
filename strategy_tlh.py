@@ -568,6 +568,19 @@ class TaxLossHarvester(Algo):
 
 MODE_REGISTRY = {k: TaxLossHarvester for k in MODE_PARAMS}
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "TaxLossHarvester": [
+        "tlh_5pct",
+        "tlh_10pct",
+        "tlh_15pct",
+        "tlh_carryaware",
+        "tlh_wf_econ",
+        "tlh_wf_econ_10pct",
+        "tlh_etf_frec_compare",
+    ],
+}
+
 
 def main():
     from utils_plotting import compute_stats

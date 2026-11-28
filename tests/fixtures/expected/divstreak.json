@@ -2,10 +2,10 @@
  "strategy": "strategy_divstreak",
  "mode": "divstreak_10y",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.10974623047765175,
- "sharpe": 0.7595235772269558,
- "maxdd": -0.4310759458533592,
- "final_equity": 24.319922083255047,
- "n_periods": 7723
+ "generated": "2026-11-28",
+ "cagr": 0.11166879284633602,
+ "sharpe": 0.6133596012815865,
+ "maxdd": -0.6557519988407776,
+ "final_equity": 25.68799801348943,
+ "n_periods": 7727
 }

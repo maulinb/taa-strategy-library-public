@@ -66,20 +66,27 @@ Within each cluster with ≥ `MIN_CLUSTER_SIZE = 4` members:
   is cash.
 
 **Costs:** 5bps charged per leg at entry and exit (`GAMMA = 0.0005`
-half-turnover cost) — implemented in the costed validation path
-(`run_spectralarb()`/`main()`, "next-open execution" via
-`stock_pit.execute_next_open`), NOT in the runner-path wrapper.
+half-turnover cost) — implemented in the shared next-open engine
+(`stock_pit.execute_next_open`), used by BOTH the costed validation path
+(`run_spectralarb()`/`main()`) and, since 2026-11-14 (fill-aware X,
+#177), the runner-path `SpectralArb.run()` as well. The runner-facing
+`X_d` encodes the EXACT costed daily return, so the runner reproduces
+the current run's costed equity to machine precision.
 
 ## 5. Rebalance schedule and execution timing
 
 - **Rebalance:** monthly, at month-ends. The monthly book is forward-filled
   onto the daily index.
 - **Runner path:** B is signal-dated (month-end T decision); the runner's
-  `B.shift(1)` executes from the next trading day (Convention A). The
-  wrapper's own comment notes next-open execution.
+  `B.shift(1)` executes from the next trading day (Convention A). Since
+  2026-11-14 the runner path uses the same costed next-open engine as
+  the validation path, and `X_d` encodes its exact daily returns
+  (fill-aware X, #177) — the book is dollar-neutral, so the
+  minimum-norm B-proportional encoding `X_i = 1 + R*b_i/sum(b_j^2)` is
+  used (a uniform X contributes 0 when sum(B) == 0).
 - **Costed validation path:** next-open execution with the 5bps/leg cost —
   this is the headline comparison against the paper's after-cost Sharpe
-  0.83. The runner's generic path does NOT charge these costs.
+  0.83. The runner path now charges the same costs.
 
 ## 6. Warmup
 
@@ -106,14 +113,19 @@ single-view book Sharpe 0.495; best distance-method book 0.187.
 Measured own results (docstring SOURCE block), **2016-03-01 → 2026-10-09**,
 AFTER 5bps/leg costs, per-mode CSV at `data/spectralarb_validation.csv`:
 
-- `spectralarb`: **−2.42% CAGR / −0.16 Sharpe / −45.74% MaxDD** — does NOT
+- `spectralarb`: **−3.31% CAGR / −0.23 Sharpe / −50.33% MaxDD** — does NOT
   replicate the published Sharpe 0.83; kept as a documented negative.
+  Deterministic since the 2026-11-15 fix (`ok_price` sorted in
+  `_cluster_month`): two runner trials on the same data are bit-identical
+  (CAGR −3.31%, runner Sharpe −0.28, MaxDD −50.33%). Pre-fix figures
+  (−2.42%/−0.16/−45.74% and the −2.08%/−3.02%/−3.61% trial draws) were
+  individual seed-draws of a nondeterministic book, not comparable.
 
 **Verdict (from docstring):** essentially never works in our window — only
-2 of 10 full years positive (2019 +7.6%, 2023 +2.4%), monthly hit rate
-44.9%, mean −0.17%/mo. Drawdown anatomy: not episodic — at 4.69x annual
+2 of 10 full years positive (2019 +10.0%, 2023 +5.5%), monthly hit rate
+48.0%, mean −0.23%/mo. Drawdown anatomy: not episodic — at 4.69x annual
 turnover with 5bps/leg costs, costs compound the bleed; the 2025 year
-(−9.7%, worst year) reflects clustering breakdown as the 60-day residual
+(−13.4%, worst year) reflects clustering breakdown as the 60-day residual
 proxy loses meaning.
 
 ## 9. Known deviations / ambiguity flags (all labeled in code)
@@ -128,9 +140,19 @@ proxy loses meaning.
 6. Different window (2017-01 → 2026-09, limited by PIT fundamental coverage
    starting 2016-01) vs the paper's 2000–2022.
 7. Equal-weight legs, no signal-magnitude weighting.
-8. **Cost handling split:** the 5bps/leg cost is charged in the costed
-   validation path only; the runner-path `SpectralArb` wrapper charges no
-   costs. The headline −2.42% figure is the COSTED path.
+8. **Cost handling (unified 2026-11-14):** the 5bps/leg cost is charged in
+   the costed validation path AND the runner path (same engine, same
+   fill-aware X encoding). **Determinism (fixed 2026-11-15):** `_cluster_month`
+   sorts `ok_price`, so the affinity-matrix row order no longer depends on
+   the process hash seed (`PYTHONHASHSEED`); SpectralClustering has a fixed
+   `random_state`. Two runner trials on the same data are bit-identical
+   (CAGR −3.31%, runner Sharpe −0.28, MaxDD −50.33%; equity curves md5-identical).
+   Previously (found 2026-11-15) the book was NOT reproducible run-to-run:
+   same code + same data gave CAGR −2.42% (Oct 14 validation), −2.08%
+   (Nov 14 trial), −3.02% (Nov 15 verify), −3.61% (Nov 14–15 full-library
+   rerun) — all individual seed-draws, none a comparable baseline. The
+   runner reproduces the CURRENT run's costed equity to machine precision
+   (standalone equity vs runner curve: max abs diff 9.5e-15).
 
 ## 10. Pseudocode
 

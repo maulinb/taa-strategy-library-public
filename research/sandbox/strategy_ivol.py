@@ -25,9 +25,10 @@ SOURCE:
     large-cap universe, not CRSP all-stocks.
   - Validation: paper (1963-2000, CRSP): value-weighted high-minus-low
     IVOL spread ≈ -1.06%/month — high IVOL stocks dramatically
-    underperform. Our window (1996-2026, S&P 500): ivol_low (long-only)
-    12.69%/1.03/-35.55% — solid, consistent with the low-volatility
-    anomaly. ivol_ls (long-short) -17.69%/-0.71/-99.74% — this DOES NOT
+    underperform. Our window (1996-02-29 -> 2026-09-30, S&P 500, runner
+    path, after the Nov 2026 #40 relabel fix): ivol_low (long-only)
+    12.60%/1.01/-35.65% — solid, consistent with the low-volatility
+    anomaly. ivol_ls (long-short) -17.70%/-0.76/-99.74% — this DOES NOT
     reject the paper; it is INVALIDATED by survivorship bias: the dataset
     holds current constituents only, so bankrupt high-IVOL stocks are
     missing while surviving lottery-winners (TSLA/NVDA-type names) remain,
@@ -55,6 +56,18 @@ WHEN IT DOESN'T:
 
 PAPER-UNIQUE ITEMS:
   - Oct 2026 execution-timing fix: res.B relabeled from held-during-month to decision-month so the runner's B.shift(1) applies each rebalance to the correct month (previously every rebalance was credited one month late). Internal _port/_equity unchanged.
+  - Nov 2026 relabel-arithmetic fix (#40): the decision-month relabel was
+    `Bm.index - MonthEnd(1)`, which assumes calendar month-end labels.
+    After the Oct 2026 last-trading-day conversion it lands on non-trading
+    calendar month-ends in ~30% of months (113/381), so the X reindex
+    missed those rows and recorded them flat -- runner ivol_low fell to
+    7.84% (Oct 16 rerun: 7.71%) while the standalone _equity still printed
+    12.69%, which is why the Oct 15 "same-data unchanged" check missed it.
+    Fixed to a positional shift (decision month = previous row's label);
+    runner ivol_low 7.84% -> 12.60%, ivol_ls -13.59% -> -17.70%, both back
+    within 0.5pp of the Oct 15 baseline.
+  - Nov 2026 sandbox path fix (#40): caches resolve via ensure_cache()
+    (was HERE/data/..., broken by the quarantine move to research/sandbox/).
   - The "IVOL puzzle": high idiosyncratic risk -> LOW returns contradicts
     every risk-return model; it is not explained by size, value,
     momentum, or liquidity.
@@ -73,7 +86,7 @@ DRAWDOWN ANATOMY:
     Sharpe, not 12-month windows.
 
 WHERE TO FIND RESULTS:
-  - Paper map: add row for "ivol" in data/paper_algorithm_map.csv.
+  - Paper map: data/paper_algorithm_map.csv row for strategy_ivol.py.
   - Run: python3 strategy_ivol.py (prints per-mode stats; plots to
     data/plots/).
   - Data: data/sp500_prices.parquet (daily closes); SPY from repo cache.
@@ -91,7 +104,8 @@ import os
 import numpy as np
 import pandas as pd
 
-from algo import Algo, AlgoResult
+from algo import Algo, AlgoResult, relabel_to_trading_days
+from data.ensure_cache import ensure_cache
 from trading_calendar import month_end
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
@@ -105,8 +119,9 @@ DATA_SOURCES = {
     "csv": [],
 }
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-PRICES_PATH = os.path.join(HERE, "data", "sp500_prices.parquet")
+# NB: no HERE-based paths (Nov 2026, #40): the quarantine move to
+# research/sandbox/ broke HERE/data/... lookups, so caches resolve via
+# ensure_cache(), which works identically at root and in the sandbox.
 
 EST_WINDOW = 252  # A2: trading days for IVOL estimation
 QUINTILE = 0.20
@@ -126,7 +141,7 @@ MODE_PARAMS = list(MODE_REGISTRY)
 
 def get_spy_returns(idx):
     for cand in ["sp500_ohlcv.parquet"]:
-        p = os.path.join(HERE, "data", cand)
+        p = ensure_cache(cand)
         if os.path.exists(p):
             try:
                 df = pd.read_parquet(p)
@@ -186,7 +201,7 @@ class IdiosyncraticVolatility(Algo):
         if prices_daily is not None:
             return self._build_data(prices_daily.sort_index())
         if self._data is None:
-            px = pd.read_parquet(PRICES_PATH).sort_index()
+            px = pd.read_parquet(ensure_cache("sp500_prices.parquet")).sort_index()
             self._data = self._build_data(px)
         return self._data
 
@@ -254,9 +269,19 @@ class IdiosyncraticVolatility(Algo):
         # to its decision month so the runner's B.shift(1) applies it to the
         # correct month. Without this, every rebalance was credited one
         # month late. The internal _port/_equity above are unchanged.
-        # Fixed Oct 2026.
+        # Fixed Oct 2026; relabel arithmetic fixed Nov 2026 (#40): the
+        # decision month of row m is the PREVIOUS row's month-end label,
+        # a positional shift. The old `Bm.index - MonthEnd(1)` assumed
+        # calendar month-end labels; after the Oct 2026 last-trading-day
+        # conversion it lands on non-trading calendar month-ends in
+        # ~30% of months (113/381), so X.reindex() missed those rows and
+        # recorded them flat (1.0) -- ivol_low fell 12.45% -> 7.71% in
+        # the Oct 16 rerun while the standalone _equity (unaffected)
+        # still printed 12.69%. Track W: the shift now uses the shared
+        # algo.relabel_to_trading_days helper (shift_months=1), verified
+        # identical to the hand-rolled spelling on the live panel.
         B_out = Bm.copy()
-        B_out.index = Bm.index - pd.offsets.MonthEnd(1)
+        B_out.index = relabel_to_trading_days(Bm.index, Bm.index, shift_months=1)
         r_full = me.pct_change(fill_method=None)
         X = (1.0 + r_full).fillna(1.0).reindex(B_out.index).fillna(1.0)
         res = AlgoResult(X, B_out, initial_wealth=initial_wealth)

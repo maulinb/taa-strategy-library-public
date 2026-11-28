@@ -6,9 +6,10 @@ The implementation follows the CFA Institute summary by Clifford S. Ang,
 14 May 2020:
 https://rpc.cfainstitute.org/research/cfa-digest/2020/05/dig-v50-n5-2
 The Journal of Finance PDF was not obtainable. Read 2026-11-08.
-**Code:** `research/sandbox/sandbox_strategy_fomccycle.py`
-**Status:** sandbox only. Partial on 1994–2016. The edge reverses after
-2016. Not promoted.
+**Code:** `strategy_fomccycle.py`
+**Status:** promoted 2026-11-10 as a labeled SPY reconstruction. Partial
+on 1994–2016. **2017–2022 reverses the even-week edge** (see §7). The
+algorithm was not changed on promotion.
 
 ## 1. The bet
 
@@ -49,6 +50,7 @@ meeting's day -1.
 
 ## 5. Modes
 
+1994-2016 even weeks: CAGR 14.31%, Sharpe 1.007, MaxDD -25.23%, growth $21.37. Full sample runner calendar CAGR 11.75%, Sharpe 0.84, MaxDD -25.23%. Not `strategy_prefomc.py` and not `strategy_2ytrend.py`. PDF: docs/literature/cieslak_2019_fomccycle/cieslak-morse-vissing-jorgensen-2019-fomc-cycle.pdf (author draft, Feb 12, 2018).
 | Mode | Side | Role |
 |---|---|---|
 | `even_spy` | even weeks long SPY, odd weeks T-bills | Headline. |
@@ -74,7 +76,19 @@ SPY plus lagged DTB3. Growth is the compounded wealth of $1.
 | Published odd | — | — | — | $0.51 |
 | SPY, same window | — | — | — | $7.34 vs published $7.68 |
 | Full even sample, runner print | 11.75% | 0.84 | -25.23% | — |
-| Even, 2017–2022 | the ordering reverses: odd Sharpe 0.688, even 0.331 | | | |
+| Even, 2017–2022 | 3.91% | 0.331 | — | ordering reverses |
+| Odd, 2017–2022 | 8.43% | 0.688 | — | odd beats even |
+
+### 2017–2022 reversal
+
+This is the result to read before treating the 1994–2016 ordering as a
+live edge. On the validation cache, even weeks from 2017 through 2022
+earn CAGR 3.91% and Sharpe 0.331. Odd weeks in the same slice earn
+CAGR 8.43% and Sharpe 0.688. Even no longer beats odd, and even no
+longer beats a full-time equity hold. The file keeps the published
+rule anyway: the reversal is a property of the sample after the paper,
+not a bug in the week index. Promotion does not drop the even-week
+mode and does not retune the week boundaries to the later slice.
 
 Verdict: partial on 1994–2016. The direction matches and the dollar
 growth is higher than the paper. After 2016 the even-week edge does
@@ -94,10 +108,13 @@ Date: 2026-11-09.
 Checked the spec against
 `docs/literature/cieslak_2019_fomccycle/source.md` (CFA summary; the
 Journal of Finance PDF was not obtainable) and
-`research/sandbox/sandbox_strategy_fomccycle.py`.
+`strategy_fomccycle.py` (the sandbox path at review time).
 
 Verdict: **PASS.** Keep as a partial, with the post-2016 reversal in
 the SOURCE section. Not promoted.
+
+Promotion (2026-11-10): approved, with the 2017–2022 reversal written
+in §7. The week index and the SPY/DTB3 reconstruction were not changed.
 
 Findings:
 

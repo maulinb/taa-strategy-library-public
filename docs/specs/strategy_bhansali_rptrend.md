@@ -32,9 +32,13 @@ Shared parameters: `VOL_TARGET = 0.15` (annual), `COV_LOOKBACK_DAYS = 252`,
 | bonds sleeve | IEF (paper: Bloomberg US Agg; IEF is 7–10y Treasury, slightly longer duration) |
 | trend sleeve universe | SPY, EFA, EEM, IEF, TLT, DBC, GLD (paper: 78 liquid futures) |
 | carry reference | SHY (1–3y Treasury; cash proxy for the carry calculation) |
+| cash leg | TBILL — synthetic 3-month T-bill total-return series from FRED DTB3 (paper: cash at LIBOR−50bps, Appendix Margin Assumptions). BIL the fund starts 2007-05-30, after the 2007-01-31 start, so the synthetic preserves the full window. |
 
 Final investable columns: SPY, EFA, EEM, IEF, TLT, DBC, GLD (sorted).
-Cash remainder earns 0 (library convention).
+Cash remainder (1 − sum(B)) earns the T-bill rate via the TBILL leg
+(Nov 20, 2026 cash-leg fix; was flat 0%). The remainder is usually
+negative (leverage ~3.8x invested gross): a negative TBILL weight
+finances the leverage at the T-bill rate.
 
 ## 3. Data inputs & point-in-time timing
 
@@ -84,8 +88,12 @@ Cash remainder earns 0 (library convention).
 - Levered long-only-at-sleeve-level risk parity (the trend sleeve shorts
   internally). Weights sum ≠ 1 — gross exposure floats with the vol
   target (paper mean weights 64/251/54).
-- Monthly rebalance. No financing/leverage costs modeled (paper: bonds at
-  LIBOR+50bps, trend at LIBOR+100bps, 5bps/trade — labeled deviation D3).
+- Monthly rebalance. Financing: the cash remainder (1 − sum(B)) is the
+  TBILL leg — idle cash earns the 3-month T-bill rate (synthetic DTB3
+  series), and leverage is financed at the T-bill rate via the negative
+  TBILL weight (Nov 20, 2026 cash-leg fix; paper: cash at LIBOR−50bps).
+  Instrument-level financing (paper: bonds LIBOR+50bps, trend
+  LIBOR+100bps) and 5bps/trade costs are still NOT modeled (D3).
 
 ## 6. Tie-breaking/edge cases
 
@@ -174,12 +182,44 @@ published.
 Paper reference: stocks+bonds+carry-trend 10.41% / 0.71 (1999–2023, 15% vol
 target).
 
+## 11a. Cash-leg fix trial (Nov 20, 2026)
+
+Runner FILE_FILTER trial, panel through 2026-11-20, window
+2007-01-31 → 2026-11-20 (start moves to 2007-01-30 post-fix: the first
+row is now 100% TBILL instead of all-zero, so the track starts one day
+earlier). The cash remainder now earns the synthetic-TBILL rate; the
+leverage is financed at the T-bill rate (mean TBILL weight −2.20 full /
+−2.47 notre; min −6.34 / −5.63).
+
+| Mode | Before (0% cash) | After (TBILL cash leg) | Δ CAGR |
+|---|---|---|---|
+| `rptrend_full` (runner) | 19.30% / 1.10 / −30.85% | 15.91% / 0.91 / −34.33% | −3.39pp |
+| `rptrend_notrend` (runner) | 16.60% / 0.96 / −40.08% | 13.44% / 0.78 / −40.66% | −3.16pp |
+| `rptrend_full` (standalone `main()`) | 20.03% / 1.16 / −47.50% | 15.99% / 0.92 / −49.09% | −4.04pp |
+| `rptrend_notrend` (standalone `main()`) | 17.49% / 1.01 / −44.90% | 13.55% / 0.79 / −47.09% | −3.94pp |
+
+The ~3.4–4.0pp CAGR cost is the T-bill rate charged on ~2.2–2.8x
+average net borrowing. The paper's own figures include financing, so
+this moves our figures toward the paper's. The MaxDD worsens slightly
+because the financing drag compounds through the drawdown (worst
+episode now Sep 2021 → Oct 2023, −49.09%, not yet recovered, vs
+−47.50% to Mar 2023, recovered Oct 2025 pre-fix). Golden regression
+(`tests/fixtures/expected/bhansali_rptrend.json`): the fixture panel
+yields no invested positions, so the golden now records pure TBILL
+accrual (CAGR 0.50%, final equity 1.0193, n_periods 963 unchanged;
+invested B columns still all-zero on that panel) instead of flat 1.0
+— regenerated with disclosure, per AGENT_PROCEDURES §4.3.
+
 ## 12. Known deviations
 
 - D1: Futures → ETF proxies (table in §2).
 - D2: Carry = trailing-252d total return minus trailing-252d SHY return
   (paper: futures-implied carry).
-- D3: No financing/leverage costs modeled.
+- D3: Instrument-level financing NOT modeled (paper: bonds LIBOR+50bps,
+  trend LIBOR+100bps; 5bps/trade). The CASH leg is modeled since Nov 20,
+  2026: the remainder earns the DTB3 T-bill rate (paper: LIBOR−50bps;
+  labeled gap = LIBOR-minus-T-bill spread less 50bps, small), and
+  leverage is financed at that rate via the negative TBILL weight.
 - D4: Vol target on trailing-52w covariance; paper realized ~16.2% on a
   15% target.
 - D5: Sleeves with < 0.5% trailing vol excluded from the ERC solve;
@@ -207,5 +247,7 @@ for each month-end t (need 252d sleeve history):
     B[t,SPY] = w_stocks*lever; B[t,IEF] = w_bonds*lever
     B[t,trend_universe] += w_trend*lever*Ws[t]     # += : SPY/IEF overlap
 B_d = monthly weights ffill onto daily from valid start (Convention A)
+X_d = daily relatives; X_d[TBILL] = synthetic DTB3 total-return relatives
+B_d[TBILL] = 1 - B_d[invested].sum(axis=1)   # + = idle cash earns T-bill; - = leverage financed at T-bill
 RETURN AlgoResult(X_d, B_d)
 ```

@@ -65,8 +65,12 @@ Let `r_i(t)` = expert i's return in month t, `r_p(t) = Σ w_i(t)·r_i(t)`.
   softmax(`θ·5`) = `exp(θ·5)/Σ`. Posteriors updated when `t ≥ 6`: compute each
   expert's Sharpe over the trailing 6 months (`mean/(std+1e-12)`); experts at or
   above the median Sharpe get `α_i += 1` ("success"), below-median get
-  `β_i += 1`. Note: `np.random.beta` is **unseeded** — Thompson mode is
-  non-deterministic run to run (docstring: "seeded; unseeded runs vary").
+  `β_i += 1`. Note: Thompson draws come from a **seeded** local
+  `np.random.RandomState(42)` (Nov 2026; same convention as
+  `strategy_libmeta.py`) — the mode is now deterministic and the figures
+  below are the seeded reference. Previously unseeded `np.random.beta`
+  (the docstring's old "(seeded; unseeded runs vary)" claim was false
+  for the runner path — corrected Nov 18, 2026).
 
 Weights for month t (recorded as `weights_hist[t]`) earn month t's return in
 the loop, then are shifted for execution (see §5).
@@ -109,8 +113,9 @@ B.shift(1) convention; 2009 → 2026-10-12):
 | `meta_hedge` | 13.92% | 0.83 | −33.72% |
 | `meta_hedge_aggr` | 14.32% | 0.84 | −33.72% |
 | `meta_fixedshare` | 12.47% | 0.82 | −28.53% |
-| `meta_thompson` | 9.78% | 0.90 | −20.81% (seeded; unseeded runs vary) |
+| `meta_thompson` | 8.97% | 0.85 | −21.20% (SEEDED reference, seed 42; standalone yfinance 2009→2026-11-18) |
 
+Thompson row re-baselined Nov 18, 2026 (seeded, seed 42); other rows unchanged from Oct 10, 2026.
 All improved modestly vs pre-fix. These are docstring-reported figures from the
 module author — quote with the date/window; re-run before presenting as current.
 
@@ -129,7 +134,7 @@ for t in 0..T-1:
     elif fixedshare:
         w_h = hedge-update as above; w = (1-α)*w_h + α/5
     elif thompson:
-        θ ~ Beta(α_ts, β_ts); w = softmax(θ*5)
+        θ ~ Beta(α_ts, β_ts)  # SEEDED RandomState(42); w = softmax(θ*5)
         if t >= 6: update Beta posteriors by top-half trailing-6m Sharpe
 place weights_hist[t] at end of month t−1 (Convention A); forward-fill daily
 # runner B.shift(1) gives execution timing
@@ -144,7 +149,9 @@ place weights_hist[t] at end of month t−1 (Convention A); forward-fill daily
    concept ("meta over TAA strategies") describes. The docstring's opening
    narrative ("236 strategies ARE the diverse policies") belongs to
    `strategy_metatrader_nn.py` — here the working implementation is 5 ETFs.
-3. **Thompson mode is stochastic** (unseeded `np.random.beta`) — results vary
-   run to run; the 9.78% figure is one seeded realization.
+3. **Thompson mode is SEEDED** (local `np.random.RandomState(42)`, Nov 2026) —
+   results are bit-identical run to run; the 8.97% figure is the seeded
+   reference (standalone yfinance 2009→2026-11-18). Previously stochastic
+   (unseeded `np.random.beta`); the old 9.78% was one unseeded realization.
 4. **AOR fallback** (`0.6·SPY + 0.4·AGG`) exists only in `main()`, not the
    runner path; the runner path needs real AOR prices.

@@ -2,10 +2,10 @@
  "strategy": "strategy_gtaa_agg6",
  "mode": "gtaa_agg6",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.06167899558841761,
- "sharpe": 0.7554385176934938,
- "maxdd": -0.0769327815926597,
- "final_equity": 1.2516260539101776,
+ "generated": "2026-11-28",
+ "cagr": 0.06532594583871654,
+ "sharpe": 0.7980857957082015,
+ "maxdd": -0.06935045901107284,
+ "final_equity": 1.2678252332879894,
  "n_periods": 945
 }

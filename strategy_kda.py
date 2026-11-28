@@ -102,6 +102,10 @@ CASH_ASSET = "SHY"
 ALL_ASSETS = list(set(DEFAULT_UNIVERSE + CANARY_ASSETS + [CASH_ASSET]))
 
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"DefensiveAdaptiveAssetAllocation": ["DefensiveAdaptiveAssetAllocation"]}
+
+
 class DefensiveAdaptiveAssetAllocation(Algo):
     PRICE_TYPE = "absolute"
 

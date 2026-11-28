@@ -174,6 +174,12 @@ Measured 2026-10-13, PIT, monthly signals / next-open / 2bps, 2016 →
   (full detail: `data/fcfaristocrats_validation_20261013.csv`; coverage
   stats per rebalance in `self._coverage`).
 
+Runner (Nov 11 run, after the Nov 14 #100 fill-aware-X fix): **16.58%
+CAGR / 0.86 Sharpe / −33.32% MaxDD** — reproduces the honest next-open
+equity_net exactly (verified to machine precision). The Oct 13 standalone
+figure above predates the #199/#200 month-end timing fixes; before the
+fix the runner reported 16.67% / 0.87 / −33.48%.
+
 The official index is too new (Dec 2024) for a long published track record;
 S&P's education paper on the Europe sibling cites ~+150 bps/year over its
 benchmark since 2006-04-30 with lower volatility and shallower drawdowns.

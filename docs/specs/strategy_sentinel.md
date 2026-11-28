@@ -40,6 +40,8 @@ External signal inputs (not traded):
   series to daily without an explicit extra shift).
 - **Yield curve** (GS10 − TB3MS, monthly FRED, ffilled to daily).
 - **VIX / VIX3M** (`^VIX`, `^VIX3M` downloaded at runtime via yfinance).
+  A failed/empty download raises instead of degrading the votes (Nov 2026
+  attempt-34 fix).
 - **Stress ensemble** (`strategy_stress_ensemble.StressEnsemble().stress_score`
   on SPY daily).
 

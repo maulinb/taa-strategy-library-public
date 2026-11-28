@@ -63,9 +63,12 @@ Deviations:
     only the explicitly specified 72-month/60-month/fixed versions are built.
   - Library path runs the full available window (test start 2005-01-04,
     end = latest data), not the paper's 2026-08-31 empirical cutoff.
-  - The shared runner computes summary stats frictionless from B/X and
-    ignores res.fee; net-of-cost numbers come from this file's
-    run_validation() / res.equity (precedent: strategy_brodt_regime.py).
+  - Fee twins (2026-11-20, Maulin's direction): each mode ships twice —
+    the plain mode is GROSS (res.fee = 0) and the `<mode>_net` twin
+    charges the 5bp cost. The shared runner nets res.fee out of its
+    summary stats, so the plain mode's runner numbers are gross and the
+    `_net` twin's are net of cost, matching this file's run_validation()
+    / res.equity (precedent: strategy_brodt_regime.py).
   - Dollar-neutral borrow (1%/yr): netted into the cash leg's relatives
     (BIL daily return minus 0.01/252) so the runner path reproduces the
     financing drag; documented in code and in the Algorithm Strat spec.
@@ -144,7 +147,8 @@ All observed (paper's drawdown table), reproduced in our backtest.
   that the unpublished optimizer cannot be uniquely reconstructed (our
   fitted thresholds differ from the paper's archived ones, as expected
   under local optima). The library run() path reproduces these figures to
-  within fee-accounting noise (see tests/test_gayedvix2.py).
+  within fee-accounting noise on the `<mode>_net` twins (see
+  tests/test_gayedvix2.py); the plain modes are gross of the 5bp cost.
 
 ====================================================================
 7. MAINTENANCE NOTE FOR AI AGENTS
@@ -164,6 +168,7 @@ from scipy.optimize import minimize
 
 from algo import Algo
 from result import AlgoResult
+from taa_common.metrics import perf_stats
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "data")
@@ -498,16 +503,15 @@ def simulate_dollar_neutral(dates, rets9, state, cash, cost_bps=COST_BPS, borrow
 # ---------------------------------------------------------------------------
 def _stats(equity, cash=None):
     r = equity.pct_change().dropna()
-    yrs = (equity.index[-1] - equity.index[0]).days / 365.25
-    cagr = float(equity.iloc[-1] ** (1.0 / yrs) - 1)
-    vol = float(r.std() * np.sqrt(252))
+    # Canonical definitions, proposal #34
+    s = perf_stats(equity)
     if cash is not None:
         er = r.sub(cash.reindex(r.index).fillna(0.0))
+        # PAPER-CONVENTION: excess over cash, not library canonical
+        sharpe = float(er.mean() / er.std() * np.sqrt(252)) if er.std() else np.nan
     else:
-        er = r
-    sharpe = float(er.mean() / er.std() * np.sqrt(252)) if er.std() else np.nan
-    dd = float((equity / equity.cummax() - 1).min())
-    return {"CAGR": cagr, "Vol": vol, "Sharpe": sharpe, "MaxDD": dd, "n": len(r)}
+        sharpe = s["Sharpe"]
+    return {"CAGR": s["CAGR"], "Vol": s["Vol"], "Sharpe": sharpe, "MaxDD": s["MaxDD"], "n": len(r)}
 
 
 # ---------------------------------------------------------------------------
@@ -612,7 +616,29 @@ GAYEDVIX2_MODE_REGISTRY = {
     },
 }
 
+# Fee twins (2026-11-20, Track 5, Maulin's direction): every fee-charging
+# mode ships as `<mode>_net` with the declared 5bp cost applied; the plain
+# mode is gross (res.fee = 0). The twin shares the base config exactly —
+# only `net_of_fee` / `base_mode` differ — so the rule is identical and
+# only the cost accounting changes. __init__ normalizes to base_mode.
+for _m in list(GAYEDVIX2_MODE_REGISTRY):
+    GAYEDVIX2_MODE_REGISTRY[_m + "_net"] = dict(GAYEDVIX2_MODE_REGISTRY[_m], net_of_fee=True, base_mode=_m)
+
 MODE_REGISTRY = GAYEDVIX2_MODE_REGISTRY
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "GayedVix2": [
+        "gayedvix2_rolling72",
+        "gayedvix2_rolling60",
+        "gayedvix2_fixed3312",
+        "gayedvix2_dollarneutral",
+        "gayedvix2_rolling72_net",
+        "gayedvix2_rolling60_net",
+        "gayedvix2_fixed3312_net",
+        "gayedvix2_dollarneutral_net",
+    ],
+}
 
 
 class GayedVix2(Algo):
@@ -620,7 +646,16 @@ class GayedVix2(Algo):
 
     def __init__(self, mode: str = "gayedvix2_rolling72", **kwargs):
         super().__init__(min_history_days=252 * 6, **kwargs)
-        self.mode = mode
+        key = mode if mode in GAYEDVIX2_MODE_REGISTRY else mode.lower()
+        if key not in GAYEDVIX2_MODE_REGISTRY:
+            raise ValueError(f"Unknown gayedvix2 mode: {mode}")
+        entry = GAYEDVIX2_MODE_REGISTRY[key]
+        self.net_of_fee = bool(entry.get("net_of_fee", False))
+        # Fee twins (2026-11-20): `<mode>_net` charges the declared 5bp
+        # cost; the plain mode is gross. Normalize to the base mode so
+        # the engine (exact `self.mode` branches in _mode_state and the
+        # weight builders) is identical for both variants.
+        self.mode = entry.get("base_mode", key)
 
     @staticmethod
     def from_registry(mode: str, **kwargs) -> "GayedVix2":
@@ -703,10 +738,11 @@ class GayedVix2(Algo):
         B = B.astype(np.float64)
         res = AlgoResult(X, B, initial_wealth=initial_wealth)
         # 5 bps per one-way unit of traded notional, measured on holdings
-        # after return-induced drift — the paper's cost convention. The
-        # shared runner ignores res.fee (library frictionless convention);
-        # net numbers come from run_validation() / res.equity.
-        res.fee = COST_BPS
+        # after return-induced drift — the paper's cost convention. Fee
+        # twins (2026-11-20): only `<mode>_net` charges it; the plain
+        # mode is gross (res.fee = 0). Net numbers come from
+        # run_validation() / the `_net` modes' res.equity.
+        res.fee = COST_BPS if self.net_of_fee else 0.0
         res.mode = self.mode
         return res
 

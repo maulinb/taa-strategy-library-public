@@ -2,10 +2,10 @@
  "strategy": "strategy_volweightedmom",
  "mode": "volweightedmom_standard",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.10321248762327229,
- "sharpe": 0.9466853440036814,
- "maxdd": -0.10726375471387872,
- "final_equity": 1.3458392870514875,
+ "generated": "2026-11-28",
+ "cagr": 0.09701503645846121,
+ "sharpe": 0.9926731317397279,
+ "maxdd": -0.08868160361616706,
+ "final_equity": 1.3231076591505673,
  "n_periods": 762
 }

@@ -68,6 +68,31 @@ SOURCE:
     - Our deviations: none material; real-ticker start ~2007 (DBC
       inception) vs AS 1988 index-data test.
     - Validation: see WHERE TO FIND RESULTS.
+    - _ext mode (Nov 25, 2026; low-drawdown audit §3): pctchannel_standard_ext —
+      same rules; DBC leg chain-linked from PCRIX (PIMCO CommodityRealReturn,
+      2002-07-01) at DBC's first valid date 2006-02-06 (PROXY, different
+      index: PCRIX tracks the Bloomberg Commodity index vs DBC's DBIQ
+      Optimum Yield index — never called a splice). Measured overlap cost
+      PCRIX vs DBC −0.53pp/yr (2006–2026, audit §3.2; tracking error
+      10.3%/yr). Cash is SHY (2002), not binding. Audit-estimated start
+      2005-09-30 (VNQ 2004-09-29 + 252d lookback); trial track starts
+      2005-10-14. Trial (Nov 25, 2026): full window 2005-10-14→2026-11-23,
+      6.73%/0.98/−17.61%/−6.92% (CAGR/Sharpe/MaxDD-d/MaxDD-m).
+    - KNOWN DISCREPANCY (pctchannel_standard_ext): the channel states are
+      cumulative — the _ext's states accumulate crossings from Sep 2005
+      while the original's start at 0 in Feb 2007 — so the DBC (and
+      other-asset) composites at the original's start can differ by a
+      crossing or two, and the early-overlap weights may not reproduce
+      to the digit. Measured (Nov 25, 2026): overlap-window dCAGR
+      −0.0446pp (orig 6.57% vs _ext 6.52%), 134 divergent days, first
+      2007-02-22. Verified: DBC composite Dec 2006 orig 0.75 vs _ext 1.0
+      and Jan 2007 orig −0.75 vs _ext −1.0 (one lookback's state differs
+      — a crossing in Sep 2005–Feb 2006 that only the _ext's longer
+      history catches); Feb 2007 onward composites agree (1.0) but
+      risk-parity weights still differ (DBC Feb: orig 0.171 vs _ext
+      0.119) via vol20 normalization, fading by Jul 2007. The states
+      are the honest longer-history states; resetting them at the
+      original's start would falsify the _ext.
   - NOTE 2026-10-13: removed internal .shift(1) in run_daily_direct (was double-lagging every monthly rebalance by a day under the runner's B.shift(1); B is now decision-aligned per Convention A).
 
 ALGORITHM INTUITION:
@@ -126,12 +151,13 @@ import yfinance as yf
 
 from algo import Algo
 from result import AlgoResult
+from taa_common.ext_splice import scope_like_runner, splice_and_scope
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
 # from the FRED caches; parquet/csv are files.
 DATA_SOURCES = {
-    "yahoo": ["DBC", "LQD", "SHY", "SPY", "VNQ"],
+    "yahoo": ["DBC", "LQD", "PCRIX", "SHY", "SPY", "VNQ"],
     "fmp": [],
     "fred": [],
     "parquet": [],
@@ -158,6 +184,22 @@ PCTCHANNEL_MODE_REGISTRY = {
         ),
     },
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"PercentileChannels": ["pctchannel_standard", "pctchannel_standard_ext"]}
+
+
+# --- Low-drawdown extension (Nov 25, 2026; audit §3) ---
+# pctchannel_standard_ext: same rules; the DBC leg is chain-linked from
+# PCRIX at 2006-02-06 (PROXY, different index). Overlap window reproduces
+# the original to the digit except for the cumulative channel-state
+# difference disclosed in the docstring (KNOWN DISCREPANCY). Earliest
+# honest start 2005-09-30.
+_PCTCHANNEL_EXT = dict(PCTCHANNEL_MODE_REGISTRY["pctchannel_standard"])
+_PCTCHANNEL_EXT["label"] = "Varadi Percentile Channels (standard) [extended: DBC<-PCRIX proxy]"
+_PCTCHANNEL_EXT["_ext_splice"] = {"DBC": "PCRIX"}
+PCTCHANNEL_MODE_REGISTRY["pctchannel_standard_ext"] = _PCTCHANNEL_EXT
+del _PCTCHANNEL_EXT
 
 
 # ============================================================
@@ -200,6 +242,8 @@ class PercentileChannels(Algo):
         super().__init__(min_history_months=13, **kwargs)
 
         self.config = config if config is not None else {}
+        # _ext chain-link map (None for originals): {"real": "proxy"}.
+        self._ext_splice_map = self.config.get("_ext_splice")
         tickers = self.config["tickers"]
         self.universe = list(universe)
         self.cash = tickers["cash"]
@@ -212,6 +256,18 @@ class PercentileChannels(Algo):
         self.all_assets = self.universe + [self.cash]
         self.investable = sorted(set(self.all_assets))
         self._start_date = None
+
+    def prepare_panel(self, panel: pd.DataFrame) -> pd.DataFrame:
+        """Panel contract (Nov 25, 2026): _ext modes chain-link the DBC leg
+        from PCRIX, then restrict to the investable set and trim to the
+        common valid period (run() blanket-strips, so the panel must be
+        column-scoped or the module trim re-binds the mode). Originals keep
+        the runner's exact panel: `universe`-attribute columns (the
+        investable set), common valid period (column scope)."""
+        ext = getattr(self, "_ext_splice_map", None)
+        if ext:
+            return splice_and_scope(panel, ext, self.investable)
+        return scope_like_runner(panel, self.investable, column_scope=True)
 
     # --------------------------------------------------------
     # CHANNEL STATES (daily, vectorized with carry-forward)

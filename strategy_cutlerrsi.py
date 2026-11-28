@@ -136,6 +136,9 @@ CUTLERRSI_MODE_REGISTRY = {
     "cutlerrsi_spy": {"label": "Cutler RSI on SPY", "tickers": {"risky": "SPY", "cash": CASH}},
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"CutlerRSI": ["cutlerrsi_qqq", "cutlerrsi_spy"]}
+
 RSI_PERIOD = 7
 ENTRY_CROSS = 40.0  # enter long when Cutler RSI crosses BELOW this
 EXIT_CROSS = 50.0  # exit to cash when Cutler RSI crosses ABOVE this

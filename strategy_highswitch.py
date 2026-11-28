@@ -123,6 +123,9 @@ FABERHIGH_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"FaberHighSwitch": ["faberhigh_dynamic_bond"]}
+
 
 # ============================================================
 # FABER'S 12-MONTH HIGH SWITCH

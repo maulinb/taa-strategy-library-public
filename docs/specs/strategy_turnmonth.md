@@ -127,10 +127,22 @@ diagnostics; strategy windows as stated):
   vs out-of-window **4.0 bps/day**; **34.4%** of SPY's cumulative
   log-return accrues in-window (19.1% of trading days). 6-day window:
   47.9% of cumulative log-return in 28.7% of days.
-- `tom_4d` (2007-05-30 → 2026-10-09): **3.79% CAGR / 0.47 Sharpe /
-  −15.81% MaxDD**.
-- `tom_6d` (2007-05-30 → 2026-10-09): **4.50% / 0.44 / −32.85%**.
-- `tom_spy_only` (1993-01-29 → 2026-10-09): **3.62% / 0.46 / −18.36%**.
+- `tom_4d` (2007-05-30 → 2026-10-09): **3.69% CAGR / 0.45 Sharpe /
+  −15.81% MaxDD** (Nov 11 run, after the Nov 14 #100 fix).
+- `tom_6d` (2007-05-30 → 2026-10-09): **4.28% / 0.41 / −32.85%**.
+- `tom_spy_only` (1993-01-29 → 2026-10-09): **3.55% / 0.45 / −18.36%**.
+
+Execution fix (Nov 14, 2026; #100 Pattern-A): A4 says the weights are
+calendar-known and applied directly to the day's return, but the
+runner's B.shift(1) made them earn the day AFTER the window (the
+runner reported tom_4d 3.60% / 0.41 / −27.72%, tom_6d 3.43% / 0.34 /
+−29.59%, tom_spy_only 4.35% / 0.53 / −28.96%). Now each day's weights
+are recorded one day early (B[d] = W[d+1]) so the runner's shift lands
+them on the correct day, and res.equity_net is the honest A4 equity
+(verified to machine precision). The MaxDDs above match the documented
+A4 figures exactly. This is a B-recording fix, not fill-aware X (see
+the docstring's EXECUTION NOTE for why fill-aware X cannot encode
+tom_spy_only's window-entry days).
 
 Verdict in the docstring: the anomaly's direction replicates but is
 attenuated vs the papers' "bulk" claim.

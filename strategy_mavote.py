@@ -166,6 +166,9 @@ MAVOTE_MODE_REGISTRY = {
 
 MODE_REGISTRY = MAVOTE_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"MAVote": ["ma_vote_5", "ma_vote_3", "ma_vote_binary"]}
+
 
 class MAVote(Algo):
     """Multi-moving-average voting with graduated allocation."""

@@ -9,6 +9,41 @@ SOURCE:
   - What we implemented: GT timing: UE in uptrend AND SPY below 10m SMA → swap QQQ sleeve to SHY.
   - Our deviations: 1-month UE publication lag (lookahead-bias fix); otherwise none material.
   - Validation: Ours 9.84%/0.969/-19.41% (LAA Classic Keller LAA, 2008-06-02→2026-10-08) vs SPY B&H 11.85%/0.60/−50.7%, SPY-200D 9.79%/0.78/−24.4% (same window); no paper figure on file
+  - 2026-11-24 BUG FIX (runner ue_rate wiring; defensive-extension audit
+    §7 defect 1): the generic runner path passed ue_rate only to
+    RiskAdjustedAllocation / BondUI1, so the registry rows ran with
+    ue_rate=None and the defensive (GT) leg never fired (attempt-37
+    classic/gtpp 9.50%/-28.23%, bit-identical). Fix: run_all_strategies.py
+    now passes ue_rate to LethargicAssetAllocation too, and this class
+    stores it at construction (self.ue_rate) and run() falls back to it.
+    Registry classic moves to 9.25%/-19.41% (2008-01-31→2026-11-23,
+    verified on the runner path); gtpp to 9.08%/-19.41%. The bespoke
+    "LAA ..." rows already passed UE and are unchanged.
+  - _ext_gcf MODE (Nov 25, 2026, low-drawdown extension program):
+    classic_laa_ext_gcf. Same rules and universe as Classic Keller
+    LAA, but the 25% gold sleeve is a CHAIN-LINKED series — GC=F
+    (COMEX gold futures) returns before GLD's first valid date (seam
+    2004-11-18), GLD returns after it; post-seam levels equal GLD
+    exactly. The mode holds a futures contract, not bullion, before
+    the seam — roll/contract difference disclosed; the _gcf tier
+    label marks it. GC=F first valid 2000-08-30 (verified in-panel).
+    CORRECTION to the audit's predicted start: the audit said IWD
+    (2000-05-26) binds and the start would be 2001-05-31 — that
+    assumed IEF/SHY absent, but both are in the mode's universe
+    (first valid 2002-07-30) and bind the start; the measured start
+    is 2003-07-31 (see WHERE TO FIND RESULTS). No swap was invented
+    for IEF/SHY (an IEF->VUSTX / SHY->VFISX stitch is NOT part of
+    this mode). Runs via the bespoke block in run_all_strategies.py
+    (label "LAA Classic Keller LAA_ext_gcf"); removed from MODES on
+    merge (Nov 25, 2026) so the generic runner path cannot duplicate
+    the row. The registry entry stays for from_registry.
+    identical rules/universes; the panel is scoped to the mode's own
+    universe (PANEL_UNIVERSE — no SHV, no IAU; both never held: SHV is
+    only a SHY fallback, IAU only a GLD fallback, neither ever triggers)
+    so the track record starts 2005-11-30 (GLD-bound). Verified with UE
+    on the runner path: classic_laa_ext 9.88%/1.00/-19.41%, gtpp_ext
+    9.68%/1.04/-19.41% (2005-11-30→2026-11-23); weights bit-identical to
+    the originals on the overlap (2008-01-31 onward). Originals unchanged.
   - CANONICAL PATH (Maulin decision 2026-10-15, ticket #67; interface
     standardized 2026-10-17): the mutual-fund universes from universe8.LAA
     (VFINX/NAESX/VUSTX/VFISX for GT variants) are canonical. The bespoke
@@ -53,6 +88,20 @@ WHERE TO FIND RESULTS:
   - Full library run: data/final_summary_report.csv (CAGR/Sharpe/MaxDD
     across all strategies, same window)
   - Strategy-specific: none — see paper map and full library run
+  - _ext_gcf (Nov 25, 2026, low-drawdown extension; standalone,
+    runner-equivalent panel, canonical compute_stats — runner-trial
+    verified (combined merge trial, Nov 25-26, 2026: 482 ran, 0 omitted;
+    bespoke-block row "LAA Classic Keller LAA_ext_gcf")):
+    classic_laa_ext_gcf 2003-07-31 -> 2026-11-23, 10.15%
+    CAGR / 1.050 Sharpe / -19.41% MaxDD (daily) / -18.60%
+    (monthly). Overlap vs classic_laa (2005-11-30 -> 2026-11-23):
+    dCAGR -0.00pp, dMaxDD -0.00pp, max|dret| 4.4e-16, 0 diff days —
+    PASS (digit-exact). CORRECTION to the audit's predicted start
+    2001-05-31: measured 2003-07-31 — IEF/SHY (first valid
+    2002-07-30) bind, not IWD (2000-05-26); no swap invented. The
+    bespoke "LAA Classic Keller LAA_ext_gcf" runner row landed on
+    merge (Nov 25, 2026); the mode is removed from MODES and runs
+    only via that block.
   - Plots: plots/ (dashboard PNGs named by strategy)
 
 MAINTENANCE NOTE FOR AI AGENTS:
@@ -89,6 +138,7 @@ from trading_calendar import month_end
 # from the FRED caches; parquet/csv are files.
 DATA_SOURCES = {
     "yahoo": [
+        "GC=F",
         "GLD",
         "IAU",
         "IEF",
@@ -108,6 +158,38 @@ DATA_SOURCES = {
     "parquet": [],
     "csv": [],
 }
+
+# Gold seam: GLD's first valid date (verified in-panel 2004-11-18).
+# GC=F first valid 2000-08-30 (verified in-panel).
+
+
+def _splice_gold_prices(prices: pd.DataFrame) -> pd.Series:
+    """Chain-linked gold price series (lowdd-_ext_gcf, Nov 25 2026).
+
+    GC=F (COMEX gold futures) returns before GLD's first valid date,
+    GLD returns after — the returns-space chain-link of the smartstack
+    _splice_returns precedent, expressed in levels: pre-seam levels are
+    GC=F closes scaled so GC=F at the seam equals GLD's seam close;
+    post-seam levels ARE GLD closes exactly. Daily returns of the
+    spliced series are therefore GC=F returns before the seam and GLD
+    returns after it, with no jump at the seam. NaN wherever neither
+    leg has a price (never silently filled).
+    """
+    gld = prices["GLD"].astype(float)
+    gcf = prices["GC=F"].astype(float)
+    seam = gld.dropna().index[0]
+    # Panel convention: forward-fill a leg across its own non-trading
+    # days (GC=F has no quote on 8 equity trading days pre-seam, e.g.
+    # the day after Thanksgiving; the runner's panel is ffill'd the
+    # same way). Never backfills before inception.
+    gcf = gcf.ffill()
+    gcf_at_seam = gcf.loc[:seam].dropna()
+    if len(gcf_at_seam) == 0:
+        raise ValueError("[laa2] GC=F has no valid price at/before the GLD seam")
+    scale = float(gld.loc[seam] / gcf_at_seam.iloc[-1])
+    gold = gcf * scale
+    gold.loc[seam:] = gld.loc[seam:]
+    return gold
 
 
 # ============================================================
@@ -142,9 +224,58 @@ def _build_laa2_registry():
 
 LAA2_MODE_REGISTRY = _build_laa2_registry()
 
+# Extended-window modes (defensive-extension program, Nov 24 2026):
+# same rules/universes as the named originals, but the runner panel is
+# scoped to the mode's own universe (PANEL_UNIVERSE, set in from_registry)
+# so the never-held SHV fallback in the module's DATA_SOURCES panel stops
+# binding the start. SHV never appears in any weight; post-2008 weights
+# are unchanged. Originals untouched.
+for _base in ("classic_laa", "gtpp"):
+    _cfg = dict(LAA2_MODE_REGISTRY[_base])
+    _cfg["label"] = _cfg["label"] + " (extended window)"
+    # NOTE: "mode" stays the BASE key on purpose — it is the dispatch mode
+    # run()/_compute_weights() branch on ("classic_laa" / "gtpp"). The _ext
+    # distinction lives only in the registry KEY and in PANEL_UNIVERSE
+    # (set in from_registry). Overriding "mode" to the _ext key silently
+    # matches no dispatch branch (found Nov 24: ext modes held ~100% safe
+    # in defensive months and nothing otherwise, 1.61% CAGR).
+    LAA2_MODE_REGISTRY[_base + "_ext"] = _cfg
+
+# _ext_gcf (lowdd extension, Nov 25 2026): same rules/universe as
+# classic_laa, but the 25% gold sleeve is the chain-linked GC=F -> GLD
+# series (seam 2004-11-18) built in run(). "mode" stays "classic_laa"
+# (the dispatch key) — the _ext distinction lives in the registry KEY,
+# in gold_ticker, and in the GOLD risky/pp entries. NOTE: deliberately
+# NO PANEL_UNIVERSE here — the runner's row trim must not bind on GLD
+# (the splice legs GLD/GC=F reach run() via the source-scan tickers);
+# run() builds GOLD before _prepare_prices trims on the spliced
+# universe. The bespoke "LAA Classic Keller LAA_ext_gcf" runner row
+# landed on merge (Nov 25, 2026); the mode is removed from MODES so
+# only the bespoke block runs it.
+_cfg = dict(LAA2_MODE_REGISTRY["classic_laa"])
+_cfg["label"] = _cfg["label"] + " — GC=F->GLD chain-link [_ext_gcf]"
+_cfg["gold_ticker"] = "GOLD"
+_cfg["risky_assets"] = ["QQQ", "IWD", "GOLD", "IEF"]
+_cfg["pp_weights"] = {"QQQ": 0.25, "IWD": 0.25, "GOLD": 0.25, "IEF": 0.25}
+LAA2_MODE_REGISTRY["classic_laa_ext_gcf"] = _cfg
+
 # Standard registry alias (Oct 17 2026 migration): MODE_REGISTRY is the
 # canonical name the runner's registry_for_class() discovers.
 MODE_REGISTRY = LAA2_MODE_REGISTRY
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "LethargicAssetAllocation": [
+        "classic_laa",
+        "paper",
+        "gt",
+        "gt60",
+        "gtpp",
+        "gtdual",
+        "classic_laa_ext",
+        "gtpp_ext",
+    ]
+}
 
 
 # ============================================================
@@ -167,12 +298,34 @@ class LethargicAssetAllocation(Algo):
             risky_assets=cfg["risky_assets"],
             safe_asset=cfg["safe_asset"],
             pp_weights=cfg["pp_weights"],
+            gold_ticker=cfg.get("gold_ticker", "GLD"),
             **kwargs,
         )
         algo._registry_mode = cfg["mode"]
+        if mode.endswith("_ext"):
+            # Per-mode panel (defensive-extension program, Nov 24 2026):
+            # scope the runner panel to the tickers this mode actually
+            # uses (the _prepare_prices universe) so the never-held SHV
+            # fallback in the module panel cannot truncate its history.
+            algo.PANEL_UNIVERSE = (
+                set(algo.risky_assets)
+                | {algo.safe_asset}
+                | {"QQQ", "IWD", "GLD", "IEF", "SHY", "SPY"}
+                | set(algo.pp_weights or {})
+            )
         return algo
 
-    def __init__(self, risky_assets=None, safe_asset=None, dual_lookback=12, dual_top_n=1, pp_weights=None, **kwargs):
+    def __init__(
+        self,
+        risky_assets=None,
+        safe_asset=None,
+        dual_lookback=12,
+        dual_top_n=1,
+        pp_weights=None,
+        ue_rate=None,
+        gold_ticker="GLD",
+        **kwargs,
+    ):
         super().__init__(**kwargs)
         # Defaults allow bare construction (e.g. smoke test); production
         # always passes explicit universes via the bespoke runner block.
@@ -181,6 +334,17 @@ class LethargicAssetAllocation(Algo):
         self.dual_lookback = dual_lookback
         self.dual_top_n = dual_top_n
         self.pp_weights = pp_weights or {"QQQ": 0.25, "IWD": 0.25, "GLD": 0.25, "IEF": 0.25}
+        # Gold sleeve ticker: "GLD" for the originals, "GOLD" for the
+        # _ext_gcf mode (the chain-linked GC=F -> GLD series built in
+        # run()). Every hardcoded "GLD" in _prepare_prices /
+        # _compute_weights below reads this attribute, never a literal.
+        self.gold_ticker = gold_ticker
+        # Unemployment series (FRED UNRATE), stored when the runner passes
+        # it via from_registry (Nov 24 2026 UE-leg fix). run() falls back
+        # to this when no ue_rate argument is given; the generic runner
+        # path calls run(sub) with no argument, so without this store the
+        # defensive leg silently never fires.
+        self.ue_rate = ue_rate
 
     def _prepare_prices(self, prices_daily: pd.DataFrame) -> pd.DataFrame:
         prices_daily = prices_daily.sort_index()
@@ -207,7 +371,7 @@ class LethargicAssetAllocation(Algo):
         if "VFINX" in prices_daily.columns and "SPY" not in prices_daily.columns:
             prices_daily["SPY"] = prices_daily["VFINX"]
 
-        universe = set(self.risky_assets + [self.safe_asset] + ["QQQ", "IWD", "GLD", "IEF", "SHY", "SPY"])
+        universe = set(self.risky_assets + [self.safe_asset] + ["QQQ", "IWD", self.gold_ticker, "IEF", "SHY", "SPY"])
         if self.pp_weights:
             universe |= set(self.pp_weights.keys())
 
@@ -241,7 +405,7 @@ class LethargicAssetAllocation(Algo):
         prices_m, is_defensive = self._get_signals(prices_daily, ue_rate)
 
         # Build master universe for this mode
-        universe = list(set(self.risky_assets + [self.safe_asset] + ["QQQ", "IWD", "GLD", "IEF", "SHY"]))
+        universe = list(set(self.risky_assets + [self.safe_asset] + ["QQQ", "IWD", self.gold_ticker, "IEF", "SHY"]))
         if self.pp_weights:
             universe = list(set(universe + list(self.pp_weights.keys())))
 
@@ -253,7 +417,7 @@ class LethargicAssetAllocation(Algo):
                 # Permanent Core (75% Total): 25% Value (IWD), 25% Gold (GLD), 25% Intermediate Treasuries (IEF)
                 # Active Sleeve (25% Total): 25% Growth (QQQ) in Offensive Mode, 25% Short Treasuries (SHY) in Defensive Mode
                 B.loc[date, "IWD"] = 0.25 if "IWD" in B.columns else 0.0
-                B.loc[date, "GLD"] = 0.25 if "GLD" in B.columns else 0.0
+                B.loc[date, self.gold_ticker] = 0.25 if self.gold_ticker in B.columns else 0.0
                 B.loc[date, "IEF"] = 0.25 if "IEF" in B.columns else 0.0
 
                 if is_defensive.loc[date]:
@@ -311,6 +475,17 @@ class LethargicAssetAllocation(Algo):
     def run(self, prices_daily, mode=None, ue_rate=None):
         if mode is None:
             mode = getattr(self, "_registry_mode", "classic_laa")
+        if ue_rate is None:
+            # Fall back to the series stored at construction (from_registry
+            # ue_rate kwarg, Nov 24 2026 UE-leg fix). The generic runner
+            # path calls run(sub) with no ue_rate argument.
+            ue_rate = getattr(self, "ue_rate", None)
+        if self.gold_ticker == "GOLD" and "GOLD" not in prices_daily.columns:
+            # _ext_gcf: build the chain-linked gold leg from the panel's
+            # GLD + GC=F columns before _prepare_prices trims on the
+            # spliced universe.
+            prices_daily = prices_daily.copy()
+            prices_daily["GOLD"] = _splice_gold_prices(prices_daily)
         S_clean = self._prepare_prices(prices_daily)
         prices_m, B_m = self._compute_weights(S_clean, mode, ue_rate)
 

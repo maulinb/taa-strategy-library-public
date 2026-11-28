@@ -275,6 +275,9 @@ MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"LemperiereTrend": ["lemp5_ls", "lemp5_longonly", "lemp10_ls"]}
+
 
 def main():
     from data.ensure_cache import ensure_cache

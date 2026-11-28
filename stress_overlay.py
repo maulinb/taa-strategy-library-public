@@ -17,6 +17,10 @@ import pandas as pd
 
 SAFE_TICKERS = {
     'BIL',
+    # Synthetic DTB3-accrued T-bill series (low-drawdown _ext cash leg,
+    # Nov 25 2026): the direct analogue of BIL — must never be throttled
+    # as equity, and must receive freed weight in stress.
+    'TBILL',
     'SHY',
     'IEF',
     'TLT',
@@ -74,6 +78,15 @@ def apply_stress_throttle(
 
     if safe_col is None:
         safe_col = 'BIL' if 'BIL' in B.columns else None
+        if safe_col is None:
+            # _ext modes (Nov 25 2026): the synthetic DTB3 T-bill series
+            # ("TBILL") is the cash leg — the direct analogue of BIL.
+            # Prefer it over other safe legs (e.g. IEF) so freed weight
+            # lands in cash, exactly as it does for the BIL originals.
+            # Without this, freed weight went to IEF (SPF) or a synthetic
+            # BIL column was created (Piard/SellInMay), and TBILL itself
+            # was scaled down as if it were equity.
+            safe_col = 'TBILL' if 'TBILL' in B.columns else None
         if safe_col is None:
             # use first safe-like column, else create BIL
             for c in B.columns:

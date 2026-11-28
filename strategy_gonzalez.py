@@ -182,6 +182,9 @@ GONZALEZ_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"GonzalezTAA": ["gonzalez_sharpe", "gonzalez_calmar", "gonzalez_confirmed"]}
+
 
 # ============================================================
 # MACRO DATA — Michaillat & Saez (2024) composite

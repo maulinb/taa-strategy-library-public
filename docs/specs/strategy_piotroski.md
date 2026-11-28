@@ -199,6 +199,12 @@ at the top; F alone trails badly (large-cap, not Piotroski's high-BM
 universe). Validation files: `data/piotroski_validation_20261010.csv`,
 `data/piotroski_grid_cells_20261010.csv`.
 
+**Re-measured 2026-11-15 (#41/#43, same window/panels, next-open,
+2bps):** mom_3x2 16.95%/0.90/−38.71%, strong_mom 18.11%/0.80/−37.76%,
+only 10.37%/0.61/−38.31%, mom_only 18.04%/0.73/−38.48%. Drift vs Oct 10
+is a data-vintage/baseline anomaly (baseline panels irreproducible —
+the Oct 16 snapshot is gone); no logic change.
+
 ## 12. Known deviations from the source papers
 
 1. **Annual → TTM-quarterly** F-score (needs 8 quarters history, not

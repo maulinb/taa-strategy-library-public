@@ -16,7 +16,12 @@ SOURCE:
     to curve inversion, range-based Fed Funds condition).
   - Our deviations: ECRI WLI/WLIg are proprietary and not freely
     available — replaced by a FRED composite proxy [R1-R3] (inverted
-    claims + SPX + yield spread + permits, z-scored); WLIg via the
+    claims + SPX + yield spread + permits, z-scored). All four proxy
+    components load from the shared data/fred_cache.csv (ICSA weekly at
+    native frequency; DGS10/TB3MS/PERMIT monthly); a missing component
+    raises instead of degrading the proxy (audit D1 fix, Nov 2026 — the
+    Nov 14-15 rerun's vrba figures were computed on a silently degraded
+    stocks-only proxy and are NOT canonical). WLIg via the
     reverse-engineered ECRI formula; 30-day min holding period [R7];
     RecessionAlert RFE not implemented (paid subscription; paper shows
     +0.19-0.28%/yr impact).
@@ -127,9 +132,15 @@ BUT the ECRI WLI/WLIg data is proprietary and NOT freely available:
       - Yield spread: 10y Treasury minus 3m T-bill (daily)
       - Building permits, new private housing units (PERMIT, monthly)
     Each component is z-scored on a trailing 5-year window, then
-    equal-weighted. The proxy is shifted: WLI_used = proxy_z + 5.0, so
-    the level sits in roughly the 2-8 range (paper's (WLI-50)/10 gives
-    ~0-10). The shift value 5.0 is OUR SPEC.
+    equal-weighted. All four load from the shared data/fred_cache.csv
+    (ICSA at native weekly frequency; DGS10/TB3MS/PERMIT monthly —
+    the spread is therefore a monthly step function at weekly frequency,
+    where the pre-fix code used live daily yields). A missing component
+    raises RuntimeError — the proxy NEVER runs degraded (audit D1 fix,
+    Nov 2026: the old live-download path failed under TAA_OFFLINE=1 and
+    silently dropped 3 of 4 components). The proxy is shifted:
+    WLI_used = proxy_z + 5.0, so the level sits in roughly the 2-8 range
+    (paper's (WLI-50)/10 gives ~0-10). The shift value 5.0 is OUR SPEC.
   [R2] WLIg PROXY: ECRI's WLIg formula was reverse-engineered (Banerji
     1999, via Vrba/Lischka/van Vuuren): WLIg = 100*((MA1/MA2)^(52/26.5))-100
     where MA1 = 4-week MA of WLI, MA2 = 52-week MA of MA1. We apply the
@@ -164,7 +175,7 @@ ALGORITHM INTUITION:
   Bets that the macroeconomic regime (growth × inflation, Fed policy stance) determines which assets outperform, and that positioning for the current regime beats static allocation. Different assets win in different macro environments.
 
 WHEN IT WORKS:
-  Clear macro regimes — disinflationary growth (stocks), stagflation (commodities/gold), deflationary busts (bonds). 2021-2022 inflation regime rewarded macro-aware rotation. Validated: vrba_lei_proxy (2010 spec, P0 bugs fixed) 8.68%/0.71/-33.72% (2014-2026, SPY/BIL); vrba_2013 8.45%/0.70/-33.72% vs paper 13.48%/yr (1966-2013, ex-div, cash at Fed Funds). Appendix C signal match: 2/25 (2010), 1/25 (2013) — honest negative: the FRED proxy does not reproduce ECRI WLI dynamics. Note: fixing the P0 bugs (Oct 2026) REDUCED CAGR from 9.77% to 8.68% — the bugs were accidentally beneficial on proxy data. See research/vrba_paper_review_20261014.md.
+  Clear macro regimes — disinflationary growth (stocks), stagflation (commodities/gold), deflationary busts (bonds). 2021-2022 inflation regime rewarded macro-aware rotation. Validated (audit D1 re-measurement, Nov 15 2026, cache-only 4-component WLI proxy): vrba_lei_proxy (2010 spec) 9.57%/0.67/-33.72% (2014-05-28→2026-11-10, SPY/BIL); vrba_2010 identical 9.57%/0.67/-33.72%; vrba_2013 8.93%/0.62/-33.72% vs paper 13.48%/yr (1966-2013, ex-div, cash at Fed Funds). The Nov 14-15 full-library rerun figures (5.91%/0.47) ran on a silently degraded stocks-only proxy and are NOT canonical. Appendix C signal match: 2/25 (2010), 1/25 (2013) — honest negative: the FRED proxy does not reproduce ECRI WLI dynamics. Note: fixing the P0 bugs (Oct 2026) REDUCED CAGR from 9.77% to 8.68% — the bugs were accidentally beneficial on proxy data. See research/vrba_paper_review_20261014.md.
 
 WHEN IT DOESN'T:
   Regime identification is hard in real time — data lags, revisions, and false signals. Transitional periods where the regime is ambiguous cause whipsaws. Many macro-regime models are reconstructions with lookahead risk in the regime dating.
@@ -328,32 +339,43 @@ VRBA_MODE_REGISTRY = {
 
 MODE_REGISTRY = VRBA_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"Vrba": ["vrba_lei_proxy", "vrba_2010", "vrba_2013"]}
+
 
 # ============================================================
 # DATA — WLI proxy construction [R1]
 # ============================================================
-def _load_fred_col(series_id, bypass_cache=False):
-    """Load one series from the local FRED cache, or directly from FRED.
+def _load_fred_col(series_id):
+    """Load one FRED series from the shared local cache (data/fred_cache.csv).
 
-    If bypass_cache=True, fetches directly from FRED at native frequency
-    (e.g., weekly for ICSA) instead of using the monthly cache.
+    Cache-only (audit D1, Nov 2026): the cache is the ONLY source. The old
+    live-download path (bypass_cache=True via pandas_datareader) failed
+    under TAA_OFFLINE=1 and the caller silently dropped the component, so
+    all 3 vrba modes ran on a stocks-only WLI proxy and still reported OK.
+    A missing cache file, a missing column, or an all-NaN series raises
+    RuntimeError naming the rebuild step (python3 data/pull_fred_cache.py)
+    instead of degrading. Never add a live-download fallback here.
     """
-    if bypass_cache:
-        import datetime
-
-        from pandas_datareader import data as web
-
-        s = web.DataReader(series_id, "fred", start=datetime.datetime(1960, 1, 1))[series_id]
-        return s.astype(float).ffill()
+    if not os.path.exists(FRED_CACHE):
+        raise RuntimeError(
+            f"[strategy_vrba] FRED cache missing: {FRED_CACHE}. Rebuild it with: python3 data/pull_fred_cache.py"
+        )
     fred = pd.read_csv(FRED_CACHE, parse_dates=["DATE"])
     fred = fred.set_index("DATE").sort_index()
     if series_id not in fred.columns:
-        # Try downloading
-        from data_loader import load_fred_series
-
-        s = load_fred_series(series_id, start="1960-01-01")
-        return s
-    return fred[series_id].astype(float)
+        raise RuntimeError(
+            f"[strategy_vrba] FRED {series_id} not in {FRED_CACHE}. "
+            "Rebuild it with: python3 data/pull_fred_cache.py "
+            "(the builder pulls every series in data/pull_fred_cache.py SERIES)."
+        )
+    s = fred[series_id].astype(float)
+    if s.dropna().empty:
+        raise RuntimeError(
+            f"[strategy_vrba] FRED {series_id} in {FRED_CACHE} has no observations. "
+            "Rebuild it with: python3 data/pull_fred_cache.py"
+        )
+    return s
 
 
 def _build_wli_proxy(prices_daily):
@@ -363,12 +385,17 @@ def _build_wli_proxy(prices_daily):
     forward-filling to daily for the EMA calculations) reduces noise vs
     computing z-scores on daily data.
 
-    Components (all from FRED, available from 1967):
-      - ICSA (initial claims, weekly): inverted, so higher = better
+    Components (all from data/fred_cache.csv, available from 1967):
+      - ICSA (initial claims, weekly, native frequency in the cache):
+        inverted, so higher = better
       - S&P 500 (weekly close): log level
-      - Yield spread DGS10 - TB3MS (weekly avg)
+      - Yield spread DGS10 - TB3MS (monthly in the cache, ffilled to
+        weekly below — the cache stores both series monthly)
       - PERMIT (building permits, monthly): log level, ffilled to weekly
     Each z-scored on a trailing 5-year window (weekly), equal-weighted.
+    FAILS LOUDLY (audit D1, Nov 2026): a missing component raises
+    RuntimeError instead of silently dropping from the composite — the
+    4-component proxy must never degrade to fewer components.
     Returns daily Series of WLI_used = proxy_z + WLI_PROXY_SHIFT.
     """
     idx = prices_daily.index
@@ -377,34 +404,32 @@ def _build_wli_proxy(prices_daily):
 
     comps = {}
 
-    # 1. Inverted initial claims (weekly) — bypass monthly cache [R1]
-    try:
-        icsa = _load_fred_col("ICSA", bypass_cache=True).dropna()
-        icsa_w = icsa.resample("W-FRI").last()
-        comps["claims"] = -icsa_w  # invert: lower claims = better
-    except Exception as e:
-        print(f"  [vrba] ICSA claims component failed ({e}); composite will lack claims")
+    # 1. Inverted initial claims (weekly, from the FRED cache [R1])
+    icsa = _load_fred_col("ICSA").dropna()
+    icsa_w = icsa.resample("W-FRI").last()
+    comps["claims"] = -icsa_w  # invert: lower claims = better
 
     # 2. S&P 500 log level (weekly close)
     spx = prices_daily["SPY"].astype(float)
     spx_w = spx.resample("W-FRI").last()
     comps["stocks"] = np.log(spx_w)
 
-    # 3. Yield spread 10y - 3m (weekly avg)
-    try:
-        dgs10 = _load_fred_col("DGS10", bypass_cache=True).dropna()
-        tb3m = _load_fred_col("TB3MS", bypass_cache=True).dropna()
-        spread_w = (dgs10 - tb3m).resample("W-FRI").mean()
-        comps["spread"] = spread_w
-    except Exception as e:
-        print(f"  [vrba] yield-spread component failed ({e}); composite will lack spread")
+    # 3. Yield spread 10y - 3m (weekly mean; monthly cache series ffilled
+    # to weekly in the z-score loop below)
+    dgs10 = _load_fred_col("DGS10").dropna()
+    tb3m = _load_fred_col("TB3MS").dropna()
+    spread_w = (dgs10 - tb3m).resample("W-FRI").mean()
+    comps["spread"] = spread_w
 
     # 4. Building permits (monthly log level, ffilled to weekly)
-    try:
-        permit = _load_fred_col("PERMIT", bypass_cache=True).dropna()
-        comps["permit"] = np.log(permit)
-    except Exception as e:
-        print(f"  [vrba] building-permits component failed ({e}); composite will lack permits")
+    permit = _load_fred_col("PERMIT").dropna()
+    comps["permit"] = np.log(permit)
+
+    if len(comps) != 4:
+        raise RuntimeError(
+            f"[strategy_vrba] WLI proxy has {len(comps)}/4 components "
+            f"({sorted(comps)}); refusing to run degraded (audit D1, Nov 2026)."
+        )
 
     # Align to weekly, z-score on trailing 5y (260 weeks), equal-weight
     zs = []

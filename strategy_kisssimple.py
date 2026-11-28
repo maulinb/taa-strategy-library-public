@@ -169,6 +169,9 @@ KISSSIMPLE_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"KissSimple": ["kisssimple_top3", "kisssimple_top3_skip1", "kisssimple_filtered"]}
+
 
 # ============================================================
 # ALGO

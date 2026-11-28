@@ -2,10 +2,10 @@
  "strategy": "strategy_sector_hec",
  "mode": "hec_macro",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": -0.002080602739324866,
- "sharpe": 0.013382945585584971,
- "maxdd": -0.1879648103471071,
- "final_equity": 0.9896483647786976,
+ "generated": "2026-11-28",
+ "cagr": -0.0018298475402861447,
+ "sharpe": 0.017375538598311386,
+ "maxdd": -0.1750064872126721,
+ "final_equity": 0.9908913862295394,
  "n_periods": 1259
 }

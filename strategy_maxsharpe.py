@@ -56,6 +56,16 @@ SOURCE:
   - What we implemented: Each month-end, average two long-only max-Sharpe (tangency) portfolios on SPY/IEF/LQD/VNQ: one on trailing 36m month-end data, one on trailing 12m ("Momentum and Markowitz" leg). Weights sum to 100%, no cash/leverage, applied the following month.
   - Our deviations: rf=0 for the tangency (write-up unstated); SLSQP min w'Cov w s.t. w'mu=1 reformulation; equal-weight fallback when all trailing means <= 0 or optimizer fails (A3).
   - Validation: sanity-validated only (bond tilt in stress years, equity tilt in bulls, no all-zero months); no published CAGR/Sharpe to match against.
+  - _ext mode (Nov 25, 2026; low-drawdown audit §3): maxsharpe_standard_ext —
+    same rules; VNQ leg chain-linked from VGSIX (Vanguard REIT Index,
+    1996-05-13) at VNQ's first valid date 2004-09-29 (SPLICE, same index:
+    both track the MSCI US REIT index). Measured overlap cost VGSIX vs
+    VNQ −0.10pp/yr (2004–2026, audit §3.2). Next binder LQD 2002-07-30
+    + 36m tangency warmup → earliest start 2005-07-29. Trial (Nov 25,
+    2026): overlap window reproduces the original to the digit (36m/12m
+    windows fully post-seam at the original's Sep 2007 start; SLSQP
+    deterministic); full window 2005-07-29→2026-11-23, 6.81%/0.75/
+    −28.17%/−26.37% (CAGR/Sharpe/MaxDD-d/MaxDD-m).
 
 ALGORITHM INTUITION:
   Bets that the ex-post efficient portfolio is a better forward allocation than heuristics: the 36-month tangency leg estimates the long-run risk/return trade-off, while the 12-month leg tilts toward whatever worked recently (momentum capture). Averaging the two blends strategic estimation with tactical responsiveness. Long-only keeps it implementable.
@@ -106,12 +116,13 @@ from scipy.optimize import minimize
 
 from algo import Algo
 from result import AlgoResult
+from taa_common.ext_splice import scope_like_runner, splice_and_scope
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
 # from the FRED caches; parquet/csv are files.
 DATA_SOURCES = {
-    "yahoo": ["IEF", "LQD", "SPY", "VNQ"],
+    "yahoo": ["IEF", "LQD", "SPY", "VGSIX", "VNQ"],
     "fmp": [],
     "fred": [],
     "parquet": [],
@@ -142,6 +153,20 @@ MAXSHARPE_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"MaxSharpe": ["maxsharpe_standard", "maxsharpe_standard_ext"]}
+
+
+# --- Low-drawdown extension (Nov 25, 2026; audit §3) ---
+# maxsharpe_standard_ext: same rules; the VNQ leg is chain-linked from
+# VGSIX at 2004-09-29 (SPLICE, same MSCI US REIT index). Overlap window
+# reproduces the original to the digit. Earliest honest start 2005-07-29.
+_MAXSHARPE_EXT = dict(MAXSHARPE_MODE_REGISTRY["maxsharpe_standard"])
+_MAXSHARPE_EXT["label"] = "AllocateSmartly Max Sharpe (36m + 12m tangency blend) [extended: VNQ<-VGSIX splice]"
+_MAXSHARPE_EXT["_ext_splice"] = {"VNQ": "VGSIX"}
+MAXSHARPE_MODE_REGISTRY["maxsharpe_standard_ext"] = _MAXSHARPE_EXT
+del _MAXSHARPE_EXT
+
 
 # ============================================================
 # MAX SHARPE (SPIN)
@@ -169,6 +194,8 @@ class MaxSharpe(Algo):
         super().__init__(min_history_months=37, **kwargs)
 
         self.config = config if config is not None else {}
+        # _ext chain-link map (None for originals): {"real": "proxy"}.
+        self._ext_splice_map = self.config.get("_ext_splice")
         cfg = MAXSHARPE_MODE_REGISTRY.get(mode, MAXSHARPE_MODE_REGISTRY["maxsharpe_standard"])
         self.universe = list(universe if universe is not None else cfg["universe"])
         self.lookbacks = list(lookbacks if lookbacks is not None else cfg["lookbacks"])
@@ -177,6 +204,18 @@ class MaxSharpe(Algo):
         self.fallback_months = []  # month-ends with equal-weight fallback
         self._start_date = None
         self._monthly_weights = None  # kept for sanity reporting
+
+    def prepare_panel(self, panel: pd.DataFrame) -> pd.DataFrame:
+        """Panel contract (Nov 25, 2026): _ext modes chain-link the VNQ leg
+        from VGSIX, then restrict to the universe and trim to the common
+        valid period (run() blanket-strips, so the panel must be
+        column-scoped or the module trim re-binds the mode). Originals keep
+        the runner's exact panel: `universe`-attribute columns, common
+        valid period (column scope)."""
+        ext = getattr(self, "_ext_splice_map", None)
+        if ext:
+            return splice_and_scope(panel, ext, self.universe)
+        return scope_like_runner(panel, self.universe, column_scope=True)
 
     # --------------------------------------------------------
     # VALID START DATE

@@ -11,7 +11,8 @@ against. Audit (2026-10-12): VIX taken from the price panel's `^VIX`
 column (same Yahoo data as the old live download, reproducible from local
 cache); live `yf.download` is only a fallback; byte-identical backtest vs
 the download path (16.1192% / 1.3866 / −15.637%).
-**Spec scope:** the single registry mode `haa_vrp`. The class overrides
+**Spec scope:** two registry modes: `haa_vrp` and the extended-window
+proxy `haa_vrp_ext` (Nov 24, 2026; HAA Gold GLD base — see §1). The class overrides
 `_compute_monthly_weights` (note: NOT `_compute_monthly_weights_haa`) and
 `run_daily_direct`; the VRP override is layered on top of the inherited
 HAA-Gold monthly weights.
@@ -21,8 +22,23 @@ HAA-Gold monthly weights.
 | Mode | Base rule | Overlay |
 |---|---|---|
 | `haa_vrp` | HAA Gold (`haa_gold_standard`): TIP canary, top-4 of 10 by 13612U, best-of-IEF/BIL defense | When HAA would go 100% defensive AND VRP > trailing-252d 80th percentile → hold 50% SPY / 50% defensive pick instead |
+| `haa_vrp_ext` | HAA Gold (`haa_gold_standard_ext`): same rule, GLD for GLDM | Same VRP overlay as `haa_vrp` |
 
 Exactly one registry mode.
+
+**Extended mode `haa_vrp_ext` (Nov 24, 2026, defensive-extension
+program, pushed to the honest limit per Maulin's Nov 24 amendment):**
+identical rules on the HAA Gold pushed base (GLD for GLDM, EFA for VEA,
+VFISX for BIL — the VFISX defensive-leg meaning change applies). The VRP
+input is NOT the binder: `^VIX` runs from 1990 and the VRP needs ~273d
+warmup, satisfied 15+ years before the proxied start — no earlier-VRP
+reconstruction is needed. Binder becomes DBC (Feb 2006) → window starts
+2007-02-28. RETURNS to the GFC set. The original mode is unchanged.
+**MaxDD note:** the pushed MaxDD (−21.31%) is the full GFC peak-to-trough
+(May 21, 2008 → Mar 9, 2009); the GLD-only version's −18.90% missed the
+May–Jul 2008 leg (window started mid-decline). The VRP overlay's 50% SPY
+early entries during the decline account for the gap vs pure HAA Gold on
+the same window (−15.70%).
 
 ## 2. Universe (exact tickers and roles)
 
@@ -138,6 +154,15 @@ live-download fallback.
   MaxDD** — byte-identical between the panel-`^VIX` path and the old live-
   download path. (Window dates not recorded in the audit comment; compare
   against HAA Gold standalone in the full library report.)
+- Extended mode `haa_vrp_ext` (runner path, re-verified Nov 24,
+  2026): **11.45% CAGR / 0.90 Sharpe / −21.31% MaxDD**
+  (2007-02-28 → 2026-11-23). Intermediates: GLD-only 12.14% / 0.98 /
+  −18.90% (2008-07-31 → 2026-11-23); EFA-only 11.65% / 0.94 / −18.90%
+  (2008-05-30 → 2026-11-23). The pushed MaxDD is the full GFC
+  peak-to-trough (May 21, 2008 → Mar 9, 2009); see §1 MaxDD note.
+  Original mode re-run on the same panel: 14.73% / 1.15 / −18.90%
+  (2019-06-28 → 2026-11-23; CAGR drift vs attempt-37's 14.34% is panel
+  vintage; MaxDD identical).
 - Status: original research; validation = internal consistency, not an
   external replication.
 

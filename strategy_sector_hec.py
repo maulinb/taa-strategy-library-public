@@ -49,14 +49,21 @@ SOURCE:
   - Validation: VERIFIED NEGATIVE. The macro engine shows no out-of-sample
     predictive power: rank-IC ~0.0075, t-stat 0.27 over 210 months. Their
     claimed 3.17% / 0.7082 / -6.72% (Mar 2010-Dec 2024) does NOT replicate.
-    Faithful-code replication on the same window (monthly-sampled):
-    0.68% / 0.16 / -8.30% (our 11-ticker universe; daily-sampled 0.68% /
-    0.11 / -12.45%) or 0.52% / 0.07 / -21.42% (their 9-ticker universe,
-    XLRE/XLC commented out in their config.py). This port was verified
-    behaviorally identical to the forensic reference implementation
-    (/tmp/hec/hec_faithful.py): stats match to 4dp on both universes.
-    (An interim 2.11%/0.37/-17.53% figure from the forensic handoff was
-    not reproducible from the final faithful code and is superseded.)
+    Faithful-code replication on the same window, re-measured 2026-11-14
+    (data to 2026-10-29; Convention-A Bm relabel below):
+    monthly-sampled 0.22% / 0.04 / -17.65% (our 11-ticker universe;
+    daily-sampled 0.22% / 0.04 / -18.78%); full window 2009-03-31 ->
+    2026-10-29: 0.23% / 0.04 / -18.78%. The previously recorded
+    0.68% / 0.16 / -8.30% (monthly) and 0.68% / 0.11 / -12.45% (daily)
+    do NOT reproduce from the current code on the stated window — the
+    true old code (pre-fix, calendar labels) gives 0.23% / 0.04 /
+    -18.71% daily and 0.23% / 0.04 / -17.58% monthly, so the gap is
+    pre-existing, not caused by the timing fix (which moves the paper
+    window by ~0.01pp). The forensic reference implementation
+    (/tmp/hec/hec_faithful.py) is no longer available to re-derive the
+    0.68% figure from. (An interim 2.11%/0.37/-17.53% figure from the
+    forensic handoff was not reproducible from the final faithful code
+    and is superseded.)
     Kept as a DOCUMENTED NEGATIVE — do not delete; the failure mode
     (data-snooped 42-feature macro model, 24-36m windows) is instructive.
 
@@ -102,7 +109,7 @@ WHEN IT DOESN'T:
   In practice (verified negative): regime breaks invalidate trailing betas;
   long flat-macro stretches where forecasts are noise; the 2011-2015
   commodity-bear and 2022 hiking cycle both produced deep drawdowns
-  (-17.53% faithful replication vs -6.72% claimed).
+  (-18.78% faithful replication on the paper window vs -6.72% claimed).
 
 PAPER-UNIQUE ITEMS:
   Ridge alpha=4.0, 36m/24m beta window (incl. month t), dense-rank
@@ -117,7 +124,7 @@ DRAWDOWN ANATOMY:
   - Episode: 2011-2015 commodity bear (our faithful replication)
     Cause: grinding bear in energy/materials; macro forecasts noise
     Mechanism: L/S book bled on both legs as trailing betas lagged
-    Depth: part of the -15.63% full-window MaxDD (2009-2026, daily)
+    Depth: part of the -18.78% full-window MaxDD (2009-2026, daily)
     Lesson: [observed] macro timing adds no protection in slow grinds.
   - Episode: 2020 COVID crash
     Cause: exogenous shock, factor exposures whipsawed
@@ -134,6 +141,13 @@ DRAWDOWN ANATOMY:
 WHERE TO FIND RESULTS:
   - Paper map: data/paper_algorithm_map.csv (search for this filename)
   - Strategy-specific: data/hec_validation_20261011.csv
+  - Runner validation (trial 2026-11-14, 9 modes, 0 omitted):
+    hec_macro 2020-06-30 -> 2026-11-13: -1.12% / -0.13 / -19.71%
+    (was -1.20% / -0.14 / -19.39% on the Nov 11 run; fix moves
+    ~+0.08pp). Runner window starts 2020-06-30 (panel trim to the
+    declared 11-ETF universe + beta warmup) vs standalone
+    2009-03-31 — a pre-existing runner-window difference, identical
+    pre/post fix, so the before/after is apples-to-apples.
   - Forensic notes: /tmp/hec/ (hec_faithful.py reference implementation)
   - Plots: plots/ (dashboard PNGs named by strategy)
 
@@ -567,6 +581,16 @@ class HECMacroSector(Algo):
         f_sm = f_sm.where(~crisis_m, np.minimum(f_sm, 1.0))  # crisis cap 1.0
         Bm = Bm.mul(f_sm, axis=0)
 
+        # Convention A (fixed 2026-11-14, forensic audit batch 2): Bm is
+        # labeled by CALENDAR month-ends (resample("ME").last() above), so
+        # the runner's single shift would land new weights one trading day
+        # late per month. Remap each label to the last trading day
+        # at/before it, so the decision is recorded at the signal close
+        # and the runner's shift executes from the next trading day.
+        # (Signal computation above is untouched — only the labels move.)
+        t_sig = [px.index[px.index <= me][-1] for me in Bm.index]
+        Bm.index = pd.DatetimeIndex(t_sig)
+
         # --- to daily, next-open execution ---
         combined = Bm.index.union(px.index).sort_values()
         B_d = Bm.reindex(combined).ffill().reindex(px.index)
@@ -587,6 +611,9 @@ class HECMacroSector(Algo):
 
 MODE_REGISTRY = {k: HECMacroSector for k in HEC_MODE_REGISTRY}
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"HECMacroSector": ["hec_macro"]}
+
 
 def _load_sector_prices():
     px = pd.read_parquet(SECTOR_PARQUET)
@@ -601,12 +628,14 @@ def main():
     for mode in HEC_MODE_REGISTRY:
         algo = HECMacroSector.from_registry(mode)
         res = algo.run_daily_direct(px)
-        port = (res.B * (res.X - 1)).sum(axis=1)
-        # fees already applied inside AlgoResult; use its equity if available
-        try:
-            equity = res.equity_curve if hasattr(res, "equity_curve") else (1 + port).cumprod()
-        except Exception:
-            equity = (1 + port).cumprod()
+        # Convention-A port: B holds decision weights, so the single
+        # execution shift puts positions on from the next trading day
+        # (fixed 2026-11-14: Bm relabeled to last trading days; the old
+        # unshifted (res.B * (res.X - 1)) port would now earn the decision
+        # day at the new weights). res.equity is the same Convention-A
+        # series (fees, if any, already applied inside AlgoResult).
+        port = (res.B.shift(1) * (res.X - 1)).sum(axis=1)
+        equity = res.equity
         first = (res.B.abs().sum(axis=1) > 1e-12).idxmax()
         equity = equity.loc[first:]
         stats = compute_stats(equity)

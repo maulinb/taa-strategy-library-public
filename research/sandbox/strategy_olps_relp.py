@@ -60,6 +60,18 @@ SOURCE:
         (1 - gam*turnover) * (b'x) rather than solving the paper's
         Eq. (1) balance equation exactly; the difference is second-order
         in gam = 2bp.
+  - REPORTING BASIS — KNOWN DISCREPANCY (disclosed Nov 2026): the
+    next-open, 2bps-costed accounting above describes the strategy's
+    internal validation curve (res.equity_net). The runner-facing
+    B_d/X_d pair returned alongside it is plain close-to-close and
+    costless (Convention A): X_d is NOT given the fill-aware encoding
+    the root OLPS siblings received in the Nov 2026 Pattern-A fix, so
+    if this file is ever run by the library runner, the reported
+    figures would be close-execution/costless, not the equity_net
+    basis. This file is QUARANTINED (see QUARANTINE.md) and is not in
+    full library runs; the discrepancy is disclosed here so a future
+    promotion must resolve it (fill-aware X, as in the siblings)
+    rather than inherit it silently.
   - Validation: honest -- the paper's datasets are unavailable, so no
     verified replication is claimed. Paper headline (cited, not
     verified): top cumulative wealth in 13/18 dataset x cost settings
@@ -123,7 +135,8 @@ DRAWDOWN ANATOMY:
 
 WHERE TO FIND RESULTS:
   - Paper map: data/paper_algorithm_map.csv (strategy_olps_relp.py rows).
-  - Full library run: data/final_summary_report.csv (after re-run).
+  - Full library run: NOT included while quarantined (no rows in
+    data/final_summary_report.csv).
   - Strategy-specific validation: research/olps_relp_20261012.csv.
 
 MAINTENANCE NOTE FOR AI AGENTS:

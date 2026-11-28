@@ -2,10 +2,10 @@
  "strategy": "strategy_faabestfolio",
  "mode": "faa_bestfolio_top3",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.044312140676808776,
- "sharpe": 0.5200153201044416,
- "maxdd": -0.15782131645886788,
- "final_equity": 1.20773513543591,
+ "generated": "2026-11-28",
+ "cagr": 0.0017318042005067813,
+ "sharpe": 0.15464404584890398,
+ "maxdd": -0.03606258727570222,
+ "final_equity": 1.0075607650126432,
  "n_periods": 1097
 }

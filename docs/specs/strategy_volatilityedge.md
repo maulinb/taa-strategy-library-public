@@ -1,12 +1,15 @@
-# Implementation Spec — The Volatility Edge (Concretum Group, dual-signal VIX ETN)
+# Implementation Spec — The Volatility Edge (Zarattini, Mele & Aziz 2025, dual-signal VIX ETN)
 
 **File:** `strategy_volatilityedge.py` (class `VolatilityEdge`)
-**Source:** Concretum Group, "The Volatility Edge: A Dual Approach For
-VIX ETNs Trading" (published 2025-06-25, updated 2026-03-12); paper
-page: https://concretumgroup.com/the-volatility-edge-a-dual-approach-for-vix-etns-trading/;
+**Source:** Zarattini, Mele & Aziz (2025), "The Volatility Edge: A Dual
+Approach for VIX ETNs Trading", Swiss Finance Institute Research Paper
+No. 25-91, SSRN 5316487 (https://ssrn.com/abstract=5316487); rules
+implemented from Concretum Group's writeup of the same-titled piece
+(first author Carlo Zarattini is Concretum Group):
+https://concretumgroup.com/the-volatility-edge-a-dual-approach-for-vix-etns-trading/;
 rules writeup: https://concretumgroup.substack.com/p/automating-a-volatility-strategy
 (IBKR automation article; rules fully transparent + public notebook).
-Saved at `docs/literature/web/volatilityedge-concretum/source.md`.
+Concretum writeup saved at `docs/literature/web/volatilityedge-concretum/source.md`.
 **Replication status:** RULE REPLICATION of the paper's final
 (dual-signal) strategy from the published rules; 5th place Quantpedia
 Awards 2026. **Promoted 2026-10-17** (full §4.2 promotion checklist

@@ -2,10 +2,10 @@
  "strategy": "strategy_econmoat",
  "mode": "econmoat",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.12400379763704916,
- "sharpe": 0.8262311249319317,
- "maxdd": -0.24980214341479356,
- "final_equity": 1.9047025379092786,
+ "generated": "2026-11-28",
+ "cagr": 0.12285141426287693,
+ "sharpe": 0.8252686238141139,
+ "maxdd": -0.2529046484866435,
+ "final_equity": 1.8939637904332924,
  "n_periods": 1389
 }

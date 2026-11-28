@@ -10,7 +10,9 @@ was standardized to MODE_REGISTRY + from_registry on 2026-10-17 (logic,
 thresholds, universes unchanged). The bespoke runner block
 (`"LAA {label}"` rows in run_all_strategies.py) remains the production path;
 MODE_REGISTRY provides the standard interface with identical universes.
-**Spec scope:** all 6 modes in `LAA2_MODE_REGISTRY` (= `MODE_REGISTRY`).
+**Spec scope:** all 6 modes in `LAA2_MODE_REGISTRY` (= `MODE_REGISTRY`),
+plus the extended-window modes `classic_laa_ext` / `gtpp_ext` (Nov 24,
+2026; same rules/universes, per-mode panel — see §7).
 
 ## 1. Modes
 
@@ -22,6 +24,8 @@ MODE_REGISTRY provides the standard interface with identical universes.
 | `gt60` | VFINX, NAESX, VUSTX | VFISX | Offensive: 60% risky EW / 40% safe; defensive: 100% safe |
 | `gtpp` | VFINX, SCGDX, VUSTX, VFISX | VFISX | Permanent-portfolio mix (see §2 quirk); defensive: 100% safe |
 | `gtdual` | VFINX, NAESX, VUSTX | VFISX | Offensive: top-1 by 12m momentum (positive only) at 100%; defensive: 100% safe |
+| `classic_laa_ext` | QQQ, IWD, GLD, IEF | SHY | Identical to `classic_laa`; panel scoped to the mode's own universe (no SHV/IAU) → first weight 2005-11-30 |
+| `gtpp_ext` | VFINX, SCGDX, VUSTX, VFISX | VFISX | Identical to `gtpp`; panel scoped to the mode's own universe (no SHV/IAU) → first weight 2005-11-30 |
 
 (Universes verified against `universe8.LAA` on 2026-10-18.)
 
@@ -122,6 +126,28 @@ panel (fail loudly).
   signals are unaffected by pre-trimming (verified by construction).
   The track-record start moves with the runner's trim date, but no signal
   value changes.
+- **Extended-window modes (Nov 24, 2026):** `classic_laa_ext` /
+  `gtpp_ext` declare `PANEL_UNIVERSE` (set in `from_registry`) = the
+  mode's own `_prepare_prices` universe, so the runner panel is scoped to
+  the tickers the mode actually uses. The module panel's SHV (first valid
+  2007-01-11, never held — only a SHY fallback) and IAU (2005-01-28,
+  never held — only a GLD fallback) stop binding the start; the binder
+  becomes GLD (2004-11-18) and the first weight is 2005-11-30. Signals
+  are trailing-only, so post-2008 weights are bit-identical to the
+  originals (verified: max |Δw| = 0.00 on 4,908 overlap days).
+- **UE-leg fix (Nov 24, 2026; audit §7 defect 1):** the generic runner
+  path passed `ue_rate` only to `RiskAdjustedAllocation` / `BondUI1`, so
+  the registry rows ran with `ue_rate=None` and the defensive leg never
+  fired (attempt-37 classic/gtpp 9.50%/−28.23%, bit-identical). The fix
+  has two parts, both required: (1) `run_all_strategies.py` now passes
+  `ue_rate` to `LethargicAssetAllocation` too; (2) this class stores it
+  (`__init__` `ue_rate` → `self.ue_rate`) and `run()` falls back to the
+  stored series when no `ue_rate` argument is given — the generic path
+  calls `run(sub)` with no argument, so the runner one-liner alone does
+  nothing (verified: without part 2 the registry rows stay 9.50%). With
+  the fix, registry classic = 9.25%/−19.41%, gtpp = 9.08%/−19.41%
+  (2008-01-31 → 2026-11-23). The bespoke runner block passes `ue_rate`
+  explicitly and is unchanged.
 
 ## 8. Rebalance schedule and execution timing
 
@@ -154,6 +180,18 @@ From the file's SOURCE block (Oct 8, 2026 validation):
   −19.41% MaxDD** (2008-06-02 → 2026-10-08), vs SPY B&H 11.85% / 0.60 /
   −50.7% and SPY-200D 9.79% / 0.78 / −24.4% on the same window. No paper
   figure on file.
+
+**Nov 24, 2026 — UE-leg fix + extended windows** (runner-path proofs on
+the 2026-11-23 panel; see §7):
+
+- Registry originals with the UE leg live: `classic_laa` **9.25% /
+  0.93 / −19.41%**, `gtpp` **9.08% / 0.98 / −19.41%**
+  (2008-01-31 → 2026-11-23). Attempt-37 (dead UE) was 9.50% / 0.87 /
+  −28.23% for both — the MaxDD move −28.23% → −19.41% is the bug fix,
+  not tuning.
+- Extended windows (with UE): `classic_laa_ext` **9.88% / 1.00 /
+  −19.41%**, `gtpp_ext` **9.68% / 1.04 / −19.41%**
+  (2005-11-30 → 2026-11-23).
 
 **STALE — re-run before quoting:** the Oct 8 figures predate the Oct 18
 panel-contract resolution (§7). §7 argues signals are unaffected, but the
@@ -195,3 +233,30 @@ for T in Pm.index[12:]:                   # first 12 month-ends: warmup
 B_d = B_m reindexed to daily S index, ffill (Convention A — consumer applies B.shift(1))
 portfolio daily return: r(d) = Σ_i B_i(d-1) × (X_i(d) - 1), X = pct_change gross returns
 ```
+
+## `_ext_gcf` mode (low-drawdown extension, Nov 25, 2026)
+
+`classic_laa_ext_gcf`: same classic-LAA rules; the gold leg is a
+CHAIN-LINKED series — GC=F (COMEX gold futures) returns before GLD's
+first valid date (seam 2004-11-18), GLD returns after it; post-seam
+levels equal GLD exactly. Built by `_splice_gold_prices()` in `run()`
+before `_prepare_prices`; every hardcoded "GLD" in `_prepare_prices` /
+`_compute_weights` (classic branch) reads the `gold_ticker` parameter
+(default "GLD"; the `_ext` registry entry sets "GOLD"). The mode holds
+a futures contract, not bullion, before the seam — roll/contract
+difference disclosed; the `_gcf` tier label marks it. Deliberately NO
+PANEL_UNIVERSE (the runner row trim must not bind on GLD; the splice
+legs reach `run()` via source-scan tickers).
+
+| Mode | New start | CAGR / Sharpe / MaxDD-d / MaxDD-m | Overlap vs original |
+|---|---|---|---|
+| `classic_laa_ext_gcf` | 2003-07-31 | 10.15% / 1.050 / -19.41% / -18.60% | digit-exact (dCAGR -0.00pp, max\|dret\| 4.4e-16, 0 diff days) — PASS |
+
+Window end 2026-11-23. CORRECTION to the audit's predicted start
+2001-05-31: measured 2003-07-31 — IEF/SHY (first valid 2002-07-30)
+bind, not IWD (2000-05-26); no swap invented. Figures standalone,
+runner-equivalent panel, canonical `compute_stats`; runner-trial verified
+(combined merge trial, Nov 25-26, 2026: 482 ran, 0 omitted). Runner wiring:
+this mode runs via the bespoke block in `run_all_strategies.py` (label
+"LAA Classic Keller LAA_ext_gcf"); removed from MODES on merge
+(Nov 25, 2026) so the generic path cannot duplicate the row.

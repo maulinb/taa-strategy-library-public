@@ -77,6 +77,23 @@ WHERE TO FIND RESULTS:
     across all strategies, same window)
   - Strategy-specific: none — see paper map and full library run
   - Plots: plots/ (dashboard PNGs named by strategy)
+  - _ext MODES (low-drawdown extension, Nov 25 2026 — branch
+    batch/lowdd-ext-D1, merged Nov 25, 2026): adapt_lookback_ext /
+    adapt_volregime_ext hold the synthetic DTB3 T-bill series (TBILL)
+    as the cash leg instead of the BIL fund; rules unchanged.
+    Cash-leg construction: _synthetic_tbill_prices (this file; ivy /
+    kalmantrend construction — monthly DTB3/12 accrued at the prior
+    month-end rate, spread geometrically over the month's trading
+    days). Seam: none — TBILL is a series, not a splice. BIL is HELD
+    by both originals (100% cash when momentum is negative; TLT is
+    the defensive leg only in adapt_volregime). KNOWN DISCREPANCY vs
+    the build list: adapt_volregime_ext starts ~2003-07-31, not
+    1994-01-31 — TLT is a held leg (first valid 2002-07-30) and binds
+    after the 252d warmup. adapt_lookback_ext starts 1994-01-31 as
+    listed. Measured overlap cost and full-window figures: see
+    docs/specs/strategy_adaptive.md and the batch-D1 report
+    (lowdd_ext_batch_D1_2026-11-25.md). No stress throttle on any
+    adapt mode.
 
 MAINTENANCE NOTE FOR AI AGENTS:
   If you modify this strategy's logic, thresholds, universe, rebalance
@@ -92,6 +109,9 @@ MAINTENANCE NOTE FOR AI AGENTS:
   "needs review" rather than leaving it wrong.
 """
 
+import os
+from functools import lru_cache
+
 import numpy as np
 import pandas as pd
 import yfinance as yf
@@ -106,9 +126,9 @@ from trading_calendar import month_end
 DATA_SOURCES = {
     "yahoo": ["BIL", "GLD", "SPY", "TLT"],
     "fmp": [],
-    "fred": [],
+    "fred": ["DTB3"],
     "parquet": [],
-    "csv": [],
+    "csv": ["fred_cache.csv"],
 }
 
 CITATIONS = {
@@ -139,7 +159,76 @@ MODE_PARAMS = {
         "tickers": {"equity": "SPY", "bond": "TLT", "cash": "BIL"},
         "universe": ["SPY", "TLT", "BIL"],
     },
+    # _ext modes (low-drawdown extension, Nov 25 2026): the held BIL
+    # cash leg is replaced by the synthetic DTB3 T-bill series (TBILL;
+    # see _synthetic_tbill_prices below). BIL the fund starts
+    # 2007-05-30 and binds the originals. Rules unchanged. No stress
+    # throttle on any adapt mode (absent from stress_throttle_map.csv).
+    # NOTE (code read, corrects the build list): adapt_volregime HOLDS
+    # TLT as its defensive leg (high-vol + positive momentum), so its
+    # _ext start is governed by TLT (2002-07-30) + the 252d momentum
+    # warmup (~2003-07-31), NOT 1994-01-31 as the build list claimed.
+    # adapt_lookback holds SPY + cash only, so its _ext starts
+    # 1994-01-31 as listed. Measured figures: see the batch-D1 report.
+    "adapt_lookback_ext": {
+        "tickers": {"equity": "SPY", "cash": "TBILL"},
+        "universe": ["SPY", "TBILL"],
+    },
+    "adapt_volregime_ext": {
+        "tickers": {"equity": "SPY", "bond": "TLT", "cash": "TBILL"},
+        "universe": ["SPY", "TLT", "TBILL"],
+    },
 }
+
+
+# ============================================================
+# SYNTHETIC T-BILL CASH LEG (low-drawdown _ext, Nov 25, 2026)
+# ============================================================
+# Same PIT-fixed construction as strategy_ivy.py /
+# strategy_kalmantrend.py: monthly simple return = (DTB3 annualized %)
+# / 12, spread evenly (geometric) across the month's trading days,
+# accruing at the rate observed at the end of month m-1 — the rate
+# actually known when month m begins. Validated Nov 2026 (ivy):
+# 1.52% CAGR vs BIL's 1.39% over 2007-05-30 -> 2026-11-10 (gap ~
+# BIL's expense ratio; the synthetic series carries no fund fee).
+# The _ext modes hold TBILL, never VFISX (VFISX is 1-3y duration,
+# not cash — audit §3.1 rule 4 / §4).
+
+
+def _repo_data_path(*parts):
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", *parts)
+
+
+@lru_cache(maxsize=1)
+def _load_dtb3():
+    """Daily 3-month T-bill rate (annualized %, FRED DTB3), local cache."""
+    from data_loader import load_fred_with_fallback
+
+    dtb3 = load_fred_with_fallback("DTB3", csv_path=_repo_data_path("fred_cache.csv"), force_local=True)
+    if dtb3 is None or dtb3.dropna().empty:
+        raise ValueError("FRED DTB3 unavailable — cannot build T-bill leg.")
+    return dtb3.ffill()
+
+
+def _synthetic_tbill_prices(dates: pd.DatetimeIndex, dtb3: pd.Series) -> pd.Series:
+    """Daily synthetic T-bill total-return price series (see above)."""
+    dtb3 = dtb3.reindex(dates).ffill().bfill()
+    me = dtb3.dropna(how="all").groupby(dtb3.dropna(how="all").index.to_period("M")).tail(1)
+    me.index = pd.DatetimeIndex(me.index).to_period("M").to_timestamp("M")
+    monthly_ret = me / 100.0 / 12.0
+    # Shift by one month: month m's accrual uses month m-1's month-end
+    # rate. The first month has no prior rate; the bfill below covers
+    # that single edge month.
+    monthly_ret = monthly_ret.set_axis(monthly_ret.index.to_period("M")).shift(1)
+    monthly_ret.index = monthly_ret.index.to_timestamp("M")
+    month_end = dates.to_period("M").to_timestamp("M")
+    months = pd.DatetimeIndex(sorted(set(month_end)))
+    r_m = monthly_ret.reindex(months).ffill().bfill()
+    n_days = month_end.value_counts()
+    r_m_day = r_m.reindex(month_end).to_numpy()
+    n_day = n_days.reindex(month_end).to_numpy()
+    r_d = (1.0 + r_m_day) ** (1.0 / n_day) - 1.0
+    return pd.Series(1.0 + r_d, index=dates).cumprod()
 
 
 class AdaptiveAlgo(Algo):
@@ -174,16 +263,26 @@ class AdaptiveAlgo(Algo):
         return self.run_daily_direct(S)
 
     def run_daily_direct(self, prices_daily, initial_wealth=1.0):
+        # _ext modes: the runner's panel carries no TBILL column (it is
+        # a synthetic series, not a ticker) — build it on the handed
+        # index from FRED DTB3 before selecting the legs. Fails loudly
+        # if DTB3 is unavailable; never silently degrades to 0% cash.
+        if "TBILL" in self.tickers:
+            prices_daily = prices_daily.copy()
+            prices_daily["TBILL"] = _synthetic_tbill_prices(prices_daily.index, _load_dtb3())
         px = prices_daily[self.tickers].dropna(how="all")
         px.pct_change()
 
-        if self.mode == "adapt_lookback":
+        # Dispatch on the base mode: _ext modes share the original's
+        # rule (only the cash leg differs).
+        mode = self.mode.removesuffix("_ext")
+        if mode == "adapt_lookback":
             B_d = self._adaptive_lookback(px)
-        elif self.mode == "adapt_hothand":
+        elif mode == "adapt_hothand":
             B_d = self._hot_hand(px)
-        elif self.mode == "adapt_ddlev":
+        elif mode == "adapt_ddlev":
             B_d = self._dd_leverage(px)
-        elif self.mode == "adapt_volregime":
+        elif mode == "adapt_volregime":
             B_d = self._vol_regime(px)
 
         X_d = px.pct_change(fill_method=None).add(1.0).fillna(1.0)
@@ -339,6 +438,18 @@ class AdaptiveAlgo(Algo):
 
 
 MODE_REGISTRY = {k: AdaptiveAlgo for k in MODE_PARAMS}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "AdaptiveAlgo": [
+        "adapt_lookback",
+        "adapt_hothand",
+        "adapt_ddlev",
+        "adapt_volregime",
+        "adapt_lookback_ext",
+        "adapt_volregime_ext",
+    ]
+}
 
 
 def main():

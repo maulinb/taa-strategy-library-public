@@ -197,6 +197,9 @@ EFASPY_MODE_REGISTRY = {
 
 MODE_REGISTRY = EFASPY_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"EFASpySpread": ["efaspy_roc", "efaspy_sma"]}
+
 
 class EFASpySpread(Algo):
     """Time-series momentum on the dollar-neutral EFA/SPY spread.

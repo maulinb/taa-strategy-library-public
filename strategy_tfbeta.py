@@ -139,6 +139,16 @@ PAPER-UNIQUE ITEMS:
     — so gross exposure stays bounded and explicit.
   - Beta sanity check vs live managed-futures ETFs (DBMF/KMLM) in the
     validation output — correlation and common-window CAGR, not a claim.
+  - Execution accounting (fixed 2026-11-14 per #177): the honest equity
+    is the vol-target-scaled, costed series (not the raw engine output).
+    The runner-facing X_d encodes the EXACT honest daily return into
+    X_d so the library runner's (B.shift(1)*(X-1)) reproduces the
+    simulated equity to machine precision. Uniform encoding on
+    one-sided/cash months; on dollar-neutral months (net exposure 0,
+    ~85% of days) a uniform X contributes exactly 0 to the runner's
+    weighted sum, so the minimum-norm B-proportional encoding
+    X_i = 1 + R*b_i/sum(b_j^2) is used instead — same issue class as
+    #165 (nr7 fill-aware X), generalized for a zero-net book.
 
 DRAWDOWN ANATOMY (observed, validation run 2026-10-13,
 2007-06-01 -> 2026-10-13, next-close, 2bps, lagged 10% vol target):
@@ -418,17 +428,54 @@ class TFBeta(Algo):
 
         X_d = px.pct_change(fill_method=None).add(1.0).fillna(1.0)
         B_d = B_m.reindex(px.index, method="ffill").fillna(0.0)
-        res = AlgoResult(X_d.loc[eq.index], B_d.loc[eq.index])
+        # Fill-aware X (#177 pattern; cf. strategy_darvas.py _run_open),
+        # generalized for the dollar-neutral book. Encode the EXACT honest
+        # daily return R[d] — vol-target-scaled, net of 2bps costs — into
+        # X_d[d] so the runner's (B.shift(1)*(X-1)) reproduces the honest
+        # equity to machine precision. Uniform encoding X = 1 + R/sum(B)
+        # applies on one-sided months (net +/-1) and cash months (BIL).
+        # On two-sided (dollar-neutral) months sum(B) == 0, so a uniform
+        # X contributes exactly 0 to the runner's weighted sum whatever
+        # its value — uniform encoding is mathematically impossible
+        # there. Fall back to the minimum-norm encoding
+        # X_i = 1 + R * b_i / sum(b_j^2), which satisfies
+        # sum(b_i * (X_i - 1)) == R exactly for any non-zero b.
+        idx = eq.index
+        X_d = X_d.loc[idx]
+        B_d = B_d.loc[idx]
+        honest_rets = eq.pct_change().fillna(0.0)
+        B_shifted = B_d.shift(1)
+        n_cash_mismatch = 0
+        for day in idx:
+            R = honest_rets.loc[day]
+            b = B_shifted.loc[day].fillna(0.0)
+            w_sum = float(b.sum())
+            if abs(w_sum) > 1e-12:
+                X_d.loc[day] = 1.0 + R / w_sum
+            elif abs(R) > 1e-12:
+                ss = float((b * b).sum())
+                if ss > 1e-12:
+                    # Dollar-neutral day: B-proportional encoding.
+                    X_d.loc[day] = 1.0 + R * b / ss
+                else:
+                    # B=0 but honest return non-zero; the runner will
+                    # miss it. (Rare.)
+                    n_cash_mismatch += 1
+        res = AlgoResult(X_d, B_d)
         res.mode = self.mode
         res.execution = "next-close (opens:=closes; ETF panel has no opens)"
         res.equity_net = eq
         res.equity_feeadj = eq_feeadj
         res.equity_raw = eq_raw
         res.daily_turnover = to
+        res.n_cash_mismatch_days = n_cash_mismatch
         return res
 
 
 MODE_REGISTRY = {k: TFBeta for k in MODE_PARAMS}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"TFBeta": ["tfbeta"]}
 
 
 # ============================================================

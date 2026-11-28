@@ -56,6 +56,15 @@ z12 = winsorized cross-sectional z-score of v12 (clip at ±3.0)
 ```
 
 z-scores are cross-sectional (mean/std across stocks on that date), winsorized at ±3.0.
+**PIT-first (corrected Nov 2026):** at scheduled reviews the z-scores
+are computed over PIT members only (each value standardized over the
+members with a valid value for that horizon), matching the adhoc path.
+Before Nov 2026 the scheduled path standardized over the FULL panel
+(all ever-members, including stocks not in the index at the review and
+delisted names) and PIT-filtered afterwards, so non-members' momentum
+polluted the standardization. Effect: −0.11pp (condrebal) / −0.18pp
+(plain) CAGR, −0.3pp MaxDD; the shipped numbers were slightly
+flattered by the lookahead.
 
 ### 4b. Scheduled reviews (May and November; both modes)
 
@@ -132,15 +141,16 @@ No published figures exist (methodology doc). The docstring records only measure
 internal-validation facts — do NOT fabricate per-mode CAGR/Sharpe/MaxDD:
 
 - Measured window: **1997-05-30 → 2026-10-09** (from the DRAWDOWN ANATOMY header).
-- `msci_condrebal` vs `msci_plain`: condrebal **trails plain by 0.6pp CAGR** and draws
-  down 1.4pp deeper on this window (the trigger buys freshness at the cost of whipsaw).
+- `msci_condrebal` vs `msci_plain`: condrebal **trails plain by 0.85pp CAGR** and draws
+  down 1.3pp deeper on this window (the trigger buys freshness at the cost of whipsaw).
+  Condrebal 13.85%/0.61/−53.87% vs plain 14.70%/0.64/−52.61% (Nov 2026, PIT-first z-scores).
 - Trigger fired in 2008-10 (delta +56.7%), 2001-10, 2002-08, 2020-04 (delta +238%),
   2011-09, 2018-03 (observed in the backtest).
-- `msci_condrebal` worst drawdown: −53.41% (peak 2007-12-26, trough 2009-03-05,
-  recovered 2012-12-18); second: −51.32% (dot-com); third: −35.77% (COVID).
+- `msci_condrebal` worst drawdown: −53.87% (peak 2007-12-26, trough 2009-03-09,
+  recovered 2013-01-15); second: −50.28% (dot-com); third: −35.74% (COVID).
 - Both modes are benchmarked against SPY buy-and-hold on the same window in `main()`.
 
-## 10. Known deviations from the methodology (D1–D7, all documented, none silent)
+## 10. Known deviations from the methodology (D1–D8, all documented, none silent)
 
 - **D1:** Universe is S&P 500 PIT members (parquet), not the MSCI USA parent (~600 names).
 - **D2:** Vt parent index = SPY (turtle_etf_ohlc), not the MSCI USA index itself.
@@ -152,6 +162,9 @@ internal-validation facts — do NOT fabricate per-mode CAGR/Sharpe/MaxDD:
 - **D6:** Trading-day offsets (126/252/21) instead of calendar-month endpoints.
 - **D7:** Trigger needs 12 delta observations; backtest starts at the first scheduled
   review on/after 24 months of panel data.
+- **D8 (CORRECTED Nov 2026):** the scheduled path used to compute z6/z12 over the FULL
+  panel and PIT-filter afterwards; it now standardizes over PIT members only, matching
+  the adhoc path. Effect: −0.11pp (condrebal) / −0.18pp (plain) CAGR, −0.30/−0.31pp MaxDD.
 
 ## 11. Ambiguity flags (code is normative; say so)
 

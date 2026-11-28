@@ -186,6 +186,9 @@ SOP_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"SOP": ["sop_timing", "sop_scaled"]}
+
 
 # ============================================================
 # DATA

@@ -345,6 +345,9 @@ class FaberHysteresis(Algo):
 
 MODE_REGISTRY = {k: FaberHysteresis for k in MODE_PARAMS}
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"FaberHysteresis": ["faber_hysteresis_base", "faber_rsgated"]}
+
 
 def main():
     from utils_plotting import compute_stats

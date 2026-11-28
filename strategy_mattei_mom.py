@@ -213,3 +213,6 @@ MODE_REGISTRY = {
         "description": "Mattei (2018) Bottom 6: equal-weight ranks 3-8 of 8 asset classes by prior-year return, annual rebalance (contrarian tilt).",
     },
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"MatteiMomentumAlgo": ["mattei_top4", "mattei_top6", "mattei_middle6", "mattei_bottom6"]}

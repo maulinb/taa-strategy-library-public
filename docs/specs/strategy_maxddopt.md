@@ -80,11 +80,27 @@ i.e. maximize the minimum daily portfolio return over the trailing
 window — the paper's linearization of "minimize maximum drawdown."
 Variables: n+1 = 5 (x₁..x₄, y); constraints: T+2 = 254.
 
-**[D5] Fallback chain:** if the LP is infeasible/unbounded or the
-solver raises (e.g. every asset has negative trailing mean, so no
-feasible x satisfies `mu·x >= 0` with the ceiling) → use **previous
-month's weights** (initialized to 1/4 each); a warning is logged. The
-solved vector is clipped to [0, 0.5] and renormalized to sum 1.
+**[D5] Fallback chain (#27, Nov 14 2026; QF-02 counting):** (1) if the
+LP is infeasible (HiGHS status 2), retry ONCE with `rho` relaxed to just
+below the max achievable trailing mean under the 50% ceiling (greedy fill
+by descending `mu` at `max_w`, minus 1e-12), and log the relaxation with
+the `rho` / `mu.max()` / max-achievable numbers; (2) only if the retry
+also fails, use **previous month's weights**; the failure is counted and
+logged, and the run raises if the first attempted rebalance fails (no
+previous weights exist) or if >25% of attempted rebalances fail
+(`OPT_FAIL_MAX_RATE`, issue #24). NOTE: the issue's literal patch
+(`rho_eff = mu.max()`) does NOT work — with the 0.5 ceiling the max
+achievable mean is below `mu.max()` unless the top two means tie, so the
+literal retry stays infeasible; the corrected relaxation (max achievable
+mean) is what is implemented. The solved vector is clipped to [0, 0.5]
+and renormalized to sum 1. Retry count depends on the panel: main() on the
+raw CSV fires 5 retries in the 2008-2026 run (Jul-Oct 2022, Feb 2023);
+the runner fires 3 (Aug-Oct 2022 only) because its panel (ffill + weekday
+filter) retains ~171 ffilled market-holiday rows, so the 252-row window
+spans ~243 trading days and Jul 2022 / Feb 2023 solve at rho=0 there.
+Old fallback on the raw panel reused June 2022 weights through Jul-Oct
+(4 months); on the runner panel it reused July 2022 weights through
+Aug-Oct (3 months). Neither stale-reuse occurs after the fix.
 
 **Honest caveat (the paper's own):** the LP maximizes the worst DAILY
 return — a proxy for peak-to-trough max drawdown, not the drawdown
@@ -103,7 +119,7 @@ itself.
 
 | Decision | Rule |
 |---|---|
-| LP infeasible / solver failure | Previous month's weights (then 1/4 equal weight at inception) |
+| LP infeasible / solver failure | Retry once with rho relaxed to just below the max achievable trailing mean under the 50% ceiling (#27); if still infeasible, previous month's weights, counted (`res.opt_failures`); raise if first rebalance fails or >25% fail |
 | NaN anywhere in the 252-day return window | Month skipped (prior weights persist via ffill) |
 | Fewer than 252 daily-return rows before a month-end | Month skipped |
 | LP solution | Clipped to [0, 0.5], renormalized to sum 1 |
@@ -143,29 +159,46 @@ itself.
 
 ## 10. Reference results (for validation, not for fitting)
 
-From `data/maxddopt_validation_20261013.csv` (measured 2026-10-13,
-2008-05-30 → 2026-10-13):
+Two self-consistent number sets (same code, different panel
+construction — see §4/[D5]):
 
-- `maxddopt`: **2.82% CAGR / 0.845 Sharpe / −14.58% MaxDD**.
+**Runner (library ground truth, ffill + weekday panel, 2008-05-30 →
+2026-11-13, Nov 14 2026 trial):**
+- Before (old code, replicated on the current panel): **2.79% CAGR /
+  0.838 Sharpe / −15.36% MaxDD**, terminal 1.6620.
+- After (#27 fix, live runner trial + exact standalone replication):
+  **2.81% CAGR / 0.839 Sharpe / −15.31% MaxDD**, terminal 1.6668.
+- Retry months in the runner: Aug-Oct 2022 (3). The pre-fix runner
+  trial (2.82% / 0.845 / −14.58%) ran on the pre-refresh panel and is
+  NOT comparable — the Nov 14 21:40 top-up added the ffilled holiday
+  rows that move the levels; the same-panel replication above is the
+  valid comparison.
+
+**main() (raw CSV panel, `python3 strategy_maxddopt.py`, 2008-05-30 →
+2026-11-14):**
+- Before: **2.82% CAGR / 0.845 Sharpe / −14.58% MaxDD**, terminal 1.6697.
+- After: **2.88% CAGR / 0.839 Sharpe / −14.89% MaxDD**, terminal 1.6900.
+- Retry months: Jul-Oct 2022 + Feb 2023 (5).
 - Average mix: BIL 0.50 (at the ceiling) / IEF 0.36 / SPY 0.09 /
   GLD 0.05 — minimax on worst daily return pins the lowest-worst-day
   asset.
 
-Drawdown anatomy (observed; see file docstring §5):
-- Worst −14.58%: peak 2020-08-06 → trough 2022-10-20 → recovered
-  2024-09-10. The 2022 rate shock: IEF drew down ~−18%; the 50% BIL
+Drawdown anatomy (observed; main() path — see file docstring §5):
+- Worst −14.89%: peak 2020-08-06 → trough 2022-09-26 → recovered
+  2024-08-13. The 2022 rate shock: IEF drew down ~−18%; the 50% BIL
   ceiling capped the hedge. Mechanism: minimax protects against the
-  worst DAY, not a grinding multi-month repricing.
+  worst DAY, not a grinding multi-month repricing. (Runner path:
+  −15.31%, same peak/trough, recovered 2024-09-13.)
 - Second −5.37%: GFC (peak 2008-08-28 → trough 2008-10-27) — shallow
   by construction (sat in BIL/IEF going in).
 - Third −4.37%: COVID (peak 2020-02-21 → trough 2020-03-18) — the
   objective's home turf; dodged the March gap days.
 
-**Status:** figures dated 2026-10-13, consistent with the Convention-A
-execution the code documents. Quote with the date; re-verify after any
-runner change (the Oct-18 panel-contract change is default-trim, which
-matches this strategy's internal re-trim, so no behavior change is
-expected).
+**Status:** figures dated 2026-11-14 (supersede the 2026-10-13 figures:
+2.82% / 0.845 / −14.58% was the PRE-fix level). Quote with the date and
+the panel (runner vs main()); re-verify after any runner change (the
+Oct-18 panel-contract change is default-trim, which matches this
+strategy's internal re-trim, so no behavior change is expected).
 
 The paper's Table 2 (OOS COVID window: MD 9.4% 3-month return / −3.3%
 MaxDD vs Markowitz 5.7% / −6.1%) is a short-window result, not a
@@ -179,8 +212,11 @@ long-horizon CAGR table — no long-horizon paper figures exist to match.
 - **[D3]** Walk-forward monthly (paper: one 3-month train / 3-month
   test split, Feb–May 2020 → May–Aug 2020).
 - **[D4]** Model 6 MILP not implemented (documented, §9).
-- **[D5]** Fallback: previous month's weights, then equal weight, if
-  the LP is infeasible.
+- **[D5]** Fallback chain (#27): retry once with rho relaxed to just below
+  the max achievable trailing mean under the 50% ceiling (NOT the issue's
+  literal `rho_eff = mu.max()`, which stays infeasible under the ceiling);
+  then previous month's weights (counted, QF-02); raise if the first
+  rebalance fails or >25% of rebalances fail.
 
 ## 12. Pseudocode
 
@@ -197,7 +233,11 @@ for each month-end me (loc = position in dret):
               s.t. y - R[t]·x <= 0  for t=1..252
                    -mu·x <= -rho
                    sum(x) = 1,  0 <= x <= 0.5        # scipy linprog, HiGHS
-    if infeasible/solver error: w = previous month's w (init 1/4 each)
+    if infeasible (status 2): retry once with rho_eff = max achievable
+       trailing mean under the 0.5 ceiling (greedy fill by descending mu,
+       minus 1e-12); log rho / mu.max() / max achievable (#27)
+    if still infeasible: w = previous month's w (counted, QF-02);
+       raise if first rebalance fails or >25% of rebalances fail
     else: w = clip(x, 0, 0.5); w = w / sum(w)
     Wm[me] = w
 B_d = Wm forward-filled on trading days, trimmed to first valid row

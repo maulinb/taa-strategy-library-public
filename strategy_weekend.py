@@ -192,6 +192,9 @@ MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"WeekendEffect": ["weekend_avoid", "weekend_hold"]}
+
 
 def main():
     from data.ensure_cache import ensure_cache

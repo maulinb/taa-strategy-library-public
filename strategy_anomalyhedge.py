@@ -167,6 +167,9 @@ ANOMALYHEDGE_MODE_REGISTRY = {
 
 MODE_REGISTRY = ANOMALYHEDGE_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"AnomalyHedge": ["anomalyhedge_longonly", "anomalyhedge_longshort"]}
+
 # 60/40 base weights
 _W60, _W40 = 0.60, 0.40
 _STRESS_DD = 0.10  # 60/40 drawdown threshold that arms the overlay

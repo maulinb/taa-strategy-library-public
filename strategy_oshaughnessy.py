@@ -102,14 +102,23 @@ PAPER-UNIQUE ITEMS:
     half-turnover. Between rebalances positions ride (no monthly churn).
 
 DRAWDOWN ANATOMY:
-  (From Oct 12, 2026 validation; episode decomposition not yet run.)
-  - Cornerstone Value loads financials/energy/utilities by construction;
-    expect its worst episodes to coincide with sector stress (Mar-2020
-    energy/dividend cuts; 2022 rate shock on yield names) rather than
-    broad-market beta alone.
-  - Tiny Titans: the book's own warning applies — 39% annual std means
-    -50% single years are in-sample. Our 2020-2026 window includes the
-    Mar-2020 small-cap crash; expect the MaxDD there.
+  (Observed, total-return panel Nov 2026, equity_net; episode
+  attribution inferred — needs review via holdings-level
+  decomposition.)
+  - Cornerstone Value: worst -40.47%, peak 2020-01-17, trough
+    2020-03-23, recovered 2021-01-06 (Mar-2020 energy/dividend cuts
+    on a yield-loaded book). Second -15.60%, peak 2024-11-29, trough
+    2025-04-08, recovered 2025-08-22 (2025 tariff drawdown).
+  - Cornerstone Growth: worst -45.13%, peak 2020-02-12, trough
+    2020-03-23, recovered 2020-11-24. Second -21.99%, peak
+    2022-04-20, trough 2022-09-26, recovered 2023-12-14 (2022
+    growth drawdown). Growth draws down deeper than Value in both
+    crashes — momentum-on-value has no defensive tilt.
+  - Tiny Titans: worst -24.00%, peak 2025-02-18, trough 2025-04-08,
+    recovered 2025-07-23 (2025 tariff drawdown, not Mar-2020).
+    Second -22.49%, peak 2021-11-16, trough 2022-09-26, recovered
+    2023-07-28. Small-cap momentum whipsaws hardest in rate-shock
+    regimes.
   - Observed vs inferred: MaxDD depths observed; episode attribution
     inferred — needs review via holdings-level decomposition.
 
@@ -152,14 +161,14 @@ DATA_SOURCES = {
     "yahoo": ["SPY"],
     "fmp": [],
     "fred": [],
-    "parquet": ["sp500_ohlcv.parquet", "sp600_ohlcv.parquet", "fundamentals_ttm_pit.parquet"],
+    "parquet": ["sp500_ohlcv_tr.parquet", "sp600_ohlcv_tr.parquet", "fundamentals_ttm_pit.parquet"],
     "csv": ["divyield_ttm.csv"],
 }
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "data")
-SP500_OHLCV = os.path.join(DATA, "sp500_ohlcv.parquet")
-SP600_OHLCV = os.path.join(DATA, "sp600_ohlcv.parquet")
+SP500_OHLCV = os.path.join(DATA, "sp500_ohlcv_tr.parquet")
+SP600_OHLCV = os.path.join(DATA, "sp600_ohlcv_tr.parquet")
 try:
     FUND_CACHE = ensure_cache("fundamentals_ttm_pit.parquet")
 except Exception:
@@ -205,7 +214,11 @@ MODE_REGISTRY = {k: None for k in MODE_PARAMS}  # filled after class def
 # DATA
 # ============================================================
 def load_ohlcv(universe):
-    path = SP500_OHLCV if universe == "sp500" else SP600_OHLCV
+    # Total-return OHLCV (data/build_ohlcv_tr.py): raw FMP OHLCV x Yahoo
+    # total-return-close factor, so dividends are INCLUDED in returns.
+    # The raw panels excluded dividends and understated these value
+    # screens by ~3-4pp/yr (Nov 2026 fix).
+    path = ensure_cache("sp500_ohlcv_tr.parquet") if universe == "sp500" else ensure_cache("sp600_ohlcv_tr.parquet")
     px = pd.read_parquet(path).sort_index()
     return (
         px["Close"].astype(float),
@@ -411,6 +424,9 @@ class OShaughnessy(Algo):
 
 
 MODE_REGISTRY = {k: OShaughnessy for k in MODE_PARAMS}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"OShaughnessy": ["os_cornerstone_value", "os_cornerstone_growth", "os_tiny_titans"]}
 
 # Per-algorithm ticker roles — the single place to update tickers
 # for oshaughnessy. Algo logic reads tickers from here; never

@@ -17,12 +17,24 @@ SOURCE:
     30/40/50 days; plus the paper's recommended 10/20/30-day signal
     average ensembles.
   - Our deviations:
-    D1: Paper uses Bitfinex hourly BTC resampled to daily bars; we use
-        BTC-USD daily closes from Yahoo Finance.
-    D2: Paper's backtest keeps BTC's weekend bars; the library runner
-        (and our validation) uses a weekday-only calendar, so weekend
-        breakouts/resolution are missed.
+    D1: Paper samples BTC from Bitfinex hourly bars AT QQQ's 16:00 ET
+        close on QQQ trading days (the article calls this sample "the
+        definitive settlement price of Bitcoin"; the effective sample
+        calendar is QQQ's). We use BTC-USD daily closes from Yahoo
+        Finance (00:00 UTC prints) — a different sampling instant and
+        source. See the KNOWN DISCREPANCY note in DRAWDOWN ANATOMY:
+        this timing difference is the attributed cause of our MaxDD
+        gap vs published.
+    D2: The library runner drops BTC weekend rows from the shared
+        panel for all strategies (no per-strategy exemption). The
+        paper's QQQ-day sampling likewise has no separate weekend
+        bars, but its Monday 16:00 ET sample embeds the full weekend
+        move at US market hours; our Monday print is the 00:00 UTC
+        close.
     D3: Cash earns 0% here, matching the paper's 0% risk-free assumption.
+        The seven `*_bil` modes (Nov 20, 2026) keep the same rules with
+        cash in BIL, earning the 3-month T-bill rate per the library
+        cash principle; the seven paper modes keep 0% cash bit-identical.
     D4: No transaction costs modeled (paper also reports gross of costs).
   - Validation: see WHERE TO FIND RESULTS.
 
@@ -66,6 +78,9 @@ PAPER-UNIQUE ITEMS:
   - Explicit priority ordering between the two legs (Variant A:
     QQQ > BTC > cash; Variant B: BTC > QQQ > cash).
   - Cash as a third state (not a 50/50 or always-invested benchmark).
+  - Dual cash (Nov 20, 2026): every paper mode has a `*_bil` twin with
+    the same variant and lookback, cash in BIL earning the 3-month
+    T-bill rate (library cash principle); the paper modes keep 0% cash.
   - Plateau, not peak: efficacy holds across w = 5..30 days.
 
 DRAWDOWN ANATOMY:
@@ -77,6 +92,36 @@ DRAWDOWN ANATOMY:
     signals. [from source]
   - Benchmark context (2019-2025): 50/50 QQQ/BTC -59.03%, 100% BTC
     -76.63%, 100% QQQ -35.62%. [from source]
+  - Observed (ours, paper window 2019-2025): Variant A 20-day worst
+    episode peak 2021-08-09 -> trough 2022-12-15, -23.16%. Mechanism:
+    whipsaw — across the episode's 354 decision days the strategy sat
+    in cash 289 days, QQQ 45, BTC 20, repeatedly taking 1-day entries
+    on marginal breakouts through the 2022 grind. [observed]
+  - KNOWN DISCREPANCY (2026-11-17 audit): ours vs published, paper
+    window — A20 35.75% CAGR / -23.16% MaxDD vs 39.53% / -17.59%;
+    B05 48.90% / -25.77% vs 47.06% / -23.94%; B25 34.71% / -27.74% vs
+    34.48% / -17.98%. The rotation logic was audited line-by-line
+    against the article and is faithful to the stated rule (strict
+    close > max of prior w closes, priority ordering, T+1 execution);
+    tested variants (BTC channels on the native 7-day calendar,
+    union-calendar compounding, sticky Donchian state with
+    lower-channel exit, +/-1-day BTC signal shifts) all read WORSE
+    than the root. A 2026-11-16 sandbox rebuild with same-day BTC
+    alignment reproduced the published MaxDDs exactly (A5 -19.51%,
+    A20 -17.56%, B5 -23.94%) on the same Yahoo price file, but was
+    deleted as a duplicate before its construction could be diffed
+    against this file. The rule is extremely BTC-timing-sensitive: a
+    one-day BTC signal lag collapses A20 MaxDD to -51.6% in our
+    harness. Attributed cause: BTC sampling instant/source (D1) —
+    the paper's 16:00 ET Bitfinex samples vs our 00:00 UTC Yahoo
+    daily closes. Not closable from inside this strategy (the runner
+    panel is daily closes; weekend rows are dropped library-wide);
+    no logic change made.
+    Decision (Nov 18, 2026): BOTH closing routes are DEFERRED — no
+    hourly Bitfinex source is wired, and a runner calendar exemption
+    is out of scope. The MaxDD gap stays an annotated known
+    discrepancy; do not re-open either route without Maulin's
+    direction.
 
 WHERE TO FIND RESULTS:
   - Paper map: data/paper_algorithm_map.csv (search for this filename —
@@ -85,6 +130,23 @@ WHERE TO FIND RESULTS:
     across all strategies, same window)
   - Strategy-specific: none — see paper map and full library run
   - Plots: plots/ (dashboard PNGs named by strategy)
+  - Dual-cash trial (Nov 20, 2026; runner FILE_FILTER, Nov-10 panel;
+    14 ran, 0 omitted): the seven paper modes are bit-identical to the
+    pre-change trial (ss_a_w20 33.99%/1.36/-23.16%, ss_a_w10 36.78%/
+    1.40/-26.80%, ss_a_w30 36.23%/1.46/-20.75%, ss_a_ens1030 35.86%/
+    1.45/-20.41%, ss_b_w05 61.06%/1.74/-25.77%, ss_b_w25 44.08%/1.55/
+    -27.74%, ss_b_ens1030 46.35%/1.61/-27.81%); the seven *_bil modes
+    (same window, starts 13-14 days earlier — see the start-date note
+    in the spec): ss_a_w20_bil 35.65%/1.42/-22.40%, ss_a_w10_bil
+    38.34%/1.47/-23.88%, ss_a_w30_bil 38.08%/1.54/-20.25%,
+    ss_a_ens1030_bil 37.63%/1.52/-17.49%, ss_b_w05_bil 62.51%/1.79/
+    -25.80%, ss_b_w25_bil 45.95%/1.62/-27.00%, ss_b_ens1030_bil
+    48.25%/1.68/-26.57%. Deltas +1.45 to +1.90pp CAGR (15-19x the
+    "10bps" expectation): the strategy sits in cash 52-71% of days
+    at a realized 1.87-1.95%/yr BIL yield, and cash earned during
+    long idle stretches compounds through later leg returns. Full
+    record in the dual-cash file (~/workspace/goals/
+    shared-github-strategy-repo/hidden_files/cash_dual_modes_2026-11-20.md)
 
 MAINTENANCE NOTE FOR AI AGENTS:
   If you modify this strategy's logic, thresholds, universe, rebalance
@@ -112,7 +174,7 @@ from algo import Algo
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
 # from the FRED caches; parquet/csv are files.
 DATA_SOURCES = {
-    "yahoo": ["BTC-USD", "QQQ"],
+    "yahoo": ["BTC-USD", "QQQ", "BIL"],
     "fmp": [],
     "fred": [],
     "parquet": [],
@@ -129,6 +191,11 @@ _SS_TICKERS = {
     "crypto": "BTC-USD",  # Bitcoin leg ("satoshi")
     "cash": "CASH",  # fallback state; earns 0% (idle weight)
 }
+
+# BIL cash variant (Nov 20, 2026): same rules, cash earns the 3-month
+# T-bill rate via the BIL fund (library cash principle). BIL starts
+# 2007-05-30; the window starts 2014 (BTC binds), so no truncation.
+_SS_TICKERS_BIL = dict(_SS_TICKERS, cash="BIL")
 
 SILICON_SATOSHI_MODE_REGISTRY: Dict[str, Dict] = {
     "ss_a_w20": {
@@ -200,6 +267,104 @@ SILICON_SATOSHI_MODE_REGISTRY: Dict[str, Dict] = {
             "across horizons"
         ),
     },
+    # --- _bil twins (Nov 20, 2026): same rule, cash in BIL ---
+    "ss_a_w20_bil": {
+        "label": "Silicon vs Satoshi A (QQQ-priority, 20d, BIL cash)",
+        "tickers": dict(_SS_TICKERS_BIL),
+        "variant": "A",
+        "lookbacks": [20],
+        "citation": (
+            "Same Dujava/Quantpedia 2026 rule as ss_a_w20; cash in BIL "
+            "earning the 3-month T-bill rate (library cash principle, "
+            "Nov 20, 2026) — NOT the paper's 0% cash."
+        ),
+    },
+    "ss_a_w10_bil": {
+        "label": "Silicon vs Satoshi A (QQQ-priority, 10d, BIL cash)",
+        "tickers": dict(_SS_TICKERS_BIL),
+        "variant": "A",
+        "lookbacks": [10],
+        "citation": (
+            "Same Dujava/Quantpedia 2026 rule as ss_a_w10; cash in BIL "
+            "earning the 3-month T-bill rate (library cash principle, "
+            "Nov 20, 2026) — NOT the paper's 0% cash."
+        ),
+    },
+    "ss_a_w30_bil": {
+        "label": "Silicon vs Satoshi A (QQQ-priority, 30d, BIL cash)",
+        "tickers": dict(_SS_TICKERS_BIL),
+        "variant": "A",
+        "lookbacks": [30],
+        "citation": (
+            "Same Dujava/Quantpedia 2026 rule as ss_a_w30; cash in BIL "
+            "earning the 3-month T-bill rate (library cash principle, "
+            "Nov 20, 2026) — NOT the paper's 0% cash."
+        ),
+    },
+    "ss_a_ens1030_bil": {
+        "label": "Silicon vs Satoshi A (QQQ-priority, 10/20/30d avg, BIL cash)",
+        "tickers": dict(_SS_TICKERS_BIL),
+        "variant": "A",
+        "lookbacks": [10, 20, 30],
+        "citation": (
+            "Same Dujava/Quantpedia 2026 rule as ss_a_ens1030; cash in "
+            "BIL earning the 3-month T-bill rate (library cash "
+            "principle, Nov 20, 2026) — NOT the paper's 0% cash."
+        ),
+    },
+    "ss_b_w05_bil": {
+        "label": "Silicon vs Satoshi B (BTC-priority, 5d, BIL cash)",
+        "tickers": dict(_SS_TICKERS_BIL),
+        "variant": "B",
+        "lookbacks": [5],
+        "citation": (
+            "Same Dujava/Quantpedia 2026 rule as ss_b_w05; cash in BIL "
+            "earning the 3-month T-bill rate (library cash principle, "
+            "Nov 20, 2026) — NOT the paper's 0% cash."
+        ),
+    },
+    "ss_b_w25_bil": {
+        "label": "Silicon vs Satoshi B (BTC-priority, 25d, BIL cash)",
+        "tickers": dict(_SS_TICKERS_BIL),
+        "variant": "B",
+        "lookbacks": [25],
+        "citation": (
+            "Same Dujava/Quantpedia 2026 rule as ss_b_w25; cash in BIL "
+            "earning the 3-month T-bill rate (library cash principle, "
+            "Nov 20, 2026) — NOT the paper's 0% cash."
+        ),
+    },
+    "ss_b_ens1030_bil": {
+        "label": "Silicon vs Satoshi B (BTC-priority, 10/20/30d avg, BIL cash)",
+        "tickers": dict(_SS_TICKERS_BIL),
+        "variant": "B",
+        "lookbacks": [10, 20, 30],
+        "citation": (
+            "Same Dujava/Quantpedia 2026 rule as ss_b_ens1030; cash in "
+            "BIL earning the 3-month T-bill rate (library cash "
+            "principle, Nov 20, 2026) — NOT the paper's 0% cash."
+        ),
+    },
+}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "SiliconSatoshi": [
+        "ss_a_w20",
+        "ss_a_w10",
+        "ss_a_w30",
+        "ss_a_ens1030",
+        "ss_b_w05",
+        "ss_b_w25",
+        "ss_b_ens1030",
+        "ss_a_w20_bil",
+        "ss_a_w10_bil",
+        "ss_a_w30_bil",
+        "ss_a_ens1030_bil",
+        "ss_b_w05_bil",
+        "ss_b_w25_bil",
+        "ss_b_ens1030_bil",
+    ],
 }
 
 
@@ -236,7 +401,10 @@ class SiliconSatoshi(Algo):
 
     def required_tickers(self) -> List[str]:
         t = self.config["tickers"]
-        return [t["equity"], t["crypto"]]
+        req = [t["equity"], t["crypto"]]
+        if t["cash"] != "CASH":
+            req.append(t["cash"])
+        return req
 
     def _breakout(self, close: pd.Series, w: int) -> pd.Series:
         """True where close_t > max(close_{t-w}..close_{t-1})."""
@@ -245,10 +413,17 @@ class SiliconSatoshi(Algo):
 
     def run(self, price_df: pd.DataFrame) -> SiliconSatoshiResults:
         t = self.config["tickers"]
-        eq_col, cr_col = t["equity"], t["crypto"]
+        eq_col, cr_col, cash_col = t["equity"], t["crypto"], t["cash"]
         cols = [c for c in (eq_col, cr_col) if c in price_df.columns]
         if len(cols) < 2:
             raise ValueError(f"Need {eq_col} and {cr_col} in price data")
+        if cash_col != "CASH":
+            # BIL cash mode: BIL must be in the panel (runner includes
+            # it via DATA_SOURCES); fail loudly if it is missing rather
+            # than silently running a 0%-cash twin.
+            if cash_col not in price_df.columns:
+                raise ValueError(f"Need {cash_col} in price data (BIL cash mode)")
+            cols = cols + [cash_col]
         prices = price_df[cols].sort_index()
         prices = prices[~prices.index.duplicated(keep="first")]
         prices = prices.replace(0, np.nan).ffill()
@@ -288,6 +463,13 @@ class SiliconSatoshi(Algo):
             first = valid.idxmax()
             B = B.loc[first:]
             X = X.loc[first:]
+
+        if cash_col != "CASH":
+            # BIL cash mode: the uninvested remainder sits in BIL and
+            # earns the 3-month T-bill rate (X already carries BIL's
+            # relatives from the panel). Zero-cash modes keep the
+            # implicit remainder (no BIL column) exactly as before.
+            B[cash_col] = 1.0 - B.sum(axis=1)
 
         port = (B.shift(1) * (X - 1.0)).sum(axis=1)
         equity = (1.0 + port.fillna(0.0)).cumprod()

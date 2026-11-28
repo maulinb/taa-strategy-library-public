@@ -151,6 +151,9 @@ CARRIER_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"DMSCarrier": ["carrier_base"]}
+
 SPREAD_SERIES = "BAMLH0A0HYM2"
 
 

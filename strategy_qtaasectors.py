@@ -190,6 +190,15 @@ QTAASECTORS_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "SectorRotationQTAA": [
+        "qtaa_sectors_top3_nofilter",
+        "qtaa_sectors_top3_smafilter",
+        "qtaa_sectors_top3_truenofilter",
+    ],
+}
+
 
 # ============================================================
 # SECTOR ROTATION (FABER QTAA-SECTORS)

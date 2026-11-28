@@ -134,18 +134,18 @@ condition is an implementation choice.
 ## 10. Reference results (for validation, not for fitting)
 
 Per the paper map / docstring (SPY 1993 → 2026, next-open execution,
-Oct 2026 timing fix):
+exit-day gap credited Nov 2026):
 
-- `holygrail_long`: **2.66% CAGR / 1.39 Sharpe / −5.66% MaxDD** — but
+- `holygrail_long`: **2.68% CAGR / 1.65 Sharpe / −3.79% MaxDD** — but
   only 18 trades in 33 years (2.0% of days invested). The ADX > 30
   filter almost never fires on the index.
-- `holygrail_longshort`: **1.33% / 0.36 / −17.06%** — the short leg
+- `holygrail_longshort`: **1.76% / 0.49 / −13.42%** — the short leg
   loses to the market's upward drift and sharp bear-market rallies.
 
 Key structural finding (docstring): the Holy Grail is a stock/futures
 setup, not an index-timing setup — SPY's trends are too smooth to push
 14-day ADX above 30 often. (Docstring DRAWDOWN ANATOMY quotes
-−5.66% for the long mode with peak 1998-12-07; consistent.)
+−3.79% for the long mode with peak 1996-02-22; consistent.)
 
 ## 11. Known deviations from the source
 
@@ -156,7 +156,13 @@ setup, not an index-timing setup — SPY's trends are too smooth to push
 3. **SPY** instead of the stocks/futures Raschke traded.
 4. **ADX < 20 exhaustion exit** added (from the TradingView community
    implementation; Raschke used discretion/trailing stops).
-5. **Entry-day open-to-close returns** (overnight gap not earned).
+5. **Entry-day open-to-close returns** (overnight gap not earned);
+   **last-holding-day open-to-next-open returns** (the exit-day
+   overnight gap IS credited — the position is exited at the next
+   open, so it earns the gap; fixed Nov 2026, previously dropped).
+   The exit-day credit is the exact mirror of the entry-day
+   treatment. On a 1-day hold the open-to-next-open return applies
+   (entered at open d, exited at open d+1).
 6. Cash earns the French daily RF rate (a modeling choice; the book is
    silent on cash).
 
@@ -172,7 +178,9 @@ for each bar d (in order):
     first_up = (high(d) ≥ EMA20(d)) and not (high(d-1) ≥ EMA20(d-1))
     entries/exits per §4
 state machine: signal(d) → position from open(d+1); binary 0/±1
-X[risky]: close-to-close, except entry days use open-to-close
+X[risky]: close-to-close, except entry days use open-to-close and
+last holding days use open-to-next-open (exit-day gap credited,
+Nov 2026 fix)
 X[cash] = 1 + rf
 B[risky] = pos; B[cash] = 1 − |pos|;  B = B.shift(-1)   # Convention A (Oct 2026 fix)
 # runner applies B.shift(1); each position earns the correct day

@@ -362,9 +362,64 @@ def load_prices_with_fallback(tickers, csv_path="./data/taa_prices.csv", force_l
     return prices.ffill()
 
 
+# ── FRED cache hardening (Nov 14, 2026, fix/fred-py314) ──────────────────
+# data/fred_cache.csv is the shared FRED panel (builder:
+# data/pull_fred_cache.py, registered in data/ensure_cache.py). Two silent
+# failure modes lived in the loaders below:
+#   1. A stale-but-complete panel was used without a word. The builder
+#      no-ops when all series exist, so staleness never heals itself.
+#      We now warn LOUDLY (once per process per path) when the panel's
+#      last date is older than _FRED_CACHE_STALE_DAYS, naming the refresh.
+#   2. Total failure (cache missing / series absent AND FRED unreachable)
+#      returned None, and callers silently degraded or crashed later with
+#      a confusing AttributeError. It now raises, naming the manual step.
+# The raise is safe for every audited caller: they already raise on None
+# (cpiaccel, inflationthreshold, jpmduration, carlsonvanguard, dga
+# TB3MS/GS10, eydynamic, gtt, runner LAA2/GTT blocks) or wrap the call in
+# try/except with a documented fallback (conover, dmscarrier, dga dividend
+# yield, consensus_canary, newfound_duration, adaptive_canary, bondui1).
+_FRED_CACHE_STALE_DAYS = 60
+_FRED_REBUILD_CMD = "python3 data/pull_fred_cache.py"
+_FRED_STALE_WARNED = set()
+
+
+def _warn_fred_cache_stale(cache_path, master_fred):
+    """Loud once-per-process warning when the FRED panel is stale.
+
+    Staleness is panel-level (last index date), not per-series: monthly
+    series legitimately lag 1-2 months, quarterly GDP a full quarter, and
+    discontinued series (e.g. M1346BUSM156NNBR, last obs 1969) never
+    update, so a per-series age would false-positive forever. Never
+    raises: a stale cache is usable data, just flagged.
+    """
+    try:
+        if master_fred is None or master_fred.empty:
+            return
+        last = pd.to_datetime(master_fred.index).max()
+        if pd.isna(last):
+            return
+        age_days = (pd.Timestamp.today().normalize() - last.normalize()).days
+        if age_days > _FRED_CACHE_STALE_DAYS and cache_path not in _FRED_STALE_WARNED:
+            _FRED_STALE_WARNED.add(cache_path)
+            print(
+                f"[FRED STALE] {cache_path} last observation {last.date()} "
+                f"({age_days} days ago; threshold {_FRED_CACHE_STALE_DAYS}d). "
+                f"Refresh: {_FRED_REBUILD_CMD} --force",
+                flush=True,
+            )
+    except Exception:
+        return
+
+
 def load_fred_series(series_id, start="1980-01-01", cache_path="./data/fred_cache.csv"):
     """
     Load FRED series (e.g. UNRATE) with local cache fallback.
+
+    Raises RuntimeError (naming the manual rebuild step) when the series
+    cannot be obtained from the cache or from FRED; never returns None
+    (Nov 14, 2026: the silent-None path let callers degrade without a
+    word — all-NaN signals, skipped legs, assumed-easing fallbacks — or
+    crash later with a confusing AttributeError).
     """
     master_fred = None
     if os.path.exists(cache_path):
@@ -374,9 +429,16 @@ def load_fred_series(series_id, start="1980-01-01", cache_path="./data/fred_cach
             print(f"Error reading local FRED cache: {read_err}")
 
     if master_fred is not None and series_id in master_fred.columns:
+        _warn_fred_cache_stale(cache_path, master_fred)
         print(f"  Using local fallback for {series_id}")
         return master_fred[series_id].ffill()
     else:
+        if _offline_or_snapshot():
+            raise RuntimeError(
+                f"FRED {series_id} unavailable: not in {cache_path} and "
+                f"offline/snapshot mode forbids a FRED download. Rebuild "
+                f"the cache with: {_FRED_REBUILD_CMD}"
+            )
         print(f"  Fetching {series_id} from FRED...")
         try:
             series = web.DataReader(series_id, "fred", start=start)
@@ -391,8 +453,11 @@ def load_fred_series(series_id, start="1980-01-01", cache_path="./data/fred_cach
 
             return series
         except Exception as e:
-            print(f"  Error fetching {series_id}: {e}")
-            return None
+            raise RuntimeError(
+                f"FRED {series_id} unavailable: not in {cache_path} and "
+                f"download failed ({e}). Rebuild the cache with: "
+                f"{_FRED_REBUILD_CMD}"
+            ) from e
 
 
 if __name__ == "__main__":
@@ -421,6 +486,11 @@ def load_fred_with_fallback(
     - Forced-local mode (force_local=True):
         Skip FRED entirely.
         Load only from CSV and error if missing.
+
+    Raises RuntimeError (naming the manual rebuild step) when no data can
+    be obtained; never returns None (Nov 14, 2026 hardening — the old
+    silent None let callers degrade without a word). A stale cache still
+    returns data, with a loud [FRED STALE] warning (once per process).
     """
 
     os.makedirs(os.path.dirname(csv_path), exist_ok=True)
@@ -431,14 +501,27 @@ def load_fred_with_fallback(
     if force_local:
         print(f"[FORCED LOCAL] Loading {series_id} from {csv_path} only...")
         if not os.path.exists(csv_path):
-            print(f"  Error: Local cache file {csv_path} does not exist.")
-            return None
+            raise RuntimeError(
+                f"FRED {series_id} unavailable: local cache file {csv_path} "
+                f"does not exist (forced-local mode; no download attempted). "
+                f"Rebuild the cache with: {_FRED_REBUILD_CMD}"
+            )
 
-        master_fred = pd.read_csv(csv_path, index_col=0, parse_dates=True)
+        try:
+            master_fred = pd.read_csv(csv_path, index_col=0, parse_dates=True)
+        except Exception as read_err:
+            raise RuntimeError(
+                f"FRED {series_id} unavailable: cannot read {csv_path} "
+                f"({read_err}). Rebuild the cache with: {_FRED_REBUILD_CMD}"
+            ) from read_err
+        _warn_fred_cache_stale(csv_path, master_fred)
 
         if series_id not in master_fred.columns:
-            print(f"  Error: {series_id} not found in local cache.")
-            return None
+            raise RuntimeError(
+                f"FRED {series_id} unavailable: {series_id} not found in "
+                f"{csv_path} (forced-local mode; no download attempted). "
+                f"Rebuild the cache with: {_FRED_REBUILD_CMD}"
+            )
 
         print(f"  Success: Loaded {series_id} from local cache.")
         return master_fred[series_id].ffill()
@@ -486,6 +569,7 @@ def load_fred_with_fallback(
             try:
                 master_fred = pd.read_csv(csv_path, index_col=0, parse_dates=True)
                 if series_id in master_fred.columns:
+                    _warn_fred_cache_stale(csv_path, master_fred)
                     print(f"  Using local fallback for {series_id}")
                     return master_fred[series_id].ffill()
                 else:
@@ -493,5 +577,7 @@ def load_fred_with_fallback(
             except Exception as read_err:
                 print(f"  Error reading local FRED cache: {read_err}")
 
-        print(f"  Critical: No data available for {series_id}")
-        return None
+        raise RuntimeError(
+            f"FRED {series_id} unavailable: download failed and {series_id} "
+            f"is not in {csv_path}. Rebuild the cache with: {_FRED_REBUILD_CMD}"
+        ) from e

@@ -97,6 +97,18 @@ cost gate.
 
 ## 9. Reference results (for validation, not for fitting)
 
+Runner after the Nov 14 #100 fill-aware-X fix (Nov 11 data vintage;
+verified to reproduce the honest next-open equity_net to machine
+precision):
+
+- `dons`: **5.15% CAGR / −39.38% MaxDD** (2015-01-02 → 2026-10-09).
+  Before the fix the runner reported 9.38% / −38.49%.
+- `dons_agg`: **4.56% CAGR / −37.91% MaxDD**. Before: 9.52% / −35.93%.
+- `aictr`: **10.25% CAGR / −40.18% MaxDD**. Before: 10.21% / −40.29%.
+- `aictr_sharp`: **9.99% CAGR / −39.66% MaxDD**. Before: 10.05% / −39.74%.
+- `ppta`: **5.19% CAGR / −35.48% MaxDD**. Before: 7.20% / −30.31%.
+- `ppta_w20`: **11.31% CAGR / −27.56% MaxDD**. Before: 10.64% / −25.92%.
+
 No own CAGR/Sharpe/MaxDD figures are recorded in the module docstring —
 **not recorded in docstring — re-run before quoting**. Results CSV:
 `research/olps_modern2_20261012.csv` (per the docstring; verify it exists

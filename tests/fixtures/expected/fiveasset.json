@@ -2,10 +2,10 @@
  "strategy": "strategy_fiveasset",
  "mode": "fiveasset_standard",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.07756331730091048,
- "sharpe": 0.707754769468393,
- "maxdd": -0.18080576264509196,
- "final_equity": 1.2534321886830846,
+ "generated": "2026-11-28",
+ "cagr": 0.08173654592514201,
+ "sharpe": 0.9647763676216907,
+ "maxdd": -0.11619809215966759,
+ "final_equity": 1.2681683898977167,
  "n_periods": 762
 }

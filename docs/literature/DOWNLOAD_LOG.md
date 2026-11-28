@@ -262,3 +262,6 @@ The two PDFs are present in `docs/literature/` under canonical names:
   Git blob SHA: `04f2d1b374f9213181ed47a68395b58e3c1ffc55`.
 
 The filenames with the ` (1)` suffix were duplicate browser-download names; these canonical files have matching Git blob hashes and the suffix-free names are the indexed repository copies. This entry records repository presence only; it does not claim that the papers' equations have been extracted or that implementations are validated.
+
+### Saved 2026-11-25 (supplied by Maulin)
+- Klein, David (2011) "Credit-Informed Tactical Asset Allocation" (Capital Context; SSRN 2047514; Date Written: June 1, 2011; 13 pp) — PDF SAVED 2026-11-25 from the copy supplied by Maulin as docs/literature/SSRN-id2047514.pdf, %PDF header verified (1,132,102 bytes). Russell 2000 / BAML HY/B power model switching stocks vs short-term Treasuries; May 1997–May 2011 backtest $100 → $800+ vs ~$270 buy-and-hold; 65% upside / 21% downside capture. Note: the paper's Table 3 (same signal on other indices) is image-only in the PDF and its values are unrecoverable from the text layer.

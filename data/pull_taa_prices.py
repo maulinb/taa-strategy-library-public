@@ -124,8 +124,22 @@ def main():
             "then re-run: python3 data/pull_taa_prices.py --force"
         )
     dead = [c for c in px.columns if px[c].notna().sum() == 0]
+    missing = [t for t in tickers if t not in px.columns]
+    lost = missing + dead
+    if lost:
+        print(f"[pull_taa_prices] dropping {len(lost)} tickers with no Yahoo data: {lost}")
+    if len(lost) > len(tickers) // 4:
+        # A whole 50-ticker batch lost to a rate-limit/outage would land
+        # here (>25% of the union); a handful of delisted names never does.
+        # Refuse to write a shrunken panel rather than let the runner treat
+        # it as the complete universe.
+        raise RuntimeError(
+            f"[pull_taa_prices] {len(lost)}/{len(tickers)} tickers returned no Yahoo data "
+            "(>25% — likely a rate-limit/outage, not delistings); refusing to write a partial panel.\n"
+            "Manual step: check network access to query1.finance.yahoo.com, "
+            "then re-run: python3 data/pull_taa_prices.py --force"
+        )
     if dead:
-        print(f"[pull_taa_prices] dropping {len(dead)} tickers with no Yahoo data: {dead}")
         px = px.drop(columns=dead)
     px = px.reindex(columns=sorted(px.columns))
     print(f"[pull_taa_prices] panel: {px.shape}, {px.index[0].date()} -> {px.index[-1].date()}")

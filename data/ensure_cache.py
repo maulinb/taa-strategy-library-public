@@ -65,6 +65,14 @@ BUILDERS = {
     # --- Goldman Sachs Bull/Bear Market Indicator (strategy_goldmanbb.py):
     # --- FRED series missing from fred_cache.csv (DGS3MO/CPILFESL/GSAVE/GPDI)
     "goldmanbb_cache.csv": "pull_goldmanbb.py",
+    # --- Deuskar-Kumar-Poland margin credit (strategy_kumarmargin.py):
+    # --- NYSE/FINRA margin frame, Philly Fed GDP vintages, Yahoo prices,
+    # --- FRED DTB3, Shiller monthly (one builder writes all five) --------
+    "kumarmargin_margin.csv": "build_kumarmargin_caches.py",
+    "kumarmargin_gdp_vintages.csv": "build_kumarmargin_caches.py",
+    "kumarmargin_prices.csv": "build_kumarmargin_caches.py",
+    "kumarmargin_fred.csv": "build_kumarmargin_caches.py",
+    "kumarmargin_shiller.csv": "build_kumarmargin_caches.py",
     # --- Nordea (2016) duration/credit TAA: monthly ETF closes + FRED series ---
     "nordea_cache.parquet": "pull_nordea_prices.py",
     # --- VIX term-structure: 3-month VIX index (slope input) + VIXM ETN (long-vol sleeve) ---
@@ -83,6 +91,11 @@ BUILDERS = {
     "french_48_industry_ew.parquet": "pull_french_panels.py",
     "french_ff5_monthly.parquet": "pull_french_panels.py",
     "french_ff3_monthly.parquet": "pull_french_ff3_monthly.py",
+    # --- French 49-industry VW monthly panel (Comps split into
+    # --- Hardw/Softw; decimals, sentinels as NaN) for AlgoEdge
+    # --- Momentum 2.0 (strategy_momentum2.py). NOT interchangeable
+    # --- with the 48 panel — see data/pull_french_49_monthly.py. ---
+    "french_49_industry_vw_monthly.parquet": "pull_french_49_monthly.py",
     "french_mom_monthly.parquet": "pull_french_mom.py",
     "cashoverlay_inputs.csv": "pull_cashoverlay.py",
     # --- CNN Fear & Greed daily index (2011->present) + SPY/SSO/SHY
@@ -111,6 +124,19 @@ BUILDERS = {
     # --- SG Trend Indicator ETF proxies: 12 liquid cross-asset ETFs, daily
     # --- OHLC (equities/bonds/commodities/FX sleeves) ---
     "sgtrend_etf_ohlc.parquet": "pull_sgtrend_etf_ohlc.py",
+    # --- Overnight / intraday leg strategies (strategy_overnight.py):
+    # --- daily OHLC for SPY/BIL + 11 sector ETFs, 2005+. Replaces the
+    # --- live yf.download at run time (Nov 2026: the live pull bypassed
+    # --- TAA_OFFLINE=1 via curl_cffi/libcurl and moved the End date
+    # --- 11-13 -> 11-17 between runs). The panel file is TRACKED in git
+    # --- (sgtrend_etf_ohlc.parquet precedent) so the vintage is pinned;
+    # --- the builder tops it up on demand.
+    "overnight_ohlc.parquet": "pull_overnight_ohlc.py",
+    # --- Extended-vintage twin (1993+, lowdd _ext batch E2, Nov 2026):
+    # --- separate builder/file so the _ext modes' earlier windows do not
+    # --- extend the originals. The 2005-01-03 -> 2026-11-18 slice is
+    # --- copied verbatim from overnight_ohlc.parquet on a full rebuild.
+    "overnight_ohlc_ext.parquet": "pull_overnight_ohlc_ext.py",
     "french_48_industry_ew_daily.parquet": "pull_french_industry_daily.py",
     "french_rf_daily.parquet": "pull_french_industry_daily.py",
     "french_mkt_rf_daily.parquet": "pull_french_industry_daily.py",
@@ -194,17 +220,27 @@ BUILDERS = {
     "sector_etf_prices.parquet": "pull_sector_etf_6.py",
     "sp500_prices.parquet": "pull_sp500_prices.py",
     "sp500_pit_prices.parquet": "pull_sp500_pit_prices.py",
+    "sp500_removed_prices.parquet": "pull_sp500_removed_prices.py",
+    "sp600_prices.parquet": "pull_sp600_prices.py",
     "sp500_ohlcv.parquet": "pull_ohlcv.py",
     "nasdaq100_ohlcv.parquet": "pull_ohlcv.py",  # #31: --index all (default) builds all four
     "dow30_ohlcv.parquet": "pull_ohlcv.py",
     "sp600_ohlcv.parquet": "pull_ohlcv.py",
+    # Total-return OHLCV (dividends included): raw OHLCV x Yahoo TR-close
+    # factor; built by build_ohlcv_tr.py from the panels above.
+    "sp500_ohlcv_tr.parquet": "build_ohlcv_tr.py",
+    "sp600_ohlcv_tr.parquet": "build_ohlcv_tr.py",
     "spy_daily.parquet": "pull_spy_daily.py",
     "taa_prices.csv": "pull_taa_prices.py",
+    # --- TSM/ASML/BABA daily closes (not in the S&P 500 panel or
+    # --- taa_prices.csv): Mag7 Breadth Gate + Chip Momentum Rotation.
+    # --- Pinned 2026-11-22 by the daily sweep (yfinance, 2019-01-02 ->).
+    "mag7breadth_extra_daily.csv": "pull_mag7breadth_extra.py",
     # --- NAAIM Exposure Index weekly survey (regime rule for
     # --- strategy_naaim.py). History via archived official xlsx +
     # --- live official chart embed; see pull_naaim.py docstring.
     "naaim_exposure.csv": "pull_naaim.py",
-    # --- Daily Turtle ETF basket OHLC (SPY/EFA/TLT/GLD/USO/VNQ), 1993+ ---
+    # --- Daily Turtle ETF basket OHLC (SPY/EFA/TLT/GLD/USO/VNQ/BIL), 1993+ ---
     "turtle_etf_ohlc.parquet": "pull_turtle_etf_ohlc.py",
     # --- 19-country-ETF tactical universe + daily yields (Chua 2026,
     # --- SSRN 6965179; strategy_breadth_hmm.py). One builder writes both.
@@ -301,6 +337,9 @@ BUILDERS = {
     "finlabmombreadth_IEF_daily.csv": "pull_finlabmombreadth_inputs.py",
     "finlabmombreadth_GLD_daily.csv": "pull_finlabmombreadth_inputs.py",
     "finlabmombreadth_SHY_daily.csv": "pull_finlabmombreadth_inputs.py",
+    # --- FinLab #02 short-term mean reversion (promoted 2026-11-14):
+    # --- TECL daily Adj Close (the shared panel lacks TECL).
+    "tecl_daily.csv": "pull_finlabmeanrev_inputs.py",
     # --- arrabitoster S&P 500 12-1 momentum sandbox (2026): fixed-100
     # --- universe (top-100 by mcap as of 2026-04-21) + its daily price
     # --- panel (2014-06-01+). One builder writes both. --------------------
@@ -322,17 +361,56 @@ BUILDERS = {
     # --- rebuilds it from taa_prices.csv to ~1e-6; the pinned file is
     # --- committed (see .gitignore) so the sandbox reproduces.
     "asymstickynco_monthly.csv": "pull_asymstickynco_inputs.py",
+    # --- Victoria-Feser Robust Markowitz (promoted 2026-11-11): pinned
+    # --- daily closes for SPY/EFA/EEM/TLT/GLD/VNQ/DBC/BIL from
+    # --- taa_prices.csv, 2006-02-01+ (DBC inception).
+    "robustmarkowitz_daily.csv": "pull_robustmarkowitz_inputs.py",
     # --- 2026-11-08 literature-scan sandbox caches. Yahoo first, FMP
     # --- only for names Yahoo cannot supply. One builder per file. ---
     "litscan_20261108_prices.csv": "pull_litscan_prices.py",
     "litscan_20261108_fred.csv": "pull_litscan_fred.py",
-    "litscan_sp500_ohlcv.parquet": "pull_litscan_sp500.py",
+    "gold_lbma_daily.csv": "pull_gold_lbma.py",
 }
 
 # Caches with no builder: name -> manual build instructions shown in the
 # loud failure. Add an entry here instead of letting pandas raise a bare
 # FileNotFoundError.
+# Caches shipped in data/ with this repository. Their builder scripts are not
+# part of this distribution; ensure_cache() returns the bundled file.
+BUNDLED_ONLY = {
+    "analyst_grades_cache.csv",
+    "cashoverlay_inputs.csv",
+    "divstreak_cache.csv",
+    "dow30_ohlcv.parquet",
+    "fundamentals_cache.csv",
+    "fundamentals_pit_annual.csv",
+    "fundamentals_pit_q.csv",
+    "fundamentals_quarterly.csv",
+    "insider_opportunistic.csv",
+    "insider_stats_cache.csv",
+    "insider_transactions.csv",
+    "membership/dow30.csv",
+    "membership/nasdaq100.csv",
+    "membership/sp500.csv",
+    "nasdaq100_ohlcv.parquet",
+    "payout_cache.csv",
+    "regimes_macro_cache.parquet",
+    "sector_pe_cache.csv",
+    "sp500_constituents.csv",
+    "sp500_ohlcv.parquet",
+    "sp500_pit_prices.parquet",
+    "sp500_sectors.csv",
+    "sp600_ohlcv.parquet",
+    "spy_daily.parquet",
+    "thirteenf_events.csv",
+    "thirteenf_prices.parquet",
+    "tqxdiv_ohlcv.parquet",
+    "vix3m_cache.csv",
+    "volcarry_etf_cache.csv",
+}
+
 MANUAL_STEPS = {
+    "litscan_sp500_ohlcv.parquet": "Not shipped with this repository (research-only cache); supply your own copy in data/litscan_sp500_ohlcv.parquet.",
     "fomc_dates.csv": (
         "Scheduled FOMC announcement dates (1994+). Rebuild: scheduled "
         "meetings from federalreserve.gov/monetarypolicy/fomccalendars.htm "
@@ -368,12 +446,16 @@ MANUAL_STEPS = {
 REPO_ROOT = os.path.dirname(HERE)
 
 
-def _validate_cache_file(path, name):
+def validate_cache_file(path, name):
     """Return True if the cache file is readable and non-empty.
 
     Cheap check: parquet metadata + first row group, or CSV row count.
     Catches corrupt partials from previously crashed builder runs (#20),
     including builders that wrote a header-only CSV when a download failed.
+
+    Public (renamed from _validate_cache_file, Nov 14 2026): the runner's
+    prebuild re-verification (run_all_strategies._collect_prebuild_result)
+    applies this same standard to externally-healed caches.
     """
     try:
         if name.endswith(".parquet"):
@@ -456,7 +538,7 @@ def _ensure_cache_locked(name, path, builders, fatal):
         # Validate pre-existing files too (#20 ext): a builder crashed in a
         # PREVIOUS run leaves a corrupt partial that the size check accepts.
         # If unreadable, delete and fall through to rebuild.
-        if _validate_cache_file(path, name):
+        if validate_cache_file(path, name):
             return path
         print(f"[ensure_cache] {name} exists but is unreadable; rebuilding...", flush=True)
         try:
@@ -470,6 +552,8 @@ def _ensure_cache_locked(name, path, builders, fatal):
         raise FileNotFoundError(
             f"Data cache not found: {path} (offline test-data mode; rebuild the snapshot with tools/build_testdata.py)"
         )
+    if name in BUNDLED_ONLY and builders is None:
+        raise FileNotFoundError(f"Data cache not found: {path}. It ships with the repository; restore data/{name} from a fresh clone.")
     registry = builders if builders is not None else BUILDERS
     script = registry.get(name)
     if script is None:
@@ -519,7 +603,7 @@ def _ensure_cache_locked(name, path, builders, fatal):
     # Validate the output is readable (#20): a builder killed mid-write
     # leaves a non-empty partial file that the existence+size check would
     # otherwise accept as complete, silently poisoning downstream strategies.
-    if not _validate_cache_file(path, name):
+    if not validate_cache_file(path, name):
         try:
             os.remove(path)
         except OSError:

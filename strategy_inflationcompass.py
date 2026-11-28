@@ -13,6 +13,22 @@ SOURCE:
   - AUDIT FIX 2026-10-15: CPI lookahead fixed — CPIAUCSL YoY shifted +1m14d so each observation enters the gauge only after its BLS release (mid-following-month). Prior validation figures predate this fix.
   - Validation: Ours 21.51%/1.1043/-23.75% (2003-05-14→2026-10-08); Sep2026 ours -5.95% vs Scoreboard -4.00%; YTD2026 ours 12.37% vs Scoreboard 18.10% — partial; Sep gap mostly signal-lag artifact
 
+  - _ext mode (Nov 25, 2026; low-drawdown audit §3): inflationcompass_standard_ext —
+    same rules; IEF leg chain-linked from VFITX (Vanguard Intermediate-Term
+    Treasury, 1991-10-28; same 7-10y Treasury exposure) at IEF's first valid
+    date 2002-07-30 (SPLICE, same index). Measured overlap cost VFITX vs IEF
+    −0.30pp/yr (2002–2026, audit §3.2). Trial (Nov 25, 2026): full window
+    1999-09-27→2026-11-23, 19.94%/1.04/−24.50%/−19.38% (CAGR/Sharpe/MaxDD-d/
+    MaxDD-m) — the runner's ffill'd panel counts holiday rows toward the
+    200-day warmup, so the track starts 8 trading days before the raw-CSV
+    200th-XLE-day estimate (1999-10-07). KNOWN DISCREPANCY: overlap-window
+    dCAGR +0.0588pp (orig 22.43% vs _ext 22.49%), 18 divergent days, first
+    2003-05-06. Mechanism (verified): the 200d SMA / gauge windows reach
+    into the pre-seam VFITX leg, so the Apr 2003 regime call differs —
+    original holds (False,False) 50/50 XLP+IEF in Apr 2003, _ext holds XLK;
+    May 2003 onward both hold XLK. The _ext's Apr 2003 call is the honest
+    longer-history call; resetting it would falsify the _ext.
+
 Created on Fri Oct  9 2026
 
 @author: maulin
@@ -106,12 +122,13 @@ import yfinance as yf
 
 from algo import Algo
 from result import AlgoResult
+from taa_common.ext_splice import scope_like_runner, splice_and_scope
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
 # from the FRED caches; parquet/csv are files.
 DATA_SOURCES = {
-    "yahoo": ["IEF", "SPY", "XLB", "XLE", "XLF", "XLI", "XLK", "XLP", "XLU", "XLV"],
+    "yahoo": ["IEF", "SPY", "VFITX", "XLB", "XLE", "XLF", "XLI", "XLK", "XLP", "XLU", "XLV"],
     "fmp": [],
     "fred": ["CPIAUCSL", "T5YIE"],
     "parquet": [],
@@ -146,6 +163,22 @@ INFLATIONCOMPASS_MODE_REGISTRY = {
         ),
     },
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"InflationCompass": ["inflationcompass_standard", "inflationcompass_standard_ext"]}
+
+
+# --- Low-drawdown extension (Nov 25, 2026; audit §3) ---
+# inflationcompass_standard_ext: same rules; the IEF leg is chain-linked
+# from VFITX at IEF's first valid date 2002-07-30 (SPLICE, same 7-10y
+# Treasury exposure). Overlap window reproduces the original to the digit.
+# Earliest honest start 1999-10-07. Added after the registry literal on
+# purpose: _ext modes get no auto-twins.
+_INFLATIONCOMPASS_EXT = dict(INFLATIONCOMPASS_MODE_REGISTRY["inflationcompass_standard"])
+_INFLATIONCOMPASS_EXT["label"] = "Inflation Compass (standard) [extended: IEF<-VFITX splice]"
+_INFLATIONCOMPASS_EXT["_ext_splice"] = {"IEF": "VFITX"}
+INFLATIONCOMPASS_MODE_REGISTRY["inflationcompass_standard_ext"] = _INFLATIONCOMPASS_EXT
+del _INFLATIONCOMPASS_EXT
 
 
 def _fred_series(series_id, start=None, end=None):
@@ -234,6 +267,8 @@ class InflationCompass(Algo):
         )
         self.inflation_gauge = inflation_gauge  # optional pre-built daily Series
         self.mode = mode
+        # _ext chain-link map (None for originals): {"real ticker": "proxy ticker"}.
+        self._ext_splice_map = self.config.get("_ext_splice")
 
         # every ticker that can ever be held: growth leg + sector baskets
         # + all regime-position holdings (replaces the old "XLK"/"IEF" literals)
@@ -244,6 +279,18 @@ class InflationCompass(Algo):
             | {t for pos in self.positions.values() for t in pos}
         )
         self._start_date = None
+
+    def prepare_panel(self, panel: pd.DataFrame) -> pd.DataFrame:
+        """Panel contract (Nov 25, 2026): _ext modes chain-link the IEF leg
+        from VFITX, then restrict to the investable set and trim to the
+        common valid period (run() blanket-strips, so the panel must be
+        column-scoped or the module trim re-binds the mode). Originals keep
+        the runner's exact panel: rows trimmed on the investable set, all
+        columns kept (instance-tickers scoping, no column scope)."""
+        ext = getattr(self, "_ext_splice_map", None)
+        if ext:
+            return splice_and_scope(panel, ext, self.investable)
+        return scope_like_runner(panel, self.investable, column_scope=False)
 
     # --------------------------------------------------------
     # INFLATION GAUGE (T5YIE from 2003; CPI YoY before)

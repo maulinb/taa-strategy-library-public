@@ -47,10 +47,15 @@ SOURCE:
       * PragmaticAA modes pragmatic_aa_original / pragmatic_aa_amended
         / pragmatic_yc12m (formerly strategy_pragmaticaa.py). They
         invest about one month earlier than the paper's signal-to-
-        invest lag and split the hedge sleeve differently.
+        invest lag, and when only one hedge candidate passes its
+        trend filter they put 100% of the hedge sleeve in that
+        single qualifier (the paper and the canonical mode split
+        half-of-remainder instead; see the spec's "Differences
+        from the legacy modes" section).
       * PragmaticAssetAllocation modes paa_mom_only / paa_mom_trend
         / paa_full (formerly strategy_pragmatic_aa.py). Step-ablation
-        stack; cash is the synthetic CASH sleeve; the yield-curve
+        stack; cash is the BIL sleeve (Nov 2026 cash-leg fix; was
+        synthetic CASH, 0% return); the yield-curve
         gate reads data/treasury_inputs.csv.
     Each legacy mode keeps its class name and registry key so
     dashboard labels (PragmaticAA [mode], PragmaticAssetAllocation
@@ -186,6 +191,115 @@ SOURCE:
     (10.73%/0.93/-23.98% per the Quantpedia article over
     1927-2023), though the windows do not overlap and no
     replication is claimed.
+    CHANGE NOTE (2026-11-20, cash-leg fix): the tranche modes'
+    cash role is now BIL (was synthetic CASH, flat 1.0, 0%
+    return). The Nov 8, 2026 full-PDF audit fixed the main
+    PragmaticAA engine to BIL but left the tranche modes on
+    zero-return cash; this completes that fix for paa_mom_only /
+    paa_mom_trend / paa_full. Signals unchanged; only cash days'
+    returns move (cash mean weight: paa_mom_only 0%, paa_mom_trend
+    ~17%, paa_full ~24% over 2009-2026, so paa_mom_only is
+    unaffected). Full-window runner trial (2009-04-30→2026-11-20,
+    Nov-10 panel): paa_mom_only 12.79%/0.6923/-31.10% unchanged;
+    paa_mom_trend 9.86%/0.6046/-30.64% -> 10.16%/0.6232/-30.64%
+    (+0.30pp CAGR); paa_full 8.38%/0.6771/-19.56% ->
+    8.85%/0.7152/-19.56% (+0.47pp CAGR). All other modes in this
+    file bit-identical (control group).
+    EXTENDED MODES (2026-11-24, defensive-extension program; audit
+    ~/workspace/goals/full-strategy-library-run-and-ranked-results/
+    hidden_files/defensive_extension_audit_2026-11-24.md §4):
+    vojtkopaa_ext (canonical engine) and paa_full_ext (tranche
+    engine) are labeled proxy modes that extend the window back to
+    Jan 2006: VGTSX proxies ACWI and VFISX proxies BIL, so GLD
+    (first valid 2004-11-18) becomes the binder. PANEL_UNIVERSE
+    (Nov 24, 2026): every mode in this file sets
+    self.PANEL_UNIVERSE to its own universe, so the runner trims
+    the panel to the mode's tickers only -- without this the
+    runner's per-run ticker discovery (which merges every mode's
+    tickers in the file) silently truncated the _ext modes to the
+    original 2009/2010 windows in the FILE_FILTER trial. Original
+    modes unaffected (their universes already bind on ACWI/BIL). Re-verified on the
+    runner path (prepare_panel -> algo.run, ffilled weekday panel;
+    never run_daily_direct on raw taa_prices.csv): vojtkopaa_ext
+    2006-01-31->2026-11-23: 7.84%/0.58/-34.56%; paa_full_ext
+    2006-01-31->2026-11-23: 8.49%/0.72/-19.93%. The original modes
+    are unchanged. FIDELITY WARNING: VGTSX is ex-US only
+    (developed + EM, no US) while ACWI is ~60% US, so the "global"
+    leg becomes a pure ex-US leg and US exposure collapses to QQQ
+    alone; overlap monthly-return corr 0.961 but annualised mean
+    return 4.62% vs 8.09% (-3.47pp/yr). Overlap-window proxy cost:
+    vojtkopaa -0.67pp CAGR, +1.30pp MaxDD; paa_full -0.79pp CAGR,
+    +0.37pp MaxDD. vojtkopaa_ext's deeper MaxDD (-34.56% vs
+    -22.68%) is mostly the GFC entering the window (May-Oct 2008
+    episode), not proxy damage. VFISX-for-BIL is minor (+0.26pp/yr
+    mean return). MORE FAITHFUL ALTERNATIVE (documented, NOT
+    implemented -- needs a decision): a synthetic ~60% VFINX +
+    ~40% VGTSX blend for ACWI (same GLD-bound start dates, much
+    lower fidelity cost) -- a constructed index, not a single-ticker
+    swap. Both extended modes return to the strict GFC-window set
+    (start <= 2007-12-31).
+    FURTHER EXTENSION TO THE HONEST LIMIT (2026-11-24 amendment:
+    "extend algorithms to pre GFC too" -- do not stop at Dec 2007):
+    GC=F gold futures proxy GLD, so EEM (first valid 2003-04-14)
+    binds instead of GLD. GC=F is legitimate pre-2004 gold: the
+    repo already splices GLD <- GC=F for pre-2004 gold
+    (strategy_smartstack.py, labeled) and holds GC=F as the gold
+    leg in strategy_paa2.py; overlap vs GLD (monthly returns,
+    Nov 2004 -> Nov 2026, 264 months) corr 0.9922, mean +0.41pp/yr,
+    vol 17.30% vs 17.38%, max monthly diff 2.97%. The _ext_gcf
+    modes hold futures for the whole window (not a splice -- the
+    GLD tier above keeps the real bullion ETF). Re-verified on the
+    runner path: vojtkopaa_ext_gcf 2004-07-30->2026-11-23:
+    9.46%/0.69/-34.43%; paa_full_ext_gcf 2004-08-02->2026-11-23:
+    10.21%/0.83/-21.50%; pragmatic_aa_original_ext_gcf
+    2005-04-01->2026-11-23: 9.37%/0.68/-26.06%;
+    pragmatic_aa_amended_ext_gcf: 9.78%/0.76/-26.38%;
+    pragmatic_yc12m_ext_gcf: 9.31%/0.71/-26.38%. These are the
+    earliest honest starts: the next binder would be EEM itself.
+    CHECKED AND REJECTED: SGGDX (in-panel since 1993-08-31) is a
+    gold-MINERS fund, not bullion -- corr 0.8554 vs GLD, vol 29.51%
+    vs 17.38%, max monthly diff 22.57% -- not a legitimate gold
+    proxy; SCGDX is not in the panel at all. No gold series is
+    synthesized. NEXT BINDER (his call, NOT implemented): EEM
+    could be proxied by VEIEX (Vanguard EM index, from 1994) --
+    the same MSCI-vs-FTSE index question the defensive-extension
+    audit already flagged as needing his call for GEM -- which
+    would move the binder to IEF (Jul 2002).
+    BUG FIX (2026-11-24): tranche-date matching in the PragmaticAA
+    legacy engine (pragmatic_aa_original / pragmatic_aa_amended /
+    pragmatic_yc12m). Annual signal dates were built as calendar
+    anniversaries (first_signal + DateOffset(months=12k)) and
+    matched EXACTLY against trading-day month-ends, so any
+    anniversary landing on a weekend/holiday never fired: on the
+    baseline anchor the old match hit only 52/71 annual signals
+    (13/13/14/12 per tranche of 18/18/18/17), and on the extended
+    Dec-2005 anchor only 37/84 (tranche 0: 4/21, tranche 1: 3/21),
+    leaving tranches holding 2005-07 picks for years. The match is
+    now by month/period (71/71 baseline, 84/84 extended). This is
+    a defect fix, NOT tuning: the paper requires one annual re-set
+    per tranche. It moves the published figures (MaxDD unchanged):
+    baseline window to 2026-11-20 (attempt-37 window): original
+    7.38%/0.58/-23.24% -> 8.97%/0.65/-23.24% (+1.59pp), amended
+    7.93%/0.68/-19.80% -> 9.52%/0.75/-19.80% (+1.59pp), yc12m
+    7.89%/0.65/-19.80% -> 9.47%/0.72/-19.80% (+1.58pp); full window
+    to 2026-11-23: original 7.76% -> 9.36%/0.68/-23.24%, amended
+    8.14% -> 9.73%/0.76/-19.80%, yc12m 8.10% ->
+    9.69%/0.73/-19.80%. The audit's defect-embedded extended
+    figures (original 6.97%/0.82/-15.80%, amended 7.46%/0.93/
+    -13.84%, yc12m 6.09%/0.84/-13.84% over 2008-10-01->2026-11-23)
+    are SUPERSEDED -- their flattering MaxDDs came from stale
+    defensive tranches (original's mean VFISX weight 47.7%).
+    PRAGMATIC AA EXTENDED MODES (2026-11-24): with the fix, the
+    Dec-2005 anchor fires all tranches, so the three legacy modes
+    gain labeled _ext modes (VGTSX for ACWI, VFISX for BIL/cash;
+    same proxy fidelity warning as above). Re-verified on the
+    runner path: pragmatic_aa_original_ext 2006-10-02->2026-11-23:
+    8.27%/0.62/-26.30%; pragmatic_aa_amended_ext:
+    8.70%/0.70/-26.57%; pragmatic_yc12m_ext: 8.21%/0.65/-26.57%.
+    Effective equity start Oct 2006 (first trading day Oct 2) --
+    inside the strict GFC-window set, not Oct 2008 as the
+    defect-embedded audit expected. The original modes are
+    unchanged apart from the bug fix above.
 
 ALGORITHM INTUITION:
   A semi-active investor should not have to trade the whole portfolio
@@ -252,8 +366,10 @@ PAPER-UNIQUE ITEMS:
     validity), paa_mom_only, paa_mom_trend, paa_full. See the class
     docstrings above the engines. Cash for the PragmaticAA modes is
     the registry role tickers["cash"] (BIL). The tranche modes read
-    roles from their own tickers dict; the cash role is synthetic
-    CASH.
+    roles from their own tickers dict; the cash role is BIL since the
+    Nov 2026 cash-leg fix (was synthetic CASH, 0% return — the Nov 8
+    full-PDF audit fixed the main engine but left the tranche modes
+    on zero-return cash).
 
 
 DRAWDOWN ANATOMY (all [observed], first trading month-end
@@ -291,7 +407,22 @@ WHERE TO FIND RESULTS:
     (strategy_vojtkopaa.py; CANONICAL Pragmatic AA; PARTIAL --
     ours 10.30%/0.76/-22.68% to 2026-10-30 vs paper
     10.73%/0.93/-23.98% over Dec 1927-Aug 2023, windows do not
-    overlap)
+    overlap); EXTENDED rows "vojtkopaa_ext" (7.84%/0.58/-34.56%,
+    2006-01-31->2026-11-23), "paa_full_ext" (8.49%/0.72/-19.93%,
+    2006-01-31->2026-11-23), "pragmatic_aa_original_ext"
+    (8.27%/0.62/-26.30%), "pragmatic_aa_amended_ext"
+    (8.70%/0.70/-26.57%), "pragmatic_yc12m_ext" (8.21%/0.65/
+    -26.57%, all three 2006-10-02->2026-11-23); the "_ext_gcf"
+    rows push to the honest limit with GC=F gold futures for GLD:
+    "vojtkopaa_ext_gcf" (9.46%/0.69/-34.43%, 2004-07-30->
+    2026-11-23), "paa_full_ext_gcf" (10.21%/0.83/-21.50%,
+    2004-08-02->2026-11-23), "pragmatic_aa_original_ext_gcf"
+    (9.37%/0.68/-26.06%), "pragmatic_aa_amended_ext_gcf"
+    (9.78%/0.76/-26.38%), "pragmatic_yc12m_ext_gcf" (9.31%/0.71/
+    -26.38%, all three 2005-04-01->2026-11-23); the three legacy
+    "Pragmatic AA — Original/Amended/YC 12m validity" rows carry
+    the Nov 24, 2026 tranche-date BUG FIX figures (9.36% / 9.73% /
+    9.69% to 2026-11-23)
   - Spec: docs/specs/strategy_vojtkopaa.md (builder-grade Algorithm
     Strat spec, per AGENT_PROCEDURES §4.4)
   - Full library run: data/final_summary_report.csv (after the next
@@ -328,6 +459,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from algo import Algo  # noqa: E402
 from data.ensure_cache import ensure_cache  # noqa: E402
 from result import AlgoResult  # noqa: E402
+from taa_common.metrics import perf_stats  # noqa: E402
 from trading_calendar import month_end  # noqa: E402
 
 # Ensure required data is available (both caches are registered in
@@ -341,7 +473,7 @@ ensure_cache("treasury_inputs.csv")
 DATA_SOURCES = {
     # Union of the canonical mode and the two legacy engines. The runner
     # keeps each run's own discovered names that are declared here (§8.10).
-    "yahoo": ["ACWI", "BIL", "EEM", "GLD", "IEF", "QQQ", "SPY"],
+    "yahoo": ["ACWI", "BIL", "EEM", "GC=F", "GLD", "IEF", "QQQ", "SPY", "VFISX", "VGTSX"],
     "fmp": [],
     "fred": ["GS10", "TB3MS"],
     "parquet": [],
@@ -381,6 +513,29 @@ TRANCHE_W = 0.25  # each of the four tranches
 # and 10, for all tranches other than the current one").
 TRADE_MONTHS = {1, 4, 7, 10}
 
+# Extended-mode ticker sets (Nov 24, 2026, defensive-extension program).
+# _ext: VGTSX proxies ACWI, VFISX proxies BIL; GLD still binds (Jan 2006).
+# _ext_gcf: as _ext, plus GC=F gold futures proxy GLD, so EEM (Apr 2003)
+# binds instead (Jul 2004 / Apr 2005 starts). See the module docstring.
+_TICKERS_EXT = {
+    **_TICKERS,
+    # Extended mode (Nov 24, 2026): VGTSX proxies ACWI and VFISX
+    # proxies BIL so the window reaches back to Jan 2006 (GLD
+    # binds). See the module docstring's EXTENDED MODES section
+    # for the fidelity warning; the original mode is unchanged.
+    "risk_global": "VGTSX",
+    "def_bills": "VFISX",
+}
+_TICKERS_EXT_GCF = {
+    **_TICKERS_EXT,
+    # Further extension (Nov 24, 2026 amendment): GC=F gold futures
+    # proxy GLD. Repo-precedented pre-2004 gold (smartstack splices
+    # GLD <- GC=F; paa2 holds GC=F as its gold leg); overlap vs GLD
+    # corr 0.9922, mean +0.41pp/yr, vol 17.30% vs 17.38%. The gold
+    # leg is futures, not bullion ETF, for the whole window.
+    "def_gold": "GC=F",
+}
+
 VOJTKOPAA_MODE_REGISTRY = {
     "vojtkopaa": {
         "tickers": _TICKERS,
@@ -397,6 +552,40 @@ VOJTKOPAA_MODE_REGISTRY = {
             "Sharpe 0.93 over Dec 1927-Aug 2023 -- unreachable with ETF "
             "proxies (ACWI from 2008); ours is a modern-window "
             "reconstruction. CANONICAL Pragmatic AA implementation."
+        ),
+    },
+    "vojtkopaa_ext": {
+        "tickers": dict(_TICKERS_EXT),
+        "label": (
+            "Vojtko & Javorska Pragmatic Asset Allocation, EXTENDED "
+            "(labeled proxy mode): same 4-tranche canonical engine as "
+            "vojtkopaa, with VGTSX for ACWI and VFISX for BIL; window "
+            "starts Jan 2006 (GLD binds)"
+        ),
+        "citation": (
+            "PARTIAL labeled reconstruction, EXTENDED proxy mode "
+            "(Nov 24, 2026): VGTSX is ex-US only while ACWI is ~60% US, "
+            "so the 'global' leg becomes a pure ex-US leg; see the "
+            "module docstring for the measured overlap cost. Original "
+            "vojtkopaa mode unchanged."
+        ),
+    },
+    "vojtkopaa_ext_gcf": {
+        "tickers": dict(_TICKERS_EXT_GCF),
+        "label": (
+            "Vojtko & Javorska Pragmatic Asset Allocation, EXTENDED to "
+            "the honest limit (labeled proxy mode): same 4-tranche "
+            "canonical engine as vojtkopaa, with VGTSX for ACWI, VFISX "
+            "for BIL, and GC=F gold futures for GLD; window starts "
+            "Jul 2004 (EEM binds)"
+        ),
+        "citation": (
+            "PARTIAL labeled reconstruction, EXTENDED proxy mode "
+            "(Nov 24, 2026 amendment): VGTSX is ex-US only while ACWI "
+            "is ~60% US; the gold leg is COMEX gold futures (GC=F), "
+            "not a bullion ETF, for the whole window (overlap vs GLD "
+            "corr 0.9922). See the module docstring. Original vojtkopaa "
+            "mode unchanged."
         ),
     },
 }
@@ -428,6 +617,18 @@ class VojtkoPAA(Algo):
         self.risk_tickers = [self.tickers[r] for r in RISK_ROLES]
         self.def_tickers = [self.tickers[r] for r in DEF_ROLES]
         self.universe = self.risk_tickers + self.def_tickers
+        # Runner panel contract (Nov 24, 2026): scope the runner's panel
+        # to THIS mode's own universe. Without this, the runner hands
+        # each mode a panel trimmed to the common valid period of the
+        # whole module's tickers (its per-run ticker discovery merges
+        # every mode's tickers), so the _ext modes -- whose universe
+        # excludes ACWI/BIL -- were silently truncated to the original
+        # 2009 window (verified in the FILE_FILTER trial: ext starts
+        # came back 2009-04-30 / 2010-01-01). Same PANEL_UNIVERSE
+        # opt-in as gem4/defrot; zero fidelity cost (the original
+        # modes' universes already bind on ACWI/BIL, so their panels
+        # are unchanged).
+        self.PANEL_UNIVERSE = set(self.universe)
 
     def required_tickers(self):
         return list(self.universe)
@@ -669,6 +870,100 @@ PRAGMATICAA_MODE_REGISTRY = {
             "equities. Labeled reconstruction."
         ),
     },
+    # Extended modes (Nov 24, 2026; see the module docstring's EXTENDED
+    # MODES section and the tranche-date BUG FIX note): same legacy
+    # engines, with VGTSX for ACWI and VFISX for BIL/cash. The original
+    # modes are unchanged. Only addable once the tranche-date match was
+    # fixed to month/period (below) -- on the old exact-date match the
+    # Dec-2005 anchor fired only 4/21 and 2/21 annual signals.
+    "pragmatic_aa_original_ext": {
+        "tickers": {"cash": "VFISX"},
+        "label": "Pragmatic AA - Original, EXTENDED (labeled proxy mode)",
+        "stop_loss": "quarterly",
+        "equity_tickers": ["QQQ", "VGTSX", "EEM"],
+        "hedge_tickers": ["GLD", "IEF", "VFISX"],
+        "citation": (
+            "Vojtko & Javorska 2024 (SSRN 4715415), EXTENDED proxy mode "
+            "(Nov 24, 2026): VGTSX for ACWI, VFISX for BIL/cash; "
+            "quarterly stop-loss. See the module docstring for the "
+            "fidelity warning; original mode unchanged."
+        ),
+    },
+    "pragmatic_aa_amended_ext": {
+        "tickers": {"cash": "VFISX"},
+        "label": "Pragmatic AA - Amended, EXTENDED (labeled proxy mode)",
+        "stop_loss": "monthly",
+        "equity_tickers": ["QQQ", "VGTSX", "EEM"],
+        "hedge_tickers": ["GLD", "IEF", "VFISX"],
+        "citation": (
+            "Authors' suggested amendment (monthly stop-loss), EXTENDED "
+            "proxy mode (Nov 24, 2026): VGTSX for ACWI, VFISX for "
+            "BIL/cash. See the module docstring for the fidelity "
+            "warning; original mode unchanged."
+        ),
+    },
+    "pragmatic_yc12m_ext": {
+        "tickers": {"cash": "VFISX"},
+        "label": "Pragmatic AA - YC 12-month validity, EXTENDED (labeled proxy mode)",
+        "stop_loss": "monthly",
+        "yc12m": True,
+        "equity_tickers": ["QQQ", "VGTSX", "EEM"],
+        "hedge_tickers": ["GLD", "IEF", "VFISX"],
+        "citation": (
+            "Quantpedia 2024 amendment (12-month YC validity), EXTENDED "
+            "proxy mode (Nov 24, 2026): VGTSX for ACWI, VFISX for "
+            "BIL/cash. See the module docstring for the fidelity "
+            "warning; original mode unchanged."
+        ),
+    },
+    # Further extension (Nov 24, 2026 amendment): as the _ext modes,
+    # plus GC=F gold futures for GLD, so EEM (Apr 2003) binds and the
+    # track record reaches Apr 2005. GC=F is the repo-precedented
+    # pre-2004 gold series (smartstack splice; paa2 gold leg); overlap
+    # vs GLD corr 0.9922. The gold leg is futures, not bullion ETF,
+    # for the whole window. SGGDX (miners fund, 1993) was checked and
+    # REJECTED as a gold proxy (corr 0.8554 vs GLD, vol 29.51% vs
+    # 17.38% — a different asset).
+    "pragmatic_aa_original_ext_gcf": {
+        "tickers": {"cash": "VFISX"},
+        "label": "Pragmatic AA - Original, EXTENDED to the honest limit (labeled proxy mode)",
+        "stop_loss": "quarterly",
+        "equity_tickers": ["QQQ", "VGTSX", "EEM"],
+        "hedge_tickers": ["GC=F", "IEF", "VFISX"],
+        "citation": (
+            "Vojtko & Javorska 2024 (SSRN 4715415), EXTENDED proxy mode "
+            "(Nov 24, 2026 amendment): VGTSX for ACWI, VFISX for "
+            "BIL/cash, GC=F gold futures for GLD; quarterly stop-loss. "
+            "See the module docstring; original mode unchanged."
+        ),
+    },
+    "pragmatic_aa_amended_ext_gcf": {
+        "tickers": {"cash": "VFISX"},
+        "label": "Pragmatic AA - Amended, EXTENDED to the honest limit (labeled proxy mode)",
+        "stop_loss": "monthly",
+        "equity_tickers": ["QQQ", "VGTSX", "EEM"],
+        "hedge_tickers": ["GC=F", "IEF", "VFISX"],
+        "citation": (
+            "Authors' suggested amendment (monthly stop-loss), EXTENDED "
+            "proxy mode (Nov 24, 2026 amendment): VGTSX for ACWI, "
+            "VFISX for BIL/cash, GC=F gold futures for GLD. See the "
+            "module docstring; original mode unchanged."
+        ),
+    },
+    "pragmatic_yc12m_ext_gcf": {
+        "tickers": {"cash": "VFISX"},
+        "label": "Pragmatic AA - YC 12-month validity, EXTENDED to the honest limit (labeled proxy mode)",
+        "stop_loss": "monthly",
+        "yc12m": True,
+        "equity_tickers": ["QQQ", "VGTSX", "EEM"],
+        "hedge_tickers": ["GC=F", "IEF", "VFISX"],
+        "citation": (
+            "Quantpedia 2024 amendment (12-month YC validity), EXTENDED "
+            "proxy mode (Nov 24, 2026 amendment): VGTSX for ACWI, "
+            "VFISX for BIL/cash, GC=F gold futures for GLD. See the "
+            "module docstring; original mode unchanged."
+        ),
+    },
 }
 
 EQUITY_PRAGMATICAA_TICKERS = ["QQQ", "ACWI", "EEM"]  # Nasdaq-100, MSCI ACWI, MSCI EM
@@ -708,6 +1003,8 @@ class PragmaticAA(Algo):
             mode=key,
             stop_loss=cfg["stop_loss"],
             yc12m=cfg.get("yc12m", False),
+            equity_tickers=cfg.get("equity_tickers"),
+            hedge_tickers=cfg.get("hedge_tickers"),
             yc_3m=kwargs.pop("yc_3m", yc_3m),
             yc_10y=kwargs.pop("yc_10y", yc_10y),
             config=cfg,
@@ -722,6 +1019,8 @@ class PragmaticAA(Algo):
         yc_3m=None,
         yc_10y=None,
         config=None,
+        equity_tickers=None,
+        hedge_tickers=None,
         **kwargs,
     ):
         super().__init__(**kwargs)
@@ -731,8 +1030,22 @@ class PragmaticAA(Algo):
         self.yc12m = bool(yc12m)  # Quantpedia 2024: YC signal valid 12 months
         self.yc_3m = yc_3m
         self.yc_10y = yc_10y
-        self.investable = list(INVESTABLE)
+        # Per-mode universe: the originals use the module constants
+        # (QQQ/ACWI/EEM + GLD/IEF/BIL); the _ext modes override ACWI with
+        # VGTSX and BIL with VFISX via the registry (Nov 24, 2026).
+        self.equity_tickers = list(equity_tickers or EQUITY_PRAGMATICAA_TICKERS)
+        self.hedge_tickers = list(hedge_tickers or HEDGE_PRAGMATICAA_TICKERS)
+        self.investable = self.equity_tickers + self.hedge_tickers
+        # Runner panel contract (Nov 24, 2026): scope the runner's panel
+        # to THIS mode's own universe -- see VojtkoPAA.__init__ for why.
+        # Without this the _ext modes were silently truncated to the
+        # original 2010 window in the FILE_FILTER trial (the runner's
+        # per-run ticker discovery merges every mode's tickers).
+        self.PANEL_UNIVERSE = set(self.investable)
         self._start_date = None
+
+    def required_tickers(self):
+        return list(self.investable)
 
     # --------------------------------------------------------
     # SIGNALS
@@ -786,7 +1099,7 @@ class PragmaticAA(Algo):
                 consec = consec + 1 if bool(v) else 0
                 months_since.append(consec)
             months_since = pd.Series(months_since, index=yc_stop.index)
-            trend_pos = uptrend[EQUITY_PRAGMATICAA_TICKERS].sum(axis=1) >= 2
+            trend_pos = uptrend[self.equity_tickers].sum(axis=1) >= 2
             yc_veto = yc_stop & ~((months_since > 12) & trend_pos)
             self._months_since_inv = months_since
             self._trend_pos = trend_pos
@@ -801,9 +1114,10 @@ class PragmaticAA(Algo):
     # TRANCHE ALLOCATION (one annual re-set from signals at t)
     # --------------------------------------------------------
     @staticmethod
-    def _hedge_sleeve(mom12_t: pd.Series, uptrend_t: pd.Series, cash_ticker: str) -> dict:
+    def _hedge_sleeve(mom12_t: pd.Series, uptrend_t: pd.Series, cash_ticker: str, hedge_tickers=None) -> dict:
         """Top-2 of (gold, 10Y, cash) by 12m momentum, uptrend-filtered."""
-        ranked = mom12_t[HEDGE_PRAGMATICAA_TICKERS].dropna().sort_values(ascending=False)
+        hedge_tickers = list(hedge_tickers or HEDGE_PRAGMATICAA_TICKERS)
+        ranked = mom12_t[hedge_tickers].dropna().sort_values(ascending=False)
         picks = [t for t in ranked.index[:2] if uptrend_t.get(t, False)]
         if not picks:
             return {cash_ticker: 1.0}  # A4 fallback
@@ -819,7 +1133,7 @@ class PragmaticAA(Algo):
         applied (see _monthly_signals).
         """
         cash = self.config["tickers"]["cash"]
-        hedge = self._hedge_sleeve(mom12_t, uptrend_t, cash)
+        hedge = self._hedge_sleeve(mom12_t, uptrend_t, cash, self.hedge_tickers)
         alloc = {}
 
         if bool(yc_veto_t):
@@ -827,7 +1141,7 @@ class PragmaticAA(Algo):
                 alloc[t] = alloc.get(t, 0.0) + w
             return alloc
 
-        ranked = mom12_t[EQUITY_PRAGMATICAA_TICKERS].dropna().sort_values(ascending=False)
+        ranked = mom12_t[self.equity_tickers].dropna().sort_values(ascending=False)
         picks = list(ranked.index[:2])
         kept = [t for t in picks if uptrend_t.get(t, False)]
 
@@ -864,16 +1178,34 @@ class PragmaticAA(Algo):
             raise ValueError("No quarter-end signal date in sample.")
         first_sig = [qe[0] + pd.DateOffset(months=3 * k) for k in range(4)]
 
-        # Per-tranche annual signal month-ends.
-        sig_sets = []
+        # Per-tranche annual signal months, matched by PERIOD (month),
+        # not by exact calendar date.
+        #
+        # BUG FIX (2026-11-24, defensive-extension audit defect 2): the
+        # old code built annual signal dates as calendar anniversaries
+        # (first_signal + DateOffset(months=12k)) and matched them
+        # EXACTLY against trading-day month-ends. A calendar month-end
+        # that falls on a weekend shifts the trading month-end by 1-3
+        # days, so the anniversary never matched and the tranche skipped
+        # that year's re-set: on the extended Dec-2005 anchor (Dec 30,
+        # 2005 -- Dec 31 was a Saturday) tranche 0 fired only 4/21
+        # annual signals and tranche 1 only 2/21, holding 2005-07 picks
+        # for years. The defect bit the baseline too, mildly (baseline
+        # anchors hit 12-14/17-18). Matching on the month (Period 'M')
+        # fires each tranche once per year in its own quarter-end month,
+        # on that month's last trading day, whatever weekday the
+        # calendar month-end falls on. This moves the published figures
+        # for the three original modes (see the module docstring's
+        # BUG FIX note); it is a defect fix, not tuning.
+        sig_periods = []
+        last_period = pd.Period(me_idx[-1], freq="M")
         for k in range(4):
-            s = first_sig[k]
-            months = []
-            d = s
-            while d <= me_idx[-1]:
-                months.append(d)
-                d = d + pd.DateOffset(months=12)
-            sig_sets.append(set(months))
+            p = pd.Period(first_sig[k], freq="M")
+            periods = set()
+            while p <= last_period:
+                periods.add(p)
+                p = p + 12
+            sig_periods.append(periods)
 
         holdings = [dict() for _ in range(4)]  # ticker -> tranche weight
         purchase = [dict() for _ in range(4)]  # ticker -> purchase month-end
@@ -888,8 +1220,9 @@ class PragmaticAA(Algo):
 
         for t in me_idx:
             # (a) annual re-set for tranches whose signal month is t
+            t_period = pd.Period(t, freq="M")
             for k in range(4):
-                if t in sig_sets[k]:
+                if t_period in sig_periods[k]:
                     veto_t = bool(yc_veto.loc[t])
                     alloc = self._tranche_allocation(mom12.loc[t], uptrend.loc[t], veto_t)
                     vetoed[k] = veto_t
@@ -947,7 +1280,7 @@ class PragmaticAA(Algo):
                 for k in range(4):
                     if live_from[k] is None or not vetoed[k]:
                         continue
-                    if t in sig_sets[k]:
+                    if t_period in sig_periods[k]:
                         continue  # (a) already handled this month
                     if raw_inv and not bool(yc_veto.loc[t]):
                         alloc = self._tranche_allocation(mom12.loc[t], uptrend.loc[t], False)
@@ -1023,7 +1356,12 @@ _PAA_TICKERS = {
     "em": "EEM",  # MSCI Emerging Markets (cyclical leg)
     "ust10y": "IEF",  # US 10Y Treasury (hedging-sleeve leg)
     "gold": "GLD",  # gold (hedging-sleeve leg)
-    "cash": "CASH",  # cash (hedging-sleeve leg + fallback)
+    # Cash leg (Nov 2026 fix): BIL, the T-bill ETF — the paper's cash is a
+    # return-bearing asset, and the main PragmaticAA modes already hold
+    # BIL. Was synthetic CASH (flat 1.0, 0% return); the Nov 8, 2026
+    # full-PDF audit fixed the main engine but left the tranche modes on
+    # zero-return cash. Fixed here for the tranche modes.
+    "cash": "BIL",  # cash (hedging-sleeve leg + fallback)
 }
 
 TRANCHEPAA_MODE_REGISTRY: Dict[str, Dict] = {
@@ -1055,6 +1393,55 @@ TRANCHEPAA_MODE_REGISTRY: Dict[str, Dict] = {
             "1927-Aug 2023"
         ),
     },
+    "paa_full_ext": {
+        "label": "Pragmatic AA (full: Mom+Trend+YC+Hedg+SL), EXTENDED (labeled proxy mode)",
+        "tickers": {**_PAA_TICKERS, "acwi": "VGTSX", "cash": "VFISX"},
+        "steps": ["momentum", "trend", "cash", "yc", "hedging", "stoploss"],
+        "citation": (
+            "Quantpedia 2023 PAA full six-step stack, EXTENDED proxy mode "
+            "(Nov 24, 2026): VGTSX for ACWI, VFISX for BIL/cash; window "
+            "starts Jan 2006 (GLD binds). VGTSX is ex-US only while ACWI "
+            "is ~60% US -- see the module docstring for the fidelity "
+            "warning; original paa_full mode unchanged."
+        ),
+    },
+    "paa_full_ext_gcf": {
+        "label": "Pragmatic AA (full: Mom+Trend+YC+Hedg+SL), EXTENDED to the honest limit (labeled proxy mode)",
+        "tickers": {**_PAA_TICKERS, "acwi": "VGTSX", "gold": "GC=F", "cash": "VFISX"},
+        "steps": ["momentum", "trend", "cash", "yc", "hedging", "stoploss"],
+        "citation": (
+            "Quantpedia 2023 PAA full six-step stack, EXTENDED proxy mode "
+            "(Nov 24, 2026 amendment): VGTSX for ACWI, VFISX for "
+            "BIL/cash, GC=F gold futures for GLD; window starts Jul 2004 "
+            "(EEM binds). GC=F is the repo-precedented pre-2004 gold "
+            "series (overlap vs GLD corr 0.9922); the gold leg is futures, "
+            "not a bullion ETF, for the whole window. Original paa_full "
+            "mode unchanged."
+        ),
+    },
+}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "PragmaticAA": [
+        "pragmatic_aa_original",
+        "pragmatic_aa_amended",
+        "pragmatic_yc12m",
+        "pragmatic_aa_original_ext",
+        "pragmatic_aa_amended_ext",
+        "pragmatic_yc12m_ext",
+        "pragmatic_aa_original_ext_gcf",
+        "pragmatic_aa_amended_ext_gcf",
+        "pragmatic_yc12m_ext_gcf",
+    ],
+    "PragmaticAssetAllocation": [
+        "paa_mom_only",
+        "paa_mom_trend",
+        "paa_full",
+        "paa_full_ext",
+        "paa_full_ext_gcf",
+    ],
+    "VojtkoPAA": ["vojtkopaa", "vojtkopaa_ext", "vojtkopaa_ext_gcf"],
 }
 
 # Tranche invest months (month-end): Jan/Apr/Jul/Oct -> tranche index.
@@ -1078,6 +1465,11 @@ class PragmaticAssetAllocation(Algo):
         self.config = {"tickers": cfg}
         self.steps = list(steps or ["momentum", "trend", "cash", "yc", "hedging", "stoploss"])
         self.name = name
+        # Runner panel contract (Nov 24, 2026): scope the runner's panel
+        # to THIS mode's own universe -- see VojtkoPAA.__init__ for why.
+        # Without this paa_full_ext was silently truncated to the
+        # original 2009 window in the FILE_FILTER trial.
+        self.PANEL_UNIVERSE = set(self.required_tickers())
         self._yc = None  # month-end spread series (loaded lazily)
 
     @classmethod
@@ -1092,7 +1484,9 @@ class PragmaticAssetAllocation(Algo):
 
     def required_tickers(self) -> List[str]:
         t = self.config["tickers"]
-        return [t["nasdaq"], t["acwi"], t["em"], t["ust10y"], t["gold"]]
+        # BIL included (Nov 2026 fix): the cash leg must be in the panel
+        # so it earns the T-bill rate; the runner excludes synthetic CASH.
+        return [t["nasdaq"], t["acwi"], t["em"], t["ust10y"], t["gold"], t["cash"]]
 
     # ---------- helpers ----------
     @staticmethod
@@ -1131,7 +1525,8 @@ class PragmaticAssetAllocation(Algo):
         for c in picks:
             w[c] += 0.5
         w[t["cash"]] += 1.0 - sum(v for k, v in w.items() if k != t["cash"])
-        # cash leg may coincide with CASH role; keep as residual instead
+        # Cash leg is BIL (Nov 2026 fix): the residual earns the T-bill
+        # rate instead of sitting in flat 0%-return CASH.
         return w
 
     def _tranche_target(self, pxm: pd.DataFrame, s: pd.Timestamp, t, yc: pd.Series) -> Dict[str, float]:
@@ -1193,14 +1588,15 @@ class PragmaticAssetAllocation(Algo):
         prices = price_df[cols].sort_index()
         prices = prices[~prices.index.duplicated(keep="first")]
         prices = prices.replace(0, np.nan).ffill()
-        # Cash accounting (Oct 13 2026 audit): the registry maps the cash
-        # role to synthetic CASH (constant 1.0, i.e. 0% -- same economics
-        # as the old dropped-weight behavior). Track it explicitly so
-        # monthly targets sum to 1.0 instead of silently discarding the
-        # defensive cash sleeve.
+        # Cash accounting (Oct 13 2026 audit): the cash role is BIL, held
+        # explicitly so monthly targets sum to 1.0 instead of silently
+        # discarding the defensive cash sleeve. (Nov 2026 fix: was
+        # synthetic CASH, flat 1.0 / 0% return.)
         cash_col = t["cash"]
         if cash_col not in prices.columns:
-            prices[cash_col] = 1.0
+            # Never silently fall back to a flat 0%-return series: the
+            # cash leg must earn the 3-month T-bill rate (Nov 2026 fix).
+            raise ValueError(f"Tranche PAA needs {cash_col} prices (BIL in panel)")
         if cash_col not in cols:
             cols = cols + [cash_col]
         X = prices.pct_change().add(1.0).fillna(1.0)
@@ -1267,17 +1663,14 @@ class PragmaticAssetAllocation(Algo):
 def _compute_stats_fallback(eq):
     """CAGR/Sharpe/MaxDD from an equity curve (used only if utils_plotting is unavailable)."""
     eq = eq.dropna()
-    years = (eq.index[-1] - eq.index[0]).days / 365.25
-    cagr = float(eq.iloc[-1] ** (1.0 / years) - 1.0) if years > 0 else float("nan")
-    rets = eq.pct_change().dropna()
-    sharpe = float(rets.mean() / rets.std() * np.sqrt(252)) if rets.std() > 0 else float("nan")
-    dd = eq / eq.cummax() - 1.0
+    # Canonical definitions, proposal #34
+    s = perf_stats(eq)
     return {
-        "CAGR": cagr,
-        "Sharpe": sharpe,
-        "MaxDD": float(dd.min()),
-        "Start": str(eq.index[0].date()),
-        "End": str(eq.index[-1].date()),
+        "CAGR": s["CAGR"],
+        "Sharpe": s["Sharpe"],
+        "MaxDD": s["MaxDD"],
+        "Start": str(s["Start"]),
+        "End": str(s["End"]),
     }
 
 

@@ -8,6 +8,12 @@ SOURCE:
   - Status: verified replication
   - What we implemented: SPY vs VGTSX 12m relative + absolute momentum.
   - Our deviations: VUSTX substituted for the paper's aggregate bonds.
+  - The four extra registry modes are OUR ORIGINAL variants, not Antonacci:
+    dm_gt is a label-only alias of dm_paper (intentionally identical weights);
+    dm_gt60 (60% winner / 40% safe when bullish, else 100% safe), dm_gtpp
+    (25/25/25/25 permanent-portfolio split with momentum picking the equity
+    quarter), and dm_gtdual (two 50% sleeves, each market judged on its own
+    absolute momentum). Do NOT attribute these to the paper.
   - Validation: Ours 8.72%/0.5196/-33.72% (DM dm_paper, 2008-06-02→2026-10-09) vs SPY B&H 11.85%/0.60/−50.7%, SPY-200D 9.79%/0.78/−24.4% (same window); no paper figure on file NOTE (2026-10-12, CRITICAL): run_daily_direct rebalance engine fixed — signals now fall on the LAST TRADING day of each month (derived from the price index); previously `date in B_m.index` compared trading days to calendar month-end labels so ~30% of rebalances were silently skipped, and wealth collapsed to 0 before the first rebalance when the first month-end label was a weekend. Prior validation 8.84%/0.5264/-33.72% measured on the buggy engine is SUPERSEDED.
 
 Dual Momentum Strategy (Gary Antonacci style) – aligned with DGA/HAA style
@@ -17,6 +23,13 @@ Dual Momentum Strategy (Gary Antonacci style) – aligned with DGA/HAA style
 
 ALGORITHM INTUITION:
   Bets that recent winners keep winning (relative momentum picks the stronger market) and that uptrends persist (absolute momentum keeps you invested, downtrends move you to safety). It's two bets in one: cross-sectional (which market) and time-series (in or out).
+  The registry holds a family of variants on the same signal: dm_paper is the
+  all-in baseline; dm_gt60 dampens it to a 60/40 winner/safe split in bullish
+  months; dm_gtpp keeps a fixed 25/25/25/25 equity/bond/gold/cash spine and
+  lets momentum pick only the equity quarter; dm_gtdual drops the
+  winner-take-all relative pick and instead runs absolute momentum separately
+  on a 50% US sleeve and a 50% international sleeve. dm_gt is a label-only
+  alias of the baseline (identical by design, kept for naming compatibility).
 
 WHEN IT WORKS:
   Sustained trending markets with clear leadership — e.g., US large-cap dominance 2013-2021, or clean bear markets like 2008 where the absolute filter exits early. Thrives when one asset class leads decisively for 6+ months.
@@ -25,7 +38,25 @@ WHEN IT DOESN'T:
   Choppy, rotation-heavy markets where leadership flips quarterly — the relative leg whipsaws between markets while the absolute leg lags. 2020 was the classic failure: long into the February crash on 12m momentum, then in cash for the rebound. Also suffers in grinding bears (2022) where the slow signal exits late.
 
 PAPER-UNIQUE ITEMS:
-  Documented deviations from source: VUSTX substituted for the paper's aggregate bonds. Replication status: verified.
+  Documented deviations from source: VUSTX substituted for the paper's aggregate bonds. Replication status: verified (dm_paper only).
+  Per-mode semantics (fixed 2026-10-15; audit ticket #231 — previously all
+  modes silently ran the paper baseline):
+  - dm_paper: 100% in the 12m-momentum winner (US vs intl) when its momentum
+    is positive, else 100% VUSTX.
+  - dm_gt: label-only alias of dm_paper; produces byte-identical weights BY
+    DESIGN. Kept for naming compatibility; do not use it as evidence of
+    diversification across "modes".
+  - dm_gt60 (equity_weight 0.6 / bond_weight 0.4): bullish months hold 60%
+    winner + 40% VUSTX; bearish months hold 100% VUSTX. ORIGINAL variant,
+    do-not-attribute.
+  - dm_gtpp (weights 25/25/25/25): equity quarter = momentum winner (VUSTX if
+    neither market positive), bond quarter = VUSTX, gold quarter = GLD, cash
+    quarter = SHY. ORIGINAL variant, do-not-attribute. Uses extra ticker
+    roles "gold"/"cash" defined only in this mode's registry entry.
+  - dm_gtdual (dual_momentum True): two 50% sleeves; the US sleeve holds SPY
+    iff its own 12m momentum is positive else VUSTX, and the international
+    sleeve holds VGTSX iff its own 12m momentum is positive else VUSTX.
+    ORIGINAL variant, do-not-attribute.
 
 DRAWDOWN ANATOMY:
   - Episode: Feb-Mar 2020: strategy-dependent, typically -10% to -20% vs SPY -33.7%
@@ -40,6 +71,10 @@ DRAWDOWN ANATOMY:
     Recovery: Re-enters late; recovery lags the bottom by 2-4 months.
     Lesson: In slow, grinding bears with no capitulation event, expect the strategy to participate in most of the drawdown. It protects against crashes, not bleeds.
     [observed in validation (2022 ≈ buy-hold for slow momentum)]
+  Regime note (2026-10-15): the dampened variants (dm_gt60, dm_gtpp, dm_gtdual)
+  whipsaw less than the all-in baseline in choppy markets but give back upside
+  in strong single-market trends (2020-style V recoveries still hurt all
+  modes; dm_gtpp's gold/cash quarters cushion but dilute the rebound most).
 
 WHERE TO FIND RESULTS:
   - Paper map: data/paper_algorithm_map.csv (search for this filename —
@@ -76,7 +111,7 @@ from utils_plotting import plot_standard_dashboard
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
 # from the FRED caches; parquet/csv are files.
 DATA_SOURCES = {
-    "yahoo": ["SPY", "VGTSX", "VUSTX", "^GSPC"],
+    "yahoo": ["SPY", "VGTSX", "VUSTX", "GLD", "SHY", "^GSPC"],
     "fmp": [],
     "fred": [],
     "parquet": [],
@@ -115,7 +150,7 @@ DM_MODE_REGISTRY = {
         "bond_weight": 0.4,
     },
     "dm_gtpp": {
-        "tickers": _TICKERS,
+        "tickers": {**_TICKERS, "gold": "GLD", "cash": "SHY"},
         "label": "DM GT Permanent Portfolio",
         "lookback_months": 12,
         "weights": {"equity": 0.25, "bond": 0.25, "gold": 0.25, "cash": 0.25},
@@ -127,6 +162,9 @@ DM_MODE_REGISTRY = {
         "dual_momentum": True,
     },
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"DualMomentum": ["dm_paper", "dm_gt", "dm_gt60", "dm_gtpp", "dm_gtdual"]}
 
 
 # ============================================================
@@ -160,11 +198,32 @@ class DualMomentum(Algo):
         self.us_asset = tickers["us"]
         self.intl_asset = tickers["intl"]
         self.safe_asset = tickers["safe"]
+        # Optional roles used only by the dm_gtpp permanent-portfolio variant.
+        self.gold_asset = tickers.get("gold")
+        self.cash_asset = tickers.get("cash")
+        # Per-mode panel (#231): the runner passes the module-union panel
+        # (including dm_gtpp's GLD/SHY); PANEL_UNIVERSE restricts it to this
+        # mode's own tickers so another mode's later inception can't truncate
+        # history (gem4/haa3 pattern). Without this, every mode would start
+        # at GLD's 2004 inception and the verified dm_paper baseline would
+        # move 1997→2005 with byte-identical weights.
+        self.PANEL_UNIVERSE = set(tickers.values())
         self.lookback_months = lookback_months
         self.mode = mode
 
     def compute_monthly_weights(self, prices_daily: pd.DataFrame):
+        cfg = self.config or {}
+        dual = bool(cfg.get("dual_momentum"))
+        pp_weights = cfg.get("weights")
+        eq_w = cfg.get("equity_weight")
+        bd_w = cfg.get("bond_weight")
+
         universe = [self.us_asset, self.intl_asset, self.safe_asset]
+        if pp_weights is not None:
+            # The permanent-portfolio variant needs the gold and cash roles.
+            if self.gold_asset is None or self.cash_asset is None:
+                raise ValueError("dm_gtpp requires 'gold' and 'cash' ticker roles in config['tickers']")
+            universe = universe + [self.gold_asset, self.cash_asset]
         missing = [t for t in universe if t not in prices_daily.columns]
         if missing:
             raise ValueError(f"DM missing required tickers: {missing}")
@@ -173,19 +232,52 @@ class DualMomentum(Algo):
         prices_m = month_end(prices_daily[prices_daily.notna().any(axis=1)], "last").ffill()
         mom = prices_m.pct_change(self.lookback_months)
 
-        B = pd.DataFrame(0.0, index=prices_m.index, columns=prices_m.columns)
+        B = pd.DataFrame(0.0, index=prices_m.index, columns=universe)
         start_idx = self.lookback_months
 
         for date in prices_m.index[start_idx:]:
             us_mom = mom.loc[date, self.us_asset]
             intl_mom = mom.loc[date, self.intl_asset]
 
+            # Relative-momentum pick with absolute-momentum gate (shared by
+            # the paper baseline, the 60/40 variant, and the equity quarter of
+            # the permanent-portfolio variant).
             if us_mom > intl_mom and us_mom > 0:
-                B.loc[date, self.us_asset] = 1.0
+                winner, bullish = self.us_asset, True
             elif intl_mom > us_mom and intl_mom > 0:
-                B.loc[date, self.intl_asset] = 1.0
+                winner, bullish = self.intl_asset, True
             else:
-                B.loc[date, self.safe_asset] = 1.0
+                winner, bullish = self.safe_asset, False
+
+            if dual:
+                # dm_gtdual: dual-momentum sleeves — each market judged on its
+                # own absolute 12m momentum. 50% US sleeve + 50% international
+                # sleeve; a sleeve holds its equity when its momentum is
+                # positive, else the safe asset.
+                us_sleeve = self.us_asset if us_mom > 0 else self.safe_asset
+                intl_sleeve = self.intl_asset if intl_mom > 0 else self.safe_asset
+                B.loc[date, us_sleeve] += 0.5
+                B.loc[date, intl_sleeve] += 0.5
+            elif pp_weights is not None:
+                # dm_gtpp: permanent-portfolio split with the equity quarter
+                # decided by momentum (relative winner; the safe asset when
+                # neither market has positive 12m momentum).
+                B.loc[date, winner] = pp_weights["equity"]
+                B.loc[date, self.safe_asset] += pp_weights["bond"]
+                B.loc[date, self.gold_asset] = pp_weights["gold"]
+                B.loc[date, self.cash_asset] = pp_weights["cash"]
+            elif eq_w is not None and bd_w is not None:
+                # dm_gt60: 60/40 split — bullish months hold 60% winner + 40%
+                # safe asset; bearish months hold 100% safe asset (the
+                # absolute-momentum leg is preserved).
+                if bullish:
+                    B.loc[date, winner] = eq_w
+                    B.loc[date, self.safe_asset] = bd_w
+                else:
+                    B.loc[date, self.safe_asset] = 1.0
+            else:
+                # Paper baseline. dm_gt is a label-only alias of this logic.
+                B.loc[date, winner] = 1.0
 
         self._start_date = prices_m.index[start_idx]
         return prices_m, B
@@ -267,7 +359,21 @@ class DualMomentum(Algo):
         return res
 
     def run(self, S, n_jobs=1, log_progress=True):
-        S_clean, first_valid = self.strip_until_all_tickers_valid(S)
+        # Strip only on this mode's own universe (#231, reviewer adaptation):
+        # the runner passes the module-union panel (including dm_gtpp's
+        # GLD/SHY), and stripping on the union would truncate every mode to
+        # GLD's 2004 inception — moving the verified dm_paper baseline from
+        # 1997 to 2005 with byte-identical weights. Each mode's start date is
+        # gated on its own tickers only (same pattern as DMSTriadPlusPlus).
+        # Runner-side this is enforced earlier via PANEL_UNIVERSE; this
+        # covers main() / direct callers that pass a wide panel.
+        universe = [self.us_asset, self.intl_asset, self.safe_asset]
+        if self.gold_asset is not None and self.cash_asset is not None:
+            universe = universe + [self.gold_asset, self.cash_asset]
+        missing = [t for t in universe if t not in S.columns]
+        if missing:
+            raise ValueError(f"DM missing required tickers: {missing}")
+        S_clean, first_valid = self.strip_until_all_tickers_valid(S[universe])
         res = self.run_daily_direct(S_clean)
         self._last_result = res
         return res
@@ -281,7 +387,7 @@ class DualMomentum(Algo):
 def main():
     print("=== Dual Momentum Strategy – All Variants ===\n")
 
-    tickers = sorted(set(DM_MODE_REGISTRY["dm_paper"]["tickers"].values())) + ["^GSPC"]
+    tickers = sorted({t for cfg in DM_MODE_REGISTRY.values() for t in cfg["tickers"].values()}) + ["^GSPC"]
     print("Downloading prices...")
     prices = yf.download(tickers, start="1990-01-01", auto_adjust=True)["Close"].ffill()
 

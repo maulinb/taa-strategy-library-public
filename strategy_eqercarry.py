@@ -278,6 +278,7 @@ if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)
 
 from algo import Algo  # noqa: E402
+from taa_common.metrics import perf_stats  # noqa: E402
 
 G10 = ["AUD", "CAD", "CHF", "EUR", "GBP", "JPY", "NZD", "NOK", "SEK", "USD"]
 FOREIGN = [c for c in G10 if c != "USD"]
@@ -420,6 +421,26 @@ MODE_REGISTRY = {
         "half_life": None,
         "tickers": dict(SPOT_FRED),
     },
+}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "EqercarryAlgo": [
+        "eqer_ppp_rank",
+        "eqer_ppp_lin",
+        "eqer_ppp_minmax",
+        "hl3_ppp_rank",
+        "hl3_ppp_lin",
+        "hl3_ppp_minmax",
+        "hl10_ppp_rank",
+        "hl10_ppp_lin",
+        "hl10_ppp_minmax",
+        "carry_rank",
+        "carry_lin",
+        "carry_minmax",
+        "value_rank",
+        "momentum_rank",
+    ],
 }
 
 _CACHE = {}
@@ -607,10 +628,12 @@ def _stats(rets):
             "sd_ann": np.nan,
         }
     eq = (1 + r).cumprod()
-    cagr = eq.iloc[-1] ** (12 / len(r)) - 1
-    vol = r.std(ddof=1) * np.sqrt(12)
-    sharpe = (r.mean() * 12) / vol if vol > 0 else np.nan
-    maxdd = (eq / eq.cummax() - 1).min()
+    # Canonical definitions, proposal #34
+    s = perf_stats(eq)
+    cagr = s["CAGR"]
+    vol = s["Vol"]
+    sharpe = s["Sharpe"]
+    maxdd = s["MaxDD"]
     return {
         "n": int(len(r)),
         "mean_mo": r.mean(),

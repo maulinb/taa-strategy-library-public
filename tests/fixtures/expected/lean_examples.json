@@ -2,10 +2,10 @@
  "strategy": "strategy_lean_examples",
  "mode": "lean_grot",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.09321528221790976,
- "sharpe": 0.48255937578462565,
+ "generated": "2026-11-28",
+ "cagr": 0.09174640013737623,
+ "sharpe": 0.4772084873955244,
  "maxdd": -0.3984012463002119,
- "final_equity": 6.208775369816081,
- "n_periods": 5163
+ "final_equity": 6.037972746261126,
+ "n_periods": 5162
 }

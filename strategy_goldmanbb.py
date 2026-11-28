@@ -42,24 +42,35 @@ SOURCE:
     - Validation: no published GS return figure for a mechanical
       70/40 switching rule exists to validate against (GS publishes the
       indicator level, not a tradable backtest). OUR backtest
-      (2007-06-01->2026-10-13, Convention A): goldman_bb 8.30% CAGR /
-      0.72 Sharpe / -27.13% MaxDD vs SPY buy-and-hold 10.74% / 0.55 /
-      -55.19% over the same window — about half the drawdown at a ~2.4pp
-      annual return cost. Only 3 allocation changes in 26 years
-      (derisked Nov 1997-Dec 2008, risk-on Dec 2008-May 2018, derisked
-      since May 2018): the hysteresis band dominates the return
-      profile.
-      Sanity vs GS's published indicator: composite >70 before the 2000
-      top, 2007-08, and 2021-22; <40 in 2009 and briefly in 2020 —
-      directionally consistent. KNOWN DEVIATION: our composite stays
+      (2007-05-31->2026-11-10, Convention A, runner stats): goldman_bb
+      9.91% CAGR / 0.87 Sharpe / -19.35% MaxDD vs SPY buy-and-hold
+      10.48% / -55.19% over the same window — about a third of the
+      drawdown at a ~0.6pp annual return cost. Only 3 allocation
+      changes since 1991 (derisked Nov 1997-Feb 2009, risk-on Feb
+      2009-Sep 2019, derisked since Sep 2019): the hysteresis band
+      dominates the return profile.
+      Sanity vs GS's published indicator: composite >70 before 2007-08
+      and 2021-22; <40 in 2009 — directionally consistent. Two
+      near-misses vs the Oct 2026 write-up: the composite peaked at
+      69.5 before the 2000 top (never crossed 70) and never printed
+      <40 in 2020 (min 47.0). KNOWN DEVIATION: our composite stays
       structurally elevated (persistent US private-sector deficit pins
       the balance factor near its bearish extreme; CAPE near all-time
-      highs), so it has not printed <40% since 2009 and sat in BIL
-      through the entire 2019-2021 bull market. GS's published
+      highs), so it has not printed <40% since 2009. GS's published
       indicator falls below 40 more readily — their exact percentile
       windows/transforms are undisclosed, so the level gap is expected
       and is NOT tuned away (tuning to match a chart would be
       overfitting).
+      [Nov 10, 2026] The Nov 10 fred_cache rebuild restored the full
+      DGS1/DGS2 yield history (DGS1 from 1962, 779 months; DGS2 from
+      1976-06, 606 months); the cache the Oct figures were computed on
+      carried a truncated yield history. The fuller history moved the
+      composite crossings — derisk May 2018 -> Sep 2019, re-risk Dec
+      2008 -> Feb 2009 — lifting the backtest from the Oct 13 figures
+      (8.30% / 0.72 / -27.13%) to the numbers above. The forward-spread
+      factor now ranks against the full FRED yield history, which is
+      the spec-correct input; the Oct figures reflected the shorter
+      history, not a code change.
 
 ALGORITHM INTUITION:
   Bear markets rarely arrive from a single cause; GS found that six
@@ -77,23 +88,23 @@ ALGORITHM INTUITION:
 WHEN IT WORKS:
   Classic late-cycle tops where valuations, labor tightness and the
     curve all stretch together: the composite crossed 70% in Nov 1997
-    and the rule sat in BIL through the GFC (+29.5% vs SPY -23.9%,
+    and the rule sat in BIL through the GFC (+58.4% vs SPY -23.9%,
     2007-10->2009-12, observed), and it was derisked through the 2022
     inflation bear (+1.4% vs SPY -18.6% in 2022, observed). Exogenous
     shocks it also dodges by luck of positioning: in BIL through the
     Mar-2020 crash (composite never fell below 40% into the crash).
 
 WHEN IT DOESN'T:
-  The hysteresis band is a double-edged sword. After derisking in May
-    2018 the composite never printed <40% again, so the rule sat in
-    BIL through the entire 2019-2021 bull market (+2.3% vs SPY +99.7%,
-    2019-2021, observed) — the single dominant cost in the backtest.
+  The hysteresis band is a double-edged sword. After derisking in Sep
+    2019 the composite never printed <40% again, so the rule sat in
+    BIL from Sep 2019 onward (+21.2% vs SPY +99.9%, 2019-2021,
+    observed) — the single dominant cost in the backtest.
     Same mechanism in 2020: derisked through the crash but also
-    through the V-recovery (+0.3% vs SPY +17.5%, Feb-Dec 2020).
-    And the <40% re-risk trigger can fire mid-crisis: in late 2008 the
+    through the V-recovery (+0.3% vs SPY +18.4%, Feb-Dec 2020).
+    And the <40% re-risk trigger can fire mid-crisis: in early 2009 the
     collapsing CAPE and spiking unemployment read as "bullish", the
-    rule bought SPY at Dec-2008 month-end and rode the final -25% leg
-    into Mar 2009 — the entire -27.1% MaxDD (observed).
+    rule bought SPY at Feb-2009 month-end and rode the final leg into
+    Mar 2009 (-7.96%, observed).
 
 PAPER-UNIQUE ITEMS:
   - Six-factor composite: Shiller P/E (CAPE) | 18m-forward Treasury
@@ -112,19 +123,31 @@ PAPER-UNIQUE ITEMS:
       reconstruction.
 
 DRAWDOWN ANATOMY:
-  - Episode: Jan-Mar 2009, -27.13% peak-to-trough (2009-01-06 ->
-      2009-03-09). The strategy's MaxDD. [observed]
-    Cause: premature re-risk mid-crisis.
-    Mechanism: in late 2008 the collapsing Shiller P/E and the
-      spiking unemployment rate both ranked as "bullish" (cheap
-      valuations, slack labor), dragging the composite below 40%;
-      the rule bought SPY at the Dec-2008 month-end and rode the
-      final -25% leg of the GFC into the Mar-2009 bottom. It had
-      correctly sat in BIL from 2000 through Nov 2008 (+29.5% vs
-      SPY -23.9% over 2007-10->2009-12), then gave back part of the
-      gain on the early re-entry.
+  - Episode: Sep-Dec 2018, -19.35% peak-to-trough (2018-09-20 ->
+      2018-12-24; recovered 2019-04-12). The strategy's MaxDD. [observed]
+    Cause: risk-on through the Q4 2018 selloff.
+    Mechanism: the composite hovered at 63-69 through 2018, just below
+      the 70% derisk line, so the rule stayed in SPY into the -19% Q4
+      drawdown; the derisk only fired Sep 2019 (composite 70.7). The
+      hysteresis band that saved the strategy in 2008 cost it here: a
+      composite parked 1-7 points under the line for a year reads as
+      "hold", not "derisk".
+    Recovery: by Apr 2019; the rule stayed risk-on through the recovery
+      (composite <70 into Sep 2019).
+    Lesson: a composite parked just under the derisk threshold is the
+      failure mode of a band rule — no partial derisk exists, so the
+      strategy wears the full drawdown when the vote is "almost".
+  - Episode: Feb-Mar 2009, -7.96% (trough 2009-03-09). [observed]
+    Cause: re-risk near the GFC bottom.
+    Mechanism: the collapsing Shiller P/E and the spiking unemployment
+      rate dragged the composite below 40% in Feb 2009; the rule bought
+      SPY at the Feb-2009 month-end and rode the final leg into the Mar
+      2009 bottom. Far smaller than the -27.13% this episode carried in
+      the Oct 2026 write-up, because the re-risk fired two months later
+      (Feb 2009 vs Dec 2008) on the rebuilt yield history — see SOURCE.
+      It had correctly sat in BIL from Nov 1997 through Feb 2009.
     Recovery: by late 2009; the rule stayed risk-on through the
-      recovery (composite <40% into 2018).
+      recovery.
     Lesson: the <40% buy trigger fires on coincident/lagging factors
       (unemployment is the classic lagging indicator) and can mark
       the middle of a crisis as a buying opportunity. A re-risk
@@ -132,19 +155,19 @@ DRAWDOWN ANATOMY:
       would have avoided most of this episode — flagged as a
       possible refinement, not implemented.
   - Episode: 2019-2021 opportunity cost (not a drawdown, but the
-      backtest's dominant feature): +2.3% vs SPY +99.7%. [observed]
-    Cause: structural elevation of the composite — the persistent US
-      private-sector deficit pins the balance factor near its
-      bearish extreme and CAPE sits near all-time highs, so the
-      composite never printed <40% after 2009 and the rule sat in
-      BIL from May 2018 onward.
-    Mechanism: hysteresis band with no re-risk signal for 8+ years.
+      backtest's dominant feature): +21.2% vs SPY +99.9%. [observed]
+    Cause: derisked Sep 2019 into the 2020-2021 bull market.
+    Mechanism: the composite crossed 70% in Sep 2019 (forward-spread
+      factor near its bearish extreme on the Aug 2019 curve inversion)
+      and never printed <40% after, so the rule sat in BIL from Sep 2019
+      onward — capturing SPY's 2019 rally through Sep, then missing the
+      2020-2021 leg entirely.
     Lesson: a cycle indicator calibrated on full-history percentiles
       can get stuck when one factor undergoes a regime shift
       (decades of private-sector deficits). This is the honest cost
       of the undisclosed GS transforms — their published indicator
       falls below 40 more readily.
-  - Episode: Mar 2020 — dodged, then missed: +0.3% vs SPY +17.5%
+  - Episode: Mar 2020 — dodged, then missed: +0.3% vs SPY +18.4%
       (Feb-Dec 2020). [observed]
     Cause: exogenous shock while derisked.
     Mechanism: the rule was in BIL before the crash (composite
@@ -164,6 +187,20 @@ WHERE TO FIND RESULTS:
     across all strategies, same window)
   - Strategy-specific: none — see paper map and full library run
   - Plots: plots/ (dashboard PNGs named by strategy)
+  - _ext MODE (low-drawdown extension, Nov 25 2026 — branch
+    batch/lowdd-ext-D1, merged Nov 25, 2026): goldman_bb_ext holds the
+    synthetic DTB3 T-bill series (TBILL) as the defensive cash leg
+    instead of the BIL fund; composite, thresholds and switching rule
+    unchanged. BIL is HELD (100% defensive when the composite is
+    above 70%). Cash-leg construction: _synthetic_tbill_prices (this
+    file; ivy / kalmantrend construction — monthly DTB3/12 accrued
+    at the prior month-end rate, spread geometrically over the
+    month's trading days). Seam: none — TBILL is a series, not a
+    splice. The composite's first signal is ~1986, so SPY inception
+    (1993-01-29) binds the _ext. Measured overlap cost and
+    full-window figures: see docs/specs/strategy_goldmanbb.md and
+    the batch-D1 report (lowdd_ext_batch_D1_2026-11-25.md). No
+    stress throttle on this mode.
 
 MAINTENANCE NOTE FOR AI AGENTS:
   If you modify this strategy's logic, thresholds, universe, rebalance
@@ -180,6 +217,7 @@ MAINTENANCE NOTE FOR AI AGENTS:
 """
 
 import os
+from functools import lru_cache
 
 import numpy as np
 import pandas as pd
@@ -199,6 +237,7 @@ DATA_SOURCES = {
         "DGS1",
         "DGS2",
         "DGS3MO",
+        "DTB3",
         "GDP",
         "GPDI",
         "GSAVE",
@@ -236,9 +275,73 @@ GOLDMANBB_MODE_REGISTRY = {
             "reconstruction."
         ),
     },
+    # _ext mode (low-drawdown extension, Nov 25 2026): the held BIL
+    # cash leg is replaced by the synthetic DTB3 T-bill series (TBILL;
+    # see _synthetic_tbill_prices below). BIL the fund starts
+    # 2007-05-30 and binds the original; the composite's first signal
+    # is ~1986, so SPY inception (1993-01-29) binds the _ext.
+    # Composite, thresholds and switching rule unchanged. No stress
+    # throttle on this mode.
+    "goldman_bb_ext": {
+        "tickers": {"equity": "SPY", "cash": "TBILL"},
+        "label": "Goldman Sachs Bull/Bear Market Indicator (2017) — labeled reconstruction, DTB3 cash",
+        "citation": (
+            "Goldman Sachs Global Investment Research, Oppenheimer team "
+            "(2017, updated in-window). Reconstructed from secondary "
+            "coverage (Finimize, Jul 2024); ISM PMI proxied by INDPRO yoy, "
+            "18m-forward spread from par yields. Cash leg DTB3 TBILL "
+            "(lowdd _ext). Status: labeled reconstruction."
+        ),
+    },
 }
 
 _MACRO_CACHE = None
+
+
+# ============================================================
+# SYNTHETIC T-BILL CASH LEG (low-drawdown _ext, Nov 25, 2026)
+# ============================================================
+# Same PIT-fixed construction as strategy_ivy.py /
+# strategy_kalmantrend.py: monthly simple return = (DTB3 annualized %)
+# / 12, spread evenly (geometric) across the month's trading days,
+# accruing at the rate observed at the end of month m-1 — the rate
+# actually known when month m begins. Validated Nov 2026 (ivy):
+# 1.52% CAGR vs BIL's 1.39% over 2007-05-30 -> 2026-11-10 (gap ~
+# BIL's expense ratio; the synthetic series carries no fund fee).
+# The _ext mode holds TBILL, never VFISX (VFISX is 1-3y duration,
+# not cash — audit §3.1 rule 4 / §4).
+
+
+@lru_cache(maxsize=1)
+def _load_dtb3():
+    """Daily 3-month T-bill rate (annualized %, FRED DTB3), local cache."""
+    from data_loader import load_fred_with_fallback
+
+    dtb3 = load_fred_with_fallback("DTB3", csv_path=FRED_CACHE, force_local=True)
+    if dtb3 is None or dtb3.dropna().empty:
+        raise ValueError("FRED DTB3 unavailable — cannot build T-bill leg.")
+    return dtb3.ffill()
+
+
+def _synthetic_tbill_prices(dates: pd.DatetimeIndex, dtb3: pd.Series) -> pd.Series:
+    """Daily synthetic T-bill total-return price series (see above)."""
+    dtb3 = dtb3.reindex(dates).ffill().bfill()
+    me = dtb3.dropna(how="all").groupby(dtb3.dropna(how="all").index.to_period("M")).tail(1)
+    me.index = pd.DatetimeIndex(me.index).to_period("M").to_timestamp("M")
+    monthly_ret = me / 100.0 / 12.0
+    # Shift by one month: month m's accrual uses month m-1's month-end
+    # rate. The first month has no prior rate; the bfill below covers
+    # that single edge month.
+    monthly_ret = monthly_ret.set_axis(monthly_ret.index.to_period("M")).shift(1)
+    monthly_ret.index = monthly_ret.index.to_timestamp("M")
+    month_end = dates.to_period("M").to_timestamp("M")
+    months = pd.DatetimeIndex(sorted(set(month_end)))
+    r_m = monthly_ret.reindex(months).ffill().bfill()
+    n_days = month_end.value_counts()
+    r_m_day = r_m.reindex(month_end).to_numpy()
+    n_day = n_days.reindex(month_end).to_numpy()
+    r_d = (1.0 + r_m_day) ** (1.0 / n_day) - 1.0
+    return pd.Series(1.0 + r_d, index=dates).cumprod()
 
 
 def _expanding_percentile(s: pd.Series) -> pd.Series:
@@ -287,6 +390,14 @@ def _load_macro() -> pd.DataFrame:
 
     def _col(df, name):
         s = df[name].copy()
+        # fred_cache.csv is a DAILY panel: monthly series are sparse on it
+        # (one observation day per month, NaN elsewhere). Drop the NaN days
+        # BEFORE collapsing to months — dedup keep="last" on the raw daily
+        # rows keeps the NaN tail of each month and destroys the series
+        # (DGS1/DGS2 went all-NaN, emptying the composite and crashing on
+        # sig.index[0] in the Nov 10 run). The reindex + ffill below
+        # restores the monthly grid.
+        s = s.dropna()
         s.index = pd.DatetimeIndex(s.index).to_period("M")
         s = s[~s.index.duplicated(keep="last")].sort_index()
         return s.reindex(m.index).ffill()
@@ -395,6 +506,14 @@ class GoldmanBullBear(Algo):
 
     def run_daily_direct(self, prices_daily, initial_wealth=1.0):
         px = prices_daily[[t for t in self.tickers if t in prices_daily.columns]]
+        # _ext mode: the runner's panel carries no TBILL column (it is
+        # a synthetic series, not a ticker) — build it on the handed
+        # index from FRED DTB3 before the two-column check. Fails
+        # loudly if DTB3 is unavailable; never silently degrades to
+        # 0% cash.
+        if "TBILL" in self.tickers and "TBILL" not in px.columns:
+            px = px.copy()
+            px["TBILL"] = _synthetic_tbill_prices(px.index, _load_dtb3())
         px = px.dropna(how="all")
         if px.shape[1] < 2:
             raise ValueError("GoldmanBB needs SPY and BIL price history")
@@ -425,6 +544,9 @@ class GoldmanBullBear(Algo):
 
 
 MODE_REGISTRY = GOLDMANBB_MODE_REGISTRY
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"GoldmanBullBear": ["goldman_bb", "goldman_bb_ext"]}
 
 
 def main():

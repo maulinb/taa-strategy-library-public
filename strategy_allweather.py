@@ -94,6 +94,38 @@ MAINTENANCE NOTE FOR AI AGENTS:
   Do not leave stale documentation. A file whose docs contradict its code
   is worse than a file with no docs. When in doubt, mark a section
   "needs review" rather than leaving it wrong.
+
+EXTENDED MODE — allweather_ext_gcf (Nov 25, 2026, low-drawdown
+extension program, batch B; audit .../lowdd_ext_audit_2026-11-25.md §3):
+  SPY -> VFINX is a same-index splice (both S&P 500, +0.00pp/yr
+  overlap CAGR), TLT -> VUSTX same-index (+0.06pp/yr), IEF -> VFITX
+  same-index (ER gap -0.30pp/yr); seams = each ETF's first valid date,
+  returns chain-linked. DBC -> PCRIX is a DIFFERENT-index LABELED PROXY
+  (DBC tracks DBIQ Optimum Yield, PCRIX tracks the Bloomberg Commodity
+  index; overlap CAGR diff -0.53pp/yr, TE 10.3%/yr) — never called a
+  splice. Gold is the GC=F chain-linked splice (_splice_gold_gcf_to_gld):
+  GC=F returns before GLD's first valid date 2004-11-18, GLD's own
+  prices after (spliced series bit-identical to GLD from the seam on,
+  verified max|diff| 0.0; pre-seam returns match GC=F to 3.3e-16).
+  KNOWN DISCREPANCY: the _ext mode holds a different commodity basket
+  (PCRIX, not DBC) at 7.5%. PCRIX binds: first valid 2002-07-01 ->
+  track record starts 2002-07-31 (month-end). Original untouched.
+  Implementation note: the splice runs in prepare_panel (before the
+  runner's per-mode trim) AND in run() when the raw GC=F column is
+  still present — the first attempt spliced only in run() and started
+  2004-11-30, because the runner's trim on the raw GLD column had
+  already bound the panel to GLD's inception before run() saw it.
+  PANEL_UNIVERSE = the 5 legs + GC=F (splice input only).
+  Validation (runner FILE_FILTER trial, Nov 25, 2026):
+  allweather_ext_gcf 7.04%/0.94/-22.61% (2002-07-31 -> 2026-11-23,
+  total-return leg, daily basis). Overlap vs original (2006-02-28 ->
+  2026-11-23): 6.47% vs 6.56% (-0.09pp CAGR, inside the 0.3pp bar —
+  PASS); MaxDD -22.61% vs -23.37% (+0.76pp shallower, same Oct 20,
+  2022 trough — measured leg cost, monthly calendar so no
+  rebalance-phase effect). Original 6.56%/-23.37%/-21.10% in the same
+  run. WHERE TO FIND RESULTS: paper map row (strategy_allweather.py,
+  Ray Dalio All-Weather Portfolio (retail, extended window)); full
+  library run CSV.
 """
 
 import numpy as np
@@ -107,12 +139,50 @@ from result import AlgoResult
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
 # from the FRED caches; parquet/csv are files.
 DATA_SOURCES = {
-    "yahoo": ["DBC", "GLD", "IEF", "SPY", "TLT"],
+    "yahoo": ["DBC", "GC=F", "GLD", "IEF", "PCRIX", "SPY", "TLT", "VFINX", "VFITX", "VUSTX"],
     "fmp": [],
     "fred": [],
     "parquet": [],
     "csv": [],
 }
+
+
+def _splice_gold_gcf_to_gld(panel: pd.DataFrame) -> pd.DataFrame:
+    """Chain-link GC=F gold-futures returns into the GLD column (returns space).
+
+    Seam = GLD's first valid date, 2004-11-18 (audit §3.1 rule 2 +
+    strategy_smartstack.py ``_splice_returns`` precedent). From the seam
+    onward the column IS GLD's own prices (bit-identical to the original
+    on the overlap); before the seam it is GLD's seam close walked
+    backward with GC=F daily returns, so there is no jump at the seam.
+    GC=F first valid 2000-08-30 (in-panel); the spliced column is NaN
+    before that. Occasional missing GC=F prints are forward-filled
+    (last settlement carried) before chaining. The ``GC=F`` column is
+    dropped — the mode holds the spliced GLD leg, not the future itself.
+    """
+    if "GC=F" not in panel.columns or "GLD" not in panel.columns:
+        raise ValueError("GC=F->GLD splice needs both 'GC=F' and 'GLD' columns in the panel")
+    panel = panel.copy()
+    gld = panel["GLD"]
+    gcf = panel["GC=F"].ffill()
+    seam = gld.first_valid_index()
+    if seam is None:
+        raise ValueError("GLD has no valid prices in the panel")
+    gcf0 = gcf.first_valid_index()
+    if gcf0 is None:
+        raise ValueError("GC=F has no valid prices in the panel")
+    i_seam = panel.index.get_loc(seam)
+    i_gcf0 = panel.index.get_loc(gcf0)
+    out = gld.copy()
+    # Backward chain: out[i] = GLD[seam] * factor[i] / factor[seam], where
+    # factor is the cumprod of (1 + GC=F daily return); NaN returns
+    # (first print only, after the ffill) count as 0.
+    factor = (1.0 + gcf.pct_change(fill_method=None).fillna(0.0)).cumprod()
+    out.iloc[i_gcf0:i_seam] = gld.iloc[i_seam] * factor.iloc[i_gcf0:i_seam] / factor.iloc[i_seam]
+    out.iloc[:i_gcf0] = np.nan
+    panel["GLD"] = out
+    return panel.drop(columns=["GC=F"])
+
 
 # ============================================================
 # ALL-WEATHER MODE REGISTRY
@@ -139,7 +209,49 @@ ALLWEATHER_MODE_REGISTRY = {
             "IEF 15 / GLD 7.5 / DBC 7.5; static, monthly rebalance"
         ),
     },
+    # Extended-window mode (Nov 25, 2026, low-drawdown extension program,
+    # batch B; audit .../lowdd_ext_audit_2026-11-25.md §3). SPY -> VFINX
+    # is a same-index splice (both S&P 500, +0.00pp/yr overlap CAGR),
+    # TLT -> VUSTX same-index (+0.06pp/yr), IEF -> VFITX same-index
+    # (ER gap -0.30pp/yr); seams = each ETF's first valid date, returns
+    # chain-linked. DBC -> PCRIX is a DIFFERENT-index LABELED PROXY
+    # (DBC tracks DBIQ Optimum Yield, PCRIX tracks the Bloomberg
+    # Commodity index; overlap CAGR diff -0.53pp/yr, TE 10.3%/yr) —
+    # never called a splice. Gold is the GC=F chain-linked splice
+    # (_splice_gold_gcf_to_gld): GC=F returns before GLD's first valid
+    # date 2004-11-18, GLD's own prices after — the mode is named
+    # _ext_gcf and reproduces the original to the digit on the overlap
+    # except for the PCRIX commodity leg. KNOWN DISCREPANCY: the _ext
+    # mode holds a different commodity basket (PCRIX, not DBC) at 7.5%.
+    # PCRIX binds: first valid 2002-07-01 -> track record starts
+    # 2002-07-31 (month-end). Original untouched.
+    "allweather_ext_gcf": {
+        "tickers": {
+            "bond_long": "VUSTX",
+            "equity": "VFINX",
+            "bond_inter": "VFITX",
+            "gold": "GLD",
+            "commodity": "PCRIX",
+        },
+        "label": "Ray Dalio All-Weather (static risk parity, extended window)",
+        "weights": {
+            "bond_long": 0.40,
+            "equity": 0.30,
+            "bond_inter": 0.15,
+            "gold": 0.075,
+            "commodity": 0.075,
+        },
+        "citation": (
+            "PortfolioDB card target allocation: TLT 40 / SPY 30 / "
+            "IEF 15 / GLD 7.5 / DBC 7.5; static, monthly rebalance; "
+            "SPY->VFINX, TLT->VUSTX, IEF->VFITX same-index splices, "
+            "DBC->PCRIX labeled proxy, gold GC=F chain-linked to GLD"
+        ),
+    },
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"AllWeatherPortfolio": ["allweather", "allweather_ext_gcf"]}
 
 
 # ============================================================
@@ -177,6 +289,16 @@ class AllWeatherPortfolio(Algo):
 
         self.investable = sorted(self.weights.keys())
         self._start_date = None
+
+        # _ext_gcf only: assert the handed panel is exactly this mode's
+        # legs plus the GC=F splice input. run() blanket-strips the handed
+        # panel (strip_until_all_tickers_valid on ALL columns), so without
+        # this the module-wide DATA_SOURCES union (now 10 tickers) would
+        # re-bind the mode (gem4/haa3 PANEL_UNIVERSE pattern; T2 proved
+        # the fix). GC=F is kept as an input column only — run() splices
+        # it into GLD and drops it before any strip. Originals untouched.
+        if mode.endswith("_ext_gcf"):
+            self.PANEL_UNIVERSE = set(self.investable) | {"GC=F"}
 
     # --------------------------------------------------------
     # VALID START DATE
@@ -241,8 +363,28 @@ class AllWeatherPortfolio(Algo):
         return res
 
     def run(self, S, n_jobs=1, log_progress=True):
+        # _ext_gcf: splice GC=F into GLD BEFORE the blanket strip (a strip
+        # on raw GLD would bind the start to GLD's 2004-11-18 inception).
+        # Only when the raw GC=F column is still present — on the runner
+        # path prepare_panel already spliced and GC=F is gone.
+        if self.mode.endswith("_ext_gcf") and "GC=F" in S.columns:
+            S = _splice_gold_gcf_to_gld(S)
         S_clean, _ = self.strip_until_all_tickers_valid(S)
         return self.run_daily_direct(S_clean)
+
+    def prepare_panel(self, panel: pd.DataFrame) -> pd.DataFrame:
+        # _ext_gcf: splice BEFORE the runner's per-mode trim. The runner
+        # trims rows on PANEL_UNIVERSE columns (which must include raw
+        # GLD's column for the trim to see the splice input) — without
+        # this override the trim would bind the start to GLD's 2004-11-18
+        # inception before run() ever sees the panel (first attempt:
+        # 2004-11-30 instead of 2002-07-31). After the splice the panel
+        # is subset to exactly the 5 legs and the default trim binds on
+        # PCRIX (2002-07-01). Originals take the default path unchanged.
+        if self.mode.endswith("_ext_gcf"):
+            panel = _splice_gold_gcf_to_gld(panel)
+            panel = panel[self.investable]
+        return super().prepare_panel(panel)
 
 
 # ============================================================

@@ -33,6 +33,15 @@ SOURCE:
       * Papers assume close-to-close execution; we run Maulin's
         next-OPEN execution (signal at close t, trade at open t+1), same
         engine as strategy_olps_meanreversion.py.
+      * EXECUTION NOTE (Nov 14, 2026; #100 Pattern-A): X is fill-aware
+        — each day's X_d encodes the EXACT honest next-open daily return
+        (overnight on the old portfolio + intraday on the new, minus
+        gamma on turnover), so the runner's close-to-close recomputation
+        (B.shift(1)*(X-1)) reproduces equity_net to machine precision.
+        Verified Nov 14 (Nov 11 data vintage): tco1_trend 0.83% CAGR /
+        −93.99% MaxDD, tco2_w5 6.59% / −89.69%. Before the fix the runner
+        reported tco1_trend 12.12% and tco2_w5 9.50% — the old
+        close-to-close X overstated the trend mode by 11.3pp.
       * TCO's trx_fee_pct is set to our 2bp test cost (0.0002), so the
         soft-threshold lambda = 10 * 0.0002 = 0.002.
       * Warmup 20 trading days (uniform hold); papers do not specify.
@@ -145,6 +154,9 @@ TCO_MODE_REGISTRY = {
     for mode, p in MODE_PARAMS.items()
 }
 MODE_REGISTRY = TCO_MODE_REGISTRY
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"OLPSTco": ["tco1_trend", "tco2_w5"]}
 
 
 class _TCOState:
@@ -341,6 +353,36 @@ class OLPSTco(Algo):
         to_s = pd.Series(turnover, index=px.index).fillna(0.0)
         rets_net = (1.0 + rets_gross) * (1.0 - self.gamma * to_s) - 1.0
         equity_net = (1.0 + rets_net).cumprod() * initial_wealth
+        # Fill-aware X (fixed 2026-11-14 per #100 Pattern-A; same issue
+        # class as #177 darvas / #178 defabsret / #165 nr7). The honest
+        # engine compounds overnight (close->open) and intraday
+        # (open->close) separately, and trades at the OPEN of the day
+        # after the signal close t (overnight gap belongs to the OLD
+        # portfolio, the new weights earn intraday only, minus gamma on
+        # turnover). The runner always computes (B.shift(1)*(X-1)) with
+        # X as close-to-close, which (a) credits the new weights with
+        # the overnight gap they never earned, and (b) misses the
+        # overnight/intraday compounding split. Instead, encode the
+        # EXACT honest daily return R[d] uniformly into X_d[d] so that
+        # B.shift(1)[d] @ (X_d[d]-1) == R[d] to machine precision.
+        # B_d is always simplex here (uniform warmup, simplex b_next),
+        # so w_sum == 1 and no trade-to-cash delay is needed — the
+        # zero-weight case below is a guard only.
+        n_cash_mismatch = 0
+        B_shifted = B_d.shift(1)
+        for day in px.index:
+            if day not in X_d.index or day not in B_shifted.index:
+                continue
+            R = rets_net.loc[day]
+            b = B_shifted.loc[day].values
+            w_sum = b.sum()
+            if w_sum > 1e-12:
+                X_d.loc[day] = 1.0 + R / w_sum
+            elif abs(R) > 1e-12:
+                # B=0 so the runner records 0, but the honest return is
+                # non-zero. Cannot be encoded with zero weights; the
+                # runner will miss it. (Guard only — B_d is simplex.)
+                n_cash_mismatch += 1
 
         res = AlgoResult(X_d, B_d, initial_wealth=initial_wealth)
         res.mode = self.mode
@@ -348,6 +390,7 @@ class OLPSTco(Algo):
         res.daily_turnover = to_s
         res.equity_net = equity_net
         res.tickers_used = tickers
+        res.n_cash_mismatch_days = n_cash_mismatch
         return res
 
     def run(self, S, n_jobs=1, log_progress=True, opens=None):

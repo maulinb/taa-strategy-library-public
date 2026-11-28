@@ -97,9 +97,10 @@ SOURCE:
     monotonically in IVOL, and the most-overpriced x highest-IVOL cell is
     the worst performer (their Table II). Our validation target was
     therefore DIRECTIONAL: the short cell should underperform (positive
-    short-book P&L). RESULT ON 2017-02-28 -> 2026-10-09, S&P 500 PIT:
-    syy_short -23.52% CAGR / -0.78 Sharpe / -93.20% MaxDD; syy_ls -2.92% /
-    -0.25 / -40.33%; syy_gated -6.24% / -0.31 / -59.28%. The directional
+    short-book P&L). RESULT ON 2017-02-28 -> 2026-10-09, S&P 500 PIT,
+    re-measured Nov 2026 (runner path): syy_short -23.36% CAGR / -0.77
+    Sharpe / -92.88% MaxDD; syy_ls -2.84% / -0.24 / -39.05%; syy_gated
+    -6.90% / -0.34 / -59.53%. The directional
     test FAILS on this window — the unconditional short book bled through
     a historic large-cap bull market. This does not falsify SYY (their
     1965-2011 CRSP result is cross-sectional and regime-conditioned: the
@@ -108,6 +109,15 @@ SOURCE:
     not harvestable unconditionally on recent large-cap data, gross of
     borrow costs. The gated mode is the cleaner test of the opportunistic
     thesis — see WHEN IT DOESN'T for its (negative) verdict.
+    (Nov 2026 #40: the Oct 2026 month-end conversion is proven
+    result-neutral for this file — pre/post code are bit-identical on
+    the same data on all 3 modes — and the TAA_CSV sandbox path was
+    fixed (HERE/data/taa_prices.csv -> ensure_cache). The drift vs the
+    Oct 15 baseline (syy_short -25.92%, syy_gated -7.40%, syy_ls
+    -5.03%) is data vintage: the Oct 15 23:41 panel pull gives
+    -21.32% / -6.85% / -1.28%, i.e. the three surviving panel vintages
+    span syy_short -21.32% to -25.92%. No logic change; re-baseline on
+    a frozen snapshot to close the gate.)
 
 ALGORITHM INTUITION:
   Two frictions compound. (1) Arbitrage risk: high idiosyncratic volatility
@@ -137,13 +147,14 @@ WHEN IT DOESN'T:
   monthly rebalancing cannot exit before the squeeze. Also fails slowly in
   steady bull markets (2017, 2019, 2021, 2024) — the unconditional short
   book bleeds against the market drift, which is why syy_gated exists.
-  GATE VERDICT [observed 2017-2026]: the 200d-MA gate as specified
-  ANTI-works. It is backward-looking, so it fires at the END of selloffs
-  (2018-12, 2020-03, 2022-06/09, 2025-04 month-ends) and the short book is
-  then held through the snap-back: worst held months were Apr-2020
-  (-22.14%), Oct-2022 (-15.06%), Nov-2023 (-12.55%), Jun-2019 (-11.26%),
-  Jan-2019 (-10.06%). Over the 19 months the book was actually held it
-  compounded at -43.90% annualized vs +2.21% for BIL over the same months.
+  GATE VERDICT [observed 2017-2026, re-measured Nov 2026]: the 200d-MA
+  gate as specified ANTI-works. It is backward-looking, so it fires at
+  the END of selloffs (2018-12, 2020-03, 2022-06/09, 2025-04 month-ends)
+  and the short book is then held through the snap-back: worst held
+  months were Apr-2020 (-22.27%), Oct-2022 (-14.45%), Jan-2023
+  (-13.43%), Nov-2023 (-13.30%), Jun-2019 (-11.68%). Over the 20 months
+  the book was actually held it compounded at -40.92% annualized vs
+  +2.21% for BIL over the same months.
   The gate buys the short at the oversold bottom — the exact regime where
   high-IVOL junk squeezes hardest. A usable gate would need to fire BEFORE
   the breakdown (e.g. sentiment/credit leading indicators), not after.
@@ -161,24 +172,26 @@ PAPER-UNIQUE ITEMS:
     in ta; (9) ROA = -ni_ttm/ta.
   - IVOL: 21-trading-day SPY-residual std (A4).
   - Independent 5x5 mispricing x IVOL sort; trade the extreme cells.
+  - Nov 2026 #40 verdict: month-end conversion result-neutral
+    (bit-identical pre/post on the same data, all 3 modes); TAA_CSV
+    sandbox path fixed (ensure_cache); drift vs the Oct 15 baseline is
+    data vintage (see SOURCE). No logic change in this fix.
   - Dropped vs paper: composite equity issues (subsumed by net issues),
     investment-to-assets (no capex data).
 
-DRAWDOWN ANATOMY (syy_short, measured 2017-02-28 -> 2026-10-09) [observed]:
-  - Episode 1: peak 2020-03-18, trough 2026-08-13, -93.20%, NOT recovered.
-    Cause: the book's equity peaked at the COVID crash nadir (shorts paid
-    maximally when stocks bottomed), then bled for 6+ years through the
-    2020-2026 bull market.
+DRAWDOWN ANATOMY (syy_short, measured 2017-02-28 -> 2026-10-09,
+re-measured Nov 2026) [observed]:
+  - Episode 1: peak 2017-05-03, trough 2026-08-13, -92.88%, NOT
+    recovered. Cause: one continuous bleed through the 2017-2026 bull
+    market — the book's equity never regained its May-2017 peak (the
+    COVID crash payoff in Mar 2020 brought it back to just below that
+    peak, then the melt-up resumed). On the older data vintage the
+    Mar-2020 payoff did reach the 2017 peak, which split this into two
+    episodes; on current data it is a single drawdown.
     Mechanism: unconditional short into a historic melt-up; monthly
     rebalancing keeps reloading overpriced/high-IVOL names that keep
     ripping on every dip-buy. The bleed is the strategy working as
     designed in the wrong regime. [observed]
-  - Episode 2: peak 2017-05-03, trough 2020-02-20, -46.32%, recovered
-    2020-03-18. Cause: slow bleed through the 2017-2019 low-vol bull
-    market; recovery was the COVID crash payoff, not skill timing.
-    Mechanism: in a steady grind-up market the overpriced/high-IVOL
-    corner keeps making new highs — the short book pays the market's
-    risk premium plus the junk rally. [observed]
   Lesson: the SYY short corner is a regime instrument, not an all-weather
   return stream. On 2017-2026 large-cap data it only made money in the
   single fastest crash on record, and gave it all back (and more) in the
@@ -206,8 +219,6 @@ MAINTENANCE NOTE FOR AI AGENTS:
   "needs review" rather than leaving it wrong.
 """
 
-import os
-
 import numpy as np
 import pandas as pd
 
@@ -228,11 +239,12 @@ DATA_SOURCES = {
     "csv": ["taa_prices.csv"],
 }
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-DATA = os.path.join(HERE, "data")
-CLOSE_CACHE = os.path.join(DATA, "sp500_prices.parquet")  # 1995+ daily closes
-FUND_CACHE = os.path.join(DATA, "fundamentals_ttm_pit.parquet")  # monthly PIT fundamentals
-TAA_CSV = os.path.join(DATA, "taa_prices.csv")  # SPY + BIL daily
+# All caches resolve via data.ensure_cache (repo data dir), never via a
+# path relative to this file: this file lives in research/sandbox/,
+# which has no data/ directory, so HERE/data/... paths fail there.
+# (Nov 2026 #40: TAA_CSV was HERE/data/taa_prices.csv and every
+# sandbox run died in _load_panels; sp500/fundamentals already used
+# ensure_cache.)
 
 IVOL_WINDOW = 21  # trading days of daily residuals for IVOL (A4)
 MA200_WINDOW = 200  # SPY 200d MA gate (A9)
@@ -293,7 +305,7 @@ def _load_panels():
         fr = fund.xs(f, axis=1, level=0).astype(float)
         fr.index = fr.index.to_period("M")
         fld[f] = fr
-    taa = pd.read_csv(TAA_CSV, index_col=0, parse_dates=True).astype(float)
+    taa = pd.read_csv(ensure_cache("taa_prices.csv"), index_col=0, parse_dates=True).astype(float)
     spy = taa["SPY"].copy()
     bil = taa["BIL"].copy()
     spy_ret = spy.reindex(px.index).ffill().pct_change(fill_method=None)

@@ -195,6 +195,9 @@ JPMDURATION_MODE_REGISTRY = {
 
 MODE_REGISTRY = JPMDURATION_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"JPMDuration": ["jpmduration"]}
+
 
 # ============================================================
 # SIGNAL HELPERS (pure functions, trailing-only)
@@ -220,6 +223,12 @@ def _load_carry_inputs():
         raise RuntimeError("DGS10/DGS1 unavailable from data/fred_cache.csv")
     out = pd.DataFrame({"d10": d10.astype(float), "d1": d1.astype(float)})
     out.index = pd.to_datetime(out.index).to_period("M").to_timestamp("M")
+    # fred_cache.csv is a DAILY panel: load_fred_series ffill()s the monthly
+    # yields across every day of the month, so the month-end conversion
+    # above collapses ~30 daily rows onto one label and reindex() refuses
+    # duplicate labels (Nov 10 run). Values within a month are identical
+    # (one ffilled observation), so keep the last row per month.
+    out = out[~out.index.duplicated(keep="last")]
     return out.sort_index().dropna()
 
 

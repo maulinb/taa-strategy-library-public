@@ -140,6 +140,9 @@ HAA_SIMPLE2X_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"HAASimple2x": ["haa_simple_2x_qld"]}
+
 
 # ============================================================
 # HAA-SIMPLE 2X

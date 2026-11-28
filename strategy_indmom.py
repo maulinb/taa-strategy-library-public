@@ -109,11 +109,11 @@ MAINTENANCE NOTE FOR AI AGENTS:
 
 import os
 
-import numpy as np
 import pandas as pd
 
 from algo import Algo
 from result import AlgoResult
+from taa_common.metrics import perf_stats
 from trading_calendar import month_end
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
@@ -184,6 +184,9 @@ INDMOM_MODE_REGISTRY = {
         "long_short": True,
     },
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"IndustryMomentumAlgo": ["indmom_top3_6m", "indmom_top2_6m", "indmom_top3_12m", "indmom_ls_top3_6m"]}
 
 MIN_VALID_INDUSTRIES = 6  # need at least this many valid industries to rank
 
@@ -295,12 +298,8 @@ class IndustryMomentumAlgo(Algo):
 
 def monthly_stats(equity):
     eq = equity.dropna()
-    years = (eq.index[-1] - eq.index[0]).days / 365.25
-    cagr = (eq.iloc[-1] / eq.iloc[0]) ** (1 / years) - 1
-    mrets = eq.pct_change().dropna()
-    vol = mrets.std() * np.sqrt(12)
-    sharpe = (mrets.mean() * 12 / vol) if vol > 0 else 0.0
-    maxdd = (eq / eq.cummax() - 1).min()
+    # Canonical definitions, proposal #34
+    s = perf_stats(eq)
     # worst drawdown episode dates
     dd = eq / eq.cummax() - 1
     trough = dd.idxmin()
@@ -308,11 +307,11 @@ def monthly_stats(equity):
     rec = eq.loc[trough:]
     recovered = rec[rec >= eq.loc[peak]].index.min()
     return {
-        "Start": eq.index[0].date(),
-        "End": eq.index[-1].date(),
-        "CAGR": cagr,
-        "Sharpe": sharpe,
-        "MaxDD": maxdd,
+        "Start": s["Start"],
+        "End": s["End"],
+        "CAGR": s["CAGR"],
+        "Sharpe": s["Sharpe"],
+        "MaxDD": s["MaxDD"],
         "peak": peak.date(),
         "trough": trough.date(),
         "recovered": (recovered.date() if pd.notna(recovered) else None),

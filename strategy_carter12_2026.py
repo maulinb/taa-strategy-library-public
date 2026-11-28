@@ -197,6 +197,7 @@ import pandas as pd
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from algo import Algo  # noqa: E402
 from result import AlgoResult  # noqa: E402
+from taa_common.metrics import perf_stats  # noqa: E402
 
 DATA_SOURCES = {
     "yahoo": ["BIL", "JNK", "MDY", "QQQ", "SHY", "SPY", "TLT", "USDU"],
@@ -246,6 +247,9 @@ CARTER12_2026_MODE_REGISTRY = {
 }
 
 MODE_REGISTRY = CARTER12_2026_MODE_REGISTRY
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"Carter122026": ["carter12_2026"]}
 
 
 class Carter122026(Algo):
@@ -372,12 +376,9 @@ __all__ = ["Carter122026", "CARTER12_2026_MODE_REGISTRY", "MODE_REGISTRY"]
 def _stats(equity):
     """CAGR / Sharpe / MaxDD on a daily equity curve (repo convention)."""
     equity = equity.dropna()
-    rets = equity.pct_change(fill_method=None).dropna()
-    n_years = (equity.index[-1] - equity.index[0]).days / 365.25
-    cagr = float(equity.iloc[-1] / equity.iloc[0]) ** (1.0 / n_years) - 1.0
-    sharpe = float(rets.mean() / rets.std() * np.sqrt(252)) if rets.std() > 0 else 0.0
-    dd = equity / equity.cummax() - 1.0
-    return cagr, sharpe, float(dd.min())
+    # Canonical definitions, proposal #34
+    s = perf_stats(equity)
+    return float(s["CAGR"]), float(s["Sharpe"]), float(s["MaxDD"])
 
 
 def _top_drawdowns(equity, n=3):

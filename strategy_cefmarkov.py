@@ -85,6 +85,13 @@ CLUSTERED EFFICIENT FRONTIER MARKOV REGIMES (CEF-Markov)
      paper contrasts with hidden HMM states).
    - Allocation = E[state tangency | current state] under the empirical
      Markov transition matrix (weights aggregate, not regime-pick).
+   - Optimizer/clustering-failure contract (issue #26, QF-04): a failed
+     month leaves its Wm row NaN so the forward-fill carries the prior
+     month's weights — never a silent equal-weight month. Failures are
+     counted (res.opt_failures / res.opt_failure_dates); the run raises if
+     the first month fails or >25% of months fail (OPT_FAIL_MAX_RATE).
+     The ok_all=False equal weights are a data condition (a state with too
+     few labeled months), not a failure, and are not counted.
 
 5. DRAWDOWN ANATOMY (observed; run `python3 strategy_cefmarkov.py`;
    cefmarkov 2012-11-30->2026-10-13: 8.29% / 0.754 / -22.70%)
@@ -145,6 +152,15 @@ DATA_SOURCES = {
 
 logger = logging.getLogger(__name__)
 
+# QF-04: optimizer/clustering-failure contract. A failed month leaves its
+# Wm row NaN so the forward-fill in run_daily_direct carries the prior
+# month's weights — never a silent equal-weight month. Failures are
+# counted; the run raises if the first attempted month fails (no prior
+# weights exist) or if more than this share of attempted months fail.
+# (The ok_all=False equal weights in _monthly_weights are a data
+# condition — a state with too few labeled months — not a failure.)
+OPT_FAIL_MAX_RATE = 0.25
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "data")
 
@@ -164,6 +180,9 @@ MODE_REGISTRY = {
         ),
     },
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"CEFMarkov": ["cefmarkov"]}
 
 
 # ---------------------------------------------------------------------------
@@ -211,11 +230,19 @@ def _tangency_long_only(mu: np.ndarray, cov: np.ndarray) -> np.ndarray:
             constraints={"type": "eq", "fun": lambda w: np.sum(w) - 1.0},
             options={"maxiter": 500, "ftol": 1e-10},
         )
+    except Exception as e:
+        logger.warning(f"[cefmarkov] tangency optimizer failed ({e}); no weights")
+        return None
+    if res.success and np.all(np.isfinite(res.x)):
         w = np.clip(res.x, 0.0, 1.0)
-    except Exception:
-        w = w0
-    s = w.sum()
-    return w / s if s > 1e-12 else w0
+        s = w.sum()
+        if s > 1e-12:
+            return w / s
+    # Unsuccessful or degenerate: no weights. The caller counts the
+    # failure and carries the prior month's weights (QF-04) — never a
+    # silent equal-weight month.
+    logger.warning("[cefmarkov] tangency optimizer unsuccessful; no weights")
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -275,6 +302,15 @@ class CEFMarkov(Algo):
 
         Wm = pd.DataFrame(np.nan, index=coef_df.index, columns=tickers)
         coef_vals = coef_df.values
+        # QF-04: optimizer/clustering failures are counted and explicit
+        # (see OPT_FAIL_MAX_RATE). A failed month leaves its Wm row NaN
+        # so the forward-fill in run_daily_direct carries the prior
+        # month's weights — never a silent equal-weight month. (The
+        # ok_all=False equal weights below are a data condition — a state
+        # with too few labeled months — not a failure, and stay.)
+        attempts = 0
+        failures = []
+        have_prior = False
         for m in range(self.min_coef_hist, len(coef_df)):
             # (b) hierarchical clustering of coefficients up to month m
             block = coef_vals[: m + 1]
@@ -282,13 +318,21 @@ class CEFMarkov(Algo):
             sd_b = block.std(axis=0)
             sd_b[sd_b < 1e-12] = 1.0
             Z = (block - mu_b) / sd_b
+            attempts += 1
             try:
                 Zm = linkage(Z, method="ward")
                 labels = fcluster(Zm, K, criterion="maxclust") - 1
             except Exception as e:
-                logger.warning(f"[cefmarkov] clustering failed at {coef_df.index[m]} ({e}); using equal weights")
-                Wm.iloc[m] = 1.0 / len(tickers)
-                continue
+                failures.append(coef_df.index[m])
+                if not have_prior:
+                    raise RuntimeError(
+                        f"[cefmarkov] clustering failed on the first attempted month "
+                        f"({coef_df.index[m].date()}) ({e}); no prior weights to carry (QF-04)"
+                    ) from e
+                logger.warning(
+                    f"[cefmarkov] clustering failed at {coef_df.index[m]} ({e}); carrying prior weights (counted)"
+                )
+                continue  # row stays NaN -> forward-filled with prior weights
             # (c) Markov transition matrix from historical proportions
             counts = np.zeros((K, K))
             for t in range(len(labels) - 1):
@@ -299,6 +343,7 @@ class CEFMarkov(Algo):
             # (d) per-state tangency from state-labeled months only
             state_w = []
             ok_all = True
+            tang_failed = False
             for j in range(K):
                 idx = np.where(labels == j)[0]
                 if len(idx) < self.min_state_months:
@@ -311,9 +356,25 @@ class CEFMarkov(Algo):
                 if rj.isna().any().any() or len(rj) < self.min_state_months:
                     ok_all = False
                     break
-                state_w.append(_tangency_long_only(rj.mean().values, rj.cov().values))
+                w_j = _tangency_long_only(rj.mean().values, rj.cov().values)
+                if w_j is None:
+                    tang_failed = True
+                    break
+                state_w.append(w_j)
+            if tang_failed:
+                failures.append(coef_df.index[m])
+                if not have_prior:
+                    raise RuntimeError(
+                        f"[cefmarkov] tangency optimizer failed on the first attempted month "
+                        f"({coef_df.index[m].date()}); no prior weights to carry (QF-04)"
+                    )
+                logger.warning(
+                    f"[cefmarkov] tangency optimizer failed at {coef_df.index[m]}; carrying prior weights (counted)"
+                )
+                continue  # row stays NaN -> forward-filled with prior weights
             if not ok_all:
                 Wm.iloc[m] = 1.0 / len(tickers)
+                have_prior = True
                 continue
             # (e) transition-weighted expectation of state tangencies
             w = np.zeros(len(tickers))
@@ -321,6 +382,19 @@ class CEFMarkov(Algo):
                 w += P[cur, j] * state_w[j]
             s = w.sum()
             Wm.iloc[m] = w / s if s > 1e-12 else 1.0 / len(tickers)
+            have_prior = True
+        self._opt_failures = failures
+        self._opt_attempts = attempts
+        if failures:
+            logger.warning(
+                f"[cefmarkov] optimizer/clustering failed on {len(failures)}/{attempts} months "
+                f"({[d.date() for d in failures]}); failed months carry prior weights"
+            )
+            if len(failures) / max(attempts, 1) > OPT_FAIL_MAX_RATE:
+                raise RuntimeError(
+                    f"[cefmarkov] optimizer/clustering failed on {len(failures)}/{attempts} months "
+                    f"(>{OPT_FAIL_MAX_RATE:.0%}); failing loudly per QF-04"
+                )
         return Wm.dropna(how="all")
 
     def run_daily_direct(self, prices_daily=None, initial_wealth=1.0) -> AlgoResult:
@@ -353,6 +427,8 @@ class CEFMarkov(Algo):
         X_d = X_d.loc[B_d.index]
         res = AlgoResult(X_d, B_d[tickers], initial_wealth=initial_wealth)
         res.mode = self.mode
+        res.opt_failures = len(getattr(self, "_opt_failures", []))
+        res.opt_failure_dates = [d.date() for d in getattr(self, "_opt_failures", [])]
         return res
 
     def run(self, S, n_jobs=1, log_progress=True):

@@ -69,6 +69,13 @@ PAPER-UNIQUE ITEMS:
     needs ~11y of SPY history).
   - Month-end signals, next-close execution (opens := closes), 2 bps
     half-turnover cost.
+  - Execution accounting (fixed 2026-11-14, dual-paths #177 pattern):
+    the honest engine fills at the next close, but the runner-facing
+    X_d encodes the EXACT honest daily return uniformly on every day
+    (not close-to-close), so the library runner's
+    (B.shift(1)*(X-1)) reproduces the simulated equity to machine
+    precision. Before the fix the runner read 7.93%/0.68/-31.43% vs the
+    honest 7.90%/0.67/-31.44%; after the fix the two agree.
 
 ASSUMPTIONS (flagged):
   - A1: indicator menu and the 10y percentile window are our spec; the
@@ -305,15 +312,47 @@ class MultiIndicator(Algo):
 
         X_d = closes.pct_change(fill_method=None).add(1.0).fillna(1.0)
         B_d = B_m.reindex(closes.index, method="ffill").fillna(0.0)
+        # Fill-aware X (#177 pattern; dual-paths fix 2026-11-14): the honest
+        # engine above compounds next-close fills, but the runner ALWAYS
+        # recomputes returns as (B.shift(1) * (X - 1)).sum(axis=1) and
+        # ignores equity_net, so plain close-to-close X misstated the
+        # runner numbers. Encode the EXACT honest daily return R[d]
+        # uniformly into X_d[d] so B.shift(1)[d] @ (X_d[d] - 1) == R[d] to
+        # machine precision. Generalized from darvas/accruals: abs(w_sum)
+        # so net-short days encode, plus a minimum-norm fallback
+        # X_i = 1 + R*w_i/||w||^2 on zero-net (dollar-neutral) days, where
+        # a uniform X cannot encode a nonzero R (sum w_i = 0 ==> the
+        # runner sum is 0 for any uniform X).
+        honest_rets = eq.pct_change().fillna(0.0)
+        B_shifted = B_d.shift(1)
+        n_cash_mismatch = 0
+        for day in eq.index:
+            R = float(honest_rets.loc[day])
+            w = B_shifted.loc[day].values.astype(float)
+            w_sum = float(w.sum())
+            if abs(w_sum) > 1e-12:
+                X_d.loc[day] = 1.0 + R / w_sum
+            else:
+                w_sq = float((w * w).sum())
+                if w_sq > 1e-12:
+                    X_d.loc[day] = pd.Series(1.0 + R * w / w_sq, index=B_d.columns)
+                elif abs(R) > 1e-12:
+                    # B = 0 (all cash) but the honest return is non-zero;
+                    # cannot be encoded with zero weights. (Rare.)
+                    n_cash_mismatch += 1
         res = AlgoResult(X_d.loc[eq.index], B_d.loc[eq.index])
         res.mode = self.mode
         res.execution = "next-close (opens:=closes; ETF panel has no opens)"
         res.equity_net = eq
         res.daily_turnover = to
+        res.n_cash_mismatch_days = n_cash_mismatch
         return res
 
 
 MODE_REGISTRY = {k: MultiIndicator for k in MODE_PARAMS}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"MultiIndicator": ["multiindicator"]}
 
 
 # ============================================================

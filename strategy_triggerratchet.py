@@ -490,6 +490,9 @@ MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"TriggerRatchetAlgo": ["trig_nowd", "trig_spend", "base_nowd", "base_spend", "bench_6040"]}
+
 _CACHE = {}
 
 

@@ -2,10 +2,10 @@
  "strategy": "strategy_compositedm",
  "mode": "compositedm_standard",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.016550227634746895,
- "sharpe": 0.30153012416400105,
- "maxdd": -0.06550983391471477,
- "final_equity": 1.0508875820544112,
+ "generated": "2026-11-28",
+ "cagr": 0.010550358006088612,
+ "sharpe": 0.28040092203563194,
+ "maxdd": -0.07622354955730182,
+ "final_equity": 1.0322440866974432,
  "n_periods": 762
 }

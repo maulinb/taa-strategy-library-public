@@ -718,6 +718,9 @@ class TCO(Algo):
 
 MODE_REGISTRY = {k: TCO for k in MODE_PARAMS}
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"TCO": ["tco2", "tco2_notc", "tco2_volcap", "tco2_maxwt", "tco2_trendfilter"]}
+
 # ============================================================
 if __name__ == "__main__":
     for _smoke_mode in MODE_REGISTRY:

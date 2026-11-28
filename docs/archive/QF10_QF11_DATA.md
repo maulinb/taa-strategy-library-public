@@ -65,6 +65,6 @@ still count as PASS (they hold cash when the screen selects nothing).
 4. Make the strategy raise when the panel is missing/empty instead of
    returning zero weights.
 
-**Note:** FMP credentials required (via fmp_auth shim). The quarterly
+**Note:** FMP credentials required (via FMP credentials). The quarterly
 builder uses `--index sp500 --limit 60` pattern; annual builder should
 follow the same.

@@ -51,6 +51,9 @@ def _download(start=START):
     out = out[COLS].sort_index()
     if out.empty or out.dropna(how="all").empty:
         return None
+    empty_cols = [c for c in COLS if out[c].dropna().empty]
+    if empty_cols:
+        return None
     return out
 
 

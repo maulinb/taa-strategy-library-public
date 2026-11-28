@@ -171,6 +171,9 @@ MTF_MODE_REGISTRY = {
 
 MODE_REGISTRY = MTF_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"MTFScreener": ["mtf_vote3", "mtf_strict", "mtf_weekly"]}
+
 
 class MTFScreener(Algo):
     """Multi-timeframe MA alignment screener on SPY/BIL."""

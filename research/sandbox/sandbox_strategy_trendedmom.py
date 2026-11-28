@@ -13,9 +13,10 @@ SOURCE:
     Alpha Architect, 3 May 2024,
     https://alphaarchitect.com/momentum-and-the-clarity-of-the-trend/
     (read 2026-11-08). Paper: Charlie X. Cai, Peng Li, Kevin Keasey,
-    "Trended Momentum", February 2024. The paper PDF is not in this
-    repo; the summary states the sort, the R-squared definition, the
-    200-day minimum, and the six-month hold.
+    "Trended Momentum", February 2024. The paper PDF is SSRN 4740445
+    (verified 2026-11-09; not yet downloaded — SSRN blocks direct
+    download); the summary states the sort, the R-squared definition,
+    the 200-day minimum, and the six-month hold.
   - Replication status: LABELED S&P 500 PIT ADAPTATION. Equal-weighted.
     Value weights are not used: a point-in-time market-cap panel is
     not established in this repo.
@@ -385,16 +386,15 @@ class TrendedMom(Algo):
         return result
 
     def run(self, close: pd.DataFrame | None = None):
-        result = self.run_daily_direct(close)
-        r = runner_simple_returns(result).dropna()
-        out = type("TrendedResult", (), {})()
-        out.mode = self.mode
-        out.returns = r
-        out.equity = (1.0 + r).cumprod() if len(r) else r
-        out.stats = perf(r)
-        out.n_cohorts = result.n_cohorts
-        out.result = result
-        return out
+        """Runner contract: return the AlgoResult (B/X) from run_daily_direct.
+
+        (2026-11-09) run() used to wrap the result in a bare TrendedResult
+        object with .returns/.stats but no .B/.X, which the runner reads at
+        run_all_strategies.py:1614-1615. The wrapper is gone; main() now
+        computes its stats from the AlgoResult instead. .n_cohorts lives on
+        the AlgoResult itself (set by run_daily_direct).
+        """
+        return self.run_daily_direct(close)
 
 
 def main():
@@ -407,9 +407,10 @@ def main():
     print(f"Close panel: {close.shape[0]} days x {close.shape[1]} tickers")
     for mode in TRENDEDMOM_MODE_REGISTRY:
         res = TrendedMom.from_registry(mode).run(close)
-        print(f"{mode}: cohorts={res.n_cohorts}  {fmt_perf(res.stats)}")
-        if mode == "ls_ew" and len(res.returns):
-            for ep in drawdown_episodes(res.returns, 3):
+        r = runner_simple_returns(res).dropna()
+        print(f"{mode}: cohorts={res.n_cohorts}  {fmt_perf(perf(r))}")
+        if mode == "ls_ew" and len(r):
+            for ep in drawdown_episodes(r, 3):
                 print(f"  dd {ep['peak']} -> {ep['trough']} {ep['depth'] * 100:.2f}% recovered {ep['recovered']}")
     print("FMP filled:", fmp_report() or "none")
     print("S&P builder: python3 data/pull_litscan_sp500.py")

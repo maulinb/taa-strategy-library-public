@@ -2,10 +2,10 @@
  "strategy": "strategy_durham",
  "mode": "durham_longonly",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": -0.00046597642545898044,
- "sharpe": 0.05140613884531393,
- "maxdd": -0.30826321943068435,
- "final_equity": 0.9973568023016953,
+ "generated": "2026-11-28",
+ "cagr": 0.010089080956807495,
+ "sharpe": 0.1513126462133499,
+ "maxdd": -0.24650962806261234,
+ "final_equity": 1.0586605601043777,
  "n_periods": 1431
 }

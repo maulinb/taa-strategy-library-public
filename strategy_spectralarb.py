@@ -29,9 +29,14 @@ SOURCE:
     5bps half-turnover cost to match the paper's cost assumption.
   - Validation: run `python3 strategy_spectralarb.py`; per-mode CSV at
     data/spectralarb_validation.csv. OBSERVED (2016-03-01 ->
-    2026-10-09, after 5bps/leg costs): CAGR -2.42%, Sharpe -0.16,
-    MaxDD -45.74% -- does NOT replicate the published Sharpe 0.83;
-    kept as a documented negative (see DRAWDOWN ANATOMY).
+    2026-10-09, after 5bps/leg costs): CAGR -3.31%, Sharpe -0.23,
+    MaxDD -50.33% -- does NOT replicate the published Sharpe 0.83;
+    kept as a documented negative (see DRAWDOWN ANATOMY). Deterministic
+    since the 2026-11-15 fix (sorted `ok_price` in `_cluster_month`;
+    two runner trials bit-identical: CAGR -3.31%, runner Sharpe -0.28,
+    MaxDD -50.33%). Pre-fix figures (-2.42%/-0.16/-45.74% and the
+    -2.08%/-3.02%/-3.61% trial draws) were individual seed-draws of a
+    nondeterministic book, not comparable baselines.
   - Our deviations (all labeled): (1) plain spectral clustering on a
     blended affinity, not co-regularized multi-view spectral
     clustering; (2) daily bars, not the paper's intraday feature menu;
@@ -57,8 +62,8 @@ ALGORITHM INTUITION:
 
 WHEN IT WORKS:
   Essentially never in our window: only 2 of 10 full years positive
-  (2019 +7.6%, 2023 +2.4%), monthly hit rate 44.9%, mean -0.17%/mo.
-  The best month (+13.3%, Jul 2026) and the Apr 2020 bounce (+5.4%)
+  (2019 +10.0%, 2023 +5.5%), monthly hit rate 48.0%, mean -0.23%/mo.
+  The best month (+9.6%, Jul 2026) and the Apr 2020 bounce (+6.1%)
   show the mean-reversion logic can fire -- but wins are drowned by
   the structural drift. If this specification works anywhere, it is in
   a pre-2015, less-crowded stat-arb regime like the paper's 2000-2022
@@ -71,10 +76,10 @@ WHEN IT DOESN'T:
   aggregates to a short-momentum (long value/loser, short
   growth/winner) book, and 2016-2026 was a momentum-dominated decade
   -- the "dislocations" kept drifting instead of reverting. Mar 2020
-  (-8.3%, worst month): the quant quake -- shorts (tech leaders) ripped
+  (-9.8%, worst month): the quant quake -- shorts (tech leaders) ripped
   while longs (cyclical laggards) collapsed, correlations went to 1
-  and clusters lost meaning. 2025 (-9.7%, worst year) and the long
-  2020-06 -> 2026-06 grind (-45.74% MaxDD) show the bleed is chronic,
+  and clusters lost meaning. 2025 (-13.4%, worst year) and the long
+  2020-06 -> 2026-06 grind (-50.33% MaxDD) show the bleed is chronic,
   not episodic: at 4.69x annual turnover and 5bps/leg, costs compound
   the negative drift.
   [observed -- see DRAWDOWN ANATOMY]
@@ -86,11 +91,28 @@ PAPER-UNIQUE ITEMS:
   - Dollar-neutral 50/50 gross legs; 5bps per leg at entry and exit
     (implemented as gamma=0.0005 half-turnover cost in the shared
     next-open engine).
+  - Execution accounting (fixed 2026-11-14 per #177): run() now uses
+    the same costed next-open engine as run_spectralarb()/main(), so
+    the runner reproduces the costed equity of the CURRENT run to
+    machine precision instead of an uncosted close-to-close path.
+    Determinism (fixed 2026-11-15): `_cluster_month` sorts `ok_price`,
+    so the affinity-matrix row order no longer depends on the process
+    hash seed -- two runner trials on the same data are bit-identical
+    (see docs/specs/strategy_spectralarb.md §9 item 8). Pre-fix
+    figures were individual seed-draws and are not comparable. The runner-facing
+    X_d encodes the EXACT honest daily return into X_d so the library
+    runner's (B.shift(1)*(X-1)) reproduces the simulated equity to
+    machine precision. The book is dollar-neutral on every invested
+    month, so a uniform X (which contributes 0 to the runner's
+    weighted sum when sum(B) == 0) is impossible; the minimum-norm
+    B-proportional encoding X_i = 1 + R*b_i/sum(b_j^2) is used
+    instead — same issue class as #165 (nr7 fill-aware X), generalized
+    for a zero-net book.
   - Rebuilt monthly on point-in-time S&P 500 membership -- no
     survivorship bias in the universe.
 
 DRAWDOWN ANATOMY (observed, run `python3 strategy_spectralarb.py`):
-  - Episode: Mar 2020 quant quake -- worst month -8.3%.
+  - Episode: Mar 2020 quant quake -- worst month -9.8%.
     Cause: flash crash; correlations spiked toward 1 and the
     fundamentally-similar neighborhoods stopped behaving as
     neighborhoods.
@@ -100,13 +122,13 @@ DRAWDOWN ANATOMY (observed, run `python3 strategy_spectralarb.py`):
     Lesson: cluster mean-reversion assumes dislocations are noise;
     when the "dislocation" is insolvency/liquidity repricing, fading
     it is catching a falling knife.
-  - Episode: 2020-06-08 -> 2026-06-22 grind -- MaxDD -45.74%.
+  - Episode: 2020-06-08 -> 2026-06-22 grind -- MaxDD -50.33%.
     Cause: chronic, not episodic. Six years of negative drift.
     Mechanism: the long-laggard/short-leader construction is a
     structural short-momentum tilt; 2016-2026 rewarded momentum, so
     residuals trended instead of reverting. Monthly rebalancing at
     4.69x annual turnover with 5bps/leg costs compounded the bleed.
-    Only 2019 (+7.6%) and 2023 (+2.4%) were positive years.
+    Only 2019 (+10.0%) and 2023 (+5.5%) were positive years.
     Recovery: none within the window (trough 2026-06-22, series end
     2026-10-09).
     Lesson: the paper's edge (Sharpe 0.83, 2000-2022) does not survive
@@ -115,7 +137,7 @@ DRAWDOWN ANATOMY (observed, run `python3 strategy_spectralarb.py`):
     momentum-dominated regime. Keep as a documented negative; do NOT
     promote this specification.
   - Verdict: LABELED RECONSTRUCTION that FAILS TO REPLICATE the
-    published Sharpe 0.83 on our window (-0.16 realized). The gap is
+    published Sharpe 0.83 on our window (-0.23 realized). The gap is
     plausibly window + simplification + regime decay, in unknown
     proportions -- do not tune parameters against this sample to
     close it.
@@ -198,6 +220,9 @@ SPECTRALARB_MODE_REGISTRY = {
     },
 }
 MODE_REGISTRY = SPECTRALARB_MODE_REGISTRY
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"SpectralArb": ["spectralarb"]}
 
 
 # ============================================================
@@ -299,7 +324,11 @@ def _cluster_month(T, closes, fund, fund_months, prev_pos):
     if len(hist) < MIN_PRICE_OBS:
         return w, diag
     rets = np.log(hist / hist.shift(1)).iloc[1:]
-    ok_price = [t for t in members if t in rets.columns and rets[t].notna().sum() >= MIN_PRICE_OBS]
+    # Sorted (not set order): members is a set, and iterating it would make
+    # the affinity-matrix row order depend on the process hash seed
+    # (PYTHONHASHSEED), so the book varied run-to-run. Sorting pins a
+    # deterministic order; SpectralClustering has a fixed random_state.
+    ok_price = [t for t in sorted(members) if t in rets.columns and rets[t].notna().sum() >= MIN_PRICE_OBS]
     if len(ok_price) < 2 * N_CLUSTERS:
         return w, diag
 
@@ -417,10 +446,11 @@ class SpectralArb(Algo):
     The strategy is self-contained (own PIT panels); run() ignores the
     runner's shared price frame, like SecMomAlgo. B is signal-dated
     (month-end T decision), so the runner's B.shift(1) executes at the
-    next trading day's open (Convention A). NOTE: the runner's generic
-    path does not charge transaction costs; the costed (5bps/leg)
-    validation is run_spectralarb()/main() below, which is the
-    headline comparison against the paper's after-cost Sharpe 0.83.
+    next trading day's open (Convention A). The runner path charges the
+    paper's 5bps/leg cost via the honest next-open engine and encodes
+    its exact daily returns into X (fill-aware X, #177 pattern), so
+    the runner reproduces the current run's costed equity; see
+    PAPER-UNIQUE ITEMS.
     """
 
     PRICE_TYPE = "absolute"
@@ -446,6 +476,12 @@ class SpectralArb(Algo):
         closes, _opens = _load_price_panels()
         fund = _load_fundamentals()
         B_m, _diags = build_book(closes, fund, verbose=False)
+        # Honest engine: next-open execution with the paper's 5bps/leg
+        # cost (gamma=GAMMA) — the same engine run_spectralarb() uses
+        # for validation. The runner path previously returned plain
+        # close-to-close X with no costs at all, so the runner's numbers
+        # differed from the costed validation numbers.
+        eq, to = execute_next_open(closes, _opens, B_m, gamma=GAMMA, initial_wealth=1.0)
         X_d = closes.pct_change(fill_method=None).add(1.0).fillna(1.0)
         B_d = B_m.reindex(X_d.index).ffill().fillna(0.0)
         # Trim leading pre-signal period (no positions yet).
@@ -455,10 +491,46 @@ class SpectralArb(Algo):
             start = first.index[0]
             B_d = B_d.loc[start:]
             X_d = X_d.loc[start:]
+        # Fill-aware X (#177 pattern; cf. strategy_darvas.py _run_open),
+        # generalized for the dollar-neutral book. Encode the EXACT honest
+        # daily return R[d] — net of the 5bps/leg cost — into X_d[d] so the
+        # runner's (B.shift(1)*(X-1)) reproduces the honest equity to
+        # machine precision. The book is dollar-neutral (longs +0.5 /
+        # shorts -0.5) on every invested month, so sum(B) == 0 and a
+        # uniform X would contribute exactly 0 to the runner's weighted
+        # sum whatever its value — uniform encoding is mathematically
+        # impossible here. Use the minimum-norm encoding
+        # X_i = 1 + R * b_i / sum(b_j^2), which satisfies
+        # sum(b_i * (X_i - 1)) == R exactly for any non-zero b.
+        idx = eq.index
+        X_d = X_d.loc[idx]
+        B_d = B_d.loc[idx]
+        honest_rets = eq.pct_change().fillna(0.0)
+        B_shifted = B_d.shift(1)
+        n_cash_mismatch = 0
+        for day in idx:
+            R = honest_rets.loc[day]
+            b = B_shifted.loc[day].fillna(0.0)
+            w_sum = float(b.sum())
+            if abs(w_sum) > 1e-12:
+                X_d.loc[day] = 1.0 + R / w_sum
+            elif abs(R) > 1e-12:
+                ss = float((b * b).sum())
+                if ss > 1e-12:
+                    # Dollar-neutral day: B-proportional encoding.
+                    X_d.loc[day] = 1.0 + R * b / ss
+                else:
+                    # B=0 but honest return non-zero; the runner will
+                    # miss it. (Rare.)
+                    n_cash_mismatch += 1
         from result import AlgoResult
 
         res = AlgoResult(X_d, B_d, initial_wealth=1.0)
         res.mode = self.mode
+        res.execution = "open"
+        res.equity_net = eq
+        res.daily_turnover = to
+        res.n_cash_mismatch_days = n_cash_mismatch
         return res
 
 

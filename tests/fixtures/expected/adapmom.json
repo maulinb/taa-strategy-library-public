@@ -2,10 +2,10 @@
  "strategy": "strategy_adapmom",
  "mode": "adapmom_fixed",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.014702619981761478,
- "sharpe": 0.17777792158557862,
- "maxdd": -0.23009971150168895,
- "final_equity": 1.0432478486659449,
+ "generated": "2026-11-28",
+ "cagr": 0.030279044620750595,
+ "sharpe": 0.3166432314284849,
+ "maxdd": -0.1599569443722363,
+ "final_equity": 1.0903838105788317,
  "n_periods": 731
 }

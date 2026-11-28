@@ -212,6 +212,9 @@ VIXTERM_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"VIXTerm": ["vixterm_binary", "vixterm_zscore", "vixterm_gradual", "vixterm_longvol"]}
+
 ZSCORE_WINDOW = 252  # trading days for z-score / percentile warmup
 
 

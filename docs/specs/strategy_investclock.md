@@ -39,7 +39,8 @@ both modes):
   via `load_fred_with_fallback` (latest-vintage series — **revision caveat**:
   not ALFRED real-time vintages, so early-period phase calls may use
   subsequently-revised data).
-- **Prices:** monthly closes (`resample("ME").last()`) of the 4 tickers via
+- **Prices:** monthly closes via `trading_calendar.month_end(..., "last")`
+  (last trading day of each month) of the 4 tickers via
   `load_prices_with_fallback`, unless the runner passes `prices_daily`.
 - **PIT-safe publication lags** (applied before any comparison):
   - Monthly macro: `PUB_LAG_M = 1` — signal at month-end M uses data through M−1.
@@ -51,8 +52,10 @@ both modes):
     `infl_rising = CPI_YoY.shift(1) > CPI_YoY.shift(1).rolling(12).mean()`.
   - quarterly: `gdp_m.shift(3) > gdp_m.shift(3).rolling(12).mean()`
     (12m average of quarterly = 4-quarter average).
-- Macro vintages are month-start indexed, then mapped to month-end
-  (decision month): `phase.index = index + MonthEnd(0)`.
+- Macro vintages are month-start indexed, then mapped to the decision
+  month's last trading day: `phase` is relabelled with
+  `trading_calendar.relabel_month_end(phase, prices.index)` (FIX 2026-11-14, #15;
+  was `phase.index = index + MonthEnd(0)` — calendar month-ends).
 - Warmup: 24 months for the monthly mode (12m CPI YoY + 12m MA); quarterly
   additionally needs 5 quarters of GDP.
 
@@ -80,15 +83,17 @@ phase(M) = reflation   if not g and not i
   `net = gross − 0.0002 × |ΔW|/…` — coded as `traded = W.diff().abs().sum(axis=1)`
   with the first month's trade counted at full weight; costs charged against
   the held month's return.
-- **Convention A (fixed Oct 2026):** the internal `W` is indexed by the
-  **held month**. Before returning, `W` is reindexed to a full consecutive
-  monthly range (ffill — **second Oct-2026 fix:** on gapped indexes
-  1993–2005 a raw `MonthEnd(1)` subtraction silently misaligned decision
-  months and fabricated returns in gap months), then
-  `B_out.index = W_full.index − MonthEnd(1)` relabels each row to its
-  **decision month**, so the runner's `B.shift(1)` applies each rotation to
-  the correct month. Internal `_port_net`/`_equity` are computed from the
-  held-month `W` and are unchanged.
+- **Convention A (fixed Oct 2026; relabeled Nov 2026, #15):** the internal `W` is indexed
+  by the **held month** (last trading day). Before returning, `W` is reindexed to a full
+  consecutive range of trading-day month-end labels (ffill — **second Oct-2026 fix:** on
+  gapped indexes 1993–2005 a raw `MonthEnd(1)` subtraction silently misaligned decision
+  months and fabricated returns in gap months), then `B_out` is indexed so each row
+  carries its **decision month** as the previous trading-day month-end label, so the
+  runner's `B.shift(1)` applies each rotation to the correct month. Internal
+  `_port_net`/`_equity` are computed from the held-month `W` and are unchanged. (Nov 2026:
+  the old `B_out.index = W_full.index − MonthEnd(1)` produced calendar month-end labels
+  absent from the trading-day-labelled return index, so the runner path reindexed to
+  all-NaN.)
 
 ## 6. Comparison-edge summary (normative)
 
@@ -141,6 +146,11 @@ plainly; nothing to validate against. Ours (1993-02-28 → 2026-10-31,
 - `investclock_monthly`: **6.38% CAGR / 0.62 Sharpe / −31.31% MaxDD**
 - `investclock_quarterly`: **6.11% / 0.54 / −58.00% MaxDD**
 
+**FIX 2026-11-14 (#15, MONTHEND):** month-ends moved from calendar month-ends to last
+trading days (see §3, §5). Runner trial on the frozen Nov 10, 2026 snapshot: NO CHANGE —
+monthly 8.26% / 0.57 / −44.73% and quarterly 8.40% / 0.53 / −57.94% identical before and
+after (the honest paths were already label-correct; only runner-path labels moved).
+
 Drawdown anatomy (observed): monthly mode −31.3% Jun 2014–Aug 2019 (100% DBC
 through oil's collapse); −31.2% Jan 1999–Jan 2008 (Recovery→SPY through the
 dot-com bust); −27.0% Dec 2008–Apr 2011 (phase whipsaw). Quarterly mode −58.0%
@@ -177,6 +187,7 @@ for each month m: held_asset = phase_ticker[phase(m-1)]
     if phase undefined or asset price missing at m or m-1: skip (no weights)
     else W[m, asset] = 1.0
 gross = Σ W·r;  net = gross - 0.0002·traded_value
-# Convention A: reindex W to full monthly range, then index - MonthEnd(1)
-# so B[t] = decision-month weights; runner shift(1) executes
+# Convention A: reindex W to full range of trading-day month-ends, then
+# index B_out to the previous trading-day month-end (decision month);
+# runner shift(1) executes
 ```

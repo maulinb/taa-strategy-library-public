@@ -82,18 +82,33 @@ SOURCE:
     (unstated) timing; gross returns, no cost model in equity
     (turnover reported for the cost discussion).
   - Validation (sandbox build, S&P 500 PIT, gross, monthly;
-    1996-01-31 -> 2026-10-09): smad_ls 5.10% CAGR / 0.70 Sharpe /
-    -14.10% MaxDD; the low-minus-high spread is +5.17%/yr, t = 4.51
+    1996-01-31 -> 2026-10-09): smad_ls 5.06% CAGR / 0.69 Sharpe /
+    -14.88% MaxDD; the low-minus-high spread is +5.17%/yr, t = 4.51
     (NEGATIVE predictability confirmed — the contrarian spread pays).
     Subperiod decay matches the paper's pattern: spread CAGR +9.69%
     (1996-2007) -> +3.32% (2008-2012) -> +1.25% (2020) -> +0.77%
     (2021-2026). Incrementality vs strategy_streversal.monthly_ls
     (141 shared months): alpha +2.54%/yr, beta +0.24, R^2 0.141,
     corr +0.38 — a distinct characteristic, not streversal in a
-    trench coat. smad_longonly 19.78% / 0.92 / -53.92% is flattered
+    trench coat. smad_longonly 20.26% / 0.94 / -56.04% is flattered
     by the known delisted-constituent coverage gap in
     sp500_prices.parquet (missing bankruptcies = dodged losers);
     the L/S spread is the honest headline.
+  - RE-BASELINE (2026-11-18, fix/smad-stable-sort): the decile sort
+    is now a stable sort by percentile with a ticker tie-break (was
+    the pandas default quicksort). Percentiles are quantized to
+    multiples of 1/24, so the decile cutoff almost always falls inside
+    a tie group and quicksort ordered those ties differently across
+    numpy versions (pandas-3 adjudication, Nov 18 2026: smad_ls
+    -0.87pp, smad_longonly -1.24pp vs the pandas-2 baseline). Old
+    (quicksort, pandas 2.2.3) headline: smad_ls 5.10% / 0.70 /
+    -14.10%; smad_longonly 19.78% / 0.92 / -53.92%. The numbers above
+    are the re-baselined values on the same cache/window. The spread
+    (+5.17%/yr, t = 4.51), subperiod-decay, and incrementality
+    figures are the pre-fix sandbox measurements, NOT re-run under
+    the tie-break; the L/S headline moved only -0.04pp, so the sign
+    conclusion is unaffected in substance. Runner re-verification of
+    the new numbers is pending (disk-quota-blocked Nov 18).
   - Verdict: the strongest promotion candidate of the 2026-10-22
     recalibration set (ledger row 74: "none material — no fix
     needed"); the spread's sign, t-stat, and decay pattern all match
@@ -146,6 +161,10 @@ SOURCE:
     — identical to the sandbox/ledger numbers, as expected: the only
     data-path change is ensure_cache plumbing on the same file, and
     item (4) required no change.
+    Re-baselined 2026-11-18 (fix/smad-stable-sort: stable sort by
+    percentile + ticker tie-break; same caches/window):
+      smad_ls        5.06% / 0.69 / -14.88%  (1996-01-31 -> 2026-10-09)
+      smad_longonly 20.26% / 0.94 / -56.04%  (same window)
 
 ALGORITHM INTUITION:
   When a stock's price sits far from its own recent 10-day average —
@@ -197,24 +216,35 @@ PAPER-UNIQUE ITEMS:
 
 DRAWDOWN ANATOMY:
   (Episodes below are OBSERVED on our 1996-01-31 -> 2026-10-09 S&P 500 PIT
-  window, gross of costs, close-to-close execution; reproduced
-  identically by the root build, 2026-10-22. The paper gives no
-  numbers to validate against.)
-  - Episode 1: smad_ls. Peak 2000-10-04 -> trough 2001-04-03 (-14.10%),
-    recovered 2001-09-18. Cause: dot-com unwind / momentum persistence.
+  window, gross of costs, close-to-close execution; re-baselined
+  2026-11-18 (stable sort + ticker tie-break) — the Oct 22 root-build
+  episodes were smad_ls -14.10% (2000-10-04 -> 2001-04-03) and
+  smad_longonly -53.92% (2008-05-19 -> 2009-03-09). The paper gives
+  no numbers to validate against.)
+  - Episode 1: smad_ls. Peak 2000-09-25 -> trough 2001-04-03 (-14.88%),
+    recovered 2001-09-20. Cause: dot-com unwind / momentum persistence.
     Mechanism: the short-overbought leg bled as extended mega-cap tech
     kept ripping into the top while the long-oversold leg held value
     traps. Lesson: SMAD fades SALIENT moves; when the salient move is
     the start of a persistent repricing (bubble top), the fade is early
     and the short leg carries the pain. [observed]
-  - Episode 2: smad_ls. Peak 2025-02-21 -> trough 2026-03-06 (-12.93%,
-    second-deepest; not yet recovered at 2026-10-09). Cause: 2025-2026
-    mega-cap melt-up persistence. Mechanism: same as Episode 1 — the
-    overbought decile kept winning. Consistent with the subperiod decay:
-    spread CAGR +9.69% (1996-2007) -> +3.32% (2008-2012) -> +1.25%
-    (2020) -> +0.77% (2021-2026). [observed]
-  - Episode 3: smad_longonly. Peak 2008-05-19 -> trough 2009-03-09
-    (-53.92%), recovered 2010-03-17. Cause: GFC — real-information
+  - Episode 2: smad_ls. Peak 2011-11-30 -> trough 2013-06-20 (-12.15%,
+    second-deepest), recovered 2016-06-24. Cause: grinding multi-year
+    risk-off stretch spanning the euro-crisis aftermath into the 2013
+    taper tantrum. [cause inferred] Mechanism: Episode 1 in slow
+    motion — persistent repricing defeats the snap-back, so the fade
+    keeps paying out month after month and the book grinds lower
+    instead of mean-reverting. Lesson: the contrarian bet needs
+    reversals, not just volatility; a slow bleed is its worst enemy
+    after a bubble top. The third-deepest ls drawdown is the still-open
+    2025-26 melt-up: peak 2025-02-21 -> trough 2026-02-23 (-11.96%,
+    not yet recovered at 2026-10-09); same mechanism as Episode 1 —
+    the overbought decile kept winning. Consistent with the subperiod
+    decay: spread CAGR +9.69% (1996-2007) -> +3.32% (2008-2012) ->
+    +1.25% (2020) -> +0.77% (2021-2026) [decay figures are the pre-fix
+    sandbox measurements]. [observed]
+  - Episode 3: smad_longonly. Peak 2008-05-20 -> trough 2009-03-05
+    (-56.04%), recovered 2010-03-01. Cause: GFC — real-information
     selloff. Mechanism: the contextualized percentile stayed pinned at
     the bottom decile while financials repriced permanently; the
     long-oversold leg caught falling knives with no short offset.
@@ -225,11 +255,13 @@ DRAWDOWN ANATOMY:
     is mostly noise (everyone's SMAD hovers near its own median), so
     deciles churn on trivia — and the churn is NOT small. Properly
     measured on the root build (mean one-way turnover per monthly
-    rebalance x 12), annual one-way turnover is ~10.8x (mean 0.90 of
-    the book replaced each month): the sandbox docstring's
+    rebalance x 12), annual one-way turnover is ~10.7x (mean 0.89 of
+    the book replaced each month; re-measured 2026-11-18 under the
+    tie-break, was ~10.8x / 0.90 on the quicksort legs): the sandbox
+    docstring's
     "~0.5x/year" was an annualization artifact of its validation
     harness (daily-mean weight change x 12). At 10 bp one-way the
-    cost drag would be ~1.1pp/yr against the L/S mode's 5.10% gross
+    cost drag would be ~1.1pp/yr against the L/S mode's 5.06% gross
     CAGR — costs are a first-order consideration for this strategy,
     alongside the regime risk above. [turnover observed; cost drag
     inferred]
@@ -259,11 +291,12 @@ WHERE TO FIND RESULTS:
     data/final_summary_report.strategy_smad.csv (gitignored,
     regenerated by scoped runs).
   - Headline (ROOT build, 1996-01-31 -> 2026-10-09, S&P 500 PIT,
-    gross, monthly; identical to the sandbox/ledger):
-    smad_ls 5.10% CAGR / 0.70 Sharpe / -14.10% MaxDD; smad_longonly
-    19.78% / 0.92 / -53.92% (long-only flattered by the known
+    gross, monthly; re-baselined 2026-11-18, fix/smad-stable-sort):
+    smad_ls 5.06% CAGR / 0.69 Sharpe / -14.88% MaxDD; smad_longonly
+    20.26% / 0.94 / -56.04% (long-only flattered by the known
     delisted-constituent coverage gap — missing bankruptcies = dodged
-    losers; the L/S spread +5.17%/yr, t=4.51 is the honest headline).
+    losers; the L/S spread +5.17%/yr, t=4.51 is the honest headline —
+    spread figures are the pre-fix sandbox measurement).
   - Recalibration ledger:
     ~/workspace/goals/full-strategy-library-run-and-ranked-results/hidden_files/recalibration_2026-10-22.md
     (row 74).
@@ -339,6 +372,9 @@ SMAD_MODE_REGISTRY = {
 }
 
 MODE_REGISTRY = SMAD_MODE_REGISTRY
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"SmadAlgo": ["smad_ls", "smad_longonly"]}
 
 MA_WINDOW = 10  # 10-trading-day moving average (paper)
 HIST_WINDOW = 12  # contextualization: own trailing-12m month-end SMADs
@@ -448,7 +484,28 @@ class SmadAlgo(Algo):
             cand = prow.index[prow.index.isin(pit)]
             if len(cand) < MIN_ELIGIBLE:
                 continue
-            ranked = prow.loc[cand].sort_values()  # ascending: low = oversold
+            # Deterministic order: stable sort by the contextualized-SMAD
+            # percentile ascending (low = oversold), ties broken by ticker
+            # (alphabetical). Percentiles are quantized to multiples of
+            # 1/24 (12 monthly readings, average-rank ties), so with ~500
+            # names only ~12 distinct values exist and the decile cutoff
+            # almost always falls inside a tie group (mean ~35 names share
+            # each extreme across the 371 signal months; on the 2026-10-09
+            # signal 14 share the 0.0417 minimum and 46 the 0.9583
+            # maximum). The old default quicksort ordered those ties
+            # differently across numpy versions (pandas-3 adjudication,
+            # Nov 18 2026: smad_ls -0.87pp, smad_longonly -1.24pp vs the
+            # pandas-2 baseline), so the decile legs — and the headline
+            # numbers — moved with the platform. The ticker tie-break
+            # makes the legs platform-independent; numbers are
+            # re-baselined to it (see SOURCE).
+            ranked = (
+                prow.loc[cand]
+                .rename_axis("ticker")
+                .reset_index(name="pct")
+                .sort_values(["pct", "ticker"], kind="stable")
+                .set_index("ticker")["pct"]
+            )
             n = len(ranked)
             d = max(1, n // 10)
             longs = ranked.index[:d].tolist()

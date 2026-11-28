@@ -109,7 +109,9 @@ requiring both fully non-NaN.
 - `miao_top1`: top-1 → 100%.
 - `miao_longshort`: top-1 → +0.5, bottom-1 → −0.5.
 - No costs in the weight path; costs enter via `res.fee = 0.0002` (2 bps,
-  house convention). Convention A: `B_d[t]` decided at close t, runner's
+  house convention) on the `<mode>_net` twins only (fee twins,
+  2026-11-20); the plain modes declare `res.fee = 0` and are GROSS.
+  Convention A: `B_d[t]` decided at close t, runner's
   `B.shift(1)` applies the one-day lag.
 
 ## 7. Warmup and start of track record
@@ -137,8 +139,9 @@ requiring both fully non-NaN.
 
 ## 10. Costs
 
-- 2 bps via `res.fee = 0.0002` (house convention). Paper tested 5/10/15 bps
-  per unit turnover.
+- 2 bps via `res.fee = 0.0002` (house convention) on the `<mode>_net`
+  twins only (fee twins, 2026-11-20); the plain modes are GROSS
+  (`res.fee = 0`). Paper tested 5/10/15 bps per unit turnover.
 
 ## 11. Reference figures (validation — DO NOT REPLICATE)
 
@@ -196,5 +199,5 @@ for each month-end t:
     miao_top1:      w[top] = 1.0
     miao_longshort: w[top] = +0.5, w[bottom] = -0.5
 remap signal dates to last trading day of month; ffill to daily
-next-trading-day execution (Convention A); 2bps costs
+next-trading-day execution (Convention A); 2bps costs on _net modes, 0 on plain modes
 ```

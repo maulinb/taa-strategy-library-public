@@ -203,6 +203,9 @@ CAPITALMIND_CHASE_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"CapitalmindChase": ["chase_2x", "chase_1x"]}
+
 
 class CapitalmindChase(Algo):
     PRICE_TYPE = "absolute"

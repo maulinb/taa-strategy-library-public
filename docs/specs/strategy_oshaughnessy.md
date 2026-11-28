@@ -32,17 +32,19 @@ and its three modes.
 - No fixed ticker list: the universe is **point-in-time index membership**
   from `data/investable_universe.py` `members_on("sp500"/"sp600", date)`,
   restricted to tickers present in the self-loaded OHLCV panel.
-- Price panels: `sp500_ohlcv.parquet` (786 names, 2015+) and
-  `sp600_ohlcv.parquet` (886 names, 2019+).
+- Price panels: `sp500_ohlcv_tr.parquet` (786 names, 2015+) and
+  `sp600_ohlcv_tr.parquet` (886 names, 2019+) — total-return OHLCV
+  (Nov 2026; raw panels excluded dividends).
 - Roles: `_TICKERS = {"cash": None}` — fully-invested screens; an empty
   signal yields cash (zero weight), not a cash ticker. No cash ticker
   role is populated.
 
 ## 3. Data inputs and point-in-time timing
 
-- **Prices:** self-loaded daily OHLCV from the two parquet panels (the
+- **Prices:** self-loaded daily OHLCV from the two total-return parquet
+  panels (Nov 2026; the raw panels excluded dividends — see §11). The
   file ignores the runner's price panel `S` except via `required_tickers`
-  → `["SPY"]`, which only gives the runner a non-empty frame).
+  → `["SPY"]`, which only gives the runner a non-empty frame.
 - **Fundamentals:** point-in-time TTM quarterly fields from
   `data/fundamentals_ttm_pit.parquet` (built by
   `data/build_fundamentals_ttm_pit.py`); at month-end T only rows with
@@ -123,9 +125,14 @@ are forward-filled.
 
 ## 9. Reference results (for validation, not for fitting)
 
-**Our own results: NOT recorded in the docstring** — see
-`data/oshaughnessy_validation_20261012.csv` (written by `main()`, Oct
-12, 2026); re-run before quoting.
+**Our own results (total-return panel, Nov 2026; also in
+`data/oshaughnessy_validation_20261012.csv`, written by `main()`):**
+`os_cornerstone_value` 13.67%/0.78/−40.47% (2019-01-02 → 2026-10-09,
+10 rebalances); `os_cornerstone_growth` 11.83%/0.60/−45.13%
+(2020-01-02 → 2026-10-09, 10 rebalances); `os_tiny_titans`
+30.00%/1.08/−24.00% (2021-01-04 → 2026-10-09, 6 rebalances).
+Raw-panel figures were 10.75%/9.47%/29.52% — the total-return panel
+added +2.92pp/+2.36pp/+0.48pp CAGR (dividends were excluded).
 
 **Published targets (source figures, NOT ours):** Tiny Titans ~17.7%/yr
 1927–2009 (4th ed; ~19% real 1951–2004 per Stockopedia); Cornerstone
@@ -155,6 +162,10 @@ constituents → 13.74% on ever-members).
    — the 20-day window ends at (and is computed strictly before) T's
    close; no lookahead, but builders reimplementing should note the
    rolling mean is evaluated on the daily series then month-end snapped.
+5. **Nov 2026 correction:** price panels switched to total-return OHLCV
+   (`sp500_ohlcv_tr.parquet`, `sp600_ohlcv_tr.parquet`); the raw panels
+   excluded dividends, understating these value screens by ~3-4pp/yr
+   (see §3).
 
 ## 11. Pseudocode
 

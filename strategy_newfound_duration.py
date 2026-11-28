@@ -209,6 +209,9 @@ NEWFOUND_MODE_REGISTRY = {
 
 MODE_REGISTRY = NEWFOUND_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"NewfoundDuration": ["hedge", "carry", "trend", "combined", "integrated"]}
+
 
 # ============================================================
 # SIGNAL HELPERS (pure functions, trailing-only)

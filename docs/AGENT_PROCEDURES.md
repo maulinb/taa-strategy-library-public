@@ -325,6 +325,39 @@ def from_registry(cls, mode: str, **kwargs):
 
 **Bug classes #193 and #194** are both caused by mutating the shared registry dict. Always copy. Copy nested dicts too.
 
+### 2.7 Canonical Performance Statistics (Proposal #34, Nov 14, 2026)
+
+One definition of CAGR, Sharpe, and max drawdown library-wide, so numbers are comparable
+across the runner, the site data, and standalone validation. **The runner's definitions are
+canonical** — the dashboard, paper map, and all docstring "ours" figures are runner figures.
+
+- **CAGR:** geometric, `(E_last / E_first) ** (1 / Y) - 1`, `Y` = calendar days between the
+  first and last equity observation / 365.25. Not bar-count years (`n/252`, `n/12`), not
+  arithmetic mean × 252.
+- **Vol:** std (ddof=1) of simple returns at native frequency, √252 daily / √12 monthly, with
+  day-split detection (meta-strategies that split a monthly return geometrically across days
+  are annualised monthly; daily annualisation would understate vol ~4.6×).
+- **Sharpe:** `CAGR / Vol`, risk-free rate 0%. Not mean/std annualised (differs by ~Vol/2).
+- **MaxDD:** `min(E / running_max(E) - 1)` on the native-frequency equity series
+  (month-end-sampled MaxDD understates intra-month troughs).
+
+**Where it lives:** `taa_common/metrics.py::perf_stats(equity)` is the single implementation.
+`utils_plotting.compute_stats` / `compute_stats2` / `annualized_vol_and_sharpe` are thin
+delegates to it; `data/rebuild_site_data.py::curve_stats` calls it on the daily equity series,
+so detail/master numbers equal the runner's for the same mode. **New stats code MUST call
+`perf_stats` — do not write another local CAGR/Sharpe/MaxDD.** Tests:
+`tests/test_canonical_stats.py` (hand-computed series, day-split detection, edge cases,
+Nov 11 2026 run reproduction). Full definitions: `docs/STATS_VARIANTS.md`.
+
+**Deliberate exceptions (labelled PAPER-CONVENTION in the function's docstring, never
+silently):** helpers that replicate a paper's reported figures with a different convention
+(excess-over-cash/T-bill Sharpe, bar-count CAGR, event-day annualisation) — e.g.
+`strategy_asymstickynco._stats`, `strategy_prometheustrend._stats`,
+`strategy_qlambda._paper_style_stats`, `strategy_holygraildm._stats`,
+`strategy_eomtreas._monthly_stats`, `strategy_prerefund._event_stats`,
+`taa_common/metrics.qp_sharpe`. A paper-convention helper must never be quoted as the
+strategy's headline figure; the runner (canonical) figure is the headline.
+
 ---
 
 ## 3. Strategy File Standard
@@ -375,6 +408,25 @@ MYSTRATEGY_MODE_REGISTRY = {
     },
     # Add more modes here...
 }
+
+# =============================================================================
+# DECLARED MODES (#31, Nov 14 2026)
+# =============================================================================
+# Every strategy file ALSO declares its modes explicitly, right after its
+# registry (or right before the class, for standalone files with no registry):
+#
+#     MODES = {"MyStrategy": ["my_mode", "my_mode_b"]}
+#
+# The runner plans EXACTLY the declared modes — it no longer infers them
+# from the registry (name-matching + probing from_registry). If MODES is
+# missing, the runner falls back to registry inference WITH a warning; if
+# MODES disagrees with the registry, it warns of drift and the declaration
+# still wins. Keep MODES in sync whenever you add/rename/remove a mode.
+# Standalone classes (no from_registry) declare one mode named after the
+# class: MODES = {"MyClass": ["MyClass"]}. Use --mode NAME to run only
+# matching modes, and --plan-only to print the plan without running.
+# Verify with tools/count_modes.py: its total must equal the runner's
+# "Planned runs" figure (a shortfall = silent drops).
 
 # =============================================================================
 # STRATEGY CLASS
@@ -1170,8 +1222,10 @@ Two files, split by purpose:
   pre-commit). Not needed to run strategies; needed to work on the repo.
 
 **Python version: 3.14.** Migrated Oct 17, 2026 (PR #65): `requirements.txt`
-now pins 3.14-compatible versions (numpy 2.5.4, pandas 2.3.3, scipy 1.18.1,
-etc. — full pin research at `~/workspace/py314_pin_research.md`). The old
+now pins 3.14-compatible versions (numpy 2.5.4, pandas 3.0.6, scipy 1.18.1,
+etc. — full pin research at `~/workspace/py314_pin_research.md`; pandas bumped
+2.3.3 -> 3.0.6 Nov 2026, with the removed resample aliases "M"/"Y" fixed to
+"ME"/"YE" in strategy_adm6/eaa/ivy/vmm). The old
 3.11 pins are superseded. Floor is Python >= 3.12 (numpy 2.5 / scipy 1.18
 require it); 3.11 and 3.13 are not supported.
 CI uses Python 3.14. Check first: `python3 --version` must print 3.14.x —
@@ -1728,7 +1782,7 @@ If these don't exist, do NOT run the full library to create them — ask Maulin.
 
 ```bash
 cd taa-repo  # local clone name; the GitHub repo is taa-strategy-library
-python3 generate_dashboard.py
+python3 tools/generate_dashboard.py
 ```
 
 This reads `data/final_summary_report.csv`, loads the equity curves, and writes
@@ -1758,7 +1812,7 @@ skip-heavy per the run-failure protocol), run — fully offline, no builder need
 
 ```bash
 python3 data/rebuild_site_data.py   # refresh library_master.json + library_strategy_detail.json from the new equity_curves.parquet
-python3 generate_dashboard.py       # rebuild taa_library_dashboard.html from local data files
+python3 tools/generate_dashboard.py       # rebuild taa_library_dashboard.html from local data files
 ```
 
 and commit `taa_library_dashboard.html` with the run. Do NOT rebuild from a partial,
@@ -1774,7 +1828,7 @@ action invoked, not a rebuild.
 **Provenance is mandatory after every master run.** The runner records
 `data/run_provenance.json` (run timestamps, `--refresh-data` / `--rebuild-stale-caches`
 flags, preflight status, data as-of date, ran/omitted/quarantined counts), and
-`generate_dashboard.py` surfaces it in the page toolbar as "data as of X · data
+`tools/generate_dashboard.py` surfaces it in the page toolbar as "data as of X · data
 refreshed: yes/no · caches rebuilt: yes/no". After a full run, verify the dashboard
 shows the new provenance line before committing — the page must always state whether
 data was rebuilt and caches refreshed for the run behind it.
@@ -1867,7 +1921,7 @@ Only 20 of the 89 data builders require `FMP_API_KEY`. The rest use free sources
 
 | Key | Used By | How It's Provided |
 |-----|---------|-------------------|
-| `FMP_API_KEY` | 20 builders needing fundamentals, insider, analyst data (`data/fmp_auth.py`) | Your own FMP key, supplied via the environment variable. Never hardcode or log the key. |
+| `FMP_API_KEY` | Optional: only for your own refresh of the fundamentals, insider and analyst caches (all are bundled in `data/`) | Your own FMP key, supplied via the environment variable. Never hardcode or log the key. |
 | FRED | No key needed | Public API, rate limits apply |
 | Yahoo Finance | No key needed | Rate limits apply |
 

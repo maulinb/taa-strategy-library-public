@@ -147,6 +147,19 @@ STRESSREV_MODE_REGISTRY: Dict[str, Dict] = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "StressReversal": [
+        "stressrev_composite",
+        "stressrev_ief_spy",
+        "stressrev_ief_uso",
+        "stressrev_ief_gld",
+        "stressrev_gld_spy",
+        "stressrev_uso_spy",
+        "stressrev_uso_gld",
+    ],
+}
+
 
 @dataclass
 class StressReversalResults:

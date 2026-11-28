@@ -60,13 +60,24 @@ SOURCE:
   - Our deviations: long-only (paper is long-short); large-cap PIT
     universe (paper is CRSP all-stocks); liquidity filter is ours.
   - Validation: the test is liqmom_top20 vs liqmom_nofilter (filter's
-    marginal effect). Measured 2015-04-30 -> 2026-10-09: top20 19.49% /
-    0.70 / -35.31% vs nofilter 18.21% / 0.66 / -39.37% — the filter adds
-    +1.28pp CAGR, +0.04 Sharpe and cuts MaxDD by 4.1pp. top10 (filtered):
-    21.78% / 0.67 / -37.62%. J-T's ~1%/mo is LONG-SHORT and not a
-    level benchmark for this long-only large-cap sleeve.
+    marginal effect). Measured 2015-04-30 -> 2026-10-09 (runner path,
+    Nov 2026): top20 19.79% / 0.70 / -36.44% vs nofilter 19.12% / 0.69 /
+    -39.59% — the filter adds +0.67pp CAGR, +0.02 Sharpe and cuts MaxDD
+    by 3.1pp. top10 (filtered): 23.35% / 0.72 / -38.53%. J-T's ~1%/mo
+    is LONG-SHORT and not a level benchmark for this long-only
+    large-cap sleeve.
     (Fix history: Oct 2026 — momentum corrected from 11-1 (t-1/t-12)
-    to true 12-1 (t-1/t-13); pre-fix top20 was 19.49%/0.71/-33.92%.)
+    to true 12-1 (t-1/t-13). Nov 2026 #40: the Oct 2026 month-end
+    conversion is proven result-neutral for this file — pre/post code
+    are bit-identical on the same data on all 3 modes. The drift vs
+    the Oct 15 baseline (top20 17.00%, nofilter 17.31%, top10 18.48%)
+    is price-panel data vintage: three surviving pulls of the S&P 500
+    panel give top20 19.79% (Oct 11 pull), 18.07% (Oct 15 23:41 pull)
+    and 17.00% (baseline pull) — between the Oct 11 and Oct 15 pulls
+    2.3M of 4.0M overlapping closes changed (24k cells by >1%, 409 of
+    503 tickers), i.e. Yahoo dividend/split adjustments restate history
+    between pulls, and the concentrated top-10 is the most sensitive.
+    No code change; re-baseline on a frozen snapshot to close the gate.)
 
 ALGORITHM INTUITION:
   Bets that relative-strength persists at 3-12 month horizons (slow
@@ -91,23 +102,28 @@ PAPER-UNIQUE ITEMS:
     volume — our addition; nofilter mode isolates its contribution.
   - Same candidate universe for filtered/unfiltered (A2) for a clean
     ablation.
+  - Nov 2026 #40 verdict: month-end conversion result-neutral
+    (bit-identical pre/post on the same data, all 3 modes); drift vs
+    the Oct 15 baseline is price-panel data vintage (see SOURCE).
+    No logic change in this fix.
 
 DRAWDOWN ANATOMY (liqmom_top20, measured 2015-04-30 -> 2026-10-09,
-post-Oct-2026 12-1 fix):
-  - Episode 1: peak 2020-02-19, trough 2020-03-20, -35.31%, recovered
-    2020-07-09. Cause: COVID crash — momentum whipsaw (winners sold,
+post-Oct-2026 12-1 fix, re-measured Nov 2026):
+  - Episode 1: peak 2020-02-19, trough 2020-03-23, -36.44%, recovered
+    2020-07-22. Cause: COVID crash — momentum whipsaw (winners sold,
     the March rebound favored prior losers).
     Mechanism: classic momentum crash; the strategy kept holding
     pre-crash winners into the fastest drawdown on record. [observed]
-  - Episode 2: peak 2026-06-30, trough 2026-07-29, -33.79%, NOT
+  - Episode 2: peak 2026-06-22, trough 2026-07-29, -34.74%, NOT
     recovered by 2026-10-09. Cause: mid-2026 rotation/selloff in
     prior winners.
     Mechanism: concentrated winner book hit by a sharp leadership
     rotation; monthly rebalance lagged the turn. [observed]
-  - Episode 3: peak 2025-02-18, trough 2025-04-08, -28.65%, recovered
-    2025-09-22. Cause: tariff-policy selloff Q1 2025.
-    Mechanism: broad risk-off punished high-momentum cyclicals first.
-    [observed]
+  - Episode 3: peak 2018-10-01, trough 2018-12-24, -29.59%, recovered
+    2019-08-29. Cause: Q4 2018 selloff — momentum winners de-rated
+    with the broad market. [observed]
+  (The Q1 2025 tariff episode, -28.65% peak 2025-02-18 -> trough
+  2025-04-08, is now the 4th-deepest on current data.)
   Lesson: the liquidity filter dampens but does not prevent momentum
   crashes — all three episodes are reversal/rotation events, the known
   failure mode of cross-sectional momentum.

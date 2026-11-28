@@ -19,6 +19,8 @@ correction).
 |---|---|---|
 | `original` | RRSFS YoY < 0 **OR** INDPRO YoY < 0 | SPY below 200-day SMA → BIL |
 | `redux` | UNRATE > 12-month (252-day) SMA | SPY below 200-day SMA → BIL |
+| `original_ext` | RRSFS YoY < 0 **OR** INDPRO YoY < 0 | SPY below 200-day SMA → TBILL (DTB3-accrued) |
+| `redux_ext` | UNRATE > 12-month (252-day) SMA | SPY below 200-day SMA → TBILL (DTB3-accrued) |
 
 Both modes share the same final rule: **stay in SPY unless (recession AND
 SPY below trend) — only then move to BIL.** Binary 100%/0% positions; no
@@ -166,3 +168,21 @@ for t in 0..T-1:
     else:                             w[t] = BIL
 # B[t] = decision at close t; runner/main applies the T+1 execution lag
 ```
+
+## _ext modes (Nov 25, 2026 — low-drawdown batch D2)
+
+Held BIL cash legs are replaced by the synthetic DTB3-accrued T-bill series
+(`TBILL`, built from FRED DTB3 via `load_fred_with_fallback(force_local=True)`,
+monthly rate DTB3%/12 spread geometrically across trading days, PIT-fixed;
+same construction as `strategy_shu_jump.py`). Signals, thresholds and
+allocations are identical to the originals; the only changes are the cash
+leg (and, where noted, same-index fund swaps). Originals untouched.
+All figures are total-return legs from the trial-2 FILE_FILTER grading run
+(end 2026-11-23); overlap is the overlap-window (original's window) CAGR
+difference vs the original's throttled runner figure.
+
+| Mode | Window | CAGR / Sharpe / MaxDD-d | Overlap dCAGR | Notes |
+|---|---|---|---|---|
+| `original_ext` | 1993-01-29->2026-11-23 | 11.14% / 0.7793 / -36.49% | -0.55pp (0.00pp post-warmup) | KNOWN DISCREPANCY: original forced 100% cash first 252 trading days (early-GFC warmup); _ext is the honest series. |
+| `redux_ext` | 1993-01-29->2026-11-23 | 11.99% / 0.8562 / -24.96% | -1.06pp (-0.01pp post-warmup) | KNOWN DISCREPANCY: original forced 100% cash first 252 trading days; _ext is the honest series. |
+| `GTT_Strategy_ext` | 1993-01-29->2026-11-23 | 11.14% / 0.7793 / -36.49% | -0.55pp (0.00pp post-warmup) | Identical to original_ext by construction; same warmup KNOWN DISCREPANCY. |

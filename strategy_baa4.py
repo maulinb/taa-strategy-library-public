@@ -10,6 +10,22 @@ SOURCE:
   - Our deviations: Verified against paper 2026-10-15. Prior version incorrectly used 13612W for ranking and filtered (rather than replaced) bad defensive picks — fixed.
   - Validation: Ours 8.56%/0.7454/-26.53% (BAA baa_g12, 2008-06-02→2026-10-08) vs SPY B&H 11.85%/0.60/−50.7%, SPY-200D 9.79%/0.78/−24.4% (same window); no paper figure on file. NOTE: validation figures predate the 2026-10-15 SMA(12) fix and need re-running.
   - 2026-10-12: execution timing standardized to Convention A (t+1; this file was missed by the earlier batches). Post-fix: baa_g12 9.42%/0.81/-26.53%, baa_g4 14.74%/1.06/-26.80% (2003/2006→2026-10-12).
+  - _ext modes (Nov 25, 2026; low-drawdown audit §3): baa_g12_ext, baa_g12_t_ext,
+    baa_g12_sahm_ext, baa_g12_t_sahm_ext — same rules; VGK leg chain-linked
+    from VGTSX and EWJ leg from PRJPX, both at the ETFs' first valid date
+    2005-03-10 (VGK) / 1996-03-18 (EWJ). PROXY, different index: VGTSX is a
+    total-international fund (EM + small-cap added vs VGK's developed-Europe
+    index), PRJPX is an active Japan fund vs EWJ's MSCI Japan index —
+    never called a splice. Measured overlap costs (panel, total-return
+    legs): VGTSX vs VGK −0.21pp/yr (2005-03-10→2026-11-23), PRJPX vs EWJ
+    +0.93pp/yr (1996-03-18→2026-11-23) — the EWJ leg is the costlier proxy
+    (active Japan fund vs MSCI Japan index). Earliest start 2005-11-30
+    (GLD 2004-11-18 binds at +12m). Trial (Nov 25, 2026): overlap window
+    reproduces the original to the digit for all four modes; full windows
+    2005-11-30→2026-11-23 (CAGR/Sharpe/MaxDD-d/MaxDD-m): baa_g12_sahm_ext
+    10.42%/0.89/−22.79%/−21.49%; baa_g12_t_sahm_ext 10.18%/0.87/−22.79%/
+    −21.49%; baa_g12_ext 8.72%/0.89/−17.36%/−13.19%; baa_g12_t_ext 8.52%/
+    0.87/−17.36%/−13.19%.
 
 Bold Asset Allocation (BAA) - Unified Architecture
 
@@ -91,6 +107,7 @@ import yfinance as yf
 
 from algo import Algo
 from result import AlgoResult
+from taa_common.ext_splice import scope_like_runner, splice_and_scope
 from utils_plotting import plot_standard_dashboard
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
@@ -102,6 +119,7 @@ DATA_SOURCES = {
         "GLD",
         "NAESX",
         "PCRIX",
+        "PRJPX",
         "QQQ",
         "VBMFX",
         "VEIEX",
@@ -268,6 +286,24 @@ BAA_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "BoldAssetAllocation": [
+        "baa_g12",
+        "baa_g12_t",
+        "baa_g4",
+        "baa_g4_t",
+        "baa_g12_sahm",
+        "baa_g12_t_sahm",
+        "baa_g4_sahm",
+        "baa_g4_t_sahm",
+        "baa_g12_ext",
+        "baa_g12_t_ext",
+        "baa_g12_sahm_ext",
+        "baa_g12_t_sahm_ext",
+    ],
+}
+
 
 # --- Sahm-gated variants (ticket #78; Maulin decision 2026-10-15) ---
 # Each existing mode gets a "<mode>_sahm" twin that is IDENTICAL except the
@@ -284,6 +320,26 @@ for _k in list(BAA_MODE_REGISTRY):
     _cfg["label"] = _cfg.get("label", _k) + " (Sahm-gated)"
     BAA_MODE_REGISTRY[_k + "_sahm"] = _cfg
 del _k, _cfg
+
+
+# --- Low-drawdown extensions (Nov 25, 2026; audit §3) ---
+# baa_g12_ext / baa_g12_t_ext / baa_g12_sahm_ext / baa_g12_t_sahm_ext: same
+# rules; the VGK/EWJ legs are chain-linked from VGTSX/PRJPX (PROXY,
+# different index — never called a splice). The _sahm _ext entries copy the
+# Sahm-gated configs whole (no auto-twinning of _ext modes). Overlap window
+# reproduces the original to the digit. Earliest honest start 2005-11-30.
+_BAA_EXT_BASES = {
+    "baa_g12_ext": "baa_g12",
+    "baa_g12_t_ext": "baa_g12_t",
+    "baa_g12_sahm_ext": "baa_g12_sahm",
+    "baa_g12_t_sahm_ext": "baa_g12_t_sahm",
+}
+for _ext, _base in _BAA_EXT_BASES.items():
+    _cfg = dict(BAA_MODE_REGISTRY[_base])
+    _cfg["label"] = _cfg.get("label", _base) + " [extended: VGK<-VGTSX, EWJ<-PRJPX proxy]"
+    _cfg["_ext_splice"] = {"VGK": "VGTSX", "EWJ": "PRJPX"}
+    BAA_MODE_REGISTRY[_ext] = _cfg
+del _ext, _base, _cfg, _BAA_EXT_BASES
 
 
 # ============================================================
@@ -330,6 +386,8 @@ class BoldAssetAllocation(Algo):
         super().__init__(min_history_months=12, **kwargs)
 
         self.config = config if config is not None else {}
+        # _ext chain-link map (None for originals): {"real": "proxy"}.
+        self._ext_splice_map = self.config.get("_ext_splice")
         self.offensive_assets = list(offensive_assets)
         self.defensive_assets = list(defensive_assets)
         self.canary_assets = list(canary_assets)
@@ -354,9 +412,30 @@ class BoldAssetAllocation(Algo):
             )
             if t
         }
+        # _ext modes: the proxy legs must survive run_algo's PANEL_UNIVERSE
+        # column filter, so they join the instance universe (the spliced
+        # columns are dropped again by prepare_panel after the splice).
+        # The pre-extension universe is the _ext keep-list: a proxy the mode
+        # itself holds (VGTSX, a canary asset) stays a column after the
+        # splice, while a pure proxy (PRJPX) is dropped.
+        self._ext_keep = set(self.PANEL_UNIVERSE)
+        if self._ext_splice_map:
+            self.PANEL_UNIVERSE |= set(self._ext_splice_map.values())
 
         self._start_date = None
         self._last_result = None
+
+    def prepare_panel(self, panel: pd.DataFrame) -> pd.DataFrame:
+        """Panel contract (Nov 25, 2026): _ext modes chain-link the VGK/EWJ
+        legs from VGTSX/PRJPX, then restrict to PANEL_UNIVERSE and trim to
+        the common valid period (run() blanket-strips, so the panel must be
+        column-scoped or the module trim re-binds the mode). Originals keep
+        the runner's exact panel: PANEL_UNIVERSE columns, common valid
+        period (column scope)."""
+        ext = getattr(self, "_ext_splice_map", None)
+        if ext:
+            return splice_and_scope(panel, ext, self._ext_keep)
+        return scope_like_runner(panel, self.PANEL_UNIVERSE, column_scope=True)
 
     # ========================================================
     # 13612W MOMENTUM (canary absolute momentum ONLY)

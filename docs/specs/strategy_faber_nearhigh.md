@@ -22,6 +22,34 @@ there).
 |---|---|---|
 | `faber_nearhigh_ath` | All-time high | Hold asset iff month-end close ≥ 0.95 × running all-time high (expanding max, no lookahead) |
 | `faber_nearhigh_12m` | Trailing 252-trading-day high | Hold asset iff month-end close ≥ 0.95 × trailing 252d high |
+| `faber_nearhigh_ath_ext` | All-time high | Same rule as `faber_nearhigh_ath`, commodities DBC→PCRIX |
+| `faber_nearhigh_12m_ext` | Trailing 252-trading-day high | Same rule as `faber_nearhigh_12m`, commodities DBC→PCRIX |
+
+**Batch E2 `_ext` modes (Nov 25, 2026; low-drawdown audit §2):** the
+two `_ext` modes are the same rules with DBC→PCRIX in the commodities
+sleeve (different commodity index + TIPS collateral — a labeled PROXY,
+not a same-index splice). Seam: PCRIX first valid 2002-07-01; windows
+start 2004-11-30 (GLD 2004-11-18 + 12m). Measured overlap cost
+(total-return legs, 2006-02-06→2026-11-23): PCRIX trails DBC by
+−0.53pp/yr CAGR, monthly-return corr 0.907. Runner-verified (FILE_FILTER
+trial run 2, Nov 25, 2026, EXIT=0, 79 runs, 0 omitted), monthly leg:
+`faber_nearhigh_12m_ext` 2004-11-30→2026-11-23, 8.01%/0.67/MaxDD-d
+−23.38% (MaxDD-m −20.39%); `faber_nearhigh_ath_ext` same window,
+7.82%/0.64/MaxDD-d −28.79% (MaxDD-m −26.04%). Overlap vs originals
+(2006-02-28→2026-11-23): −2.15pp / −1.06pp CAGR — FAIL (bar 0.30pp).
+Decomposed by the T3 method (standalone reproduction to 0.0
+max|diff|): holdings differ in 103/249 (12m) and 30/249 (ath) overlap
+months. The 12m gap is the 2008 commodity episode: 2008-04/05 the
+original held 100% DBC while the `_ext` held 100% SHY (PCRIX was not
+near its 12m high when DBC was — missed +15.21% vs −1.07% in two
+months), and in the 8 months the original holds DBC it beat PCRIX by
++2.59pp/mo on average (+31pp/yr ann. — the mode holds commodities
+exactly when they spike, and DBC spikes harder than PCRIX). The ath gap
+is the same 2008-03/04/05 episode with fewer flips; its MaxDDs are
+IDENTICAL to the original's. KNOWN DISCREPANCY: the `_ext` modes trail
+their originals by 1–2pp/yr on the overlap — the PCRIX proxy is a
+materially worse commodity sleeve in this near-high rule, not just a
+worse leg.
 
 Both modes: capital split EQUALLY among qualifying assets ("remain invested"
 in what is near its high); if NO asset qualifies → 100% SHY. Note the paper's

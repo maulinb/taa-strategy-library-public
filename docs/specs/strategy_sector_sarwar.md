@@ -138,7 +138,7 @@ Own run (2002-02 → 2026-10):
 | `sarwar_longshort` | 0.31% / 0.03 | — | worse than long-only (agrees) |
 
 Forensic on the paper's ETF window (6 SPDRs, exact paper spec: 36m no-skip,
-NBER, Dec 2001 → Dec 2014): long-only 9.17%/0.68 = 1.21x (paper Table 10:
+NBER, Dec 2001 → Dec 2014): long-only 9.17%/0.68 = 1.21x (paper Table 9:
 3.31x); recession 11.21%/0.92 = 1.63x (paper: 6.41x). Subperiods: 2002–2007
 bull 0.80x (underperforms); the edge is entirely GFC loss-avoidance
 (−1.2% vs −9.7% market). Post-2014: 0.95x/1.07x — edge gone.

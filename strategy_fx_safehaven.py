@@ -223,6 +223,7 @@ FXSAFEHAVEN_MODE_REGISTRY = {
             "risk2": "FXC",  # CAD — high-beta
             "risk3": "FXE",  # EUR — risk-on
             "regime": "SPY",  # equity regime proxy
+            "fallback": "UUP",  # warmup / fallback leg (was in the investable union)
         },
     },
     "safehaven_usd": {
@@ -240,6 +241,7 @@ FXSAFEHAVEN_MODE_REGISTRY = {
             "risk2": "FXC",  # CAD — high-beta
             "risk3": "FXE",  # EUR — risk-on
             "regime": "SPY",  # equity regime proxy
+            "fallback": "UUP",  # warmup / fallback leg (was in the investable union)
         },
     },
     "fx_momentum": {
@@ -266,6 +268,9 @@ FXSAFEHAVEN_MODE_REGISTRY = {
 
 MODE_REGISTRY = FXSAFEHAVEN_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"FXSafeHaven": ["safehaven_binary", "safehaven_usd", "fx_momentum"]}
+
 
 # ============================================================
 # FX SAFEHAVEN ALGO
@@ -273,19 +278,43 @@ MODE_REGISTRY = FXSAFEHAVEN_MODE_REGISTRY
 class FXSafeHaven(Algo):
     """FX safe-haven rotation / currency momentum (monthly)."""
 
-    def __init__(self, variant="safehaven", mode="safehaven_binary", top_n_mom=2, **kwargs):
+    def __init__(self, variant="safehaven", mode="safehaven_binary", top_n_mom=2, tickers=None, **kwargs):
         super().__init__(min_history_months=13, **kwargs)
         if variant not in ("safehaven", "safehaven_usd", "fx_momentum"):
             raise ValueError(f"Unknown FXSafeHaven variant: {variant}")
         self.variant = variant
         self.mode = mode
         self.top_n_mom = int(top_n_mom)
-        if variant in ("safehaven", "safehaven_usd"):
+        if tickers is not None:
+            t = dict(tickers)
+            self.tickers = t
+            if variant == "fx_momentum":
+                self.investable = sorted(t[f"fx{i}"] for i in range(1, 8))
+                self.fallback = t["fx7"]
+                self.safe = []
+                self.risk = []
+                self.regime = None
+            else:
+                self.safe = [t["safe1"], t["safe2"]]
+                self.risk = [t["risk1"], t["risk2"], t["risk3"]]
+                self.regime = t["regime"]
+                self.fallback = t["fallback"]
+                self.investable = sorted(set(self.safe + self.risk + [self.fallback]))
+            self._need = self.investable + ([self.regime] if self.regime else [])
+        elif variant in ("safehaven", "safehaven_usd"):
             self.investable = sorted(set(SAFE_HAVEN + SAFE_HAVEN_USD + RISK_ON))
             self._need = self.investable + [REGIME_TICKER]
+            self.safe = list(SAFE_HAVEN if variant == "safehaven" else SAFE_HAVEN_USD)
+            self.risk = list(RISK_ON)
+            self.regime = REGIME_TICKER
+            self.fallback = "UUP"
         else:
             self.investable = sorted(set(FX_UNIVERSE))
             self._need = list(self.investable)
+            self.safe = []
+            self.risk = []
+            self.regime = None
+            self.fallback = "UUP"
 
     @classmethod
     def from_registry(cls, mode: str, **kwargs) -> "FXSafeHaven":
@@ -296,6 +325,7 @@ class FXSafeHaven(Algo):
         return FXSafeHaven(
             variant=kwargs.pop("variant", cfg["variant"]),
             mode=key,
+            tickers=kwargs.pop("tickers", cfg["tickers"]),
             **kwargs,
         )
 
@@ -330,26 +360,26 @@ class FXSafeHaven(Algo):
             row = pd.Series(0.0, index=self.investable)
             if i < 13:
                 # warmup: park in USD (stripped by run() anyway)
-                if "UUP" in row.index:
-                    row["UUP"] = 1.0
+                if self.fallback in row.index:
+                    row[self.fallback] = 1.0
                 B.loc[date] = row
                 continue
 
             if self.variant in ("safehaven", "safehaven_usd"):
                 # Risk regime from SPY 12m momentum sign at month-end.
-                spy_mom = mom12[REGIME_TICKER].iloc[i]
+                spy_mom = mom12[self.regime].iloc[i]
                 if pd.isna(spy_mom):
-                    basket = RISK_ON  # default risk-on pre-signal
+                    basket = self.risk  # default risk-on pre-signal
                 elif spy_mom < 0:
-                    basket = SAFE_HAVEN if self.variant == "safehaven" else SAFE_HAVEN_USD
+                    basket = self.safe
                 else:
-                    basket = RISK_ON
+                    basket = self.risk
                 # Only hold basket members with valid prices at signal.
                 avail = [t for t in basket if t in row.index and not pd.isna(prices_m[t].iloc[i])]
                 if avail:
                     row[avail] = 1.0 / len(avail)
                 else:
-                    row["UUP" if "UUP" in row.index else self.investable[0]] = 1.0
+                    row[self.fallback if self.fallback in row.index else self.investable[0]] = 1.0
             else:  # fx_momentum: 12-1m momentum rank, top-N long-only
                 mom121 = prices_m[self.investable].iloc[i - 1] / prices_m[self.investable].iloc[i - 12] - 1.0
                 mom121 = mom121.dropna()
@@ -357,7 +387,7 @@ class FXSafeHaven(Algo):
                     top = mom121.nlargest(self.top_n_mom).index.tolist()
                     row[top] = 1.0 / len(top)
                 else:
-                    row["UUP" if "UUP" in row.index else self.investable[0]] = 1.0
+                    row[self.fallback if self.fallback in row.index else self.investable[0]] = 1.0
             B.loc[date] = row
 
         weight_sums = B.sum(axis=1)

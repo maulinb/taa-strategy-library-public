@@ -115,6 +115,25 @@ WHERE TO FIND RESULTS:
   - Strategy-specific: data/ma_adaptive_validation_20261012.csv (written by
     __main__)
   - Plots: plots/ (dashboard PNGs named by strategy)
+  - _ext MODE (low-drawdown extension, Nov 25 2026 — branch
+    batch/lowdd-ext-D1, merged Nov 25, 2026): vidya_cross_ext holds the
+    synthetic DTB3 T-bill series (TBILL) as the cash leg instead of
+    the BIL fund; the VIDYA(9)/VIDYA(21) cross rule is unchanged.
+    BIL is HELD (100% cash when fast VIDYA is below slow VIDYA).
+    Cash-leg construction: _synthetic_tbill_prices (this file; ivy /
+    kalmantrend construction — monthly DTB3/12 accrued at the prior
+    month-end rate, spread geometrically over the month's trading
+    days). Seam: none — TBILL is a series, not a splice. First
+    signal 1993-03-01 (21d VIDYA warmup from SPY inception).
+    Measured overlap cost and full-window figures: see docs/specs/
+    strategy_ma_adaptive.md and the batch-D1 report
+    (lowdd_ext_batch_D1_2026-11-25.md). No stress throttle on this
+    mode.
+
+  - pandas 3 compatibility (2026-11-16): kama()/vidya() write into an
+    explicit .values.copy() (pandas 3 hands out read-only views under
+    Copy-on-Write; the in-place loop writes raised "assignment
+    destination is read-only"). Semantics-preserving; no logic change.
 
 MAINTENANCE NOTE FOR AI AGENTS:
   If you modify this strategy's logic, thresholds, universe, rebalance
@@ -131,6 +150,7 @@ MAINTENANCE NOTE FOR AI AGENTS:
 """
 
 import os
+from functools import lru_cache
 
 import numpy as np
 import pandas as pd
@@ -144,9 +164,9 @@ from result import AlgoResult
 DATA_SOURCES = {
     "yahoo": ["BIL", "SPY"],
     "fmp": [],
-    "fred": [],
+    "fred": ["DTB3"],
     "parquet": [],
-    "csv": ["ma_adaptive_validation_20261012.csv", "taa_prices.csv"],
+    "csv": ["fred_cache.csv", "ma_adaptive_validation_20261012.csv", "taa_prices.csv"],
 }
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -156,6 +176,11 @@ TAA_PRICES = os.path.join(DATA, "taa_prices.csv")
 _TICKERS = {
     "equity": "SPY",
     "cash": "BIL",
+}
+
+_TICKERS_TBILL = {
+    "equity": "SPY",
+    "cash": "TBILL",
 }
 
 
@@ -176,7 +201,7 @@ def kama(x: pd.Series, n: int = 10, fast: int = 2, slow: int = 30) -> pd.Series:
     if first is None:
         return out
     k = float(x.loc[first])
-    vals = out.values
+    vals = out.values.copy()  # pandas 3: .values is a read-only view (CoW); the loop writes into it
     xv = x.values
     scv = sc.values
     start = out.index.get_loc(first)
@@ -209,7 +234,7 @@ def vidya(x: pd.Series, n: int = 14) -> pd.Series:
     seed_idx = valid.index[valid][0]
     start = out.index.get_loc(seed_idx)
     v = float(x.iloc[max(start - n + 1, 0) : start + 1].mean())  # SMA(n) seed
-    vals = out.values
+    vals = out.values.copy()  # pandas 3: .values is a read-only view (CoW); the loop writes into it
     xv = x.values
     kv = k.values
     vals[start] = v
@@ -245,9 +270,71 @@ MAADAPTIVE_MODE_REGISTRY = {
         "label": "VIDYA(9) > VIDYA(21) -> 100% SPY else BIL",
         "citation": ("Labeled reconstruction: fast VIDYA above slow VIDYA -> equity."),
     },
+    # _ext mode (low-drawdown extension, Nov 25 2026): the held BIL
+    # cash leg is replaced by the synthetic DTB3 T-bill series (TBILL;
+    # see _synthetic_tbill_prices below). BIL the fund starts
+    # 2007-05-30 and binds the original; the 21d VIDYA warmup then
+    # puts the first signal at 1993-03-01. Rule unchanged. No stress
+    # throttle on this mode.
+    "vidya_cross_ext": {
+        "tickers": _TICKERS_TBILL,
+        "label": "VIDYA(9) > VIDYA(21) -> 100% SPY else TBILL",
+        "citation": (
+            "Labeled reconstruction: fast VIDYA above slow VIDYA -> equity; cash leg DTB3 TBILL (lowdd _ext)."
+        ),
+    },
 }
 
 MODE_REGISTRY = MAADAPTIVE_MODE_REGISTRY
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"MAAdaptive": ["kama_trend", "kama_filter", "vidya_trend", "vidya_cross", "vidya_cross_ext"]}
+
+
+# ============================================================
+# SYNTHETIC T-BILL CASH LEG (low-drawdown _ext, Nov 25, 2026)
+# ============================================================
+# Same PIT-fixed construction as strategy_ivy.py /
+# strategy_kalmantrend.py: monthly simple return = (DTB3 annualized %)
+# / 12, spread evenly (geometric) across the month's trading days,
+# accruing at the rate observed at the end of month m-1 — the rate
+# actually known when month m begins. Validated Nov 2026 (ivy):
+# 1.52% CAGR vs BIL's 1.39% over 2007-05-30 -> 2026-11-10 (gap ~
+# BIL's expense ratio; the synthetic series carries no fund fee).
+# The _ext mode holds TBILL, never VFISX (VFISX is 1-3y duration,
+# not cash — audit §3.1 rule 4 / §4).
+
+
+@lru_cache(maxsize=1)
+def _load_dtb3():
+    """Daily 3-month T-bill rate (annualized %, FRED DTB3), local cache."""
+    from data_loader import load_fred_with_fallback
+
+    dtb3 = load_fred_with_fallback("DTB3", csv_path=os.path.join(DATA, "fred_cache.csv"), force_local=True)
+    if dtb3 is None or dtb3.dropna().empty:
+        raise ValueError("FRED DTB3 unavailable — cannot build T-bill leg.")
+    return dtb3.ffill()
+
+
+def _synthetic_tbill_prices(dates: pd.DatetimeIndex, dtb3: pd.Series) -> pd.Series:
+    """Daily synthetic T-bill total-return price series (see above)."""
+    dtb3 = dtb3.reindex(dates).ffill().bfill()
+    me = dtb3.dropna(how="all").groupby(dtb3.dropna(how="all").index.to_period("M")).tail(1)
+    me.index = pd.DatetimeIndex(me.index).to_period("M").to_timestamp("M")
+    monthly_ret = me / 100.0 / 12.0
+    # Shift by one month: month m's accrual uses month m-1's month-end
+    # rate. The first month has no prior rate; the bfill below covers
+    # that single edge month.
+    monthly_ret = monthly_ret.set_axis(monthly_ret.index.to_period("M")).shift(1)
+    monthly_ret.index = monthly_ret.index.to_timestamp("M")
+    month_end = dates.to_period("M").to_timestamp("M")
+    months = pd.DatetimeIndex(sorted(set(month_end)))
+    r_m = monthly_ret.reindex(months).ffill().bfill()
+    n_days = month_end.value_counts()
+    r_m_day = r_m.reindex(month_end).to_numpy()
+    n_day = n_days.reindex(month_end).to_numpy()
+    r_d = (1.0 + r_m_day) ** (1.0 / n_day) - 1.0
+    return pd.Series(1.0 + r_d, index=dates).cumprod()
 
 
 class MAAdaptive(Algo):
@@ -275,6 +362,10 @@ class MAAdaptive(Algo):
     def _load_prices(self):
         px = pd.read_csv(TAA_PRICES, index_col=0, parse_dates=True).astype(float)
         px = px.sort_index()
+        # _ext mode: TBILL is synthetic (not a column of taa_prices.csv)
+        # — build it from FRED DTB3 on the cache index.
+        if self.cash == "TBILL":
+            px["TBILL"] = _synthetic_tbill_prices(px.index, _load_dtb3())
         needed = [self.equity, self.cash]
         missing = [t for t in needed if t not in px.columns]
         if missing:
@@ -285,7 +376,9 @@ class MAAdaptive(Algo):
         """Equity weight signal per day. All inputs causal. NaN where the
         underlying indicator is unavailable. The filter mode's ffill is
         causal (only past positions are carried forward)."""
-        m = self.mode
+        # Dispatch on the base mode: _ext modes share the original's
+        # rule (only the cash leg differs).
+        m = self.mode.removesuffix("_ext")
         if m == "kama_trend":
             k = kama(spy, 10, 2, 30)
             ok = k.notna()
@@ -349,6 +442,13 @@ class MAAdaptive(Algo):
 
     def run_daily_direct(self, prices_daily=None, initial_wealth=1.0) -> AlgoResult:
         px = prices_daily if prices_daily is not None else self._load_prices()
+        # _ext mode: the runner's panel carries no TBILL column (it is
+        # a synthetic series, not a ticker) — build it on the handed
+        # index from FRED DTB3. Fails loudly if DTB3 is unavailable;
+        # never silently degrades to 0% cash.
+        if self.cash == "TBILL" and "TBILL" not in px.columns:
+            px = px.copy()
+            px["TBILL"] = _synthetic_tbill_prices(px.index, _load_dtb3())
         B, px_clean = self._compute_weights(px)
         if len(B) == 0:
             raise RuntimeError("MAAdaptive: no valid weights (check data).")

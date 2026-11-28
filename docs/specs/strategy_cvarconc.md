@@ -84,8 +84,12 @@ are zeros.)
 
 Constraints: Σw = 1, 0 ≤ w_i ≤ 1 (long-only). Start: equal weights.
 `maxiter = 100`. On success the solution is clipped at 0 and renormalized;
-on failure (exception or unsuccessful) **fall back to equal weights**
-(1/4), with a logged warning — never silent-NaN.
+on failure (exception or unsuccessful) **no weights are returned**
+(`None`); the caller counts the failure, leaves the month to carry the
+prior month's weights via the ffill below, and raises if the first
+rebalance fails or >25% of rebalances fail (`OPT_FAIL_MAX_RATE`,
+issue #23). The pre-first-rebalance / <24-observation equal weights are
+a data condition, not a failure, and are not counted.
 
 **Step 4 — between rebalances:** `Bm` holds weights only on rebalance
 months; non-rebalance month-ends are 0 → `replace(0, NaN).ffill()` carries
@@ -102,7 +106,7 @@ the last rebalance forward; leading NaNs (before the first rebalance)
 
 | Decision | Rule |
 |---|---|
-| Optimizer failure / non-convergence | Equal weights (1/4) + logged warning |
+| Optimizer failure / non-convergence | Prior month's weights via ffill, counted (`res.opt_failures`); raise if first rebalance fails or >25% fail |
 | < 24 monthly observations in the 60m window | Equal weights for that quarter |
 | Pre-first-rebalance months | Equal weights (ffill seed) |
 | Weekend/non-trading month-end label | Rolled to calendar month-end for window lookup |
@@ -182,7 +186,8 @@ for each month-end T (trading-day label):
     if len(window) < 24:  Bm[T] = [1/4]*4; continue
     w = argmin_w  max_i C_i(w)        # cvar_conc  (SLSQP, w>=0, sum w=1, start 1/4)
         or argmin_w  max_i |C_i(w) - mean(C(w))|    # cvar_conc_erc
-    on failure: w = [1/4]*4
+    on failure: w = None (counted; the month carries prior weights via
+    ffill; raise if the first rebalance fails or >25% of rebalances fail)
     Bm[T] = w / sum(w)
 Bm = Bm.replace(0, nan).ffill().fillna(1/4);  normalize each row to sum 1
 B_d = Bm ffilled to daily

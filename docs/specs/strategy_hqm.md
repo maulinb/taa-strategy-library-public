@@ -10,9 +10,11 @@ so there is no replication target — validation is internal (ours vs SPY).
 
 PIT_MANAGED_UNIVERSE. The strategy ignores the runner's panel and loads
 its own data: `data/taa_prices.csv` via `ensure_cache` plus
-`data/membership/sp500.csv`. No panel trimming is applied by the runner
-(the PIT-managed exemption), because the strategy manages its own
-universe and warmup. DATA_SOURCES declares both CSVs.
+`data/membership/sp500.csv`, and `data/fred_cache.csv` (DTB3) for the
+synthetic TBILL cash leg (Nov 20, 2026 — see below). No panel trimming
+is applied by the runner (the PIT-managed exemption), because the
+strategy manages its own universe and warmup. DATA_SOURCES declares
+all three files.
 
 ## Universe
 
@@ -85,18 +87,16 @@ For each candidate at signal date t:
    selected stock gets `expo / n` where `n = len(sel)` and `expo` is
    the regime exposure (1.0 for base). So 1–7 picks are still FULLY
    exposed (e.g. 1 pick gets 100% of exposure), not under-invested.
-   Empty picks (`n = 0`): base mode gets an all-zero row (equities 0,
-   CASH 0 — row-sum 0, NOT 100% cash); regime mode gets CASH =
-   `max(0, 1.0 − expo)` with no equities (row-sum 0.5 in Caution, 1.0
-   in Downtrend, 0.0 in Uptrend). The CASH assignment is
-   UNCONDITIONAL — it is not conditioned on `n > 0` or on having held
-   something before — so empty regime months carry cash weight from
-   the very first signal, and row-sum == 1.0 cannot be assumed on
-   empty-pick months (though it DOES hold on empty Downtrend months,
-   where CASH = 1.0). Slippage turnover on the next/empty transition
-   differs from a builder who puts the remainder in CASH (e.g. into a
-   fully-invested Uptrend month, turnover is 0.75 from a Caution
-   CASH-0.5 row versus 0.50 from an all-zero row).
+   Empty picks (`n = 0`): the whole book sits in CASH = 1.0 (the
+   uninvested remainder, `1.0 − sum(stock weights)`, is recorded as
+   an explicit CASH weight on EVERY row — Nov 20, 2026; before, the
+   CASH assignment was `max(0, 1.0 − expo)`, so empty base months and
+   empty regime-Uptrend months were all-zero rows earning 0% and
+   under-charging cash-round-trip slippage by half). The CASH weight
+   earns the synthetic TBILL return (see Regime overlay). Rows sum
+   to 1.0 from the first signal. Slippage turnover on the
+   next/empty transition is charged on the full notional (a builder
+   who leaves empty months all-zero charges half).
 Deliberately excluded (repo scanner UI defaults, not backtest rules):
 RSI(14)<70, SMA10-distance<=15%, ATR%<10, max-3-per-sector, min avg volume
 500k, FinViz mid-cap filter. Documented in-file as labeled deviations.
@@ -111,7 +111,16 @@ over the last 10/20/50/200 PANEL ROWS including the signal date (pandas
 - Downtrend: close < ALL four SMAs -> 0% (all cash).
 - Else (Caution): 50% equity, 50% cash.
 Labeled interpretation: the repo publishes only the banner concept, not the
-exact mapping. Cash earns 0 (not BIL) in this build. Edge cases, exactly
+exact mapping. Cash leg (Nov 20, 2026, library cash principle): the
+repo's README and backtest description say NOTHING about what
+uninvested cash earns, so cash earns the 3-month Treasury rate via a
+synthetic TBILL series from FRED DTB3 (same PIT-fixed construction as
+strategy_ivy.py / strategy_kalmantrend.py: monthly DTB3/12 spread
+geometrically across the month's trading days at the prior month-end
+rate; BIL the fund starts 2007-05-30 and would truncate the 1981
+start). The CASH column in B carries the weight and X["CASH"] carries
+the TBILL relatives, so the runner's B.shift(1)*(X-1) credits cash
+days identically. Edge cases, exactly
 as coded:
 - The code's `loc < 200` early-window branch tests the signal date's
   POSITION in the full panel (from ~1980), not a count of valid QQQ
@@ -137,24 +146,22 @@ as coded:
   (`B.shift(1)` NaN filled). B covers `daily_idx`, which starts at the
   first signal date — there are no B rows before the first signal.
   On a signal date the row is the new weights (selected stocks
-  `expo/n` each, CASH = `max(0, 1.0 − expo)`, the CASH assignment
-  being unconditional as in Signals step 5); between signals rows
-  drift with their sum preserved (except the wipeout reset). Before
-  the first NON-EMPTY pick, BASE rows are all-zero (no cash weight is
-  recorded until base first holds something); REGIME rows follow the
-  same empty-month cash rule from the first signal (CASH 0.5 in
-  Caution, 1.0 in Downtrend, 0.0 in Uptrend) — there is no
-  "no cash weight until first holding" behavior in regime mode.
-  Runner accounting gives all-zero rows 0% return, identical to cash.
-  After the first pick, rows sum to 1.0 EXCEPT on empty-pick months
-  (see Signals step 5: base 0.0, regime-Caution 0.5, regime-Downtrend
-  1.0, regime-Uptrend 0.0).
+  `expo/n` each, CASH = `1.0 − sum(stock weights)`, i.e. `1.0 − expo`
+  with picks, 1.0 without); between signals rows drift with their sum
+  preserved (except the wipeout reset). Rows sum to 1.0 from the first
+  signal (Nov 20, 2026 — before, base rows were all-zero until the
+  first non-empty pick and empty regime months summed to 0/0.5/1.0 by
+  exposure; the CASH column then earned 0%). The CASH weight earns the
+  synthetic TBILL return in both the standalone path (`rets_full`) and
+  the runner path (`X["CASH"]`), so the two agree.
   Buy-and-hold drift between month-ends:
   each day the carried weights are drifted by that day's returns
   (weight * (1 + return) / (1 + portfolio return)) before any signal-day
   rebalance, with a denominator guard: if `1 + portfolio return <=
-  1e-12`, weights reset to 0. `B` includes a `CASH` column while `X`
-  does not; `HQMMomentumResults.equity_cash` is never populated.
+  1e-12`, weights reset to 0. `B` includes a `CASH` column and `X`
+  carries it too, with the synthetic TBILL relatives (Nov 20, 2026 —
+  before, `X` had no CASH column and the runner synthesized CASH=1.0);
+  `HQMMomentumResults.equity_cash` is never populated.
 - Slippage, exact formula: `turnover = (new_w − cur_drifted).abs().sum()
   / 2.0` where the sum is over ALL B columns INCLUDING CASH, cost =
   `0.001 × turnover`, deducted from the signal date's
@@ -188,35 +195,49 @@ as coded:
 
 No published target exists (source ships no headline numbers). Structural
 checks: per-mode CAGR/Sharpe/MaxDD vs SPY buy-hold over the same window,
-signal cadence sanity (~0.7/month — calendar-month-end-only rule, NOT
-~1/month), picks recorded in `res.picks`
+signal cadence sanity (~1/month — last-trading-day rule since the
+2026-11-14 fix; before, ~0.7/month because calendar-month-end-only
+dates skipped weekend/holiday month-ends), picks recorded in `res.picks`
 (one entry per signal month, including empty pre-2000 months),
-row-sum of B == 1.0 on invested months and on empty Downtrend months;
-0.0 on empty base months, 0.5 on empty regime-Caution months, 0.0 on
-empty regime-Uptrend months. Base rows are all-zero until the first
-non-empty pick; regime rows follow the empty-month cash rule from the
-first signal.
+row-sum of B == 1.0 on every row from the first signal (Nov 20, 2026 —
+before, 1.0 on invested months and empty Downtrend months; 0.0 on empty
+base months, 0.5 on empty regime-Caution months, 0.0 on empty
+regime-Uptrend months).
+Cash-leg change (Nov 20, 2026): CASH earns the synthetic TBILL return
+and the uninvested remainder is recorded as an explicit weight. Runner
+trial Nov 20, 2026 (Nov-20 panel, 0 omitted): hqm_base 11.97% / 0.55 /
+-61.25% (1981-01-30 -> 2026-11-20), hqm_regime 8.85% / 0.59 / -46.05%
+(same window); BEFORE on the same panel: base 14.36% / 0.54 / -61.25%
+(1996-01-31 -> 2026-11-20), regime 5.70% / 0.38 / -46.05%. The base
+window start moved 1996 -> 1981 because cash is now a recorded
+position, so the runner no longer trims the 1981-1996 mostly-cash
+stretch (it now compounds at T-bill rates instead of being dropped).
 Measured (standalone convention, mean/std Sharpe): full window
-1981-03-31 -> 2026-10-22: hqm_base 8.40% / 0.46 / -58.83%,
-hqm_regime 5.18% / 0.39 / -48.02%. The docstring's honest evaluation
-window is 2000+ (hqm_base 11.01% / 0.51 / -58.83%, hqm_regime 7.13% /
-0.44 / -48.02%, SPY 6.87% / 0.45 / -53.54%): the 1981-1999 period is
+1981-01-30 -> 2026-11-20: hqm_base 11.30% / 0.59 / -61.87%,
+hqm_regime 8.31% / 0.59 / -46.08%. The docstring's honest evaluation
+window is 2000+ (hqm_base 11.56% / 0.53 / -61.87%, hqm_regime 7.87% /
+0.48 / -46.08%; the Nov-10-panel 2000+ SPY comparison was 8.39% / 0.51 /
+-53.54% and is NOT re-measured on the Nov-20 panel here — full-window
+SPY on the Nov-20 panel is 7.56% / 0.54 / -53.54%): the 1981-1999 period is
 mostly cash because its signal months are empty (few/no candidates
 clearing the return/gate history in that era — the relative
 valid-count guard itself does not penalize sparse early years), so
-the full-window CAGR is diluted by ~19 cash years while MaxDD is
-unchanged. Quote the 2000+ window as the honest evaluation, with the
-full window disclosed alongside. 2000+ slice
-definition (VERIFIED 2026-10-24 for the two modes): calendar window
-starting 2000-01-01 (first trading day 2000-01-03), equity renormalized
+the full-window CAGR blends ~19 cash years compounding at T-bill
+rates with the momentum record, while MaxDD is unchanged. Quote the 2000+ window as the honest evaluation, with the
+full window disclosed alongside. Cash shares (standalone): mean CASH
+weight 32.6% base (3,890 full-cash days, mostly pre-1996) and 58.0%
+regime; synthetic TBILL averaged 3.90%/yr over 1981-2026. 2000+ slice
+definition (VERIFIED 2026-10-24 for the two modes; re-verified
+2026-11-14 after the signal-date fix): calendar window starting
+2000-01-01 (first trading day 2000-01-03), equity renormalized
 to 1.0 at the slice start, CAGR by `(last−first).days/365.25` as in the
 code's `__main__._stats()` — this reproduces both modes' 2000+ figures
-exactly. PROVENANCE GAP (flagged, not papered over): the SPY 2000+
-comparison figure (6.87% / 0.45 / −53.54%) could NOT be re-derived
-2026-10-24 — panel SPY closes under the same slice rule give 8.32% /
-0.51 / −55.19%, and the code's `__main__` SPY construction (pct_change
-of the already-gross `X["SPY"]` series) gives 0.04% / 0.14 / −22.23%
-and prints SPY only over the full window, not 2000+. The SPY
-comparison figure is quoted from the docstring as-is; its derivation
-is unverified and should be recomputed from panel closes before it is
-used as a benchmark claim.
+exactly. PROVENANCE GAP CLOSED 2026-11-14: the SPY 2000+ comparison
+figure is now 8.39% / 0.51 / −53.54%, re-derived from `X["SPY"]`
+cumprod — the previously recorded 6.87% / 0.45 could NOT be re-derived
+2026-10-24 (panel SPY closes under the same slice rule give 8.32% /
+0.51 / −55.19%, and the code's old `__main__` SPY construction —
+pct_change of the already-gross `X["SPY"]` series — gave 0.04% / 0.14
+/ −22.23% and printed SPY only over the full window, not 2000+).
+The `__main__` SPY construction is fixed (now `X["SPY"].cumprod()`),
+and the SPY figure is now a verified benchmark claim.

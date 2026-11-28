@@ -172,6 +172,9 @@ OOPS_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"OOPS": ["oops_long", "oops_longshort", "oops_long_gap"]}
+
 
 # ============================================================
 # DATA

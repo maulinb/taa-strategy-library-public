@@ -106,8 +106,10 @@ Sleeve weights (per month-end M):
   (execution close); `entry` = close at E per short.
 - Until the next signal month's execution day: if any short's close
   rallies to **≥ 1.20 × entry** (`ratio ≥ 1.20`), that short is covered
-  (weight → 0) from the trigger day through the next rebalance; it is
-  re-shorted at the next rebalance if still bottom-decile.
+  (weight → 0) from the trigger day until the next rebalance's first
+  live day (exclusive — a still-bottom-decile name is re-shorted there
+  and keeps its first day; fixed 2026-11-14, Oct-19 forensic MINOR
+  batch 1).
 - NaN entry/price → no trigger (`fillna(False)`).
 
 ## 5. Portfolio construction

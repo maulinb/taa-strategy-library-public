@@ -146,6 +146,9 @@ RUSSELLDMS_MODE_REGISTRY = {
     # if the trigger is redesigned and actually fires.
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"RussellDMS": ["russell_standard"]}
+
 
 # ============================================================
 # THE RUSSELL (DMS)

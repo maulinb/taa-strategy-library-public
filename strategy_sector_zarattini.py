@@ -216,6 +216,9 @@ MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"ZarattiniDualMomentum": ["zarattini_dualmom", "zarattini_etf"]}
+
 MODE_PARAMS = list(MODE_REGISTRY)
 
 

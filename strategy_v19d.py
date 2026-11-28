@@ -198,6 +198,7 @@ import pandas as pd
 from algo import Algo
 from data.ensure_cache import ensure_cache
 from result import AlgoResult
+from taa_common.metrics import perf_stats
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
@@ -244,6 +245,9 @@ V19D_MODE_REGISTRY = {
         ),
     },
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"V19dAlgo": ["v19d"]}
 
 
 # ============================================================
@@ -405,7 +409,11 @@ class V19dAlgo(Algo):
 
         # Month-end mask (last trading day of each calendar month).
         per = pd.Series(px.index, index=px.index).dt.to_period("M")
-        is_me = (per != per.shift(-1)).to_numpy()
+        # copy=True: pandas 3 returns a READ-ONLY array from to_numpy()
+        # on this comparison Series, so the in-place edit below raises
+        # "assignment destination is read-only" (pandas 2 returned a
+        # writable array). Same pattern as the TrendCluster fix (PR #172).
+        is_me = (per != per.shift(-1)).to_numpy(copy=True)
         is_me[-1] = False  # no phantom rebalance on a partial final month
 
         # First month-end with valid QQQ and IVV scores.
@@ -496,11 +504,9 @@ class V19dAlgo(Algo):
 def _metrics(res):
     rets = (res.B.shift(1) * (res.X - 1)).sum(axis=1).dropna()
     eq = (1 + rets).cumprod()
-    yrs = (rets.index[-1] - rets.index[0]).days / 365.25
-    cagr = eq.iloc[-1] ** (1 / yrs) - 1
-    sharpe = rets.mean() / rets.std() * np.sqrt(252) if rets.std() > 0 else 0
-    dd = (eq / eq.cummax() - 1).min()
-    return cagr, sharpe, dd, rets.index[0].date(), rets.index[-1].date()
+    # Canonical definitions, proposal #34
+    s = perf_stats(eq)
+    return s["CAGR"], s["Sharpe"], s["MaxDD"], s["Start"], s["End"]
 
 
 if __name__ == "__main__":

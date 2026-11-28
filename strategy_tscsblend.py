@@ -183,6 +183,9 @@ TSCSBLEND_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"TSCSBlend": ["tscsblend_opt", "tscsblend_50"]}
+
 UNIVERSE = ["SPY", "EFA", "EEM", "AGG", "IEF", "TLT", "GLD", "VNQ"]
 N_CS_LEG = 3  # CS sleeve: long top-3 / short bottom-3
 

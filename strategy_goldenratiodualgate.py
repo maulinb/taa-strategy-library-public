@@ -280,6 +280,9 @@ GRDG_MODE_REGISTRY = {
 
 MODE_REGISTRY = GRDG_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"GoldenRatioDualGate": ["grdg_base", "grdg_noband"]}
+
 START_DATE = "2008-04-04"  # BestFolio production backtest start
 UPRO_INCEPT = "2009-06-23"
 SPMO_INCEPT = "2015-10-12"

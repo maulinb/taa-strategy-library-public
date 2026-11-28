@@ -165,6 +165,9 @@ TQQQUPTREND_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"TQQQUptrend": ["tqqquptrend_standard"]}
+
 SMA_DAYS = 200
 RS_DAYS = 60  # "60-day" relative performance -> 60 trading days
 

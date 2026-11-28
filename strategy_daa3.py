@@ -236,6 +236,9 @@ DAA3_MODE_REGISTRY = {
 
 MODE_REGISTRY = DAA3_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"DefensiveAssetAllocation": ["daa", "daa_sahm"]}
+
 
 # --- Sahm-gated variants (ticket #78; Maulin decision 2026-10-15) ---
 # Each existing mode gets a "<mode>_sahm" twin that is IDENTICAL except the

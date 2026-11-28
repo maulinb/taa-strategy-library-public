@@ -66,11 +66,15 @@ failed to fit, a `RuntimeError` is raised (QF-05).
 
 - **Forecast ("naive", paper Sec 5.2.1):** the regime-conditional
   Sharpe per ETF — mean/std of its monthly returns using only history
-  in the predicted regime. ⚠️ APPROXIMATION (labeled in-code): the
-  implementation uses the UNCONDITIONAL trailing Sharpe of each ETF
-  (regime-weighting the history is O(n²) and was skipped), and the
-  "regime conditioning" enters only through the mx/lo sizing gate.
-  This is an approximation of paper Eq 9, not the paper rule.
+  in the predicted regime. Historical months are assigned to regimes
+  by hard argmax of the Sec 3.2 distribution (as for the transition
+  matrix), using the CURRENT annual bundle for all of history — the
+  labeled same-bundle approximation (per-bundle assignments are
+  cached, so conditioning is O(months) per refit). An ETF with fewer
+  than 12 assigned months gets forecast 0. (Before Nov 2026 the
+  implementation used the UNCONDITIONAL trailing Sharpe and gated only
+  the sizing on the forecasted regime, contradicting Sec 5.2.1;
+  corrected — results changed.)
 - **`lo` sizing** (`macroregime_lo`): top-`l` positive-forecast ETFs,
   weights proportional to forecasts. `TOP_L = 3` for the 10-ETF
   universe, `TOP_L_CORE5 = 2` for the 5-ETF universe (`top_l = 3 if
@@ -93,9 +97,12 @@ failed to fit, a `RuntimeError` is raised (QF-05).
 - **Macro:** monthly FRED-MD reduced panel with 1-month publication
   lag; standardization fit on the training window only (columns with
   >10% NaN dropped; remaining NaN → 0 after standardization).
-- **Prices:** monthly returns from `taa_prices.csv` for the mode's
+- **Prices:** daily closes from `taa_prices.csv` for the mode's
   ETFs (ETFs missing from the file are dropped; < 2 available ETFs →
-  `ValueError`).
+  `ValueError`). Returns are `pct_change()` of FORWARD-FILLED closes
+  (Nov 18, 2026 fix — see §8 item 8): the daily panel carries
+  weekend/holiday NaN gaps, and the ffill keeps the next trading
+  day's return defined, preserving the validated pandas-2 behavior.
 - **Causality:** the panel lag, the December refit on history through
   November, and the forecast using only history ≤ the month being
   scored keep the signal point-in-time (subject to the §3 forecast
@@ -125,13 +132,37 @@ modes only through it.)
 
 ## 7. Reference results (for validation, not for fitting)
 
-**None measured.** The file's in-code validation section prints only
-the weight matrix tail. The paper claims outperformance vs
-equal-weight, buy-and-hold, and random-regime benchmarks. ⚠️ Do not
-quote any performance figures for these modes until the first full
-run lands; the file's DRAWDOWN ANATOMY section is explicitly marked
-NEEDS REVIEW ("worst episodes will be documented after the first full
-run").
+Runner figures exist (Nov 16 full-library baseline; Nov 2026 verdict
+trial after the regime-conditional-Sharpe fix, offline on Nov-13
+caches):
+
+| mode | before fix (Nov 16, pandas 2, old code) | Nov 17 trial ("after fix") | validated pandas-2 (Nov 18) | pandas-3 unfixed (Nov 18) | pandas-3 + ffill fix (Nov 18) |
+|---|---|---|---|---|---|
+| macroregime_mx | 6.30% / 0.42 / −55.19% | 4.10% / 0.38 / −47.41% | 3.64% / 0.34 / −47.21% | 4.10% / 0.38 / −47.41% | 3.64% / 0.34 / −47.21% |
+| macroregime_lo | 6.30% / 0.42 / −55.19% | 7.03% / 0.49 / −51.44% | 6.59% / 0.47 / −51.39% | 7.01% / 0.49 / −51.44% | 6.59% / 0.47 / −51.39% |
+| macroregime_core5 | 2.48% / 0.59 / −12.27% | 1.65% / 0.62 / −12.85% | 1.65% / 0.61 / −13.08% | 1.65% / 0.62 / −12.85% | 1.65% / 0.61 / −13.08% |
+
+(CAGR / Sharpe / MaxDD; all Nov 18 columns from `--strategy` runner
+runs on the Nov-10 price cache, Start 1994-07-01, End 2026-11-10.)
+mx and lo were identical before the fix because the unconditional
+forecast fed both sizing rules the same ranking; they diverge once
+the forecast is regime-conditional.
+
+CORRECTION (Nov 18, 2026): the "Nov 17 trial" column is the
+PANDAS-3-UNFIXED output, mislabeled as the validated baseline — it
+matches the pandas-3 runner run of the unfixed file to 2 decimals
+(mx 4.10 / lo 7.01 / core5 1.65) and does NOT reproduce under
+pandas 2. The trial evidently ran under pandas 3 (the pandas-3 venv
+was created Nov 17 05:34, hours before the trial commit). The TRUE
+validated pandas-2 baseline is the "validated pandas-2" column, and
+the ffill fix reproduces it BIT-IDENTICALLY under pandas 3
+(CAGR/Sharpe/MaxDD/Vol agree to <1e-12 on all modes). The pandas-3
+break INFLATES mx +0.46pp and lo +0.42pp (core5 +0.01pp) vs pandas 2
+— the pre-fix adjudication's −0.43pp/−1.03pp deltas were measured on
+the OLD unconditional code and do not apply here. The paper claims
+outperformance vs equal-weight, buy-and-hold, and random-regime
+benchmarks — not replicated here. The file's DRAWDOWN ANATOMY
+section remains marked NEEDS REVIEW.
 
 ## 8. Known deviations from the paper
 
@@ -143,10 +174,23 @@ run").
    choice (paper: "simple k-means elbow heuristic", no details).
 4. **Refit cadence:** 20-year December refit instead of the paper's
    48-month walk-forward.
-5. **Forecast:** unconditional Sharpe gated by the mx rule instead of
-   the true regime-conditional Sharpe (labeled approximation).
+5. **Forecast conditioning:** the naive forecast IS the paper's
+   regime-conditional Sharpe (Sec 5.2.1); the remaining approximation
+   is that historical months are assigned with the current annual
+   bundle rather than the bundle in force at the time (same-bundle
+   approximation, labeled).
 6. Ridge forecasting and Black-Litterman sizing not implemented.
 7. `l = 3` (10-ETF) / `2` (core5) in the H/L sets is our choice.
+8. **Return computation (implementation detail, NOT a paper rule):**
+   prices are explicitly forward-filled before `pct_change()`.
+   pandas 2's `pct_change()` defaulted `fill_method='pad'`; pandas 3
+   changed the default to `None`, which turned the daily panel's
+   weekend/holiday NaN gaps into NaN returns (and a second NaN the
+   next trading day), shrinking the regime-conditional Sharpe samples
+   and flipping regime picks from Nov 2004 (32,502 cells differ on
+   the 14-ETF panel). The explicit ffill preserves the validated
+   pandas-2 behavior deliberately — NOT a pandas-3 adoption.
+   Validated Nov 18, 2026 (targeted trials, pandas 3.0.6): see §7.
 
 ## 9. Pseudocode
 
@@ -160,7 +204,7 @@ REFIT: each December, on trailing 20y of P through November:
 for each month-end m (with >= 24 months of history):
     bundle = December-refit for m's year
     p_now = regime_probs(bundle, P[m]); p_next = p_now @ E; i* = argmax(p_next)
-    fc[e] = trailing Sharpe of ETF e   # APPROXIMATION: unconditional, not regime-conditional
+    fc[e] = Sharpe of ETF e over history months assigned to regime i*   # paper Sec 5.2.1; hard assignments from the current bundle (cached)
     if mode == lo:            w = top-3 (top-2 for core5) positive fc, proportional
     else (mx): if i* == 0:    w = top-l by |fc|, proportional to signed fc   # may short
                else:           w = top-l positive fc, proportional

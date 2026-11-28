@@ -14,8 +14,22 @@ attributed as a verified replication.
 
 | Mode | Description |
 |---|---|
-| `paaa_base` | Momentum index + cash protection: index > 0 → equal-weight risky basket; index < 0 → 100% SHY |
+| `paaa_base` | Momentum index + cash protection: index > 0 → equal-weight risky basket; index <= 0 → 100% SHY |
 | `paaa_noprotect` | Control: same allocation logic but never moves to cash (stays invested) — isolates the value of the protection leg |
+| `paaa_base_ext` | Same rule as `paaa_base`, risky basket VNQ→VGSIX |
+
+**Batch E2 `_ext` mode (Nov 25, 2026; low-drawdown audit §2):**
+`paaa_base_ext` is the `paaa_base` rule with VNQ→VGSIX in the risky
+basket (both track the MSCI US REIT index — a same-index fund splice).
+Seam: VGSIX first valid 1996-05-13; window starts 2004-04-30 (EEM Apr
+2003 + 12m 12-1 momentum). Measured overlap cost (total-return legs,
+2004-09-29→2026-11-23): VGSIX trails VNQ by −0.10pp/yr CAGR,
+monthly-return corr 0.994. Runner-verified (FILE_FILTER trial run 2,
+Nov 25, 2026, EXIT=0, 79 runs, 0 omitted): 2004-04-30→2026-10-31,
+9.28%/0.84/MaxDD-d −21.83% (MaxDD-m −21.83%), monthly leg (monthly
+series ends Oct 2026). Overlap vs `paaa_base`
+(2005-09-30→2026-10-31) −0.01pp CAGR — PASS (reproduces to the digit
+at 2dp).
 
 ### Per-mode parameter table
 
@@ -57,8 +71,11 @@ returns `["SPY", "EFA", "EEM", "VNQ", SHY]`.
 3. **Validity:** rows require all four composites non-NaN (full 12m
    history); invalid rows are dropped (no weights).
 4. **Binary trigger:**
-   - `paaa_base`: idx > 0 → 1/4 to each risky asset; idx < 0 → 100% SHY.
-     idx == 0 exactly → **zero weights** (falls through both masks).
+   - `paaa_base`: idx > 0 → 1/4 to each risky asset; idx <= 0 → 100% SHY.
+     (idx == 0 exactly → cash since 2026-11-17; it previously fell through
+     both masks and left an all-zero weight row. No historical month has
+     idx == 0.0 — min |idx| = 1.5e-4 over 254 valid months — so no
+     reported result changes.)
    - `paaa_noprotect`: idx > 0 → 1/4 each; idx ≤ 0 → 1/4 each (stays
      invested; the `~long_mask` catch covers idx ≤ 0).
 5. Weights are monthly; the monthly equity series compounds `Bm ×

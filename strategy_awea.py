@@ -185,6 +185,9 @@ AWEA_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"AWEA": ["awea_standard", "awea_europe"]}
+
 # "4-month average" / "8-month average" of month-end closes.
 FAST_MONTHS = 4
 SLOW_MONTHS = 8  # ASSUMPTION — see module docstring

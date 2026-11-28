@@ -7,7 +7,7 @@ Chester Keltner's channel (EMA20 ± 2× ATR10): mean-reversion and
 breakout variants.
 **Replication status:** LABELED RECONSTRUCTION — faithful port of the
 channel math and both signal philosophies to the library framework
-with next-open execution and a BIL cash leg. **No published
+with Convention-A close execution and a BIL cash leg. **No published
 CAGR/Sharpe to validate against.**
 **Spec scope:** the three registry modes of `KC_MODE_REGISTRY`.
 
@@ -50,8 +50,8 @@ exists).
     close dispersion — wider in gap markets. EMA midline (not SMA):
     faster to adapt than Bollinger's SMA20.
 - **Costs:** none modeled.
-- **Execution:** next-open — signals at close t apply at open t+1
-  (Convention A + runner shift).
+- **Execution:** Convention-A close — signals at close t, positions
+  effective from the next trading day (runner shift).
 
 ## 4. Signal computation (per trading day t)
 
@@ -116,7 +116,7 @@ is already equivalent.**
   changes only on triggers.
 - **Signal → execution:** Convention A — B[t] = position decided at
   close t; the runner's `B.shift(1)` puts it on from the next trading
-  day (next-open execution, per the source's spirit). No lookahead:
+  day (effective from the next trading day, per the source's spirit). No lookahead:
   all inputs (including `c[t−1]` comparisons) use closes through t.
 
 ## 10. Worked example
@@ -142,9 +142,9 @@ LABELED RECONSTRUCTION — no published figures exist. Measured
 
 ## 12. Known deviations from the paper / write-up
 
-1. **Next-open execution** (signals at close t apply at open t+1) —
-   our convention; the source repo's execution is not precisely
-   specified.
+1. **Convention-A close execution** (signals at close t, positions
+   effective from the next trading day) — our convention; the source
+   repo's execution is not precisely specified.
 2. **BIL cash leg** (the source is an indicator repo, not a
    strategy with a defined cash asset).
 3. **SPY only** (single-asset port).

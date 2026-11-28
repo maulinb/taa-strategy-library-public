@@ -309,6 +309,18 @@ MODE_REGISTRY = {
     "voltarget_20_vix": VolatilityManaged,
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "VolatilityManaged": [
+        "moreiramuir",
+        "moreiramuir_uncapped",
+        "voltax_diagnostic",
+        "vix_gated_upro",
+        "voltarget_25",
+        "voltarget_20_vix",
+    ],
+}
+
 MODE_PARAMS = {
     "moreiramuir": {"tickers": ["SPY", "BIL"], "roles": {"risk": "SPY", "cash": "BIL"}},
     "moreiramuir_uncapped": {"tickers": ["SPY", "BIL"], "roles": {"risk": "SPY", "cash": "BIL"}},

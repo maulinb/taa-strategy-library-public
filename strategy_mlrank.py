@@ -62,7 +62,11 @@ PAPER-UNIQUE ITEMS (our deviations from G-K-X):
   - Portfolio: top-20 equal-weight long-only (they studied decile sorts /
     long-short). No shorting: single-name short costs/constraints not modeled.
   - XGBoost: xgboost.XGBRegressor (their "GBRT" was sklearn-style boosted
-    trees; XGBoost is the modern equivalent).
+    trees; XGBoost is the modern equivalent). XGB modes are fit with
+    xgboost 3.4.1 in the pandas-3 environment (vs 2.1.3 in the Nov 16
+    baseline venv); the pandas-3 numbers are the reference -- the delta
+    is a library-version effect, not a code bug and not nondeterminism
+    (adjudication Nov 18, 2026: p3 trial runs bit-identical).
   - mlrank_momonly: pure 12m-skip-1m momentum rank, no ML -- isolates
     whether the ML adds anything beyond naive momentum sorting.
   - mlrank_adaptivetrend: no ML at all -- per-stock adaptive trend score
@@ -981,6 +985,19 @@ class MLRank(Algo):
 
 
 MODE_REGISTRY = {k: MLRank for k in MODE_PARAMS}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "MLRank": [
+        "mlrank_ridge",
+        "mlrank_xgb",
+        "mlrank_ensemble",
+        "mlrank_momonly",
+        "mlrank_adaptivetrend",
+        "mlrank_fundamental",
+    ],
+    "MLRankStacked": ["mom50_xgb10", "mom50_xgb20", "mom50_xgb30", "xgb50_mom20"],
+}
 
 # ---------------------------------------------------------------------------
 # Stacked modes: ML as a filter on momentum (Maulin 2026-10-10).

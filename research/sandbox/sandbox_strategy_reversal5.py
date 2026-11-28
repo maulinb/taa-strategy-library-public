@@ -17,8 +17,10 @@ SOURCE:
     Short-Horizon Reversal in Python", 28 October 2026,
     https://cenk-yildiran.com/writing/post-5/ (read 2026-11-08).
     Working paper: "From Breakouts and Momentum to Short-Term
-    Reversal", SSRN 7636019. The note is HTML. The SSRN PDF was not
-    obtainable. No PDF was committed. Citation and URL are above.
+    Reversal", SSRN 7636019 (verified 2026-11-09; abstract +
+    Delivery.cfm resolve). The note is HTML. The SSRN PDF is not yet
+    downloaded — SSRN returns 403 to direct download, needs a browser
+    download. Citation and URL are above.
   - Duplicate check (§4.1 step 6): strategy_streversal.py is Jegadeesh
     (1990) and Lehmann (1990): a weekly or monthly decile long-short
     of point-in-time S&P 500 names, dollar-neutral, next open, 2bp.
@@ -442,22 +444,25 @@ class Reversal5(Algo):
         return result
 
     def run(self, panel: pd.DataFrame | None = None, mdy: pd.Series | None = None):
-        if panel is None and mdy is None:
-            result = self.run_daily_direct(None)
-            r = equity_to_returns(result.ledger_equity).replace([np.inf, -np.inf], np.nan).dropna()
-            out = type("Reversal5Result", (), {})()
-            out.mode = self.mode
-            out.equity = result.ledger_equity
-            out.returns = r
-            out.stats = perf(r)
-            out.runner_returns = runner_simple_returns(result).dropna()
-            out.runner_stats = perf(out.runner_returns) if len(out.runner_returns) > 5 else {}
-            out.n_signals = result.n_signals
-            out.n_exits = result.n_exits
-            out.result = result
-            return out
+        """Runner contract: return the AlgoResult (B/X) from run_daily_direct.
+
+        (2026-11-09) run() used to return a bare Reversal5Result object with
+        .returns/.stats but no .B/.X, which the runner reads at
+        run_all_strategies.py:1614-1615. The ledger (next-open entries,
+        intraday stops, commissions) stays on the AlgoResult as
+        .ledger_equity; the runner's close-to-close rebuild comes from B/X.
+
+        The OHLCV rule needs the long panel. A wide price panel (what the
+        runner passes for a SELF_LOADING strategy) cannot drive it, so the
+        registered caches load instead — the SELF_LOADING contract. A
+        separately passed MDY series is merged in as MDY rows when the
+        long panel has none.
+        """
         if panel is None:
             panel = load_sp500_ohlcv()
+        if "ticker" not in panel.columns:
+            # Wide price panel, not the long OHLCV book: self-load.
+            return self.run_daily_direct(None)
         if mdy is None:
             mdy_name = self.tickers["benchmark"]
             mdy = load_etf([mdy_name])[mdy_name].dropna()
@@ -468,16 +473,20 @@ class Reversal5(Algo):
                     "ATR, dollar volume, and next-open fills are part of the published rule. "
                     "A close-only panel would be a different strategy."
                 )
-        eq = compute_equity(panel, mdy, **self.params)
-        r = equity_to_returns(eq).replace([np.inf, -np.inf], np.nan).dropna()
-        out = type("Reversal5Result", (), {})()
-        out.mode = self.mode
-        out.equity = eq
-        out.returns = r
-        out.stats = perf(r)
-        out.n_signals = eq.attrs.get("n_signals", 0)
-        out.n_exits = eq.attrs.get("n_exits", 0)
-        return out
+        if mdy is not None and not (panel["ticker"] == "MDY").any():
+            rows = pd.DataFrame(
+                {
+                    "date": pd.to_datetime(mdy.index),
+                    "ticker": "MDY",
+                    "open": mdy.to_numpy(dtype=float),
+                    "high": mdy.to_numpy(dtype=float),
+                    "low": mdy.to_numpy(dtype=float),
+                    "close": mdy.to_numpy(dtype=float),
+                    "volume": 1.0,
+                }
+            )
+            panel = pd.concat([panel, rows], ignore_index=True)
+        return self.run_daily_direct(panel)
 
 
 def main():
@@ -489,12 +498,15 @@ def main():
     panel = load_sp500_ohlcv()
     print("panel columns", list(panel.columns), "rows", len(panel), "tickers", panel["ticker"].nunique())
     res = Reversal5.from_registry("sp500_pit_ledger").run()
-    print(f"signals={res.n_signals} exits={res.n_exits}  ledger {fmt_perf(res.stats)}")
-    if res.runner_stats:
-        print(f"  runner close-to-close of EOD weights: {fmt_perf(res.runner_stats)}")
-    end_eq = float(res.equity.dropna().iloc[-1]) if len(res.equity) else float("nan")
+    ledger_rets = equity_to_returns(res.ledger_equity).replace([np.inf, -np.inf], np.nan).dropna()
+    runner_rets = runner_simple_returns(res).dropna()
+    runner_stats = perf(runner_rets) if len(runner_rets) > 5 else {}
+    print(f"signals={res.n_signals} exits={res.n_exits}  ledger {fmt_perf(perf(ledger_rets))}")
+    if runner_stats:
+        print(f"  runner close-to-close of EOD weights: {fmt_perf(runner_stats)}")
+    end_eq = float(res.ledger_equity.dropna().iloc[-1]) if len(res.ledger_equity) else float("nan")
     print(f"ending equity on $5,000 start: {end_eq:.2f}")
-    window = res.returns.loc["2022-07-29":"2026-09-10"]
+    window = ledger_rets.loc["2022-07-29":"2026-09-10"]
     if len(window) > 5:
         print(f"author signal-era window: {fmt_perf(perf(window))}")
     print("FMP filled:", fmp_report() or "none")

@@ -6,7 +6,7 @@ sakshamverma2030/algorithmic-trading-framework-in-crypto-python (2026).
 Standard components: Tenkan-sen (9), Kijun-sen (26), Senkou Span A/B
 (52), displacement 26.
 **Replication status:** labeled reconstruction — standard Hosoda rules
-ported to the library framework with next-open execution and a BIL cash
+ported to the library framework with Convention-A close execution and a BIL cash
 leg. No published CAGR/Sharpe to validate against.
 **Spec scope:** the `Ichimoku` class and its 2 registry modes
 (`ichi_trend`, `ichi_full`).
@@ -112,7 +112,7 @@ parameters from the 6-day trading week, kept as-is).
   every day; `ichi_full` changes state only on its entry/exit triggers.
   No calendar rebalance.
 - **Signal → execution:** B[t] decided at close t, effective T+1 via the
-  runner's single shift (next-open in spirit). No lookahead; the cloud
+  runner's single shift (effective from the next trading day). No lookahead; the cloud
   displacement is handled causally (§4).
 
 ## 9. Costs
@@ -135,8 +135,8 @@ waterfall declines (cloud displacement lags); whipsawed in 2015–16 chop.
 
 ## 11. Known deviations from the source port
 
-1. **Next-open execution** (signals at close t apply at open t+1)
-   instead of the port's assumed execution.
+1. **Convention-A close execution** (signals at close t, positions
+   effective from the next trading day) instead of the port's assumed execution.
 2. **BIL cash leg** (the port is a signal framework; cash handling is ours).
 3. **SPY only.**
 4. **Synthetic OHLC fallback** (`_ohlc_from_closes`) when closes are

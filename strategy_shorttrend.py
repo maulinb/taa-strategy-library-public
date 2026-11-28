@@ -313,6 +313,9 @@ class ShortTermTrend(Algo):
 
 MODE_REGISTRY = SHORT_TREND_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"ShortTermTrend": ["shorttrend_weekly", "shorttrend_monthly"]}
+
 
 def main():
     import yfinance as yf

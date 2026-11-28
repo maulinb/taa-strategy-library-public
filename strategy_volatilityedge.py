@@ -2,9 +2,13 @@
 # -*- coding: utf-8 -*-
 """
 SOURCE:
-  - Paper: Concretum Group, "The Volatility Edge: A Dual Approach For VIX
-    ETNs Trading" (published 2025-06-25, updated 2026-03-12).
-    Paper page: https://concretumgroup.com/the-volatility-edge-a-dual-approach-for-vix-etns-trading/
+  - Paper: Zarattini, Mele & Aziz (2025), "The Volatility Edge: A Dual
+    Approach for VIX ETNs Trading", Swiss Finance Institute Research
+    Paper No. 25-91, SSRN 5316487 (https://ssrn.com/abstract=5316487;
+    written Jun 23, 2025, posted Jun 25, 2025, rev. Oct 28, 2025).
+    Rules implemented from Concretum Group's writeup of the same-titled
+    piece (first author Carlo Zarattini is Concretum Group):
+    https://concretumgroup.com/the-volatility-edge-a-dual-approach-for-vix-etns-trading/
     Rules writeup: https://concretumgroup.substack.com/p/automating-a-volatility-strategy
     (IBKR automation article; rules fully transparent + public notebook).
   - Status: 5th place, Quantpedia Awards 2026. RULE REPLICATION of the
@@ -125,10 +129,10 @@ DRAWDOWN ANATOMY:
 
 WHERE TO FIND RESULTS:
   - Library file: strategy_volatilityedge.py (promoted 2026-10-17).
-  - Source: Concretum Group (2025/26), "The Volatility Edge":
+  - Source: Zarattini, Mele & Aziz (2025), "The Volatility Edge":
     16.3% CAGR / Sharpe ~1.0 / ~15% equity correlation, Jan 2008->May 2025,
     net of 5 bps/trade; regime mix 90% short / 6% cash / 4% long.
-    Saved at docs/literature/web/volatilityedge-concretum/source.md.
+    Concretum writeup saved at docs/literature/web/volatilityedge-concretum/source.md.
   - Data: data/volatilityedge/ve_{VIX,VIX3M,SVXY,VXX,VIXY,SPY}_daily.csv
     (Yahoo; build via data/volatilityedge/build_ve_data.py).
   - Validation: Oct 2011-May 2025: 16.31% CAGR vs paper 16.3% (near-exact);
@@ -205,7 +209,7 @@ VE_MODE_REGISTRY = {
         "VIX/100 sizing, 2% drift rebalance band",
         "drift_band": DRIFT_BAND,
         "citation": (
-            "Concretum Group (2025/26), 'The Volatility Edge': 16.3% CAGR / "
+            "Zarattini, Mele & Aziz (2025), 'The Volatility Edge': 16.3% CAGR / "
             "Sharpe ~1.0, Jan 2008->May 2025 net of 5bps/trade; regime mix "
             "90% short / 6% cash / 4% long."
         ),
@@ -222,6 +226,9 @@ VE_MODE_REGISTRY = {
 
 MODE_REGISTRY = VE_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"VolatilityEdge": ["ve_dual", "ve_dual_dailyrebal"]}
+
 
 @dataclass
 class VolatilityEdgeResults:
@@ -232,7 +239,7 @@ class VolatilityEdgeResults:
 
 
 class VolatilityEdge(Algo):
-    """Concretum Group (2025/26) Volatility Edge: dual-signal VIX ETN."""
+    """Zarattini, Mele & Aziz (2025) Volatility Edge: dual-signal VIX ETN."""
 
     # Self-loading: run() ignores the runner's panel and loads its own
     # daily CSVs from data/volatilityedge/ (declare-then-use exempt).

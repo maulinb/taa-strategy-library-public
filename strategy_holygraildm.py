@@ -80,8 +80,25 @@ SOURCE:
     (D5) MDY's last close in taa_prices.csv is 2026-10-16 (stale vs
     the other funds' 2026-10-26), so the final held month (Oct 2026)
     uses a truncated MDY return. One month only; flagged here.
-  - Validation (this build, live funds, Mar 2005–Oct 2026, monthly,
-    260 held months, 10bp one-way cost, Sharpe above T-bills):
+  - _ext_gcf MODE (Nov 25, 2026, low-drawdown extension program):
+    schwoerer_ext_gcf. Same rules and inferred menu, but the gold
+    leg is a CHAIN-LINKED series — GC=F (COMEX gold futures) returns
+    before GLD's first valid date (seam 2004-11-18), GLD returns
+    after it; post-seam month-end closes equal GLD exactly. The mode
+    holds a futures contract, not bullion, before the seam —
+    roll/contract difference disclosed; the _gcf tier label marks
+    it. GC=F first valid 2000-08-30 (verified in-panel). GLD was the
+    last unstitched menu leg (BIL already stitched via SHY, VWO via
+    EEM in-file); with the gold chain-link the next binder is FXI
+    (first valid 2004-10-08, + 3m lookback) — measured new start
+    2005-02-28 (the audit's conditional 2005-01-31 assumed VNQ
+    2004-09-29 binds; FXI binds instead — CORRECTION, see WHERE TO
+    FIND RESULTS). Overlap vs schwoerer is digit-exact on the
+    rebased window (max daily-return diff 2.2e-16; measured overlap
+    cost: see WHERE TO FIND RESULTS). Warmup-prefix note: the
+    Mar-2005 monthly return differs by 7.5bp — the original's
+    first-held-month full-entry turnover cost vs the _ext already
+    invested; absorbed by the window-start rebase (batch-A style).
     schwoerer 11.29% CAGR / 0.801 Sharpe / -16.69% MaxDD, final
     10.16x, trailing 12m -4.38%; hentea 11.70% / 0.666 / -40.56%,
     final 10.99x, trailing 12m -5.66%. Published (Feb 2005–Oct 2026):
@@ -177,6 +194,19 @@ WHERE TO FIND RESULTS:
   - Strategy-specific: run `python3 strategy_holygraildm.py`
     (per-mode CAGR / excess Sharpe / MaxDD + risk-off fraction +
     trailing-12m return).
+  - _ext_gcf (Nov 25, 2026, low-drawdown extension; standalone,
+    runner-equivalent panel, canonical compute_stats — runner-trial
+    verified (coordinator-run FILE_FILTER trial, Nov 25, 2026: 45 ran,
+    0 omitted): schwoerer_ext_gcf 2005-02-28 -> 2026-11-30, 11.26% CAGR
+    / 1.135 Sharpe / -16.69% MaxDD (daily and monthly — monthly
+    curve; canonical CAGR 11.26% vs the paper-convention main()
+    11.51% — the §7.1 calendar-year convention, same as the
+    original: canonical schwoerer 11.58% vs main() 11.26%).
+    Overlap vs schwoerer (2005-03-31 -> 2026-11-30, rebased):
+    dCAGR +0.00pp, dMaxDD +0.00pp, max|dret| 2.2e-16, 0 diff days —
+    PASS (digit-exact). CORRECTION to the audit's conditional start
+    2005-01-31: measured 2005-02-28 — FXI (first valid 2004-10-08)
+    binds, not VNQ (2004-09-29).
   - Full-library context: Oct 31, 2026 post-split full-library run
     (data as of 2026-10-30, data/final_summary_report.csv,
     RUN COMPLETENESS 1683 ran / 0 omitted / 25 quarantined). This
@@ -233,6 +263,7 @@ DATA_SOURCES = {
         "EEM",
         "EFA",
         "FXI",
+        "GC=F",
         "GLD",
         "LQD",
         "MDY",
@@ -249,6 +280,42 @@ DATA_SOURCES = {
     "parquet": [],
     "csv": ["taa_prices.csv"],
 }
+
+# Gold seam: GLD's first valid date (verified in-panel 2004-11-18).
+# GC=F first valid 2000-08-30 (verified in-panel).
+
+
+def _splice_gold_prices(prices: pd.DataFrame) -> pd.Series:
+    """Chain-linked gold price series (lowdd-_ext_gcf, Nov 25 2026).
+
+    GC=F (COMEX gold futures) returns before GLD's first valid date,
+    GLD returns after — the returns-space chain-link of the smartstack
+    _splice_returns precedent, expressed in levels: pre-seam levels are
+    GC=F closes scaled so GC=F at the seam equals GLD's seam close;
+    post-seam levels ARE GLD closes exactly. Daily returns of the
+    spliced series are therefore GC=F returns before the seam and GLD
+    returns after it, with no jump at the seam. NaN wherever neither
+    leg has a price (never silently filled). _load() samples the
+    spliced daily series to month-end closes, so the mode's monthly
+    returns are GC=F monthly returns pre-seam and GLD monthly returns
+    post-seam (the seam month blends at the daily cadence).
+    """
+    gld = prices["GLD"].astype(float)
+    gcf = prices["GC=F"].astype(float)
+    seam = gld.dropna().index[0]
+    # Panel convention: forward-fill a leg across its own non-trading
+    # days (GC=F has no quote on 8 equity trading days pre-seam, e.g.
+    # the day after Thanksgiving; the runner's panel is ffill'd the
+    # same way). Never backfills before inception.
+    gcf = gcf.ffill()
+    gcf_at_seam = gcf.loc[:seam].dropna()
+    if len(gcf_at_seam) == 0:
+        raise ValueError("[holygraildm] GC=F has no valid price at/before the GLD seam")
+    scale = float(gld.loc[seam] / gcf_at_seam.iloc[-1])
+    gold = gcf * scale
+    gold.loc[seam:] = gld.loc[seam:]
+    return gold
+
 
 # --- Inferred fund menu (LABELED RECONSTRUCTION — see docstring D0/D1).
 # Roles are per-algorithm: logic reads the mode's "tickers" dict, never
@@ -287,7 +354,20 @@ MODE_REGISTRY = {
         "tickers": dict(ROLES, riskoff="TLT"),
         "riskoff_role": "longtsy",
     },
+    # _ext_gcf (lowdd extension, Nov 25 2026): same rules and inferred
+    # menu; the gold leg is the chain-linked GC=F -> GLD series (seam
+    # 2004-11-18) built in _load() as the "GOLD" month-end series. The
+    # mode holds a futures contract, not bullion, before the seam.
+    # Next binder VNQ (2004-09-29 + 3m) -> first held month 2005-01-31.
+    "schwoerer_ext_gcf": {
+        "label": "Schwoerer default — risk-off leg 100% BIL (cash) — GC=F->GLD chain-link [_ext_gcf]",
+        "tickers": dict(ROLES, gold="GOLD", riskoff="BIL"),
+        "riskoff_role": "tbill",
+    },
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"HolyGrailDmAlgo": ["schwoerer", "hentea", "schwoerer_ext_gcf"]}
 
 _CACHE = {}
 
@@ -297,7 +377,7 @@ def _load():
     if "m" in _CACHE:
         return _CACHE["m"]
     path = ensure_cache("taa_prices.csv")
-    tickers = sorted(set(ROLES.values()))
+    tickers = sorted(set(ROLES.values()) | {"GC=F"})
     if not os.path.exists(path) or os.path.getsize(path) == 0:
         raise RuntimeError(
             "[holygraildm] data/taa_prices.csv is missing or empty.\n"
@@ -313,6 +393,11 @@ def _load():
     # start of the decision window).
     m = pd.DataFrame({t: df[t].dropna().resample("ME").last() for t in tickers})
     m.index = m.index.astype("datetime64[ns]")
+    # Gold leg for the _ext_gcf mode: month-end closes of the
+    # chain-linked GC=F -> GLD daily series (seam 2004-11-18).
+    _gold_me = _splice_gold_prices(df).dropna().resample("ME").last()
+    _gold_me.index = _gold_me.index.astype("datetime64[ns]")
+    m["GOLD"] = _gold_me
     # Emerging leg: VWO with EEM before 2005-03-10 (page's stand-in).
     em = m["VWO"].combine_first(m["EEM"])
     # T-bill leg: BIL with SHY before BIL's 2007-05-30 launch.
@@ -378,6 +463,14 @@ def _run_monthly(mode, cfg=None):
 
 
 def _stats(rets, tbill_mret):
+    """CAGR / Sharpe above T-bills / MaxDD / trough / trailing 12m.
+
+    PAPER-CONVENTION (proposal #34): Sharpe is excess over T-bills
+    (BestFolio's definition) and CAGR is bar-count (n/12), NOT the library
+    canonical definitions (CAGR geometric on calendar years, Sharpe =
+    CAGR/Vol, RF 0 — see taa_common.metrics.perf_stats). Kept deliberately:
+    it replicates BestFolio's reported figures.
+    """
     r = pd.Series(rets).dropna()
     tb = pd.Series(tbill_mret).reindex(r.index).fillna(0)
     if len(r) == 0:

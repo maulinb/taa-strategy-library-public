@@ -45,7 +45,12 @@ SOURCE:
     separate mode, not a correction. Measured: the T-bill variant
     beats the literal-cash headline on every metric (4.05% vs
     3.26% CAGR, 0.393 vs 0.317 Sharpe, -21.34% vs -27.62% MaxDD),
-    so the cash choice matters more than the gate choice. (D3) EXECUTION. The article
+    so the cash choice matters more than the gate choice. The
+    fixed-86 control shows the same pattern once paired (Nov 20,
+    2026): fixed_mean86_tbill 3.02% / 0.340 / -21.34% vs
+    fixed_mean86_cash 2.15% / 0.242 / -26.17% (+0.87pp CAGR, MaxDD
+    4.83pp shallower; invested 56.9% of days, so cash is 43.1% —
+    the delta is ~cash share x the T-bill rate). (D3) EXECUTION. The article
     says "hold TLT while MOVE is below..." with no execution detail;
     we apply the signal at close t to the position held from day
     t+1 (next-day execution, no lookahead). Same-day execution
@@ -54,7 +59,10 @@ SOURCE:
     The article quotes ~86 as the fixed historical mean others use;
     we build it as a control mode (fixed_mean86_cash) to test
     whether the expanding-mean discipline matters — it is NOT the
-    author's rule. (D5) WINDOW. Evaluation 2002-11-12–2026-10-22
+    author's rule. The fixed-86 gate has BOTH cash legs since Nov
+    20, 2026 (fixed_mean86_tbill added so the control is paired
+    like the headline gate: cash choice vs gate choice are
+    separable). (D5) WINDOW. Evaluation 2002-11-12–2026-10-22
     (first day both TLT and MOVE exist in the cache, through the
     cache's last row), 5,921 trading days.
   - Validation (ours vs published, TLT 2002-11-12–2026-10-22):
@@ -169,8 +177,7 @@ DRAWDOWN ANATOMY (this build — OBSERVED on TLT
 
 WHERE TO FIND RESULTS:
   - Paper map: data/paper_algorithm_map.csv (1 row for the strategy,
-    status labeled reconstruction — drafted with the promotion
-    package, to be inserted by the parent; not yet in the file).
+    status labeled reconstruction).
   - Strategy-specific: run
     `python3 strategy_movegatedtlt.py`
     (per-mode CAGR/Vol/Sharpe/MaxDD + invested fraction / switches
@@ -183,6 +190,13 @@ WHERE TO FIND RESULTS:
   - Data: data/vxtlt_overlay_cache.csv via ensure_cache (TLT
     adjusted closes + ^MOVE + DTB3, 2002-07-30–2026-10-22; MOVE
     from 2002-11-12).
+  - Dual cash (Nov 20, 2026): the fixed-86 control gained its
+    T-bill twin (fixed_mean86_tbill, registry-only — the engine
+    already handled gate/cash combos generically); the expanding
+    pair was already dual. Runner FILE_FILTER trial, 4 ran,
+    0 omitted; figures in the dual-cash record (~/workspace/goals/
+    shared-github-strategy-repo/hidden_files/
+    cash_dual_modes_2026-11-20.md).
 
 MAINTENANCE NOTE FOR AI AGENTS:
   If you modify this strategy's logic, thresholds, universe, rebalance
@@ -235,7 +249,16 @@ MODE_REGISTRY = {
         "gate": "fixed86",
         "cash": "zero",
     },
+    "fixed_mean86_tbill": {
+        "label": "CONTROL: hold TLT while MOVE < fixed 86 (the hindsight mean the article rejects); cash earns DTB3 (3-mo T-bill)",
+        "tickers": {"bond": "TLT", "vol_index": "^MOVE", "cash": "DTB3"},
+        "gate": "fixed86",
+        "cash": "tbill",
+    },
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"MovegatedtltAlgo": ["expanding_mean_cash", "expanding_mean_tbill", "fixed_mean86_cash", "fixed_mean86_tbill"]}
 
 # Data sources (declare-then-use): the strategy self-loads
 # data/vxtlt_overlay_cache.csv via ensure_cache (registration
@@ -435,7 +458,10 @@ def main():
     print("is only +0.13pp — the win is risk, not return. The T-bill cash")
     print("variant is the clear winner (4.05% / 0.393 / -21.34%). The")
     print("fixed-86 control is worse on return (2.15% CAGR), confirming")
-    print("the article's point against a fixed mean. No published numbers")
+    print("the article's point against a fixed mean — but its T-bill twin")
+    print("(3.02% / 0.340 / -21.34%, added Nov 20, 2026) shows the cash")
+    print("choice matters more than the gate choice there too (+0.87pp).")
+    print("No published numbers")
     print("were recoverable (paywall), so all figures above are ours-only")
     print("measurements.")
     print("Done.")

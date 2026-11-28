@@ -135,6 +135,9 @@ MODE_REGISTRY = {
     "ltr_losers": {"mode": "ltr_losers", "tickers": dict(_TICKERS)},
     "ltr_ls": {"mode": "ltr_ls", "tickers": dict(_TICKERS)},
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"LongTermReversal": ["ltr_losers_36h", "ltr_losers", "ltr_ls"]}
 MODE_PARAMS = list(MODE_REGISTRY)
 
 

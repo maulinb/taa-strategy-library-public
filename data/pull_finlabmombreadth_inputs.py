@@ -62,6 +62,7 @@ def main():
         return 0
 
     import yfinance as yf
+    from atomic_io import atomic_write_csv
 
     for t in todo:
         print(f"[pull_finlabmombreadth_inputs] downloading {t} from Yahoo (from 2007-01-01) ...", flush=True)
@@ -72,7 +73,7 @@ def main():
                 "Manual step: verify the ticker on finance.yahoo.com, "
                 "then re-run: python3 data/pull_finlabmombreadth_inputs.py --force"
             )
-        d.to_csv(_out(t))
+        atomic_write_csv(d, _out(t))
         print(
             f"[pull_finlabmombreadth_inputs] wrote {_out(t)}: {len(d)} obs, {d.index[0].date()} -> {d.index[-1].date()}"
         )

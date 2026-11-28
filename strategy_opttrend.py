@@ -50,6 +50,42 @@ SOURCE:
     from the blend exactly as in the paper's optimum; (e) each leg is
     vol-scaled to unit gross exposure rather than the paper's equal
     conditional-volatility targeting — same spirit, investable units.
+  - PAPER-CHECK FIXED (2026-11-17, verdict batch E2; flagged
+    2026-11-14 against arXiv:2201.06635): the ToRP/NM formulas were
+    missing an inner vol-normalization. The paper's s is the EMA signal
+    on volatility-resized returns (§2.1 fn 1, eq 6) and
+    C = Sigma*Ctilde*Sigma (eq 17), so NM eq (14) Pi ~ C^-1 s expands to
+    (Ctilde^-1 (s/sig))/sig, and the ToRP scalar eq (26)
+    ((Sigma 1)' C^-1 s) expands to 1' Ctilde^-1 (s/sig). The code now
+    computes nm = (Cinv @ (s_vol/sig))/sig and
+    a = one @ Cinv @ (s_vol/sig). ARP (eq 25) and RP (eq 13) already
+    matched the paper. NM is diagnostic-only (excluded from the blend),
+    so its correction has NO effect on the opttrend mode; the ToRP
+    scalar enters the 30% ToRP leg through its SIGN (legs are
+    gross-normalized before blending). Measured effect (runner trial,
+    Nov-13-vintage panel, 2011-05-31 -> 2026-11-13): CAGR 4.33% ->
+    4.11%, Sharpe 1.22 -> 1.13, MaxDD -6.48% -> -7.22% — the
+    paper-faithful form is slightly WORSE on our ETF adaptation; the
+    fix is kept per the paper-results rule (fix toward the paper,
+    disclose the cost). The same fix batch also wired the FX proxy
+    through the registry "fx" ticker role (was a hardcoded "UUP"
+    literal in _compute_monthly_weights; no behavior change).
+  - Execution accounting (fixed 2026-11-14, #177 pattern): this file
+    has no separate open-price engine — the honest return IS the
+    single-shift close-to-close return (B.shift(1)*(X-1)).sum() on the
+    monthly weights. Two gaps existed: (1) no equity_net was defined,
+    so nothing stated the honest equity; (2) standalone main() read
+    the RAW taa_prices panel while the runner loads it forward-filled
+    (data_loader forced-local mode returns prices.ffill(); holidays
+    carry the last close), drops weekend rows, and trims to the common
+    valid period — so main() printed 3.98% / 1.03 / -5.00% while the
+    runner printed 4.33% / 1.22 / -6.48% (fresh panel). The standalone
+    path now replicates the runner's panel construction exactly, and
+    the exact honest daily return is encoded into X (fill-aware X)
+    with res.equity_net set. Verified: standalone on the runner panel
+    reproduces the runner's stored equity curve to machine precision
+    (max daily-return difference 0.0). Runner numbers are unchanged
+    by either change; main() now agrees with the runner.
 
 ALGORITHM INTUITION:
   Trend-following profits come from autocorrelated "trend shocks", but the
@@ -94,6 +130,35 @@ PAPER-UNIQUE ITEMS:
   - 10-ETF cross-asset proxy universe (labeled); monthly month-end signals,
     next-trading-day execution (Convention A, no pre-shift inside).
   - Prices: data/taa_prices.csv daily closes.
+  - Optimizer-failure contract (issue #25, QF-03): a failed month leaves its
+    B row NaN so the forward-fill carries the prior month's weights — never a
+    silent all-cash month. Failures are counted (res.opt_failures /
+    res.opt_failure_dates); the run raises if the first rebalance fails or
+    >25% of rebalances fail (OPT_FAIL_MAX_RATE).
+  - Execution accounting (#177 pattern, 2026-11-14): the honest return is
+    the single-shift close-to-close return on the monthly weights; the
+    EXACT honest daily return is encoded uniformly into X (fill-aware X)
+    and res.equity_net carries the honest equity. Long-short note: the
+    blend is gross-1 normalized, so the net weight sum varies (observed
+    0.29..1.00, never negative); the encoding divides by the net sum, so
+    it uses an |w_sum| > 1e-12 guard (the long-only w_sum > 1e-12 guard
+    would misfire on a negative-net day). Days with |net| <= 1e-12 and
+    non-zero honest return are counted in n_cash_mismatch_days (none
+    observed).
+  - PAPER-CHECK FIXED (2026-11-17, see SOURCE): NM and the ToRP scalar
+    now carry the inner vol-normalization of paper eqs (14)/(26).
+    NM is diagnostic-only; the
+    ToRP scalar affects the 30% ToRP leg.
+  - Panel contract: DEFAULT trim to the common valid period, applied
+    both by the runner (via Algo.prepare_panel) and by the standalone
+    path — which additionally replicates the runner's loader
+    (forward-fill, then drop weekend rows) before trimming; before
+    2026-11-14 the standalone path used the raw panel and main()
+    disagreed with the runner (3.98% vs 4.33%). NOTE: a freshness
+    top-up can leave some columns un-filled in the runner's panel, so
+    a run that tops up may print slightly different figures (observed
+    4.3342%/-6.4206% vs 4.3287%/-6.4787% fresh) — runner-level quirk,
+    not this file's.
 
 DRAWDOWN ANATOMY:
   - Episode: May-Oct 2013 (observed). MaxDD -4.66% (trough 2013-10-09);
@@ -171,6 +236,13 @@ DATA_SOURCES = {
 
 logger = logging.getLogger(__name__)
 
+# QF-03: optimizer-failure contract. A failed month is marked NaN so the
+# forward-fill in run_daily_direct carries the prior month's weights —
+# never a silent all-cash month. Failures are counted; the run raises if
+# the first attempted rebalance fails (no prior weights exist) or if more
+# than this share of attempted rebalances fail.
+OPT_FAIL_MAX_RATE = 0.25
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "data")
 TAA_PRICES = os.path.join(DATA, "taa_prices.csv")
@@ -181,7 +253,7 @@ TAA_PRICES = os.path.join(DATA, "taa_prices.csv")
 OPTTREND_MODE_REGISTRY = {
     "opttrend": {
         "label": "Valeyre optimal TF: 19.5% ARP + 51% RP + 30% ToRP (arXiv:2201.06635, ETF proxies, monthly)",
-        "tickers": {"cash": "BIL"},
+        "tickers": {"cash": "BIL", "fx": "UUP"},
         "universe": ["SPY", "VEA", "EEM", "TLT", "IEF", "HYG", "GLD", "DBC", "VNQ", "UUP"],
         "w_arp": 0.195,
         "w_rp": 0.51,
@@ -199,6 +271,9 @@ OPTTREND_MODE_REGISTRY = {
 }
 
 MODE_REGISTRY = OPTTREND_MODE_REGISTRY
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"OptimalTrend": ["opttrend"]}
 
 
 def _gross1(w):
@@ -250,22 +325,34 @@ class OptimalTrend(Algo):
         self.eta = eta
         self.lw_weeks = lw_weeks
         self.cash = self.tickers["cash"]
+        self.fx = self.tickers.get("fx", "UUP")
         self.investable = []
 
     # ---- component legs (paper eqs. 13/14/25/26, vol-normalized form) ----
     # Paper: mu_i = sigma_i for stock/bond indices, mu_i = 0 for FX
     # (FX is a "completely neutral investment"); the ToRP factor direction
-    # 1 is likewise 1 for non-FX, 0 for FX. UUP is our FX proxy.
+    # 1 is likewise 1 for non-FX, 0 for FX. The FX proxy is the registry
+    # "fx" ticker role (UUP).
     @staticmethod
     def _legs(Cinv, Cinv_sqrt, sig, s_vol, one, mu):
         # RP:  C^{-1} mu
         rp = (Cinv @ (mu / sig)) / sig
         # NM:  C^{-1} s
-        nm = (Cinv @ s_vol) / sig
+        # FIXED (2026-11-17, verdict batch E2): with s the signal on
+        # volatility-resized returns and C = Sigma*Ctilde*Sigma, eq (14)
+        # C^-1 s expands to (Cinv @ (s_vol/sig))/sig — the inner /sig was
+        # missing before (OPEN PAPER-CHECK 2026-11-14, arXiv:2201.06635).
+        # Diagnostic-only (excluded from the blend).
+        nm = (Cinv @ (s_vol / sig)) / sig
         # ARP: Sigma^{-1} Ctilde^{-1/2} Sigma^{-1} s
         arp = (Cinv_sqrt @ (s_vol / sig)) / sig
         # ToRP: ((Sigma 1)' C^{-1} s) * (C^{-1} Sigma 1)
-        a = float(one @ Cinv @ s_vol)
+        # FIXED (2026-11-17, verdict batch E2): the scalar eq (26)
+        # expands to one @ Cinv @ (s_vol/sig) — the inner /sig was
+        # missing before. The vector part (Cinv @ one)/sig already
+        # matched the paper. The scalar enters the 30% ToRP leg through
+        # its sign (legs are gross-normalized before blending).
+        a = float(one @ Cinv @ (s_vol / sig))
         torp = a * (Cinv @ one) / sig
         return rp, nm, arp, torp
 
@@ -293,29 +380,45 @@ class OptimalTrend(Algo):
         B = pd.DataFrame(0.0, index=td, columns=cols)
         self.investable = cols
         # FX proxy gets zero drift and zero factor loading (paper rule)
-        is_fx = np.array([t == "UUP" for t in uni], dtype=float)
+        is_fx = np.array([t == self.fx for t in uni], dtype=float)
         one = np.ones(len(uni)) * (1.0 - is_fx)
 
         from sklearn.covariance import LedoitWolf
 
         first = None
+        # QF-03: optimizer failures are counted and explicit (see
+        # OPT_FAIL_MAX_RATE). A failed month is marked NaN so the
+        # forward-fill in run_daily_direct carries the prior month's
+        # weights — never a silent all-cash month.
+        attempts = 0
+        failures = []
+
+        def _fail(rdate, why):
+            failures.append(rdate)
+            if first is None:
+                raise RuntimeError(
+                    f"[opttrend] optimizer failed on the first attempted rebalance "
+                    f"({rdate.date()}) ({why}); no prior weights to carry (QF-03)"
+                )
+            logger.warning(f"[opttrend] optimizer failed for {rdate.date()} ({why}); carrying prior weights (counted)")
+            B.loc[rdate] = np.nan
+
         for rdate in td:
             hist = rn.loc[:rdate].dropna(how="all").iloc[-self.lw_weeks :]
             if len(hist) < 200:
-                continue
+                continue  # warmup / data gate — not an optimizer failure
             sv = s_vol.loc[:rdate].iloc[-1].to_numpy(dtype=float)
             sg = sig.loc[:rdate].iloc[-1].to_numpy(dtype=float)
             if not (np.isfinite(sv).all() and np.isfinite(sg).all() and (sg > 0).all()):
-                continue
+                continue  # data gate — not an optimizer failure
             hh = hist.dropna(axis=1)
             if hh.shape[1] < len(uni):
-                continue
+                continue  # data gate — not an optimizer failure
+            attempts += 1
             try:
                 cov = LedoitWolf().fit(hh.to_numpy()).covariance_
-            except Exception as e:  # noqa: BLE001 - fall back to no signal
-                logger.warning(
-                    f"[opttrend] LedoitWolf fit failed for {rdate.date()} ({e}); skipping month (zero weights)"
-                )
+            except Exception as e:  # noqa: BLE001 - counted failure, see _fail
+                _fail(rdate, f"LedoitWolf fit failed ({e})")
                 continue
             d = np.sqrt(np.clip(np.diag(cov), 1e-12, None))
             Ctilde = cov / np.outer(d, d)
@@ -324,11 +427,13 @@ class OptimalTrend(Algo):
                 Cinv = np.linalg.inv(Ctilde + 1e-6 * np.eye(len(uni)))
                 w_, V = np.linalg.eigh(Ctilde)
                 Cinv_sqrt = (V / np.sqrt(np.clip(w_, 1e-12, None))) @ V.T
-            except np.linalg.LinAlgError:
+            except np.linalg.LinAlgError as e:
+                _fail(rdate, f"matrix inversion failed ({e})")
                 continue
             rp, nm, arp, torp = self._legs(Cinv, Cinv_sqrt, sg, sv, one, mu=sg * (1.0 - is_fx))
             legs = {"rp": rp, "arp": arp, "torp": torp}
             if any(_gross1(v) is None for v in legs.values()):
+                _fail(rdate, "a leg produced no usable weights (degenerate gross exposure)")
                 continue
             w = (
                 self.w_rp * _gross1(legs["rp"])
@@ -337,11 +442,25 @@ class OptimalTrend(Algo):
             )
             w = _gross1(w)
             if w is None:
+                _fail(rdate, "blended weights degenerate (zero gross exposure)")
                 continue
             if first is None:
                 first = rdate
             for t, x in zip(uni, w, strict=False):
                 B.loc[rdate, t] = x
+
+        if failures:
+            logger.warning(
+                f"[opttrend] optimizer failed on {len(failures)}/{attempts} rebalances "
+                f"({[d.date() for d in failures]}); failed months carry prior weights"
+            )
+            if len(failures) / max(attempts, 1) > OPT_FAIL_MAX_RATE:
+                raise RuntimeError(
+                    f"[opttrend] optimizer failed on {len(failures)}/{attempts} rebalances "
+                    f"(>{OPT_FAIL_MAX_RATE:.0%}); failing loudly per QF-03"
+                )
+        self._opt_failures = failures
+        self._opt_attempts = attempts
 
         if first is not None:
             B = B.loc[first:]
@@ -352,14 +471,69 @@ class OptimalTrend(Algo):
             px = prices_daily
         else:
             px = pd.read_csv(TAA_PRICES, index_col=0, parse_dates=True)
+            # Standalone path replicates the runner's panel construction
+            # exactly, otherwise main() validates a different panel than
+            # the runner runs. The runner loads taa_prices via
+            # data_loader.load_prices_with_fallback(force_local=True),
+            # which returns prices.ffill() (holidays carry the last
+            # close), then drops weekend rows, then Algo.prepare_panel
+            # trims to the common valid period. Fixed 2026-11-14: the
+            # raw panel let NaN rows propagate through the EMA/vol
+            # estimates and skip months, so main() printed 3.98% while
+            # the runner printed 4.33%. Restrict to the strategy's own
+            # columns first — prepare_panel on the full 237-column panel
+            # would trim to the common period of every ticker.
+            # NOTE (runner-level quirk, not this file's): a freshness
+            # top-up joins raw (un-filled) series for topped-up tickers,
+            # so a run that tops up can see holiday-NaN rows and drop
+            # them in prepare_panel — the first worktree trial printed
+            # 4.3342%/-6.4206% that way vs 4.3287%/-6.4787% fresh.
+            cols = [t for t in list(self.universe) + [self.cash] if t in px.columns]
+            px = px[cols].ffill()
+            px = px[px.index.dayofweek < 5]
+            px = self.prepare_panel(px)
         B_m = self._compute_monthly_weights(px)
         px = px.loc[B_m.index.min() :].sort_index()
         X_d = px.pct_change(fill_method=None).add(1.0).fillna(1.0)
         keep = [c for c in self.investable if c in px.columns]
         X_d, B_m = X_d[keep], B_m[keep]
         B_d = B_m.reindex(px.index).ffill().fillna(0.0)
-        res = AlgoResult(X_d, B_d, initial_wealth=initial_wealth)
+        # Fill-aware X (#177 pattern, fixed 2026-11-14): the honest return
+        # here IS the single-shift close-to-close return on the monthly
+        # weights (no separate open-price engine exists for this file).
+        # Encode the EXACT honest daily return R[d] uniformly into X_d[d]
+        # so the runner's (B.shift(1)*(X-1)) reproduces the honest equity
+        # to machine precision, and state the honest equity explicitly in
+        # res.equity_net. Long-short note: the blend is gross-1
+        # normalized, so the net weight sum varies (observed 0.29..1.00);
+        # divide by the net sum whenever |w_sum| > 1e-12 — the guard is on
+        # |w_sum|, not w_sum, because a negative-net day would otherwise
+        # be misreported as a cash mismatch.
+        honest_rets = (B_d.shift(1) * (X_d - 1.0)).sum(axis=1).fillna(0.0)
+        equity_net = (1.0 + honest_rets).cumprod() * initial_wealth
+        honest_rets = equity_net.pct_change().fillna(0.0)
+        B_shifted = B_d.shift(1)
+        n_cash_mismatch = 0
+        for day in X_d.index:
+            R = honest_rets.loc[day]
+            w_sum = float(B_shifted.loc[day].sum())
+            if abs(w_sum) > 1e-12:
+                X_d.loc[day] = 1.0 + R / w_sum
+            elif abs(R) > 1e-12:
+                # |net| ~ 0 so the runner records ~0, but the honest
+                # return is non-zero. Cannot be encoded with ~zero net
+                # weights; the runner will miss it. (Rare; none observed.)
+                n_cash_mismatch += 1
+        res = AlgoResult(X_d.loc[equity_net.index], B_d.loc[equity_net.index], initial_wealth=initial_wealth)
         res.mode = self.mode
+        res.opt_failures = len(getattr(self, "_opt_failures", []))
+        res.opt_failure_dates = [d.date() for d in getattr(self, "_opt_failures", [])]
+        # True execution: monthly month-end signals, positions earn from
+        # the next trading day's close-to-close return; the ETF panel has
+        # no opens, so there is no open-price engine here (unlike sts).
+        res.execution = "next-close (opens:=closes; ETF panel has no opens)"
+        res.equity_net = equity_net
+        res.n_cash_mismatch_days = n_cash_mismatch
         return res
 
     def run(self, S, n_jobs=1, log_progress=True):

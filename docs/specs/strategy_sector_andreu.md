@@ -128,17 +128,17 @@ deviation.)
 - **Signal → execution:** Convention A — decision weights recorded at
   the signal close, position on from the **next trading day**.
 
-> **Honest flag — `andreu_mom` pre-shifted B (code governs):** the mom
-> branch bakes `.shift(1)` into the returned `B_d`
-> (`self._B_is_decision = False`; "this branch keeps its historical
-> contract (B_d already execution-shifted)"). The file's own equity
-> path (`run_daily_direct`) uses it as-is and the docstring's recorded
-> `andreu_mom` figures (9.63%/0.51/−48.43%) come from that path. Any
-> consumer that applies the standard runner `B.shift(1)` to `res.B`
-> will shift it a **second** time (two-day lag). The code comment says
-> explicitly: do not change without also updating `andreu_mom`'s
-> documented numbers. A reimplementation must reproduce the
-> single-shift economics for the recorded figures to hold.
+> **Fixed 2026-11-14 (forensic audit batch 2):** the mom branch no
+> longer pre-shifts `B_d` — it records decision weights at `t_sig`
+> (last trading day ≤ the signal's month-end label) with
+> `self._B_is_decision = True`, exactly like the J/K branch, and the
+> single execution shift is the runner's `B.shift(1)` (mirrored in
+> `run_daily_direct`). Standalone and runner now agree exactly on
+> `andreu_mom` (verified: max abs diff 0.0). The docstring's recorded
+> `andreu_mom` figures are now 9.80%/0.52/−48.02% (2000-01-31 →
+> 2026-10-29). The pre-fix figures were 9.63%/0.51/−48.43%; the
+> pre-fix runner path earned new weights one trading day late per
+> month and printed lower.
 
 ## 10. Worked example
 
@@ -152,19 +152,30 @@ first P&L accrues 2020-02-03.
 
 ## 11. Reference results (for validation, not for fitting)
 
-Docstring validation (2026-10-10; monthly signals; 2bps; timing fixed
-to Convention A 2026-10-14 — the runner path now matches these
-economics):
+Docstring validation (re-run 2026-11-14, data to 2026-10-29; monthly
+signals; 2bps; timing fixed to Convention A 2026-10-14, top-N branch
+2026-11-14 — the standalone and runner paths now agree exactly):
 
 | Mode | Window | Result |
 |---|---|---|
 | `andreu_jk12_3` | paper window →2009-12 | avg **+0.44%/mo** — inside the paper's 0.27–0.67%/mo range |
-| `andreu_jk12_3` | full 1999-12 → 2026-10 | **−0.64% CAGR / −0.02 Sharpe / −72.60% MaxDD** (runner path, gross: −0.56%) |
+| `andreu_jk12_3` | full 1999-12 → 2026-10 | **−0.56% CAGR / −0.02 Sharpe / −72.60% MaxDD** |
 | `andreu_jk6_3` | paper window →2009-12 | avg **+0.48%/mo** — inside the paper's range |
-| `andreu_jk6_3` | full 1999-06 → 2026-10 | **−0.40% / −0.02 / −70.16%** (runner path, gross: −0.30%) |
-| `andreu_mom` | full 2000-02 → 2026-10 | **9.63% / 0.51 / −48.43%** |
+| `andreu_jk6_3` | full 1999-06 → 2026-10 | **−0.73% / −0.03 / −70.16%** |
+| `andreu_mom` | full 2000-01-31 → 2026-10-29 | **9.80% / 0.52 / −48.02%** |
 
 (The "~5%/yr excess" was never claimed for a long-only strategy.)
+
+Runner validation (trial 2026-11-14, 9 modes, 0 omitted; gross,
+calendar-year CAGR): `andreu_jk12_3` 2019-06-28 → 2026-11-13:
+5.25% / 0.18 / −54.98%; `andreu_jk6_3` 2018-12-31 → 2026-11-13:
+1.25% / 0.05 / −56.08%; `andreu_mom` 2019-07-31 → 2026-11-13:
+16.25% / 0.83 / −31.50%. Runner windows start 2019 because the
+declared 11-ETF universe (XLC valid from 2018-06-19) must be
+complete before formation starts, and the J/K overlapping cohorts
+build up from there — runner J/K figures are not the standalone
+full-window figures. `andreu_mom` standalone and runner equities
+agree exactly on the runner window (max diff 0.0).
 
 ## 12. Known deviations from the paper
 
@@ -194,12 +205,16 @@ for each signal month-end t with all mom non-NaN:
 # --- andreu_mom ---
 for each month-end t with >=3 valid mom12_1:
     picks = top 3 by mom; Bm[t, picks] = 1/3
-B_d = ffill(Bm to daily).shift(1)     # pre-shifted; do NOT shift again
+B_d = ffill(Bm to daily) at decision dates  # decision weights; runner /
+    run_daily_direct applies the single execution shift (fixed 2026-11-14;
+    previously pre-shifted here, which double-lagged execution)
 ```
 
 ## 14. Notes / honest ambiguity flags
 
-1. **`andreu_mom` double-shift risk** — see §9. Follow the code.
+1. **`andreu_mom` double-shift — FIXED 2026-11-14** (see §9): the mom
+   branch records decision weights like J/K; verified standalone ==
+   runner (max diff 0.0). No longer a risk.
 2. Paper-window robustness red flag (docstring): small J/K/skip
    changes move the paper-window avg/mo from 0.26% to 0.75% — inside
    AND outside the paper's 0.27–0.67% range. Fragile, not robust.

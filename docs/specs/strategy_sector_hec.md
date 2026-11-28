@@ -157,13 +157,22 @@ on transition).
 
 - Authors' claim (Mar 2010–Dec 2024): 3.17% / 0.7082 / −6.72%, beta −0.05 —
   **does NOT replicate**.
-- Faithful-code replication, same window (monthly-sampled): **0.68% / 0.16 /
-  −8.30%** (our 11-ticker universe; daily-sampled 0.68% / 0.11 / −12.45%) or
-  **0.52% / 0.07 / −21.42%** (their 9-ticker universe).
+- Faithful-code replication, same window, re-measured 2026-11-14 (data to
+  2026-10-29; Convention-A Bm relabel below): monthly-sampled **0.22% /
+  0.04 / −17.65%** (our 11-ticker universe; daily-sampled 0.22% / 0.04 /
+  −18.78%); full window 2009-03-31 → 2026-10-29: 0.23% / 0.04 / −18.78%.
+  The previously recorded 0.68% / 0.16 / −8.30% (monthly) and 0.68% /
+  0.11 / −12.45% (daily) do NOT reproduce from the current code on the
+  stated window — the true old code gives 0.23% / 0.04 / −18.71% daily
+  and 0.23% / 0.04 / −17.58% monthly, so the gap is pre-existing, not
+  caused by the timing fix (which moves the paper window by ~0.01pp);
+  the forensic reference implementation is no longer available to
+  re-derive the 0.68% figure from. The 0.52% / 0.07 / −21.42% figure for
+  their 9-ticker universe is likewise superseded.
 - Rank-IC ≈ 0.0075, t-stat 0.27 over 210 months — the forecasts are noise.
   (An interim 2.11%/0.37/−17.53% figure from the forensic handoff was not
   reproducible from the final faithful code and is superseded.)
-- Full-window MaxDD: −15.63% (2009–2026, daily, our replication).
+- Full-window MaxDD: −18.78% (2009–2026, daily, our replication).
 
 ## 11. Known deviations and ambiguity flags
 
@@ -177,8 +186,18 @@ on transition).
    leg unavailable with history on FRED).
 3. Universe: 11 sectors vs their 9 (documented; forensic shows the
    difference is immaterial to the negative verdict).
-4. Execution: next-open vs their month-end close (documented).
+4. Execution: next-open vs their month-end close (documented). Fixed
+   2026-11-14 (forensic audit batch 2): `Bm` was built on calendar
+   month-end labels (raw `resample("ME")`), so the runner's shift landed
+   new weights one trading day late per month vs documented next-open
+   execution. `Bm` is now relabeled to the last trading day at/before
+   each calendar month-end after the vol-targeting block (which still
+   uses calendar labels). Effect on the paper window: ~0.01pp.
 5. Costs: 0 vs house 2 bps — per their code, documented.
+6. `main()` previously computed its own port as `(res.B * (res.X - 1))`
+   (unshifted) and read a dead `res.equity_curve` branch; it now uses
+   the runner-convention `port = (res.B.shift(1) * (res.X - 1)).sum`
+   and `res.equity`.
 
 ## 12. Pseudocode
 

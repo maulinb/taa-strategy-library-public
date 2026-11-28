@@ -22,6 +22,19 @@ SOURCE:
     bond-equity, real-estate-equity, and world-vs-EM pairs; our modes
     cover SPY/TLT, SPY/AGG, and VNQ/SPY.
   - Validation: not yet validated vs the paper's published figures.
+  - _ext modes (Nov 25, 2026; low-drawdown audit §3): margrabe_spy_tlt_ext,
+    margrabe_spy_agg_ext — same rules; TLT leg chain-linked from VUSTX
+    and AGG leg from VBMFX, both at the ETFs' first valid date 2002-07-30
+    (TLT) / 2003-09-29 (AGG) (SPLICE, same index: VUSTX tracks the 20y+
+    Treasury index behind TLT; VBMFX tracks the Bloomberg US Aggregate
+    behind AGG). Measured overlap costs (audit §3.2): VUSTX vs TLT
+    +0.06pp/yr, VBMFX vs AGG −0.01pp/yr. The VNQ panel artifact (never
+    held by either mode) is dropped by the _ext panel scoping. Earliest
+    start 1994-03-25 (first Dec 1993 anchor + 82 trading days). Trial
+    (Nov 25, 2026): overlap window reproduces the original to the digit
+    for both modes; full windows 1994-03-25→2026-11-23 (CAGR/Sharpe/
+    MaxDD-d/MaxDD-m): margrabe_spy_tlt_ext 10.27%/0.90/−27.74%/−26.78%;
+    margrabe_spy_agg_ext 9.87%/0.93/−21.38%/−19.46%.
 
 ALGORITHM INTUITION:
   The bet: you can have most of the upside of the risky asset and most
@@ -114,12 +127,13 @@ import pandas as pd
 
 from algo import Algo
 from result import AlgoResult
+from taa_common.ext_splice import scope_like_runner, splice_and_scope
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
 # from the FRED caches; parquet/csv are files.
 DATA_SOURCES = {
-    "yahoo": ["AGG", "SPY", "TLT", "VNQ"],
+    "yahoo": ["AGG", "SPY", "TLT", "VBMFX", "VNQ", "VUSTX"],
     "fmp": [],
     "fred": [],
     "parquet": [],
@@ -132,7 +146,7 @@ DATA_SOURCES = {
 MARGRABE_MODE_REGISTRY = {
     "margrabe_spy_tlt": {
         "label": "Margrabe Best-of-Two: SPY (risky) vs TLT (safe)",
-        "pair": ("SPY", "TLT"),
+        "tickers": {"risky": "SPY", "safe": "TLT"},
         "citation": (
             "Ardia et al. (2022), IRFA vol. 81: bond-equity pair; yearly "
             "50/50 anchor, intra-year Margrabe-delta tilt N(d1)."
@@ -140,16 +154,44 @@ MARGRABE_MODE_REGISTRY = {
     },
     "margrabe_spy_agg": {
         "label": "Margrabe Best-of-Two: SPY (risky) vs AGG (safe)",
-        "pair": ("SPY", "AGG"),
+        "tickers": {"risky": "SPY", "safe": "AGG"},
         "citation": ("Ardia et al. (2022), IRFA vol. 81: bond-equity pair with aggregate bonds as the safe leg."),
     },
     "margrabe_vnq_spy": {
         "label": "Margrabe Best-of-Two: VNQ (risky) vs SPY (safe)",
-        "pair": ("VNQ", "SPY"),
+        "tickers": {"risky": "VNQ", "safe": "SPY"},
         "citation": ("Ardia et al. (2022), IRFA vol. 81: real-estate-equity pair."),
     },
 }
 MODE_REGISTRY = {k: MARGRABE_MODE_REGISTRY[k] for k in MARGRABE_MODE_REGISTRY}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "MargrabeBestOfTwo": [
+        "margrabe_spy_tlt",
+        "margrabe_spy_agg",
+        "margrabe_vnq_spy",
+        "margrabe_spy_tlt_ext",
+        "margrabe_spy_agg_ext",
+    ]
+}
+
+
+# --- Low-drawdown extensions (Nov 25, 2026; audit §3) ---
+# margrabe_spy_tlt_ext / margrabe_spy_agg_ext: same rules; the safe leg is
+# chain-linked from VUSTX/VBMFX (SPLICE, same index). Overlap window
+# reproduces the original to the digit. Earliest honest start 1994-03-25.
+_MARGRABE_EXT_BASES = {
+    "margrabe_spy_tlt_ext": ("margrabe_spy_tlt", {"TLT": "VUSTX"}),
+    "margrabe_spy_agg_ext": ("margrabe_spy_agg", {"AGG": "VBMFX"}),
+}
+for _ext, (_base, _splice) in _MARGRABE_EXT_BASES.items():
+    _cfg = dict(MARGRABE_MODE_REGISTRY[_base])
+    _cfg["label"] = _cfg.get("label", _base) + f" [extended: {list(_splice)[0]}<-{list(_splice.values())[0]} splice]"
+    _cfg["_ext_splice"] = dict(_splice)
+    MARGRABE_MODE_REGISTRY[_ext] = _cfg
+    MODE_REGISTRY[_ext] = _cfg
+del _ext, _base, _splice, _cfg, _MARGRABE_EXT_BASES
 
 
 VOL_WINDOW_D = 60  # rolling window for vol/correlation (OUR SPEC)
@@ -175,16 +217,33 @@ class MargrabeBestOfTwo(Algo):
             raise ValueError(f"Unknown Margrabe registry mode: {mode}")
         cfg = MARGRABE_MODE_REGISTRY[key].copy()
         return MargrabeBestOfTwo(
-            pair=kwargs.pop("pair", cfg["pair"]),
+            tickers=kwargs.pop("tickers", cfg["tickers"]),
             mode=key,
+            _ext_splice=cfg.get("_ext_splice"),
             **kwargs,
         )
 
-    def __init__(self, pair=("SPY", "TLT"), mode="margrabe_spy_tlt", **kwargs):
+    def __init__(self, tickers=None, mode="margrabe_spy_tlt", **kwargs):
+        # _ext chain-link map (None for originals): {"real": "proxy"}.
+        self._ext_splice_map = kwargs.pop("_ext_splice", None)
         super().__init__(min_history_months=6, **kwargs)
-        self.risky, self.safe = pair[0], pair[1]
+        t = dict(tickers) if tickers is not None else dict(MARGRABE_MODE_REGISTRY[mode]["tickers"])
+        self.tickers = t
+        self.risky, self.safe = t["risky"], t["safe"]
         self.mode = mode
         self.investable = [self.risky, self.safe]
+
+    def prepare_panel(self, panel: pd.DataFrame) -> pd.DataFrame:
+        """Panel contract (Nov 25, 2026): _ext modes chain-link the safe leg
+        from VUSTX/VBMFX, then restrict to the pair and trim to the common
+        valid period — this also drops the VNQ panel artifact (never held).
+        Originals keep the runner's exact panel: rows trimmed on the pair,
+        all columns kept (no column scope), so run()'s blanket strip still
+        binds them to the module trim (VNQ 2004-09-29) exactly as before."""
+        ext = getattr(self, "_ext_splice_map", None)
+        if ext:
+            return splice_and_scope(panel, ext, self.investable)
+        return scope_like_runner(panel, set(self.tickers.values()), column_scope=False)
 
     # --------------------------------------------------------
     # VALID START DATE
@@ -316,7 +375,7 @@ def main():
         print(f"\n>>> Running: {mode}")
         import yfinance as yf
 
-        need = list(MARGRABE_MODE_REGISTRY[mode]["pair"])
+        need = list(MARGRABE_MODE_REGISTRY[mode]["tickers"].values())
         prices = yf.download(need, start="2002-01-01", auto_adjust=True, progress=False)["Close"]
         if isinstance(prices.columns, pd.MultiIndex):
             prices.columns = prices.columns.get_level_values(-1)

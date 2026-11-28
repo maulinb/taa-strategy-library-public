@@ -43,6 +43,11 @@ WHEN IT DOESN'T:
 
 PAPER-UNIQUE ITEMS:
   Documented deviations from source: Cluster count via maxclust; paper's 6Y window (2012-2017) vs our 2007-2026 incl. GFC Replication status: labeled reconstruction.
+  Optimizer-failure contract (issue #25, QF-03): a failed HRP month leaves
+  its B row NaN so the forward-fill carries the prior month's weights —
+  never a silent all-cash month. Failures are counted (res.opt_failures /
+  res.opt_failure_dates); the run raises if the first rebalance fails or
+  >25% of rebalances fail (OPT_FAIL_MAX_RATE).
 
 DRAWDOWN ANATOMY:
   - Episode: 2022: -15% to -25% (worst year on record for many RP funds)
@@ -137,6 +142,13 @@ ASSUMPTIONS = [
 UNIVERSE = ["SPY", "VEA", "VWO", "VNQ", "GLD", "DBC", "TLT", "IEF", "LQD", "HYG", "TIP"]
 
 LOOKBACK = 252
+
+# QF-03: optimizer-failure contract. A failed month is marked NaN so the
+# forward-fill below carries the prior month's weights — never a silent
+# all-cash month. Failures are counted; the run raises if the first
+# attempted rebalance fails (no prior weights exist) or if more than
+# this share of attempted rebalances fail.
+OPT_FAIL_MAX_RATE = 0.25
 TAIL_U = 0.10
 N_CLUSTERS = 4
 
@@ -246,21 +258,50 @@ class LTDCHRP(Algo):
         rets = px.pct_change(fill_method=None)
         month_ends = px[px.notna().any(axis=1)].groupby(px[px.notna().any(axis=1)].index.to_period("M")).tail(1).index
         Bm = pd.DataFrame(0.0, index=month_ends, columns=self.tickers)
+        # QF-03: optimizer failures are counted and explicit (see
+        # OPT_FAIL_MAX_RATE). A failed month is marked NaN so the
+        # forward-fill below carries the prior month's weights.
+        attempts = 0
+        failures = []
+        have_prior = False
         for me in month_ends:
             window = rets.loc[:me].tail(LOOKBACK).dropna()
             if len(window) < 60 or window.shape[1] < 2:
-                continue
+                continue  # warmup / data gate — not an optimizer failure
+            attempts += 1
             try:
                 w = _ltdc_hrp_weights(window, alloc=self.alloc)
             except Exception as e:
-                logger.warning(f"[ltdchrp] HRP optimizer failed for {me.date()} ({e}); skipping month (zero weights)")
+                failures.append(me)
+                if not have_prior:
+                    raise RuntimeError(
+                        f"[ltdchrp] HRP optimizer failed on the first attempted rebalance "
+                        f"({me.date()}) ({e}); no prior weights to carry (QF-03)"
+                    ) from e
+                logger.warning(
+                    f"[ltdchrp] HRP optimizer failed for {me.date()} ({e}); carrying prior weights (counted)"
+                )
+                Bm.loc[me] = np.nan
                 continue
             Bm.loc[me] = w.reindex(Bm.columns).fillna(0.0)
+            have_prior = True
+        if failures:
+            logger.warning(
+                f"[ltdchrp] optimizer failed on {len(failures)}/{attempts} rebalances "
+                f"({[d.date() for d in failures]}); failed months carry prior weights"
+            )
+            if len(failures) / max(attempts, 1) > OPT_FAIL_MAX_RATE:
+                raise RuntimeError(
+                    f"[ltdchrp] optimizer failed on {len(failures)}/{attempts} rebalances "
+                    f"(>{OPT_FAIL_MAX_RATE:.0%}); failing loudly per QF-03"
+                )
         combined = Bm.index.union(px.index).sort_values()
         B_d = Bm.reindex(combined).ffill().reindex(px.index).fillna(0.0)
         X_d = px.pct_change(fill_method=None).add(1.0).fillna(1.0)
         res = AlgoResult(X_d, B_d, initial_wealth=initial_wealth)
         res.mode = self.mode
+        res.opt_failures = len(failures)
+        res.opt_failure_dates = [d.date() for d in failures]
         return res
 
     def run(self, S, n_jobs=1, log_progress=True):
@@ -280,6 +321,9 @@ MODE_REGISTRY = {
     "ltdchrp_erc": LTDCHRP,  # H ERC L: ERC within/across LTDC clusters
     "ltdchrp_ivp": LTDCHRP,  # H IVP L: IVP within/across LTDC clusters
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"LTDCHRP": ["ltdchrp_erc", "ltdchrp_ivp"]}
 
 
 def main():

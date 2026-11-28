@@ -197,6 +197,9 @@ BONDCLASS_MOM_MODE_REGISTRY = {
 
 MODE_REGISTRY = BONDCLASS_MOM_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"BondClassMom": ["credit_mom", "duration_mom", "tips_mom"]}
+
 
 # ============================================================
 # BOND CLASS MOMENTUM

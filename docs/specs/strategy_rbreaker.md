@@ -18,13 +18,13 @@ is proxied at the daily level (documented adaptations below).
 | `rbreaker_spy_trend` | SPY | No (breakout-only control) |
 | `rbreaker_6etf` | EW SPY/EFA/GLD/TLT/USO/VNQ | Yes (full) |
 
-**Unusual registry shape (flagged):** `MODE_REGISTRY` maps mode name →
-the `RBreaker` CLASS (not a parameter dict). `from_registry(mode)` validates
-membership and constructs `cls(mode=mode)`; the mode string drives all
-behavior inside `__init__`. Per-algorithm roles: SPY modes hold
-`["SPY", "CASH"]`; 6-ETF mode holds `ETF6 + ["CASH"]` where
-`ETF6 = ["SPY", "EFA", "GLD", "TLT", "USO", "VNQ"]` (OHLC parquet coverage).
-The cash leg is the French daily risk-free rate (not BIL).
+**Registry shape:** `MODE_REGISTRY` maps mode name → the `RBreaker` CLASS
+(not a parameter dict); per-mode ticker roles live in `MODE_PARAMS`
+(`tickers: {etfs, cash}`) and `from_registry` passes them through.
+Per-algorithm roles: SPY modes hold `["SPY", "CASH"]`; 6-ETF mode holds
+`ETF6 + ["CASH"]` where `ETF6 = ["SPY", "EFA", "GLD", "TLT", "USO", "VNQ"]`
+(OHLC parquet coverage). The cash leg is the French daily risk-free rate
+(not BIL).
 
 ## 2. Data inputs and point-in-time timing
 

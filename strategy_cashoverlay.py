@@ -234,7 +234,7 @@ def _apply_gate(cash_raw: pd.Series, gate: float = GATE, eta: float = ETA_EXIT) 
     eta per day. Causal loop."""
     w = pd.Series(np.nan, index=cash_raw.index)
     prev = 0.0
-    vals = w.values
+    vals = w.values.copy()
     crv = cash_raw.values
     for i, cr in enumerate(crv):
         if np.isnan(cr):
@@ -277,6 +277,9 @@ CASHOVERLAY_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"CashOverlay": ["sleeve_only", "slowtail", "vshape", "maxcash"]}
+
 
 class CashOverlay(Algo):
     """Modular cash-overlay filters on the growth-defensive sleeve."""
@@ -305,7 +308,7 @@ class CashOverlay(Algo):
         cols = [c for c in self.sleeve + [self.cash, "HYG", "SHY", "VIX", "TNX", "IRX", "HY_OAS"] if c in px.columns]
         d = px[cols].copy()
         r = d[self.sleeve].mean(axis=1, skipna=False)  # sleeve price
-        r_ret = r.pct_change()
+        r_ret = r.ffill().pct_change()
         r_cum = (1 + r_ret.fillna(0)).cumprod()
         uw = r_cum / r_cum.cummax() - 1.0  # <= 0
         dd_raw = -uw  # drawdown depth >= 0
@@ -315,11 +318,11 @@ class CashOverlay(Algo):
         tnx = d["TNX"]
         irx = d["IRX"]
         hy_oas = d["HY_OAS"]
-        hygshy_21 = d["HYG"].pct_change(21) - d["SHY"].pct_change(21)
-        hygshy_5 = d["HYG"].pct_change(5) - d["SHY"].pct_change(5)
+        hygshy_21 = d["HYG"].ffill().pct_change(21) - d["SHY"].ffill().pct_change(21)
+        hygshy_5 = d["HYG"].ffill().pct_change(5) - d["SHY"].ffill().pct_change(5)
 
         # ----- slow-tail primitives -----
-        RS = ez(r_cum.pct_change(63))
+        RS = ez(r_cum.ffill().pct_change(63))
         LVOL = ez(-(r_ret.rolling(63).std() * np.sqrt(252)))
         LV = ez(-vix_pctl)
         CH = ez(irx)
@@ -340,7 +343,7 @@ class CashOverlay(Algo):
         VL = ez(vix_pctl)
         VS10 = ez(vix.diff(10))
         RR = ez(-tnx.diff(21))
-        RL10 = ez(-r_cum.pct_change(10))
+        RL10 = ez(-r_cum.ffill().pct_change(10))
         CW = ez(hy_oas.diff(21))
         ez(-vix.diff(5))
         ez(hygshy_5)

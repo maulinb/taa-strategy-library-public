@@ -72,6 +72,10 @@ MAINTENANCE NOTE FOR AI AGENTS:
   Do not leave stale documentation. A file whose docs contradict its code
   is worse than a file with no docs. When in doubt, mark a section
   "needs review" rather than leaving it wrong.
+  CHANGE NOTE (2026-11-16, pandas 3 migration): resample offset alias
+  updated for pandas 3.0.6 — "M" -> "ME" (monthly prices and monthly
+  weights resample, 2 sites). Semantics-preserving (month-end .last() /
+  .mean()); strategy logic and results unchanged.
 """
 
 import matplotlib.pyplot as plt
@@ -83,6 +87,7 @@ from matplotlib import gridspec
 
 from algo import Algo
 from result import AlgoResult
+from taa_common.metrics import build_equity_and_returns
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
@@ -112,6 +117,9 @@ VMM_MODE_REGISTRY = {
 }
 
 MODE_REGISTRY = VMM_MODE_REGISTRY
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"VolManagedAlgo": ["vmm"]}
 
 
 # ============================================================
@@ -153,7 +161,7 @@ class VolManagedAlgo(Algo):
         daily_ret = daily_prices.pct_change().dropna()
 
         # Monthly benchmark returns (f_t)
-        monthly_prices = daily_prices.dropna(how="all").resample("M").last()
+        monthly_prices = daily_prices.dropna(how="all").resample("ME").last()
         monthly_ret = monthly_prices.pct_change().dropna()
 
         # Realized variance per month: sum of squared daily returns
@@ -258,10 +266,6 @@ def compute_performance(equity: pd.Series, label: str):
 # ============================================================
 # PLOTTING DASHBOARD
 # ============================================================
-def build_equity_and_returns(X: pd.DataFrame, B: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
-    port_rets = (B.shift(1) * (X - 1.0)).sum(axis=1).dropna()
-    equity = (1.0 + port_rets).cumprod()
-    return equity, port_rets
 
 
 def plot_vol_managed_dashboard(
@@ -318,7 +322,7 @@ def plot_vol_managed_dashboard(
     ax3.legend()
 
     ax4 = fig.add_subplot(gs[3])
-    w_monthly = weights_vm.resample("M").mean()
+    w_monthly = weights_vm.resample("ME").mean()
     ax4.plot(w_monthly.index, w_monthly.values, lw=1.8, color='#9467bd')
     ax4.set_title("Monthly Leverage Weight (c / RV_{t-1})", loc="left")
     ax4.set_ylabel("Leverage")

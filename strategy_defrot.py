@@ -305,6 +305,9 @@ class DefensiveRotation(Algo):
 
 MODE_REGISTRY = {k: DefensiveRotation for k in DEFROT_MODE_REGISTRY}
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"DefensiveRotation": ["4tier", "2tier", "with_bil"]}
+
 
 # ============================================================
 # MAIN

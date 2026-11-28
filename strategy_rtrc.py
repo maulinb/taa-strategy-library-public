@@ -237,6 +237,9 @@ RTRC_MODE_REGISTRY = {
 
 MODE_REGISTRY = RTRC_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"RTRCTiming": ["rtrc"]}
+
 
 class RTRCTiming(Algo):
     PRICE_TYPE = "absolute"

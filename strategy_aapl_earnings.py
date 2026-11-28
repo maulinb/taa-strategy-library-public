@@ -37,6 +37,19 @@ ASSUMPTIONS (flagged):
   - A3: Entry at next open after availability date (no lookahead).
   - A4: No transaction costs modeled.
   - A5: AAPL-only; no diversification. This is a concentrated event-driven system.
+  - A6: REPORTING BASIS -- KNOWN DISCREPANCY (disclosed Nov 17, 2026,
+    verdict burn-down batch E1): A3 states the rule as entry at the
+    next open, but the reported series is built from close-to-close
+    relatives (X_d = pct_change of closes) with the weight recorded
+    on the entry date and the library's Convention-A shift applied on
+    top. The credited return window for each trade therefore opens
+    at a close rather than at the entry open: it includes an
+    overnight gap the next-open fill would not have earned, and the
+    entry day's own open-to-close move is not what gets credited.
+    With at most four earnings events a year and the conservative
+    45-day availability lag (A2), the substituted gap is
+    sign-unbiased noise, not a systematic uplift; no separate
+    next-open series is maintained.
 
 SOURCE:
   - Paper/site: Practitioner synthesis — StockEarnings.com Ride-the-Wave rules applied
@@ -143,6 +156,9 @@ AAPL_EARN_MODE_REGISTRY = {
 }
 
 MODE_REGISTRY = AAPL_EARN_MODE_REGISTRY
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"AAPLEarningsDrift": ["aapl_earn_10d", "aapl_earn_7d", "aapl_earn_sue1"]}
 
 
 # ============================================================

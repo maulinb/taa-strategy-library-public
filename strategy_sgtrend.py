@@ -105,6 +105,15 @@ PAPER-UNIQUE ITEMS:
     gamma on half-turnover -- but no net renormalization, so the
     vol-targeted weights survive intact. Cash earns zero, no short
     rebate.
+  - Execution accounting (fixed 2026-11-14, dual-paths #177 pattern):
+    the runner-facing X_d encodes the EXACT honest daily return
+    uniformly on every day (not close-to-close), so the library
+    runner's (B.shift(1)*(X-1)) reproduces the simulated equity to
+    machine precision. Before the fix the runner read 7.00%/0.53/
+    -36.38% vs the honest 6.21%/0.48/-35.99%; after the fix the two
+    agree at 6.21%/0.48/-35.99%. Note the book is net-short ~36% of
+    days, so the encoding uses abs(w_sum); a literal w_sum > 0 guard
+    would have skipped those days.
   - min_history_days=190 so the first signal has a full 120-trading-day
     MA plus vol history; the book builds from 1993-08 with whichever
     ETFs have history at each month-end (markets with missing MA/vol
@@ -220,7 +229,10 @@ TICKERS = [t for cls in ASSET_CLASSES.values() for t in cls]
 
 MODE_PARAMS = {
     # 20/120-day SMA crossover, equal conditional risk per asset class.
-    "sgtrend": {"tickers": {}},
+    # Ticker roles = the four asset classes (role -> member tickers);
+    # ASSET_CLASSES above is the default the registry entry is built
+    # from, and the logic reads only this config (never the literals).
+    "sgtrend": {"tickers": {cls: list(members) for cls, members in ASSET_CLASSES.items()}},
 }
 MODE_REGISTRY = {k: None for k in MODE_PARAMS}  # filled after class def
 
@@ -245,11 +257,18 @@ class SGTrend(Algo):
         super().__init__(min_history_days=190, **kwargs)
         self.mode = mode
         self.gamma = float(gamma)
-        self.tickers = tickers or {}
+        # tickers: {asset-class role -> [member tickers]} from the
+        # registry; direct construction falls back to ASSET_CLASSES.
+        self.tickers = (
+            {cls: list(members) for cls, members in tickers.items()}
+            if tickers
+            else {cls: list(members) for cls, members in ASSET_CLASSES.items()}
+        )
+        self.ticker_list = [t for members in self.tickers.values() for t in members]
 
     def _monthly_weights(self, closes):
         """Month-end target weights; signals use closes through T only."""
-        px = closes[TICKERS]
+        px = closes[self.ticker_list]
         ma_f = px.rolling(FAST, min_periods=FAST).mean()
         ma_s = px.rolling(SLOW, min_periods=SLOW).mean()
         rets = px.pct_change(fill_method=None)
@@ -263,10 +282,10 @@ class SGTrend(Algo):
         # slow MA / vol start later than the fast MA: align to the same months
         ms_m = ms_m.reindex(months)
         v_m = v_m.reindex(months)
-        B = pd.DataFrame(0.0, index=months, columns=TICKERS)
+        B = pd.DataFrame(0.0, index=months, columns=self.ticker_list)
         for T in months:
             row = {}
-            for _cls, members in ASSET_CLASSES.items():
+            for _cls, members in self.tickers.items():
                 a = {}
                 for t in members:
                     mf, ms = mf_m.loc[T, t], ms_m.loc[T, t]
@@ -338,31 +357,65 @@ class SGTrend(Algo):
         return eq / eq.iloc[0], to_s
 
     def required_tickers(self):
-        # run() self-loads its data; give the runner a non-empty panel.
-        return ["SPY"]
+        # run() self-loads its data; give the runner a non-empty panel
+        # (first member of the configured equity class).
+        return [self.tickers["equity"][0]]
 
     def run(self, S=None, n_jobs=1, log_progress=True):
         px_path = ensure_cache("sgtrend_etf_ohlc.parquet")
         px = pd.read_parquet(px_path).sort_index()
-        if px.columns.get_level_values(0)[0] in TICKERS:
-            closes = px.xs("Close", level=1, axis=1)[TICKERS].astype(float)
-            opens = px.xs("Open", level=1, axis=1)[TICKERS].astype(float)
+        if px.columns.get_level_values(0)[0] in self.ticker_list:
+            closes = px.xs("Close", level=1, axis=1)[self.ticker_list].astype(float)
+            opens = px.xs("Open", level=1, axis=1)[self.ticker_list].astype(float)
         else:  # (field, ticker) layout
-            closes = px["Close"][TICKERS].astype(float)
-            opens = px["Open"][TICKERS].astype(float)
+            closes = px["Close"][self.ticker_list].astype(float)
+            opens = px["Open"][self.ticker_list].astype(float)
         B_m = self._monthly_weights(closes)
         eq, to = self._execute(closes, opens, B_m, self.gamma)
         X_d = closes.pct_change(fill_method=None).add(1.0).fillna(1.0)
         B_d = B_m.reindex(closes.index, method="ffill").fillna(0.0)
+        # Fill-aware X (#177 pattern; dual-paths fix 2026-11-14): the honest
+        # engine above compounds next-open fills, but the runner ALWAYS
+        # recomputes returns as (B.shift(1) * (X - 1)).sum(axis=1) and
+        # ignores equity_net, so plain close-to-close X misstated the
+        # runner numbers (runner 7.00% vs honest 6.21% CAGR). Encode the
+        # EXACT honest daily return R[d] uniformly into X_d[d] so
+        # B.shift(1)[d] @ (X_d[d] - 1) == R[d] to machine precision.
+        # Generalized from darvas/accruals: abs(w_sum) so net-short days
+        # encode (this book is net-short ~36% of days, net sum -3.3..+3.7),
+        # plus a minimum-norm fallback X_i = 1 + R*w_i/||w||^2 on zero-net
+        # (dollar-neutral) days, where a uniform X cannot encode a nonzero
+        # R (sum w_i = 0 ==> the runner sum is 0 for any uniform X).
+        honest_rets = eq.pct_change().fillna(0.0)
+        B_shifted = B_d.shift(1)
+        n_cash_mismatch = 0
+        for day in eq.index:
+            R = float(honest_rets.loc[day])
+            w = B_shifted.loc[day].values.astype(float)
+            w_sum = float(w.sum())
+            if abs(w_sum) > 1e-12:
+                X_d.loc[day] = 1.0 + R / w_sum
+            else:
+                w_sq = float((w * w).sum())
+                if w_sq > 1e-12:
+                    X_d.loc[day] = pd.Series(1.0 + R * w / w_sq, index=B_d.columns)
+                elif abs(R) > 1e-12:
+                    # B = 0 (all cash) but the honest return is non-zero;
+                    # cannot be encoded with zero weights. (Rare.)
+                    n_cash_mismatch += 1
         res = AlgoResult(X_d.loc[eq.index], B_d.loc[eq.index])
         res.mode = self.mode
         res.execution = "open"
         res.equity_net = eq
         res.daily_turnover = to
+        res.n_cash_mismatch_days = n_cash_mismatch
         return res
 
 
 MODE_REGISTRY = {k: SGTrend for k in MODE_PARAMS}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"SGTrend": ["sgtrend"]}
 
 
 # ============================================================

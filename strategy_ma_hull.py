@@ -241,6 +241,9 @@ MAHULL_MODE_REGISTRY = {
 
 MODE_REGISTRY = MAHULL_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"MAHull": ["hull16_trend", "hull_cross", "hull_grad", "t3_8_trend", "zlema_cross", "zlema_trend"]}
+
 
 class MAHull(Algo):
     """Reduced-lag moving-average trend filters (HMA / T3 / ZLEMA)."""

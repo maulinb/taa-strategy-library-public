@@ -13,8 +13,9 @@ SOURCE:
     https://quantpedia.com/strategies/option-expiration-week-effect
     (read 2026-11-08). Primary paper: Chris T. Stivers and Licheng Sun,
     Journal of Banking & Finance, 2013 (earlier working paper). The
-    journal PDF is not in this repo; the public summary is the rule
-    source for the index timing version.
+    journal PDF is SSRN 1571786 (verified 2026-11-09; not yet
+    downloaded — SSRN blocks direct download); the public summary is
+    the rule source for the index timing version.
   - Replication status: LABELED RECONSTRUCTION of the public ETF rule.
     The published 9.3% / 8.7% / -15.14% / 0.61 figures are Quantpedia's
     indicative stock-level estimate for 1988-2010 (weekly return 0.528%
@@ -283,15 +284,14 @@ class OpexWeek(Algo):
         return result
 
     def run(self, prices: pd.DataFrame | None = None):
-        result = self.run_daily_direct(prices)
-        r = runner_simple_returns(result).dropna()
-        out = type("OpexResult", (), {})()
-        out.mode = self.mode
-        out.returns = r
-        out.equity = (1.0 + r).cumprod()
-        out.stats = perf(r)
-        out.result = result
-        return out
+        """Runner contract: return the AlgoResult (B/X) from run_daily_direct.
+
+        (2026-11-09) run() used to wrap the result in a bare OpexResult
+        object with .returns/.stats but no .B/.X, which the runner reads at
+        run_all_strategies.py:1614-1615. The wrapper is gone; main() now
+        computes its stats from the AlgoResult instead.
+        """
+        return self.run_daily_direct(prices)
 
 
 def main():
@@ -306,15 +306,16 @@ def main():
     )
     for mode in OPEXWEEK_MODE_REGISTRY:
         res = OpexWeek.from_registry(mode).run(px)
-        print(f"{mode}: {fmt_perf(res.stats)}")
+        r = runner_simple_returns(res).dropna()
+        print(f"{mode}: {fmt_perf(perf(r))}")
         if mode == "oef_tbill":
-            window = res.returns.loc[:"2010-12-31"]
+            window = r.loc[:"2010-12-31"]
             print(f"  OEF through 2010 only: {fmt_perf(perf(window))}")
             oef = px["OEF"].dropna()
             mask = hold_mask(oef.index, expiration_sessions(oef.index))
-            active = mask.loc[res.returns.index.intersection(mask.index)]
+            active = mask.loc[r.index.intersection(mask.index)]
             print(f"  fraction of sessions in OEF: {float(active.mean()):.3f}")
-            for ep in drawdown_episodes(res.returns, 3):
+            for ep in drawdown_episodes(r, 3):
                 print(f"  dd {ep['peak']} -> {ep['trough']} {ep['depth'] * 100:.2f}% recovered {ep['recovered']}")
     print("FMP filled:", fmp_report() or "none")
 

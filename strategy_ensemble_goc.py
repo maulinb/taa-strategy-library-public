@@ -24,14 +24,15 @@ returns at fixed weights, rebalanced daily:
 
 No lookahead: each sleeve's signals are computed strictly from data
 available at its own decision points; the blend only averages realized
-returns. Next-open execution: GGCE and Overnight pre-shift inside their
-own run_daily_direct; CDaR follows the library's Convention A (signal at
-close t earns from t+1), so the ensemble re-pairs that sleeve's
-decision-date weights with next-day returns in _run_sleeve -- the blend
-bypasses the runner's B.shift(1), and without this the CDaR sleeve would
-earn its own signal month-end's return (1-day lookahead, fixed
-2026-10-12; note: shifting the return series itself would only relabel
-dates, not remove the lookahead).
+returns. Execution: all three sleeves follow the library's Convention A
+(signal at close t earns from t+1), so the ensemble re-pairs each
+sleeve's decision-date weights with next-day returns in _run_sleeve --
+the blend bypasses the runner's B.shift(1), and without this a sleeve
+would earn its own signal month-end's return (1-day lookahead, fixed
+2026-10-12 for CDaR; note: shifting the return series itself would
+only relabel dates, not remove the lookahead). The ggce sleeve was
+"pre_shifted" until the 2026-11-14 Pattern-B fix (it shifted B inside
+run_daily_direct, double-lagging res.r); it is Convention-A now.
 
 SOURCE:
   - Status: ORIGINAL RESEARCH — ensemble study conducted 2026-10-12.
@@ -76,6 +77,22 @@ SOURCE:
     date alignment). Critically, the diversification benefit is
     preserved and stronger live: blend Sharpe 1.64 vs best live
     sleeve 1.16 (dSharpe +0.48), clearing the study's +0.43.
+  - Fix 2026-11-14 (Pattern-B double-lag, cf. #81/PR #83): the ggce
+    sleeve was tagged "pre_shifted" and its B re-paired inside the
+    ensemble; strategy_ggce.py pre-shifted its own B_d, so the ggce
+    sleeve double-lagged (decision first held t+2). ggce's B_d is now
+    decision-date aligned (Convention A) and the sleeve is retagged
+    "convention_a"; the ensemble's own timing was already correct.
+    Runner trial (data asof 2026-11-13, runner trimmed window
+    2019-06-28 -> 2026-11-13): goc_equal 11.11% / 1.67 / -9.54% (was
+    11.25% / 1.70 / -9.29%), goc_ggce50_overnight50 14.16% / 1.55 /
+    -14.08% (was 14.37% / 1.58 / -14.08%). The live-backtest figures
+    in the Validation paragraph above (9.40% / 1.64 / -11.47% for
+    goc_equal, full 2012-01-31 -> 2026-10-12 window) were measured
+    pre-fix and need re-measurement post-fix. The forensic-audit MAJOR
+    finding is resolved by this fix; the audit verdict flips MAJOR ->
+    CLEAN when data/library_ranking_prelim.csv (gitignored, not in the
+    repo) is updated at the next site-data rebuild.
 
 ALGORITHM INTUITION:
   The three sleeves make money from structurally different return
@@ -127,12 +144,14 @@ PAPER-UNIQUE ITEMS:
     cdar_90 — the modes used in the study.
 
 DRAWDOWN ANATOMY:
-  - Ensemble MaxDD -11.47% live (2012-01-31 → 2026-10-12);
-    -10.21% in the study's curve-based computation. Either way far
-    shallower than any sleeve's standalone worst (GGCE -17.21% live /
-    -18.76% study, Overnight -27.94% / -28.08%, CDaR -12.46% /
-    -12.15%) because the sleeves' drawdowns do not coincide. [observed
-    in validation]
+  - Ensemble MaxDD -9.54% on the post-fix runner trial window
+    (2019-06-28 -> 2026-11-13, goc_equal; peak 2020-01-17 -> trough
+    2020-03-19, recovered 2020-05-28). The full live-window figure
+    (-11.47%, 2012-01-31 -> 2026-10-12) was measured pre-fix and needs
+    re-measurement post-fix. Either way far shallower than any sleeve's
+    standalone worst (GGCE -18.76% post-fix, Overnight -27.94% /
+    -28.08%, CDaR -12.46% / -12.15%) because the sleeves' drawdowns
+    do not coincide. [observed in validation]
   - Component episodes (from sleeve docstrings / study):
     * GGCE worst: Feb–Apr 2025 — growth-cycle regime whipsaw.
     * Overnight worst: Jan–Apr 2020 — COVID crash crushed the
@@ -224,9 +243,12 @@ MODE_REGISTRY = {
                 "class": "GlobalGrowthCycleEnhanced",
                 "mode": "ggce_standard",
                 "weight": 1.0 / 3.0,
-                # ggce pre-shifts B inside run_daily_direct: res.r is already
-                # execution-shifted (signal at t earns from t+1). No shift here.
-                "exec": "pre_shifted",
+                # ggce follows Convention A since the 2026-11-14 Pattern-B
+                # fix (was "pre_shifted": run_daily_direct shifted B
+                # inside, double-lagging res.r through
+                # AlgoResult._recalculate). Re-paired below like the
+                # other sleeves.
+                "exec": "convention_a",
             },
             {
                 "class": "OvernightStrategy",
@@ -270,7 +292,7 @@ MODE_REGISTRY = {
             "from the ensemble study (12.43% / 1.58 / -14.53%)."
         ),
         "sleeves": [
-            {"class": "GlobalGrowthCycleEnhanced", "mode": "ggce_standard", "weight": 0.5, "exec": "pre_shifted"},
+            {"class": "GlobalGrowthCycleEnhanced", "mode": "ggce_standard", "weight": 0.5, "exec": "convention_a"},
             {"class": "OvernightStrategy", "mode": "overnight_momentum", "weight": 0.5, "exec": "convention_a"},
         ],
         "tickers": {
@@ -285,6 +307,9 @@ MODE_REGISTRY = {
         ),
     },
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"GOCEnsemble": ["goc_equal", "goc_ggce50_overnight50"]}
 
 
 # Map registry class names to actual classes for sleeve construction.
@@ -344,13 +369,15 @@ class GOCEnsemble(Algo):
     def _run_sleeve(self, spec, prices_daily, ohlcv=None):
         """Run one sleeve, return its daily price-relative Series.
 
-        Execution honesty: sleeves that pre-shift inside run_daily_direct
-        ("pre_shifted": ggce) have honest res.r already.
-        Convention-A sleeves ("convention_a": cdaropt, overnight since
-        2026-10-13) return res.r where the signal day's own return is
-        still credited, so decision-date weights are re-paired with
-        next-day returns here -- the ensemble blends realized returns
-        directly and never passes through the runner's B.shift(1).
+        Execution honesty: every sleeve is Convention-A (B[t] = weights
+        DECIDED at close t). The ensemble blends realized returns
+        directly and never passes through the runner's B.shift(1), so
+        decision-date weights are re-paired with next-day returns here
+        for every sleeve. (The ggce sleeve was "pre_shifted" until the
+        2026-11-14 Pattern-B fix: it shifted B inside run_daily_direct,
+        so res.r was double-lagged through AlgoResult._recalculate and
+        every ggce rebalance applied a trading day late. It now returns
+        decision-date B like the other sleeves.)
         """
         cls = _SLEEVE_CLASSES[spec["class"]]
         sleeve = cls.from_registry(spec["mode"])
@@ -360,7 +387,8 @@ class GOCEnsemble(Algo):
             res = sleeve.run_daily_direct(prices_daily)
         r = pd.Series(res.r, index=res.r.index).astype(float)
         if spec.get("exec") == "convention_a":
-            # Convention-A sleeve (cdaropt): B_d[t] holds the weights
+            # Convention-A sleeve (all sleeves since the 2026-11-14
+            # Pattern-B fix): B_d[t] holds the weights
             # DECIDED at close t. Honest execution pairs those weights
             # with the NEXT day's returns -- exactly the runner's
             # (B.shift(1) * (X - 1)) convention. Merely shifting res.r

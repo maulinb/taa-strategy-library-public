@@ -147,7 +147,8 @@ from algo import Algo
 from data.ensure_cache import ensure_cache
 from data.investable_universe import members_on
 from result import AlgoResult
-from trading_calendar import last_trading_days, month_end
+from taa_common.signals import month_ends_from_panel as _month_ends
+from trading_calendar import month_end
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
@@ -189,6 +190,9 @@ MADIST_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"MaDistanceAlgo": ["madist_topdecile", "madist_topquintile"]}
+
 
 # ============================================================
 # DATA LOADING
@@ -203,11 +207,6 @@ def _load_panels():
     px.columns = [c.replace(".", "-") for c in px.columns]
     _panel_cache["panels"] = px
     return px
-
-
-def _month_ends(px_daily):
-    """Last tradable day of each month (labels only; values unchanged)."""
-    return last_trading_days(px_daily.index[px_daily.notna().any(axis=1)])
 
 
 # ============================================================

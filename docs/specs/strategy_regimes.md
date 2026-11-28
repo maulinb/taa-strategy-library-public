@@ -52,6 +52,12 @@ daily panel from cumulated factor returns):
 | Momentum | `data/french_mom_monthly.parquet` | Monthly Mom (percent → /100) |
 | Macro | `data/regimes_macro_cache.parquet` | SPX_D, GS10, TB3MS, DCOILWTICO, PCOPPUSDM, VIXCLS, BOND_TR_D |
 
+SPX_D in the macro cache is sourced from the shared ^GSPC cache
+(`data/GSPC_daily.csv`, 1950→present, built by `pull_gspc_daily.py`);
+the FMP fallback was removed in #8 — it truncated the series to
+2006-11. A live Yahoo download is the fallback only when the cache
+file is missing/empty, and a series starting after 1970 fails loudly.
+
 French sentinel rows (−99.99/−999) are masked out (any |value| > 1.0).
 
 ## 4. The 7-variable macro state vector (paper transform applied)

@@ -227,6 +227,9 @@ WAFFR_MODE_REGISTRY = {
 
 MODE_REGISTRY = WAFFR_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"WaffrMomentum": ["waffr"]}
+
 MIN_ELIGIBLE = 50
 
 

@@ -24,6 +24,9 @@ signals — equivalent to the runner's default trim (warmup is trim-relative).
 | `qmdp_rotate` | 200d SMA bear proxy | QMDP-style: rotate to bonds in bear regime |
 | `regime_objective` | crisis = 20d vol > 2× 60d vol | Per-regime OBJECTIVES: crisis → min-vol-style mix; normal → max-Sharpe-style mix |
 | `hmm_5state` | 63d vol ann.; 3-yr (756d) percentile; 5 states | 5 vol states by percentile; immediate switching (no persistence filter) |
+| `gt_4state_ext` | 200d SMA; 63d vol ann. vs 75th pctile of trailing 252d; 12m return > 10% bull gate | Same as `gt_4state`; cash → TBILL (DTB3-accrued), TLT → VUSTX |
+| `qmdp_rotate_ext` | 200d SMA bear proxy | Same as `qmdp_rotate`; cash → TBILL (DTB3-accrued), AGG → VBMFX |
+| `regime_objective_ext_gcf` | crisis = 20d vol > 2× 60d vol | Same as `regime_objective`; cash → TBILL, TLT → VUSTX, GLD → GOLD (GC=F→GLD chain-link, seam 2004-11-18) |
 
 `MODE_REGISTRY = {k: RegimeV2 for k in MODE_PARAMS}` — modes map to the class;
 per-mode parameters come from `MODE_PARAMS` (tickers + roles; signal
@@ -234,3 +237,21 @@ from yfinance starting 2005-01-01.
    not interpreted.
 8. The docstring's DRAWDOWN ANATOMY episodes are generic/inferred for the
    strategy family, not measured per mode.
+
+## _ext modes (Nov 25, 2026 — low-drawdown batch D2)
+
+Held BIL cash legs are replaced by the synthetic DTB3-accrued T-bill series
+(`TBILL`, built from FRED DTB3 via `load_fred_with_fallback(force_local=True)`,
+monthly rate DTB3%/12 spread geometrically across trading days, PIT-fixed;
+same construction as `strategy_shu_jump.py`). Signals, thresholds and
+allocations are identical to the originals; the only changes are the cash
+leg (and, where noted, same-index fund swaps). Originals untouched.
+All figures are total-return legs from the trial-2 FILE_FILTER grading run
+(end 2026-11-23); overlap is the overlap-window (original's window) CAGR
+difference vs the original's throttled runner figure.
+
+| Mode | Window | CAGR / Sharpe / MaxDD-d | Overlap dCAGR | Notes |
+|---|---|---|---|---|
+| `gt_4state_ext` | 1993-01-29->2026-11-23 | 9.52% / 0.7794 / -24.69% | -0.47pp (+0.04pp post-warmup) | KNOWN DISCREPANCY: original warmup cash flatters the overlap; post-warmup match +0.04pp. |
+| `qmdp_rotate_ext` | 1993-01-29->2026-11-23 | 10.10% / 0.9947 / -23.89% | +0.21pp | No discrepancy. |
+| `regime_objective_ext_gcf` | 2000-08-31->2026-11-23 | 7.20% / 0.6553 / -31.30% | -0.04pp (MaxDD -1.74pp post-warmup) | KNOWN DISCREPANCY: MaxDD gap is the honest TLT->VUSTX leg-swap cost, not a bug. |

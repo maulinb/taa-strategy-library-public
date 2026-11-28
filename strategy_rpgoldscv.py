@@ -141,6 +141,9 @@ RPGOLDSCV_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"RPGoldSCV": ["rp_gold_scv", "rp_gold_scv_nofilter"]}
+
 
 # ============================================================
 # RP GOLD+SCV

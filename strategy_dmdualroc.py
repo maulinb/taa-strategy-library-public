@@ -111,10 +111,10 @@ MAINTENANCE NOTE FOR AI AGENTS:
 
 import numpy as np
 import pandas as pd
-import yfinance as yf
 
 from algo import Algo
 from result import AlgoResult
+from taa_common.loaders import load_prices_with_fallback
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
@@ -158,6 +158,9 @@ DMDR_MODE_REGISTRY = {
         ),
     },
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"DualMomentumRoC": ["dmdualroc"]}
 
 
 # ============================================================
@@ -282,18 +285,6 @@ class DualMomentumRoC(Algo):
 # ============================================================
 # DATA
 # ============================================================
-def load_prices_with_fallback(tickers, csv_path="data/taa_prices.csv"):
-    prices = pd.read_csv(csv_path, index_col=0, parse_dates=True)
-    missing = [t for t in tickers if t not in prices.columns]
-    if missing:
-        print(f"Downloading missing tickers from Yahoo: {missing}")
-        dl = yf.download(missing, start="1980-01-01", auto_adjust=True)["Close"]
-        if isinstance(dl.columns, pd.MultiIndex):
-            dl.columns = dl.columns.get_level_values(-1)
-        for t in missing:
-            prices[t] = dl[t]
-        prices = prices.sort_index()
-    return prices.ffill()
 
 
 # ============================================================

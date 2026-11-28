@@ -82,6 +82,18 @@ WHERE TO FIND RESULTS:
   - Strategy-specific: none — see paper map and full library run
   - Plots: plots/ (dashboard PNGs named by strategy)
 
+_ext MODES (Nov 25, 2026 - low-drawdown batch D2):
+  - gt_4state_ext: BIL cash leg -> synthetic DTB3-accrued TBILL; TLT -> VUSTX (same index, long Treasuries). Signals, thresholds and allocations identical to the original. Full-window 9.52%/0.7794/-24.69% (1993-01-29->2026-11-23). Overlap vs original: -0.47pp (+0.04pp post-warmup) CAGR. KNOWN DISCREPANCY: original warmup cash flatters the overlap; post-warmup match +0.04pp.
+  - qmdp_rotate_ext: BIL cash leg -> synthetic DTB3-accrued TBILL; AGG -> VBMFX (same index, total bond). Signals, thresholds and allocations identical to the original. Full-window 10.10%/0.9947/-23.89% (1993-01-29->2026-11-23). Overlap vs original: +0.21pp CAGR. No discrepancy.
+  - regime_objective_ext_gcf: BIL cash leg -> synthetic DTB3-accrued TBILL; TLT -> VUSTX (same index); GLD -> GOLD chain-linked in returns space: GC=F returns before 2004-11-18, GLD returns after (seam 2004-11-18, GC=F first valid 2000-08-30, GLD first valid 2004-11-18). The mode holds a futures contract, not bullion - label _gcf. Full-window 7.20%/0.6553/-31.30% (2000-08-31->2026-11-23). Overlap vs original: -0.04pp (MaxDD -1.74pp post-warmup) CAGR. KNOWN DISCREPANCY: MaxDD gap is the honest TLT->VUSTX leg-swap cost, not a bug.
+  Cash leg construction (all _ext modes): synthetic DTB3-accrued T-bill
+  series (TBILL) built from FRED DTB3 via load_fred_with_fallback
+  (force_local=True), monthly rate DTB3%/12 spread geometrically across
+  trading days, accruing at the prior month-end rate (PIT-fixed; same
+  construction as strategy_shu_jump.py). Standalone check 2007-05-30 to
+  2026-11-23: TBILL 1.52% vs BIL 1.41%/yr (+0.11pp, expense-ratio level).
+  Originals untouched by construction.
+
 MAINTENANCE NOTE FOR AI AGENTS:
   If you modify this strategy's logic, thresholds, universe, rebalance
   rules, or data sources, you MUST update the documentation sections
@@ -97,6 +109,8 @@ MAINTENANCE NOTE FOR AI AGENTS:
 """
 
 import logging
+import os
+from functools import lru_cache
 
 import numpy as np
 import pandas as pd
@@ -110,12 +124,83 @@ from trading_calendar import month_end
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
 # from the FRED caches; parquet/csv are files.
 DATA_SOURCES = {
-    "yahoo": ["AGG", "BIL", "GLD", "SPY", "TLT"],
+    "yahoo": ["AGG", "BIL", "GC=F", "GLD", "SPY", "TLT", "VBMFX", "VUSTX"],
     "fmp": [],
-    "fred": [],
+    "fred": ["DTB3"],
     "parquet": [],
     "csv": [],
 }
+
+
+def _repo_data_path(*parts):
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", *parts)
+
+
+@lru_cache(maxsize=1)
+def _load_dtb3():
+    """Daily 3-month T-bill rate (annualized %, FRED DTB3), local cache."""
+    from data_loader import load_fred_with_fallback
+
+    dtb3 = load_fred_with_fallback("DTB3", csv_path=_repo_data_path("fred_cache.csv"), force_local=True)
+    if dtb3 is None or dtb3.dropna().empty:
+        raise ValueError("FRED DTB3 unavailable — cannot build T-bill leg.")
+    return dtb3.ffill()
+
+
+def _synthetic_tbill_prices(dates: pd.DatetimeIndex, dtb3: pd.Series) -> pd.Series:
+    """Daily synthetic T-bill total-return price series.
+
+    Same PIT-fixed construction as strategy_shu_jump.py: monthly simple
+    return = (DTB3 annualized %) / 12, spread evenly (geometric) across
+    the month's trading days, accruing at the rate observed at the end of
+    month m-1 — the rate actually known when month m begins. Validated
+    Nov 2026: 1.52% CAGR vs BIL's 1.39% over 2007-05-30→2026-11-10
+    (gap ≈ BIL's expense ratio; the synthetic series carries no fund fee).
+    """
+    dtb3 = dtb3.reindex(dates).ffill().bfill()
+    me = dtb3.dropna(how="all").groupby(dtb3.dropna(how="all").index.to_period("M")).tail(1)
+    me.index = pd.DatetimeIndex(me.index).to_period("M").to_timestamp("M")
+    monthly_ret = me / 100.0 / 12.0
+    # Shift by one month: month m's accrual uses month m-1's month-end
+    # rate. The first month has no prior rate; the bfill below covers
+    # that single edge month.
+    monthly_ret = monthly_ret.set_axis(monthly_ret.index.to_period("M")).shift(1)
+    monthly_ret.index = monthly_ret.index.to_timestamp("M")
+    month_end = dates.to_period("M").to_timestamp("M")
+    months = pd.DatetimeIndex(sorted(set(month_end)))
+    r_m = monthly_ret.reindex(months).ffill().bfill()
+    n_days = month_end.value_counts()
+    r_m_day = r_m.reindex(month_end).to_numpy()
+    n_day = n_days.reindex(month_end).to_numpy()
+    r_d = (1.0 + r_m_day) ** (1.0 / n_day) - 1.0
+    return pd.Series(1.0 + r_d, index=dates).cumprod()
+
+
+@lru_cache(maxsize=1)
+def _load_gold_chain() -> pd.Series:
+    """Daily chain-linked gold price series ("GOLD").
+
+    GC=F (COMEX gold futures, in-panel from 2000-08-30) returns before
+    GLD's first valid date (2004-11-18), GLD returns after — spliced in
+    RETURNS space (audit §3.1 rule 2 + strategy_smartstack.py
+    `_splice_returns` precedent), so the _ext_gcf mode reproduces the
+    original to the digit on the overlap: post-2004-11-18 daily returns
+    are exactly GLD's. The mode holds a futures contract before the seam
+    and bullion after — labeled `_ext_gcf`, roll/contract difference
+    disclosed in the docstring.
+    """
+    from data_loader import load_prices_with_fallback
+
+    px = load_prices_with_fallback(["GC=F", "GLD"], csv_path=_repo_data_path("taa_prices.csv"), force_local=True)
+    ret = px.pct_change(fill_method=None)
+    gold_ret = ret["GC=F"].copy()
+    mask = ret["GLD"].notna()
+    gold_ret[mask] = ret["GLD"][mask]
+    first = px["GC=F"].first_valid_index()
+    gold = (1.0 + gold_ret.fillna(0.0)).cumprod().loc[first:]
+    gold.name = "GOLD"
+    return gold
+
 
 logger = logging.getLogger(__name__)
 
@@ -143,6 +228,33 @@ MODE_PARAMS = {
         "roles": {"risk": "SPY", "bond": "TLT", "cash": "BIL", "gold": "GLD"},
     },
     "hmm_5state": {"tickers": ["SPY", "BIL"], "roles": {"risk": "SPY", "cash": "BIL"}},
+    # _ext modes (low-drawdown extension, Nov 25 2026, batch D2):
+    #  - held BIL cash -> synthetic DTB3-accrued T-bill series ("TBILL",
+    #    built in run() from FRED DTB3 — same construction as
+    #    strategy_shu_jump.py), no duration change;
+    #  - TLT -> VUSTX (same index: long-term Treasury; audit §3.2:
+    #    +0.06pp/yr overlap CAGR) and AGG -> VBMFX (same index: Bloomberg
+    #    US Aggregate; -0.01pp/yr);
+    #  - regime_objective's GLD -> chain-linked GC=F→GLD ("GOLD", built
+    #    in run() by _load_gold_chain; GC=F returns before 2004-11-18,
+    #    GLD returns after, so the overlap reproduces the original to
+    #    the digit). Signals, thresholds, and allocations are identical
+    #    to the originals; only the legs' return series change.
+    "gt_4state_ext": {
+        "tickers": ["SPY", "TBILL", "VUSTX"],
+        "roles": {"risk": "SPY", "cash": "TBILL", "bond": "VUSTX"},
+        "fred": ["DTB3"],
+    },
+    "qmdp_rotate_ext": {
+        "tickers": ["SPY", "VBMFX", "TBILL"],
+        "roles": {"risk": "SPY", "bond": "VBMFX", "cash": "TBILL"},
+        "fred": ["DTB3"],
+    },
+    "regime_objective_ext_gcf": {
+        "tickers": ["SPY", "VUSTX", "TBILL", "GOLD"],
+        "roles": {"risk": "SPY", "bond": "VUSTX", "cash": "TBILL", "gold": "GOLD"},
+        "fred": ["DTB3"],
+    },
 }
 
 
@@ -158,6 +270,13 @@ class RegimeV2(Algo):
         self.roles = dict(MODE_PARAMS[mode].get("roles", {}))
         self.investable = list(self.tickers)
         self.all_assets = list(self.tickers)
+        if mode in ("gt_4state_ext", "qmdp_rotate_ext", "regime_objective_ext_gcf"):
+            # gem4/haa3 pattern: the runner restricts the handed panel to
+            # this mode's own universe, so run()'s blanket strip cannot
+            # re-bind the mode to the module-wide trim (BIL 2007). TBILL
+            # and GOLD are synthetic columns built in run() and absent
+            # from the price panel, so they never bind the trim.
+            self.PANEL_UNIVERSE = set(self.tickers)
 
     def init_weights(self, columns):
         """Initial weights: all zeros (uninvested) until first signal fires.
@@ -171,15 +290,26 @@ class RegimeV2(Algo):
     def run_daily_direct(self, prices_daily, initial_wealth=1.0):
         px = prices_daily[self.tickers].dropna(how="all")
 
-        if self.mode == "gt_4state":
+        # _ext modes run their base mode's engine (same rule, different
+        # legs); the registry key keeps the _ext identity in res.mode.
+        # Without this, "gt_4state_ext" matched no branch and fell into
+        # the else (_hmm_5state) — gt_4state_ext and qmdp_rotate_ext came
+        # out bit-identical in the first D2 trial (Nov 25 2026).
+        _m = self.mode
+        for _suf in ("_ext_gcf", "_ext"):
+            if _m.endswith(_suf):
+                _m = _m[: -len(_suf)]
+                break
+
+        if _m == "gt_4state":
             B_d = self._gt_4state(px)
-        elif self.mode == "ab_persistent":
+        elif _m == "ab_persistent":
             B_d = self._ab_persistent(px)
-        elif self.mode == "kritzman_turb":
+        elif _m == "kritzman_turb":
             B_d = self._kritzman(px)
-        elif self.mode == "qmdp_rotate":
+        elif _m == "qmdp_rotate":
             B_d = self._qmdp(px)
-        elif self.mode == "regime_objective":
+        elif _m == "regime_objective":
             B_d = self._regime_objective(px)
         else:
             B_d = self._hmm_5state(px)
@@ -190,6 +320,16 @@ class RegimeV2(Algo):
         return res
 
     def run(self, S, n_jobs=1, log_progress=True):
+        S = S.copy()
+        if "TBILL" in self.tickers:
+            # _ext modes: held cash is the synthetic DTB3-accrued T-bill
+            # series, built here over the handed panel's index. Originals
+            # (cash == "BIL") are untouched.
+            S["TBILL"] = _synthetic_tbill_prices(S.index, _load_dtb3())
+        if "GOLD" in self.tickers:
+            # _ext_gcf mode: chain-linked GC=F→GLD gold series (returns
+            # space, seam 2004-11-18). Originals are untouched.
+            S["GOLD"] = _load_gold_chain().reindex(S.index)
         S_clean, _ = self.strip_until_all_tickers_valid(S)
         return self.run_daily_direct(S_clean)
 
@@ -475,6 +615,21 @@ class RegimeV2(Algo):
 
 
 MODE_REGISTRY = {k: RegimeV2 for k in MODE_PARAMS}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "RegimeV2": [
+        "gt_4state",
+        "ab_persistent",
+        "kritzman_turb",
+        "qmdp_rotate",
+        "regime_objective",
+        "hmm_5state",
+        "gt_4state_ext",
+        "qmdp_rotate_ext",
+        "regime_objective_ext_gcf",
+    ],
+}
 
 
 def main():

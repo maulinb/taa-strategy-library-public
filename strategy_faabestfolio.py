@@ -10,6 +10,26 @@ SOURCE:
   - What we implemented: L=1·rank(4m R)+0.5·rank(4m V)+0.5·rank(4m C); top-3; negative 4m return → SHY.
   - Our deviations: V and C computed on trailing 84 trading days assumed (card says '4-month window'); GSG = paper's commodity fund.
   - Validation: Ours 8.00%/0.8959/-18.09% (2000-01-03→2026-10-08, MF proxies pre-ETF-inception) vs Blog card 10.00%/1.06/-24.40% (from 1985) — gap is window-driven (2013–26 much weaker than 1998–2012)
+  - EXTENDED MODE 2026-11-25 (low-drawdown audit §2, batch E2; NEW mode
+    only, original untouched): faa_bestfolio_top3_ext — VEA→EFA labeled
+    proxy (MSCI EAFE vs FTSE Developed All Cap ex US) + BND→AGG
+    same-index splice (both Bloomberg US Aggregate). Seam: EFA first
+    valid 2001-08-27, AGG 2003-09-29; _ext window starts 2006-11-30
+    (GSG 2006-07-21 + 4m window). Measured overlap costs (total-return
+    legs): EFA trails VEA by 0.45pp/yr CAGR (2007-07-26→2026-11-23,
+    monthly-return corr 0.996); AGG vs BND 0.00pp/yr
+    (2007-04-10→2026-11-23). Stress throttle: the original is locked in
+    at 0.5 (Oct-10 test IMPROVED); the _ext mode carries the same 0.5
+    factor (lowdd trial T3 rule; see throttle_additions_E2.csv).
+    Runner-verified window/figures (paper map): Runner-verified
+    (FILE_FILTER trial run 2, Nov 25, 2026, EXIT=0, 79 runs, 0 omitted):
+    faa_bestfolio_top3_ext 2006-11-30→2026-11-23, 6.34%/0.83/MaxDD-d
+    −14.68% (MaxDD-m −13.61%), monthly leg. Overlap vs
+    faa_bestfolio_top3 (2007-11-30→2026-11-23) +0.06pp CAGR — PASS (bar
+    0.30pp). MaxDD caveat (disclose per mode, T1 precedent): the _ext
+    MaxDD is 1.22pp deeper daily / 1.53pp deeper monthly — same 2015–16
+    episode, ext trough 2016-11-18 vs orig 2016-11-14 (EFA vs VEA in the
+    developed selloff).
 
 Created on Thu Oct  8 21:50:00 2026
 
@@ -115,7 +135,7 @@ from result import AlgoResult
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
 # from the FRED caches; parquet/csv are files.
 DATA_SOURCES = {
-    "yahoo": ["BND", "GSG", "SHY", "VEA", "VNQ", "VTI", "VWO"],
+    "yahoo": ["AGG", "BND", "EFA", "GSG", "SHY", "VEA", "VNQ", "VTI", "VWO"],
     "fmp": [],
     "fred": [],
     "parquet": [],
@@ -139,6 +159,35 @@ FAABESTFOLIO_MODE_REGISTRY = {
         ),
     },
 }
+
+# --- Low-drawdown _ext mode (Nov 25, 2026; lowdd_ext audit §2,
+# batch E2) --- Two fund swaps: VEA→EFA (developed ex-US; EFA tracks
+# the MSCI EAFE index vs VEA's FTSE Developed All Cap ex US — same
+# developed-ex-US exposure family, different index, so a labeled PROXY)
+# and BND→AGG (both track the Bloomberg US Aggregate index — a
+# same-index splice). Seam: EFA first valid 2001-08-27, AGG 2003-09-29;
+# the _ext window starts 2006-11-30 (next binder GSG 2006-07-21 + 4m
+# window / 84 trading days). Measured overlap costs (total-return legs):
+# EFA trails VEA by 0.45pp/yr CAGR on 2007-07-26→2026-11-23
+# (monthly-return corr 0.996); AGG vs BND 0.00pp/yr on
+# 2007-04-10→2026-11-23. Original mode untouched. Throttle: the original
+# is locked in at 0.5 (Oct-10 test IMPROVED); the _ext mode carries the
+# same 0.5 factor (lowdd trial T3 rule; see throttle_additions_E2.csv).
+FAABESTFOLIO_MODE_REGISTRY["faa_bestfolio_top3_ext"] = {
+    "label": "FAA BestFolio 7-asset (top 3, 4-month R/V/C) [extended: VEA→EFA proxy + BND→AGG splice]",
+    "tickers": {"cash": "SHY"},
+    "funds": ["VTI", "EFA", "AGG", "GSG", "VWO", "VNQ", "SHY"],
+    "top_n": 3,
+    "window_months": 4,
+    "citation": (
+        "Keller & van Putten (2012) via BestFolio Oct 2026; "
+        "L = rank(R) + 0.5*rank(V) + 0.5*rank(C), top 3; "
+        "negative 4-month picks -> SHY"
+    ),
+}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"FAABestFolio": ["faa_bestfolio_top3", "faa_bestfolio_top3_ext"]}
 
 TRADING_DAYS_4M = 84  # ~4 months of daily data for V and C
 
@@ -186,6 +235,13 @@ class FAABestFolio(Algo):
         self.mode = mode
 
         self.investable = sorted(set(self.funds))
+        # PANEL_UNIVERSE (Nov 25, 2026; gem4/haa3 pattern): run() blanket-
+        # strips the handed panel, so without this the runner's file-level
+        # ticker discovery (which scans the whole file, including the
+        # original's VEA/BND) would re-bind the _ext mode to VEA/BND
+        # inceptions. For the original this is behavior-neutral: the
+        # declared universe equals its own investable set.
+        self.PANEL_UNIVERSE = set(self.investable)
         self._start_date = None
 
     # --------------------------------------------------------

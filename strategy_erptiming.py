@@ -29,6 +29,11 @@ SOURCE:
     (mild lookahead on the last 1-2 months of earnings — documented, not
     corrected); (4) signals are monthly on index-level data, so "next-open"
     execution is replaced by signal-at-month-t-end / hold-during-month-t+1.
+  - Costs (2026-11-20, Maulin's direction): 2 bps one-way via the native
+    res.fee hook. Each mode ships twice: the plain mode is GROSS (res.fee
+    = 0) and the `<mode>_net` twin charges the 2bp cost — same rule, only
+    the cost accounting differs. The 60/40 benchmark in benchmark_table()
+    keeps the 2bp cost treatment.
   - Validation: see WHERE TO FIND RESULTS. No published return figure is
     replicated; the Maio correlation test and the Asness horse race are the
     validation targets.
@@ -99,7 +104,8 @@ WHERE TO FIND RESULTS:
   - Paper map: data/paper_algorithm_map.csv (search for strategy_erptiming —
     records our result vs the literature claims, both windows stated)
   - Strategy-specific validation: data/erp_timing_validation_YYYYMMDD.csv
-    (per-mode CAGR/Sharpe/MaxDD/turnover vs 60/40 and SPY benchmarks)
+    (per-mode CAGR/Sharpe/MaxDD/turnover vs 60/40 and SPY benchmarks;
+    benchmark_table() covers all 8 modes: 4 gross + 4 _net twins)
   - Input data: data/erp_inputs.csv (cached Shiller/multpl/FRED splice with
     source flags per column)
   - Plots: plots/ (dashboard PNGs named by strategy; never plotted before
@@ -126,6 +132,7 @@ import pandas as pd
 from algo import Algo
 from data.ensure_cache import ensure_cache
 from result import AlgoResult
+from taa_common.metrics import perf_stats
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
@@ -158,6 +165,28 @@ ERP_MODE_REGISTRY = {
         "label": "ERP gap binary + 10m momentum gate (HAA-style)",
         "description": "Mode 1 signal AND 10-month stock momentum > 0 to hold stocks.",
     },
+}
+
+# Fee twins (2026-11-20, Track 5, Maulin's direction): every fee-charging
+# mode ships as `<mode>_net` with the declared 2bp cost applied; the plain
+# mode is gross (res.fee = 0). The twin shares the base config exactly —
+# only `net_of_fee` / `base_mode` differ — so the rule is identical and
+# only the cost accounting changes. __init__ normalizes to base_mode.
+for _m in list(ERP_MODE_REGISTRY):
+    ERP_MODE_REGISTRY[_m + "_net"] = dict(ERP_MODE_REGISTRY[_m], net_of_fee=True, base_mode=_m)
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "ERPTiming": [
+        "erp_gap_binary",
+        "erp_gap_scaled",
+        "erp_ey_value",
+        "erp_gap_mom",
+        "erp_gap_binary_net",
+        "erp_gap_scaled_net",
+        "erp_ey_value_net",
+        "erp_gap_mom_net",
+    ]
 }
 
 DATA_PATH = ensure_cache("erp_inputs.csv")
@@ -195,9 +224,16 @@ class ERPTiming(Algo):
 
     def __init__(self, mode: str = "erp_gap_binary", **kwargs):
         super().__init__(**kwargs)
-        if mode.lower() not in ERP_MODE_REGISTRY:
+        key = mode.lower()
+        if key not in ERP_MODE_REGISTRY:
             raise ValueError(f"Unknown ERP timing registry mode: {mode}")
-        self.mode = mode.lower()
+        # Fee twins (2026-11-20): `<mode>_net` charges the declared 2bp
+        # cost; the plain mode is gross. Normalize to the base mode so the
+        # engine (exact `self.mode` branches in _compute_monthly_weights)
+        # is identical for both variants.
+        entry = ERP_MODE_REGISTRY[key]
+        self.net_of_fee = bool(entry.get("net_of_fee", False))
+        self.mode = entry.get("base_mode", key)
         self.investable = ["STOCKS", "BONDS"]
         self._inputs = None
         self._signals = None
@@ -293,7 +329,11 @@ class ERPTiming(Algo):
         res = AlgoResult(rel, B, initial_wealth=1.0)
         # Turnover cost via the native fee hook: 2 bps one-way on the
         # rebalance trade (|to_rebalance| ~= |d(stock weight)| monthly).
-        res.fee = TCOST_BPS / 1e4
+        # Fee twins (2026-11-20): only `<mode>_net` charges it; the plain
+        # mode is gross (res.fee = 0). The runner nets res.fee out of its
+        # summary stats, so the plain mode's runner figures are gross and
+        # the `_net` twin's are net of the 2bp cost.
+        res.fee = TCOST_BPS / 1e4 if self.net_of_fee else 0.0
         res.mode = self.mode
         res.monthly_returns = res.r - 1.0
         res.monthly_weights = B
@@ -334,12 +374,10 @@ def maio_gap_predictability(df: pd.DataFrame = None) -> dict:
 def _stats(monthly_ret: pd.Series) -> dict:
     r = monthly_ret.dropna()
     n = len(r)
-    yrs = n / 12.0
-    cagr = (1.0 + r).prod() ** (1.0 / yrs) - 1.0
-    sharpe = r.mean() / r.std() * np.sqrt(12.0) if r.std() > 0 else np.nan
     eq = (1.0 + r).cumprod()
-    dd = (eq / eq.cummax() - 1.0).min()
-    return {"CAGR": cagr, "Sharpe": sharpe, "MaxDD": dd, "n_months": n}
+    # Canonical definitions, proposal #34
+    s = perf_stats(eq)
+    return {"CAGR": s["CAGR"], "Sharpe": s["Sharpe"], "MaxDD": s["MaxDD"], "n_months": n}
 
 
 def benchmark_table() -> pd.DataFrame:

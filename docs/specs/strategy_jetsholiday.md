@@ -31,15 +31,14 @@ Per-mode ticker roles:
 
 | Mode | Roles |
 |---|---|
-| `jetsholiday_pre`, `jetsholiday_full` | `{"airlines": "JETS"}` |
-| `jetsholiday_spread` | `{"airlines": "JETS", "oil": "USO"}` |
+| `jetsholiday_pre`, `jetsholiday_full` | `{"airlines": "JETS", "calendar": "SPY"}` |
+| `jetsholiday_spread` | `{"airlines": "JETS", "oil": "USO", "calendar": "SPY"}` |
 
-**Code note:** `from_registry` pops and DISCARDS the `"tickers"` dict —
-the strategy body hardcodes the `JETS`/`USO` columns. The roles are
-documentary (and drive the runner's panel construction); changing them
-in the registry alone would not change behavior. **Reviewer: consider
-routing the body through the roles for consistency with the
-ticker-role convention.**
+**Code note (wired 2026-11-14):** the strategy body now reads the
+`tickers` roles (`airlines`, `oil`, `calendar`) from the mode config;
+`from_registry` passes them through, so changing a role in the registry
+changes behavior. `calendar` (SPY) is the trading-day calendar proxy,
+never held.
 
 **Holiday calendar:** `data/nyse_scheduled_holidays.csv` — the eight
 recurring U.S. market holidays (New Year's Day, MLK Jr. Day,

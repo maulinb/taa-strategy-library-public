@@ -184,6 +184,9 @@ NIGHTMOM_MODE_REGISTRY = {
 
 MODE_REGISTRY = NIGHTMOM_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"OvernightMomentum": ["overnight_mom_top10", "overnight_mom_longshort"]}
+
 
 class OvernightMomentum(Algo):
     PRICE_TYPE = "absolute"

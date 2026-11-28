@@ -84,6 +84,50 @@ SOURCE:
   - Our deviations: Rule choices (lookbacks, top-N, vol target) are ours; shorting costs NOT modeled (gross overstates net); flat-Close fallback when OHLC missing (results meaningless — warned).
   - Validation: Haghani index-level figure: SPY overnight $1 -> $17.17 over ~30y vs intraday $1 -> $1.21 (roughly 9-10%/yr unlevered overnight) — compare our haghani_overnight leg against that, not the 38%/yr stock-level L/S figure.
   - NOTE 2026-10-13: overnight_momentum mode no longer applies an internal .shift(1) (was skipping the first overnight leg after every daily signal under the runner's B.shift(1)). main() now uses B.shift(1).
+  - Data (Nov 2026): OHLC comes from the frozen cached panel
+    data/overnight_ohlc.parquet (builder data/pull_overnight_ohlc.py,
+    registered in data/ensure_cache.py) — the file no longer calls
+    yf.download at run time. The live pull bypassed TAA_OFFLINE=1
+    (yfinance via curl_cffi/libcurl) and moved the End date 11-13 ->
+    11-17 between runs, so the frozen-vintage claim did not hold for
+    these modes. The panel file is tracked in git (sgtrend precedent)
+    so the vintage is pinned; rebuild/top-up is via the builder.
+  - EXTENDED MODES 2026-11-25 (low-drawdown audit §2, batch E2; NEW modes
+    only, originals unchanged): overnight_momentum_ext,
+    haghani_overnight_ext, sector_overnight_ls_ext — same rules, earlier
+    windows via the separate extended-vintage panel
+    data/overnight_ohlc_ext.parquet (builder
+    data/pull_overnight_ohlc_ext.py, registered in
+    data/ensure_cache.py). Inception dates verified from the parquet
+    FILE BYTES (Nov 25, 2026; the audit §10 item 5 warned the docstring
+    dates were unverified): SPY 1993-01-29; 9 sector ETFs 1998-12-22
+    (XLB/XLE/XLF/XLI/XLK/XLP/XLU/XLV/XLY); XLC 2018-06-19; XLRE
+    2015-10-08; BIL 2007-05-30. The ext panel is 8514 rows,
+    1993-01-29 -> 2026-11-24 (tail truncated at the last complete close;
+    the partial current-day row is dropped). Its 2005-01-03 -> 2026-11-18
+    slice is VERBATIM from data/overnight_ohlc.parquet (max abs diff 0.0
+    vs the original file) — a fresh download differs by ~1e-6 relative
+    (float rounding) and would break the overlap bar. New earliest
+    starts: haghani_overnight_ext 1993-01-29; overnight_momentum_ext
+    1998-12-23; sector_overnight_ls_ext 1998-12-22 (runner-verified; the
+    21d/63d lookbacks signal from the first available days). The
+    original parquet is byte-identical (md5
+    39d3476e930e08430d75feaf263c37ac at build time).
+    Runner-verified windows/figures (paper map): Runner-verified
+    (FILE_FILTER trial run 2, Nov 25, 2026, EXIT=0, 79 runs, 0 omitted),
+    daily leg, overnight only: overnight_momentum_ext 1998-12-23→
+    2026-11-24, 16.03%/1.54/MaxDD-d −27.94% (MaxDD-m −22.54%);
+    haghani_overnight_ext 1993-01-29→2026-11-24, 10.18%/0.96/MaxDD-d
+    −32.79% (MaxDD-m −32.79%); sector_overnight_ls_ext 1998-12-22→
+    2026-11-24, 11.81%/1.33/MaxDD-d −18.34% (MaxDD-m −17.01%). Overlap
+    vs originals: +0.00pp CAGR on all three — EXACT reproduction to the
+    digit (CAGR and both MaxDDs identical), as designed: the ext panel's
+    2005-01-03→2026-11-18 slice is verbatim from the original parquet.
+    Note the _ext windows end 2026-11-24 (ext panel) vs the originals'
+    2026-11-18 (original panel ends there); runner-verified starts are
+    1998-12-23 / 1993-01-29 / 1998-12-22 (the 21d/63d lookbacks signal
+    from the first available days — earlier than the 1999-01-22 /
+    1999-03-31 first estimated).
 
 ALGORITHM INTUITION:
   Bets that returns accrue unevenly across the trading day: the overnight drift anomaly (Haghani et al.) says most of the equity premium arrives while the market is closed. Holding only the overnight leg (buy close, sell open) harvests that drift while dodging intraday drawdowns. The momentum variants bet the overnight leg itself is persistent — sectors with strong overnight runs keep running overnight.
@@ -133,16 +177,20 @@ import sys
 
 import numpy as np
 import pandas as pd
-import yfinance as yf
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from algo import Algo
+from data.ensure_cache import ensure_cache
 from result import AlgoResult
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
 # from the FRED caches; parquet/csv are files.
+# Nov 2026: OHLC now comes from the cached panel (parquet) — the file no
+# longer calls yf.download at run time (see _load_ohlc_panel). The yahoo
+# tickers stay declared: the runner's Close frame (frozen taa_prices.csv)
+# still feeds the Close-only fallback in _get_ohlcv_panel.
 DATA_SOURCES = {
     "yahoo": [
         "BIL",
@@ -161,7 +209,7 @@ DATA_SOURCES = {
     ],
     "fmp": [],
     "fred": [],
-    "parquet": [],
+    "parquet": ["overnight_ohlc.parquet", "overnight_ohlc_ext.parquet"],
     "csv": [],
 }
 
@@ -214,8 +262,9 @@ ASSUMPTIONS = [
     "earns 0%, consistent with the repo CASH = flat 1.0 convention; "
     "samples are not truncated to BIL inception.",
     "A4: Borrow, shorting costs, market-on-open/close slippage and "
-    "transaction costs are NOT modelled (fee = 0, as elsewhere in the "
-    "library). This applies in particular to the retained short leg "
+    "transaction costs are NOT modelled (fee = 0 for this strategy; "
+    "where a strategy declares a fee the runner nets it since "
+    "2026-11-19). This applies in particular to the retained short leg "
     "of sector_overnight_ls: its gross figures are upper bounds, not "
     "net expectations. Overnight modes trade every day: turnover is "
     "extreme.",
@@ -225,27 +274,93 @@ ASSUMPTIONS = [
     "days, rebalanced monthly, following the library's monthly-signal "
     "convention (cf. strategy_volmanaged.py, strategy_volume.py). "
     "The source papers trade at higher frequency; this is a deviation.",
-    "A7: If yfinance is unavailable, _get_ohlcv_data falls back to a "
-    "flat OHLC frame built from Close (overnight legs = 0) with a "
-    "printed warning, mirroring strategy_volume.py's synthetic-volume "
-    "fallback. Results from that fallback are meaningless.",
+    "A7: OHLC comes from the frozen cached panel data/overnight_ohlc.parquet "
+    "(builder data/pull_overnight_ohlc.py; registered in data/ensure_cache.py). "
+    "Nov 2026: the file previously called yf.download at run time, which "
+    "bypassed TAA_OFFLINE=1 (yfinance via curl_cffi/libcurl) and moved the "
+    "End date 11-13 -> 11-17 between runs. If the panel is missing and the "
+    "run is offline, ensure_cache raises FileNotFoundError naming the builder "
+    "instead of silently pulling live data. The Close-only flat-OHLC fallback "
+    "below applies ONLY when a ticker is absent from the panel but present in "
+    "the runner's Close frame (overnight legs = 0); results from that "
+    "fallback are meaningless.",
+    "A8: _ext modes (Nov 25, 2026; lowdd batch E2) read the separate "
+    "extended-vintage panel data/overnight_ohlc_ext.parquet (builder "
+    "data/pull_overnight_ohlc_ext.py; 1993+). The 2005-01-03 -> 2026-11-18 "
+    "slice is copied VERBATIM from overnight_ohlc.parquet so the overlap "
+    "window reproduces the originals to the digit; pre-2005 rows are a "
+    "fresh yfinance download. Per-mode panel file lives in MODE_PARAMS; "
+    "_load_ohlc_panel caches per filename. The original panel is "
+    "byte-identical — original modes keep their 2005 windows.",
 ]
 
 SECTORS = ["XLK", "XLF", "XLE", "XLV", "XLY", "XLP", "XLI", "XLB", "XLU", "XLRE", "XLC"]
 
 MODE_PARAMS = {
-    "yz_volmanaged": {"tickers": ["SPY", "BIL"]},
-    "overnight_momentum": {"tickers": SECTORS},
-    "haghani_overnight": {"tickers": ["SPY"]},
-    "sector_overnight": {"tickers": SECTORS},
-    "sector_overnight_top": {"tickers": SECTORS},
-    "sector_overnight_ls": {"tickers": SECTORS},
+    "yz_volmanaged": {"tickers": ["SPY", "BIL"], "panel": "overnight_ohlc.parquet"},
+    "overnight_momentum": {"tickers": SECTORS, "panel": "overnight_ohlc.parquet"},
+    "haghani_overnight": {"tickers": ["SPY"], "panel": "overnight_ohlc.parquet"},
+    "sector_overnight": {"tickers": SECTORS, "panel": "overnight_ohlc.parquet"},
+    "sector_overnight_top": {"tickers": SECTORS, "panel": "overnight_ohlc.parquet"},
+    "sector_overnight_ls": {"tickers": SECTORS, "panel": "overnight_ohlc.parquet"},
+    # --- Low-drawdown _ext modes (Nov 25, 2026; batch E2) ---
+    # Same rules, earlier windows via the extended-vintage panel.
+    # Inception dates verified from the parquet file bytes (not the
+    # builder script): SPY 1993-01-29; 9 sector ETFs 1998-12-22
+    # (XLB/XLE/XLF/XLI/XLK/XLP/XLU/XLV/XLY); XLC 2018-06-19;
+    # XLRE 2015-10-08; BIL 2007-05-30. New earliest starts:
+    # haghani_overnight_ext 1993-01-29 (SPY + 1d); overnight_momentum_ext
+    # 1998-12-23 (9 sectors 1998-12-22; the 21d momentum signals from the
+    # first available days);
+    # sector_overnight_ls_ext 1998-12-22 (9 sectors; the 63d ranking
+    # signals from the first available days).
+    "overnight_momentum_ext": {"tickers": SECTORS, "panel": "overnight_ohlc_ext.parquet"},
+    "haghani_overnight_ext": {"tickers": ["SPY"], "panel": "overnight_ohlc_ext.parquet"},
+    "sector_overnight_ls_ext": {"tickers": SECTORS, "panel": "overnight_ohlc_ext.parquet"},
+}
+
+# _ext -> base rule mapping (Nov 25, 2026; batch E2): the _ext modes share
+# their base mode's rule EXACTLY — only the OHLC panel vintage differs
+# (MODE_PARAMS "panel", loaded via self._panel_file). run_daily_direct
+# dispatches on the mapped rule mode; res.mode keeps the _ext name so the
+# runner keys results under the _ext label.
+_EXT_RULE = {
+    "overnight_momentum_ext": "overnight_momentum",
+    "haghani_overnight_ext": "haghani_overnight",
+    "sector_overnight_ls_ext": "sector_overnight_ls",
 }
 
 ANN = 252
 YZ_WINDOW = 21  # Yang-Zhang estimation window (trading days)
 MOM_WINDOW = 63  # overnight-momentum lookback (trading days)
 TOP_N = 3  # sectors held in the top / long-short modes
+
+
+# Frozen OHLC panel (Nov 2026): data/overnight_ohlc.parquet, (ticker, field)
+# MultiIndex columns, Open/High/Low/Close/Volume, adjusted
+# (auto_adjust=True at build time), 2005-01-01+. Loaded once per process
+# (atrtiming-style module cache). ensure_cache builds it on first use
+# when online; under TAA_OFFLINE=1 a missing panel raises FileNotFoundError
+# naming the builder instead of silently pulling live data.
+# _ext modes (Nov 25, 2026; batch E2) read data/overnight_ohlc_ext.parquet
+# (1993+; same layout; 2005-01-03 -> 2026-11-18 slice verbatim from the
+# original). _load_ohlc_panel caches per filename.
+_OHLC_CACHE = {}
+
+
+def _load_ohlc_panel(filename="overnight_ohlc.parquet"):
+    """Load the cached overnight OHLC panel (see data/pull_overnight_ohlc.py).
+
+    filename selects the vintage: the original panel (2005+) or the
+    extended-vintage twin (1993+, data/pull_overnight_ohlc_ext.py) used
+    by the _ext modes. Cached per filename.
+    """
+    if filename in _OHLC_CACHE:
+        return _OHLC_CACHE[filename]
+    px = pd.read_parquet(ensure_cache(filename)).sort_index()
+    px.index = pd.to_datetime(px.index).tz_localize(None)
+    _OHLC_CACHE[filename] = px
+    return px
 
 
 def _yang_zhang_vol(ohlc, window=YZ_WINDOW):
@@ -284,35 +399,47 @@ class OvernightStrategy(Algo):
         self.tickers = list(MODE_PARAMS[mode]["tickers"])
         self.investable = list(self.tickers)
         self.all_assets = list(self.tickers)
+        # Per-mode OHLC panel vintage (Nov 25, 2026; batch E2): originals
+        # read overnight_ohlc.parquet (2005+); _ext modes read the
+        # extended-vintage twin (1993+). Defaults to the original panel.
+        self._panel_file = MODE_PARAMS[mode].get("panel", "overnight_ohlc.parquet")
 
     @classmethod
     def from_registry(cls, mode="haghani_overnight", **kwargs):
         return cls(mode=mode, **kwargs)
 
-    # ── data (mirrors strategy_volume.py::_get_volume_data) ──────────
+    # ── data: cached OHLC panel (see _load_ohlc_panel) ─────────────────
     def _get_ohlcv_data(self, ticker):
-        """Get OHLCV for one ticker; flat-Close fallback with warning."""
+        """One ticker's OHLCV from the cached panel; None if absent.
+
+        A missing panel under TAA_OFFLINE=1 raises FileNotFoundError out
+        of ensure_cache (loud, names the builder) — it is NOT swallowed
+        into the Close-only fallback below.
+        """
         try:
-            data = yf.download(ticker, start="2005-01-01", auto_adjust=True, progress=False, threads=False)
-            if isinstance(data.columns, pd.MultiIndex):
-                data.columns = data.columns.get_level_values(0)
+            panel = _load_ohlc_panel(self._panel_file)
+        except FileNotFoundError:
+            raise
+        try:
+            data = panel[ticker].copy()
             data = data[["Open", "High", "Low", "Close", "Volume"]]
             if data.dropna(how="all").empty:
-                raise ValueError("empty download")
+                return None
             return data
-        except Exception as _e:
+        except (KeyError, ValueError, TypeError) as _e:
             logging.getLogger(__name__).warning(
-                "strategy_overnight.py:266 download swallowed %s: %s", type(_e).__name__, _e
+                "strategy_overnight.py: cached panel has no usable OHLCV for %s: %s", ticker, _e
             )
             return None
 
     def _get_ohlcv_panel(self, ohlcv=None, prices_daily=None):
         """Return {ticker: OHLCV DataFrame} for self.tickers.
 
-        ohlcv may be a dict {ticker: DataFrame} (tests / runner) or a
-        yfinance MultiIndex frame. Otherwise each ticker is fetched
-        with _get_ohlcv_data, exactly as strategy_volume.py fetches
-        volume inside the strategy file (no new shared loader).
+        ohlcv may be a dict {ticker: DataFrame} (tests / runner /
+        ensemble sleeve) or a yfinance MultiIndex frame. Otherwise
+        each ticker is sliced from the cached panel by _get_ohlcv_data
+        (data/overnight_ohlc.parquet via ensure_cache) — no live
+        download at run time (Nov 2026).
         """
         panel = {}
         if isinstance(ohlcv, dict):
@@ -414,9 +541,12 @@ class OvernightStrategy(Algo):
         tickers = [t for t in self.tickers if t in panel]
         on_ret, intra_ret, close_ret = self._legs(panel, tickers)
 
-        if self.mode == "yz_volmanaged":
+        # _ext modes run their base mode's rule (see _EXT_RULE above);
+        # only the panel vintage differs.
+        rule_mode = _EXT_RULE.get(self.mode, self.mode)
+        if rule_mode == "yz_volmanaged":
             X_d, B_d, leg = self._yz_volmanaged(panel, close_ret)
-        elif self.mode == "overnight_momentum":
+        elif rule_mode == "overnight_momentum":
             # Daily version: 21d overnight momentum, top-3. Signal formed
             # at Close_t; Convention A keeps B decision-aligned (B[t] =
             # sig[t]) so the runner's B.shift(1) lets it earn the overnight
@@ -430,22 +560,22 @@ class OvernightStrategy(Algo):
             B_d = sig.fillna(0.0)
             X_d = on_ret.add(1.0).fillna(1.0)[B_d.columns]
             leg = "overnight"
-        elif self.mode == "sector_overnight_top":
+        elif rule_mode == "sector_overnight_top":
             B_d = self._ranked_overnight(on_ret, long_only_top=True)
             X_d = on_ret.add(1.0).fillna(1.0)[B_d.columns]
             leg = "overnight"
-        elif self.mode == "sector_overnight_ls":
+        elif rule_mode == "sector_overnight_ls":
             B_d = self._ranked_overnight(on_ret, long_only_top=False)
             X_d = on_ret.add(1.0).fillna(1.0)[B_d.columns]
             leg = "overnight"
-        elif self.mode == "sector_overnight":
+        elif rule_mode == "sector_overnight":
             # Equal weight over the sectors actually trading that day
             # (XLRE/XLC enter at inception, never backfilled - A5).
             avail = pd.DataFrame({t: panel[t]["Close"].reindex(on_ret.index).notna() for t in tickers})
             B_d = avail.div(avail.sum(axis=1).replace(0, np.nan), axis=0).fillna(0.0)
             X_d = on_ret.add(1.0).fillna(1.0)[tickers]
             leg = "overnight"
-        elif self.mode == "haghani_overnight":
+        elif rule_mode == "haghani_overnight":
             B_d = pd.DataFrame(1.0, index=on_ret.index, columns=["SPY"])
             X_d = on_ret.add(1.0).fillna(1.0)[["SPY"]]
             leg = "overnight"
@@ -467,23 +597,38 @@ class OvernightStrategy(Algo):
         # Same thin wrapper as strategy_haa3.py: run() delegates to
         # run_daily_direct, so run_all_strategies.py's algo.run(sub)
         # works without any core change. S is the runner's Close frame;
-        # OHLCV is fetched inside the file (strategy_volume.py style).
+        # OHLCV comes from the cached panel (see _load_ohlc_panel).
         return self.run_daily_direct(S)
 
 
 MODE_REGISTRY = {k: OvernightStrategy for k in MODE_PARAMS}
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "OvernightStrategy": [
+        "yz_volmanaged",
+        "overnight_momentum",
+        "haghani_overnight",
+        "sector_overnight",
+        "sector_overnight_top",
+        "sector_overnight_ls",
+        "overnight_momentum_ext",
+        "haghani_overnight_ext",
+        "sector_overnight_ls_ext",
+    ],
+}
+
 
 def main():
     from utils_plotting import compute_stats
 
+    # Closes come from each mode's own cached panel (not a live download),
+    # floored at 2010-01-01 to preserve the standalone diagnostic's
+    # historical window.
     for mode in MODE_PARAMS:
-        tickers = MODE_PARAMS[mode]["tickers"]
+        panel_file = MODE_PARAMS[mode].get("panel", "overnight_ohlc.parquet")
+        close = _load_ohlc_panel(panel_file).xs("Close", axis=1, level=1).sort_index().loc["2010-01-01":]
         print(f"\nRunning {mode}...")
-        px = yf.download(tickers, start="2010-01-01", auto_adjust=True, progress=False)
-        close = px["Close"]
-        if isinstance(close.columns, pd.MultiIndex):
-            close.columns = close.columns.get_level_values(-1)
         algo = OvernightStrategy.from_registry(mode)
         try:
             res = algo.run_daily_direct(close.ffill())

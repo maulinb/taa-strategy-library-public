@@ -166,6 +166,9 @@ MULTIFACTOR_RISK_MODE_REGISTRY = {
 
 MODE_REGISTRY = MULTIFACTOR_RISK_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"MultifactorRisk": ["multifactor_risk"]}
+
 
 class MultifactorRisk(Algo):
     """Closed-form TE-targeted multifactor portfolio (CDT 2020)."""

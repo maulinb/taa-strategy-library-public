@@ -10,6 +10,37 @@ SOURCE:
   - Our deviations: None for the vanilla rule; the cash_filter variant is a bonus extension by the implementer.
   - Validation: Ours 12.87%/0.9559/-35.08% (2007-02-28→2026-10-08); Sep2026 ours 1.16% vs Scoreboard 1.20%; YTD2026 ours 18.42% vs Scoreboard 16.70% — excellent
   - 2026-10-12: execution timing standardized to Convention A (t+1; this file was missed by the earlier batches). Post-fix: standard 12.82%/0.95/-35.33%, cash_filter 12.67%/0.95/-35.33% (2007-02-28→2026-10-12).
+  - EXTENDED MODES 2026-11-25 (low-drawdown audit §2, batch E2; NEW modes
+    only, originals unchanged): adaptive6040_standard_ext,
+    adaptive6040_cash_filter_ext — defensive commodity leg DBC→PCRIX.
+    Seam: PCRIX first valid 2002-07-01; _ext window starts 2005-11-30
+    (GLD 2004-11-18 + 13 month-ends). Measured overlap cost (total-return
+    legs, 2006-02-06→2026-11-23): PCRIX trails DBC by −0.53pp/yr CAGR,
+    monthly-return corr 0.907. KNOWN DISCREPANCY: PCRIX tracks the
+    Bloomberg Commodity index with TIPS collateral vs DBC's DBIQ
+    Optimum Yield index — a labeled PROXY, not a same-index splice.
+    Stress throttle: the originals are locked in at 0.5
+    (data/stress_throttle_map.csv, Oct-10 test IMPROVED); the _ext modes
+    carry the same 0.5 factor (lowdd trial T3 rule; see
+    throttle_additions_E2.csv). Runner-verified windows/figures
+    (paper map): Runner-verified (FILE_FILTER trial run 2, Nov 25, 2026,
+    EXIT=0, 79 runs, 0 omitted), daily leg: adaptive6040_standard_ext
+    2005-11-30→2026-11-23, 11.75%/1.00/MaxDD-d −25.46% (MaxDD-m −20.01%);
+    adaptive6040_cash_filter_ext same window, 11.70%/1.00/MaxDD-d −25.46%
+    (MaxDD-m −20.01%). Overlap vs originals (2007-02-28→2026-11-23):
+    −1.02pp / −0.93pp CAGR — FAIL (bar 0.30pp). Decomposed by the T3
+    method (standalone run_daily_direct + apply_stress_throttle,
+    curves reproduced to 0.0 max|diff|): clean swap gap −1.00pp /
+    −0.92pp, throttle interaction −0.02pp / −0.01pp (negligible — the
+    throttle is NOT the cause). Cause: defensive-sleeve SELECTION flips
+    — holdings differ in 96/237 and 86/237 overlap months (the mode picks
+    one defensive asset by momentum; PCRIX's momentum profile flips the
+    winner: orig holds DBC 27–39% where the ext holds TLT 40%, or orig
+    TLT where the ext holds PCRIX 38%). The fund-level −0.53pp/yr
+    understates the mode effect because the selection changes which
+    asset is held at 40%. KNOWN DISCREPANCY: the _ext modes trail their
+    originals by ~1pp/yr on the overlap — the PCRIX proxy is a worse
+    defensive sleeve in this rule, not just a worse leg.
 
 Created on Fri Oct  9 2026
 
@@ -107,7 +138,7 @@ from result import AlgoResult
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
 # from the FRED caches; parquet/csv are files.
 DATA_SOURCES = {
-    "yahoo": ["DBC", "GLD", "SHY", "SPY", "TLT"],
+    "yahoo": ["DBC", "GLD", "PCRIX", "SHY", "SPY", "TLT"],
     "fmp": [],
     "fred": [],
     "parquet": [],
@@ -140,6 +171,38 @@ ADAPTIVE6040_MODE_REGISTRY = {
             "Bonus variant: 40% sleeve to SHY when the winning defensive asset's aggregated momentum is negative"
         ),
     },
+}
+
+# --- Low-drawdown _ext modes (Nov 25, 2026; lowdd_ext audit §2,
+# batch E2) --- Labeled proxy extensions: defensive commodity leg
+# DBC→PCRIX (different commodity index + TIPS collateral; monthly-return
+# corr 0.907, fund-level overlap cost −0.53pp/yr CAGR on 2006-02-06→
+# 2026-11-23 — a labeled PROXY, not a same-index splice). Seam: PCRIX
+# first valid 2002-07-01; the _ext window starts 2005-11-30 (next binder
+# GLD 2004-11-18 + 13 month-ends). Original modes are untouched.
+# Throttle: the originals are locked in at 0.5 in
+# data/stress_throttle_map.csv (Oct-10 test IMPROVED); the _ext modes
+# carry the same 0.5 factor (lowdd trial T3 rule) — see
+# throttle_additions_E2.csv and the mode docstring note in SOURCE.
+_ADAPTIVE6040_EXT_BASES = {
+    "adaptive6040_standard_ext": "adaptive6040_standard",
+    "adaptive6040_cash_filter_ext": "adaptive6040_cash_filter",
+}
+for _ext, _base in _ADAPTIVE6040_EXT_BASES.items():
+    _cfg = dict(ADAPTIVE6040_MODE_REGISTRY[_base])
+    _cfg["defensive_assets"] = ["TLT", "GLD", "PCRIX"]
+    _cfg["label"] = _cfg.get("label", _base) + " [extended: DBC→PCRIX proxy]"
+    ADAPTIVE6040_MODE_REGISTRY[_ext] = _cfg
+del _ext, _base, _cfg, _ADAPTIVE6040_EXT_BASES
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "Adaptive6040": [
+        "adaptive6040_standard",
+        "adaptive6040_cash_filter",
+        "adaptive6040_standard_ext",
+        "adaptive6040_cash_filter_ext",
+    ]
 }
 
 
@@ -192,6 +255,13 @@ class Adaptive6040(Algo):
         self.mode = mode
 
         self.investable = sorted({self.equity} | set(self.defensive_assets) | {self.cash_asset})
+        # PANEL_UNIVERSE (Nov 25, 2026; gem4/haa3 pattern): run() blanket-
+        # strips the handed panel, so without this the runner's file-level
+        # ticker discovery (which scans the whole file, including the
+        # originals' DBC) would re-bind the _ext modes to DBC's 2006
+        # inception. For the originals this is behavior-neutral: the
+        # declared universe equals their own investable set.
+        self.PANEL_UNIVERSE = set(self.investable)
         self._start_date = None
 
     # --------------------------------------------------------

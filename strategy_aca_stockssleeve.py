@@ -116,6 +116,9 @@ ACA_STOCKSLEEVE_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"ACAStocksSleeve": ["aca_stocks_sleeve"]}
+
 
 # ============================================================
 # ACA STOCKS SLEEVE

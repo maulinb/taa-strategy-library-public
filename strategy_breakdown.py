@@ -284,6 +284,19 @@ BREAKDOWN_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "BreakdownAlgo": [
+        "breakdown_2pct",
+        "breakdown_3pct",
+        "breakdown_5pct",
+        "breakdown_10pct",
+        "breakdown_notarget",
+        "breakdown_20d_only",
+        "breakdown_gated",
+    ],
+}
+
 LONG_GROSS = 0.5  # long/short modes: 50% gross long ...
 SHORT_GROSS = 0.5  # ... 50% gross short (dollar-neutral)
 SHORT_ONLY_GROSS = 1.0  # short-only mode: 100% gross short book

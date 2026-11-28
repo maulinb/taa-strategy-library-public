@@ -2,10 +2,10 @@
  "strategy": "strategy_oops",
  "mode": "oops_long",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.03648310874452321,
- "sharpe": 0.5478063121269428,
+ "generated": "2026-11-28",
+ "cagr": 0.03648748545286362,
+ "sharpe": 0.5478386266863021,
  "maxdd": -0.17268580486044482,
  "final_equity": 3.34282497543225,
- "n_periods": 8487
+ "n_periods": 8486
 }

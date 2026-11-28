@@ -406,6 +406,11 @@ class AdaptiveCrossMomentum(Algo):
 
 MODE_REGISTRY = {k: AdaptiveCrossMomentum for k in MODE_PARAMS}
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "AdaptiveCrossMomentum": ["adaptmom_volregime", "adaptmom_trendstrength", "adaptmom_ensemble", "adaptmom_fixed12"],
+}
+
 
 # ============================================================
 # MAIN — validation: 4 modes vs SPY buy-hold, 2bps costs

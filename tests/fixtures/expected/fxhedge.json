@@ -2,10 +2,10 @@
  "strategy": "strategy_fxhedge",
  "mode": "fxhedge",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-31",
- "cagr": 0.1114347512853302,
- "sharpe": 0.693567086031202,
- "maxdd": -0.32924578204858346,
- "final_equity": 2.284000152174511,
- "n_periods": 1970
+ "generated": "2026-11-28",
+ "cagr": 0.11221121180516103,
+ "sharpe": 0.6966926982082557,
+ "maxdd": -0.3292456921022452,
+ "final_equity": 2.286832271791463,
+ "n_periods": 1960
 }

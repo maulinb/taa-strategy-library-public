@@ -118,6 +118,31 @@ SOURCE:
     No other library/sandbox file runs three hysteresis-gated
     200-day SMAs feeding leveraged composite funds (verified by
     grep 2026-10-27).
+  - _ext_gcf MODES (Nov 25, 2026, low-drawdown extension program):
+    stackedtrend_ext_gcf / stackedtrend_live_ext_gcf. Same gates,
+    holdings and composites; the gold leg is a CHAIN-LINKED series —
+    GC=F (COMEX gold futures) daily closes before GLD's first valid
+    date (seam 2004-11-18), GLD closes after it; post-seam the "GLD"
+    column carries the parquet's GLD closes exactly. The overlap is
+    NOT digit-exact — see the IEF hysteresis-gate KNOWN DISCREPANCY
+    below and WHERE TO FIND RESULTS (measured overlap cost: -0.51pp
+    CAGR, MaxDD identical, 13 differing days, all Oct 2005-Oct 2006). GDE/NTSX composites are
+    UNCHANGED; the live mode still switches to live GDE/NTSX only
+    where available. The mode holds a futures contract, not bullion,
+    before the seam — roll/contract difference disclosed; the _gcf
+    tier label marks it. GC=F first valid 2000-08-30 (verified
+    in-panel); new earliest start 2003-05-31 (IEF-bound + 200-day
+    SMA; the audit said 2003-06-30 — one month late, CORRECTION: the
+    200-trading-day SMA completes in May 2003). The 200-day SMA at
+    the first overlap gate evaluations is computed entirely on
+    post-seam GLD closes, so the seam cannot move an overlap gate.
+    KNOWN DISCREPANCY (measured, see WHERE TO FIND RESULTS): the
+    overlap is exact post-2008 (max daily-return diff 2.2e-16) but
+    -0.51pp CAGR on the full original window — a 12-month IEF
+    hysteresis-gate memory episode (the Oct 2005-Oct 2006 month-ends,
+    13 differing days): the _ext mode's gate carries pre-2005 IEF
+    history the original (starting flat) did not have.
+    Gold-independent; disclosed, not tuned.
 
 ALGORITHM INTUITION:
   Trend-following with a dead band: each asset must prove its trend
@@ -196,6 +221,23 @@ WHERE TO FIND RESULTS:
     .filtered CSV may no longer carry these rows — the run's
     completed.log (2026-10-27T16:41:24Z, both modes OK) is the
     execution record.
+  - _ext_gcf (Nov 25, 2026, low-drawdown extension; standalone,
+    runner-equivalent panel, canonical compute_stats — runner-trial
+    verified (coordinator-run FILE_FILTER trial, Nov 25, 2026: 45 ran,
+    0 omitted): stackedtrend_ext_gcf 2003-05-31 -> 2026-10-31, 14.24%
+    CAGR / 1.087 Sharpe / -24.44% MaxDD (daily and monthly —
+    monthly curve); stackedtrend_live_ext_gcf 2003-05-31 ->
+    2026-10-31, 13.39% / 1.022 / -28.60%. Overlap vs originals
+    (2005-09-30 -> 2026-10-31): stackedtrend dCAGR -0.51pp, dMaxDD
+    0.00pp, max|dret| 5.6e-02, 13 diff days; live dCAGR -0.51pp,
+    dMaxDD 0.00pp, same 13 days — FAIL vs the 0.3pp tier bar, with
+    verified cause: all 13 differing days are the Oct 2005-Oct 2006
+    month-ends, the IEF hysteresis-gate memory episode (the _ext
+    gate carries pre-2005 IEF history the original lacks; on
+    2005-10-31 the original holds 100% GDE, the _ext 50% GDE / 50%
+    NTSX). Post-2008 the overlap is digit-exact (max diff 2.2e-16).
+    Gold-independent; disclosed, not tuned. CORRECTION to the
+    audit's predicted start 2003-06-30: measured 2003-05-31.
   - Spec: docs/specs/stackedtrend.md.
   - Literature: docs/literature/web/bestfolio-stacked-trend/
     (source.md + retrieved page text; NO full-page PDF — page is
@@ -225,17 +267,20 @@ if REPO_ROOT not in sys.path:
 from algo import Algo  # noqa: E402
 from data.ensure_cache import ensure_cache  # noqa: E402
 from result import AlgoResult  # noqa: E402
+from taa_common.metrics import stats_monthly_dd as _stats
 
 # Explicit data sources (declare-then-use): the strategy self-loads its
 # own daily AdjClose panel (data/scoutd_oct2026_daily.parquet, builder
 # data/pull_scoutd_oct2026.py) via ensure_cache. SELF_LOADING: the
-# runner's panel is ignored by run_daily_direct().
+# runner's panel is ignored by run_daily_direct(). The _ext_gcf modes
+# additionally read GC=F daily closes from data/taa_prices.csv
+# (declared under "csv" below) for the pre-seam gold leg.
 DATA_SOURCES = {
     "yahoo": [],
     "fmp": [],
     "fred": [],
     "parquet": ["scoutd_oct2026_daily.parquet"],
-    "csv": [],
+    "csv": ["taa_prices.csv"],
 }
 
 GATE_FUNDS = ["SPY", "GLD", "IEF"]
@@ -256,28 +301,104 @@ MODE_REGISTRY = {
         "tickers": GATE_FUNDS + ["GDE", "NTSX", CASH],
         "live": True,
     },
+    # _ext_gcf (lowdd extension, Nov 25 2026): same gates, holdings and
+    # composites; the gold leg is the chain-linked GC=F -> GLD series
+    # (seam 2004-11-18) built in _data() — pre-seam the "GLD" column
+    # carries GC=F closes scaled to the seam, post-seam it carries the
+    # parquet's GLD closes exactly. GDE/NTSX composites are UNCHANGED
+    # (0.9x SPY + 0.9x gold / 0.9x SPY + 0.6x IEF on the spliced gold
+    # leg); the live mode still switches to live GDE/NTSX only where
+    # available (GDE from 2022-03-17, NTSX from 2018-08-02). The mode
+    # holds a futures contract, not bullion, before the seam.
+    "stackedtrend_ext_gcf": {
+        "label": "Gates + composite GDE/NTSX throughout — GC=F->GLD chain-link [_ext_gcf]",
+        "tickers": ["SPY", "GOLD", "IEF", "GDE", "NTSX", CASH],
+        "live": False,
+        "gold": "GOLD",
+    },
+    "stackedtrend_live_ext_gcf": {
+        "label": "Gates + live GDE/NTSX where available — GC=F->GLD chain-link [_ext_gcf]",
+        "tickers": ["SPY", "GOLD", "IEF", "GDE", "NTSX", CASH],
+        "live": True,
+        "gold": "GOLD",
+    },
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"StackedTrendAlgo": ["stackedtrend", "stackedtrend_live", "stackedtrend_ext_gcf", "stackedtrend_live_ext_gcf"]}
 
 _CACHE = {}
 
 
-def _data(raw=None):
+def _splice_gold_daily(gld: pd.Series, gcf: pd.Series) -> pd.Series:
+    """Chain-linked gold daily closes (lowdd-_ext_gcf, Nov 25 2026).
+
+    GC=F (COMEX gold futures) closes before GLD's first valid date
+    (seam 2004-11-18), GLD closes after — the returns-space chain-link
+    of the smartstack _splice_returns precedent, expressed in levels:
+    pre-seam levels are GC=F closes scaled so GC=F at the seam equals
+    GLD's seam close; post-seam levels ARE GLD closes exactly. Daily
+    returns are therefore GC=F returns before the seam and GLD returns
+    after it, with no jump at the seam.
+    """
+    seam = gld.dropna().index[0]
+    # Panel convention: forward-fill a leg across its own non-trading
+    # days (GC=F has no quote on 8 equity trading days pre-seam, e.g.
+    # the day after Thanksgiving; the runner's panel is ffill'd the
+    # same way). Never backfills before inception.
+    gcf = gcf.ffill()
+    gcf_at_seam = gcf.loc[:seam].dropna()
+    if len(gcf_at_seam) == 0:
+        raise ValueError("[stackedtrend] GC=F has no valid price at/before the GLD seam")
+    scale = float(gld.loc[seam] / gcf_at_seam.iloc[-1])
+    spliced = (gcf * scale).reindex(gld.index.union(gcf.index))
+    spliced.loc[seam:] = gld.loc[seam:]
+    return spliced
+
+
+def _data(raw=None, gold="GLD"):
     """Daily AdjClose + month-end closes + 200-day SMAs.
 
     ``raw`` is an optional frame with ``AdjClose_<ticker>`` columns. The
-    parquet cache is read only when ``raw`` is omitted.
+    parquet cache is read only when ``raw`` is omitted. ``gold`` selects
+    the gold leg: "GLD" (originals) or "GOLD" (the _ext_gcf chain-link —
+    the "GLD" column of the returned frame then carries the spliced
+    series; every downstream computation reads "GLD" unchanged, so the
+    post-seam gates, composites and legs are bit-identical to the
+    original). The cache is keyed by the gold leg so the two variants
+    can never share a frame in one process.
     """
-    if raw is None and "d" in _CACHE:
-        return _CACHE["d"]
+    key = "d_" + gold
+    if raw is None and key in _CACHE:
+        return _CACHE[key]
     own = raw is None
     if own:
         raw = pd.read_parquet(ensure_cache("scoutd_oct2026_daily.parquet"))
     adj = pd.DataFrame({t: raw["AdjClose_" + t] for t in GATE_FUNDS + ["GDE", "NTSX", CASH]})
+    if gold == "GOLD":
+        if own:
+            _px = pd.read_csv(ensure_cache("taa_prices.csv"), index_col=0, parse_dates=True)
+            gcf = _px["GC=F"]
+        else:
+            if "AdjClose_GC=F" not in raw.columns:
+                raise ValueError("[stackedtrend] _ext_gcf needs AdjClose_GC=F in the supplied frame")
+            gcf = raw["AdjClose_GC=F"]
+        spliced = _splice_gold_daily(adj["GLD"], gcf).reindex(adj.index)
+        # NaN before GC=F's first valid date is expected (the series
+        # legitimately starts 2000-08-30, like the original GLD column
+        # is NaN before Nov 2004). NaN on/after that date is not.
+        _first = spliced.dropna().index[0]
+        if spliced.loc[_first:].isna().any():
+            raise ValueError(
+                "[stackedtrend] chain-linked gold leg has NaN on a trading day at/after "
+                "its first valid date — refusing to fill (would poison the 200-day SMA)"
+            )
+        adj["GLD"] = spliced
     m = adj.resample("ME").last()
     sma = {t: adj[t].rolling(SMA_LEN).mean().resample("ME").last() for t in GATE_FUNDS}
     d = {"adj": adj, "m": m, "sma": sma}
     if own:
-        _CACHE["d"] = d
+        _CACHE[key] = d
     return d
 
 
@@ -306,9 +427,9 @@ def _target_weights(gates):
     return w
 
 
-def _run_monthly(live):
+def _run_monthly(live, gold="GLD"):
     """Monthly strategy returns (indexed by the month HELD)."""
-    d = _data()
+    d = _data(gold=gold)
     m, sma = d["m"], d["sma"]
     # first month where all three gates have a 200-day SMA
     first = max(sma[t].first_valid_index() for t in GATE_FUNDS)
@@ -375,7 +496,7 @@ def _run_monthly(live):
 LEGS = ["SPY", "GLD", "IEF", "GDE", "NTSX", "BIL"]
 
 
-def _build_bx(live, raw=None):
+def _build_bx(live, raw=None, gold="GLD"):
     """Monthly decision-date B and fill-aware X for the runner path (D5).
 
     B[k] = weights decided at month-end k (held during month k+1);
@@ -389,7 +510,7 @@ def _build_bx(live, raw=None):
     month-end, held in the unobserved next month (never earns, but
     keeps the decision-date alignment complete, as in strategy_gat).
     """
-    d = _data(raw)
+    d = _data(raw, gold=gold)
     m, sma = d["m"], d["sma"]
     first = max(sma[t].first_valid_index() for t in GATE_FUNDS)
     months = m.loc[first:]
@@ -447,34 +568,6 @@ def _build_bx(live, raw=None):
     return B, X, months
 
 
-def _stats(rets):
-    r = pd.Series(rets).dropna()
-    if len(r) == 0:
-        return {"n": 0, "cagr": np.nan, "sharpe": np.nan, "maxdd": np.nan}
-    eq = (1 + r).cumprod()
-    yrs = len(r) / 12
-    cagr = eq.iloc[-1] ** (1 / yrs) - 1 if yrs > 0 else np.nan
-    vol = r.std(ddof=1) * np.sqrt(12)
-    sharpe = (r.mean() * 12) / vol if vol > 0 else np.nan
-    maxdd = (eq / eq.cummax() - 1).min()
-    dd = eq / eq.cummax() - 1
-    trough = dd.idxmin()
-    peak = eq.loc[:trough].idxmax()
-    rec = eq.loc[trough:]
-    rec = rec[rec >= eq.loc[peak]]
-    rec_date = rec.index[0] if len(rec) else pd.NaT
-    return {
-        "n": int(len(r)),
-        "cagr": cagr,
-        "sharpe": sharpe,
-        "maxdd": maxdd,
-        "final_equity": float(eq.iloc[-1]),
-        "dd_peak": peak,
-        "dd_trough": trough,
-        "dd_recover": rec_date,
-    }
-
-
 class StackedTrendAlgo(Algo):
     """Stacked Trend Allocator — monthly hysteresis gates -> GDE/NTSX.
 
@@ -500,6 +593,8 @@ class StackedTrendAlgo(Algo):
         cfg["tickers"] = list(cfg["tickers"])
         self.config = cfg
         self.live = bool(cfg["live"])
+        # Gold leg: "GLD" (originals) or "GOLD" (the _ext_gcf chain-link).
+        self.gold = str(cfg.get("gold", "GLD"))
         self.tickers = list(cfg["tickers"])
 
     @staticmethod
@@ -520,9 +615,9 @@ class StackedTrendAlgo(Algo):
         """
         adj_cols = [f"AdjClose_{t}" for t in GATE_FUNDS + ["GDE", "NTSX", CASH]]
         if prices_daily is not None and all(c in prices_daily.columns for c in adj_cols):
-            B, X, _months = _build_bx(self.live, prices_daily)
+            B, X, _months = _build_bx(self.live, prices_daily, gold=self.gold)
         else:
-            B, X, _months = _build_bx(self.live)
+            B, X, _months = _build_bx(self.live, gold=self.gold)
         return AlgoResult(X, B, initial_wealth=initial_wealth)
 
 
@@ -538,7 +633,9 @@ def main():
     print("This build: LIVE funds only, window starts ~2005-06.")
     print("=" * 76)
     for mode in MODE_REGISTRY:
-        port, months, state_frac = _run_monthly(MODE_REGISTRY[mode]["live"])
+        port, months, state_frac = _run_monthly(
+            MODE_REGISTRY[mode]["live"], gold=MODE_REGISTRY[mode].get("gold", "GLD")
+        )
         st = _stats(port)
         eq = (1 + port).cumprod()
         assert eq.notna().all() and (eq > 0).all(), "degenerate equity!"

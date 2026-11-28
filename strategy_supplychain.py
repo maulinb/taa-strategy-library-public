@@ -202,6 +202,9 @@ SUPPLYCHAIN_MODE_REGISTRY = {
 
 MODE_REGISTRY = SUPPLYCHAIN_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"SupplyChain": ["supplychain_sectorproxy"]}
+
 SECTORS = sorted(SUPPLIERS)
 
 

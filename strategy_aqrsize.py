@@ -170,6 +170,9 @@ AQRSIZE_MODE_REGISTRY = {
 
 MODE_REGISTRY = AQRSIZE_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"AQRSize": ["aqrsize_ls", "aqrsize_longonly", "aqrsize_reframed"]}
+
 
 class AQRSize(Algo):
     """Small-cap quality vs large-cap: the quality-controlled size bet."""

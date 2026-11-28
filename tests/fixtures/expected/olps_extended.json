@@ -2,10 +2,10 @@
  "strategy": "strategy_olps_extended",
  "mode": "corn",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.10420601287011344,
- "sharpe": 0.6283949193617004,
- "maxdd": -0.4087097931285293,
- "final_equity": 3.2050792004781954,
+ "generated": "2026-11-28",
+ "cagr": 0.10502445446222386,
+ "sharpe": 0.6327922293211433,
+ "maxdd": -0.407878711871983,
+ "final_equity": 3.2331041702646495,
  "n_periods": 2961
 }

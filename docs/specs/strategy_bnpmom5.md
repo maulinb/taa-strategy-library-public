@@ -9,13 +9,16 @@ https://momentum5index.bnpparibas.com/pdfDocuments/bnpparibas-momentum-5-index-b
 **Replication status:** LABELED RECONSTRUCTION (brochure-level detail).
 The daily rebalancing is driven by proprietary formulas BNP does not
 disclose; every reconstruction choice is documented in §12.
-**Spec scope:** the single registry mode.
+**Spec scope:** the two registry modes — the paper-faithful
+zero-cash `bnpmom5` and the `_tbill` library-principle variant
+added Nov 20, 2026 (same rule, cash earns the 3-month T-bill rate).
 
 ## 1. Modes
 
 | Mode | Parameters |
 |---|---|
-| `bnpmom5` | N_SELECT=8 of 14 components; PERF_D=126 (6m); VOL_LT_D=252; VOL_ST_D=63; SCORE_AVG_D=5; VOL_TARGET=0.05; VOL_REAL_D=60 (min 20d); MAX_LEVERAGE=1.5 (OUR assumption); MAX_DW=0.05 (5pp/day per-component change limit); ANNUAL_FEE=0.005 (0.50%/yr, charged daily); tickers={"cash": "CASH"} |
+| `bnpmom5` | N_SELECT=8 of 14 components; PERF_D=126 (6m); VOL_LT_D=252; VOL_ST_D=63; SCORE_AVG_D=5; VOL_TARGET=0.05; VOL_REAL_D=60 (min 20d); MAX_LEVERAGE=1.5 (OUR assumption); MAX_DW=0.05 (5pp/day per-component change limit); ANNUAL_FEE=0.005 (0.50%/yr, charged daily); tickers={"cash": "CASH"} — the brochure's non-remunerated cash (paper-faithful) |
+| `bnpmom5_tbill` | Same parameters; tickers={"cash": "TBILL"} — cash earns the 3-month T-bill rate (TB3MS daily accrual, X[TBILL] = 1 + rf_d). A total-return-on-cash variant of an excess-return index, NOT the brochure index. |
 
 ## 2. Universe (exact tickers and roles)
 
@@ -41,7 +44,10 @@ disclose; every reconstruction choice is documented in §12.
 `ETF_LEGS = {SPY, EFA, EEM, IWM, HYG, EMB, IYR}` enter as **excess return**
 over the 3-month USD LIBOR proxied by the 3m T-bill rate; futures-proxy
 legs enter unadjusted (no money-market interest, per brochure).
-**CASH** = hypothetical non-remunerated cash position (earns 0).
+**CASH** = hypothetical non-remunerated cash position (earns 0) in the
+`bnpmom5` mode. **TBILL** = the same 3m T-bill rate (TB3MS daily accrual
+rf_d) paid on the cash sleeve in the `bnpmom5_tbill` mode — the rate
+already used for the excess legs, so no new data source is needed.
 `MAX_W` caps mapped 1:1 onto proxies. Raises loudly if any component is
 missing (never silently degrades to a smaller universe).
 
@@ -101,8 +107,14 @@ brochure's footnote anticipates.
   separately). Cash can go negative under leverage.
 
 **Step 5 — fee:** `X[components] = 1 + excess relatives`;
-`X[CASH] = 1.0`; then `X = X − 0.005/252` — the 0.50%/yr fee charged daily
-as a flat drag on the index level (weights sum to 1 by construction).
+`X[CASH] = 1.0` in the `bnpmom5` mode, `X[TBILL] = 1 + rf_d` in the
+`bnpmom5_tbill` mode; then `X = X − 0.005/252` — the 0.50%/yr fee
+charged daily as a flat drag on the index level (weights sum to 1 by
+construction). Note the `_tbill` mode's cash leg can be negative
+under leverage (18.1% of days): a negative cash weight pays rf_d
+as borrowing cost, which is the honest reading of a levered
+T-bill-funded position (the brochure allows leverage at zero
+borrowing cost; our variant charges the T-bill rate instead).
 
 Warmup: weights need 252d of vol history + 20d realized vol; the series is
 started at `px.index[252 + 60]` after restricting to dates where every
@@ -112,8 +124,12 @@ component has valid data (IGOV binds: 2009).
 
 - Daily-rebalanced index: up to 8 selected components (risk-parity
   weighted, capped, glide-limited), vol-target overlay to 5% annualized
-  (cap 150%), remainder (possibly negative) in zero-yield hypothetical
-  cash, 0.50%/yr fee. Excess-return construction (net of cash rates).
+  (cap 150%), remainder (possibly negative) in hypothetical cash,
+  0.50%/yr fee. Excess-return construction (net of cash rates) in the
+  `bnpmom5` mode; the `bnpmom5_tbill` mode additionally pays the 3m
+  T-bill rate on the cash sleeve (zero-yield cash in the paper mode,
+  T-bill cash in the library-principle mode — weights identical,
+  only the cash leg's return differs).
 
 ## 6. Tie-breaking/edge cases
 
@@ -165,16 +181,33 @@ scale = min(1.5, 0.05/0.04) = 1.25 → components × 1.25, cash = 1 − 1.25×
 
 ## 11. Reference results
 
-Oct 17, 2026 full-library run (`data/final_summary_report.csv`), daily,
-2010-04-13 → 2026-10-16:
+Repaired rf leg (Nov 2026), standalone trial, daily,
+2010-04-13 → 2026-11-10:
 
 | Mode | CAGR | Sharpe | MaxDD |
 |---|---|---|---|
-| `bnpmom5` | 2.74% | 0.50 | −14.78% |
+| `bnpmom5` | 2.51% | 0.46 | −14.78% |
+| `bnpmom5_tbill` | 3.14% | 0.57 | −9.97% |
 
-Consistent with the file's smoke validation: 2.91% / 0.53 / −14.78%
-(2010-04-28 → 2026-10-13, Convention-A shift); realized vol 5.48% (vs the
-5% target); avg component exposure 72.1%, avg cash 27.9%. Published
+Standalone trial with the repaired rf leg (origin/main code, local
+taa_prices through 2026-11-10, Convention-A shift); realized vol 5.51%
+(vs the 5% target); avg component exposure 72.4%, avg cash 27.6%.
+Dual-cash trial (Nov 20, 2026; runner FILE_FILTER, Nov-10 panel,
+2010-04-13 → 2026-11-10; 2 ran, 0 omitted): `bnpmom5` bit-identical
+to the pre-change trial; `bnpmom5_tbill` 3.14%/0.57/−9.97% (+0.63pp
+CAGR, MaxDD 4.81pp shallower). Mean cash weight 27.6%; realized
+gross T-bill yield on cash days 1.75%/yr; 18.1% of days the cash leg
+is negative (levered — those days pay the T-bill rate as borrowing
+cost). The earning leg moves this strategy ~6× the "10bps"
+expectation: the cash share is large and concentrated in the
+2022–2025 grind when rates were high.
+Pre-repair on the same window/data: 3.37% / 0.61 / −10.71%. The Oct 17,
+2026 full-library row (2.74% / 0.50 / −14.78%) is superseded — it
+predates the rf-leg repair and its cache state is not reproducible. Archaeology
+(Nov 19, 2026) showed the Oct 17 row was a real run with a working rf leg —
+the leg only broke on Nov 10, 2026 at 03:38, when fred_cache.csv was rebuilt
+onto a daily grid (commit b64ac94d), so the row's gap to the repaired 2.51%
+is window/data vintage, not a broken rf leg. Published
 reference (BNP brochure as of Apr 30, 2026): since Dec 31, 2002 —
 4.33% ann. return, 4.96% ann. vol, return/vol 0.87; 1Y 8.68%; 5Y −0.94%.
 Windows, proxies, and fee treatment differ — a shape/direction check
@@ -189,12 +222,24 @@ Windows, proxies, and fee treatment differ — a shape/direction check
    (BNPP's exact formula is proprietary).
 3. Leverage cap 150% is OUR assumption (brochure states no cap).
 4. Excess-return leg: 3m USD LIBOR proxied by the 3m T-bill rate.
+   (Nov 2026 repair: the rate is now applied daily via a sparse ffill —
+   `rf_m.dropna().reindex(px.index, method="ffill") / 252`. The shipped
+   `rf_m.reindex(px.index, method="ffill")` returned NaN, hence 0, on
+   every day except 1st-of-month trading days on the dense fred_cache
+   index, so rf landed ~1 day/month instead of daily; see §11.)
+5. The `bnpmom5_tbill` mode departs from the brochure's excess-return
+   definition by design: it pays the 3m T-bill rate on the cash sleeve
+   only (library cash principle, Nov 20, 2026). It is a
+   total-return-on-cash variant, NOT the brochure index; the
+   `bnpmom5` mode keeps the brochure's non-remunerated cash.
 
 ## 13. Pseudocode
 
 ```
 INPUT: daily closes for 14 proxies (weekday calendar, ffill holidays),
-       TB3MS monthly -> daily rf_d = ffill/252
+       TB3MS monthly -> daily rf_d = dropna().reindex(px, ffill)/252
+       (Nov 2026 repair: sparse ffill — reindex(method="ffill") on the
+       dense cache index returns NaN except on stamp days)
 rx = pct_change(closes); rx[ETF_LEGS] -= rf_d        # excess-return legs
 for each day t:
     perf = expm1(sum(log1p(rx), 126d))               # NaN-robust 6m return
@@ -207,6 +252,7 @@ for each day t:
     scale = min(1.5, 0.05/realized)  (NaN -> 1.0)
     B[t, comps] = w_comp[t]*scale; B[t, CASH] = 1 - sum
 start = first_all_valid + 312 trading days
-X[comps] = 1 + rx; X[CASH] = 1.0; X -= 0.005/252     # daily fee drag
+X[comps] = 1 + rx; X[CASH] = 1.0 (bnpmom5) or X[TBILL] = 1 + rf_d
+(bnpmom5_tbill); X -= 0.005/252     # daily fee drag
 RETURN AlgoResult(X.loc[start:], B.loc[start:])     # runner B.shift(1)
 ```

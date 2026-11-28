@@ -331,16 +331,14 @@ class EqCurve(Algo):
         return result
 
     def run(self, prices: pd.DataFrame | None = None):
-        result = self.run_daily_direct(prices)
-        r = runner_simple_returns(result).dropna()
-        out = type("EqCurveResult", (), {})()
-        out.mode = self.mode
-        out.returns = r
-        out.equity = (1.0 + r).cumprod() if len(r) else r
-        out.stats = perf(r)
-        out.result = result
-        out.sleeves = result.sleeves
-        return out
+        """Runner contract: return the AlgoResult (B/X) from run_daily_direct.
+
+        (2026-11-09) run() used to wrap the result in a bare EqCurveResult
+        object with .returns/.stats but no .B/.X, which the runner reads at
+        run_all_strategies.py:1614-1615. The wrapper is gone; main() now
+        computes its stats from the AlgoResult instead.
+        """
+        return self.run_daily_direct(prices)
 
 
 def main():
@@ -352,19 +350,24 @@ def main():
     need = sleeve_price_names(FROZEN_SLEEVE_CONFIG)
     px = load_etf(need)
     headline = EqCurve.from_registry("ma_6_12").run(px)
-    sleeves = headline.sleeves.dropna(how="any")
+    headline_rets = runner_simple_returns(headline).dropna()
+    # (2026-11-09) run() never exposed .sleeves — the old wrapper had no
+    # such attribute, so this line raised AttributeError and main() could
+    # never finish. Rebuild the sleeves from the same panel with the same
+    # builder the weights use.
+    sleeves = build_sleeves(px).dropna(how="any")
     avg = sleeves.mean(axis=1)
     # Compare on the headline's dates only.
-    avg_w = avg.reindex(headline.returns.index).dropna()
+    avg_w = avg.reindex(headline_rets.index).dropna()
     print("equal-weight sleeves on headline dates: " + fmt_perf(perf(avg_w)))
     for mode in EQCURVE_MODE_REGISTRY:
         res = EqCurve.from_registry(mode).run(px) if mode != "ma_6_12" else headline
-        print(f"{mode}: {fmt_perf(res.stats)}")
+        r = runner_simple_returns(res).dropna()
+        print(f"{mode}: {fmt_perf(perf(r))}")
         if mode == "ma_6_12":
-            for ep in drawdown_episodes(res.returns, 3):
+            for ep in drawdown_episodes(r, 3):
                 print(f"  dd {ep['peak']} -> {ep['trough']} {ep['depth'] * 100:.2f}% recovered {ep['recovered']}")
-    filled = fmp_report()
-    print("FMP filled:", filled if filled else "none")
+    print("FMP filled:", fmp_report() or "none")
 
 
 if __name__ == "__main__":

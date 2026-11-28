@@ -188,6 +188,9 @@ HIGHVIX_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"HighVIX": ["highvix_contra", "highvix_tilt", "highvix_contra_sahm", "highvix_tilt_sahm"]}
+
 
 # --- Sahm-gated variants (ticket #78; Maulin decision 2026-10-15) ---
 # Each existing mode gets a "<mode>_sahm" twin that is IDENTICAL except the

@@ -223,6 +223,11 @@ IBS_MODE_REGISTRY = {
 }
 MODE_REGISTRY = IBS_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "IbsMeanRev": ["ibs_original_qqq", "ibs_original_spy", "ibs_regime300_qqq", "ibs_dynstop_qqq", "ibs_longshort"],
+}
+
 
 def _load_ohlc():
     # Promotion fix (2026-10-24): at root, the repo root IS this file's

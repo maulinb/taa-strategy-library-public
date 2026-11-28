@@ -93,7 +93,7 @@ def main():
         eq = res.equity.dropna()
         assert len(eq) > 1500, f"equity too short: {len(eq)}"
         assert eq.index[0] == pd.Timestamp("2019-09-02"), eq.index[0]
-        assert eq.index[-1] == pd.Timestamp("2026-10-22"), eq.index[-1]
+        assert eq.index[-1] == pd.Timestamp("2026-10-16"), eq.index[-1]
         assert np.isfinite(eq).all() and (eq > 0).all()
         assert res.B.shape == res.X.shape
         assert res.B.index.equals(eq.index)

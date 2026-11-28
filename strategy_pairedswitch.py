@@ -120,6 +120,9 @@ PAIREDSWITCH_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"PairedSwitching": ["pairedswitch_spy_tlt"]}
+
 
 # ============================================================
 # PAIRED SWITCHING

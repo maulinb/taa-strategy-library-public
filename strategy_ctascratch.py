@@ -129,6 +129,9 @@ CTASCRATCH_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"CTAFromScratch": ["ctascratch"]}
+
 # ASSUMPTIONS (all ours — the source is concept-level):
 #  A1: 12m signal: classic Moskowitz-Ooi-Pedersen TSMOM horizon.
 #  A2: 60d vol window: standard CTA practice (1-3 months).

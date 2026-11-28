@@ -2,10 +2,10 @@
  "strategy": "strategy_oshaughnessy",
  "mode": "os_cornerstone_value",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.08448263397585576,
- "sharpe": 0.5256135756750551,
- "maxdd": -0.41625783011467643,
- "final_equity": 1.876094497564363,
+ "generated": "2026-11-28",
+ "cagr": 0.10630299592196168,
+ "sharpe": 0.6322335360998059,
+ "maxdd": -0.4125347197740854,
+ "final_equity": 2.1896383598937703,
  "n_periods": 1955
 }

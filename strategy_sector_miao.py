@@ -68,6 +68,9 @@ Our mapping: 11 sectors -> top/bottom decile ~= top-1 / bottom-1.
 Modes:
   miao_top1       - long-only top-decile sector (paper's "Top 5")
   miao_longshort  - long top-1 / short bottom-1 (paper's "Top-Bottom")
+  miao_top1_net / miao_longshort_net - same rules, net of the 2bp house
+    cost (2026-11-20 fee twins, Maulin's direction; the plain modes are
+    gross, res.fee = 0).
 
 ALGORITHM INTUITION:
   No single forecasting model dominates across sectors and regimes; the
@@ -248,6 +251,14 @@ MIAO_MODE_REGISTRY = {
     },
 }
 
+# Fee twins (2026-11-20, Track 5, Maulin's direction): every fee-charging
+# mode ships as `<mode>_net` with the declared 2bp cost applied; the plain
+# mode is gross (res.fee = 0). The twin shares the base config exactly —
+# only `net_of_fee` / `base_mode` differ — so the rule is identical and
+# only the cost accounting changes. __init__ normalizes to base_mode.
+for _m in list(MIAO_MODE_REGISTRY):
+    MIAO_MODE_REGISTRY[_m + "_net"] = dict(MIAO_MODE_REGISTRY[_m], net_of_fee=True, base_mode=_m)
+
 TRAIN_MONTHS = 120
 ETA_GRID = [0.01, 0.05, 0.10, 0.25, 0.50, 1.0]
 W_FLOOR = 1e-8
@@ -303,8 +314,12 @@ class MiaoOnlineEnsemble(Algo):
 
     def __init__(self, mode="miao_top1", **kwargs):
         super().__init__(**kwargs)
-        self.mode = mode
-        self.config = dict(MIAO_MODE_REGISTRY[mode])
+        entry = MIAO_MODE_REGISTRY[mode]
+        self.net_of_fee = bool(entry.get("net_of_fee", False))
+        # Fee twins (2026-11-20): `<mode>_net` charges the declared 2bp
+        # cost; the plain mode is gross. Engine sees the base mode/config.
+        self.mode = entry.get("base_mode", mode)
+        self.config = dict(MIAO_MODE_REGISTRY[self.mode])
         tickers = self.config["tickers"]
         self.tickers = list(tickers.values())
         self.investable = list(self.tickers)
@@ -457,7 +472,9 @@ class MiaoOnlineEnsemble(Algo):
 
         X_d = px.pct_change(fill_method=None).add(1.0).fillna(1.0)
         res = AlgoResult(X_d, B_d, initial_wealth=initial_wealth)
-        res.fee = 0.0002  # 2bps, house convention
+        # Fee twins (2026-11-20): only `<mode>_net` charges the 2bp
+        # house cost; the plain mode is gross (res.fee = 0).
+        res.fee = 0.0002 if self.net_of_fee else 0.0  # 2bps, house convention
         res.mode = self.mode
         return res
 
@@ -468,6 +485,9 @@ class MiaoOnlineEnsemble(Algo):
 
 
 MODE_REGISTRY = {k: MiaoOnlineEnsemble for k in MIAO_MODE_REGISTRY}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"MiaoOnlineEnsemble": ["miao_top1", "miao_longshort", "miao_top1_net", "miao_longshort_net"]}
 
 
 def _load_sector_prices():

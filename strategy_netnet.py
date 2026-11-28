@@ -49,6 +49,13 @@ SOURCE:
       * netnet_half (1/2 threshold) is OUR variant, not Graham's.
       * Universe PIT S&P 500 / S&P 600 vs Graham's all-cap (mostly tiny)
         hunting ground — the sc mode is the closer match.
+      * Empty-qualifier formations trade to cash at the next open in
+        the validated engine, as documented in PAPER-UNIQUE ITEMS
+        (fixed Nov 17, 2026: _run_open previously skipped all-zero
+        formation rows, so equity_net held the stale basket through
+        empty years while the runner B/X path went to cash; netnet_sc
+        validation moved from -21.24% CAGR / -89.69% MaxDD to
+        5.37% / -44.27% on the same window).
   - Validation target (published): Oppenheimer 29.4%/yr 1970-1983.
     Our window/universe differ completely; net-nets were historically
     concentrated in bear-market bottoms (1974, 2008, 2020).
@@ -242,10 +249,17 @@ class NetNet(Algo):
         idx = closes.index
         trade_map = {}
         for T, w in B_m.iterrows():
-            if w.sum() > 0:
-                pos = idx.searchsorted(T, side="right")
-                if pos < len(idx):
-                    trade_map[idx[pos]] = w.values.astype(float)
+            # Every formation date trades — including all-zero rows: an
+            # empty qualifier set trades to cash at the next open, as
+            # documented ("empty qualifier set -> cash"). Before Nov 17,
+            # 2026, zero rows were skipped here (w.sum() > 0 guard), so
+            # equity_net held the stale basket through empty years while
+            # the runner B/X path went to cash — the two paths disagreed
+            # by construction (verified: equity_net final 0.2528 vs
+            # runner-path 1.3201 on the Oct 2026 vintage).
+            pos = idx.searchsorted(T, side="right")
+            if pos < len(idx):
+                trade_map[idx[pos]] = w.values.astype(float)
 
         P = closes.values
         O = opens.values
@@ -303,6 +317,9 @@ class NetNet(Algo):
 
 
 MODE_REGISTRY = {k: NetNet for k in MODE_PARAMS}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"NetNet": ["netnet_sc"]}
 
 # Per-algorithm ticker roles — the single place to update tickers
 # for netnet. Algo logic reads tickers from here; never

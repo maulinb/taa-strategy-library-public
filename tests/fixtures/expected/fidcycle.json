@@ -2,10 +2,10 @@
  "strategy": "strategy_fidcycle",
  "mode": "fidcycle",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.09744665268241004,
- "sharpe": 0.6207803531246867,
- "maxdd": -0.4824476657487531,
- "final_equity": 13.221504029247534,
- "n_periods": 6997
+ "generated": "2026-11-28",
+ "cagr": 0.09461380030843536,
+ "sharpe": 0.6056834192491927,
+ "maxdd": -0.48062089469512415,
+ "final_equity": 12.41676979117283,
+ "n_periods": 7022
 }

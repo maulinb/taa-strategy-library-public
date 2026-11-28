@@ -147,6 +147,9 @@ AMP_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"AMPCrossSectional": ["amp_combined", "amp_momentum", "amp_value"]}
+
 AMP_UNIVERSE = ["EWA", "EWG", "EWJ", "EEM", "EWC", "EWS", "EWU", "EWP", "EWI", "EWL"]
 
 

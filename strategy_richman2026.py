@@ -164,6 +164,9 @@ RICHMAN_MODE_REGISTRY = {
 # Alias expected by the runner's discovery convention
 MODE_REGISTRY = RICHMAN_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"Richman2026": ["richman_base"]}
+
 
 class Richman2026(Algo):
     PRICE_TYPE = "absolute"

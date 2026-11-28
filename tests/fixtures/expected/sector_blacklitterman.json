@@ -2,10 +2,10 @@
  "strategy": "strategy_sector_blacklitterman",
  "mode": "bl_sector",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 10.41955682056686,
- "sharpe": 4.098548952292079,
- "maxdd": -0.40648096371749665,
- "final_equity": 17.98494975721184,
- "n_periods": 299
+ "generated": "2026-11-28",
+ "cagr": 9.537849152943991,
+ "sharpe": 3.9336412179338405,
+ "maxdd": -0.4064809863788317,
+ "final_equity": 16.502961173828574,
+ "n_periods": 300
 }

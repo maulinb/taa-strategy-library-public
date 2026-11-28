@@ -25,6 +25,19 @@ matches any module-level `*REGISTRY` dict to the class via
 Registry parameters: `lookbacks = [36, 12]`; `universe = ["SPY", "IEF",
 "LQD", "VNQ"]`.
 
+Plus 1 labeled low-drawdown extension mode (Nov 25, 2026; audit §3) —
+NEW mode only, original untouched:
+
+| Mode | Proxy chain | Seam | Label |
+|---|---|---|---|
+| `maxsharpe_standard_ext` | VNQ ← VGSIX | 2004-09-29 | SPLICE (same MSCI US REIT index) |
+
+Same parameters as `maxsharpe_standard` (`lookbacks = [36, 12]`;
+`universe = ["SPY", "IEF", "LQD", "VNQ"]`). The `_ext` mode is NOT
+auto-twinned with `_sahm` — it is added after the Sahm loop in the file.
+Measured overlap cost VGSIX vs VNQ −0.10pp/yr (2004–2026, audit §3.2).
+Earliest track start 2005-07-29 (runner-verified §10a).
+
 ## 2. Universe (exact tickers and roles)
 
 Per-mode `tickers` dict:
@@ -135,6 +148,17 @@ implementation. Validation is sanity-only per the file docstring: bond
 tilt in stress years (2008, 2022), equity tilt in bull years (2019,
 2021), no all-zero months, equal-weight fallback months flagged. Do not
 present any numbers for this strategy without a fresh measured run.
+
+### 10a. Extension modes (runner-trial verified Nov 25, 2026)
+
+MaxDD is daily-basis unless stated; the monthly-basis figure follows in
+parentheses. All figures total-return legs, window ends 2026-11-23.
+
+- `maxsharpe_standard_ext`: **6.81% / 0.75 / −28.17% (−26.37% monthly)**
+  (2005-07-29 → 2026-11-23). Proxy chain VNQ←VGSIX (SPLICE, seam
+  2004-09-29). Overlap window reproduces the original to the digit
+  (36m/12m windows fully post-seam at the original's Sep 2007 start;
+  SLSQP deterministic).
 
 ## 11. Known deviations from the source
 

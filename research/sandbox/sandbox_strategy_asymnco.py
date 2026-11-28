@@ -61,15 +61,15 @@ SOURCE:
     vol 17.71%, Sharpe 0.63, max DD -14.22%. Sharpe is excess of the
     monthly 13-week bill. SPY on that window: CAGR 16.36%, Sharpe
     0.86, max DD -23.93%.
-  - Validation (Yahoo, decision through 2026-11-06). Paper window
-    Aug 2020-Dec 2025, 65 months, monthly marks: CAGR 10.39%, vol
-    14.62%, excess Sharpe 0.55, max DD -15.63%. Runner full sample
-    (daily, its own Sharpe): CAGR 7.64%, Sharpe 0.39, max DD -23.18%.
-    Verdict: PARTIAL. The 65-month count matches and the monthly
-    drawdown is within about 1.5 points of -14.22%. CAGR is about
-    3 points lower and the excess Sharpe is 0.55 versus 0.63.
-    Yahoo vintage, EM initialization, and the Bull label (higher
-    SPY-return mean) are the likely gaps. Not a match.
+  - Validation. The literature-scan daily cache is not in this
+    checkout. On the pinned month-end file
+    data/asymstickynco_monthly.csv, August 2020-December 2025, this
+    engine prints CAGR 10.3419%, excess Sharpe 0.543, MaxDD -15.5603%
+    (2026-11-10). That matches the earlier pinned-panel print of
+    10.34% / 0.54 / -15.56%. The thread pin did not move it. The
+    recorded litscan print remains 10.39% / 0.55 / -15.63%. Table I
+    is 13.41 / 0.63 / -14.22. Partial. The sticky file's paper_author
+    mode is the reading that reproduces the table.
 
 ALGORITHM INTUITION:
   Sectors that fall together should sit in the same risk bucket, and
@@ -137,8 +137,21 @@ full procedural guide.
 
 from __future__ import annotations
 
+import ctypes
 import os
 import sys
+
+# Before numpy. See sandbox_strategy_asymstickynco for why the thread
+# count has to be fixed at BLAS load time, not after the first GEMM.
+for _thr_key in (
+    "OMP_NUM_THREADS",
+    "OPENBLAS_NUM_THREADS",
+    "MKL_NUM_THREADS",
+    "NUMEXPR_NUM_THREADS",
+    "VECLIB_MAXIMUM_THREADS",
+    "RAYON_NUM_THREADS",
+):
+    os.environ[_thr_key] = "1"
 
 import numpy as np
 import pandas as pd
@@ -195,6 +208,65 @@ DATA_SOURCES = {
     "csv": ["data/litscan_20261108_prices.csv"],
 }
 
+# Clarabel 0.11 defaults, with the thread pool forced to 1. max_threads=0
+# means "every core", and that reduction order moves a solved weight by
+# ~1e-9. The tolerances are the solver defaults, written out so a later
+# Clarabel default cannot move the book silently.
+CLARABEL_OPTS = {
+    "max_threads": 1,
+    "max_iter": 200,
+    "tol_gap_abs": 1e-8,
+    "tol_gap_rel": 1e-8,
+    "tol_feas": 1e-8,
+    "tol_infeas_abs": 1e-8,
+    "tol_infeas_rel": 1e-8,
+    "verbose": False,
+}
+
+
+def _pin_blas_threads(n=1):
+    """Same pin as the sticky file. See that docstring for the root cause."""
+    n = int(n)
+    for key in (
+        "OMP_NUM_THREADS",
+        "OPENBLAS_NUM_THREADS",
+        "MKL_NUM_THREADS",
+        "NUMEXPR_NUM_THREADS",
+        "VECLIB_MAXIMUM_THREADS",
+        "RAYON_NUM_THREADS",
+    ):
+        os.environ[key] = str(n)
+    try:
+        lines = open("/proc/self/maps", encoding="utf-8", errors="ignore").read().splitlines()
+    except OSError:
+        return
+    seen = set()
+    for line in lines:
+        parts = line.split()
+        if len(parts) < 6:
+            continue
+        path = parts[-1]
+        if path in seen or not path.startswith("/"):
+            continue
+        low = path.lower()
+        if "blas" not in low and "gomp" not in low and "mkl" not in low and "iomp" not in low:
+            continue
+        seen.add(path)
+        try:
+            dll = ctypes.CDLL(path)
+        except OSError:
+            continue
+        for name in ("openblas_set_num_threads", "mkl_set_num_threads", "omp_set_num_threads"):
+            fn = getattr(dll, name, None)
+            if fn is None:
+                continue
+            fn.argtypes = [ctypes.c_int]
+            fn.restype = None
+            fn(n)
+
+
+_pin_blas_threads(1)
+
 
 def _log_emit(X, means, covs):
     """Log N(x | mean, cov) for each state. X is (T, D)."""
@@ -240,12 +312,17 @@ def _forward_backward(log_start, log_trans, log_emit):
 def fit_hmm(X):
     """Deterministic 2-state Gaussian HMM. Returns P(next state is Bull).
 
+    No RNG. The init is a mergesort rank split. BLAS is pinned to one
+    thread before the fit so the einsum / covariance GEMM cannot change
+    the filtered probability with the process thread count.
+
     Init splits the sample on the SPY-return column. No RNG. The Bull
     state is the one with the higher fitted mean of that column. The
     sticky prior is applied to the transition matrix after EM. The
     returned probability is the one-step prediction from the filtered
     distribution of the last observation.
     """
+    _pin_blas_threads(1)
     X = np.asarray(X, dtype=float)
     T, D = X.shape
     if T < 8:
@@ -332,6 +409,7 @@ def _clusters(sigma):
 
 def _optimize(mu, sigma, w_prev, kind, rf, lam):
     """Long-only simplex. kind is 'bull' or 'bear'. lam is the L1 penalty."""
+    _pin_blas_threads(1)
     import cvxpy as cp
 
     n = len(mu)
@@ -348,16 +426,13 @@ def _optimize(mu, sigma, w_prev, kind, rf, lam):
     else:
         raise ValueError(kind)
     prob = cp.Problem(cp.Minimize(obj), [cp.sum(w) == 1, w >= 0])
-    solved = False
-    for solver in (cp.CLARABEL, cp.SCS):
-        try:
-            prob.solve(solver=solver, verbose=False)
-        except cp.SolverError:
-            continue
-        if w.value is not None and np.isfinite(w.value).all():
-            solved = True
-            break
-    if not solved:
+    # One solver. A second solver is a different book, which is the
+    # failure mode §8.6 forbids. Clarabel's thread pool is pinned to 1.
+    try:
+        prob.solve(solver=cp.CLARABEL, **CLARABEL_OPTS)
+    except cp.SolverError as exc:
+        raise RuntimeError(f"NCO solver failed ({kind}, n={n})") from exc
+    if w.value is None or not np.isfinite(w.value).all():
         raise RuntimeError(f"NCO solver failed ({kind}, n={n})")
     out = np.clip(np.asarray(w.value, dtype=float).ravel(), 0.0, None)
     total = out.sum()
@@ -417,6 +492,7 @@ def decisions_from_monthly(sector_px, spy_px, vix_px, irx_px):
     the book for the following month. Leading months without a full
     24-month window are absent, not zero.
     """
+    _pin_blas_threads(1)
     sec = sector_px[SECTORS].astype(float)
     r = sec.pct_change()
     spy_r = spy_px.astype(float).pct_change()

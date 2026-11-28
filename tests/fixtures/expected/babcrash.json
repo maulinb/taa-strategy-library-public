@@ -2,10 +2,10 @@
  "strategy": "strategy_babcrash",
  "mode": "babcrash_overlay",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": -0.04699097655193851,
- "sharpe": -0.20682533480070261,
- "maxdd": -0.5636780728142035,
- "final_equity": 0.5913016018867701,
+ "generated": "2026-11-28",
+ "cagr": -0.046991149231437435,
+ "sharpe": -0.20682645389798832,
+ "maxdd": -0.5636790727266221,
+ "final_equity": 0.5913004322729756,
  "n_periods": 2751
 }

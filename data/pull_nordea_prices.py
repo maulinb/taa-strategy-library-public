@@ -39,6 +39,9 @@ def main():
     close = close[[t for t in TICKERS if t in close.columns]]
     if close.empty:
         raise IOError(f"Yahoo download returned no data for {TICKERS}; cannot build nordea_cache.parquet")
+    missing = [t for t in TICKERS if t not in close.columns or close[t].dropna().empty]
+    if missing:
+        raise IOError(f"Yahoo download returned no data for {missing}; cannot build nordea_cache.parquet")
 
     # drop the in-progress month: keep only fully completed months
     last_daily = close.index.max()

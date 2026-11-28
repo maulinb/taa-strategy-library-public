@@ -47,6 +47,13 @@ with tickers having **complete open AND close history** in
 runner-panel placeholder; the strategy self-loads its own OHLCV panel
 (see §8).
 
+**Survivorship implication (labeled Nov 17, 2026, verdict burn-down
+batch E1):** the complete-history intersection conditions the pool on
+survival to the panel end — a member that delisted, was acquired, or
+stopped trading mid-panel is excluded from the start. Reported
+returns are therefore UPPER BOUNDS relative to a survivorship-free
+universe; the size of the bias is unquantified.
+
 ## 3. Data inputs and point-in-time timing
 
 - **OHLCV panel:** `data/<index>_ohlcv.parquet` (Open, Close, Volume
@@ -126,8 +133,16 @@ end A is data-dominated so steps are small and projections cheap.
   execution). `res.execution = "open"`, `res.daily_turnover` and
   `res.equity_net` (net of 2 bps on turnover) are attached.
 - The returned `B_d` records `b_next` at row t (the day the decision
-  is made); the engine's own P&L is authoritative (`equity_net`), not
-  the runner's X·B accounting.
+  is made); the engine's own P&L is authoritative (`equity_net`).
+- **Execution accounting — fill-aware X (#100 Pattern-A, Nov 2026):**
+  the returned `X_d` is NOT plain close-to-close relatives. The
+  honest daily return `R[d]` (overnight on the old portfolio ×
+  intraday on the new, net of 2 bps) is encoded uniformly across
+  columns as `X_d[d] = 1 + R[d] / Σ B.shift(1)[d]`, so the runner's
+  `(B.shift(1)*(X-1))` reproduces `equity_net` to machine precision
+  (verified: max abs daily-return difference ~1e-16, zero cash-
+  mismatch days). The internal `X` used by the Anticor/ONS state
+  machine is untouched.
 
 ## 7. Warmup and start of track record
 
@@ -158,6 +173,10 @@ before quoting.** Per-mode validation lives in
 open execution); mode-level drawdown depths are in the docstring's
 DRAWDOWN ANATOMY (e.g. anticor_w10 worst −84.8%, anticor_w30 worst
 −73.5%, ons worst −60.3%, ons_lowreg worst −63.4%, all 2015–2026).
+Since the #100 fill-aware-X fix (Nov 2026) the runner's figures equal
+these honest figures exactly; pre-fix runner rows (Nov 11, 2026) were
+e.g. anticor_w30 13.00% CAGR / −87.91% MaxDD vs honest 19.42% /
+−73.51%.
 
 Paper headlines (cited, NOT verified — the papers' NYSE(O)/TSE/SP500
 1998–2003 datasets are unavailable to us): Anticor ≈ $17M terminal

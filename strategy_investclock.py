@@ -67,6 +67,12 @@ SOURCE:
     implementation uses the latest-vintage series (not ALFRED
     real-time vintages), so early-period phase calls may use data that
     was revised after the fact.
+  - FIX 2026-11-14 (#15, MONTHEND): monthly prices and the phase series moved from calendar
+    month-ends to last trading days (`trading_calendar.month_end(..., "last")`,
+    `relabel_month_end`); the `run_monthly_direct` B_out chain was rebuilt on consecutive
+    trading-day labels. Runner trial, frozen Nov 10, 2026 snapshot: NO CHANGE — monthly
+    8.26% / 0.57 / -44.73% and quarterly 8.40% / 0.53 / -57.94% identical before and after
+    (the honest paths were already label-correct; only runner-path labels moved).
 
 ALGORITHM INTUITION:
   The business cycle rotates through the clock: growth turns up while
@@ -160,6 +166,7 @@ import pandas as pd
 
 from algo import Algo
 from result import AlgoResult
+from trading_calendar import month_end, relabel_month_end
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "data"))
@@ -209,6 +216,9 @@ INVESTCLOCK_MODE_REGISTRY = {
         },
     },
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"InvestmentClock": ["investclock_monthly", "investclock_quarterly"]}
 
 MODE_PARAMS = list(INVESTCLOCK_MODE_REGISTRY)
 
@@ -277,7 +287,8 @@ def _monthly_prices(tickers, prices_daily=None):
     cols = [t for t in tickers if t in prices.columns]
     if len(cols) < len(tickers):
         raise ValueError(f"Missing price columns: {set(tickers) - set(cols)}")
-    m = prices[cols].resample("ME").last()
+    # Month-end labels are last TRADING days (§2.2; fixed 2026-11-14, #15).
+    m = month_end(prices[cols], "last")
     return m
 
 
@@ -313,6 +324,11 @@ class InvestmentClock(Algo):
         tickers = self.required_tickers()
         cols = tickers
         phase = _phase_series(self.growth)
+        # Phase labels are calendar month-ends (from _phase_series); relabel
+        # them to the same last-trading-day labels as prices (§2.2, #15),
+        # so asset.get(m) finds the phase for every decision month. Months
+        # outside the price range keep their calendar label (never looked up).
+        phase = relabel_month_end(phase, prices.index)
         self._phase = phase
         # decision at month-end M -> held through month M+1
         hold_phase = phase.shift(1)
@@ -354,10 +370,16 @@ class InvestmentClock(Algo):
         # monthly range BEFORE relabeling — on gapped indexes (missing
         # months 1993-2005) the raw MonthEnd(1) subtraction silently
         # misaligns decision months and fabricates returns in gap months.
-        full_idx = pd.date_range(W.index.min(), W.index.max(), freq="ME")
+        # Third fix (2026-11-14, #15): the range is now the consecutive
+        # last-trading-day labels from prices.index (not calendar ME), and
+        # decision labels are one position back along that index. The old
+        # `W_full.index - MonthEnd(1)` produced calendar month-ends, which
+        # no longer exist in the (trading-day labelled) return index, so X
+        # reindexed to all-NaN and the runner path went flat.
+        full_idx = prices.index[(prices.index >= W.index.min()) & (prices.index <= W.index.max())]
         W_full = W.reindex(full_idx, method="ffill")
         B_out = W_full.copy()
-        B_out.index = W_full.index - pd.offsets.MonthEnd(1)
+        B_out.index = pd.DatetimeIndex([full_idx[0] - pd.offsets.MonthEnd(1)] + list(full_idx[:-1]))
         r_full = prices.pct_change(fill_method=None)
         X = (1.0 + r_full).fillna(1.0).reindex(B_out.index).fillna(1.0)
         res = AlgoResult(X, B_out, initial_wealth=initial_wealth)

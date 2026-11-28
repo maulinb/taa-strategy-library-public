@@ -172,6 +172,18 @@ CASH = "CASH"
 
 ETF6 = ["SPY", "EFA", "GLD", "TLT", "USO", "VNQ"]  # OHLC parquet coverage
 
+# Per-mode ticker roles (the config; Algo logic reads these, never literals).
+MODE_PARAMS = {
+    "dualthrust_spy_lf": {
+        "tickers": {"etfs": ["SPY"], "cash": "CASH"},
+        "long_short": False,
+    },
+    "dualthrust_6etf": {
+        "tickers": {"etfs": ["SPY", "EFA", "GLD", "TLT", "USO", "VNQ"], "cash": "CASH"},
+        "long_short": True,
+    },
+}
+
 _cache = {}
 
 
@@ -240,18 +252,25 @@ class DualThrust(Algo):
 
     PRICE_TYPE = "absolute"
 
-    def __init__(self, mode='dualthrust_spy_lf', **kwargs):
+    def __init__(self, mode='dualthrust_spy_lf', tickers=None, long_short=None, **kwargs):
         super().__init__(**kwargs)
         self.mode = mode
-        if mode in ("dualthrust_spy", "dualthrust_spy_lf"):
+        if tickers is not None:
+            t = dict(tickers)
+            self._etfs = list(t["etfs"])
+            self.cash = t["cash"]
+            self.tickers = self._etfs + [self.cash]
+        elif mode in ("dualthrust_spy", "dualthrust_spy_lf"):
             self.tickers = ["SPY", CASH]
             self._etfs = ["SPY"]
+            self.cash = CASH
         elif mode == "dualthrust_6etf":
             self.tickers = list(ETF6) + [CASH]
             self._etfs = list(ETF6)
+            self.cash = CASH
         else:
             raise ValueError(f"Unknown DualThrust mode: {mode}")
-        self.long_short = mode != "dualthrust_spy_lf"
+        self.long_short = long_short if long_short is not None else mode != "dualthrust_spy_lf"
         self.investable = list(self.tickers)
         self.all_assets = list(self.tickers)
 
@@ -259,7 +278,13 @@ class DualThrust(Algo):
     def from_registry(cls, mode='dualthrust_spy_lf', **kwargs):
         if mode not in MODE_REGISTRY:
             raise ValueError(f"Unknown DualThrust mode: {mode}")
-        return cls(mode=mode, **kwargs)
+        cfg = MODE_PARAMS[mode]
+        return cls(
+            mode=mode,
+            tickers=kwargs.pop("tickers", cfg["tickers"]),
+            long_short=kwargs.pop("long_short", cfg["long_short"]),
+            **kwargs,
+        )
 
     def run_daily_direct(self, ohlc=None, initial_wealth=1.0):
         o = _load_ohlc() if ohlc is None else ohlc
@@ -302,8 +327,8 @@ class DualThrust(Algo):
             # credited with the NEXT day's open-to-open return.)
             B_d[t] = (pos.shift(-1).fillna(0.0) / n).values
         rf_d = rf.reindex(idx).fillna(0.0)
-        X_d[CASH] = 1.0 + rf_d.values
-        B_d[CASH] = 1.0 - B_d[self._etfs].abs().sum(axis=1).values
+        X_d[self.cash] = 1.0 + rf_d.values
+        B_d[self.cash] = 1.0 - B_d[self._etfs].abs().sum(axis=1).values
 
         res = AlgoResult(X_d, B_d, initial_wealth=initial_wealth)
         res.mode = self.mode
@@ -317,6 +342,9 @@ MODE_REGISTRY = {
     "dualthrust_spy_lf": DualThrust,  # SPY, long/flat
     "dualthrust_6etf": DualThrust,  # EW SPY/EFA/GLD/TLT/USO/VNQ, long/short
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"DualThrust": ["dualthrust_spy_lf", "dualthrust_6etf"]}
 
 
 def main():

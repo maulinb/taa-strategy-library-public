@@ -69,6 +69,32 @@ PAPER-UNIQUE ITEMS:
   cancellation) are DeMark's signature mechanics. We omit his perfection /
   TDST / qualifier overlays — flagged in SOURCE as a labeled
   reconstruction, not a full replication.
+  - Countdown bar-1 (confirmed 2026-11-14 against the cited DeMark
+    source): the setup-completion bar (bar 9) CAN be countdown bar 1 —
+    "The close of bar 9 should be less than the low two bars earlier.
+    If satisfied bar 9 of the setup becomes bar 1 of the countdown"
+    (mql5.com/en/blogs/post/750147, TD Sequential quick reference
+    after Jason Perl's DeMark book). The code does exactly this: on a
+    setup-completion bar it activates the countdown and counts the bar
+    in the same iteration if close <= low 2 bars earlier (the source
+    also confirms the <= / >= comparison). No change needed.
+  - Execution accounting (#177 pattern, 2026-11-14): the honest equity
+    is close-to-close on the shifted (executed) weights; the EXACT
+    honest daily return is encoded uniformly into X (fill-aware X) and
+    res.equity_net carries the honest equity. Runner and honest
+    already agreed to ~2e-16 before this change (plain close-to-close
+    X happened to be exact here); the encoding makes the agreement
+    explicit and guards it.
+  - Cash-leg rate timing (2026-11-17): the flat leg accrues TB3MS with
+    a one-month publication lag (tb3ms_daily lag_months=1). TB3MS for
+    month M is that month's average, published after M ends; the
+    previous unlagged forward-fill accrued the concurrent month's
+    average before it was knowable — a small lookahead, now removed
+    (see A5). Measured effect (batch-D2 before/after runner trial,
+    identical data both sides; signals and equity exposure untouched):
+    tdseq_9 CAGR 2.327% -> 2.321%, Sharpe 0.1624 -> 0.1620;
+    tdseq_13 CAGR 1.668% -> 1.666%, Sharpe 0.1599 -> 0.1597;
+    MaxDD unchanged at -52.39% in both modes.
 
 DRAWDOWN ANATOMY:
   - Episode: grinding bear markets (e.g., 2000-2002, 2008)
@@ -145,7 +171,10 @@ ASSUMPTIONS = [
     "A2: Signals complete at close t; positions change at open t+1.",
     "A3: Long-only: buy setup -> 100% SPY; sell setup -> 100% BIL.",
     "A4: Opposite setup cancels an active countdown (per DeMark).",
-    "A5: Flat earns the T-bill rate (TB3MS, forward-filled daily).",
+    "A5: Flat earns the T-bill rate (TB3MS, forward-filled daily), with "
+    "the monthly rate lagged one month to its publication date "
+    "(2026-11-17): a day in month M accrues month M-1's published "
+    "average, not M's own (not yet published) average.",
 ]
 
 CASH = "BIL"
@@ -158,7 +187,12 @@ def _load_spy_ohlc():
 
 
 def _load_cash_rate(dates):
-    return tb3ms_daily(os.path.join(DATA, "fred_cache.csv"), dates)
+    # lag_months=1 (2026-11-17): TB3MS for month M is that month's
+    # average, published after M ends; the unlagged fill accrued the
+    # concurrent month's average before publication (a small
+    # lookahead, flagged by the Nov 15 audit). The accrual now uses
+    # the most recently published monthly average.
+    return tb3ms_daily(os.path.join(DATA, "fred_cache.csv"), dates, lag_months=1)
 
 
 def _td_signals(spy):
@@ -212,6 +246,13 @@ def _td_signals(spy):
             sell_count = 0
             buy_cd_active = False
             buy_count = 0
+        # Countdown bar-1 (DeMark source-confirmed 2026-11-14, mql5
+        # TD Sequential reference after Jason Perl's book): the
+        # setup-completion bar itself becomes countdown bar 1 if it
+        # satisfies the close-vs-low/high-2-bars-ago condition — hence
+        # the countdown check below runs in the SAME iteration that
+        # activates the countdown. Comparison is <= / >= per the source
+        # ("less than, or equal to, the low two bars earlier").
         if buy_cd_active and i >= 2 and c[i] <= lo[i - 2]:
             buy_count += 1
             if buy_count == COUNTDOWN_N:
@@ -266,15 +307,28 @@ def _position_from_signals(sig, mode):
     return s.fillna(0.0)
 
 
+# Ticker roles per mode (role -> ticker); the logic reads these via
+# config, never literals. Both modes trade the same pair.
+MODE_PARAMS = {
+    "tdseq_9": {"tickers": {"equity": "SPY", "cash": CASH}},
+    "tdseq_13": {"tickers": {"equity": "SPY", "cash": CASH}},
+}
+
+
 class TDSequential(Algo):
     """DeMark TD Sequential timing on SPY (daily, long-only)."""
 
     PRICE_TYPE = "absolute"
 
-    def __init__(self, mode="tdseq_9", **kwargs):
+    def __init__(self, mode="tdseq_9", tickers=None, **kwargs):
         super().__init__(**kwargs)
         self.mode = mode
-        self.tickers = ["SPY", CASH]
+        # Ticker roles from MODE_PARAMS; direct construction falls back
+        # to the registry default for the mode.
+        t = dict(tickers) if tickers is not None else dict(MODE_PARAMS[mode]["tickers"])
+        self.equity = t["equity"]
+        self.cash = t["cash"]
+        self.tickers = [self.equity, self.cash]
         self.investable = list(self.tickers)
         self.all_assets = list(self.tickers)
 
@@ -282,7 +336,7 @@ class TDSequential(Algo):
     def from_registry(cls, mode="tdseq_9", **kwargs):
         if mode not in MODE_REGISTRY:
             raise ValueError(f"Unknown TDSequential mode: {mode}")
-        return cls(mode=mode, **kwargs)
+        return cls(mode=mode, tickers=kwargs.pop("tickers", MODE_PARAMS[mode]["tickers"]), **kwargs)
 
     def run_daily_direct(self, spy_ohlc, initial_wealth=1.0):
         spy = spy_ohlc.sort_index()
@@ -302,16 +356,42 @@ class TDSequential(Algo):
         equity = pd.Series(initial_wealth * np.cumprod(1.0 + port_r), index=dates)
 
         B_d = pd.DataFrame(0.0, index=dates, columns=self.tickers)
-        B_d["SPY"] = w_spy
-        B_d[CASH] = 1.0 - w_spy
+        B_d[self.equity] = w_spy
+        B_d[self.cash] = 1.0 - w_spy
         X_d = pd.DataFrame(index=dates, columns=self.tickers, dtype=float)
-        X_d["SPY"] = 1.0 + spy_r
-        X_d[CASH] = 1.0 + cr
+        X_d[self.equity] = 1.0 + spy_r
+        X_d[self.cash] = 1.0 + cr
         X_d = X_d.fillna(1.0)
 
-        res = AlgoResult(X_d, B_d, initial_wealth=initial_wealth)
+        # Fill-aware X (#177 pattern, fixed 2026-11-14): encode the EXACT
+        # honest daily return R[d] uniformly into X_d[d] so the runner's
+        # (B.shift(1)*(X-1)) reproduces the honest equity to machine
+        # precision. (Plain close-to-close X already agreed with the
+        # honest equity here to ~2e-16; this makes the agreement explicit
+        # rather than incidental. B sums to 1.0 every day, so w_sum is 1.0
+        # except day 0, where R is 0 by construction — no cash-mismatch
+        # days expected.)
+        equity_net = equity / equity.iloc[0] * initial_wealth
+        honest_rets = equity_net.pct_change().fillna(0.0)
+        B_shifted = B_d.shift(1)
+        n_cash_mismatch = 0
+        for day in X_d.index:
+            R = honest_rets.loc[day]
+            w_sum = float(B_shifted.loc[day].sum())
+            if w_sum > 1e-12:
+                X_d.loc[day] = 1.0 + R / w_sum
+            elif abs(R) > 1e-12:
+                # B=0 so the runner records 0, but the honest return is
+                # non-zero. Cannot be encoded with zero weights; the
+                # runner will miss it. (Rare.)
+                n_cash_mismatch += 1
+
+        res = AlgoResult(X_d.loc[equity.index], B_d.loc[equity.index], initial_wealth=initial_wealth)
         res.mode = self.mode
+        res.execution = "open"
+        res.equity_net = equity_net
         res.equity_ = equity
+        res.n_cash_mismatch_days = n_cash_mismatch
         res.signals_ = sig
         return res
 
@@ -323,6 +403,9 @@ MODE_REGISTRY = {
     "tdseq_9": TDSequential,
     "tdseq_13": TDSequential,
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"TDSequential": ["tdseq_9", "tdseq_13"]}
 
 
 from taa_common.metrics import stats_2e707b8 as _stats
@@ -337,7 +420,7 @@ def main():
         res = algo.run_daily_direct(spy)
         eq = res.equity_
         # Trim pre-first-signal warmup
-        first = (res.B["SPY"].abs() > 1e-12).idxmax()
+        first = (res.B[algo.equity].abs() > 1e-12).idxmax()
         eq = eq.loc[first:]
         s = _stats(eq)
         sig = res.signals_

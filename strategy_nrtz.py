@@ -139,6 +139,7 @@ import pandas as pd
 from algo import Algo
 from data.ensure_cache import ensure_cache
 from result import AlgoResult
+from taa_common.signals import _last_tradable_day_index
 
 # Explicit data sources: only yahoo/fmp names reach the price loader.
 DATA_SOURCES = {
@@ -170,12 +171,6 @@ RULES_2014 = (
 
 # Ticker roles live in MODE_REGISTRY["tickers"] (per-algorithm);
 # Algo logic reads them from config, never ticker literals.
-
-
-def _last_tradable_day_index(daily_index):
-    """Last tradable day of each calendar month present in a daily index."""
-    td = daily_index.to_series().groupby(daily_index.to_period("M")).tail(1).index
-    return td
 
 
 class NRTZTechTiming(Algo):
@@ -429,6 +424,9 @@ MODE_REGISTRY = {
         ),
     },
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"NRTZTechTiming": ["pooltech_mv", "pooltech_longonly", "ma112_mv", "pooltech_2014menu"]}
 
 
 def main():

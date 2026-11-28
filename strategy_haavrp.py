@@ -88,6 +88,37 @@ MAINTENANCE NOTE FOR AI AGENTS:
   Do not leave stale documentation. A file whose docs contradict its code
   is worse than a file with no docs. When in doubt, mark a section
   "needs review" rather than leaving it wrong.
+
+EXTENDED MODE — haa_vrp_ext (Nov 24, 2026, defensive-extension
+program, PUSHED to the honest limit per Maulin's Nov 24 amendment; audit
+~/workspace/goals/full-strategy-library-run-and-ranked-results/hidden_files/defensive_extension_audit_2026-11-24.md §5):
+  SOURCE: same original combination as haa_vrp (HAA Gold + VRP early
+  entry), on the HAA Gold pushed base instead of the GLDM base. Labeled
+  proxy mode, NOT a replacement: the original haa_vrp mode (2019-06-28,
+  attempt-37 14.34%/-18.90%) is unchanged.
+  Proxies: GLD for GLDM, EFA for VEA, VFISX for BIL (the VFISX
+  defensive-leg meaning change applies here too); VRP overlay logic
+  unchanged. The VRP input is NOT the binder: ^VIX runs from 1990 and
+  the VRP needs 21d RV + 252d quantile (~273d warmup), satisfied 15+
+  years before the proxied start — no earlier-VRP reconstruction is
+  needed. Same -0.30pp/yr gold-sleeve cost as the GLD/GLDM
+  expense-ratio gap.
+  Window: 2007-02-28 → present (DBC binds next — the honest limit with
+  ETF proxies). RETURNS to the GFC set (Feb 2007 start).
+  MaxDD NOTE: the pushed MaxDD (-21.31%) is deeper than the GLD-only
+  version's (-18.90%) because the window now covers the FULL GFC
+  peak-to-trough (May 21, 2008 → Mar 9, 2009); the GLD-only window
+  started mid-decline (Jul 2008) and missed the May–Jul 2008 leg. The
+  VRP overlay's 50% SPY early entries during the decline account for
+  the gap vs pure HAA Gold on the same window (-15.70%, whose worst
+  episode is 2024–25) — early re-entry costs in a grinding bear, the
+  overlay's known behavior.
+  Validation (runner path, prepare_panel -> algo.run, re-verified
+  Nov 24, 2026): 11.45%/0.90/-21.31% over 2007-02-28 → 2026-11-23.
+  (GLD-only intermediate: 12.14%/0.98/-18.90% over 2008-07-31;
+  EFA-only intermediate: 11.65%/0.94/-18.90% over 2008-05-30.)
+  WHERE TO FIND RESULTS: paper map row for this file (haa_vrp_ext row);
+  full library run CSV.
 """
 
 import numpy as np
@@ -104,6 +135,8 @@ DATA_SOURCES = {
     "yahoo": [
         "BIL",
         "DBC",
+        "EFA",
+        "GLD",
         "GLDM",
         "IEF",
         "IWM",
@@ -147,7 +180,30 @@ HAA_VRP_MODE_REGISTRY = {
             "100% defensive."
         ),
     },
+    "haa_vrp_ext": {
+        # Cash role follows the pushed parent base (VFISX, not BIL) so the
+        # empty-row fallback matches the base's defensive leg.
+        "tickers": {"early_equity": "SPY", "cash": "VFISX", "vix": "^VIX"},
+        "label": "HAA Gold (GLD) + VRP early entry (extended window, labeled proxies)",
+        "citation": (
+            "Extended-window proxy mode (Nov 24, 2026 defensive-extension "
+            "program, pushed to the honest limit): identical rules to "
+            "haa_vrp on the HAA Gold pushed base "
+            "(haa_gold_standard_ext) — GLD for GLDM, EFA for VEA, VFISX "
+            "for BIL (the VFISX defensive-leg meaning change applies "
+            "here too). Window starts 2007-02-28 (DBC binds next — the "
+            "honest limit with ETF proxies); returns to the GFC set. The "
+            "VRP input is NOT the binder: ^VIX runs from 1990 and the VRP "
+            "needs ~273d warmup, satisfied 15+ years before the proxied "
+            "start — no earlier-VRP reconstruction is needed. Same "
+            "-0.30pp/yr gold-sleeve cost as the GLD/GLDM expense-ratio "
+            "gap. The original haa_vrp mode is unchanged."
+        ),
+    },
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"HAAGoldVRP": ["haa_vrp", "haa_vrp_ext"]}
 
 
 # ============================================================
@@ -161,7 +217,11 @@ class HAAGoldVRP(HAAGold):
         key = mode.lower()
         if key not in HAA_VRP_MODE_REGISTRY:
             raise ValueError(f"Unknown HAA-VRP registry mode: {mode}")
-        base = HAAGold.from_registry("haa_gold_standard")
+        # Extended mode (Nov 24, 2026): build on the HAA Gold GLD base,
+        # not the GLDM base — otherwise the gold proxy never reaches the
+        # weights and the window stays at 2019.
+        base_mode = "haa_gold_standard_ext" if key == "haa_vrp_ext" else "haa_gold_standard"
+        base = HAAGold.from_registry(base_mode)
         cfg = HAA_VRP_MODE_REGISTRY[key].copy()
         obj = HAAGoldVRP(
             offensive_assets=base.offensive_assets,
@@ -178,9 +238,11 @@ class HAAGoldVRP(HAAGold):
     def __init__(self, mode="haa_vrp", config=None, **kwargs):
         own = config if config is not None else HAA_VRP_MODE_REGISTRY["haa_vrp"]
         # Parent chain needs HAA Gold's tickers too; merge both role dicts.
-        parent_cfg = HAA_GOLD_MODE_REGISTRY["haa_gold_standard"].copy()
+        # Extended mode (Nov 24, 2026): parent is the HAA Gold GLD base.
+        parent_key = "haa_gold_standard_ext" if mode == "haa_vrp_ext" else "haa_gold_standard"
+        parent_cfg = HAA_GOLD_MODE_REGISTRY[parent_key].copy()
         parent_cfg["tickers"] = {**parent_cfg["tickers"], **own["tickers"]}
-        super().__init__(mode="haa_gold_standard", config=parent_cfg, **kwargs)
+        super().__init__(mode=parent_key, config=parent_cfg, **kwargs)
 
         tickers = own["tickers"]
         self.early_equity = tickers["early_equity"]

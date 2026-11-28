@@ -89,6 +89,40 @@ MAINTENANCE NOTE FOR AI AGENTS:
   Do not leave stale documentation. A file whose docs contradict its code
   is worse than a file with no docs. When in doubt, mark a section
   "needs review" rather than leaving it wrong.
+
+EXTENDED MODE — fiveasset_standard_ext (Nov 25, 2026, low-drawdown
+extension program, batch B; audit .../lowdd_ext_audit_2026-11-25.md §3):
+  AGG -> VBMFX is a same-index splice (both Bloomberg US Aggregate;
+  overlap CAGR diff -0.07pp/yr on 2007-04-10 -> 2026-11-23; seam =
+  AGG's first valid date 2003-09-29, returns chain-linked). DBC ->
+  PCRIX is a DIFFERENT-index LABELED PROXY (DBC tracks DBIQ Optimum
+  Yield, PCRIX tracks the Bloomberg Commodity index; overlap CAGR diff
+  -0.53pp/yr, TE 10.3%/yr) — never called a splice. KNOWN DISCREPANCY:
+  the _ext mode rotates among a different commodity basket than the
+  published strategy, so any month it holds the commodity sleeve it
+  holds PCRIX, not DBC.
+  CORRECTION to the audit/build list (which claimed 2003-07-31): the
+  _ext track record starts 2005-11-30, NOT 2003-07-31. The audit graded
+  the binder as PCRIX alone (2002-07-01 + 13m = 2003-07-31) but
+  compute_valid_start_date requires 13 monthly observations of EVERY
+  fund, and GLD (first valid 2004-11-18) binds: its 13th monthly
+  observation is 2005-11-30. The extension is still real (original
+  starts 2007-02-28, DBC-bound) but 15 months shorter than claimed.
+  Validation (runner FILE_FILTER trial, Nov 25, 2026):
+  fiveasset_standard_ext 10.81%/0.88/-30.47% (2005-11-30 -> 2026-11-23,
+  total-return leg, daily basis). Overlap vs original (2007-02-28 ->
+  2026-11-23): 10.18% vs 9.94% (+0.24pp CAGR, inside the 0.3pp bar —
+  PASS); MaxDD -30.47% vs -26.30% (-4.17pp deeper, same GFC trough
+  Oct 27, 2008 and same Jul 14, 2008 peak — the PCRIX-vs-DBC proxy cost
+  in the commodity crash, monthly calendar so no rebalance-phase
+  effect; disclosed, not hidden). Stress throttle: original runs at
+  0.5; the _ext label carries the same 0.5 factor
+  (throttle_additions_B.csv), so the overlap comparison is
+  apples-to-apples — no throttle confound to decompose. Original
+  untouched (9.94%/-26.30%/-20.33% in the same run, bit-identical to
+  attempt-39). WHERE TO FIND RESULTS: paper map row
+  (strategy_fiveasset.py, Five-Asset Momentum Rotation (extended
+  window)); full library run CSV.
 """
 
 import numpy as np
@@ -102,7 +136,7 @@ from result import AlgoResult
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
 # from the FRED caches; parquet/csv are files.
 DATA_SOURCES = {
-    "yahoo": ["AGG", "DBC", "GLD", "VNQ", "VTI"],
+    "yahoo": ["AGG", "DBC", "GLD", "PCRIX", "VBMFX", "VNQ", "VTI"],
     "fmp": [],
     "fred": [],
     "parquet": [],
@@ -123,7 +157,37 @@ FIVEASSET_MODE_REGISTRY = {
             "top 3 of 5 by mean 1/3/6/9/12-month return, equal weight"
         ),
     },
+    # Extended-window mode (Nov 25, 2026, low-drawdown extension program,
+    # batch B; audit .../lowdd_ext_audit_2026-11-25.md §3). AGG -> VBMFX
+    # is a same-index splice (both Bloomberg US Aggregate; overlap CAGR
+    # diff -0.07pp/yr on 2007-04-10 -> 2026-11-23, seam = AGG's first
+    # valid date 2003-09-29, returns chain-linked). DBC -> PCRIX is a
+    # DIFFERENT-index LABELED PROXY (DBC tracks DBIQ Optimum Yield,
+    # PCRIX tracks the Bloomberg Commodity index; overlap CAGR diff
+    # -0.53pp/yr, TE 10.3%/yr) — never called a splice. KNOWN
+    # DISCREPANCY: the _ext mode rotates among a different commodity
+    # basket than the published strategy, so its commodity sleeve (and
+    # any month it holds it) is PCRIX, not DBC. PCRIX binds: first valid
+    # 2002-07-01, +13m momentum warmup -> track record starts 2003-07-31.
+    # Stress throttle: the original runs at 0.5
+    # (data/stress_throttle_map.csv, local copy); the _ext label carries
+    # the same 0.5 factor (see throttle_additions_B.csv) so the overlap
+    # comparison is apples-to-apples. Original untouched.
+    "fiveasset_standard_ext": {
+        "label": "Five-Asset Momentum Rotation (standard, extended window)",
+        "funds": ["VTI", "VBMFX", "VNQ", "PCRIX", "GLD"],
+        "top_n": 3,
+        "score_months": [1, 3, 6, 9, 12],
+        "citation": (
+            "Paper to Profit (2026) on Macijauskas & Maditinos (2014); "
+            "top 3 of 5 by mean 1/3/6/9/12-month return, equal weight; "
+            "AGG->VBMFX same-index splice, DBC->PCRIX labeled proxy"
+        ),
+    },
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"FiveAssetMomentumRotation": ["fiveasset_standard", "fiveasset_standard_ext"]}
 
 
 # ============================================================
@@ -163,6 +227,15 @@ class FiveAssetMomentumRotation(Algo):
         self.top_n = int(top_n)
         self.score_months = list(score_months or [1, 3, 6, 9, 12])
         self.mode = mode
+
+        # _ext only: assert the handed panel is exactly this mode's funds.
+        # run() blanket-strips the handed panel (strip_until_all_tickers_valid
+        # on ALL columns), so without this the module-wide DATA_SOURCES
+        # union (now 7 tickers incl. AGG/DBC) would re-bind the mode to
+        # AGG's 2003-09-29 inception (gem4/haa3 PANEL_UNIVERSE pattern;
+        # T2 proved the fix). Originals untouched — no declaration there.
+        if mode.endswith("_ext"):
+            self.PANEL_UNIVERSE = set(self.funds)
 
         self.investable = sorted(set(self.funds))
         self._start_date = None

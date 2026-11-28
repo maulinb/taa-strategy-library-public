@@ -201,6 +201,9 @@ INTLVALUE_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"IntlValue": ["intlvalue_cheapest1", "intlvalue_cheapest2", "intlvalue_divyield"]}
+
 QUARTER_ENDS = {3, 6, 9, 12}
 TOP_N = {"cheapest1": 1, "cheapest2": 2, "divyield": 3}
 

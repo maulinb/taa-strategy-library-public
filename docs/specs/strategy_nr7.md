@@ -22,12 +22,12 @@ an intraday futures pattern.
 
 | Role | Ticker |
 |---|---|
-| `SPY` (equity) | SPY — bracket and position instrument |
-| `CASH` | BIL — cash held on flat days |
+| `equity` | SPY — bracket and position instrument |
+| `cash` | BIL — cash held on flat days |
 
-Roles are per-algorithm (`self.tickers = ["SPY", CASH]`); there is no
-`tickers`-dict MODE_REGISTRY with named roles for this file —
-`MODE_REGISTRY` maps mode name → class only. OHLC bars come from the
+Roles are per-algorithm: each mode in `MODE_PARAMS` carries a `tickers`
+dict (`{"equity": "SPY", "cash": "BIL"}`), passed through `from_registry`;
+`MODE_REGISTRY` maps mode name → class. OHLC bars come from the
 self-loaded parquet (see §3); the runner panel supplies BIL closes for
 the cash leg. `required_tickers` is not defined (defaults apply); note
 the file declares `DATA_SOURCES["yahoo"] = ["BIL", "SPY"]`.

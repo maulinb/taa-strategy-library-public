@@ -88,6 +88,47 @@ MAINTENANCE NOTE FOR AI AGENTS:
   Do not leave stale documentation. A file whose docs contradict its code
   is worse than a file with no docs. When in doubt, mark a section
   "needs review" rather than leaving it wrong.
+
+EXTENDED MODE — desert_ext_lbma (Nov 25, 2026, low-drawdown
+extension program; audit 2026-11-25 §3.2):
+  VTI -> VFINX is a DIFFERENT-index LABELED PROXY (VTI tracks the CRSP
+  US Total Market index, VFINX tracks the S&P 500; overlap CAGR diff
+  -0.31pp/yr, TE 2.4%/yr) — never called a splice. IEF -> VFITX is a
+  same-index splice (both Bloomberg US Treasury 5-10 Year; ER gap
+  -0.30pp/yr); seam = IEF's first valid date, returns chain-linked.
+  Gold is the LBMA daily-fix chain-linked splice
+  (taa_common.ext_splice.splice_gold_lbma_to_gld): LBMA daily-fix
+  returns before GLD's first valid date 2004-11-18, GLD's own prices
+  after (spliced series bit-identical to GLD from the seam on,
+  verified max|diff| 0.0; pre-seam returns match LBMA to 2.2e-16).
+  The pre-seam gold leg is gross spot: +0.41pp/yr vs GLD on the
+  overlap = exactly GLD's 0.40% expense ratio. Monthly-return corr
+  LBMA vs GLD 0.979; daily corr 0.67 — LBMA-fix timing vs the US
+  close, which washes out at monthly frequency (this mode rebalances
+  monthly). VFITX binds: first valid 1991-10-28 -> track record
+  starts 1991-10-31 (first month-end). Original untouched.
+  Expected overlap cost vs the original ≈ 0.30×(-0.31) + 0.60×(-0.30)
+  = -0.27pp CAGR — inside the 0.3pp bar but BORDERLINE. Pre-registered
+  bar: overlap-window (original's window, 2004-11-30 -> 2026-11-23)
+  CAGR within 0.3pp of the original's runner figure (6.63% CAGR /
+  -18.81% MaxDD-daily / -17.46% MaxDD-monthly).
+  Implementation note: the splice runs in prepare_panel (before the
+  runner's per-mode trim) AND in run() when the panel still carries
+  raw GLD — a trim/strip on raw GLD would bind the start to GLD's
+  2004-11-18 inception before the splice ever runs. prepare_panel
+  also subsets to the mode's own legs (VFINX/VFITX/GLD) before the
+  default trim: the runner hands the file's source-ticker union
+  (IEF/VTI included), and without the subset the trim binds on IEF's
+  2002-07-30 inception (trial run 2 started 2002-07-31 for exactly
+  this reason; the allweather_ext_gcf precedent).
+  TRIAL (runner FILE_FILTER trial, run 3, Nov 25, 2026; 197 ran, 0
+  omitted, 0 failures; total-return leg, daily basis): desert_ext_lbma
+  7.05% CAGR / 1.165 Sharpe / -15.40% MaxDD-daily / -14.66%
+  MaxDD-monthly (1991-10-31 -> 2026-11-23). Overlap (2004-11-30 ->
+  2026-11-23): 6.46% vs original 6.63% (-0.17pp) PASS — better than
+  the -0.27pp expectation. Overlap MaxDD -15.40% vs -18.81% (same Oct
+  2022 episode; trough Oct 14 vs Oct 20 — monthly grid). Original
+  bit-identical to attempt-39 in the same run.
 """
 
 import numpy as np
@@ -96,12 +137,13 @@ import yfinance as yf
 
 from algo import Algo
 from result import AlgoResult
+from taa_common.ext_splice import splice_gold_lbma_to_gld
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
 # from the FRED caches; parquet/csv are files.
 DATA_SOURCES = {
-    "yahoo": ["GLD", "IEF", "VTI"],
+    "yahoo": ["GLD", "IEF", "VTI", "VFINX", "VFITX"],
     "fmp": [],
     "fred": [],
     "parquet": [],
@@ -126,7 +168,29 @@ DESERT_MODE_REGISTRY = {
         },
         "citation": ("PortfolioDB card target allocation: IEF 60 / VTI 30 / GLD 10; static, monthly rebalance"),
     },
+    "desert_ext_lbma": {
+        "tickers": {
+            "bond": "VFITX",  # intermediate Treasury mutual fund (60%)
+            "equity": "VFINX",  # S&P 500 index fund (30%; LABELED PROXY for VTI)
+            "gold": "GLD",  # gold (10%; LBMA chain-linked splice pre-2004-11-18)
+        },
+        "label": "Desert Portfolio (static 30/60/10) _ext_lbma",
+        "weights": {
+            "bond": 0.60,
+            "equity": 0.30,
+            "gold": 0.10,
+        },
+        "citation": (
+            "PortfolioDB card target allocation: IEF 60 / VTI 30 / GLD 10; static, monthly rebalance; "
+            "VTI->VFINX LABELED PROXY (CRSP Total Market vs S&P 500), IEF->VFITX same-index splice; "
+            "gold leg is an LBMA daily-fix chain-linked splice into GLD (LBMA returns before 2004-11-18, "
+            "GLD prices after; pre-seam leg is gross spot, +0.41pp/yr vs GLD = the GLD fee)"
+        ),
+    },
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"DesertPortfolio": ["desert", "desert_ext_lbma"]}
 
 
 # ============================================================
@@ -228,8 +292,37 @@ class DesertPortfolio(Algo):
         return res
 
     def run(self, S, n_jobs=1, log_progress=True):
+        # desert_ext_lbma: splice when the panel still carries RAW GLD
+        # (first valid exactly 2004-11-18). On the runner path
+        # prepare_panel already spliced (GLD valid from the 1980 panel
+        # start), so this is a no-op there. Direct callers bypass
+        # prepare_panel, so splice here before the strip — a strip on
+        # raw GLD would bind the start to 2004-11-18. Original untouched.
+        if self.mode == "desert_ext_lbma" and "GLD" in S.columns:
+            _fvi = S["GLD"].first_valid_index()
+            if _fvi is not None and _fvi >= pd.Timestamp("2004-11-18"):
+                S = splice_gold_lbma_to_gld(S)
         S_clean, _ = self.strip_until_all_tickers_valid(S)
         return self.run_daily_direct(S_clean)
+
+    def prepare_panel(self, panel: pd.DataFrame) -> pd.DataFrame:
+        # desert_ext_lbma: splice LBMA gold fixes into GLD BEFORE the
+        # default trim — the runner trims on the raw GLD column otherwise
+        # and binds the start to GLD's 2004-11-18 inception. The runner
+        # hands this mode only its own tickers (VFINX/VFITX/GLD), so the
+        # plain default trim is correct after the splice; no column
+        # subsetting here. Originals take the default path unchanged.
+        if self.mode == "desert_ext_lbma":
+            panel = splice_gold_lbma_to_gld(panel)
+            # Subset to this mode's own legs BEFORE the default trim:
+            # the runner hands the file's source-ticker union (IEF/VTI
+            # included), and a plain dropna would bind the start to IEF's
+            # 2002-07-30 inception instead of VFITX's 1991-10-28 (trial
+            # run 1 started 2002-07-31 for exactly this reason — the
+            # allweather_ext_gcf precedent). Originals take the default
+            # path unchanged.
+            panel = panel[[c for c in self.investable if c in panel.columns]]
+        return super().prepare_panel(panel)
 
 
 # ============================================================

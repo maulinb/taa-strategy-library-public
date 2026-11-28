@@ -103,6 +103,8 @@ def load_dividends(force=False):
     rows = []
     for t in DP_TICKERS:
         divs = yf.Ticker(t).dividends
+        if divs is None or len(divs) == 0:
+            raise SystemExit(f"[pull_blitzvv_valuation] no dividends for {t}; not writing a partial dividends cache.")
         for dt, amt in divs.items():
             rows.append({"symbol": t, "date": pd.Timestamp(dt).date(), "dividend": float(amt)})
         print(f"  dividends: {t} {len(divs)} payments")

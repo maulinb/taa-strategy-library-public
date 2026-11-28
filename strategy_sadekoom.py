@@ -313,6 +313,7 @@ if _ROOT not in sys.path:
 
 from algo import Algo  # noqa: E402
 from data.ensure_cache import ensure_cache  # noqa: E402
+from taa_common.metrics import perf_stats  # noqa: E402
 
 # Data sources (AGENT_PROCEDURES §8.10): the strategy self-loads
 # data/taa_prices.csv directly plus data/sadekoom_inputs.csv via
@@ -383,6 +384,9 @@ MODE_REGISTRY = {
         "oom": False,
     },
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"SadekOomAlgo": ["sadekoom", "sadektimer"]}
 
 OOM_FUNDS = ["gold", "commodities", "agg", "long_treas", "short_treas", "short_corp", "europe", "pacific"]
 
@@ -585,13 +589,13 @@ def _run_daily(oom):
 def _stats(rets, cash_ret):
     r = pd.Series(rets).dropna()
     eq = (1 + r).cumprod()
-    days = (r.index[-1] - r.index[0]).days
-    yrs = days / 365.25
-    cagr = eq.iloc[-1] ** (1 / yrs) - 1
-    vol = r.std(ddof=1) * np.sqrt(252)
-    sharpe0 = (r.mean() * 252) / vol if vol > 0 else np.nan
+    # Canonical definitions, proposal #34
+    s = perf_stats(eq)
+    cagr = s["CAGR"]
+    sharpe0 = s["Sharpe"]
     exc = r - pd.Series(cash_ret).reindex(r.index).fillna(0.0)
     evol = exc.std(ddof=1) * np.sqrt(252)
+    # PAPER-CONVENTION: excess over cash, not library canonical
     sharpe_tb = (exc.mean() * 252) / evol if evol > 0 else np.nan
     dd = eq / eq.cummax() - 1
     trough = dd.idxmin()
@@ -605,7 +609,7 @@ def _stats(rets, cash_ret):
         "cagr": cagr,
         "sharpe_tb": sharpe_tb,
         "sharpe0": sharpe0,
-        "maxdd": float(dd.min()),
+        "maxdd": float(s["MaxDD"]),
         "final_equity": float(eq.iloc[-1]),
         "dd_peak": peak,
         "dd_trough": trough,

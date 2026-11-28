@@ -17,6 +17,22 @@ scoreboard (see §12).
 |---|---|---|---|---|
 | `composite_standard` | 4 | Yes | 60% IEF + 40% GLD | Gate on → top-4 by 8m momentum (positive only), equal-weight; gate off or no positives → defensive |
 | `composite_aggressive` | 3 | No (always invested) | 60% IEF + 40% GLD | Top-3 by 8m momentum (positive only), equal-weight; no gate |
+| `composite_standard_ext` | 4 | Yes | 60% IEF + 40% GLD | Same rule as `composite_standard`, momentum pool VNQ→VGSIX |
+| `composite_aggressive_ext` | 3 | No (always invested) | 60% IEF + 40% GLD | Same rule as `composite_aggressive`, momentum pool VNQ→VGSIX |
+
+**Batch E2 `_ext` modes (Nov 25, 2026; low-drawdown audit §2):** the
+two `_ext` modes are the same rules with VNQ→VGSIX in the momentum pool
+(both track the MSCI US REIT index — a same-index fund splice). Seam:
+VGSIX first valid 1996-05-13; windows start 2005-08-25 (same as the
+originals — GLD binds + 11 month-ends). Measured overlap cost
+(total-return legs, 2004-09-29→2026-11-23): VGSIX trails VNQ by
+−0.10pp/yr CAGR, monthly-return corr 0.994. Runner-verified (FILE_FILTER
+trial run 2, Nov 25, 2026, EXIT=0, 79 runs, 0 omitted), daily leg:
+`composite_standard_ext` 2005-08-25→2026-11-23, 11.33%/0.86/MaxDD-d
+−24.93% (MaxDD-m −24.00%); `composite_aggressive_ext` same window,
+11.12%/0.75/MaxDD-d −26.47% (MaxDD-m −25.47%). Overlap = full window:
+−0.15pp / −0.09pp CAGR vs the originals — PASS (bar 0.30pp); MaxDDs
+within 0.03pp.
 
 Shared parameters:
 

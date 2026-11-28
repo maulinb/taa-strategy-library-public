@@ -338,6 +338,17 @@ MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "SectorDefAlgo": [
+        "secdef_spread_ls",
+        "secdef_spread_lo",
+        "secdef_spread_reframed",
+        "secdef_perotation",
+        "secdef_combined",
+    ],
+}
+
 
 # ============================================================
 # STRATEGY

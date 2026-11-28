@@ -117,6 +117,9 @@ PERMGAVE_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"PermanentPortfolioGave": ["gave_standard"]}
+
 
 # ============================================================
 # PERMANENT PORTFOLIO (GAVE)

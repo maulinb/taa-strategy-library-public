@@ -2,10 +2,10 @@
  "strategy": "strategy_olps_meta",
  "mode": "aa",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.13989611759213583,
- "sharpe": 0.7862003646819414,
- "maxdd": -0.3727014771888236,
- "final_equity": 4.657651339508796,
+ "generated": "2026-11-15",
+ "cagr": 0.11759257521489008,
+ "sharpe": 0.6735485467148851,
+ "maxdd": -0.37033987420430414,
+ "final_equity": 3.6925910891149725,
  "n_periods": 2961
 }

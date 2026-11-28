@@ -11,8 +11,9 @@ representative TAA strategies to test whether it transfers.
 **Replication status:** original research; NOT a standalone strategy —
 an experiment harness. Validation results pending per the docstring
 ("Results pending — winners to be promoted to standalone files").
-**Spec scope:** the `VolRetro` implementation and its 10 modes
-(`{gem,haa_simple,faa,daa,paa}_{fixed,voladapt}`).
+**Spec scope:** the `VolRetro` implementation and its 13 modes
+(`{gem,haa_simple,faa,daa,paa}_{fixed,voladapt}` plus the extended-window
+`{daa,faa,paa}_fixed_ext`, §1a).
 
 ## 1. Modes
 
@@ -23,12 +24,48 @@ an experiment harness. Validation results pending per the docstring
 | `faa_fixed` / `faa_voladapt` | FAA (Keller & van Putten 2012) | no / yes |
 | `daa_fixed` / `daa_voladapt` | DAA (Keller 2016) | no / yes |
 | `paa_fixed` / `paa_voladapt` | PAA (Keller 2016) | no / yes |
+| `daa_fixed_ext` | DAA (Keller 2016), own-universe panel | no |
+| `faa_fixed_ext` | FAA (Keller & van Putten 2012), VEA→EFA + BND→AGG | no |
+| `paa_fixed_ext` | PAA (Keller 2016), own-universe panel | no |
+
+### 1a. Extended-window modes (`daa_fixed_ext`, `faa_fixed_ext`, `paa_fixed_ext`)
+
+Defensive-extension program, Nov 24, 2026. Same fixed-lookback rules run
+on per-mode universe panels (`PANEL_UNIVERSE`, declared only for these
+three modes — base modes deliberately keep no `PANEL_UNIVERSE`, so their
+published windows are unchanged). The originals were bound by the
+module-wide shared panel (VEA, Jul 2007) although no fixed mode holds VEA.
+`daa`/`paa` keep their own universes (zero fidelity cost —
+post-2008-08-29 signals bit-identical to the originals); `faa` proxies
+VEA→EFA + BND→AGG. Re-verified runner-path (Nov 24 panel, →
+2026-11-23): `daa_fixed_ext` 8.02% / 1.02 / −15.66% from 2003-08-29
+(original 6.35% / −15.66% from 2008-08-29, attempt-37);
+`paa_fixed_ext` 7.60% / 0.65 / −16.98% from 2007-03-30 (original 6.87% /
+−16.98%); `faa_fixed_ext` 7.10% / 0.84 / −11.58% from 2007-03-30
+(original 6.36% / −10.36%). All three return to the strict GFC set.
+
+DBC→PCRIX probe (amendment, Nov 24, 2026 — NOT adopted): extending the
+same commodity proxy to `faa`/`paa` would reach 2006-04-28 (faa, VWO
+binds next) / 2005-12-30 (paa, GLD binds next), but at a real fidelity
+cost on the overlap window (2008-08-29→): faa +0.25pp CAGR with MaxDD
+−1.57pp deeper; paa −0.45pp CAGR with MaxDD −0.64pp deeper (full-window
+MaxDD −20.08% vs −16.98%). In FAA/PAA the commodity leg is a ranked
+holding, so DBC↔PCRIX return differences change selections; in HAA the
+same proxy is ~free. The audit's zero-fidelity-cost versions stand.
+`daa_fixed_ext` is already at its honest limit (binder PCRIX Jul 2002 —
+the universe IS the MF universe; no further proxy exists).
 
 `VOLRETRO_MODE_REGISTRY` is built programmatically from `STRATEGIES`
 and aliased as `MODE_REGISTRY`. **QUIRK:** registry entries carry only
 `label` and `citation` — NO tickers. Universes live in `PAIR_CONFIG`.
 `from_registry` parses the mode name by suffix (`_voladapt` /
-`_fixed`); anything else raises `ValueError`.
+`_fixed`); anything else raises `ValueError`. The three `_ext` modes are
+looked up in `VOLRETRO_EXT_CONFIG` (ext mode → base strat + ticker proxy
+map) before the suffix parse; `VolRetro.__init__` applies the proxy map
+to the pair universe and vol ticker, and sets `PANEL_UNIVERSE` only for
+`_ext` modes. `_w_faa` reads the mode's own universe (`self.universe`),
+so the proxied faa universe flows through the FAA ranking; `_w_daa` /
+`_w_paa` use their (unproxied) hardcoded lists.
 
 ## 2. Universe (exact tickers per pair)
 

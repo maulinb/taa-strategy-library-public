@@ -23,6 +23,7 @@ against; results reported as-is.
 | `kama_filter` | Kaufman's book filter rule: close > KAMA + filt → bullish; close < KAMA − filt → bearish; inside band → HOLD prior (ffill, init 0) | stateful 1.0 / 0.0 |
 | `vidya_trend` | close > VIDYA(14) | 1.0 if bullish else 0.0 |
 | `vidya_cross` | VIDYA(9) > VIDYA(21) | 1.0 if bullish else 0.0 |
+| `vidya_cross_ext` | VIDYA(9) > VIDYA(21); remainder in the DTB3-accrued TBILL series (§10) | 1.0 if bullish else 0.0 |
 
 Comparisons are strict `>` (ties bearish).
 
@@ -138,3 +139,27 @@ B[SPY] = w (from first valid day); B[BIL] = 1 - w
 assert row sums == 1.0 (1e-10)
 # Runner applies B.shift(1) for next-day execution.
 ```
+
+## 10. Low-drawdown `_ext` mode (Nov 25, 2026, batch D1)
+
+Same VIDYA(9) > VIDYA(21) cross; only the cash leg changes from BIL
+to TBILL, the synthetic DTB3-accrued T-bill series (FRED DTB3,
+monthly rate accrued at the prior month-end rate, spread
+geometrically over the month's trading days — the `strategy_ivy.py`
+pattern; DTB3 in `data/fred_cache.csv` covers 1954-01-04→2026-11-06).
+TBILL earns 1.52%/yr vs BIL 1.41%/yr over 2007-05-30→2026-11-23
+(gross). The runner's panel never contains TBILL; `run_daily_direct`
+and `_load_prices` (standalone `main()` path) inject it, and
+`_compute_signal` dispatches on the base mode name
+(`self.mode.removesuffix("_ext")`).
+
+| Mode | Cash | Full window (total-return leg) | Overlap window 2007-06-28→2026-11-23 |
+|---|---|---|---|
+| `vidya_cross_ext` | TBILL | 8.00% / 0.68 / −30.59% / −29.59%, 1993-03-01→2026-11-23 | 7.72% / −24.71% / −22.13% vs original 7.73% / −25.05% / −22.48% (−0.01pp) |
+
+Figures are CAGR / Sharpe / MaxDD-daily / MaxDD-monthly from the
+FILE_FILTER trial grading output (55 ran, 0 omitted). The deeper
+full-window MaxDD (−30.59% vs the original's −25.05%) is a genuine
+long-window drawdown (the extended window includes the 2000–02 bear),
+not a cash effect: on the shared window the `_ext` reproduces the
+original to the digit.

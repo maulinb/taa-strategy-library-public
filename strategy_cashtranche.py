@@ -165,6 +165,9 @@ CASHTRANCHE_MODE_REGISTRY = {
 
 MODE_REGISTRY = CASHTRANCHE_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"CashTranche": ["cashtranche_base"]}
+
 
 class CashTranche(Algo):
     PRICE_TYPE = "absolute"

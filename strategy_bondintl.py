@@ -217,6 +217,9 @@ BONDINTL_MODE_REGISTRY = {
 
 MODE_REGISTRY = BONDINTL_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"BondIntlDualMom": ["bnd_dualmom", "em_dualmom"]}
+
 
 # ============================================================
 # US VS INTERNATIONAL BOND DUAL MOMENTUM

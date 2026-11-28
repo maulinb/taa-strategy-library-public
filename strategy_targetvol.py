@@ -251,6 +251,25 @@ WHERE TO FIND RESULTS:
     calendar-annualized (last-first).days/365.25), NOT the
     standalone mean/std Sharpe. Do not read the runner Sharpe
     as the validation Sharpe.
+  - _ext MODES (low-drawdown extension, Nov 25 2026 — branch
+    batch/lowdd-ext-D1, merged Nov 25, 2026): targetvol_rv_ext /
+    targetvol_combo_ext hold the synthetic DTB3 T-bill series (TBILL)
+    as the cash leg instead of the BIL fund; forecast, target (10%),
+    cap (2x), 5bp costs and T+1 lag unchanged. BIL is HELD (the
+    1-w residual sleeve, including levered negative-BIL days — the
+    _ext earns/pays the T-bill rate on that sleeve instead).
+    Cash-leg construction: _synthetic_tbill_prices (this file; ivy /
+    kalmantrend construction — monthly DTB3/12 accrued at the prior
+    month-end rate, spread geometrically over the month's trading
+    days), substituted for the BIL column in _load_panel(cash=
+    "TBILL"). Seam: none — TBILL is a series, not a splice. The
+    runner-facing synthetic B/X encoding is unchanged (the cost
+    modes still return the single-column net-return encoding; the
+    real SPY/TBILL decision weights are in res.weights). Measured
+    overlap cost and full-window figures: see docs/specs/
+    strategy_targetvol.md and the batch-D1 report
+    (lowdd_ext_batch_D1_2026-11-25.md). No stress throttle on any
+    targetvol mode.
 
 MAINTENANCE NOTE FOR AI AGENTS:
   If you modify this strategy's logic, thresholds, universe, rebalance
@@ -269,6 +288,7 @@ MAINTENANCE NOTE FOR AI AGENTS:
 import os
 import sys
 from dataclasses import dataclass
+from functools import lru_cache
 
 import numpy as np
 import pandas as pd
@@ -287,13 +307,15 @@ HERE = REPO_ROOT
 # SPY / BIL / ^VIX from data/taa_prices.csv via ensure_cache
 # (registered in data/ensure_cache.py -> builder
 # data/pull_taa_prices.py). SELF_LOADING (declare-then-use exempt);
-# the runner's panel is ignored.
+# the runner's panel is ignored. The _ext modes self-load the same
+# panel with the synthetic DTB3 T-bill series (TBILL) in place of the
+# BIL column; DTB3 comes from the local FRED cache (force_local).
 DATA_SOURCES = {
     "yahoo": [],
     "fmp": [],
-    "fred": [],
+    "fred": ["DTB3"],
     "parquet": [],
-    "csv": ["taa_prices.csv"],
+    "csv": ["fred_cache.csv", "taa_prices.csv"],
 }
 
 TARGET = 0.10  # 10% annualized volatility target (paper design)
@@ -302,21 +324,76 @@ CAP = 2.0  # leverage cap on the SPY weight
 COST_BPS = 5  # one-way cost, bp of |SPY weight change|
 
 
-def _load_panel() -> pd.DataFrame:
-    """SPY / BIL / ^VIX closes from data/taa_prices.csv.
+def _load_panel(cash: str = "BIL") -> pd.DataFrame:
+    """SPY / cash / ^VIX closes from data/taa_prices.csv.
 
     Identical cleaning to the sandbox build: duplicate dates dropped
     (first kept), zeros -> NaN, forward-fill, joint dropna (the
-    binding start is BIL's inception, 2007-05-30). The panel index
-    is the cache's calendar-daily index as-is (forward-filled
-    weekend rows carry zero returns — the validated convention; see
-    the spec S4). Index normalized to datetime64[ns].
+    binding start is BIL's inception, 2007-05-30, for the originals).
+    The panel index is the cache's calendar-daily index as-is
+    (forward-filled weekend rows carry zero returns — the validated
+    convention; see the spec S4). Index normalized to datetime64[ns].
+
+    _ext modes (cash="TBILL"): the BIL column is replaced by the
+    synthetic DTB3 T-bill total-return series (same PIT-fixed
+    construction as strategy_ivy.py / strategy_kalmantrend.py), so
+    the panel starts at SPY inception (1993-01-29) instead.
     """
     px = pd.read_csv(ensure_cache("taa_prices.csv"), usecols=["Date", "SPY", "BIL", "^VIX"], parse_dates=["Date"])
     px = px.set_index("Date").sort_index()
     px = px[~px.index.duplicated(keep="first")]
     px.index = pd.to_datetime(px.index).tz_localize(None).as_unit("ns")
-    return px.replace(0, np.nan).ffill().dropna()
+    px = px.replace(0, np.nan).ffill()
+    if cash == "TBILL":
+        px["TBILL"] = _synthetic_tbill_prices(px.index, _load_dtb3())
+        px = px.drop(columns=["BIL"])
+    return px.dropna()
+
+
+# ============================================================
+# SYNTHETIC T-BILL CASH LEG (low-drawdown _ext, Nov 25, 2026)
+# ============================================================
+# Same PIT-fixed construction as strategy_ivy.py /
+# strategy_kalmantrend.py: monthly simple return = (DTB3 annualized %)
+# / 12, spread evenly (geometric) across the month's trading days,
+# accruing at the rate observed at the end of month m-1 — the rate
+# actually known when month m begins. Validated Nov 2026 (ivy):
+# 1.52% CAGR vs BIL's 1.39% over 2007-05-30 -> 2026-11-10 (gap ~
+# BIL's expense ratio; the synthetic series carries no fund fee).
+# The _ext modes hold TBILL, never VFISX (VFISX is 1-3y duration,
+# not cash — audit §3.1 rule 4 / §4).
+
+
+@lru_cache(maxsize=1)
+def _load_dtb3():
+    """Daily 3-month T-bill rate (annualized %, FRED DTB3), local cache."""
+    from data_loader import load_fred_with_fallback
+
+    dtb3 = load_fred_with_fallback("DTB3", csv_path=os.path.join(HERE, "data", "fred_cache.csv"), force_local=True)
+    if dtb3 is None or dtb3.dropna().empty:
+        raise ValueError("FRED DTB3 unavailable — cannot build T-bill leg.")
+    return dtb3.ffill()
+
+
+def _synthetic_tbill_prices(dates: pd.DatetimeIndex, dtb3: pd.Series) -> pd.Series:
+    """Daily synthetic T-bill total-return price series (see above)."""
+    dtb3 = dtb3.reindex(dates).ffill().bfill()
+    me = dtb3.dropna(how="all").groupby(dtb3.dropna(how="all").index.to_period("M")).tail(1)
+    me.index = pd.DatetimeIndex(me.index).to_period("M").to_timestamp("M")
+    monthly_ret = me / 100.0 / 12.0
+    # Shift by one month: month m's accrual uses month m-1's month-end
+    # rate. The first month has no prior rate; the bfill below covers
+    # that single edge month.
+    monthly_ret = monthly_ret.set_axis(monthly_ret.index.to_period("M")).shift(1)
+    monthly_ret.index = monthly_ret.index.to_timestamp("M")
+    month_end = dates.to_period("M").to_timestamp("M")
+    months = pd.DatetimeIndex(sorted(set(month_end)))
+    r_m = monthly_ret.reindex(months).ffill().bfill()
+    n_days = month_end.value_counts()
+    r_m_day = r_m.reindex(month_end).to_numpy()
+    n_day = n_days.reindex(month_end).to_numpy()
+    r_d = (1.0 + r_m_day) ** (1.0 / n_day) - 1.0
+    return pd.Series(1.0 + r_d, index=dates).cumprod()
 
 
 # ============================================================
@@ -347,9 +424,40 @@ TARGETVOL_MODE_REGISTRY = {
         "tickers": {"equity": "SPY", "cash": "BIL", "vol": "^VIX"},
         "citation": "Benchmark.",
     },
+    # _ext modes (low-drawdown extension, Nov 25 2026): the held BIL
+    # cash leg is replaced by the synthetic DTB3 T-bill series (TBILL;
+    # see _load_panel(cash="TBILL") + _synthetic_tbill_prices below).
+    # BIL the fund starts 2007-05-30 and binds the originals; TBILL
+    # extends the window to SPY inception + the 21d RV warmup.
+    # Forecast, target, cap, costs and T+1 lag unchanged. No stress
+    # throttle on any targetvol mode.
+    "targetvol_rv_ext": {
+        "label": "Target-vol 10%, 21-row realized-vol forecast, DTB3 cash (T+1)",
+        "kind": "rv",
+        "tickers": {"equity": "SPY", "cash": "TBILL", "vol": "^VIX"},
+        "citation": "Dai et al. (2025): realized-vol forecast; cash leg DTB3 TBILL (lowdd _ext).",
+    },
+    "targetvol_combo_ext": {
+        "label": "Target-vol 10%, 50/50 RV+VIX forecast, DTB3 cash (T+1)",
+        "kind": "combo",
+        "tickers": {"equity": "SPY", "cash": "TBILL", "vol": "^VIX"},
+        "citation": "Dai et al. (2025): combined forecast; cash leg DTB3 TBILL (lowdd _ext).",
+    },
 }
 
 MODE_REGISTRY = TARGETVOL_MODE_REGISTRY
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "TargetVol": [
+        "targetvol_rv",
+        "targetvol_iv",
+        "targetvol_combo",
+        "spy_bh",
+        "targetvol_rv_ext",
+        "targetvol_combo_ext",
+    ]
+}
 
 
 @dataclass
@@ -391,7 +499,8 @@ class TargetVol(Algo):
         return TargetVol(kind=cfg["kind"], mode=key, **kwargs)
 
     def run(self, price_df: pd.DataFrame = None) -> TargetVolResults:
-        px = _load_panel()
+        cash = self.config["tickers"]["cash"]
+        px = _load_panel(cash=cash)
         rets = px.pct_change(fill_method=None)
 
         if self.kind == "bh":
@@ -399,8 +508,8 @@ class TargetVol(Algo):
             # B/X (runner accounting reproduces the equity exactly).
             port = rets["SPY"].dropna()
             equity = (1 + port).cumprod()
-            B = pd.DataFrame({"SPY": 1.0, "BIL": 0.0}, index=equity.index)
-            Xg = px.pct_change(fill_method=None).add(1.0).fillna(1.0)[["SPY", "BIL"]].loc[equity.index]
+            B = pd.DataFrame({"SPY": 1.0, cash: 0.0}, index=equity.index)
+            Xg = px.pct_change(fill_method=None).add(1.0).fillna(1.0)[["SPY", cash]].loc[equity.index]
             return TargetVolResults(B=B, X=Xg, equity=equity, weights=B.copy(), turnover=0.0)
 
         rv = rets["SPY"].rolling(RV_WIN).std() * np.sqrt(252)
@@ -415,13 +524,13 @@ class TargetVol(Algo):
         # the single shift below / the runner's shift applies them
         # from t+1 — the paper's T+1 implementation delay).
         w_raw = (TARGET / fc).clip(upper=CAP)
-        B_real = pd.DataFrame({"SPY": w_raw, "BIL": 1.0 - w_raw})
+        B_real = pd.DataFrame({"SPY": w_raw, cash: 1.0 - w_raw})
         B_real = B_real.loc[w_raw.first_valid_index() :]
 
         # Sandbox accounting, verbatim: held weight is the shifted
         # decision weight; cost is 5bp on its absolute change.
         w = w_raw.shift(1)
-        port = w * rets["SPY"] + (1 - w) * rets["BIL"]
+        port = w * rets["SPY"] + (1 - w) * rets[cash]
         dw = w.diff().abs()
         port = port - dw * (COST_BPS / 1e4)
         port = port.dropna()

@@ -148,6 +148,9 @@ DUALGATE_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"DualGate": ["dualgate_standard"]}
+
 SMA_DAYS = 200
 ENTER_PCT = 0.04
 EXIT_PCT = 0.03

@@ -2,10 +2,10 @@
  "strategy": "strategy_insider",
  "mode": "insider_contrarian",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.06317002789745074,
- "sharpe": 0.5541050001034027,
- "maxdd": -0.21215686037759973,
- "final_equity": 1.3830106843832572,
- "n_periods": 1334
+ "generated": "2026-11-28",
+ "cagr": 0.05204225395199469,
+ "sharpe": 0.5648599264202112,
+ "maxdd": -0.12995495417324598,
+ "final_equity": 1.4439950704989615,
+ "n_periods": 1825
 }

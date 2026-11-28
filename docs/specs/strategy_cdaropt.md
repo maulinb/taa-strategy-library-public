@@ -59,9 +59,14 @@ bounds:   w ≥ 0;  V, h, zeta free;  u ≥ 0
 - `mean(R)` is the monthly mean × 12 (annualized).
 - Solved with `scipy.optimize.linprog(..., method='highs')`. On success:
   `w = clip(w, 0, None)`, renormalized to sum 1 if the sum > 1e-12.
-- **Fallbacks:** `linprog` failure/exception (logged) → equal weights;
-  any exception in the per-month solve → equal weights. A weight vector is
-  therefore emitted for every month with ≥ 24 clean history months.
+- **Failures:** `linprog` failure/exception (logged) → no weights
+  (`None`); the month's Bm row stays NaN so the forward-fill carries the
+  prior month's weights — never a silent equal-weight month. Failures are
+  counted (`res.opt_failures` / `res.opt_failure_dates`); the run raises
+  if the first attempted rebalance fails or >25% of rebalances fail
+  (`OPT_FAIL_MAX_RATE`, issue #26 / QF-04). A weight vector is therefore
+  emitted for every month with ≥ 24 clean history months except counted
+  failure months, which carry prior weights.
 
 ## 5. Portfolio construction (per signal date T)
 
@@ -76,7 +81,7 @@ bounds:   w ≥ 0;  V, h, zeta free;  u ≥ 0
 
 | Decision | Rule |
 |---|---|
-| LP non-convergence | Silent fallback to equal weights (warning logged) |
+| LP non-convergence | No weights; prior month's weights carried via ffill, counted; raise if first rebalance fails or >25% fail |
 | Weight renormalization | `w / w.sum()` after clipping at 0 |
 | Short history | Month skipped (< 24 clean months) — no partial solve |
 
@@ -119,7 +124,8 @@ the trailing 3 years subject to the portfolio's annualized mean return ≥
 the optimizer favors IEF/GLD/BIL because their joint path drawdowns in the
 window were shallow, holding just enough SPY to clear the 6% bar. These
 weights take effect the next trading day and are held until next month's
-re-solve. If `linprog` failed that month, w = [0.25, 0.25, 0.25, 0.25].
+re-solve. If `linprog` failed that month, the month carries the prior
+month's weights (counted failure — never a silent equal-weight month).
 
 ## 11. Reference results (for validation, not for fitting)
 
@@ -160,7 +166,7 @@ for each T in M:
     try:
         w = linprog_min_CDaR(hist, alpha, target=0.06)   # §4 LP via HiGHS
     except Exception:
-        w = [1/4, 1/4, 1/4, 1/4]                  # fallback: equal weights
+        w = None                                  # counted failure: row stays NaN -> ffill carries prior weights; raise if first rebalance fails or >25% fail
     Bm[T] = w / sum(w)
 B_d = Bm ffilled to daily; mask rows with sum < 1e-12, ffill, fillna(0)
 # Convention A: runner's B.shift(1) executes from the next trading day

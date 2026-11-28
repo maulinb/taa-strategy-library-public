@@ -253,6 +253,9 @@ MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"SalotraMomentum": ["salotra_momentum_benchmark"]}
+
 
 class SalotraMomentum(Algo):
     """Salotra & Pinsky (2026) 6-month momentum benchmark. Monthly."""

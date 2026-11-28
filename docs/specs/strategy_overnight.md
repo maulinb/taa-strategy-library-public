@@ -34,6 +34,30 @@ retained modes.
 | `sector_overnight` | All 11 sector ETFs equal-weight (only sectors trading that day) | overnight |
 | `sector_overnight_top` | Top-3 sectors by 63d compounded overnight momentum, monthly | overnight |
 | `sector_overnight_ls` | Long top-3 / short bottom-3 by 63d overnight momentum, monthly | overnight |
+| `overnight_momentum_ext` | Same rule as `overnight_momentum`, extended-vintage OHLC panel | overnight |
+| `haghani_overnight_ext` | Same rule as `haghani_overnight`, extended-vintage OHLC panel | overnight |
+| `sector_overnight_ls_ext` | Same rule as `sector_overnight_ls`, extended-vintage OHLC panel | overnight |
+
+**Batch E2 `_ext` modes (Nov 25, 2026; low-drawdown audit §2):** the
+three `_ext` modes are the same rules on the separate extended-vintage
+OHLC panel `data/overnight_ohlc_ext.parquet` (builder
+`data/pull_overnight_ohlc_ext.py`, 1993-01-29→2026-11-24, 8514 rows).
+Per-mode panel file lives in `MODE_PARAMS`; `_load_ohlc_panel` caches
+per filename; `run_daily_direct` dispatches via the explicit `_EXT_RULE`
+map (the `_ext` modes share their base mode's rule exactly — only the
+panel vintage differs). Inception dates verified from the parquet FILE
+BYTES: SPY 1993-01-29; 9 sector ETFs 1998-12-22; XLC 2018-06-19; XLRE
+2015-10-08; BIL 2007-05-30. The ext panel's 2005-01-03→2026-11-18
+slice is VERBATIM from `data/overnight_ohlc.parquet` (max abs diff 0.0);
+the original parquet is byte-identical. Runner-verified (FILE_FILTER
+trial run 2, Nov 25, 2026, EXIT=0, 79 runs, 0 omitted), daily leg,
+overnight only: `overnight_momentum_ext` 1998-12-23→2026-11-24,
+16.03%/1.54/MaxDD-d −27.94% (MaxDD-m −22.54%);
+`haghani_overnight_ext` 1993-01-29→2026-11-24, 10.18%/0.96/MaxDD-d
+−32.79% (MaxDD-m −32.79%); `sector_overnight_ls_ext` 1998-12-22→
+2026-11-24, 11.81%/1.33/MaxDD-d −18.34% (MaxDD-m −17.01%). Overlap vs
+originals: +0.00pp CAGR on all three — EXACT reproduction to the digit
+(CAGR and both MaxDDs identical).
 
 ### Per-mode parameter table
 
@@ -68,13 +92,21 @@ only in `yz_volmanaged`).
 
 ## 3. Data inputs and point-in-time timing
 
-- **OHLCV:** self-fetched per ticker inside the file via
-  `yf.download(ticker, start="2005-01-01", auto_adjust=True)`
-  (strategy_volume.py style — no shared loader). Falls back, with a
-  printed warning, to a flat-OHLC frame built from Close (overnight legs
-  = 0) when a download fails — **results from that fallback are
-  meaningless** (assumption A7). Under the runner, `S` (the Close frame)
-  is passed as `prices_daily` and serves the fallback path.
+- **OHLCV:** the frozen cached panel `data/overnight_ohlc.parquet`
+  (builder `data/pull_overnight_ohlc.py`, registered in
+  `data/ensure_cache.py`; (ticker, field) MultiIndex, Open/High/Low/
+  Close/Volume, adjusted, 2005-01-01+; loaded once per process via
+  `_load_ohlc_panel()`). Nov 2026: the file previously self-fetched per
+  ticker via `yf.download` at run time, which bypassed `TAA_OFFLINE=1`
+  (yfinance via curl_cffi/libcurl) and moved the End date 11-13 → 11-17
+  between runs — the frozen-vintage claim did not hold for these modes.
+  The panel file is tracked in git (sgtrend precedent) so the vintage is
+  pinned. A ticker absent from the panel falls back, with a printed
+  warning, to a flat-OHLC frame built from Close (overnight legs = 0) —
+  **results from that fallback are meaningless** (assumption A7); a
+  missing panel under `TAA_OFFLINE=1` raises `FileNotFoundError` naming
+  the builder instead of pulling live data. Under the runner, `S` (the
+  Close frame) is passed as `prices_daily` and serves the fallback path.
 - **Leg decomposition (exact):**
   - overnight leg t = Open_t / Close_{t−1} (position decided at
     Close_{t−1})
@@ -136,14 +168,17 @@ only in `yz_volmanaged`).
 ## 8. Panel contract
 
 - **No `prepare_panel` override.** Relies on the runner's default panel
-  for the Close frame S (DATA_SOURCES yahoo: BIL + SPY + 11 sectors).
-- OHLCV is **self-fetched via yfinance inside the file**
-  (strategy_volume.py pattern), so the runner's panel supplies only the
-  fallback Close series. The trim-to-common-valid contract applies to
-  the S frame, not to the OHLCV the file fetches.
-- Under the runner, ensure the 13 Yahoo tickers (BIL + SPY + 11 sectors)
-  resolve; otherwise the flat-OHLC fallback triggers and results are
-  meaningless (warn loudly).
+  for the Close frame S (DATA_SOURCES yahoo: BIL + SPY + 11 sectors;
+  parquet: `overnight_ohlc.parquet`).
+- OHLCV comes from the **cached panel** `data/overnight_ohlc.parquet`
+  via `ensure_cache` (Nov 2026; no live yfinance at run time), so the
+  runner's panel supplies only the fallback Close series. The
+  trim-to-common-valid contract applies to the S frame, not to the OHLCV
+  the file loads.
+- Under the runner, ensure the cached panel is present (it is tracked in
+  git); a missing panel under `TAA_OFFLINE=1` fails loudly naming the
+  builder. If a ticker is absent from the panel, the flat-OHLC fallback
+  triggers and results are meaningless (warn loudly).
 
 ## 9. Reference results (for validation, not for fitting)
 
@@ -168,15 +203,16 @@ that, NOT the 38%/yr stock-level long-short figure.
 2. The two omitted modes are absent from MODE_PARAMS — do not
    re-implement them as current modes.
 3. Flat-Close OHLC fallback (A7) silently zeroes overnight legs if a
-   download fails; builders must check for the warning before trusting
-   output.
+   ticker is absent from the cached panel; a missing panel under
+   `TAA_OFFLINE=1` fails loudly instead of pulling live data. Check for
+   the fallback warning before trusting output.
 4. Dividends/splits sit inside the adjusted price path; the
    overnight/intraday split of a dividend is approximate (A1).
 
 ## 11. Pseudocode
 
 ```
-INPUT: OHLCV panels (self-fetched, adjusted) for the mode's tickers
+INPUT: OHLCV panels (cached panel data/overnight_ohlc.parquet, adjusted) for the mode's tickers
 for each ticker: on_t = Open_t/Close_{t-1} - 1 ; intra_t = Close_t/Open_t - 1
 yz_volmanaged (monthly):
     sigma_YZ = sqrt(var(on_21d) + k*var(log(Close/Open)_21d) + (1-k)*mean(RS_21d)) * sqrt(252)

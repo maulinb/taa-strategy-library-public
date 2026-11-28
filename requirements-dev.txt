@@ -1,5 +1,5 @@
 # Dev / CI tooling (not needed to run strategies). See docs/CODE_QUALITY.md
 ruff==0.17.1
 pre-commit
-pytest==9.1.1
+pytest==9.2.0
 pytest-cov

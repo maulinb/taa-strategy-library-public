@@ -31,6 +31,12 @@ SOURCE:
     [D4] Equal-weight across the 6 factors with nonzero signal (paper's
          sign rule); per-factor vol scaling of the composite to 15% target
          using trailing 12m realized vol, scale capped at 3.0x.
+    [D5] SPX_D is sourced from the shared ^GSPC cache (data/GSPC_daily.csv,
+         1950->present) instead of the Yahoo + FMP path; the FMP fallback
+         truncated history to 2006-11 (#8). Strategy window unchanged
+         (copper-bound at 2003); measured figures identical before/after
+         (combined 10.91%/0.656/-27.95%, similar 4.26%/0.301/-38.11%,
+         windows ending 2026-08-31).
   - Validation: measured vs the paper's published qualitative stats in
     __main__ (the paper publishes no CAGR/Sharpe/MaxDD figure).
 
@@ -203,6 +209,9 @@ REGIMES_MODE_REGISTRY = {
     },
 }
 MODE_REGISTRY = dict(REGIMES_MODE_REGISTRY)
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"RegimesTiming": ["regimes_similar", "regimes_combined"]}
 
 
 # ============================================================

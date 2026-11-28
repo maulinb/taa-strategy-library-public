@@ -9,6 +9,31 @@ SOURCE:
   - What we implemented: Monthly mean-variance; forecast = avg(1/3/6/12m); vol target; 25% caps.
   - Our deviations: Verified.
   - Validation: Ours 5.54%/1.0284/-7.91% (CAA n8_core_tv5, 2008-06-02→2026-10-08) vs SPY B&H 11.85%/0.60/−50.7%, SPY-200D 9.79%/0.78/−24.4% (same window); no paper figure on file
+  - Extended-window modes (Nov 24, 2026): n8_core_tv10_ext /
+    n8_core_tv5_ext / n16_broad_tv10_ext / n16_broad_tv5_ext declare
+    PANEL_UNIVERSE = their own required_tickers() (set in from_registry)
+    so the runner panel is scoped to the mode's own universe instead of
+    the module's 36-ticker panel (bound by WOOD, which only n39 holds).
+    Verified on the runner path: n8 _ext 2008-05-30 (tv10 6.77%/0.73/
+    -13.68%, tv5 5.43%/1.00/-7.97%), n16 _ext 2008-09-30 (tv10 8.88%/
+    0.86/-16.38%, tv5 5.93%/1.03/-10.51%), all →2026-11-23; weights
+    bit-identical to the originals on the overlap. n39 _ext swaps the
+    timber leg WOOD -> XLB (materials, from 1998) as a LABELED PROXY —
+    it changes the paper's N=39 universe and timber-vs-materials
+    fidelity is unquantified: n39 _ext 2008-10-31 (tv10 7.89%/0.72/
+    -18.23%, tv5 6.04%/1.00/-11.44%), weights differ from the original
+    by up to 25pp on overlap (the swap propagates through the
+    optimizer). CAVEAT (Nov 24): the 36-asset n39 tv10 optimizer is
+    BLAS-thread-sensitive — equivalent runs land on near-tied SLSQP
+    solutions 0.06–0.23pp apart (harness default-thread 7.66% vs the
+    real runner 7.89% for _ext; 7.95% vs 8.01% for the original).
+    Figures quoted here are the REAL RUNNER's; MaxDD −18.23% is
+    identical on every branch. MUB proxy for n16 TESTED AND HELD (Nov 24): MUB->AGG
+    (cleanest swap) buys only Sep->May 2008 at -0.23pp/yr overlap cost
+    and still misses the Dec-2007 cutoff; MUB->LQD silently drops the
+    asset (LQD already in-universe, N=16->15); MUB->IEF restructures
+    the ballast and is not faithful (+0.26pp on overlap). Originals
+    unchanged.
 
 strategy_caa2.py - Classical Asset Allocation (CAA)
 
@@ -135,6 +160,7 @@ DATA_SOURCES = {
         "VTI",
         "VWO",
         "WOOD",
+        "XLB",  # Nov 24 2026: XLB proxy for WOOD in n39 *_ext modes
         "XLE",
         "XLF",
         "XLI",
@@ -282,6 +308,45 @@ _ALIASES = {
 # is kept for backward compatibility.
 MODE_REGISTRY = CAA_MODE_REGISTRY
 
+# Extended-window modes (defensive-extension program, Nov 24 2026): same
+# rules as the named originals, but each mode declares PANEL_UNIVERSE =
+# its own required_tickers() (set in from_registry) so the runner panel is
+# scoped to the mode's own universe instead of the module's 36-ticker
+# panel (bound by WOOD, which only n39 holds). Post-2009 weights
+# unchanged. n39 _ext swaps the timber leg WOOD -> XLB (materials) as a
+# LABELED PROXY: it changes the paper's N=39 universe; timber-vs-
+# materials fidelity is unquantified. Originals untouched.
+_CAA_EXT = {}
+for _base in ("n8_core_tv10", "n8_core_tv5", "n16_broad_tv10", "n16_broad_tv5"):
+    _cfg = dict(CAA_MODE_REGISTRY[_base])
+    _cfg["label"] = _cfg["label"] + " (extended window)"
+    _CAA_EXT[_base + "_ext"] = _cfg
+for _base in ("n39_extended_tv10", "n39_extended_tv5"):
+    _cfg = dict(CAA_MODE_REGISTRY[_base])
+    _cfg["risky"] = ["XLB" if t == "WOOD" else t for t in _cfg["risky"]]
+    _cfg["label"] = _cfg["label"] + " (extended window; XLB proxy for WOOD)"
+    _CAA_EXT[_base + "_ext"] = _cfg
+CAA_MODE_REGISTRY.update(_CAA_EXT)
+del _CAA_EXT, _base, _cfg
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "ClassicalAssetAllocation": [
+        "n8_core_tv10",
+        "n8_core_tv5",
+        "n16_broad_tv10",
+        "n16_broad_tv5",
+        "n39_extended_tv10",
+        "n39_extended_tv5",
+        "n8_core_tv10_ext",
+        "n8_core_tv5_ext",
+        "n16_broad_tv10_ext",
+        "n16_broad_tv5_ext",
+        "n39_extended_tv10_ext",
+        "n39_extended_tv5_ext",
+    ],
+}
+
 
 class ClassicalAssetAllocation(Algo):
     """Classical Asset Allocation (Keller, Butler & Kipnis 2015)."""
@@ -328,7 +393,13 @@ class ClassicalAssetAllocation(Algo):
         key = _ALIASES.get(mode_key, mode_key)
         if key not in CAA_MODE_REGISTRY:
             raise KeyError(f"Mode '{mode_key}' not found. Available: {list(CAA_MODE_REGISTRY)}")
-        return cls.from_config(CAA_MODE_REGISTRY[key])
+        algo = cls.from_config(CAA_MODE_REGISTRY[key])
+        if key.endswith("_ext"):
+            # Per-mode panel (defensive-extension program, Nov 24 2026):
+            # scope the runner panel to this mode's own tickers so a
+            # ticker another mode holds (WOOD) cannot truncate its history.
+            algo.PANEL_UNIVERSE = set(algo.required_tickers())
+        return algo
 
     def required_tickers(self) -> List[str]:
         return list(self.risky) + list(self.uncapped)

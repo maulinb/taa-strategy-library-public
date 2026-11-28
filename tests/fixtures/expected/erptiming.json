@@ -2,10 +2,10 @@
  "strategy": "strategy_erptiming",
  "mode": "erp_gap_binary",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 4.781946738905803,
- "sharpe": 4.4099627408504425,
- "maxdd": -0.25459021078520394,
- "final_equity": 609.8167387072351,
+ "generated": "2026-11-20",
+ "cagr": 4.800194076571752,
+ "sharpe": 4.417445469025877,
+ "maxdd": -0.25365328289197275,
+ "final_equity": 616.8799551025172,
  "n_periods": 921
 }

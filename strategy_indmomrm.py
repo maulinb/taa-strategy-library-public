@@ -31,10 +31,10 @@ SOURCE:
   - Validation (French 48 VW industries, first portfolio
     1927-10 -> 2026-08, n = 1,187 months; recalibrated build, see
     the recalibration note below; standalone __main__):
-      indmom_plain_12_1   3.76% / 0.45 / -59.38%  skew -2.79
-      indmom_rm_12_1      8.76% / 0.62 / -65.14%  skew -0.63
-      indmom_rm_12_1_3m   8.70% / 0.67 / -55.16%  skew -0.41
-      indmom_rm_12_7      9.14% / 0.63 / -41.63%  skew -0.18
+      indmom_plain_12_1   3.75% / 0.40 / -59.38%  skew -2.79
+      indmom_rm_12_1      8.75% / 0.56 / -65.14%  skew -0.63
+      indmom_rm_12_1_3m   8.70% / 0.62 / -55.16%  skew -0.41
+      indmom_rm_12_7      9.13% / 0.57 / -41.63%  skew -0.18
       Beta up vs down markets (root diagnostic, see promotion
       item (4)): all modes ~ 0 both ways (plain -0.11 / -0.12;
       rm_12_1 -0.12 / -0.14; rm_12_1_3m -0.08 / -0.07; rm_12_7
@@ -263,6 +263,7 @@ if REPO_ROOT not in sys.path:
 from algo import Algo  # noqa: F401  (imported for style parity)
 from data.ensure_cache import ensure_cache  # noqa: E402
 from result import AlgoResult  # noqa: F401
+from taa_common.metrics import perf_stats  # noqa: E402
 from trading_calendar import month_end  # noqa: E402
 
 HERE = REPO_ROOT
@@ -435,6 +436,9 @@ INDMOMRM_MODE_REGISTRY = {
 
 MODE_REGISTRY = INDMOMRM_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"IndMomRm": ["indmom_plain_12_1", "indmom_rm_12_1", "indmom_rm_12_1_3m", "indmom_rm_12_7"]}
+
 
 @dataclass
 class IndMomRmResults:
@@ -478,10 +482,12 @@ __all__ = ["IndMomRm", "INDMOMRM_MODE_REGISTRY", "IndMomRmResults", "MODE_REGIST
 
 def _stats(equity: pd.Series):
     r = equity.pct_change().dropna()
-    yrs = (equity.index[-1] - equity.index[0]).days / 365.25
-    cagr = float(equity.iloc[-1] ** (1 / yrs) - 1)
-    sharpe = float(r.mean() / r.std() * np.sqrt(12)) if r.std() else np.nan
-    dd = float((equity / equity.cummax() - 1).min())
+    # Canonical definitions, proposal #34 (monthly equity: sqrt(12) vol basis
+    # already applied inside perf_stats; only Sharpe changes to CAGR/Vol)
+    s = perf_stats(equity)
+    cagr = float(s["CAGR"])
+    sharpe = float(s["Sharpe"])
+    dd = float(s["MaxDD"])
     skew = float(r.skew())
     return cagr, sharpe, dd, skew
 

@@ -94,10 +94,9 @@ import numpy as np
 import pandas as pd
 
 from algo import Algo
-from data.ensure_cache import ensure_cache
 from data.investable_universe import members_on
 from result import AlgoResult
-from taa_common.loaders import main_plus_pit_panel
+from taa_common.loaders import load_stock_panel
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
@@ -136,9 +135,8 @@ GOLDENCROSS_MODE_REGISTRY = {
 
 MODE_REGISTRY = GOLDENCROSS_MODE_REGISTRY
 
-
-def load_stock_panel():
-    return main_plus_pit_panel(ensure_cache("sp500_prices.parquet"), ensure_cache("sp500_pit_prices.parquet"))
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"GoldenCross": ["goldencross_50_200"]}
 
 
 class GoldenCross(Algo):

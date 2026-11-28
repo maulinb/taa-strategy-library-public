@@ -248,6 +248,9 @@ EARNREV_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"EarnRevAlgo": ["earnrev_long_6m", "earnrev_ls_6m", "earnrev_long_3m"]}
+
 _rev_cache = {}
 
 
@@ -365,7 +368,11 @@ class EarnRevAlgo(Algo):
                 cohorts[d] for d in cohorts if 0 <= (M.year - d.year) * 12 + (M.month - d.month) < self.hold_months
             ]
             if active:
-                port = pd.concat(active, axis=1).mean(axis=1)
+                # Jegadeesh-Titman 1/k: equal-weight average of the active
+                # cohorts. NaN-skipping mean() divides each name by its
+                # OWN cohort count (row sums up to ~1.29 with eligibility
+                # churn); sum / k divides every name by the same k.
+                port = pd.concat(active, axis=1).sum(axis=1) / len(active)
                 B.loc[M, port.index] = port.values
         # Signal dates: calendar month-ends -> last tradable day of the month
         # (signal dates must be real trading days).

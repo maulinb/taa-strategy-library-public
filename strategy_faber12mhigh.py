@@ -94,6 +94,18 @@ SOURCE:
     sources — our CAGR/Sharpe/MaxDD are reported standalone, and the
     faber12m_base vs faber12m_nocash gap isolates the cash-switch
     contribution.
+  - Fix 2026-11-14 (Pattern-B double-lag, cf. #81/PR #83): run_daily_direct
+    pre-shifted B_d (.shift(1)); AlgoResult._recalculate and the runner
+    each shift B again, so every monthly rebalance applied a trading day
+    late (decision first held t+2). B_d is now decision-date aligned
+    (Convention A). Runner trial (data asof 2026-11-13): faber12m_base
+    6.31% / 0.69 / -16.48% (was 5.29% / 0.58 / -16.89%), faber12m_nocash
+    5.96% / 0.57 / -27.66% (was 4.58% / 0.43 / -28.41%). Standalone full
+    panel (2007-05-31 -> 2026-11-14): base 7.50% / 0.88 / -16.48%,
+    nocash 6.65% / 0.70 / -27.66%. The forensic-audit MAJOR finding is
+    resolved by this fix; the audit verdict flips MAJOR -> CLEAN when
+    data/library_ranking_prelim.csv (gitignored, not in the repo) is
+    updated at the next site-data rebuild.
 
 ALGORITHM INTUITION:
   Assets within 5% of their 12-month high (Donchian channel) are in a
@@ -108,8 +120,9 @@ ALGORITHM INTUITION:
 WHEN IT WORKS:
   Sustained trending regimes where leaders keep printing new highs
   (long equity bull markets) — stays invested; and sharp multi-asset
-  drawdowns (2008, 2020) — the filter fails everywhere and the
-  portfolio sits in T-bills through the worst.
+  drawdowns — the filter exits once highs stop printing, cutting the
+  drawdown short vs buy-and-hold, but it rides the first leg down
+  (2008: -16.5% and 2020: -15.8% before exit) rather than dodging it.
 
 WHEN IT DOESN'T:
   Choppy range-bound markets: assets drift more than 5% below their
@@ -128,42 +141,42 @@ PAPER-UNIQUE ITEMS:
   numbers to match (abstract gives none).
 
 DRAWDOWN ANATOMY:
-  - Episode: 2021-22 — peak 2021-07-26 -> trough 2022-01-27 (-18.0%),
-    recovered 2022-03-04
-    Cause: late-cycle new highs held into the drop
-    Mechanism: some assets still printed new 252d highs in late 2021,
-    so the filter held them into the January 2022 selloff; once the
-    highs stopped, it went to cash and the bleeding stopped. The
-    strict rule exits fast but cannot anticipate. [observed]
-  - Episode: Mar-2022 whipsaw — peak 2022-03-08 -> trough 2022-03-16
-    (-13.1%), recovered 2023-07-31
-    Cause: false breakout re-entry
-    Mechanism: a brief new high (commodity spike on the invasion)
-    triggered re-entry days before a pullback; the slow re-entry
-    cadence then kept the portfolio in cash through most of 2022-23,
-    stretching recovery to 16 months. [depth/dates observed;
-    re-entry asset inferred — needs review]
-  - Episode: 2013-14 chop — peak 2013-05-21 -> trough 2014-03-14
-    (-10.3%), recovered 2019-02-08
-    Cause: taper-tantrum range market
-    Mechanism: the strict filter flickered between assets and cash on
-    marginal highs — whipsaw entries plus long cash spells in a
-    grinding uptrend produced a 5-year underwater period. This is the
-    structural cost of the strict breakout vs Faber's 5% band.
-    [observed]
-  - Positive: 2008 full year +1.2% with -2.0% max intra-year drawdown —
-    the filter failed everywhere early in the crisis, sat in BIL, and
-    dodged the GFC entirely, consistent with Faber's core claim.
-    [observed]
+  - Worst (observed, post-fix runner curve, base mode): 2008 — peak
+    2008-07-02 -> trough 2008-10-10 (-16.5%), recovered 2009-10-07
+    Cause: commodity/bond legs held into the crash
+    Mechanism: at the peak the book was 50% DBC / 50% AGG (both still
+    within 5% of their 12m highs in July 2008); the filter rode the
+    commodity collapse before the highs stopped and it exited to BIL.
+    The pre-fix docstring's "dodged the GFC entirely (+1.2% in 2008,
+    -2.0% max DD)" claim is contradicted by the measured curve (the
+    pre-fix runner MaxDD was already -16.89%) and is removed.
+    [observed; holdings verified]
+  - Episode: COVID — peak 2020-02-14 -> trough 2020-03-18 (-15.8%),
+    recovered 2021-01-06
+    Cause: fully invested into the crash (all four risk assets at 25%)
+    Mechanism: the filter held everything while highs were still
+    printing, then exited to BIL after the break; the exit cut the
+    drawdown short vs buy-and-hold. [observed; holdings verified]
+  - Episode: 2022-23 — peak 2022-06-09 -> trough 2023-02-24 (-14.5%),
+    recovered 2024-11-26
+    Cause: 100% DBC at the peak (commodity spike), then the commodity
+    unwind
+    Mechanism: the June 2022 book was all commodities; the unwind plus
+    the slow re-entry cadence stretched recovery to 29 months.
+    [observed; holdings verified]
+  - Episode: 2011 — peak 2011-04-29 -> trough 2011-08-08 (-13.8%),
+    recovered 2012-03-26
+    Cause: fully invested (all five at 20%) into the summer selloff
+    [observed; holdings verified]
 
 WHERE TO FIND RESULTS:
-  - Paper map: data/paper_algorithm_map.csv — not yet added (this file
-    is uncommitted work; add a row when committing)
-  - Full library run: data/final_summary_report.csv — not included
-    (uncommitted)
-  - Strategy-specific: none — run __main__ below for a smoke test
+  - Paper map: data/paper_algorithm_map.csv row 391 — post-fix runner
+    numbers recorded there
+  - Full library run: data/final_summary_report.csv — Nov 11, 2026 run
+    rows are pre-fix; post-fix numbers from the targeted runner trial
+    (2026-11-14, data asof 2026-11-13) in the SOURCE fix record above
+  - Strategy-specific: run __main__ below for a smoke test
   - Plots: plots/ — none yet
-
 MAINTENANCE NOTE FOR AI AGENTS:
   DEPRECATED (Oct 14, 2026): superseded by strategy_faber_nearhigh.py.
   Do not build new modes here — add them to the nearhigh file instead.
@@ -241,6 +254,9 @@ FABER12MHIGH_MODE_REGISTRY = {
         "cash_when_none": False,
     },
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"Faber12mHigh": ["faber12m_base", "faber12m_nocash"]}
 
 
 # ============================================================
@@ -384,7 +400,13 @@ class Faber12mHigh(Algo):
 
         combined_index = monthly_weights.index.union(px.index).sort_values()
 
-        B_d = monthly_weights.reindex(combined_index).ffill().shift(1).reindex(px.index)
+        # Convention A (fix 2026-11-14, Pattern-B double-lag, cf. #81/PR #83):
+        # B_d holds the weights DECIDED at each month-end close. Do NOT
+        # shift here — AlgoResult._recalculate and the runner each apply
+        # B.shift(1) once, supplying the one-day execution lag. The
+        # pre-#102 inner .shift(1) double-lagged every monthly rebalance
+        # by a trading day (decision first held t+2, not t+1).
+        B_d = monthly_weights.reindex(combined_index).ffill().reindex(px.index)
 
         B_d = B_d.fillna(0.0).reindex(columns=self.investable)
 

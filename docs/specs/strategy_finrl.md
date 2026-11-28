@@ -86,8 +86,11 @@ The stored weight schedule `w` (dates × tickers) is:
 1. Reindexed to the close panel's index, forward-filled, then
    `fillna(0.0)`.
 2. Guarded to known tickers (see §2).
-3. Shifted by one step: `B = w.shift(1).fillna(0.0)` — weights chosen at
-   t are effective from t+1 (§9).
+3. NOT shifted: `B = w` — the stored weights are already decision-date
+   aligned (Convention A, §9); the runner's `AlgoResult._recalculate`
+   applies the single `B.shift(1)` that moves a decision at t to the
+   t→t+1 holding. An extra shift here was the #211 double-lag bug
+   (fixed 2026-11-19).
 4. Zeroed before the first date with any nonzero weight
    (`B.loc[:first] = 0.0`), so no position is emitted before the first
    valid policy output.
@@ -102,7 +105,9 @@ Not applicable — weights come from a trained policy, not a ranked rule.
 ## 7. Costs
 
 - `res.fee` = **0.001 (10 bps) for Phase 1** (the paper/tutorial cost),
-  **0.0002 (2 bps) for Phase 2** (repo convention). `AlgoResult` applies
+  **0.0002 (2 bps) for Phase 2** (repo convention) — charged on the
+  `<mode>_net` twins only (fee twins, 2026-11-20). The plain modes
+  declare `res.fee = 0` and are GROSS of cost. `AlgoResult` applies
   it as a proportional cost on turnover (`|ΔB| × fee`).
 - Phase 1 turnover ≈ 88×/yr (daily steps); Phase 2 ≈ 12×/yr.
 
@@ -123,31 +128,50 @@ Not applicable — weights come from a trained policy, not a ranked rule.
 
 - Rebalance frequency = the training step frequency: **daily** (Phase 1),
   **weekly** (Phase 2). The schedule is exactly the weight file's index.
-- **Signal → execution:** weights chosen at t are applied from t+1
-  (`w.shift(1)`), i.e. the position decided at step t earns the return
-  from t to t+1 — no lookahead. This matches the honest backtest in the
-  training scripts.
+- **Signal → execution:** weights chosen at t ARE the position held
+  during t→t+1: `B = w` (decision-date aligned, Convention A). The
+  runner applies the single execution shift (`AlgoResult._recalculate`:
+  `B.shift(1)`), so the position decided at t earns the return from t
+  to t+1. The training scripts' honest backtest
+  (`test_equity_from_weights`) applies the same single shift OUTSIDE
+  `AlgoResult` (`w_held = w.shift(1)`); the strategy must NOT shift
+  again — the old `B = w.shift(1)` stacked a second lag (#211, fixed
+  2026-11-19).
 
 ## 10. Worked example
 
 Suppose the stored schedule has nonzero weights starting 2019-01-02 with
-`w = {AAPL: 0.4, MSFT: 0.6}` decided that day. Then B on 2019-01-02 is 0
-(shift), B on 2019-01-03 is {AAPL: 0.4, MSFT: 0.6}, and the portfolio
-earns 0.4 × r_AAPL + 0.6 × r_MSFT on the 2019-01-03→2019-01-04 step,
-minus 10 bps on the 2019-01-03 turnover.
+`w = {AAPL: 0.4, MSFT: 0.6}` decided that day. Then B on 2019-01-02 is
+{AAPL: 0.4, MSFT: 0.6} (decision-date aligned, Convention A), and the
+portfolio earns 0.4 × r_AAPL + 0.6 × r_MSFT on the 2019-01-02→2019-01-03
+step (the runner's single `B.shift(1)` in `AlgoResult._recalculate`
+moves the decision to the holding), minus 10 bps on the 2019-01-02
+turnover (on the `_net` twin; the plain mode charges no cost). (Before the #211 fix, B carried an extra `w.shift(1)`, so
+the 2019-01-02 decision first earned on 2019-01-03→2019-01-04 — one
+day late.)
 
 ## 11. Reference results (for validation, not for fitting)
 
-From the file's SOURCE block (measured Oct 10, 2026):
+From the file's SOURCE block (re-measured Nov 19, 2026, after the #211
+double-lag fix; AlgoResult path with the strategy's declared costs).
+These are the NET figures — the `<mode>_net` twins; the plain modes are
+gross of cost (runner trial Nov 20, 2026: Phase 1 gross 15.23% CAGR /
+0.94 Sharpe / −13.10% MaxDD; Phase 2 gross 11.76% / 0.82 / −28.53%):
 
 - **Phase 1** (`finrl_ppo_dj`, DJ29, 10 bps, 2019-01-01 → 2020-09-23):
-  PPO **1.86% CAGR / 0.19 Sharpe / −13.7% MaxDD** (turnover ≈88×/yr).
+  PPO **5.48% CAGR / 0.41 Sharpe / −13.7% MaxDD** (turnover ≈88×/yr).
+  Pre-fix on the same path: 7.66%/0.53/−14.7%. (The training run's own
+  recorded metrics are 1.86%/0.19/−13.7% — a different accounting path
+  that charges turnover on the held weights; the strategy's AlgoResult
+  figures above are the ones this file reports.)
   Baselines same window: ^DJI 8.21%/0.42/−37.1%; min-variance
   5.31%/0.34/−30.5%. **Does NOT replicate** the paper's TD3
   21.40%/1.38/−11.52% — the learned policy failed decisively on the
   paper's own window; PPO was the most stable of PPO/SAC/TD3.
 - **Phase 2** (`finrl_ppo_etf`, 10 ETFs weekly, 2 bps, 2019 → 2026):
-  PPO **11.91% / 0.86 / −28.7%** (turnover ≈12×/yr). Beats mom_top3
+  PPO **11.41% / 0.83 / −28.7%** (turnover ≈12×/yr). Pre-fix on the
+  same path: 8.59%/0.65/−29.9%. (Training run's own recorded metrics:
+  11.91%/0.86/−28.7%.) Beats mom_top3
   (8.70%/0.72) and haa_simple (7.25%/0.54) on CAGR but **not**
   bench_6040 on Sharpe (10.13%/0.92/−20.8%); ties bench_ew
   (10.45%/0.85). Single seed — not seed-averaged.
@@ -173,10 +197,10 @@ From the file's SOURCE block (measured Oct 10, 2026):
 INPUT: weight schedule parquet w (dates x tickers), close parquet C
 w = w.reindex(C.index).ffill().fillna(0.0)          # align to close calendar
 w = w[[c for c in w.columns if c in C.columns]]     # guard: known tickers only
-B = w.shift(1).fillna(0.0)                          # t's weights earn from t+1
+B = w                                            # decision-date aligned (Convention A, #211)
 first = first date with any nonzero weight
 B.loc[:first] = 0.0                                 # no pre-policy position
 X = C.pct_change().add(1.0); X.iloc[0] = 1.0
-res = AlgoResult(X, B); res.fee = 0.001 (phase 1) or 0.0002 (phase 2)
+res = AlgoResult(X, B); res.fee = 0.001 (phase 1) or 0.0002 (phase 2) on _net modes, 0 on plain modes
 portfolio return on step d = Σ_i B_i(d) × (X_i(d) − 1) − |ΔB(d)| × fee
 ```

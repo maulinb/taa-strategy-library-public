@@ -10,6 +10,14 @@ SOURCE:
   - What we implemented: GPM engine on long mutual-fund proxies; n_eff=n+1 (risk-on lean).
   - Our deviations: Source verified; exact tweak mechanics likely (proprietary site variant).
   - Validation: Ours 5.85%/0.6525/-16.84% (GPMv, 2010-11-01→2026-10-08) vs SPY B&H 11.85%/0.60/−50.7%, SPY-200D 9.79%/0.78/−24.4% (same window); no paper figure on file
+  - FIX 2026-11-14 (#14, MONTHEND): month-ends moved from calendar month-ends
+    (`resample("ME").last()`) to last trading days (`trading_calendar.month_end(..., "last")`).
+    The old daily loop skipped every rebalance whose calendar month-end had no panel row
+    (56 of 343 months, 16%). Runner trial, frozen Nov 10, 2026 snapshot: gpmv 6.35% -> 8.01%
+    CAGR / 0.66 -> 0.87 Sharpe / -16.84% -> -13.58% MaxDD (2007-05-30 -> 2026-11-10). Signals
+    verified bit-identical (max abs diff 0.00e+00); the move is the restored rebalances,
+    concentrated in skipped-month follow-ons (2002-07 +8.4pp, 2011-08 +7.3pp). The standalone
+    Oct-08 validation figures above are pre-fix; re-measure at the next validation run.
 
 GPMv – Generalized Protective Momentum with Long-History Proxies (≈1990–2026)
 - Based on Keuning & Keller GPM, with DualMomentumSystems GPMv tweaks
@@ -59,6 +67,7 @@ import yfinance as yf
 
 from algo import Algo
 from result import AlgoResult
+from trading_calendar import month_end
 from utils_plotting import plot_standard_dashboard
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
@@ -100,6 +109,9 @@ GPMV_MODE_REGISTRY = {
 }
 
 MODE_REGISTRY = GPMV_MODE_REGISTRY
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"GeneralizedProtectiveMomentumVariant": ["gpmv"]}
 
 
 class GeneralizedProtectiveMomentumVariant(Algo):
@@ -160,7 +172,7 @@ class GeneralizedProtectiveMomentumVariant(Algo):
         """
         # Ensemble Momentum (ri): average of 1, 3, 6, 12-month returns
         r_components = [prices_m.pct_change(i) for i in [1, 3, 6, 12]]
-        r_avg = pd.concat(r_components, axis=1).groupby(level=0, axis=1).mean()
+        r_avg = pd.concat(r_components, axis=1).T.groupby(level=0).mean().T
 
         # Correlation (ci) to equal-weighted risk universe over 12 months
         returns_m = prices_m.pct_change().fillna(0)
@@ -177,8 +189,12 @@ class GeneralizedProtectiveMomentumVariant(Algo):
         # Ensure all tickers valid from a common start
         S_clean, first_valid = self.strip_until_all_tickers_valid(S)
 
-        # Monthly prices (month-end)
-        prices_m = S_clean[S_clean.notna().any(axis=1)].resample("ME").last()
+        # Monthly prices (month-end, last TRADING day — §2.2; the old
+        # resample("ME").last() labelled months with calendar month-ends,
+        # so the daily loop's `date in B_m.index` silently skipped the
+        # rebalances whose calendar month-end had no panel row (56 of 343
+        # months, measured 2026-11-14).
+        prices_m = month_end(S_clean[S_clean.notna().any(axis=1)], "last")
 
         # GPMv scores and ensemble momentum
         zi, r_avg = self._compute_scores(prices_m)

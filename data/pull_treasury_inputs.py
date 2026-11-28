@@ -119,6 +119,11 @@ def main(force=False):
     if isinstance(px.columns, pd.MultiIndex):
         px.columns = px.columns.get_level_values(-1)
     px_m = px.resample("ME").last().rename(columns={tickers[r]: c for r, c in ROLE_COLS.items()})
+    empty_roles = [c for c in ROLE_COLS.values() if c not in px_m.columns or px_m[c].dropna().empty]
+    if empty_roles:
+        raise RuntimeError(
+            f"[pull_treasury_inputs] Yahoo returned no data for {empty_roles}; not writing a partial cache."
+        )
     px_m = px_m[[c for c in ROLE_COLS.values()]]
 
     df = pd.concat([spread, px_m], axis=1).sort_index()

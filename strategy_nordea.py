@@ -259,6 +259,9 @@ NORDEA_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"NordeaTAA": ["nordea_duration_only", "nordea_credit_only", "nordea_combined"]}
+
 MODE_PARAMS = list(NORDEA_MODE_REGISTRY)
 
 

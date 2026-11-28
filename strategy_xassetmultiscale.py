@@ -338,6 +338,7 @@ if REPO_ROOT not in sys.path:
 from algo import Algo  # noqa: E402,F401  (imported for style parity)
 from data.ensure_cache import ensure_cache  # noqa: E402
 from result import AlgoResult  # noqa: E402,F401
+from taa_common.metrics import perf_stats  # noqa: E402
 
 # 15-asset universe from repo data/taa_prices.csv via ensure_cache
 # (registered in data/ensure_cache.py -> builder data/pull_taa_prices.py).
@@ -413,6 +414,9 @@ XASSET_MODE_REGISTRY = {
     },
 }
 MODE_REGISTRY = XASSET_MODE_REGISTRY
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"XassetMultiscale": ["xasset_multiscale", "xasset_tsmom", "xasset_ma", "xasset_breakout"]}
 
 TICKERS = [
     "SPY",
@@ -674,11 +678,12 @@ def _stats_daily(r: pd.Series) -> dict:
     r = r.dropna()
     eq = (1.0 + r).cumprod()
     n = len(r)
-    yrs = n / 252.0
-    cagr = float(eq.iloc[-1] ** (1.0 / yrs) - 1.0) if yrs > 0 else 0.0
-    vol = float(r.std() * np.sqrt(252))
-    sharpe = cagr / vol if vol > 0 else 0.0
-    maxdd = float((eq / eq.cummax() - 1.0).min())
+    # Canonical definitions, proposal #34
+    s = perf_stats(eq)
+    cagr = s["CAGR"]
+    vol = s["Vol"]
+    sharpe = s["Sharpe"]
+    maxdd = s["MaxDD"]
     monthly = (1 + r).resample("ME").prod() - 1
     yearly = (1 + r).resample("YE").prod() - 1
     # Longest drawdown in calendar days.

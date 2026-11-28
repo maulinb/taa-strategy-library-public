@@ -22,6 +22,18 @@ Only one mode. Parameters (from `INFLATIONCOMPASS_MODE_REGISTRY`):
 `growth_sma_days = 200`, `level_threshold = 2.0` (%), `momentum_days = 60`;
 `pos_basket`, `neg_basket`, `positions` as in §2.
 
+Plus 1 labeled low-drawdown extension mode (Nov 25, 2026; audit §3) —
+NEW mode only, original untouched:
+
+| Mode | Proxy chain | Seam | Label |
+|---|---|---|---|
+| `inflationcompass_standard_ext` | IEF ← VFITX | 2002-07-30 | SPLICE (same 7-10y Treasury index) |
+
+Same parameters as `inflationcompass_standard`. The `_ext` mode is NOT
+auto-twinned with `_sahm` — it is added after the Sahm loop in the file.
+Measured overlap cost VFITX vs IEF −0.30pp/yr (2002–2026, audit §3.2).
+Earliest track start 1999-09-27 (runner-verified §10a).
+
 ## 2. Universe (exact tickers and roles)
 
 Ticker roles (registry `"tickers"` — the mode's only declared role):
@@ -136,6 +148,19 @@ ON) → inflation-ON regardless of the indicator slope. Regime (up, rising) →
   until regenerated on the fixed code path.
 - Paper-map row: `data/paper_algorithm_map.csv` (search
   `strategy_inflationcompass.py`).
+
+### 10a. Extension modes (runner-trial verified Nov 25, 2026)
+
+MaxDD is daily-basis unless stated; the monthly-basis figure follows in
+parentheses. All figures total-return legs, window ends 2026-11-23.
+
+- `inflationcompass_standard_ext`: **19.94% / 1.04 / −24.50% (−19.38%
+  monthly)** (1999-09-27 → 2026-11-23). Proxy chain IEF←VFITX (SPLICE,
+  seam 2002-07-30). KNOWN DISCREPANCY: overlap-window dCAGR +0.0588pp
+  (orig 22.43% vs _ext 22.49%), 18 divergent days, first 2003-05-06 —
+  the 200d SMA / gauge windows reach into the pre-seam VFITX leg, so the
+  Apr 2003 regime call differs (original 50/50 XLP+IEF, _ext XLK); May
+  2003 onward both hold XLK. See the file docstring for the mechanism.
 
 ## 11. Known deviations from the source
 

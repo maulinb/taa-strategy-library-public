@@ -32,7 +32,7 @@ def main():
     # (a bare MODE_REGISTRY alias would steal them in registry_for_class).
     assert hasattr(vpa, "VOJTKOPAA_MODE_REGISTRY"), "VOJTKOPAA_MODE_REGISTRY missing"
     modes = list(vpa.VOJTKOPAA_MODE_REGISTRY.keys())
-    assert modes == ["vojtkopaa"], f"unexpected canonical modes: {modes}"
+    assert modes == ["vojtkopaa", "vojtkopaa_ext", "vojtkopaa_ext_gcf"], f"unexpected canonical modes: {modes}"
     algo = vpa.VojtkoPAA.from_registry("vojtkopaa")
     print("vojtkopaa: constructed OK")
     assert set(vpa.PRAGMATICAA_MODE_REGISTRY) == {

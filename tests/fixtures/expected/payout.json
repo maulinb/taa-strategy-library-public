@@ -2,10 +2,10 @@
  "strategy": "strategy_payout",
  "mode": "payout_timing",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.07987831871005135,
- "sharpe": 0.6600655747284818,
- "maxdd": -0.17864056326152444,
- "final_equity": 1.502016319671517,
+ "generated": "2026-11-28",
+ "cagr": 0.05921587463890288,
+ "sharpe": 0.5481463338509063,
+ "maxdd": -0.13512294391862012,
+ "final_equity": 1.3559982142551064,
  "n_periods": 1334
 }

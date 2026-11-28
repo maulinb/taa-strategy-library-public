@@ -46,8 +46,13 @@ The file's `DATA_SOURCES["yahoo"]` (runner download list) is:
 - **Lookback:** trailing `LOOKBACK = 252` daily returns ending on the
   signal month-end; rows with any NaN dropped from the window. A
   month-end is skipped (zero weights) if the window has fewer than 60
-  rows or fewer than 2 columns. An optimizer exception on a month-end
-  logs a warning and leaves zero weights for that month (no crash).
+  rows or fewer than 2 columns (data gate, not counted as a failure).
+  An optimizer exception on a month-end is counted, leaves the month's
+  B row NaN so the forward-fill carries the prior month's weights —
+  never a silent all-cash month — and the run raises if the first
+  attempted rebalance fails or >25% of rebalances fail
+  (`OPT_FAIL_MAX_RATE`, issue #25 / QF-03). Failures are recorded on
+  `res.opt_failures` / `res.opt_failure_dates`.
 
 ## 4. Signal computation (per signal month-end T)
 
@@ -167,7 +172,8 @@ for each signal month-end T in M (chronological):
     comp[C] = (W[members] * w_in[C]).sum(axis=1)
     w_across = ERC(CCD) or inverse-variance of cov(comp)
     w_final = w_in * w_across, normalized to sum 1.0
-    emit w_final for month-end T   (optimizer exception -> zero weights, warn)
+    emit w_final for month-end T   (optimizer exception -> NaN row, counted;
+    prior weights carried via ffill; raise if first rebalance fails or >25% fail)
 # Daily track record: forward-fill monthly weights onto trading days;
 # runner applies B.shift(1) for T+1 execution.
 ```

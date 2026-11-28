@@ -14,8 +14,10 @@ STATISTICAL JUMP MODEL 0/1 STRATEGY (Shu, Yu & Mulvey 2024)
    What was implemented: the paper's "0/1 strategy" on the S&P 500 — 100% in
    the index when a bull regime is anticipated, 100% in the risk-free asset
    when a bear regime is anticipated — with regimes from a statistical jump
-   model (JM). JM objective: min_{Theta,S} sum_t ||x_t - theta_{s_t}||^2 +
-   lambda * sum_t 1(s_t != s_{t-1}), K=2 states, fit by coordinate descent
+   model (JM). JM objective: min_{Theta,S} sum_t 0.5*||x_t - theta_{s_t}||^2 +
+   lambda * sum_t 1(s_t != s_{t-1}), K=2 states (paper v3 §3.4; the shared
+   regime_models objective omits the 1/2 factor, so the lam_grid below is
+   the paper's Table 3 grid doubled — see [D8]), fit by coordinate descent
    (DP for the state sequence given centroids, closed-form centroids given
    the sequence; Bemporad et al. 2018; Nystrup et al. 2020a,b). Features (3,
    from the excess-return series only): EWM downside deviation (halflife 10
@@ -37,6 +39,15 @@ STATISTICAL JUMP MODEL 0/1 STRATEGY (Shu, Yu & Mulvey 2024)
      [D2] Risk-free leg = synthetic T-bill total-return series built from
           FRED DTB3 (paper: 3-month T-bill yield per country from GFD). Same
           economic concept; ours is directly tradable-equivalent.
+          PIT timing (fixed 2026-11-17, verdict batch E2): month m accrues
+          at the DTB3 rate observed at the end of month m-1 — the rate
+          known when the month begins. Before the fix each month accrued
+          at its OWN month-end rate (a small look-ahead on the cash leg).
+          Measured effect (runner trial, Nov-13-vintage data, vs the
+          Nov 16 baseline): jm_01_sp500 CAGR 4.90% -> 4.80%, Sharpe
+          0.73 -> 0.72, MaxDD unchanged (-20.36%); jm_01_sp500_short
+          5.00% -> 5.00% (MaxDD -22.63% -> -21.75%); hmm_01_sp500
+          unchanged (6.40% / 0.81).
      [D3] Lambda-selection validation uses a single causal forward-DP pass
           (argmin ending state per day) instead of the paper's per-day
           trailing-window online inference — ~1000x faster; the TEST-month
@@ -51,21 +62,53 @@ STATISTICAL JUMP MODEL 0/1 STRATEGY (Shu, Yu & Mulvey 2024)
           al. 2020a's efficient online method without stating W).
      [D7] HMM benchmark refit quarterly with warm start (paper: monthly refit
           implied); k-smoothing selection stays monthly as in the paper.
+     [D8] Lambda scaling (Nov 19, 2026; [D11] in the sandbox rebuild):
+          the paper's loss is l(x, theta) := 1/2 ||x - theta||^2 (v3 §3.4,
+          Table 3 grid {0, 5, 15, 35, 70, 150}), but the shared
+          regime_models objective omits the 1/2 factor
+          (min sum_t ||x_t - theta||^2 + lambda * jumps), so a nominal
+          lambda there equals HALF the paper's penalty. The lam_grid in
+          MODE_REGISTRY is therefore the paper's Table 3 grid DOUBLED,
+          {0, 10, 30, 70, 140, 300} in regime_models units, so each grid
+          point carries the paper's effective penalty. Fit, lambda
+          selection and inference all use this one convention; do NOT
+          "correct" the grid back to the paper's numbers without also
+          changing regime_models (shared with strategy_verma_hmm.py —
+          do not modify it). Previously the grid was undoubled, i.e.
+          selected lambdas ran at half the paper's effective penalty.
    Validation: ours vs paper Table 4 (1990-2023, 10bp costs, 1-day delay):
      S&P 500 JM 0/1: paper 11.2% CAGR / 13.1% vol / 0.68 Sharpe / -26.6% MDD
      vs B&H 10.2% / 18.2% / 0.48 / -55.2%; HMM 0/1: 8.5% / 11.3% / 0.54 / -28.9%.
      Our window differs ([D1]); see WHERE TO FIND RESULTS.
-     Measured OOS (2026-10-11, 10bp costs, from data/shu_val_*.parquet):
+   Measured OOS (2026-11-19, 10bp costs, after [D8] lambda doubling;
+   data vintage 2026-11-13/15; standalone OOS-window metrics, runner
+   CAGR/Sharpe in parentheses):
+     jm_01_sp500 (2012-10-01->2026-11-15): 7.57% / 8.46% / 0.89 / -20.42%
+       (runner 5.29% / 0.78), bull 67.5% of days, median lambda 30
+       (doubled units; paper-equivalent 15), turnover 389%/yr.
+       SPY B&H same window: 14.35% / 14.14% / 1.01 / -33.72%.
+       Pre-[D8] same window, undoubled grid: 7.72% / 8.57% / 0.90 /
+       -18.25% (runner 4.80% / 0.72), median lambda 35, turnover 319%/yr.
+       Doubling the grid did NOT raise the selected effective penalty
+       (CV re-selects lower nominal values; median paper-equivalent
+       17.5 -> 15) and did not cut turnover — it rose (319% -> 389%/yr).
+     jm_01_sp500_short (2004-12-01->2026-11-15): 5.78% / 9.09% / 0.64 /
+       -22.59% (runner 4.91% / 0.59), bull 66.5%, median lambda 30,
+       turnover 369%/yr. SPY B&H: 10.77% / 16.75% / 0.64 / -55.19%.
+     Prior vintage (2026-10-11, undoubled grid, from data/shu_val_*.parquet):
      jm_01_sp500 (2012-10-01->2026-10-11): 6.42% / 8.47% / 0.76 / -20.30%,
-       bull 67.9% of days, median lambda 35. SPY B&H same window:
-       14.73% / 14.13% / 1.04 / -33.72%.
-     jm_01_sp500_short (2004-12-01->2026-10-11): 5.12% / 9.31% / 0.55 /
-       -19.38%, bull 67.6%. SPY B&H: 11.04% / 16.79% / 0.66 / -55.19%.
-     Verdict: Sharpe HIGHER than paper (0.76 vs 0.68) with much lower vol
+       bull 67.9%, median lambda 35. SPY B&H: 14.73% / 14.13% / 1.04 /
+       -33.72%. jm_01_sp500_short (2004-12-01->2026-10-11): 5.12% /
+       9.31% / 0.55 / -19.38%, bull 67.6%. SPY B&H: 11.04% / 16.79% /
+       0.66 / -55.19%.
+     Verdict: Sharpe HIGHER than paper (0.89 vs 0.68) with much lower vol
      and MaxDD, but lower CAGR — our OOS windows (post-2004/post-2012)
      miss the 2000-02 and (for jm_01_sp500) 2008 bears where the JM's
      dodge adds the most value. In strong bulls the 0/1 gives up return
-     for crash protection, as designed.
+     for crash protection, as designed. The [D8] grid correction is
+     paper-faithful labeling, not a performance fix: turnover stays
+     ~7-9x the paper's 44%/yr (the sandbox [D3] experiment, Nov 19 2026,
+     shows the validation proxy does not explain the gap).
 
 2. ALGORITHM INTUITION
    A bear market is not just "high volatility" — it is high downside risk
@@ -92,8 +135,10 @@ STATISTICAL JUMP MODEL 0/1 STRATEGY (Shu, Yu & Mulvey 2024)
    (model stays in, correctly — but then adds no value over buy-and-hold).
 
 4. PAPER-UNIQUE ITEMS
-   lambda grid {0, 5, 15, 35, 70, 150} (their Table 3); typical selected
-   lambda 50-100 (<1 shift/year). 12y training / 8y validation / monthly
+   lambda grid {0, 10, 30, 70, 140, 300} in regime_models units = paper
+   Table 3 {0, 5, 15, 35, 70, 150} (paper's loss carries a 1/2 factor the
+   shared objective omits — see [D8]); typical selected lambda 50-100 in
+   paper units (<1 shift/year). 12y training / 8y validation / monthly
    lambda update; 10bp one-way costs; 1-day trading delay (signal at end of
    day t traded at end of t+1, position earns from t+1 close). Features: EWM
    DD halflife 10d; EWM Sortino halflives 20d, 60d; DD x sqrt(2), Sortino /
@@ -165,7 +210,7 @@ MODE_REGISTRY = {
         "model": "jump",
         "train_years": 12,
         "valid_years": 8,
-        "lam_grid": (0.0, 5.0, 15.0, 35.0, 70.0, 150.0),
+        "lam_grid": (0.0, 10.0, 30.0, 70.0, 140.0, 300.0),  # paper Table 3 grid doubled — see [D8]
         "online_window": 250,
         "n_restarts": 3,
     },
@@ -174,7 +219,7 @@ MODE_REGISTRY = {
         "model": "jump",
         "train_years": 8,
         "valid_years": 4,
-        "lam_grid": (0.0, 5.0, 15.0, 35.0, 70.0, 150.0),
+        "lam_grid": (0.0, 10.0, 30.0, 70.0, 140.0, 300.0),  # paper Table 3 grid doubled — see [D8]
         "online_window": 250,
         "n_restarts": 3,
     },
@@ -186,6 +231,9 @@ MODE_REGISTRY = {
         "k_grid": (0, 2, 4, 8, 20),
     },
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"ShuJumpRegime": ["jm_01_sp500", "jm_01_sp500_short", "hmm_01_sp500"]}
 
 SQRT2 = np.sqrt(2.0)
 TRADING_DAYS_YEAR = 252
@@ -209,14 +257,24 @@ def _load_dtb3():
 def _synthetic_tbill_prices(dates: pd.DatetimeIndex, dtb3: pd.Series) -> pd.Series:
     """Daily synthetic T-bill total-return price series.
 
-    Monthly simple return = (month-end DTB3 annualized %) / 12, spread
-    evenly (geometric) across the month's trading days. (Same construction
-    as strategy_carlsonvanguard.py.)
+    Monthly simple return = (DTB3 annualized %) / 12, spread evenly
+    (geometric) across the month's trading days. PIT timing (fixed
+    2026-11-17, verdict batch E2): month m accrues at the rate observed
+    at the end of month m-1 — the rate actually known when month m
+    begins. Before the fix each month accrued at its OWN month-end rate
+    (a small look-ahead on the cash leg, <~0.1bp/day). Construction
+    otherwise matches strategy_carlsonvanguard.py, which keeps the
+    own-month-end convention (labeled there).
     """
     dtb3 = dtb3.reindex(dates).ffill().bfill()
     me = dtb3.dropna(how="all").groupby(dtb3.dropna(how="all").index.to_period("M")).tail(1)
     me.index = pd.DatetimeIndex(me.index).to_period("M").to_timestamp("M")
     monthly_ret = me / 100.0 / 12.0
+    # Shift by one month: month m's accrual uses month m-1's month-end
+    # rate. The first month has no prior rate; the existing bfill below
+    # covers that single edge month.
+    monthly_ret = monthly_ret.set_axis(monthly_ret.index.to_period("M")).shift(1)
+    monthly_ret.index = monthly_ret.index.to_timestamp("M")
     month_end = dates.to_period("M").to_timestamp("M")
     months = pd.DatetimeIndex(sorted(set(month_end)))
     r_m = monthly_ret.reindex(months).ffill().bfill()
@@ -300,7 +358,7 @@ class ShuJumpRegime(Algo):
         self.model = self.config.get("model", "jump")
         self.train_years = int(self.config.get("train_years", 12))
         self.valid_years = int(self.config.get("valid_years", 8))
-        self.lam_grid = tuple(self.config.get("lam_grid", (0.0, 5.0, 15.0, 35.0, 70.0, 150.0)))
+        self.lam_grid = tuple(self.config.get("lam_grid", (0.0, 10.0, 30.0, 70.0, 140.0, 300.0)))
         self.k_grid = tuple(self.config.get("k_grid", (0, 2, 4, 8, 20)))
         self.online_window = int(self.config.get("online_window", 250))
         self.n_restarts = int(self.config.get("n_restarts", 3))

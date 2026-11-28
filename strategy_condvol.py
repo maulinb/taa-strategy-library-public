@@ -331,6 +331,9 @@ class ConditionalVolAlgo(Algo):
 
 MODE_REGISTRY = {k: ConditionalVolAlgo for k in CONDVOL_MODE_REGISTRY}
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"ConditionalVolAlgo": ["condvol"]}
+
 
 def main():
     import yfinance as yf

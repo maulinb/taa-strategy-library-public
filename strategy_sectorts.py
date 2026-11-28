@@ -163,6 +163,9 @@ SECTORTS_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"SectorTSPredictability": ["sectorts"]}
+
 # ASSUMPTIONS (ours — the paper gives indicators, not a rule):
 #  A1: Only trailing realized volatility is implemented as the
 #      predictability indicator. The paper's volume / dividend-yield /

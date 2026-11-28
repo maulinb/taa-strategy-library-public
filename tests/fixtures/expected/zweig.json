@@ -2,10 +2,10 @@
  "strategy": "strategy_zweig",
  "mode": "zweig_thrust",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.06396847635404712,
- "sharpe": 0.4165919469395199,
- "maxdd": -0.3371726217076918,
- "final_equity": 1.376611362467174,
+ "generated": "2026-11-28",
+ "cagr": 0.0606183336099928,
+ "sharpe": 0.448171569402223,
+ "maxdd": -0.21143021156550357,
+ "final_equity": 1.3544133613536298,
  "n_periods": 1299
 }

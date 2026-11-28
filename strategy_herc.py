@@ -45,6 +45,11 @@ WHEN IT DOESN'T:
 
 PAPER-UNIQUE ITEMS:
   Documented deviations from source: Gap B=10 approximation; paper's numbers not pulled (see researcher note on mixed replication) Replication status: labeled reconstruction.
+  Optimizer-failure contract (issue #25, QF-03): a failed HERC month leaves
+  its B row NaN so the forward-fill carries the prior month's weights —
+  never a silent all-cash month. Failures are counted (res.opt_failures /
+  res.opt_failure_dates); the run raises if the first rebalance fails or
+  >25% of rebalances fail (OPT_FAIL_MAX_RATE).
 
 DRAWDOWN ANATOMY:
   - Episode: 2022: -15% to -25% (worst year on record for many RP funds)
@@ -136,6 +141,13 @@ ASSUMPTIONS = [
 UNIVERSE = ["SPY", "VEA", "VWO", "VNQ", "GLD", "DBC", "TLT", "IEF", "LQD", "HYG", "TIP"]
 
 LOOKBACK = 252
+
+# QF-03: optimizer-failure contract. A failed month is marked NaN so the
+# forward-fill below carries the prior month's weights — never a silent
+# all-cash month. Failures are counted; the run raises if the first
+# attempted rebalance fails (no prior weights exist) or if more than
+# this share of attempted rebalances fail.
+OPT_FAIL_MAX_RATE = 0.25
 ALPHA = 0.95  # for CVaR/CDaR
 
 
@@ -271,21 +283,48 @@ class HERC(Algo):
         rets = px.pct_change(fill_method=None)
         month_ends = px[px.notna().any(axis=1)].groupby(px[px.notna().any(axis=1)].index.to_period("M")).tail(1).index
         Bm = pd.DataFrame(0.0, index=month_ends, columns=self.tickers)
+        # QF-03: optimizer failures are counted and explicit (see
+        # OPT_FAIL_MAX_RATE). A failed month is marked NaN so the
+        # forward-fill below carries the prior month's weights.
+        attempts = 0
+        failures = []
+        have_prior = False
         for me in month_ends:
             window = rets.loc[:me].tail(LOOKBACK).dropna()
             if len(window) < 60 or window.shape[1] < 2:
-                continue
+                continue  # warmup / data gate — not an optimizer failure
+            attempts += 1
             try:
                 w = _herc_weights(window, risk_measure=self.risk_measure)
             except Exception as e:
-                logger.warning(f"[herc] HERC weights failed for {me.date()} ({e}); leaving zero weights")
+                failures.append(me)
+                if not have_prior:
+                    raise RuntimeError(
+                        f"[herc] HERC weights failed on the first attempted rebalance "
+                        f"({me.date()}) ({e}); no prior weights to carry (QF-03)"
+                    ) from e
+                logger.warning(f"[herc] HERC weights failed for {me.date()} ({e}); carrying prior weights (counted)")
+                Bm.loc[me] = np.nan
                 continue
             Bm.loc[me] = w.reindex(Bm.columns).fillna(0.0)
+            have_prior = True
+        if failures:
+            logger.warning(
+                f"[herc] optimizer failed on {len(failures)}/{attempts} rebalances "
+                f"({[d.date() for d in failures]}); failed months carry prior weights"
+            )
+            if len(failures) / max(attempts, 1) > OPT_FAIL_MAX_RATE:
+                raise RuntimeError(
+                    f"[herc] optimizer failed on {len(failures)}/{attempts} rebalances "
+                    f"(>{OPT_FAIL_MAX_RATE:.0%}); failing loudly per QF-03"
+                )
         combined = Bm.index.union(px.index).sort_values()
         B_d = Bm.reindex(combined).ffill().reindex(px.index).fillna(0.0)
         X_d = px.pct_change(fill_method=None).add(1.0).fillna(1.0)
         res = AlgoResult(X_d, B_d, initial_wealth=initial_wealth)
         res.mode = self.mode
+        res.opt_failures = len(failures)
+        res.opt_failure_dates = [d.date() for d in failures]
         return res
 
     def run(self, S, n_jobs=1, log_progress=True):
@@ -306,6 +345,9 @@ MODE_REGISTRY = {
     "herc_cvar": HERC,  # CVaR(95%) inter-cluster risk measure
     "herc_cdar": HERC,  # CDaR(95%) inter-cluster risk measure
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"HERC": ["herc_var", "herc_cvar", "herc_cdar"]}
 
 
 def main():

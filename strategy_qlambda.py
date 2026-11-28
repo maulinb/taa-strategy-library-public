@@ -405,6 +405,19 @@ QLAMBDA_MODE_REGISTRY = {
 
 MODE_REGISTRY = QLAMBDA_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "QLambda": [
+        "qlambda_l1",
+        "qlambda_l05",
+        "qlambda_l2",
+        "qlambda_maxsharpe",
+        "qlambda_markowitz",
+        "qlambda_ew",
+        "qlambda_riskparity",
+    ],
+}
+
 EST_WINDOW = 60  # trailing months for mu/Sigma estimation (paper L=60)
 COST_BPS = 0.0025  # proportional turnover cost (paper 25 bps)
 JITTER = 1e-10  # diagonal jitter for SLSQP stability (D3)
@@ -619,7 +632,12 @@ __all__ = ["QLambda", "QLAMBDA_MODE_REGISTRY", "MODE_REGISTRY", "QLambdaResults"
 def _paper_style_stats(net_ret: pd.Series, gross_ret: pd.Series, rf: pd.Series, turnover: pd.Series) -> dict:
     """Paper's definitions: monthly excess Sharpe x sqrt(12); Sortino with
     downside at 0% on total returns; geometric ann. return/vol; MaxDD on
-    the net equity; mean monthly turnover."""
+    the net equity; mean monthly turnover.
+
+    PAPER-CONVENTION (proposal #34), not the library canonical definitions
+    (taa_common.metrics.perf_stats). Kept deliberately: it replicates the
+    paper's reported figures.
+    """
     rf_m = rf.reindex(net_ret.index).ffill()
     ex = net_ret - rf_m
     sharpe = float(ex.mean() / ex.std() * np.sqrt(12)) if ex.std() > 0 else 0.0

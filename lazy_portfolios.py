@@ -1587,6 +1587,30 @@ portfolios = {
             "https://bestfolio.app/strategies/weird-portfolio ; added 2026-10-27)"
         ),
     },
+    'DGRO/SCHD/VYMI Dividend Pie': {
+        'tickers': ['DGRO', 'SCHD', 'VYMI'],
+        'weights': {'DGRO': 1 / 3, 'SCHD': 1 / 3, 'VYMI': 1 / 3},
+        'default_rebalance': 63,
+        'description': (
+            "DGRO/SCHD/VYMI dividend pie: equal thirds US dividend growth (DGRO), US high-dividend value "
+            "(SCHD) and international high-dividend yield (VYMI), rebalanced quarterly. EVIDENCE-THIN: no "
+            "published source specifies this pie or its weights — the equal thirds are assumed, not sourced. "
+            "Held out on Nov 4, 2026 as evidence-thin; added Nov 11, 2026 at Maulin's direction with the "
+            "evidence-thin flag kept. Repo window starts at the youngest holding (VYMI inception 2016-03-04)."
+        ),
+    },
+    'Cullen Roche GFAP (Global Financial Asset Portfolio)': {
+        'tickers': ['VT', 'BNDW'],
+        'weights': {'VT': 0.45, 'BNDW': 0.55},
+        'default_rebalance': 252,
+        'description': (
+            "Cullen Roche GFAP (Global Financial Asset Portfolio): the market-cap-weighted global stock/bond "
+            "mix, implemented as ~45% VT (global stocks) / ~55% BNDW (global bonds), rebalanced annually. "
+            "EVIDENCE-THIN: the 45/55 split is approximate — Roche's GFAP is defined by prevailing global "
+            "market caps, so the exact stock/bond split drifts over time and no fixed published weights exist "
+            "for this implementation. Added Nov 11, 2026 at Maulin's direction with the evidence-thin flag kept."
+        ),
+    },
 }
 # ──────────────────────────────────────────────────────────────────────────────
 # Rebalance Options (Pure Periodic)

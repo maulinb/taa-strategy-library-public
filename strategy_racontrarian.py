@@ -130,6 +130,14 @@ PAPER-UNIQUE ITEMS:
     years), matching the paper's annual-rebalance construction.
   - All six ETFs must have a valid formation return for a signal to fire —
     no partial ranks, no NaN warmup weights, no zero-filling.
+  - Execution accounting (fixed 2026-11-14 per #177): the honest engine
+    charges the 2bps half-turnover cost in its own equity; the
+    runner-facing X_d encodes the EXACT honest daily return uniformly
+    on every day (not close-to-close), so the library runner's
+    (B.shift(1)*(X-1)) reproduces the costed simulated equity to
+    machine precision — no engine change was needed, the encoding
+    carries the costs automatically. Same issue class as #165 (nr7
+    fill-aware X).
 
 DRAWDOWN ANATOMY (all [observed]; measured 2026-10-12):
   - 5yr mode: Feb 25 2020 - Mar 23 2020: -37.3%. Cause: COVID flash crash.
@@ -178,11 +186,11 @@ MAINTENANCE NOTE FOR AI AGENTS:
 
 import os
 
-import numpy as np
 import pandas as pd
 
 from algo import Algo
 from result import AlgoResult
+from taa_common.metrics import perf_stats
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
@@ -233,6 +241,9 @@ RACONTRARIAN_MODE_REGISTRY = {
         "tickers": dict(RACONTRARIAN_ETFS),
     },
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"RAContrarian": ["racontrarian_5y", "racontrarian_3y", "racontrarian_1y"]}
 MODE_PARAMS = list(RACONTRARIAN_MODE_REGISTRY)
 
 
@@ -328,11 +339,35 @@ class RAContrarian(Algo):
         equity = ((1.0 + rets) * (1.0 - self.gamma * to)).cumprod()
         equity = equity / equity.iloc[0] * initial_wealth
 
+        # Fill-aware X (#177 pattern; cf. strategy_darvas.py _run_open).
+        # The honest engine above already charges the 2bps half-turnover
+        # cost, so encoding its EXACT daily return R[d] into X_d[d]
+        # carries the costs into the runner path automatically — no
+        # engine change was needed. The runner always computes
+        # (B.shift(1)*(X-1)) with X as close-to-close, which would
+        # otherwise miss the costed return; with the encoding below,
+        # B.shift(1)[d] @ (X_d[d]-1) == R[d] to machine precision.
+        # B rows sum to 1.0 (long-only), so the uniform encoding applies
+        # on every day.
+        honest_rets = equity.pct_change().fillna(0.0)
+        B_shifted = B_d.shift(1)
+        n_cash_mismatch = 0
+        for day in X_d.index:
+            R = honest_rets.loc[day]
+            w_sum = float(B_shifted.loc[day].sum())
+            if w_sum > 1e-12:
+                X_d.loc[day] = 1.0 + R / w_sum
+            elif abs(R) > 1e-12:
+                # B=0 but honest return non-zero; the runner will miss
+                # it. (Rare.)
+                n_cash_mismatch += 1
+
         res = AlgoResult(X_d, B_d, initial_wealth=initial_wealth)
         res.mode = self.mode
         res.execution = "nextday_close"
         res.equity_net = equity
         res.daily_turnover = to
+        res.n_cash_mismatch_days = n_cash_mismatch
         return res
 
     def run(self, S=None, n_jobs=1, log_progress=True):
@@ -376,17 +411,15 @@ def run_equal_weight(px_daily, etfs, yend_from, initial_wealth=1.0):
 
 def daily_stats(equity):
     eq = equity.dropna()
-    rets = eq.pct_change().dropna()
     years = (eq.index[-1] - eq.index[0]).days / 365.25
-    cagr = (eq.iloc[-1] / eq.iloc[0]) ** (1 / years) - 1
-    sharpe = rets.mean() / rets.std() * np.sqrt(252) if rets.std() > 0 else 0.0
-    maxdd = (eq / eq.cummax() - 1).min()
+    # Canonical definitions, proposal #34
+    s = perf_stats(eq)
     return {
-        "CAGR": cagr,
-        "Sharpe": sharpe,
-        "MaxDD": maxdd,
-        "start": str(eq.index[0].date()),
-        "end": str(eq.index[-1].date()),
+        "CAGR": s["CAGR"],
+        "Sharpe": s["Sharpe"],
+        "MaxDD": s["MaxDD"],
+        "start": str(s["Start"]),
+        "end": str(s["End"]),
         "years": years,
     }
 

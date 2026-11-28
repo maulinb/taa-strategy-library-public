@@ -235,6 +235,24 @@ NON_TICKERS = {
     "TIPS",
     # index names that are not Yahoo symbols (^NDX is)
     "NDX",
+    # Nov 20, 2026 (phantom tickers): names the collector emits that no
+    # Yahoo/FMP fetch can ever supply. Each strategy self-loads its own
+    # cache and declares yahoo: [], so nothing in the runner or the
+    # freshness check needs these in data/required_tickers.csv. Without
+    # this, the daily freshness check flags all three "missing" every pass.
+    #   UMD    -- French WML ("Mom") factor; strategy_valueboom reads it
+    #             from data/french_mom_monthly.parquet (its HML/MKT/RF
+    #             siblings are already filtered above; UMD was the one
+    #             missing entry).
+    #   WHEAT  -- article name for the Teucrium Wheat Fund; the live ticker
+    #             is WEAT inside data/commshock_WHEAT_daily.csv
+    #             (strategy_commshock panel column, not a Yahoo symbol).
+    #   ^VXTLT -- Cboe VXTLT index; Yahoo serves only 1d/5d windows via
+    #             yfinance. strategy_vxtlt_overlay reads
+    #             data/vxtlt_overlay_cache.csv (Cboe history CSV).
+    "UMD",
+    "WHEAT",
+    "^VXTLT",
 }
 
 # FRED series ids known to the repo: fred_*.csv cache headers plus ids named

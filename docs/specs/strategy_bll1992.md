@@ -8,7 +8,9 @@ Journal of Finance 47(5), 1731–1764. https://doi.org/10.1111/j.1540-6261.1992.
 paper's rules implemented exactly as specified; tested on SPY 1993–2026
 (paper: DJIA 1897–1986). Numeric match not expected; the comparison is
 directional (do buy days beat sell days with significance?).
-**Spec scope:** all 15 registry modes.
+**Spec scope:** all 15 registry modes + 11 `_ext` modes (Nov 25, 2026,
+low-drawdown extension — same rules on the chain-linked VFINX/SPY
+splice, §2).
 
 ## 1. Modes
 
@@ -30,6 +32,25 @@ directional (do buy days beat sell days with significance?).
 | `trb_150` | TRB | N=150 | 0% | |
 | `trb_200` | TRB | N=200 | 0% | |
 
+### 1a. `_ext` modes (Nov 25, 2026)
+
+Identical rule parameters; only the risky series changes (VFINX/SPY
+splice, §2). `tickers = {"risky": "VFINX", "cash": "RF"}`.
+
+| Mode | Rule | (S, L) / N | Band | First signal |
+|---|---|---|---|---|
+| `trb_50_ext` | TRB | N=50 | 0% | 1980-03-13 |
+| `trb_150_ext` | TRB | N=150 | 0% | 1980-08-05 |
+| `trb_200_ext` | TRB | N=200 | 0% | 1980-10-15 |
+| `vma_1_150_ext` | VMA | (1, 150) | 0% | 1980-08-04 |
+| `vma_1_150_b1_ext` | VMA | (1, 150) | 1% | 1980-08-04 |
+| `vma_1_200_ext` | VMA | (1, 200) | 0% | 1980-10-14 |
+| `vma_1_200_b1_ext` | VMA | (1, 200) | 1% | 1980-10-14 |
+| `vma_2_200_ext` | VMA | (2, 200) | 0% | 1980-10-14 |
+| `vma_2_200_b1_ext` | VMA | (2, 200) | 1% | 1980-10-14 |
+| `vma_5_150_ext` | VMA | (5, 150) | 0% | 1980-08-04 |
+| `vma_5_150_b1_ext` | VMA | (5, 150) | 1% | 1980-08-04 |
+
 Mode key for band variants: `vma_{s}_{l}` (0%) / `vma_{s}_{l}_b1` (1%).
 Registry `tickers = {"risky": "SPY", "cash": "RF"}` (RF = Ken French daily
 risk-free rate series name).
@@ -42,6 +63,28 @@ risk-free rate series name).
   starts 2007; RF covers the full 1993+ window with no seam.
 - Self-loading: `_load_prices()` = `spy_with_rf(taa_prices.csv,
   french_rf_daily.parquet, "RF")`; `run()` ignores the runner panel.
+
+### 2a. `_ext` splice (Nov 25, 2026)
+
+- **Risky:** chain-linked VFINX/SPY close series built by
+  `_load_spliced_prices()` (audit §3.1 rule 2): VFINX daily returns
+  before SPY's first valid close (**seam 1993-01-29**), SPY daily
+  returns after; the seam day keeps the VFINX return. Levels chained
+  from the first VFINX close (1980-01-02). Same S&P 500 index — a
+  SPLICE, not a proxy. Panel overlap cost (audit §3.2): VFINX vs SPY
+  +0.00pp/yr CAGR over 1993–2026 (daily corr 0.985); ER gap 0.05pp/yr,
+  below the 0.10pp rule-3 threshold, no adjustment.
+- **Cash:** unchanged — French daily RF (verified in-file 1926-07-01
+  → 2026-08-31, spans 1980). BLL cash is French RF, not BIL — no cash
+  work in this extension.
+- **Holiday rows:** days with no valid return (all-NaN market-holiday
+  rows — 81 in 1980–1993, verified from file bytes) stay NaN in the
+  spliced level series so `run_daily_direct`'s `dropna()` removes them
+  exactly as on the SPY path. VFINX is complete on every trading day.
+- **State carryover:** positions agree with the original from the
+  original's first signal onward (0 differing signal days on/after it,
+  all 11 modes); the overlap CAGR differs only by the warmup-prefix
+  state (see §11).
 
 ## 3. Data inputs & point-in-time timing
 
@@ -104,6 +147,10 @@ None — the rules themselves are the timing mechanism (long/flat).
   the shift). Reference starts: (1,50)/FMA(1,50)/TRB(50): **1993-04-12/13**;
   (1,150)/(5,150)/TRB(150): **1993-09-01/02**; (1,200)/(2,200)/FMA(1,200)/
   TRB(200): **1993-11-11/12**.
+- **`_ext` starts** (VFINX from 1980-01-02): TRB(50) **1980-03-13**;
+  (1,150)/(5,150)/TRB(150) **1980-08-04/05**; (1,200)/(2,200)/TRB(200)
+  **1980-10-14/15**. All 11 verified in the Nov 25, 2026 FILE_FILTER
+  trial (grading output).
 - **Panel contract:** SELF-LOADING — `run(S)` ignores S; `_load_prices()`
   builds the SPY+RF panel from cache files. The runner's pre-trim has no
   effect.
@@ -153,6 +200,47 @@ expect attenuation (the literature finds the rules went flat/negative
 post-1986). The BLL rules cut SPY's −55.19% MaxDD roughly in half across
 the grid at the cost of 1–5pp CAGR vs buy-and-hold.
 
+### 11a. `_ext` reference results (Nov 25, 2026 FILE_FILTER trial)
+
+Grading output `data/final_summary_report.filtered.csv` in the
+batch-A worktree (branch `batch/lowdd-ext-A`); total-return legs,
+daily basis. Windows end 2026-11-23 throughout.
+
+| Mode | Window | CAGR | Sharpe | MaxDD-d | MaxDD-m |
+|---|---|---|---|---|---|
+| `trb_50_ext` | 1980-03-13 → 2026-11-23 | 8.14% | 0.70 | −29.73% | −27.12% |
+| `trb_150_ext` | 1980-08-05 → 2026-11-23 | 8.60% | 0.68 | −34.19% | −31.59% |
+| `trb_200_ext` | 1980-10-15 → 2026-11-23 | 9.53% | 0.72 | −33.08% | −31.53% |
+| `vma_1_150_ext` | 1980-08-04 → 2026-11-23 | 9.16% | 0.77 | −28.68% | −25.70% |
+| `vma_1_150_b1_ext` | 1980-08-04 → 2026-11-23 | 8.87% | 0.74 | −29.36% | −26.96% |
+| `vma_1_200_ext` | 1980-10-14 → 2026-11-23 | 10.23% | 0.84 | −21.78% | −18.49% |
+| `vma_1_200_b1_ext` | 1980-10-14 → 2026-11-23 | 10.33% | 0.85 | −21.29% | −17.82% |
+| `vma_2_200_ext` | 1980-10-14 → 2026-11-23 | 10.34% | 0.85 | −22.82% | −19.42% |
+| `vma_2_200_b1_ext` | 1980-10-14 → 2026-11-23 | 10.35% | 0.85 | −20.75% | −16.77% |
+| `vma_5_150_ext` | 1980-08-04 → 2026-11-23 | 9.27% | 0.77 | −29.14% | −26.18% |
+| `vma_5_150_b1_ext` | 1980-08-04 → 2026-11-23 | 9.30% | 0.74 | −36.15% | −32.40% |
+
+**Overlap** (original's window, recomputed from
+`data/equity_curves.filtered.parquet`; method reproduces the runner's
+full-window CAGR exactly for all 11 originals): 8 VMA modes
+digit-exact (CAGR diff ±0.00pp, MaxDD diff 0.00pp); TRB modes +0.03pp
+(`trb_50`), +0.01pp (`trb_150`), +0.03pp (`trb_200`) with MaxDD
+identical — the 3 TRB modes miss the literal to-the-digit bar by
+0.01–0.03pp on the warmup-prefix state alone (the `_ext` enters the
+overlap already long from pre-seam history while the original starts
+flat until its first signal). All 11 within the 0.3pp T1 bar. No
+throttle applies to any BLL mode (no BLL1992 label in
+`data/stress_throttle_map.csv`).
+
+**1987-crash leg:** the 3 deeper `_ext` MaxDDs come from the added
+1980–1993 history. `vma_5_150_b1_ext` −36.15% (peak 1987-08-25,
+trough 1988-05-23; worst month Oct 1987 −29.93% vs VFINX −21.73% —
+long into Black Monday, flipped to cash Oct 19, missed the rebound);
+`trb_150_ext` −34.19% (trough 1988-08-22); `trb_200_ext` −33.08%
+(trough 1987-10-19). Originals in the same trial reproduce the
+attempt-39/audit figures to the digit (e.g. `vma_1_150` 8.02%/−28.68%,
+`trb_200` 9.66%/−29.12%).
+
 ## 12. Known deviations
 
 1. SPY 1993+ instead of DJIA 1897–1986 (different sample — directional
@@ -163,6 +251,10 @@ the grid at the cost of 1–5pp CAGR vs buy-and-hold.
 4. TRB 1% band variants omitted (same construction, no new information).
 5. 2026-10-13 audit fix: removed the in-code `pos.shift(1)`; `B_d[t]` now
    carries the position decided at close t (Convention A).
+6. `_ext` modes (Nov 25, 2026): same rules on the chain-linked VFINX/SPY
+   splice (seam 1993-01-29) instead of raw SPY closes; cash leg unchanged
+   (French daily RF). Overlap: 8 VMA modes digit-exact, 3 TRB modes
+   +0.01–0.03pp on the warmup-prefix state (see §11a).
 
 ## 13. Pseudocode
 

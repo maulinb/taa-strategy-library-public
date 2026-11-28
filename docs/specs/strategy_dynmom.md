@@ -44,8 +44,9 @@ own data via the `stock_pit` engine.
 ## 3. Data inputs and point-in-time timing
 
 - **Stock panel:** `stock_pit.load_ohlcv()` → daily `closes`, `opens`
-  (PIT panel). `months = stock_pit.monthly_index()`; month-end closes
-  `closes_m = closes.resample("ME").last()`.
+  (PIT panel). `months = trading_calendar.last_trading_days(closes.index)`; month-end
+  closes `closes_m = trading_calendar.month_end(closes, "last")`. (FIX 2026-11-14, #17:
+  both were calendar month-ends.)
 - **BIL:** appended to the stock panel from `data/taa_prices.csv`
   (reindexed to the stock calendar, ffilled); BIL opens := closes
   (T-bills have no intraday move). `closes_m` is recomputed after the
@@ -182,17 +183,39 @@ return is −5% (< 0) → bear override → scale = min(0.667, 0.5) = 0.50.
 
 ## 11. Reference results (for validation, not for fitting)
 
-From the Oct 17, 2026 full-library run (`data/final_summary_report.csv`;
-next-open, 2bps costs):
+From the Nov 14, 2026 runner trial (frozen Nov 10 snapshot, post-fix #17;
+`data/final_summary_report.strategy_dynmom.csv`; next-open, 2bps costs):
 
-- `dyn_longshort`: **1.59% CAGR / 0.13 Sharpe / −24.50% MaxDD**
+- `dyn_longshort`: **1.54% CAGR / 0.12 Sharpe / −23.57% MaxDD**
   (2016-02-01 → 2026-10-09).
-- `dyn_longonly`: **8.50% CAGR / 0.58 Sharpe / −30.61% MaxDD**.
-- `constantvol`: **1.63% CAGR / 0.13 Sharpe / −24.50% MaxDD** (bear fired
+- `dyn_longonly`: **8.58% CAGR / 0.58 Sharpe / −30.48% MaxDD**.
+- `constantvol`: **1.58% CAGR / 0.12 Sharpe / −23.57% MaxDD** (bear fired
   once → ~identical to dynamic).
-- `static_longshort`: **−0.02% CAGR / −0.00 Sharpe / −32.70% MaxDD**.
-- `static_longonly`: **15.23% CAGR / 0.67 Sharpe / −37.05% MaxDD**.
-- `static_reframed`: **0.51% CAGR / 0.04 Sharpe / −32.70% MaxDD**.
+- `static_longshort`: **−0.09% CAGR / −0.01 Sharpe / −32.58% MaxDD**.
+- `static_longonly`: **15.33% CAGR / 0.67 Sharpe / −36.74% MaxDD**.
+- `static_reframed`: **0.44% CAGR / 0.03 Sharpe / −32.58% MaxDD**.
+
+Pre-fix (Oct 17, 2026 full-library run): dyn_longshort 1.59% / 0.13 / −24.50%,
+dyn_longonly 8.50% / 0.58 / −30.61%, constantvol 1.63% / 0.13 / −24.50%,
+static_longshort −0.02% / −0.00 / −32.70%, static_longonly 15.23% / 0.67 / −37.05%,
+static_reframed 0.51% / 0.04 / −32.70%.
+
+Runner after the Nov 14 #100 fill-aware-X fix (Nov 11 data vintage; min-norm
+encoding X_i - 1 = R*b_i/sum(b_j^2), exact for the signed L/S book; verified
+to reproduce the honest next-open equity_net to machine precision on all six
+modes):
+
+- `dyn_longshort`: **1.88% CAGR / 0.15 Sharpe / −23.34% MaxDD**.
+- `dyn_longonly`: **8.00% CAGR / 0.55 Sharpe / −30.71% MaxDD**.
+- `constantvol`: **1.87% CAGR / 0.15 Sharpe / −23.34% MaxDD**.
+- `static_longshort`: **0.15% CAGR / 0.01 Sharpe / −31.90% MaxDD**.
+- `static_longonly`: **15.09% CAGR / 0.66 Sharpe / −36.69% MaxDD**.
+- `static_reframed`: **1.28% CAGR / 0.09 Sharpe / −31.90% MaxDD**.
+
+The #17 trial figures above are superseded. The old close-to-close X
+understated the L/S modes and overstated the long-only modes slightly; the
+new figures match the Oct-11 standalone validation numbers (docstring) to
+0.02pp on CAGR and exactly on MaxDD.
 
 The file's docstring reports close but slightly different validation
 figures (2026-10-11, e.g. dyn_longshort 1.88%/0.21/−23.34%,
@@ -228,7 +251,7 @@ indicators too slow for a 4-week crash).
 
 ```
 INPUT: stock_pit OHLCV panel (closes, opens); BIL + SPY from taa_prices.csv
-closes_m = month-end closes (ME last); months = monthly_index()
+closes_m = month-end closes (last trading day); months = trading_calendar.last_trading_days(closes.index)
 mom = closes_m.shift(1)/closes_m.shift(12) - 1          # 12-1
 for T in months[12:]:
     members = PIT SP500 on T ∩ closes_m.columns

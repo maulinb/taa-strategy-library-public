@@ -14,6 +14,7 @@ https://allocatesmartly.com/category/taa-analysis/seasonality/
 | Mode | Rule | Parameters |
 |---|---|---|
 | `sellinmay_standard` | 100% SPY for Nov–Apr; 100% BIL for May–Oct; switches at Oct/Apr month-end closes | equity_months=[11, 12, 1, 2, 3, 4] |
+| `sellinmay_standard_ext` | 100% SPY for Nov–Apr; 100% TBILL (DTB3-accrued) for May–Oct; switches at Oct/Apr month-end closes | equity_months=[11, 12, 1, 2, 3, 4] |
 
 Two trades per year. `equity_months` is registry-configurable
 (`from_registry` passes `cfg["equity_months"]`).
@@ -114,3 +115,19 @@ for each month-end T:
 start = later of (first 63-obs-valid date of SPY, of BIL)
 daily: ffill B onto trading days >= start; runner applies B.shift(1)
 ```
+
+## _ext modes (Nov 25, 2026 — low-drawdown batch D2)
+
+Held BIL cash legs are replaced by the synthetic DTB3-accrued T-bill series
+(`TBILL`, built from FRED DTB3 via `load_fred_with_fallback(force_local=True)`,
+monthly rate DTB3%/12 spread geometrically across trading days, PIT-fixed;
+same construction as `strategy_shu_jump.py`). Signals, thresholds and
+allocations are identical to the originals; the only changes are the cash
+leg (and, where noted, same-index fund swaps). Originals untouched.
+All figures are total-return legs from the trial-2 FILE_FILTER grading run
+(end 2026-11-23); overlap is the overlap-window (original's window) CAGR
+difference vs the original's throttled runner figure.
+
+| Mode | Window | CAGR / Sharpe / MaxDD-d | Overlap dCAGR | Notes |
+|---|---|---|---|---|
+| `sellinmay_standard_ext` | 1993-01-29->2026-11-23 | 7.09% / 0.7042 / -27.58% | +0.06pp | Throttle 0.5 inherited; decomposition reproduces runner curve to 0.0 max|diff|. |

@@ -239,6 +239,7 @@ if _ROOT not in sys.path:
 from algo import Algo  # noqa: E402
 from data.ensure_cache import ensure_cache  # noqa: E402
 from result import AlgoResult  # noqa: E402
+from taa_common.metrics import perf_stats  # noqa: E402
 
 # Data sources: the runner downloads only yahoo + fmp names; fred series
 # come from the FRED caches; parquet/csv are files.
@@ -293,6 +294,9 @@ TRENDVOLTARGET_MODE_REGISTRY = {
 }
 
 MODE_REGISTRY = TRENDVOLTARGET_MODE_REGISTRY
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"TrendVolTarget": ["trendvoltarget"]}
 
 
 class TrendVolTarget(Algo):
@@ -435,12 +439,9 @@ __all__ = ["TrendVolTarget", "TRENDVOLTARGET_MODE_REGISTRY", "MODE_REGISTRY"]
 def _fallback_stats(equity):
     """CAGR/Sharpe/MaxDD from an equity curve (used if utils_plotting is unavailable)."""
     eq = equity.dropna()
-    years = (eq.index[-1] - eq.index[0]).days / 365.25
-    cagr = float(eq.iloc[-1] / eq.iloc[0]) ** (1.0 / years) - 1.0
-    rets = eq.pct_change(fill_method=None).dropna()
-    sharpe = float(rets.mean() / rets.std() * np.sqrt(252.0)) if rets.std() > 0 else float("nan")
-    dd = eq / eq.cummax() - 1.0
-    return {"CAGR": cagr, "Sharpe": sharpe, "MaxDD": float(dd.min())}
+    # Canonical definitions, proposal #34
+    s = perf_stats(eq)
+    return {"CAGR": s["CAGR"], "Sharpe": s["Sharpe"], "MaxDD": s["MaxDD"]}
 
 
 def _worst_dd(equity):

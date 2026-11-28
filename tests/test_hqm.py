@@ -17,9 +17,10 @@ Validates:
     (standalone equity deducts 0.1% slippage on traded notional; the
     runner recomputes from B/X only, so runner equity is higher by
     exactly the cumulative cost drag — direction checked, not equality);
-    the runner's synthetic CASH=1.0 series is applied for the missing
-    CASH column
-  - Weight invariants: rows sum to 1.0, weights in [0, 1]
+    X carries CASH with the synthetic TBILL relatives (Nov 20, 2026),
+    so no synthetic CASH=1.0 is needed
+  - Weight invariants: every row sums to 1.0 (CASH = uninvested
+    remainder, Nov 20, 2026), weights in [0, 1]
 
 Run: python3 tests/test_hqm.py
 Exit 0 = pass. Any failure prints the error, exit 1.
@@ -83,7 +84,9 @@ def main():
     print(f"hqm_base run OK: CAGR={cagr:.2%} Sharpe={sharpe:.2f} MaxDD={maxdd:.2%} picks={len(res.picks)}")
     assert len(res.picks) > 100, f"too few rebalances: {len(res.picks)}"
 
-    # 4. Runner accounting (with synthetic CASH=1.0, as the runner adds):
+    # 4. Runner accounting (X now carries CASH with the synthetic TBILL
+    # relatives, Nov 20, 2026 — the runner no longer needs to synthesize
+    # CASH=1.0; the branch below is kept as a fallback for that case):
     # runner-style equity must be >= standalone equity at every date
     # (standalone deducts slippage; the runner does not), and the final
     # gap must be a plausible cost drag, not an accounting break.
@@ -104,25 +107,19 @@ def main():
     assert 0.0 <= gap < 2.0, f"implausible cost-drag gap: {gap:.2%}"
     print(f"runner accounting OK (runner equity >= standalone, final gap {gap:.2%})")
 
-    # 5. Weight invariants: rows sum to 1.0 once invested, but rows
-    # before the first non-empty pick are all-zero (the strategy
-    # records no cash weight until it first holds something; runner
-    # accounting gives those days 0% return, identical to cash).
+    # 5. Weight invariants (Nov 20, 2026): the uninvested remainder is
+    # recorded as an explicit CASH weight on every row, so all rows sum
+    # to 1.0 from the first signal — no all-zero rows (previously empty
+    # base months and pre-first-pick months were all-zero).
     rowsum = B.sum(axis=1)
-    nonzero = rowsum[rowsum > 1e-9]
-    assert len(nonzero) > 0, "no invested rows at all"
-    assert float((rowsum - 1.0).abs().max()) <= 1.0 + 1e-9, "unexpected row sums"
-    assert set(rowsum.round(9).unique()) <= {0.0, 1.0}, (
-        f"row sums outside {{0, 1}}: {sorted(rowsum.round(9).unique())[:5]}"
-    )
-    after_first = rowsum.loc[nonzero.index[0] :]
-    assert float((after_first - 1.0).abs().max()) < 1e-9, (
-        f"rows after first pick do not sum to 1: max dev {float((after_first - 1.0).abs().max())}"
+    assert len(rowsum) > 0, "no B rows at all"
+    assert float((rowsum - 1.0).abs().max()) < 1e-9, (
+        f"rows do not sum to 1: max dev {float((rowsum - 1.0).abs().max())}"
     )
     assert float(B.min().min()) >= -1e-9 and float(B.max().max()) <= 1.0 + 1e-9, (
         f"weights outside [0, 1]: min {float(B.min().min())} max {float(B.max().max())}"
     )
-    print("weight invariants OK (rows sum to 0 before first pick, 1 after)")
+    print("weight invariants OK (every row sums to 1.0 incl. CASH)")
 
     print("ALL HQM TESTS PASSED")
     return 0

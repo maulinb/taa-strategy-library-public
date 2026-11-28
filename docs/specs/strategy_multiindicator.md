@@ -110,6 +110,11 @@ is the 12m-momentum percentile, which needs ~11y of SPY history). Months before
 - **Signal → execution:** month-end T signal executes at the **next close (T+1 close)**
   via `stock_pit.execute_next_open` (opens := closes), **2 bps half-turnover cost**
   (`self.gamma`). This is the strategy's own engine — not the runner's `B.shift(1)`.
+- **Runner accounting (fill-aware X, fixed 2026-11-14, #177 pattern):** the
+  returned `X_d` encodes the EXACT honest daily return uniformly on every day
+  (not close-to-close), so the runner's `(B.shift(1)*(X-1))` reproduces
+  `res.equity_net` to machine precision (verified: max |daily-return diff|
+  4.3e-19, terminal-wealth ratio 1.0000). `res.n_cash_mismatch_days = 0`.
 - **Between signals:** month-end weights forward-filled onto the daily index.
 
 ## 9. Reference results (for validation, not for fitting)
@@ -121,6 +126,9 @@ Measured (docstring, validation run 2026-10-13, 2004-02-02 → 2026-10-13, next-
 - No published figures exist to validate against — these stand alone as a labeled
   reconstruction. Per-mode validation CSV: `data/multiindicator_validation.csv`
   (written by `__main__`).
+- Re-measured 2026-11-14 (data through 2026-11-10, honest engine): **7.90% CAGR /
+  0.67 Sharpe / −31.44% MaxDD**; the runner path now reproduces these exactly
+  (fill-aware X fix, §8).
 
 ## 10. Known deviations from the source
 
@@ -139,10 +147,13 @@ OUR spec (the paper's exact construction is unverified — assumptions A1–A5):
    `{k: MultiIndicator for k in MODE_PARAMS}` after the class definition. A runner that
    reads `MODE_REGISTRY` before class definition would see `None` values — follow the
    final assignment.
-2. **Two execution paths:** the runner path (if wired) would use `run()` → the
+2. **Two execution paths — reconciled 2026-11-14:** `run()` → the
    `execute_next_open` engine with costs; there is no separate `run_daily_direct`.
-   `X_d`/`B_d` in the returned `AlgoResult` are for diagnostics; the authoritative
-   track record is `res.equity_net` (net of 2 bps half-turnover).
+   The returned `X_d` is fill-aware (#177 pattern): it encodes the honest daily
+   return, so the runner's `(B.shift(1)*(X-1))` reproduces `res.equity_net`
+   (verified max |daily-return diff| 4.3e-19). The authoritative track record is
+   `res.equity_net` (net of 2 bps half-turnover); the runner path now agrees with
+   it (both 7.90%/0.67/−31.44% over 2003-10-01 → 2026-11-10).
 3. **Docstring vs code on sentiment orientation:** both agree the VIX percentile is
    contrarian (high fear = equity-friendly); the code implements this by ranking the
    raw VIX level and letting a high percentile push the composite up — follow the CODE.

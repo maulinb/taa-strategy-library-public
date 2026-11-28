@@ -440,6 +440,9 @@ FINLABMB_MODE_REGISTRY = {
 
 MODE_REGISTRY = FINLABMB_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"FinLabMomBreadth": ["finlabmombreadth_base", "finlabmombreadth_nostop"]}
+
 
 @dataclass
 class FinLabMomBreadthResults:

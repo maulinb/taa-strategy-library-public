@@ -117,6 +117,19 @@ Transaction cost `gamma = 0.0002` (2 bps) applied as
 
 ## 9. Reference results (for validation, not for fitting)
 
+Runner after the Nov 14 #100 fill-aware-X fix (Nov 11 data vintage;
+verified to reproduce the honest next-open equity_net to machine
+precision, and identical to the Oct 12 standalone validation CSV
+`data/olps_meanreversion_validation_20261012.csv` on CAGR/MaxDD):
+
+- `pamr`: **15.85% CAGR / −65.16% MaxDD** (2015-01-02 → 2026-10-09).
+  Before the fix the runner reported 14.32% / −78.42%.
+- `pamr1`: **15.85% CAGR / −65.16% MaxDD** (identical to `pamr`).
+- `pamr2`: **16.12% CAGR / −65.09% MaxDD**. Before: 14.54% / −78.26%.
+- `cwmr`: **16.84% CAGR / −73.52% MaxDD**. Before: 16.35% / −84.93%.
+- `olmar_w10`: **7.77% CAGR / −91.62% MaxDD**. Before: 18.28% / −87.44%
+  (the old close-to-close X flattered it by 10.5pp).
+
 No own CAGR/Sharpe/MaxDD figures are recorded in the module docstring for any
 of the six modes — **not recorded in docstring — re-run before quoting**.
 The docstring's DRAWDOWN ANATOMY (observed, 2015–2026, sp500, 2bps, open

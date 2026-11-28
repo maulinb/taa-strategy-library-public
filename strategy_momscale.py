@@ -185,6 +185,19 @@ MOMSCALE_MODE_REGISTRY = {
 # Alias expected by the runner's discovery convention
 MODE_REGISTRY = MOMSCALE_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "MomentumScaling": [
+        "scale_equal",
+        "scale_recent",
+        "scale_distant",
+        "scale_voladj",
+        "scale_zscore",
+        "scale_perf_adaptive",
+        "scale_hurdle",
+    ],
+}
+
 # OUR-SPEC windows [S1]
 VOL_WINDOW_M = 12  # trailing months for leg realized vol (scale_voladj)
 ZSCORE_WINDOW_M = 36  # trailing months for leg z-score (scale_zscore)

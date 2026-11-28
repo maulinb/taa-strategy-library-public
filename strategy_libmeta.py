@@ -387,6 +387,9 @@ class LibraryMeta(Algo):
 
 MODE_REGISTRY = {k: LibraryMeta for k in MODE_PARAMS}
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"LibraryMeta": ["libmeta_thompson", "libmeta_hedge"]}
+
 
 def main():
     from utils_plotting import compute_stats

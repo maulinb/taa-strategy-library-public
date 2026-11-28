@@ -280,6 +280,7 @@ sys.path.insert(0, REPO)
 from algo import Algo  # noqa: E402  (style parity with library strategies)
 from data.ensure_cache import ensure_cache  # noqa: E402
 from result import AlgoResult  # noqa: E402
+from taa_common.metrics import stats_monthly_excess as _stats
 
 # Explicit data sources (declare-then-use): the strategy self-loads the
 # pinned daily panel data/prometheustrend_daily.csv (builder
@@ -358,6 +359,9 @@ PROMETHEUSTREND_MODE_REGISTRY = {
 }
 
 MODE_REGISTRY = PROMETHEUSTREND_MODE_REGISTRY
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"PrometheusTrend": ["prometheus_base", "prometheus_beta", "prometheus_nobtc"]}
 
 # Daily closes, pinned (see _load_daily). Monthly closes are derived from
 # this panel (ffill then month-end last). DAILY_CACHE is set above via
@@ -612,27 +616,6 @@ __all__ = ["PrometheusTrend", "PROMETHEUSTREND_MODE_REGISTRY", "MODE_REGISTRY"]
 # ---------------------------------------------------------------------------
 # Smoke test
 # ---------------------------------------------------------------------------
-def _stats(port_ret, rf_monthly):
-    """CAGR / ann vol / Sharpe (excess over monthly BIL) / MaxDD / Calmar."""
-    n = len(port_ret)
-    eq = (1.0 + port_ret).cumprod()
-    cagr = float(eq.iloc[-1] ** (12.0 / n) - 1.0)
-    rf = rf_monthly.reindex(port_ret.index)
-    exc = port_ret - rf
-    vol = float(port_ret.std() * np.sqrt(12.0))
-    sharpe = float(exc.mean() / exc.std() * np.sqrt(12.0)) if exc.std() > 0 else 0.0
-    maxdd = float((eq / eq.cummax() - 1.0).min())
-    calmar = cagr / abs(maxdd) if maxdd < 0 else float("nan")
-    return {
-        "n": n,
-        "cagr": cagr,
-        "vol": vol,
-        "sharpe": sharpe,
-        "maxdd": maxdd,
-        "calmar": calmar,
-        "total": float(eq.iloc[-1] - 1.0),
-        "final": float(eq.iloc[-1]),
-    }
 
 
 if __name__ == "__main__":

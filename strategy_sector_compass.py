@@ -25,17 +25,34 @@ SOURCE:
     shows a 1-day delay costs 4.8pp CAGR). Varadi's own 2003-2026 numbers:
     23.5% CAGR / 1.41 Sharpe / -16.2% MaxDD (the survey's "17.3%/0.98
     (1951-2026)" is a different window/spec, not his documented backtest).
-  - Validation (2026-10-11, monthly, 2bps, POST indicator fix):
-    compass_inflation 2003-02-03 -> 2026-10-09: 23.18% CAGR / 1.20 Sharpe
+  - Validation (2026-10-11, monthly, 2bps, POST indicator fix;
+    re-run 2026-11-15, data to 2026-11-10, after the Convention-A fix
+    below):
+    compass_inflation 2003-01-31 -> 2026-11-10: 22.85% CAGR / 1.18 Sharpe
     / -23.71% MaxDD (daily-sampled; validation file
-    data/compass_validation_20261011.csv). Truncated to Varadi's article
-    window (through 2026-06-30): 23.48% / 1.22 / -23.59% daily-sampled.
-    MONTHLY-sampled (Varadi's convention): 23.59% CAGR / 1.41 Sharpe /
-    -16.22% MaxDD vs his 23.5% / 1.41 / -16.2% - exact match on all four
-    headline statistics. Year-by-year 2003-2025 matches his published
-    table to +/-0.2pp (2020: +1.1pp; 2026H1: -1.8pp - data vintage).
+    data/compass_validation_20261115.csv). Standalone now equals the
+    runner path exactly (same shift, same costs): before this fix the
+    standalone port earned the decision day's return at the new weights
+    and printed 23.08% / 1.19 / -23.46% on the same data — the audit's
+    expectation that the documented numbers were "slightly optimistic"
+    was backwards here; the same-day execution had been slightly
+    pessimistic, and the fix raises the standalone CAGR by +0.32pp.
+    Truncated to Varadi's article window (through 2026-06-30),
+    MONTHLY-sampled (Varadi's convention): 23.48% / 1.41 / -16.22% vs
+    his 23.5% / 1.41 / -16.2% - exact match on all four headline
+    statistics, unchanged by the fix. Year-by-year 2003-2025 matches his
+    published table to +/-0.2pp (2020: +1.1pp; 2026H1: -1.8pp - data
+    vintage).
     An independent replica (github.com/hyunyulhenry/inflation_compass)
     confirms the spec: gross 23.61% / 1.191 / -23.7% daily-sampled.
+    Runner validation (trial 2026-11-15, 9 modes, 0 omitted):
+    compass_inflation 2003-01-31 -> 2026-11-13: 22.72% / 1.19 /
+    -23.69% (was 22.49% / 1.18 / -23.69% on the Nov 11 run; the fix
+    moves terminal +0.2% on the common window to 2026-11-10 — the
+    runner move is mostly the 3-day tail, +4.4% on the Nov 10-13
+    XLK rally. Runner CAGR differs from standalone 23.40% by the
+    §7.1 calendar-year annualization convention on identical
+    equities.)
     The survey's (Feb 1951-2026) 17.3% / 0.98 is the BestFolio CARD's
     long-window number (index/mutual-fund proxy chains + trailing-CPI
     gauge pre-2003), not Varadi's documented 2003-2026 backtest - it is
@@ -128,11 +145,11 @@ DRAWDOWN ANATOMY:
     is the known weak point of the 2x2 table.
 
 WHERE TO FIND RESULTS:
-  - Paper map: ~/workspace/sector_build/map_rows_D.csv (coordinator merges
-    into data/paper_algorithm_map.csv)
-  - Strategy-specific validation: data/compass_validation_20261011.csv
-    (written by main(); 23.18% / 1.20 / -23.71%, 2003-02-03 -> 2026-10-09,
-    2bps, post indicator fix)
+  - Paper map: data/paper_algorithm_map.csv (search compass)
+  - Strategy-specific validation: data/compass_validation_20261115.csv
+    (written by main(); 22.85% / 1.18 / -23.71%, 2003-01-31 -> 2026-11-10,
+    2bps, post indicator fix; monthly-sampled to 2026-06-30: 23.48% / 1.41
+    / -16.22% vs Varadi 23.5% / 1.41 / -16.2% - exact match)
   - Inputs: data/sector_etf_prices_11.parquet, data/fred_t5yie.csv,
     SPY/IEF via Yahoo (cached in-process only, never written to disk)
   - Plots: data/plots/ (dashboard PNGs named by strategy)
@@ -348,6 +365,9 @@ MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"CompassInflation": ["compass_inflation"]}
+
 
 class CompassInflation(Algo):
     """Varadi (Jul 2026) Inflation Compass. Monthly, one position."""
@@ -403,10 +423,14 @@ class CompassInflation(Algo):
         cols = list(Bm.columns)
         px = px[cols]
         X_d = px.pct_change().add(1.0).fillna(1.0)
-        # month-end signal -> next trading day: ffill then shift(1)
+        # month-end signal -> next trading day: ffill to daily, then the
+        # single execution shift puts the position on from the next trading
+        # day (Convention A, fixed 2026-11-14, forensic audit batch 2:
+        # the standalone port previously earned the decision day's return
+        # at the new weights — same-day execution the runner never had).
         B_d = Bm.reindex(Bm.index.union(px.index)).ffill().reindex(px.index).fillna(0.0)[cols].fillna(0.0)
         turnover = B_d.diff().abs().sum(axis=1).fillna(0.0) / 2.0
-        port = (B_d * (X_d - 1)).sum(axis=1) - turnover * COST_BPS
+        port = (B_d.shift(1) * (X_d - 1)).sum(axis=1) - turnover * COST_BPS
         res = AlgoResult(X_d, B_d, initial_wealth=initial_wealth)
         res.mode = self.mode
         res.turnover_ = turnover

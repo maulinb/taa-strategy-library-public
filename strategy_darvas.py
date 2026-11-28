@@ -365,6 +365,9 @@ class Darvas(Algo):
 
 MODE_REGISTRY = {k: Darvas for k in MODE_PARAMS}
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"Darvas": ["darvas_box", "darvas_box_tight"]}
+
 # Per-algorithm ticker roles — the single place to update tickers
 # for darvas. Algo logic reads tickers from here; never
 # hardcode ticker literals in logic. Role names are strategy-specific.

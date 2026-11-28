@@ -208,6 +208,9 @@ VCP_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"VCPAlgo": ["vcp_base", "vcp_notrend"]}
+
 
 # ============================================================
 # DATA LOADING

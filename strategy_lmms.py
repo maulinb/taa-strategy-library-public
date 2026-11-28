@@ -189,6 +189,9 @@ LMMS_MODE_REGISTRY: Dict[str, Dict] = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"LazyMomentum": ["lmms_longonly", "lmms_longshort", "lmms_lazier"]}
+
 
 @dataclass
 class LMMSResults:

@@ -26,6 +26,8 @@ yield-curve slope (term spread), each vs 10-/20-year extremes.
 | `boundaries_cash` | Same TSM | Boundary HIGH → exit to BIL |
 | `boundaries_reversal` | Same TSM | Boundary HIGH → flip the TSM position (contrarian) |
 | `boundaries2_cash` | Same TSM | Boundary HIGH on CAPE\|spread only (drops the dividend-yield anchor, so the test starts ~2008 and covers the GFC) → exit to BIL |
+| `boundaries_cash_ext` | Same TSM | Boundary HIGH → exit to TBILL (DTB3-accrued) |
+| `boundaries_reversal_ext` | Same TSM | Boundary HIGH → flip the TSM position (contrarian); cash leg TBILL (DTB3-accrued) |
 
 Boundary HIGH = any anchor in the top/bottom decile of its trailing
 window (see §4). The flip in `boundaries_reversal` implements the
@@ -257,3 +259,20 @@ returns: r(d) = w_SPY(d-1)×(P_SPY(d)/P_SPY(d-1) − 1) + w_BIL(d-1)×(P_BIL(d)/
 4. **The corrupt-row handling in `_load_prices`** (`on_bad_lines=
    "skip"`, the "7676" date row, date dedupe) documents a dirty
    `taa_prices.csv`; the fallback path is only used by `main()`.
+
+## _ext modes (Nov 25, 2026 — low-drawdown batch D2)
+
+Held BIL cash legs are replaced by the synthetic DTB3-accrued T-bill series
+(`TBILL`, built from FRED DTB3 via `load_fred_with_fallback(force_local=True)`,
+monthly rate DTB3%/12 spread geometrically across trading days, PIT-fixed;
+same construction as `strategy_shu_jump.py`). Signals, thresholds and
+allocations are identical to the originals; the only changes are the cash
+leg (and, where noted, same-index fund swaps). Originals untouched.
+All figures are total-return legs from the trial-2 FILE_FILTER grading run
+(end 2026-11-23); overlap is the overlap-window (original's window) CAGR
+difference vs the original's throttled runner figure.
+
+| Mode | Window | CAGR / Sharpe / MaxDD-d | Overlap dCAGR | Notes |
+|---|---|---|---|---|
+| `boundaries_cash_ext` | 1993-01-29->2026-11-23 | 8.56% / 0.7117 / -28.32% | -0.76pp (+0.06pp post-warmup) | KNOWN DISCREPANCY: original warmup is 100% cash by construction (NaN>0 is False); _ext is the honest series. |
+| `boundaries_reversal_ext` | 1993-01-29->2026-11-23 | 8.59% / 0.6695 / -28.32% | -0.90pp (+0.06pp post-warmup) | KNOWN DISCREPANCY: same warmup-cash artifact as boundaries_cash_ext. |

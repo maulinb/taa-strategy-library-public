@@ -199,14 +199,20 @@ is bought at the next open after March month-end.
 
 ## 11. Reference results (for validation, not for fitting)
 
-Oct 17, 2026 full-library run (`data/final_summary_report.csv`):
+Nov 11, 2026 full-library run (`data/final_summary_report.csv`) and
+single-strategy trial after the Nov 14 #100 fill-aware-X fix — the
+long-only modes' runner path now reproduces the honest next-open
+equity_net exactly (verified to machine precision); `elder_triple_ls`
+is Convention A and unchanged:
 
-- `elder_triple`: **1.15% CAGR / 0.13 Sharpe / −23.95% MaxDD**
-  (2016-01-22 → 2026-10-09), next-open, 2 bps.
+- `elder_triple`: **2.52% CAGR / 0.29 Sharpe / −18.63% MaxDD**
+  (2016-01-22 → 2026-10-09), next-open, 2 bps. Before the fix the
+  runner reported 1.15% / 0.13 / −23.95%.
 - `elder_triple_ls`: **−0.86% CAGR / −0.18 Sharpe / −17.14% MaxDD**
   (2016-01-15 → 2026-10-09), Convention A, no costs.
-- `kst_trend`: **9.88% CAGR / 0.51 Sharpe / −32.86% MaxDD**
-  (2015-05-01 → 2026-10-09), next-open, 2 bps.
+- `kst_trend`: **9.76% CAGR / 0.50 Sharpe / −35.57% MaxDD**
+  (2015-05-01 → 2026-10-09), next-open, 2 bps. Before the fix the
+  runner reported 9.88% / 0.51 / −32.86%.
 
 ## 12. Known deviations from the paper / write-up
 

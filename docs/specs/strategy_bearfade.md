@@ -52,7 +52,9 @@ Fixed parameters: `RSI_PERIOD=2`, `RSI_OVERSOLD=10`, `RSI_OVERBOUGHT=70`,
   trading days).
 - **Cash:** `TBILL` — a computed series, not a ticker: daily rate from FRED
   `TB3MS` (monthly, forward-filled, /252) via `data/fred_cache.csv`. Idle
-  cash earns the T-bill rate; cash held *during* a trade earns 0%.
+  cash earns the T-bill rate on ALL days, including during trades (Nov 20,
+  2026 cash-leg fix; previously cash held *during* a trade earned 0% —
+  a zero-yield cash leg, fixed per the Nov 19 cash-leg principle).
 - Registry `tickers = {"equity": "SPY", "cash": "TBILL"}`.
 
 ## 3. Data inputs & point-in-time timing
@@ -92,10 +94,11 @@ exit_px/entry_px − 1. Only one position at a time; signals while in a trade
 are ignored.
 
 **Daily equity:** idle days earn the T-bill daily gross; active days earn
-`1 + size × sleeve_day_return`, where the sleeve return is marked to close
-on interior days and uses the cost-inclusive entry/exit prices on event
-days (see code for the exact event-day accounting). While in a position,
-the cash portion earns 0%.
+`1 + size × sleeve_day_return + (1 − size) × tbill_d`, where the sleeve
+return is marked to close on interior days and uses the cost-inclusive
+entry/exit prices on event days (see code for the exact event-day
+accounting). The idle cash earns T-bill on active days too (Nov 20, 2026
+cash-leg fix; previously the `(1 − size)` term was 0 on active days).
 
 ## 5. Portfolio construction (Convention-A B/X mapping)
 
@@ -106,11 +109,15 @@ the simulated equity to machine precision:
   exit day xi, decision-date rows `[ei−1, xi−1]` carry
   `B["SPY"] = size`, `B["TBILL"] = 1 − size`. All other rows: SPY 0, TBILL 1.
 - `X`: `X["SPY"]` = SPY close-to-close relatives, **except on active days
-  [ei, xi]** where it is the strategy-realized sleeve return backed out of
-  the simulated equity: `1 + strat_ret[d]/size` (intraday stops/targets
-  cannot be represented in close-to-close relatives). `X["TBILL"]` =
-  1 + T-bill daily rate on flat days, 1.0 on active days.
-- The runner's `B.shift(1)` applies the one-day execution lag.
+  [ei, xi]** where it is the strategy-realized PURE sleeve return backed
+  out of the simulated equity: `1 + (strat_ret[d] − (1−size)×cash[d]) /
+  size` (intraday stops/targets cannot be represented in close-to-close
+  relatives). `X["TBILL"]` = 1 + T-bill daily rate on ALL days (Nov 20,
+  2026 cash-leg fix; previously forced to 1.0 on active days).
+- The runner's `B.shift(1)` applies the one-day execution lag. Runner
+  return on an active day = `size×pure + (1−size)×cash` = `strat_ret`,
+  so the runner reproduces the simulated equity to machine precision
+  (verified ~1e-14 on one mode per exit type, Nov 20, 2026).
 
 ## 6. Tie-breaking/edge cases
 
@@ -155,27 +162,37 @@ stop = 400 × 0.95 = $380.00; target = 400 × 1.15 = $460.00.
 Day t+3: low = $379.50 ≤ 380 → exit at $380.00 (open $381 gapped below? no —
 open $381 > stop, so exit at stop $380.00) × (1 − 0.0002) = $379.92.
 Trade return = 379.92/400.08 − 1 = −5.04%. Portfolio impact at 25% size:
-1 + 0.25 × (−0.0504) = −1.26% that day on the sleeve portion; idle cash
-earned T-bill on flat days.
+1 + 0.25 × (−0.0504) + 0.75 × tbill_d that day on the sleeve portion; idle cash
+earned T-bill on flat days (and, since Nov 20, 2026, on active days too).
 
 ## 11. Reference results
 
-Oct 17, 2026 full-library run (`data/final_summary_report.csv`), daily,
-1999-01-04 → 2026-10-16. All 60 modes: CAGR +1.78% → +3.74%, MaxDD
-−0.9% → −21.9%, Sharpe 0.39 → 3.29. Key modes:
+Nov 20, 2026 cash-leg fix trial (runner FILE_FILTER, panel through
+2026-11-20), daily, 1999-01-04 → 2026-11-20. All 60 modes: CAGR +1.85%
+→ +3.81%, MaxDD −0.9% → −21.9% (pre-fix Oct-17 run: +1.78% → +3.74%).
+Key modes (before → after):
 
 | Mode | CAGR | Sharpe | MaxDD | n trades (docstring) |
 |---|---|---|---|---|
-| `rsi2_target12_25` | +2.35% | 0.69 | −9.28% | 67, 60% win, E=+1.01%/trade |
-| `rsi2vix_stoptarget_25` | +2.74% | 1.44 | −7.86% | 30, 47% win, E=+2.73%/trade — best full-history CAGR @25% |
-| `ma10_rsi70_25` | +2.46% | 1.97 | −5.87% | 11, 73% win, E=+3.68%/trade |
-| `ma10_target12_25` | +2.39% | 1.63 | −7.68% | 8, 75% win, E=+4.34%/trade (small sample) |
-| `downdays_rsi70_10` | +2.18% | 3.29 | −1.34% | highest Sharpe |
+| `rsi2_target12_25` | +2.36% → +2.66% | 0.69 → 0.78 | −9.28% → −8.89% | 67, 60% win, E=+1.01%/trade |
+| `rsi2vix_stoptarget_25` | +2.74% → +2.77% | 1.44 → 1.44 | −7.86% → −7.84% | 30, 47% win, E=+2.73%/trade — best full-history CAGR @25% |
+| `ma10_rsi70_25` | +2.47% → +2.48% | 1.98 → 1.97 | −5.87% → −5.87% | 11, 82% win, E=+3.83%/trade |
+| `ma10_target12_25` | +2.40% → +2.42% | 1.64 → 1.63 | −7.68% → −7.67% | 8, 75% win, E=+4.34%/trade (small sample) |
+| `downdays_rsi70_10` | +2.19% → +2.22% | 3.30 → 3.29 | −1.34% → −1.33% | highest Sharpe |
 
-Cash (T-bill) benchmark: +2.05% CAGR; SPY buy-hold: +6.87% / −56.5%. The
-strategy beats cash by 0.3–0.7pp at 25% size; the trading edge is real but
-modest. Full 60-mode table: `data/bearfade_validation.csv`; per-trade
-detail: `data/bearfade_trades_best.csv`.
+All 60 modes' CAGRs rose +0.00 to +0.36pp (mean +0.08pp); all 60
+MaxDDs improved slightly; no mode fell. Per-trade expectancy/win-rate
+figures are unchanged (trade lists verified identical pre/post fix).
+Golden regression (`tests/fixtures/expected/bearfade.json`, mode
+`rsi2_rsi70_10`): CAGR 2.23% → 2.37%, Sharpe 2.14 → 2.27, MaxDD
+−2.62% → −2.60%, final equity 1.8449 → 1.9176 (n_periods 6990 → 7015
+on refreshed SPY OHLC) — regenerated with disclosure, per
+AGENT_PROCEDURES §4.3.
+
+Cash (T-bill) benchmark: +2.05% CAGR; SPY buy-hold: +6.87% / −56.5%. At
+25% size the modes run +1.97% to +2.96% CAGR; the best beat cash by up
+to ~0.9pp. Full 60-mode table: `data/bearfade_validation.csv` (regenerated
+2026-11-20); per-trade detail: `data/bearfade_trades_best.csv`.
 
 ## 12. Known deviations
 
@@ -208,11 +225,11 @@ for each day i (flat and i+1 < n and entry_sig[i]):
         timeout:    j-entry >= 20 -> exit close[j]
         exit_px *= (1-2bps); record trade; break
         else: remain in position
-equity: flat days *= (1+tbill_d); active days *= (1+size*sleeve_ret)
+equity: flat days *= (1+tbill_d); active days *= (1+size*sleeve_ret+(1-size)*tbill_d)
 # --- Convention-A B/X (§5) ---
 for each trade (entry ei, exit xi):
     B[ei-1 : xi-1] = (size, 1-size)          # decision-date rows
-    X[ei : xi, SPY] = 1 + sim_ret/size       # realized sleeve return
-    X[ei : xi, TBILL] = 1.0
+    X[ei : xi, SPY] = 1 + (sim_ret - (1-size)*tbill_d)/size  # PURE sleeve return
+    X[ei : xi, TBILL] = 1 + tbill_d          # cash earns T-bill on all days
 runner: equity = cumprod(1 + (B.shift(1) * (X-1)).sum(axis=1))
 ```

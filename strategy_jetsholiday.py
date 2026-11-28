@@ -138,7 +138,7 @@ import pandas as pd
 from algo import Algo
 from data.ensure_cache import ensure_cache
 from result import AlgoResult
-from taa_common.loaders import read_price_csv
+from taa_common.loaders import _load_holidays, read_price_csv
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
@@ -165,7 +165,7 @@ JETSHOLIDAY_MODE_REGISTRY = {
         "start": -4,
         "end": -1,
         "spread": False,
-        "tickers": {"airlines": "JETS"},
+        "tickers": {"airlines": "JETS", "calendar": "SPY"},  # SPY: trading-day calendar proxy, never held
     },
     "jetsholiday_full": {
         "label": "JETS holiday effect, full window: long JETS D-4 -> D+8 "
@@ -174,7 +174,7 @@ JETSHOLIDAY_MODE_REGISTRY = {
         "start": -4,
         "end": 8,
         "spread": False,
-        "tickers": {"airlines": "JETS"},
+        "tickers": {"airlines": "JETS", "calendar": "SPY"},  # SPY: trading-day calendar proxy, never held
     },
     "jetsholiday_spread": {
         "label": "JETS holiday effect, spread: long JETS / short USO "
@@ -184,9 +184,12 @@ JETSHOLIDAY_MODE_REGISTRY = {
         "start": -3,
         "end": 3,
         "spread": True,
-        "tickers": {"airlines": "JETS", "oil": "USO"},
+        "tickers": {"airlines": "JETS", "oil": "USO", "calendar": "SPY"},  # SPY: trading-day calendar proxy, never held
     },
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"JetsHoliday": ["jetsholiday_pre", "jetsholiday_full", "jetsholiday_spread"]}
 
 
 # ============================================================
@@ -195,18 +198,13 @@ JETSHOLIDAY_MODE_REGISTRY = {
 _px_cache = {}
 
 
-def _load_prices():
-    if "px" in _px_cache:
-        return _px_cache["px"]
-    px = read_price_csv(ensure_cache("taa_prices.csv"), ["SPY", "JETS", "USO"])
-    _px_cache["px"] = px
+def _load_prices(cols):
+    key = tuple(cols)
+    if key in _px_cache:
+        return _px_cache[key]
+    px = read_price_csv(ensure_cache("taa_prices.csv"), list(cols))
+    _px_cache[key] = px
     return px
-
-
-def _load_holidays():
-    return pd.DatetimeIndex(
-        pd.read_csv(ensure_cache("nyse_scheduled_holidays.csv"), parse_dates=["date"])["date"].values
-    )
 
 
 # ============================================================
@@ -223,15 +221,20 @@ class JetsHoliday(Algo):
         if key not in JETSHOLIDAY_MODE_REGISTRY:
             raise ValueError(f"Unknown JetsHoliday mode: {key}")
         cfg = JETSHOLIDAY_MODE_REGISTRY[key].copy()
-        cfg.pop("tickers")
-        return JetsHoliday(mode=key, **cfg, **kwargs)
+        tickers = kwargs.pop("tickers", cfg.pop("tickers"))
+        return JetsHoliday(mode=key, tickers=tickers, **cfg, **kwargs)
 
-    def __init__(self, mode="jetsholiday_pre", start=-4, end=-1, spread=False, **kwargs):
+    def __init__(self, mode="jetsholiday_pre", start=-4, end=-1, spread=False, tickers=None, **kwargs):
         super().__init__(**kwargs)
         self.mode = mode
         self.start = start
         self.end = end
         self.spread = spread
+        t = dict(tickers) if tickers is not None else dict(JETSHOLIDAY_MODE_REGISTRY[mode]["tickers"])
+        self.tickers = t
+        self.airlines = t["airlines"]
+        self.oil = t.get("oil")
+        self.calendar = t["calendar"]
 
     def _window_days(self, tdays, D):
         """Trading days of the window around holiday D (PIT: D is a known
@@ -254,25 +257,25 @@ class JetsHoliday(Algo):
         return days
 
     def run_daily_direct(self, prices_daily=None, initial_wealth=1.0) -> AlgoResult:
-        px = _load_prices() if prices_daily is None else prices_daily
-        cols = ["JETS", "USO"] if self.spread else ["JETS"]
+        cols = [self.airlines] + ([self.oil] if self.spread else [])
+        px = _load_prices([self.calendar] + cols) if prices_daily is None else prices_daily
         X_d = px[cols].pct_change(fill_method=None).add(1.0).fillna(1.0)
         B = pd.DataFrame(0.0, index=px.index, columns=cols)
 
-        tdays = px.index[px["SPY"].notna()]
+        tdays = px.index[px[self.calendar].notna()]
         hols = _load_holidays()
         n_windows = 0
         for D in hols:
             days = self._window_days(tdays, D)
             if not days:
                 continue
-            # PIT: every window day needs valid prices (JETS from
-            # 2015-04-30; USO for the spread leg)
+            # PIT: every window day needs valid prices (airlines leg from
+            # 2015-04-30; oil leg for the spread)
             if not all(pd.notna(px.loc[d, c]) for d in days for c in cols):
                 continue
-            B.loc[days, "JETS"] = 1.0
+            B.loc[days, self.airlines] = 1.0
             if self.spread:
-                B.loc[days, "USO"] = -1.0
+                B.loc[days, self.oil] = -1.0
             n_windows += 1
 
         # Convention A: mark holding X-days, then encode the decision at

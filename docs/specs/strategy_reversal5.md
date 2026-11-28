@@ -94,6 +94,7 @@ session 5 counting the entry session: the position is born with
 `sessions=1` and leaves when that counter is already 5 at the start
 of the session.
 
+Author-style ledger: CAGR -18.36%, Sharpe -0.73, MaxDD -99.88%. Runner close-to-close of the end-of-day weights: CAGR 2.20%, Sharpe 0.10, MaxDD -76.92%. Those differ because the runner does not see next-open entries or intraday stops. Not folded into `strategy_streversal.py`. Logged in REJECTED.md. HTML note; SSRN 7636019 verified 2026-11-09, PDF not yet downloaded (SSRN 403 to direct download, needs a browser download).
 ## Independent review
 
 Reviewer: independent agent (did not author this file).

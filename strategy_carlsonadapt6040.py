@@ -153,6 +153,9 @@ CARLSON_ADAPTIVE6040_REGISTRY = {
 
 MODE_REGISTRY = CARLSON_ADAPTIVE6040_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"CarlsonAdaptive6040": ["carlson_adaptive6040"]}
+
 
 # ============================================================
 # CARLSON ADAPTIVE 60/40

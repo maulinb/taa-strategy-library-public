@@ -203,6 +203,9 @@ EQUALRISK_FACTORS_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"EqualRiskFactors": ["erf_base", "erf_equalweight"]}
+
 
 # ============================================================
 # EQUAL-RISK FACTORS

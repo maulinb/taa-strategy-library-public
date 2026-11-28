@@ -60,6 +60,10 @@ MAINTENANCE NOTE FOR AI AGENTS:
   Do not leave stale documentation. A file whose docs contradict its code
   is worse than a file with no docs. When in doubt, mark a section
   "needs review" rather than leaving it wrong.
+  CHANGE NOTE (2026-11-16, pandas 3 migration): resample offset alias
+  updated for pandas 3.0.6 — "M" -> "ME" (monthly prices and monthly
+  weights resample, 2 sites). Semantics-preserving (month-end .last() /
+  .mean()); strategy logic and results unchanged.
 """
 
 #!/usr/bin/env python3
@@ -85,6 +89,7 @@ from matplotlib import gridspec
 from algo import Algo
 from result import AlgoResult
 from strategy_haa3 import load_prices_with_fallback
+from taa_common.metrics import build_equity_and_returns
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
@@ -184,7 +189,7 @@ class EAA(Algo):
         # 3) MONTHLY PANEL FOR EAA SIGNALS
         # ============================================================
 
-        monthly_prices = prices[prices.notna().any(axis=1)].resample("M").last()
+        monthly_prices = prices[prices.notna().any(axis=1)].resample("ME").last()
         monthly_nom_ret = monthly_prices.pct_change()
 
         # Paper (Keller & Butler 2015, p.10): "we chose to use excess returns
@@ -385,11 +390,6 @@ def compute_performance(equity: pd.Series, label: str):
 # ============================================================
 # BUILD DAILY EQUITY + RETURNS
 # ============================================================
-def build_equity_and_returns(X: pd.DataFrame, B: pd.DataFrame):
-    # Daily portfolio returns = sum(weights_{t-1} * (X_t - 1))
-    port_rets = (B.shift(1) * (X - 1.0)).sum(axis=1).dropna()
-    equity = (1.0 + port_rets).cumprod()
-    return equity, port_rets
 
 
 # ============================================================
@@ -452,7 +452,7 @@ def plot_eaa_dashboard(
 
     # 4. Monthly weights (stacked area)
     ax4 = fig.add_subplot(gs[3])
-    w_monthly = weights_eaa.resample("M").mean()
+    w_monthly = weights_eaa.resample("ME").mean()
     w_monthly.plot.area(ax=ax4, alpha=0.7)
     ax4.set_title("Monthly Portfolio Weights", loc="left")
     ax4.set_ylabel("Weight")
@@ -470,6 +470,9 @@ def plot_eaa_dashboard(
 # to EAA() which crashes without required args.)
 # ============================================================
 MODE_REGISTRY = EAA.MODE_REGISTRY
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"EAA": ["standard"]}
 
 
 # ============================================================

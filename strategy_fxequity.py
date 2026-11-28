@@ -259,6 +259,9 @@ FXEQUITY_MODE_REGISTRY = {
 
 MODE_REGISTRY = FXEQUITY_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"FXEquity": ["fxeq_spy12m", "fxeq_spy12m_usd", "fxeq_dollar", "fxeq_qqq"]}
+
 
 # ============================================================
 # FX-EQUITY ALGO
@@ -276,8 +279,10 @@ class FXEquity(Algo):
         tickers = cfg["tickers"]
         self.equity = tickers["equity"]
         self.safe = [tickers["safe1"], tickers["safe2"]]
+        self.regime = tickers["regime"]
+        self.dollar = tickers.get("dollar")
         self._need = sorted(
-            set([self.equity, REGIME_TICKER] + self.safe + ([DOLLAR_TICKER] if variant == "dollar" else []))
+            set([self.equity, self.regime] + self.safe + ([self.dollar] if variant == "dollar" and self.dollar else []))
         )
         self.investable = sorted(set([self.equity] + self.safe))
 
@@ -327,12 +332,12 @@ class FXEquity(Algo):
                 B.loc[date] = row
                 continue
 
-            spy_mom = mom12[REGIME_TICKER].iloc[i]
+            spy_mom = mom12[self.regime].iloc[i]
             if pd.isna(spy_mom):
                 defensive = False  # default risk-on pre-signal
             elif self.variant == "dollar":
                 # Dollar must confirm the risk-off regime.
-                uup_mom = mom12[DOLLAR_TICKER].iloc[i]
+                uup_mom = mom12[self.dollar].iloc[i]
                 defensive = spy_mom < 0 and not pd.isna(uup_mom) and uup_mom > 0
             else:
                 defensive = spy_mom < 0

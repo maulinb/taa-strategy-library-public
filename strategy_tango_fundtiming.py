@@ -360,6 +360,9 @@ class TangoFundTiming(Algo):
 
 MODE_REGISTRY = {k: TangoFundTiming for k in FUND_MODES}
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"TangoFundTiming": ["tango_bm", "tango_ep", "tango_gp", "tango_roa"]}
+
 
 def main():
     from utils_plotting import compute_stats

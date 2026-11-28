@@ -2,10 +2,10 @@
  "strategy": "strategy_madistance",
  "mode": "madist_topdecile",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.16651849509445626,
- "sharpe": 0.7956607588981356,
- "maxdd": -0.5586319001092279,
- "final_equity": 116.61085474843517,
- "n_periods": 7786
+ "generated": "2026-11-28",
+ "cagr": 0.16541029595501655,
+ "sharpe": 0.7906880283498392,
+ "maxdd": -0.5651737188889876,
+ "final_equity": 113.51170821337304,
+ "n_periods": 7790
 }

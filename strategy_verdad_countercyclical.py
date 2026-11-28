@@ -24,6 +24,13 @@ SOURCE:
     equal-weight (our spec; Verdad does not publish exact sleeve weights).
   - Validation: not yet validated vs Verdad's published figures (their
     1970-2020 backtest uses data predating our ETF universe).
+  - [Nov 11, 2026 fix] fred_cache.csv is a DAILY panel since the Nov 10
+    rebuild: monthly FRED series are sparse on it (values only on the 1st
+    of each month). _load_fred_panel() drops to the valid monthly
+    observations before the 120-month trailing medians; without this the
+    medians are all-NaN ("No valid FRED median history") and both modes
+    omit from the run, as in the Nov 10 full-library run. The drop is a
+    no-op on a monthly cache.
 
 ALGORITHM INTUITION:
   The bet: credit spreads are a fear gauge, and fear is a buying signal.
@@ -64,24 +71,25 @@ PAPER-UNIQUE ITEMS:
   - FRED series carry a 1-month publication lag in our implementation
     (signal for calendar month M uses FRED values labeled M-1).
 
-DRAWDOWN ANATOMY (all observed from our 2006-2026 backtest):
-  1. 2022 rate shock: peak 2022-04-18, trough 2022-12-28 (-24.1%),
-     recovered 2024-09-13. Cause: relentless Fed hiking crushed both the
+DRAWDOWN ANATOMY (all observed from our 2006-2026 backtest, runner panel):
+  1. 2022 rate shock: peak 2022-06-10, trough 2023-03-13 (-20.96%),
+     recovered 2024-04-03. Cause: relentless Fed hiking crushed both the
      slowdown sleeve (IEF/LQD) and the 200-day overlay's IEF fallback --
      the "safe" asset wasn't safe. The inflation sleeve (GLD flat, DBC
      strong early then fading) couldn't offset. Mechanism: the tree
      correctly read the regime, but every defensive parking spot bled.
      Lesson: the overlay's Treasury fallback assumes bonds hedge equity
      risk; in a joint stock/bond selloff it just concentrates rate risk.
-  2. GFC 2008-2009: intra-window max -16.2%, but +18.7% total over
-     2008-2009. Cause/mechanism: the tree flashed GROWTH (wide spreads =
-     buy fear) through late 2008, but the 200-day overlay refused the
-     falling knife -- sleeves sat in Treasuries through the crash, then
-     the counter-cyclical equity load participated in the 2009 recovery.
-     Lesson: the overlay is what makes the counter-cyclical bet
+  2. GFC 2008-2009: intra-window max -12.43% (trough 2009-07-10), but
+     +28.7% total over 2008-2009. Cause/mechanism: the tree flashed GROWTH
+     (wide spreads = buy fear) through late 2008, but the 200-day overlay
+     refused the falling knife -- sleeves sat in Treasuries through the
+     crash, then the counter-cyclical equity load participated in the 2009
+     recovery. Lesson: the overlay is what makes the counter-cyclical bet
      survivable; without it (nooverlay mode) the same signal lost -53.9%
      peak-to-trough into March 2009.
-  3. COVID Feb-Mar 2020: -7.5%, recovered within weeks. Cause: the
+  3. COVID Feb-Mar 2020: -8.5% (peak 2020-03-09, trough 2020-03-19),
+     recovered by June 2020. Cause: the
      200-day/5-day overlay cut equity sleeves within days of the break;
      the tree was in SLOWDOWN (bonds) into the crash anyway. Lesson:
      fast overlay + bond-heavy regime = the design working as intended.
@@ -90,10 +98,16 @@ WHERE TO FIND RESULTS:
   - Paper map: data/paper_algorithm_map.csv (verdad rows).
   - Full library run: data/final_summary_report.csv
     (VerdadCountercyclical modes).
-  - Validation (smoke, 2006-11-30 -> 2026-10-13, local taa_prices):
-    verdad_countercyclical 9.13% CAGR / 0.91 Sharpe / -24.06% MaxDD;
-    verdad_nooverlay 11.18% / 0.71 / -53.88%. The overlay costs ~2pp
-    CAGR for ~30pp less drawdown -- the intended trade.
+  - Validation (full-library run Nov 11 2026, 1731 runs, 0 omitted;
+    2006-11-30 -> 2026-11-10, weekday panel -- the runner trial matched
+    exactly):
+    verdad_countercyclical 10.51% CAGR / 0.95 Sharpe / -20.96% MaxDD;
+    verdad_nooverlay 11.20% / 0.64 / -53.88%. The overlay costs ~0.7pp
+    CAGR for ~33pp less drawdown -- the intended trade. Runner numbers
+    are the authority: the earlier standalone smoke (9.13%/0.91/-24.06%
+    and 11.18%/0.71/-53.88% through 2026-10-13) ran on the raw panel
+    including weekend rows, so its 200-row SMA covered ~143 trading days
+    instead of 200; the runner strips weekends first.
   - Run `python strategy_verdad_countercyclical.py` for per-mode stats.
 
 MAINTENANCE NOTE FOR AI AGENTS:
@@ -138,6 +152,12 @@ VERDAD_MODE_REGISTRY = {
     "verdad_countercyclical": {
         "label": "Verdad Countercyclical: HY-spread / yield-curve regime tree + 200d overlay",
         "variant": "full",
+        "tickers": {
+            "growth": ["VBR", "SPY"],
+            "inflation": ["GLD", "DBC"],
+            "slowdown": ["IEF", "LQD"],
+            "fallback": "IEF",
+        },
         "citation": (
             "Verdad Capital (2021), 'Designing a Countercyclical Strategy': "
             "wide HY spread vs 10y median -> small value + equities; "
@@ -149,6 +169,12 @@ VERDAD_MODE_REGISTRY = {
     "verdad_nooverlay": {
         "label": "Verdad Countercyclical without 200-day trend overlay",
         "variant": "nooverlay",
+        "tickers": {
+            "growth": ["VBR", "SPY"],
+            "inflation": ["GLD", "DBC"],
+            "slowdown": ["IEF", "LQD"],
+            "fallback": "IEF",
+        },
         "citation": ("Verdad Capital (2021): regime tree only (HY spread -> slope), no 200-day/5-day circuit breaker."),
     },
 }
@@ -156,6 +182,9 @@ MODE_REGISTRY = {
     "verdad_countercyclical": VERDAD_MODE_REGISTRY["verdad_countercyclical"],
     "verdad_nooverlay": VERDAD_MODE_REGISTRY["verdad_nooverlay"],
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"VerdadCountercyclical": ["verdad_countercyclical", "verdad_nooverlay"]}
 
 
 # Sleeve definitions (all liquid US ETFs)
@@ -188,8 +217,25 @@ def _load_fred_panel():
     fred = pd.read_csv(ensure_cache("fred_cache.csv"), index_col=0, parse_dates=True)
     fred.index = pd.to_datetime(fred.index)
     fred = fred.sort_index()
-    spread = fred["BAMLH0A0HYM2"].astype(float)
-    slope = fred["DGS10"].astype(float) - fred["DGS1"].astype(float)
+    # [Nov 11, 2026 fix] fred_cache.csv is a DAILY panel since the Nov 10
+    # rebuild: monthly FRED series are sparse on it (values only on the 1st
+    # of each month, NaN elsewhere). The 120-month trailing medians below
+    # are MONTHLY statistics, so drop to the valid monthly observations
+    # first -- a 120-observation rolling window on the daily grid never
+    # sees 120 valid values and the medians come out all-NaN, which raised
+    # "No valid FRED median history" and omitted both modes from the Nov 10
+    # full-library run. dropna() restores the original monthly series
+    # (month-start labels, no duplicate months in the current file); the
+    # dedupe guard is belt-and-braces for any future rebuild that lands
+    # two values in one month. The drop is a no-op on a monthly cache, so
+    # this is robust to a future monthly rebuild of fred_cache.csv.
+    spread = fred["BAMLH0A0HYM2"].astype(float).dropna()
+    spread = spread[~spread.index.to_period("M").duplicated(keep="last")]
+    dgs10 = fred["DGS10"].astype(float).dropna()
+    dgs10 = dgs10[~dgs10.index.to_period("M").duplicated(keep="last")]
+    dgs1 = fred["DGS1"].astype(float).dropna()
+    dgs1 = dgs1[~dgs1.index.to_period("M").duplicated(keep="last")]
+    slope = dgs10 - dgs1
     panel = pd.DataFrame(
         {
             "spread": spread,
@@ -217,17 +263,25 @@ class VerdadCountercyclical(Algo):
         cfg = VERDAD_MODE_REGISTRY[key].copy()
         return VerdadCountercyclical(
             variant=kwargs.pop("variant", cfg["variant"]),
+            tickers=kwargs.pop("tickers", cfg["tickers"]),
             mode=key,
             **kwargs,
         )
 
-    def __init__(self, variant="full", mode="verdad_countercyclical", **kwargs):
+    def __init__(self, variant="full", mode="verdad_countercyclical", tickers=None, **kwargs):
         super().__init__(min_history_months=MEDIAN_WINDOW_M + 2, **kwargs)
         if variant not in ("full", "nooverlay"):
             raise ValueError(f"Unknown Verdad variant: {variant}")
         self.variant = variant
         self.mode = mode
-        self.investable = list(ALL_TICKERS)
+        t = dict(tickers) if tickers is not None else dict(VERDAD_MODE_REGISTRY[mode]["tickers"])
+        self.tickers = t
+        self.growth = list(t["growth"])
+        self.inflation = list(t["inflation"])
+        self.slowdown = list(t["slowdown"])
+        self.fallback = t["fallback"]
+        self.risky = self.growth + self.inflation
+        self.investable = sorted(set(self.growth + self.inflation + self.slowdown))
         self._fred = None
 
     # --------------------------------------------------------
@@ -263,10 +317,16 @@ class VerdadCountercyclical(Algo):
         reads FRED values labeled M-1 (all published before month M ends).
         The trailing 120m medians likewise use data through M-1 only.
         """
-        label = (month_per - 1).to_timestamp()  # month-start label
-        if label not in fred.index:
+        # Period-based lookup (2026-11-17): since fred_cache moved to a
+        # trading-day grid, panel rows are stamped on each month's first
+        # trading day, so the old exact month-start label lookup missed
+        # every month whose 1st is not a trading day (regime silently
+        # None). Selecting the row whose Period is M-1 selects the same
+        # row under the old month-start stamps and the new grid alike.
+        rows = fred[fred.index.to_period("M") == (month_per - 1)]
+        if rows.empty:
             return None
-        row = fred.loc[label]
+        row = rows.iloc[-1]
         if row[["spread", "spread_med", "slope", "slope_med"]].isna().any():
             return None
         # Stage 1: HY spread vs 10y median (wide = counter-cyclical buy)
@@ -287,14 +347,14 @@ class VerdadCountercyclical(Algo):
             regime = self._regime_for_month(month_per, fred)
             row = pd.Series(0.0, index=self.investable)
             if regime == "growth":
-                row[GROWTH] = 0.5
+                row[self.growth] = 0.5
             elif regime == "inflation":
-                row[INFLATION] = 0.5
+                row[self.inflation] = 0.5
             elif regime == "slowdown":
-                row[SLOWDOWN] = 0.5
+                row[self.slowdown] = 0.5
             else:
                 # pre-signal: park in fallback (stripped by run() anyway)
-                row[FALLBACK] = 1.0
+                row[self.fallback] = 1.0
             B.loc[date] = row
 
         weight_sums = B.sum(axis=1)
@@ -321,15 +381,15 @@ class VerdadCountercyclical(Algo):
         # ---- 200-day / 5-day trend overlay (full variant only) ----
         if self.variant == "full":
             sma = px.rolling(OVERLAY_LOOKBACK_D, min_periods=OVERLAY_LOOKBACK_D).mean()
-            below = px[RISKY] < sma[RISKY]
+            below = px[self.risky] < sma[self.risky]
             # 5 consecutive closes below the 200d SMA
             trigger = below.rolling(OVERLAY_CONFIRM_D, min_periods=OVERLAY_CONFIRM_D).sum() == OVERLAY_CONFIRM_D
             trigger = trigger.reindex(B_d.index).fillna(False)
-            for t in RISKY:
+            for t in self.risky:
                 move = B_d[t].where(trigger[t], 0.0)
                 if move.abs().sum() > 0:
                     B_d[t] = B_d[t] - move
-                    B_d[FALLBACK] = B_d[FALLBACK] + move
+                    B_d[self.fallback] = B_d[self.fallback] + move
 
         daily_sums = B_d.sum(axis=1)
         active = daily_sums > 1e-12
@@ -360,7 +420,7 @@ def main():
     for mode in VERDAD_MODE_REGISTRY:
         algo = VerdadCountercyclical.from_registry(mode)
         print(f"\n>>> Running: {mode}")
-        prices = yf.download(ALL_TICKERS, start="2004-01-01", auto_adjust=True, progress=False)["Close"]
+        prices = yf.download(algo.investable, start="2004-01-01", auto_adjust=True, progress=False)["Close"]
         if isinstance(prices.columns, pd.MultiIndex):
             prices.columns = prices.columns.get_level_values(-1)
         prices = prices.ffill()

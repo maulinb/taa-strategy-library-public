@@ -190,14 +190,6 @@ DATA = os.path.join(HERE, "data")
 TAA_PRICES = os.path.join(DATA, "taa_prices.csv")
 
 # 16 liquid ETF proxies for the paper's 50 futures+FX universe.
-ASSET_CLASSES = {
-    "equity": ["SPY", "QQQ", "IWM", "EFA", "EEM"],
-    "bond": ["TLT", "IEF", "TIP", "HYG", "LQD"],
-    "commodity": ["GLD", "DBC", "USO"],
-    "fx": ["FXE", "FXY", "UUP"],
-}
-ALL_TICKERS = [t for cls in ASSET_CLASSES.values() for t in cls]
-
 # Double-EWMA ("MAC") speed ladder: (fast span, slow span) in trading days.
 # Slow span = the paper's "trend-length sensitivity"; fast span = slow/4
 # (assumed — the paper does not publish the MAC construction).
@@ -221,6 +213,12 @@ AHLSPEED_MODE_REGISTRY = {
     "ahlspeed_fast": {
         "label": "Man AHL multi-speed trend — FAST (5d/20d MAC), vol-scaled, equal risk across asset classes",
         "speeds": ["fast"],
+        "tickers": {
+            "equity": ["SPY", "QQQ", "IWM", "EFA", "EEM"],
+            "bond": ["TLT", "IEF", "TIP", "HYG", "LQD"],
+            "commodity": ["GLD", "DBC", "USO"],
+            "fx": ["FXE", "FXY", "UUP"],
+        },
         "citation": (
             "Man AHL 'The Need for Speed in Trend-Following Strategies' "
             "(2023): double-EWMA crossover models; 4-week speed offered the "
@@ -232,6 +230,12 @@ AHLSPEED_MODE_REGISTRY = {
     "ahlspeed_slow": {
         "label": "Man AHL multi-speed trend — SLOW (30d/120d MAC), vol-scaled, equal risk across asset classes",
         "speeds": ["slow"],
+        "tickers": {
+            "equity": ["SPY", "QQQ", "IWM", "EFA", "EEM"],
+            "bond": ["TLT", "IEF", "TIP", "HYG", "LQD"],
+            "commodity": ["GLD", "DBC", "USO"],
+            "fx": ["FXE", "FXY", "UUP"],
+        },
         "citation": (
             "Man AHL 'The Need for Speed' (2023): the 24-week-sensitivity "
             "model offered the weakest crisis protection in the paper's "
@@ -242,6 +246,12 @@ AHLSPEED_MODE_REGISTRY = {
     "ahlspeed_blend": {
         "label": "Man AHL multi-speed trend — BLEND (equal weight of fast/medium/slow MAC), vol-scaled, equal risk",
         "speeds": ["fast", "medium", "slow"],
+        "tickers": {
+            "equity": ["SPY", "QQQ", "IWM", "EFA", "EEM"],
+            "bond": ["TLT", "IEF", "TIP", "HYG", "LQD"],
+            "commodity": ["GLD", "DBC", "USO"],
+            "fx": ["FXE", "FXY", "UUP"],
+        },
         "citation": (
             "Man AHL 'The Need for Speed' (2023): blending models at "
             "different speeds diversifies trend capture and crisis "
@@ -255,6 +265,9 @@ AHLSPEED_MODE_REGISTRY = {
 
 MODE_REGISTRY = AHLSPEED_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"AHLSpeed": ["ahlspeed_fast", "ahlspeed_slow", "ahlspeed_blend"]}
+
 
 class AHLSpeed(Algo):
     """Multi-speed double-EWMA trend, vol-scaled, equal class risk."""
@@ -263,9 +276,8 @@ class AHLSpeed(Algo):
 
     PRICE_TYPE = "absolute"
 
-    @staticmethod
-    def required_tickers() -> list:
-        return ALL_TICKERS
+    def required_tickers(self) -> list:
+        return list(self.all_tickers)
 
     @staticmethod
     def from_registry(mode: str = "ahlspeed_blend", **kwargs) -> "AHLSpeed":
@@ -276,22 +288,27 @@ class AHLSpeed(Algo):
         return AHLSpeed(
             mode=key,
             speeds=kwargs.pop("speeds", list(cfg["speeds"])),
+            tickers=kwargs.pop("tickers", cfg["tickers"]),
             **kwargs,
         )
 
-    def __init__(self, mode="ahlspeed_blend", speeds=None, **kwargs):
+    def __init__(self, mode="ahlspeed_blend", speeds=None, tickers=None, **kwargs):
         super().__init__(min_history_months=12, **kwargs)
         self.mode = mode
         self.speeds = list(speeds) if speeds else ["fast", "medium", "slow"]
+        t = dict(tickers) if tickers is not None else dict(AHLSPEED_MODE_REGISTRY[mode]["tickers"])
+        self.tickers = t
+        self.asset_classes = {k: list(v) for k, v in t.items()}
+        self.all_tickers = [x for cls in self.asset_classes.values() for x in cls]
         self.investable = []
 
     def _load_prices(self):
         px = pd.read_csv(TAA_PRICES, index_col=0, parse_dates=True).astype(float)
         px = px.sort_index()
-        missing = [t for t in ALL_TICKERS if t not in px.columns]
+        missing = [t for t in self.all_tickers if t not in px.columns]
         if missing:
             raise ValueError(f"taa_prices.csv missing: {missing}")
-        px = px[ALL_TICKERS]
+        px = px[self.all_tickers]
         # taa_prices.csv contains calendar (weekend/holiday) rows that are
         # all-NaN for our tickers: drop them so month-end signal dates are
         # trading days. (Other panel columns may carry weekend values, so
@@ -309,13 +326,13 @@ class AHLSpeed(Algo):
         vol = px_daily.pct_change(fill_method=None).rolling(VOL_WINDOW).std() * SQRT252
         vol = vol.clip(lower=VOL_FLOOR)
 
-        B = pd.DataFrame(0.0, index=months, columns=ALL_TICKERS)
-        n_classes = len(ASSET_CLASSES)
+        B = pd.DataFrame(0.0, index=months, columns=self.all_tickers)
+        n_classes = len(self.asset_classes)
         for rdate in months:
             sig_d = sig.loc[rdate]
             vol_d = vol.loc[rdate]
             px_d = px_daily.loc[rdate]
-            for _cls, tickers in ASSET_CLASSES.items():
+            for _cls, tickers in self.asset_classes.items():
                 active = [
                     t
                     for t in tickers
@@ -335,7 +352,7 @@ class AHLSpeed(Algo):
             fast_span, slow_span = SPEEDS[speed]
             frames.append(self._speed_weights(px_daily, fast_span, slow_span, months))
         B = sum(frames) / len(frames)  # equal blend of speed sleeves
-        self.investable = list(ALL_TICKERS)
+        self.investable = list(self.all_tickers)
 
         # Trim pre-history: no weights before first non-zero signal row.
         active = B.abs().sum(axis=1) > 1e-12

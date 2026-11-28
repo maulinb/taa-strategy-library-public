@@ -61,7 +61,7 @@ EXECUTION: monthly month-end signals; the ETF panel has no opens, so we
   exactly to next-close (T+1 close) execution with 2bps half-turnover
   cost. Signed weights supported (per-leg renormalization).
 
-PAPER CONTEXT (claims, not re-verified here):
+SOURCE (claims, not re-verified here):
   - Koijen et al. (2018, RFS): carry Sharpe ~1.2 pooled across asset
     classes; commodity carry a significant contributor.
   - Gorton & Rouwenhorst (2006): commodity futures 1959-2004 excess
@@ -166,7 +166,6 @@ from result import AlgoResult
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import stock_pit as sp  # noqa: E402
 from stock_pit import GAMMA  # noqa: E402
-from trading_calendar import month_end
 
 # Explicit data sources: only yahoo/fmp names reach the price loader.
 DATA_SOURCES = {
@@ -223,14 +222,20 @@ class ComCarry(Algo):
         self.cash = self.tickers["cash"]
         self._diag = {}
 
-    def _monthly_weights(self, px):
+    def _monthly_weights(self, px, trading_days=None):
         cols = self.basket + [self.cash]
-        months = month_end(px[px.notna().any(axis=1)], "last").index
+        # Last tradable day of each calendar month (NOT the calendar
+        # month-end label: on weekend/holiday month-ends a calendar label
+        # delays runner signal application by one trading day). trading_days
+        # must come from the non-ffilled panel — after ffill, weekend rows
+        # carry Friday's values and look tradable.
+        td = px.index if trading_days is None else trading_days
+        months = pd.DatetimeIndex(td.to_series().groupby(td.to_period("M")).tail(1).index)
         B = pd.DataFrame(0.0, index=months, columns=cols)
-        # last trading day <= each month-end
+        # T is already the last trading day of the month
         rets = {}
         for T in months:
-            d = px.index[px.index <= T].max()
+            d = T
             hist = px.loc[:d]
             if len(hist) < FAR + 5:
                 continue
@@ -281,8 +286,12 @@ class ComCarry(Algo):
 
     def run(self, S=None, n_jobs=1, log_progress=True):
         px = pd.read_csv(TAA_PRICES, index_col=0, parse_dates=True)[self.basket + [self.cash]]
-        px = px.astype(float).sort_index().ffill()
-        B_m = self._monthly_weights(px)
+        px = px.astype(float).sort_index()
+        # Trading days BEFORE ffill: weekend/holiday rows are NaN here for
+        # the whole basket+cash slice, and become ffill artifacts after.
+        trading_days = px[px.notna().any(axis=1)].index
+        px = px.ffill()
+        B_m = self._monthly_weights(px, trading_days=trading_days)
         # No opens in the ETF panel: opens := closes reduces the shared
         # engine to next-close (T+1 close) execution. Documented above.
         eq, to = sp.execute_next_open(px, px, B_m, self.gamma)
@@ -298,6 +307,9 @@ class ComCarry(Algo):
 
 
 MODE_REGISTRY = {k: ComCarry for k in MODE_PARAMS}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"ComCarry": ["carry_xs_longonly", "carry_xs_longshort", "carry_regime"]}
 
 
 # ============================================================

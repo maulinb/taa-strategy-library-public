@@ -68,6 +68,17 @@ SOURCE:
     overnight-anomaly blends that topped the gross ranking but
     collapsed under trading costs. This pair was the lowest-drawdown
     (-9.3%) blend in the top net-of-costs tier.
+  - Extended-window mode commsat_defrot_5050_ext (Nov 24, 2026):
+    identical sleeves, weights and blend formula; each sleeve runs on
+    its own panel (prepare_panel returns the full panel; _run_sleeve
+    subsets to the sleeve's own universe) so BIL — which never enters
+    the commsat sleeve — stops truncating the commsat sleeve's 36m
+    indicators. Verified on the runner path: 2009-04-30→2026-11-23,
+    7.02%/1.28/-9.09% (attempt-37 original 6.71%/1.25/-9.09%,
+    2010-05-31); blend daily returns bit-identical to the original on
+    the overlap. No pre-2006 crude-oil proxy exists in-panel (USO
+    2006-04-10 is the earliest crude instrument; GSG 2006-07, PDBC
+    2014), so Apr 2009 is the honest limit. Original mode unchanged.
 
 ALGORITHM INTUITION:
   The two sleeves make money from structurally different return drivers
@@ -216,7 +227,42 @@ MODE_REGISTRY = {
             "(strategy_defensiverotation.py)."
         ),
     },
+    # Extended-window mode (defensive-extension program, Nov 24 2026):
+    # identical sleeves, weights and blend formula; each sleeve runs on
+    # its own panel (prepare_panel returns the full panel; _run_sleeve
+    # subsets to the sleeve's own universe) so BIL — which never enters
+    # the commsat sleeve — stops truncating the commsat sleeve's 36m
+    # indicators. Track record starts 2009-04-30 (USO + 37 month-ends).
+    # Original mode untouched. No pre-2006 crude-oil proxy exists
+    # in-panel (USO 2006-04-10 is the earliest crude instrument; GSG
+    # 2006-07, PDBC 2014), so Apr 2009 is the honest limit.
+    "commsat_defrot_5050_ext": {
+        "label": "CommoditySat / DefensiveRotation 50/50 blend (extended window)",
+        "description": (
+            "1/2 CommoditySatellite [commsat_8020] + "
+            "1/2 DefensiveRotation [defrot_default]. Fixed-weight daily "
+            "return blend. Same sleeves and formula as "
+            "commsat_defrot_5050; per-sleeve panels extend the track "
+            "record to 2009-04-30."
+        ),
+        "sleeves": [
+            {"class": "CommoditySatellite", "mode": "commsat_8020", "weight": 0.5},
+            {"class": "DefensiveRotation", "mode": "defrot_default", "weight": 0.5},
+        ],
+        "tickers": {
+            "commsat_universe": "SPY/AGG/DBC/GLD/USO",
+            "defrot_universe": "IEF/TIP/BIL",
+        },
+        "citation": (
+            "Original research — exhaustive weighted-combination search "
+            "2026-10-12 (same as commsat_defrot_5050). Per-sleeve panels "
+            "only; sleeves, weights and blend formula unchanged."
+        ),
+    },
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"CommSatDefRot": ["commsat_defrot_5050", "commsat_defrot_5050_ext"]}
 
 
 # Map registry class names to actual classes for sleeve construction.
@@ -255,6 +301,17 @@ class CommSatDefRot(Algo):
     def from_registry(cls, mode="commsat_defrot_5050", **kwargs):
         return cls(mode=mode, **kwargs)
 
+    def prepare_panel(self, panel: pd.DataFrame) -> pd.DataFrame:
+        # Panel contract for the _ext mode (defensive-extension program,
+        # Nov 24 2026): return the FULL untrimmed panel so each sleeve can
+        # run on its own universe (see _run_sleeve). The default trim binds
+        # on BIL (2007-05-30) and destroys the 2006-04 -> 2007-05 USO/DBC
+        # history the commsat sleeve's 36m indicators legitimately need.
+        # The original mode keeps the default contract (bit-identical).
+        if self.mode.endswith("_ext"):
+            return panel
+        return super().prepare_panel(panel)
+
     def _run_sleeve(self, spec, prices_daily):
         """Run one sleeve, return its daily price-relative Series.
 
@@ -267,6 +324,12 @@ class CommSatDefRot(Algo):
         """
         cls = _SLEEVE_CLASSES[spec["class"]]
         sleeve = cls.from_registry(spec["mode"])
+        if self.mode.endswith("_ext"):
+            # Per-sleeve panel (defensive-extension program, Nov 24 2026):
+            # each sleeve sees only its own universe, so the other
+            # sleeve's later-incepting tickers cannot truncate it.
+            own = [c for c in sleeve.investable if c in prices_daily.columns]
+            prices_daily = prices_daily[own]
         res = sleeve.run_daily_direct(prices_daily)
         r = ((res.B.shift(1) * (res.X - 1)).sum(axis=1) + 1.0).astype(float)
         r.index = pd.to_datetime(r.index)

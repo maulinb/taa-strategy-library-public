@@ -116,6 +116,17 @@ WHERE TO FIND RESULTS:
     `python3 strategy_tsmboundaries.py`)
   - Plots: plots/ (dashboard PNGs named by strategy)
 
+_ext MODES (Nov 25, 2026 - low-drawdown batch D2):
+  - boundaries_cash_ext: BIL cash leg -> synthetic DTB3-accrued TBILL. Signals, thresholds and allocations identical to the original. Full-window 8.56%/0.7117/-28.32% (1993-01-29->2026-11-23). Overlap vs original: -0.76pp (+0.06pp post-warmup) CAGR. KNOWN DISCREPANCY: original warmup is 100% cash by construction (NaN>0 is False); _ext is the honest series.
+  - boundaries_reversal_ext: BIL cash leg -> synthetic DTB3-accrued TBILL. Signals, thresholds and allocations identical to the original. Full-window 8.59%/0.6695/-28.32% (1993-01-29->2026-11-23). Overlap vs original: -0.90pp (+0.06pp post-warmup) CAGR. KNOWN DISCREPANCY: same warmup-cash artifact as boundaries_cash_ext.
+  Cash leg construction (all _ext modes): synthetic DTB3-accrued T-bill
+  series (TBILL) built from FRED DTB3 via load_fred_with_fallback
+  (force_local=True), monthly rate DTB3%/12 spread geometrically across
+  trading days, accruing at the prior month-end rate (PIT-fixed; same
+  construction as strategy_shu_jump.py). Standalone check 2007-05-30 to
+  2026-11-23: TBILL 1.52% vs BIL 1.41%/yr (+0.11pp, expense-ratio level).
+  Originals untouched by construction.
+
 MAINTENANCE NOTE FOR AI AGENTS:
   If you modify this strategy's logic, thresholds, universe, rebalance
   rules, or data sources, you MUST update the documentation sections
@@ -131,6 +142,7 @@ MAINTENANCE NOTE FOR AI AGENTS:
 """
 
 import os
+from functools import lru_cache
 
 import numpy as np
 import pandas as pd
@@ -144,7 +156,7 @@ from result import AlgoResult
 DATA_SOURCES = {
     "yahoo": ["BIL", "SPY"],
     "fmp": [],
-    "fred": [],
+    "fred": ["DTB3"],
     "parquet": [],
     "csv": [
         "cape_monthly.csv",
@@ -157,6 +169,52 @@ DATA_SOURCES = {
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "data")
+
+
+def _repo_data_path(*parts):
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", *parts)
+
+
+@lru_cache(maxsize=1)
+def _load_dtb3():
+    """Daily 3-month T-bill rate (annualized %, FRED DTB3), local cache."""
+    from data_loader import load_fred_with_fallback
+
+    dtb3 = load_fred_with_fallback("DTB3", csv_path=_repo_data_path("fred_cache.csv"), force_local=True)
+    if dtb3 is None or dtb3.dropna().empty:
+        raise ValueError("FRED DTB3 unavailable — cannot build T-bill leg.")
+    return dtb3.ffill()
+
+
+def _synthetic_tbill_prices(dates: pd.DatetimeIndex, dtb3: pd.Series) -> pd.Series:
+    """Daily synthetic T-bill total-return price series.
+
+    Same PIT-fixed construction as strategy_shu_jump.py: monthly simple
+    return = (DTB3 annualized %) / 12, spread evenly (geometric) across
+    the month's trading days, accruing at the rate observed at the end of
+    month m-1 — the rate actually known when month m begins. Validated
+    Nov 2026: 1.52% CAGR vs BIL's 1.39% over 2007-05-30→2026-11-10
+    (gap ≈ BIL's expense ratio; the synthetic series carries no fund fee).
+    """
+    dtb3 = dtb3.reindex(dates).ffill().bfill()
+    me = dtb3.dropna(how="all").groupby(dtb3.dropna(how="all").index.to_period("M")).tail(1)
+    me.index = pd.DatetimeIndex(me.index).to_period("M").to_timestamp("M")
+    monthly_ret = me / 100.0 / 12.0
+    # Shift by one month: month m's accrual uses month m-1's month-end
+    # rate. The first month has no prior rate; the bfill below covers
+    # that single edge month.
+    monthly_ret = monthly_ret.set_axis(monthly_ret.index.to_period("M")).shift(1)
+    monthly_ret.index = monthly_ret.index.to_timestamp("M")
+    month_end = dates.to_period("M").to_timestamp("M")
+    months = pd.DatetimeIndex(sorted(set(month_end)))
+    r_m = monthly_ret.reindex(months).ffill().bfill()
+    n_days = month_end.value_counts()
+    r_m_day = r_m.reindex(month_end).to_numpy()
+    n_day = n_days.reindex(month_end).to_numpy()
+    r_d = (1.0 + r_m_day) ** (1.0 / n_day) - 1.0
+    return pd.Series(1.0 + r_d, index=dates).cumprod()
+
+
 TAA_PRICES = os.path.join(DATA, "taa_prices.csv")
 CAPE_CSV = os.path.join(DATA, "cape_monthly.csv")
 DIVYLD_CSV = os.path.join(DATA, "carry_divyields.csv")
@@ -210,6 +268,45 @@ TSMBOUNDARIES_MODE_REGISTRY = {
             "Long-history variant: drops the 2000+ dividend-yield anchor so the test starts ~2008 and covers the GFC."
         ),
     },
+    # _ext modes (low-drawdown extension, Nov 25 2026, batch D2): the held
+    # BIL cash leg is the synthetic DTB3-accrued T-bill series ("TBILL",
+    # built in run() from FRED DTB3 — same construction as
+    # strategy_shu_jump.py), so the track record extends to SPY inception
+    # (1993-01-29; first 12m-TSM signal ~1994-01) with no duration
+    # change. Boundary flags, TSM rule, and overlay actions are identical
+    # to the originals; only the cash leg's return series changes (DTB3 ≈
+    # BIL + ~0.13pp/yr, the fund's expense ratio — measured overlap cost
+    # in the docstring).
+    "boundaries_cash_ext": {
+        "tickers": {"equity": "SPY", "cash": "TBILL"},
+        "label": "12m TSM; boundary HIGH (CAPE|DY|spread extreme) -> TBILL",
+        "fred": ["DTB3"],
+        "citation": (
+            "Our overlay: scale risk to zero at valuation boundaries (paper's practitioner takeaway). "
+            "_ext: held cash is the DTB3-accrued synthetic T-bill series, not the BIL fund."
+        ),
+    },
+    "boundaries_reversal_ext": {
+        "tickers": {"equity": "SPY", "cash": "TBILL"},
+        "label": "12m TSM; boundary HIGH -> flip position (contrarian), TBILL cash",
+        "fred": ["DTB3"],
+        "citation": (
+            "Our overlay: fade the trend at boundaries (paper's '12m equity return reversals in extreme regimes'). "
+            "_ext: held cash is the DTB3-accrued synthetic T-bill series, not the BIL fund."
+        ),
+    },
+}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "TSMBoundaries": [
+        "tsm_base",
+        "boundaries_cash",
+        "boundaries_reversal",
+        "boundaries2_cash",
+        "boundaries_cash_ext",
+        "boundaries_reversal_ext",
+    ]
 }
 
 
@@ -307,13 +404,16 @@ class TSMBoundaries(Algo):
         B = pd.DataFrame(0.0, index=prices_m.index, columns=self.investable)
         w_eq = pd.Series(np.nan, index=prices_m.index)
         ok = tsm_long.notna()
-        if self.mode == "tsm_base":
+        # _ext modes run their base mode's overlay (same rule, DTB3 cash
+        # leg); the registry key keeps the _ext identity in res.mode.
+        _m = self.mode[:-4] if self.mode.endswith("_ext") else self.mode
+        if _m == "tsm_base":
             w_eq = tsm_long.astype(float).where(ok)
-        elif self.mode == "boundaries_cash":
+        elif _m == "boundaries_cash":
             w_eq = (tsm_long & ~b3).astype(float).where(ok)
-        elif self.mode == "boundaries_reversal":
+        elif _m == "boundaries_reversal":
             w_eq = (tsm_long ^ b3).astype(float).where(ok)
-        elif self.mode == "boundaries2_cash":
+        elif _m == "boundaries2_cash":
             w_eq = (tsm_long & ~b2).astype(float).where(ok)
         else:
             raise ValueError(f"Unknown TSMBoundaries mode: {self.mode}")
@@ -353,6 +453,14 @@ class TSMBoundaries(Algo):
         return res
 
     def run(self, S, n_jobs=1, log_progress=True):
+        if self.cash == "TBILL":
+            # _ext modes: the held cash leg is the synthetic DTB3-accrued
+            # T-bill series, built here over the handed panel's index.
+            # Select the equity column only first, so no stale BIL column
+            # rides along into run_daily_direct's X. Originals
+            # (cash == "BIL") are untouched.
+            S = S[[self.equity]].copy()
+            S[self.cash] = _synthetic_tbill_prices(S.index, _load_dtb3())
         return self.run_daily_direct(S)
 
 
@@ -368,7 +476,10 @@ def main():
         res = algo.run(None)
         active = res.B.sum(axis=1) > 1e-12
         first = active[active].index[0]
-        rets = (res.B * (res.X - 1)).sum(axis=1).loc[first:]
+        # Convention A: B holds decision-date weights; the runner applies
+        # B.shift(1). main() previously used unshifted B (1-day lookahead
+        # in the printed stats; the engine was already correct).
+        rets = (res.B.shift(1).fillna(0.0) * (res.X - 1)).sum(axis=1).loc[first:]
         eq = (1 + rets).cumprod()
         st = compute_stats(eq)
         rows.append(

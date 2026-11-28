@@ -136,6 +136,9 @@ RSI2_MODE_REGISTRY: Dict[str, Dict] = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"RSI2MeanReversion": ["rsi2_standard", "rsi2_aggressive"]}
+
 
 @dataclass
 class RSI2Results:

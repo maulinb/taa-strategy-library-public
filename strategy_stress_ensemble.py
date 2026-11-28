@@ -8,7 +8,23 @@ SOURCE:
   - Status: original research
   - What we implemented: Daily 0-100 stress score = equal-weight avg of VIX term structure, HY spreads, dollar, yield curve; maps to allocation overlays.
   - Our deviations: n/a - original research
+  - Nov 2026 (attempt-34 fix): the HY leg used to fail silently — a stale
+    fred_daily_cache.csv tail + a failed live FRED download returned
+    all-NaN, _build_stress_frame dropped HY, and the score re-normalised
+    over 3 components for the whole history (58 modes wrong in attempt 34).
+    _load_inputs now RAISES (naming the component) on any failed fetch or
+    stale-cache rejection instead of degrading; see FAIL-LOUD CONTRACT below.
   - Validation: Full-library test: 93/257 improved at 0.5 throttle (+0.05 Sharpe avg, -5.4pp MaxDD avg, ~1% CAGR cost)
+  - Nov 24, 2026 correction: the docstring used to say "^VIX3M starts 2009"
+    — it starts 2006-07-17 in the price panel (verified in
+    data/taa_prices.csv). Corrected wherever it appeared below.
+  - Nov 24, 2026 (defensive-extension program): the baseline
+    stress_defensive start (2008-07-23) depends on ffilled holiday rows
+    surviving prepare_panel's dropna — BIL 2007-05-30 + MIN_HISTORY_DAYS
+    = 300 rows lands 2008-07-23 on the runner's ffilled weekday panel
+    (on a raw-CSV panel it would be 2008-08-06). A panel-construction
+    quirk, not a code bug — but any future panel rebuild that drops
+    holiday rows would shift the baseline start to 2008-08-06.
 
 Ensemble market-stress regime detector with allocation overlays.
 
@@ -27,8 +43,15 @@ choices (see parent discussion, Oct 2026):
   - Regime detection pays as RISK MANAGEMENT (vol target / defensive
     sleeve), not alpha.
 
-Stress score components (each 0-100, equal-weighted; skipped gracefully
-when data unavailable, averaging the rest):
+Stress score components (each 0-100, equal-weighted). FAIL-LOUD CONTRACT
+(Nov 2026, attempt-34 fix): a component whose fetch fails, or whose cache
+is rejected as stale, RAISES (naming the component) instead of degrading
+the score — in attempt 34 the HY leg vanished silently and 58 modes ran
+on a 3-component score for their whole history. The coverage thresholds
+in _build_stress_frame still drop a component for legitimate early-history
+reasons only (e.g. VIX3M starts 2006-07-17), and such a drop is logged as a
+WARNING naming the component. Under TAA_OFFLINE=1 the HY leg never
+attempts a live download: a stale/missing HY cache raises immediately.
   1. VIX term structure: ratio = ^VIX / ^VIX3M. >1 = backwardation.
      Map: 0.85->0, 1.0->50, 1.2->100 (piecewise linear, clipped).
   2. HY credit spread: FRED BAMLH0A0HYM2, z-score vs 252d rolling.
@@ -69,6 +92,13 @@ ASSUMPTIONS / DEVIATIONS (flagged):
   cover 2006+.
 - A4: GS10/TB3MS are monthly; forward-filled to daily (standard).
 - A5: stress_overlay is a derivative of 100% SPY (the "base").
+- A6: FAIL-LOUD (Nov 2026): a failed fetch raises instead of degrading
+  the score; see FAIL-LOUD CONTRACT above. The ^VIX/^VIX3M/DX-Y.NYB legs
+  have no local cache read here (data/vix_cache.csv ends Oct 30 and
+  vix3m_cache.csv ends Oct 9, 2026 — stale vs a Nov-20 panel), so under
+  TAA_OFFLINE=1 those downloads are still attempted (yfinance bypasses
+  the socket block taa_testdata installs, and the full-library runs rely
+  on that) and any failure raises.
 
 ALGORITHM INTUITION:
   Bets that combining multiple signals/models (Bates-Granger weighting, Bayesian averaging, voting) is more robust than any single one. Diversification applies to models too — the ensemble smooths individual model errors.
@@ -110,7 +140,50 @@ MAINTENANCE NOTE FOR AI AGENTS:
   Do not leave stale documentation. A file whose docs contradict its code
   is worse than a file with no docs. When in doubt, mark a section
   "needs review" rather than leaving it wrong.
+
+EXTENDED MODE — stress_defensive_ext (Nov 24, 2026, defensive-extension
+program; audit ~/workspace/goals/full-strategy-library-run-and-ranked-
+results/hidden_files/defensive_extension_audit_2026-11-24.md §5):
+  SOURCE: same original research as stress_defensive. Labeled proxy
+  mode, NOT a replacement: the original stress_defensive mode (BIL cash
+  leg, 2008-07-23, attempt-37 11.01%/-14.80%) is unchanged.
+  Proxy: cash leg BIL -> VFISX (1991-10-28). Next binder GLD
+  (2004-11-18) -> earliest start 2006-01-12 (BIL + MIN_HISTORY_DAYS
+  = 300 rows arithmetic no longer binds once the panel is scoped to
+  the mode's own tickers via PANEL_UNIVERSE). Returns to the GFC set.
+  PROMINENT — fidelity is MATERIAL, not negligible: VFISX is ~2y
+  duration (1-5y Treasuries) vs BIL 1-3mo T-bills. CAGR 2.00% vs
+  1.41%, but worst MaxDD -6.87% vs -0.78% — the "cash" leg itself can
+  fall ~7% in a rate shock (2022: VFISX -4.7% while BIL gained +1.4%),
+  changing what "defensive" means in 2022-type regimes. The defensive
+  sleeve is no longer near-cash.
+  Plus the first ~6 months of the extended window (2006-01-12 ->
+  2006-07-17) run a 3-component score: VIX term structure is NaN until
+  ^VIX3M starts 2006-07-17, so the early score is not the 4-component
+  score (a legitimate early-history drop per _build_stress_frame, logged
+  as a WARNING naming the component — see FAIL-LOUD CONTRACT).
+  Baseline-start quirk: the original mode's 2008-07-23 start depends on
+  ffilled holiday rows surviving prepare_panel — a panel-construction
+  quirk, not a code bug (see SOURCE notes above); a future panel rebuild
+  that drops holiday rows would shift it to 2008-08-06.
+  Validation (runner path, prepare_panel -> algo.run, re-verified
+  Nov 24, 2026): 10.11%/0.94/-16.69% over 2006-01-12 -> 2026-11-23
+  (baseline reproduced: MaxDD -14.80% exact).
+  Pre-2004 gold-proxy check (Nov 24, 2026, Maulin amendment): the only
+  bullion proxy pre-Nov-2004 in-panel is GC=F gold futures (from
+  2000-08-30; IAU starts 2005-01-28, SGOL 2009; SGGDX, from 1993, is
+  gold MINERS — corr 0.86 with GLD — not a bullion proxy). A GC=F-spliced
+  test (Sadek labeled-inference method) runs 2001-10-24 at 8.96%/0.79/
+  -31.69%. HELD at Jan 2006: the splice is real data, but the extension
+  would run five years with a 3-component score (^VIX3M absent until Jul
+  2006) and the -31.69% MaxDD shows the degraded detector failing to
+  protect in the dot-com bear. Jan 2006 is the honest limit for the
+  mode as designed; do NOT synthesize gold.
+  WHERE TO FIND RESULTS: paper map row for this file
+  (stress_defensive_ext row); full library run CSV.
 """
+
+import os
 
 import numpy as np
 import pandas as pd
@@ -131,7 +204,14 @@ ENSEMBLE_MODE_REGISTRY = {
     "stress_voltarget": {"tickers": _TICKERS, "kind": "voltarget"},
     "stress_defensive": {"tickers": _TICKERS, "kind": "defensive"},
     "stress_overlay": {"tickers": _TICKERS, "kind": "overlay"},
+    "stress_defensive_ext": {
+        "tickers": {"equity": "SPY", "cash": "VFISX", "gold": "GLD"},
+        "kind": "defensive",
+    },
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"StressEnsemble": ["stress_voltarget", "stress_defensive", "stress_overlay", "stress_defensive_ext"]}
 MIN_HISTORY_DAYS = 300  # need 252d z-score + 60d dollar change windows
 
 # Module-level input cache (one download per process).
@@ -143,7 +223,7 @@ _INPUT_CACHE = {}
 # ^VIX/^VIX3M (CBOE indexes) and DX-Y.NYB (dollar index) are index names
 # the strategy downloads itself via yfinance — NOT declared here.
 DATA_SOURCES = {
-    "yahoo": ["BIL", "GLD", "SPY"],
+    "yahoo": ["BIL", "GLD", "SPY", "VFISX"],
     "fmp": [],
     "fred": ["BAMLH0A0HYM2", "GS10", "TB3MS"],
     "parquet": [],
@@ -209,8 +289,31 @@ def _zscore(x: pd.Series, window: int = 252) -> pd.Series:
 # ------------------------------------------------------------------
 # Input loading
 # ------------------------------------------------------------------
+def _offline_or_snapshot():
+    """True when live downloads are forbidden (offline/snapshot mode).
+
+    Mirrors data_loader._offline_or_snapshot / taa_testdata.offline():
+    TAA_OFFLINE set -> its value decides ("1"/"true"/"yes"/"on");
+    unset + TAA_DATA_DIR set -> offline. TAA_OFFLINE=0 allows network
+    even with a snapshot.
+    """
+    v = os.environ.get("TAA_OFFLINE")
+    if v is not None:
+        return v.strip().lower() in ("1", "true", "yes", "on")
+    return bool(os.environ.get("TAA_DATA_DIR"))
+
+
 def _load_inputs(start: str, end: str):
-    """Fetch and align all stress inputs. Cached per (start, end)."""
+    """Fetch and align all stress inputs. Cached per (start, end).
+
+    FAIL-LOUD (Nov 2026, attempt-34 fix): every fetch below raises
+    RuntimeError naming the component on failure instead of returning
+    an all-NaN series. The old silent chain — bare ``except`` -> all-NaN
+    -> _build_stress_frame drops the component -> score re-normalises
+    over the survivors — let the HY leg vanish for the whole history in
+    attempt 34 with no log trace. Nothing is cached on failure, so a
+    failed download no longer poisons _INPUT_CACHE for the process.
+    """
     key = (start, end)
     if key in _INPUT_CACHE:
         return _INPUT_CACHE[key]
@@ -222,6 +325,16 @@ def _load_inputs(start: str, end: str):
     idx = pd.date_range(start=start, end=end, freq="B")
 
     def _yahoo(ticker):
+        # No local ^VIX/^VIX3M/DX-Y.NYB cache is read here (the repo's
+        # data/vix_cache.csv and vix3m_cache.csv end Oct 30 / Oct 9, 2026
+        # — stale against a Nov-20 panel), so under TAA_OFFLINE=1 the
+        # download is still attempted: yfinance bypasses the socket block
+        # taa_testdata installs, and the full-library runs (incl. attempt
+        # 35) rely on that. Any failure is fatal instead of degrading.
+        # The all-NaN check runs on the DOWNLOADED series, before
+        # reindex: a legitimately early window (e.g. VIX3M before 2006-07-17)
+        # reindexes to leading NaN, which is early history, not a failed
+        # fetch, and must not raise.
         try:
             d = yf.download(
                 ticker,
@@ -230,39 +343,115 @@ def _load_inputs(start: str, end: str):
                 progress=False,
                 auto_adjust=True,
             )
-            if isinstance(d.columns, pd.MultiIndex):
-                d.columns = d.columns.get_level_values(0)
-            s = d["Close"].reindex(idx).ffill()
-            return s
-        except Exception:
-            return pd.Series(np.nan, index=idx)
+        except Exception as e:
+            raise RuntimeError(
+                f"[stress_score] Yahoo download failed for {ticker} "
+                f"(window {start}..{end}, "
+                f"TAA_OFFLINE={os.environ.get('TAA_OFFLINE')!r}); aborting "
+                f"instead of dropping the component: {e}"
+            ) from e
+        if d is None or len(d) == 0:
+            raise RuntimeError(
+                f"[stress_score] Yahoo download for {ticker} returned no data "
+                f"(window {start}..{end}, "
+                f"TAA_OFFLINE={os.environ.get('TAA_OFFLINE')!r}); aborting "
+                "instead of dropping the component."
+            )
+        if isinstance(d.columns, pd.MultiIndex):
+            d.columns = d.columns.get_level_values(0)
+        if "Close" not in d.columns:
+            raise RuntimeError(
+                f"[stress_score] Yahoo download for {ticker} returned no "
+                f"'Close' column (window {start}..{end}); aborting instead "
+                "of dropping the component."
+            )
+        raw = d["Close"]
+        if isinstance(raw, pd.DataFrame):
+            raw = raw.iloc[:, 0]
+        if raw.notna().sum() == 0:
+            raise RuntimeError(
+                f"[stress_score] Yahoo download for {ticker} returned only "
+                f"NaN closes (window {start}..{end}); aborting instead of "
+                "dropping the component."
+            )
+        return raw.reindex(idx).ffill()
 
     vix = _yahoo("^VIX")
     vix3m = _yahoo("^VIX3M")
     dxy = _yahoo("DX-Y.NYB")
 
     def _fred(sid):
+        # load_fred_with_fallback (forced-local by default, FORCE_LOCAL=True
+        # in data_loader) already raises RuntimeError when no data can be
+        # obtained; the old bare except swallowed that into an all-NaN
+        # series and the curve component vanished silently. Let it raise,
+        # naming the leg.
         try:
             s = load_fred_with_fallback(sid)
-            if s is None:
-                return pd.Series(np.nan, index=idx)
-            return pd.Series(s).reindex(idx).ffill()
-        except Exception:
-            return pd.Series(np.nan, index=idx)
+        except Exception as e:
+            raise RuntimeError(
+                f"[stress_score] FRED {sid} (yield-curve leg) unavailable; aborting instead of dropping the component."
+            ) from e
+        if s is None:
+            raise RuntimeError(
+                f"[stress_score] FRED {sid} (yield-curve leg) returned no "
+                "data; aborting instead of dropping the component."
+            )
+        s = pd.Series(s).reindex(idx).ffill()
+        if s.notna().sum() == 0:
+            raise RuntimeError(
+                f"[stress_score] FRED {sid} (yield-curve leg) is all-NaN "
+                f"over {start}..{end}; aborting instead of dropping the "
+                "component."
+            )
+        return s
 
     def _fred_daily(sid, idx, cache="./data/fred_daily_cache.csv"):
-        """Daily FRED fetch bypassing the monthly-resampled shared cache."""
-        import os
+        """Daily FRED fetch bypassing the monthly-resampled shared cache.
 
+        Fail-loud contract (Nov 2026, attempt-34 fix): the HY leg is
+        served from ``cache`` only while its tail is fresh (< 10 days
+        before the panel end). A stale/missing cache used to fall through
+        to a live FRED download whose failure was swallowed into an
+        all-NaN series — the whole HY component then vanished from the
+        score for the entire history. Now:
+        - fresh cache -> use it (no network), as before;
+        - stale/missing cache + offline (TAA_OFFLINE / TAA_DATA_DIR) ->
+          raise immediately WITHOUT attempting a download (under offline
+          the socket block makes a pandas_datareader download fail
+          deterministically, so attempting it could only fail);
+        - stale/missing cache + online -> attempt the download; on
+          failure raise naming the series, the cache staleness, and the
+          download error instead of degrading.
+        """
         import pandas_datareader.data as web
 
+        last_cached = None
+        gap_days = None
         try:
             if os.path.exists(cache):
                 c = pd.read_csv(cache, index_col=0, parse_dates=True)
                 if sid in c.columns:
                     s = c[sid].dropna()
-                    if len(s) > 200 and (idx[-1] - s.index[-1]).days < 10:
+                    if len(s) > 0:
+                        last_cached = s.index[-1]
+                        gap_days = (idx[-1] - s.index[-1]).days
+                    if len(s) > 200 and gap_days is not None and gap_days < 10:
                         return s.reindex(idx).ffill()
+        except Exception as e:
+            raise RuntimeError(
+                f"[stress_score] cannot read HY cache {cache} for {sid}; aborting instead of dropping the HY component."
+            ) from e
+        last_str = last_cached.date().isoformat() if last_cached is not None else "none"
+        if _offline_or_snapshot():
+            raise RuntimeError(
+                f"[stress_score] HY component {sid} unavailable offline: "
+                f"cache {cache} has no fresh tail (last value {last_str}, "
+                f"gap {gap_days} days vs panel end {idx[-1].date()}); "
+                "TAA_OFFLINE forbids the live FRED download, so the run "
+                "aborts instead of dropping the HY component."
+            )
+        try:
             d = web.DataReader(sid, "fred", start="1990-01-01")
             s = d[sid].dropna()
             if os.path.exists(cache):
@@ -275,8 +464,14 @@ def _load_inputs(start: str, end: str):
             os.makedirs(os.path.dirname(cache), exist_ok=True)
             c.to_csv(cache)
             return s.reindex(idx).ffill()
-        except Exception:
-            return pd.Series(np.nan, index=idx)
+        except Exception as e:
+            raise RuntimeError(
+                f"[stress_score] HY component {sid} unavailable: cache "
+                f"{cache} is stale (last value {last_str}, gap {gap_days} "
+                f"days vs panel end {idx[-1].date()}) and the live FRED "
+                f"download failed ({e}); aborting instead of dropping "
+                "the HY component."
+            ) from e
 
     hy = _fred_daily("BAMLH0A0HYM2", idx)
 
@@ -299,7 +494,14 @@ def _load_inputs(start: str, end: str):
 
 
 def _build_stress_frame(inp) -> pd.DataFrame:
-    """Component 0-100 frames (unlagged; lag applied in stress_score)."""
+    """Component 0-100 frames (unlagged; lag applied in stress_score).
+
+    The coverage thresholds below are for legitimate early-history gaps
+    only (e.g. VIX3M starts 2006-07-17, HY z-scores need 252d of history):
+    fetch failures never reach here — _load_inputs raises first. Any
+    component dropped here is therefore logged as a WARNING naming it,
+    so a future drop path is visible in the shard log instead of silent.
+    """
     idx = inp["index"]
     comps = {}
 
@@ -308,6 +510,14 @@ def _build_stress_frame(inp) -> pd.DataFrame:
     c1 = _map_term_structure(ratio)
     if c1.notna().sum() > 100:
         comps["term"] = c1
+    else:
+        print(
+            "[stress_score] WARNING: term component dropped "
+            f"(mapped non-NaN: {int(c1.notna().sum())} of {len(c1)}; "
+            "expected only for windows ending before ~2006, when VIX3M "
+            "history starts)",
+            flush=True,
+        )
 
     # 2. HY spread z-score (needs 252d history)
     hy = inp["hy"]
@@ -316,6 +526,19 @@ def _build_stress_frame(inp) -> pd.DataFrame:
         c2 = _map_z_hy(z)
         if c2.notna().sum() > 30:
             comps["hy"] = c2
+        else:
+            print(
+                "[stress_score] WARNING: hy component dropped "
+                f"(mapped non-NaN: {int(c2.notna().sum())} of {len(c2)} "
+                f"from {int(hy.notna().sum())} raw HY obs)",
+                flush=True,
+            )
+    else:
+        print(
+            "[stress_score] WARNING: hy component dropped "
+            f"(raw non-NaN: {int(hy.notna().sum())} of {len(hy)}; needs >300)",
+            flush=True,
+        )
 
     # 3. Dollar strength: 60d pct change, z vs 252d
     dxy = inp["dxy"]
@@ -325,6 +548,19 @@ def _build_stress_frame(inp) -> pd.DataFrame:
         c3 = _map_z_dollar(z)
         if c3.notna().sum() > 30:
             comps["dxy"] = c3
+        else:
+            print(
+                "[stress_score] WARNING: dxy component dropped "
+                f"(mapped non-NaN: {int(c3.notna().sum())} of {len(c3)} "
+                f"from {int(dxy.notna().sum())} raw DXY obs)",
+                flush=True,
+            )
+    else:
+        print(
+            "[stress_score] WARNING: dxy component dropped "
+            f"(raw non-NaN: {int(dxy.notna().sum())} of {len(dxy)}; needs >400)",
+            flush=True,
+        )
 
     # 4. Yield curve (monthly FRED, ffilled)
     if inp["gs10"].notna().sum() > 12 and inp["tb3m"].notna().sum() > 12:
@@ -332,6 +568,19 @@ def _build_stress_frame(inp) -> pd.DataFrame:
         c4 = _map_curve(spread)
         if c4.notna().sum() > 30:
             comps["curve"] = c4
+        else:
+            print(
+                "[stress_score] WARNING: curve component dropped "
+                f"(mapped non-NaN: {int(c4.notna().sum())} of {len(c4)})",
+                flush=True,
+            )
+    else:
+        print(
+            "[stress_score] WARNING: curve component dropped "
+            f"(GS10 non-NaN: {int(inp['gs10'].notna().sum())}, TB3MS "
+            f"non-NaN: {int(inp['tb3m'].notna().sum())}; each needs >12)",
+            flush=True,
+        )
 
     return pd.DataFrame(comps, index=idx)
 
@@ -346,6 +595,18 @@ class StressEnsemble(Algo):
         self.config = config if config is not None else {}
         self.mode = mode
         self.kind = ENSEMBLE_MODE_REGISTRY[mode]["kind"]
+        # Per-mode panel scope (Nov 24, 2026, defensive-extension program):
+        # the runner hands the module panel (all DATA_SOURCES tickers) and
+        # prepare_panel dropna-trims it, so without this BIL (2007) would
+        # bind stress_defensive_ext's window even though that mode never
+        # holds it. Scoping to the mode's own tickers is behavior-identical
+        # for the original modes (their tickers are the module panel minus
+        # VFISX, which they never hold) and lets the ext mode start
+        # 2006-01-12 (GLD binds, MIN_HISTORY_DAYS=300 rows).
+        _tk = (self.config.get("tickers") if isinstance(self.config, dict) else None) or ENSEMBLE_MODE_REGISTRY[mode][
+            "tickers"
+        ]
+        self.PANEL_UNIVERSE = {_tk["equity"], _tk["cash"], _tk["gold"]}
 
     @classmethod
     def from_registry(cls, mode: str = "stress_defensive", **kwargs):
@@ -375,7 +636,11 @@ class StressEnsemble(Algo):
         inp = _load_inputs(start, end)
         comps = _build_stress_frame(inp)
         if comps.empty or len(comps.columns) == 0:
-            return pd.Series(np.nan, index=inp["index"])
+            raise RuntimeError(
+                "[stress_score] no stress component survived for "
+                f"{start}..{end} (term/hy/dxy/curve all dropped); aborting "
+                "instead of returning an all-NaN score."
+            )
         # equal-weight the available components, then lag 1 day
         score = comps.mean(axis=1, skipna=True)
         n_comp = comps.notna().sum(axis=1)

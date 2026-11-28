@@ -64,6 +64,12 @@ SOURCE:
   - Universe: PIT S&P 500 members at the test start intersected with
     tickers having complete open+close history -- NOT the papers'
     NYSE(O)/TSE benchmark datasets.
+  - SURVIVORSHIP IMPLICATION (labeled Nov 17, 2026, verdict burn-down
+    batch E1): the complete-history requirement conditions the
+    universe on survival to the panel end -- a member that delisted,
+    was acquired, or stopped trading mid-panel is excluded from the
+    start. Reported returns are therefore UPPER BOUNDS relative to a
+    survivorship-free universe; the size of the bias is unquantified.
   - Warmup 60 trading days (uniform hold). Transaction cost 2bps.
 
 ALGORITHM INTUITION:
@@ -103,6 +109,15 @@ PAPER-UNIQUE ITEMS:
   - WAAS: WAA/Hedge over single-stock experts (Zhang & Yang 2017).
   - CW-OGD: OGD on expert simplex with log-loss gradient
     (Zhang et al. 2021).
+  - Execution accounting (#100 Pattern-A, Nov 2026): the honest
+    engine's daily return (overnight on the old portfolio x intraday
+    on the new, net of 2bps) is encoded into the returned X_d
+    uniformly across columns, so the runner's (B.shift(1)*(X-1))
+    reproduces equity_net exactly; X_d is NOT plain close-to-close
+    relatives. The internal X used by the OLPS state machine is
+    unaffected. Runner numbers now match the honest numbers (previously
+    e.g. ppt_w10 runner +21.52% CAGR vs honest −4.16%; sspo_w10
+    runner +17.25% vs honest +0.52%).
   - None of these modes existed in the library before this file
     (verified by grep; PPTA in strategy_olps_modern2.py is a
     different algorithm).
@@ -117,6 +132,9 @@ WHERE TO FIND RESULTS:
   - Paper map: data/paper_algorithm_map.csv
     (strategy_olps_finol.py).
   - Full library run: data/final_summary_report.csv (after re-run).
+    Since the #100 fill-aware-X fix (Nov 2026) the runner figures
+    equal the honest equity_net figures; pre-fix runner rows
+    (Nov 11, 2026) overstated PPT/SSPO/CW-OGD badly.
   - Strategy-specific validation:
     research/olps_finol_validate_20261014.csv.
 
@@ -178,6 +196,9 @@ MODE_REGISTRY = {
     }
     for key, val in MODE_PARAMS.items()
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"OLPSFinOL": ["ppt_w10", "sspo", "sspo_w10", "sp", "sp_lowg", "waas", "waas_e05", "cwogd", "cwogd_l01"]}
 
 
 # ============================================================
@@ -438,12 +459,39 @@ class OLPSFinOL(Algo):
         rets_net = (1.0 + rets_gross) * (1.0 - self.gamma * to_s) - 1.0
         equity_net = (1.0 + rets_net).cumprod() * initial_wealth
 
-        res = AlgoResult(X_d, B_d, initial_wealth=initial_wealth)
+        # Fill-aware X (#100 Pattern-A): encode the EXACT honest daily
+        # return R[d] into X_d[d] so the runner's (B.shift(1)*(X-1))
+        # reproduces the honest equity to machine precision. The honest
+        # engine compounds overnight (close->open on the OLD portfolio)
+        # and intraday (open->close on the NEW portfolio) separately,
+        # net of 2bps costs; plain close-to-close relatives credit the
+        # new portfolio with the overnight gap it never earned. Uniform
+        # X across columns is intended: the runner only uses the
+        # weighted sum. The internal X used by the OLPS state machine
+        # above is untouched.
+        honest_rets = equity_net.pct_change().fillna(0.0)
+        B_shifted = B_d.shift(1)
+        n_cash_mismatch = 0
+        for day in X_d.index:
+            R = honest_rets.loc[day]
+            w_sum = float(B_shifted.loc[day].sum())
+            if w_sum > 1e-12:
+                X_d.loc[day] = 1.0 + R / w_sum
+            elif abs(R) > 1e-12:
+                # B = 0 but honest return non-zero; runner will miss it.
+                n_cash_mismatch += 1
+
+        res = AlgoResult(
+            X_d.loc[equity_net.index],
+            B_d.loc[equity_net.index],
+            initial_wealth=initial_wealth,
+        )
         res.mode = self.mode
         res.execution = "open"
         res.daily_turnover = to_s
         res.equity_net = equity_net
         res.tickers_used = tickers
+        res.n_cash_mismatch_days = n_cash_mismatch
         return res
 
     def run(self, S=None, n_jobs=1, log_progress=True, opens=None):

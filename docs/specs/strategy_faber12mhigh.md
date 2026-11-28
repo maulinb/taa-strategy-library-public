@@ -119,13 +119,13 @@ from the input panel, the implementation raises `ValueError`.
 
 - **Rebalance frequency:** monthly; fully rebalanced every month-end.
 - **Signal → execution:** the signal computed from month-end T's close is
-  applied from the **next trading day** (T+1) — no lookahead. ⚠️ **This file
-  applies the one-day lag INTERNALLY:** `B_d = monthly.ffill().shift(1)` in
-  `run_daily_direct` — the only strategy in this batch that pre-shifts.
-  Convention A (runner applies `B.shift(1)`) would therefore double-lag this
-  strategy to T+2 if applied on top. **Reviewer action required:** reconcile
-  with the runner (either the runner must skip its shift for this mode, or
-  the internal shift must be removed so the file matches Convention A).
+  applied from the **next trading day** (T+1) — no lookahead. The file
+  returns decision-date-aligned B (Convention A) — the internal
+  `.shift(1)` in `run_daily_direct` was removed 2026-11-14 (Pattern-B
+  double-lag fix, cf. #81/PR #83); the runner's single `B.shift(1)`
+  supplies the one-day lag. Previously the file pre-shifted AND the
+  runner shifted again (T+2 under the runner). The "reviewer action
+  required" flag is resolved by this fix.
 - **Between signals:** target weights held constant (forward-filled) until the
   next signal. No intra-month trading.
 - **Costs:** none modeled.
@@ -150,11 +150,18 @@ if none held, base → 100% BIL, nocash → 1/5 each of the five.
 - No headline CAGR/Sharpe/MaxDD recorded in the file — the docstring states
   "Validation: no published performance numbers exist in the cited sources —
   our CAGR/Sharpe/MaxDD are reported standalone", but no figures are on file
-  vs the paper [needs review]. Observed episodes (from DRAWDOWN ANATOMY):
-  2021-22 whipsaw (−18.0% peak 2021-07-26 → trough 2022-01-27); Mar-2022
-  false-breakout whipsaw (−13.1%); 2013-14 taper-tantrum chop (−10.3%,
-  ~5-year underwater); 2008 full year +1.2% with −2.0% max intra-year
-  drawdown (filter failed everywhere early, sat in BIL).
+  vs the paper [needs review]. Post-fix runner trial 2026-11-14 (data asof
+  2026-11-13): faber12m_base 6.31% / 0.69 / −16.48% (was 5.29% / 0.58 /
+  −16.89%), faber12m_nocash 5.96% / 0.57 / −27.66% (was 4.58% / 0.43 /
+  −28.41%). Standalone full panel (2007-05-31 → 2026-11-14): base 7.50% /
+  0.88 / −16.48%, nocash 6.65% / 0.70 / −27.66%. Observed episodes
+  (post-fix, base mode, from DRAWDOWN ANATOMY): 2008 (−16.5%, peak
+  2008-07-02 → trough 2008-10-10, 50% DBC / 50% AGG at the peak);
+  COVID (−15.8%, 2020-02-14 → 2020-03-18); 2022-23 (−14.5%,
+  2022-06-09 → 2023-02-24, 100% DBC at the peak); 2011 (−13.8%,
+  2011-04-29 → 2011-08-08). The pre-fix episode list (2021-22 −18.0%,
+  Mar-2022 −13.1%, 2013-14 −10.3%, 2008 +1.2% / −2.0%) is contradicted
+  by the measured curve and is removed from the docstring.
 
 ## 11. Known deviations from the source
 
@@ -165,7 +172,8 @@ if none held, base → 100% BIL, nocash → 1/5 each of the five.
 4. **`faber12m_nocash`** is a library diagnostic mode, not in the paper.
 5. **Execution:** month-end signal applied from the next trading day
    (library no-lookahead convention); the paper's frequency/timing is
-   described qualitatively.
+   described qualitatively. The §8 double-lag was fixed 2026-11-14
+   (Convention A).
 
 ## 12. Pseudocode
 
@@ -187,7 +195,8 @@ for each signal date T in M (chronological):
 # Trim AFTER signal computation:
 S = max(first computable signal date, first valid BIL date)   # ≈ 2007-05-30
 daily track record = stripped all-tickers-valid frame from S;
-monthly weights forward-filled, then shifted by one trading day
-(!! internal shift — see §8 double-lag flag)
+monthly weights forward-filled, decision-date aligned (Convention A —
+the internal .shift(1) was removed 2026-11-14; the runner's B.shift(1)
+supplies the one-day lag — see §8)
 portfolio daily return: r(d) = Σ_i w_i(d-1) × (P_i(d)/P_i(d-1) − 1)
 ```

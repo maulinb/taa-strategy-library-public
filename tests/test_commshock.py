@@ -14,7 +14,10 @@ The headline mode is commshock_mom12_voltarget_top3 (the article's
 strongest variant). The article's tables are image-only, so the
 structural checks assert the article's claims in ordering form:
 vol-targeted momentum leads on Sharpe and MaxDD; 12M momentum beats
-equal-weight on CAGR/Sharpe.
+equal-weight on CAGR/Sharpe. The two modes folded in 2026-11-11 from
+the held-out qpcommport file (comm_ma24, comm_top2_voltarg) carry
+their own invariants: the MA mode can go all-cash and the 252-day
+vol-targeted Top-2 is partially in cash by construction.
 
 Run: python3 tests/test_commshock.py
 """
@@ -30,15 +33,37 @@ import pandas as pd  # noqa: E402
 import strategy_commshock as sc  # noqa: E402
 from strategy_commshock import COMMSHOCK_MODE_REGISTRY, MODE_REGISTRY, UNIVERSE, CommShock, _load_prices  # noqa: E402
 
-MODES = {"commshock_eq", "commshock_mom12_top3", "commshock_mom12_top4", "commshock_mom12_voltarget_top3"}
+MODES = {
+    "commshock_eq",
+    "commshock_mom12_top3",
+    "commshock_mom12_top4",
+    "commshock_mom12_voltarget_top3",
+    "comm_ma24",
+    "comm_top2_voltarg",
+}
 
-# Validated root run 2026-10-22 (2012-11-30 -> 2026-10-20, n=3492):
+# Validated root run 2026-10-22 (2012-11-30 -> 2026-10-20, n=3492);
+# folded modes verified 2026-11-11 (comm_ma24 2013-11-29 -> 2026-10-20,
+# n=3241; comm_top2_voltarg 2012-11-30 -> 2026-10-20, n=3492):
 # sane (loose) bounds per mode: (CAGR lo, hi, Sharpe lo, hi, MaxDD lo, hi)
 BOUNDS = {
     "commshock_eq": (0.00, 0.04, 0.05, 0.35, -0.60, -0.40),
     "commshock_mom12_top3": (0.03, 0.08, 0.20, 0.50, -0.55, -0.35),
     "commshock_mom12_top4": (0.02, 0.07, 0.15, 0.45, -0.60, -0.40),
     "commshock_mom12_voltarget_top3": (0.03, 0.08, 0.20, 0.50, -0.52, -0.32),
+    "comm_ma24": (0.06, 0.10, 0.35, 0.65, -0.40, -0.20),
+    "comm_top2_voltarg": (0.03, 0.08, 0.45, 0.75, -0.30, -0.15),
+}
+
+# (equity length, first date) per mode — the MA mode's 504-day SMA
+# warmup starts a year later than the other modes.
+EXPECTED_N = {
+    "commshock_eq": (3519, pd.Timestamp("2012-11-30")),
+    "commshock_mom12_top3": (3519, pd.Timestamp("2012-11-30")),
+    "commshock_mom12_top4": (3519, pd.Timestamp("2012-11-30")),
+    "commshock_mom12_voltarget_top3": (3519, pd.Timestamp("2012-11-30")),
+    "comm_ma24": (3268, pd.Timestamp("2013-11-29")),
+    "comm_top2_voltarg": (3519, pd.Timestamp("2012-11-30")),
 }
 
 
@@ -73,7 +98,7 @@ def main():
         raise AssertionError("unknown mode must raise")
     except ValueError:
         pass
-    print("registry: 4 modes construct via from_registry, registry unmutated")
+    print("registry: 6 modes construct via from_registry, registry unmutated")
 
     # --- self-loading declarations -------------------------------------
     assert CommShock.SELF_LOADING is True
@@ -93,18 +118,32 @@ def main():
         results[mode] = res
         assert list(res.B.columns) == UNIVERSE, mode
         assert list(res.X.columns) == UNIVERSE, mode
-        assert len(res.equity) == 3492, (mode, len(res.equity))
-        assert res.equity.index[0] == pd.Timestamp("2012-11-30"), mode
+        exp_n, exp_start = EXPECTED_N[mode]
+        assert len(res.equity) == exp_n, (mode, len(res.equity))
+        assert res.equity.index[0] == exp_start, mode
         assert np.isfinite(res.equity).all() and (res.equity > 0).all(), mode
-        # Fully invested after the start (no inadvertent cash months):
-        # every mode's weights sum to 1 on every day of the track record.
         sums = res.B.sum(axis=1)
-        assert np.allclose(sums, 1.0, atol=1e-9), (mode, float((sums - 1.0).abs().max()))
-        # Breadth caps
         held = (res.B > 1e-12).sum(axis=1)
-        breadth = MODE_REGISTRY[mode]["breadth"]
-        assert held.max() == breadth, (mode, int(held.max()))
-        assert held.min() == breadth, (mode, int(held.min()))
+        if mode in ("comm_ma24", "comm_top2_voltarg"):
+            # Folded modes CAN hold cash (qpcommport rules): the MA mode
+            # goes fully to cash when no name is above its SMA24, and
+            # the 252-day vol-targeted Top-2 keeps the residual in cash.
+            assert ((sums >= -1e-12) & (sums <= 1.0 + 1e-9)).all(), mode
+            if mode == "comm_ma24":
+                assert int(held.min()) == 0 and int(held.max()) == 10, mode
+                assert float((sums < 1e-12).mean()) > 0.0, "MA mode never all-cash?"
+            else:
+                assert int(held.min()) == 2 and int(held.max()) == 2, mode
+                assert float(sums.mean()) < 0.6, (mode, float(sums.mean()))
+        else:
+            # Fully invested after the start (no inadvertent cash months):
+            # every original mode's weights sum to 1 on every day of the
+            # track record.
+            assert np.allclose(sums, 1.0, atol=1e-9), (mode, float((sums - 1.0).abs().max()))
+            # Breadth caps
+            breadth = MODE_REGISTRY[mode]["breadth"]
+            assert held.max() == breadth, (mode, int(held.max()))
+            assert held.min() == breadth, (mode, int(held.min()))
         # Monthly rebalance only: weights can change on at most the 167
         # month-end decision days after the first. The eq baseline never
         # changes (always 10% x 10); equal-weight momentum changes only
@@ -112,6 +151,8 @@ def main():
         changes = int((res.B.diff().abs().sum(axis=1) > 1e-12).sum())
         if MODE_REGISTRY[mode]["variant"] == "eq":
             assert changes == 0, (mode, changes)
+        elif mode == "comm_ma24":
+            assert 50 <= changes <= 167, (mode, changes)
         elif MODE_REGISTRY[mode]["voltarget"]:
             assert changes >= 160, (mode, changes)
         else:
@@ -156,8 +197,18 @@ def main():
     assert d_vt > d_t3, "vol-targeted must have the shallower MaxDD vs top-3"
     print("structural: momentum > eq; vol-targeted leads Sharpe/MaxDD — PASS")
 
+    # --- folded modes (qpcommport rules): the 252-day vol-targeted Top-2
+    #     is the family's risk-adjusted leader and the MA mode beats the
+    #     eq baseline on CAGR/Sharpe with the second-shallowest MaxDD ---
+    c_ma, s_ma, d_ma = _stats(results["comm_ma24"].equity)
+    c_v2, s_v2, d_v2 = _stats(results["comm_top2_voltarg"].equity)
+    assert c_ma > c_eq and s_ma > s_eq, "MA filter must beat eq"
+    assert s_v2 > s_vt and d_v2 > d_vt, "252-day vol-targeted Top-2 must lead the family on Sharpe/MaxDD"
+    assert d_ma > d_t3, "MA filter must have a shallower MaxDD than top-3"
+    print("structural (folded): MA > eq; vol-targeted Top-2 leads family Sharpe/MaxDD — PASS")
+
     # --- runner accounting ----------------------------------------------
-    for mode in ("commshock_mom12_voltarget_top3", "commshock_eq"):
+    for mode in ("commshock_mom12_voltarget_top3", "commshock_eq", "comm_ma24", "comm_top2_voltarg"):
         res = results[mode]
         pr = (res.B.shift(1) * (res.X - 1.0)).sum(axis=1).dropna()
         eq_r = (1.0 + pr).cumprod()

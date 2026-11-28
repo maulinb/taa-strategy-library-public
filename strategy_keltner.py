@@ -13,7 +13,7 @@ SOURCE:
     lower band) variants.
   - Replication status: LABELED RECONSTRUCTION — faithful port of the
     channel math and both signal philosophies to our framework with
-    next-open execution and a BIL cash leg. No published CAGR/Sharpe
+    Convention-A close execution and a BIL cash leg. No published CAGR/Sharpe
     to validate against.
   - What we implemented: three modes on SPY daily bars.
     kc_revert: long SPY when Close re-enters above the lower band
@@ -23,8 +23,8 @@ SOURCE:
       when Close > channel midline (EMA20), else BIL.
   - Validation: run `python3 strategy_keltner.py`; per-mode CSV at
     data/keltner_validation_20261012.csv.
-  - Our deviations: next-open execution (signals at close t apply at
-    open t+1); BIL cash leg; SPY only; standard (20, 2.0, 10)
+  - Our deviations: Convention-A close execution (signals at close t,
+    positions effective from the next trading day); BIL cash leg; SPY only; standard (20, 2.0, 10)
     parameters.
 
 ALGORITHM INTUITION:
@@ -128,6 +128,9 @@ KC_MODE_REGISTRY = {
     },
 }
 MODE_REGISTRY = KC_MODE_REGISTRY
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"KeltnerChannel": ["kc_revert", "kc_breakout", "kc_mid"]}
 
 
 from taa_common.ohlc import _ohlc_from_closes, _ticker_ohlc

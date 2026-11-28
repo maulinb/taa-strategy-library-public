@@ -159,6 +159,9 @@ ABSORPTION_MODE_REGISTRY = {
 
 MODE_REGISTRY = ABSORPTION_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"AbsorptionRatio": ["absorption_3way", "absorption_binary"]}
+
 
 class AbsorptionRatio(Algo):
     PRICE_TYPE = "absolute"

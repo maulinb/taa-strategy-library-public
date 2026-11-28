@@ -22,6 +22,7 @@ Per-mode registry entries (both modes share the ticker roles):
 |---|---|---|---|
 | `consensus_full` | `SPY` | `BIL` | Consensus Canary (5-layer: slow+medium+fast+confirm+severity) |
 | `consensus_slow` | `SPY` | `BIL` | Consensus Canary (slow: layers 1+2+4, no fast whipsaw) |
+| `consensus_full_ext` | `SPY` | `TBILL` | Consensus Canary (5-layer: slow+medium+fast+confirm+severity), DTB3-accrued cash |
 
 Both modes: monthly SPY weight ∈ {0.0, 0.5, 1.0}; remainder to BIL.
 Weights always sum to 1.0 (hard `RuntimeError` otherwise).
@@ -274,3 +275,19 @@ SPY_w = min(SPY_w, where(spike, 0.5, 1.0)); BIL_w = 1 - SPY_w
 runner shifts B by 1 trading day (T+1 execution)
 portfolio daily return: r(d) = Σ_i w_i(d-1) × (P_i(d)/P_i(d-1) − 1)
 ```
+
+## _ext modes (Nov 25, 2026 — low-drawdown batch D2)
+
+Held BIL cash legs are replaced by the synthetic DTB3-accrued T-bill series
+(`TBILL`, built from FRED DTB3 via `load_fred_with_fallback(force_local=True)`,
+monthly rate DTB3%/12 spread geometrically across trading days, PIT-fixed;
+same construction as `strategy_shu_jump.py`). Signals, thresholds and
+allocations are identical to the originals; the only changes are the cash
+leg (and, where noted, same-index fund swaps). Originals untouched.
+All figures are total-return legs from the trial-2 FILE_FILTER grading run
+(end 2026-11-23); overlap is the overlap-window (original's window) CAGR
+difference vs the original's throttled runner figure.
+
+| Mode | Window | CAGR / Sharpe / MaxDD-d | Overlap dCAGR | Notes |
+|---|---|---|---|---|
+| `consensus_full_ext` | 1993-01-29->2026-11-23 | 9.25% / 0.8713 / -19.90% | +0.05pp | No discrepancy. |

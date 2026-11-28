@@ -208,6 +208,9 @@ VIXBACKWARD_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"VIXBackward": ["vixback_contra", "vixback_reentry"]}
+
 WARMUP_DAYS = 252  # minimum VIX history for the expanding percentile
 
 

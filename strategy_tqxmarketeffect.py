@@ -397,6 +397,17 @@ TQXME_MODE_REGISTRY = {
 
 MODE_REGISTRY = TQXME_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "TqxMarketEffect": [
+        "tqx_holgas_long8",
+        "tqx_holgas_long10",
+        "tqx_holenergy_short",
+        "tqx_holspy_long10",
+        "tqx_minifolio",
+    ],
+}
+
 BORROW_ANN = 0.01  # A5: 1%/yr borrow drag on short legs (cf. gayedvix2 DN)
 UGA_START = "2008-01-01"
 

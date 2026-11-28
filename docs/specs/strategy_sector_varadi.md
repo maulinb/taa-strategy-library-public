@@ -5,8 +5,10 @@
 AllocateSmartly —
 https://allocatesmartly.com/david-varadis-growth-and-inflation-sector-timing-a-wildcard-strategy/
 (verified live)
-**Replication status:** fully specified (survey verdict). Fixed baskets
-VALIDATED against the AllocateSmartly article (live page + PDF mirror).
+**Replication status:** labeled implementation. Fixed baskets
+VALIDATED against the AllocateSmartly article (live page + PDF mirror);
+the inflation rising/falling trigger (ratio vs 60-day MA) is ours —
+Varadi's exact trigger is undisclosed (see §11.1).
 **Spec scope:** the single mode `varadi_growth_inflation`. `main()` is a
 validation/plot harness (out of scope).
 
@@ -17,7 +19,7 @@ validation/plot harness (out of scope).
 | `varadi_growth_inflation` | Daily 2×2 regime: SPY 200-day trend × sector-implied expected inflation; one sector (or staples+bonds) held per quadrant |
 
 Per-mode parameters (`MODE_REGISTRY["varadi_growth_inflation"]`): only the
-`tiggers` dict (see §2) plus `label`. Key constants: `PERF_LB = 252`
+`tickers` dict (see §2) plus `label`. Key constants: `PERF_LB = 252`
 (basket rebasing window), `RATIO_MA = 60` (inflation-trigger MA),
 `TREND_LB = 200` (SPY trend window), `COST_BPS = 0.0002`.
 

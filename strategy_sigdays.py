@@ -154,6 +154,9 @@ SIGDAYS_MODE_REGISTRY: Dict[str, Dict] = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"SignificantDays": ["sigdays"]}
+
 
 @dataclass
 class SigDaysResults:

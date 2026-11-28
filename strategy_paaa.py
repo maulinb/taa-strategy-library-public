@@ -19,8 +19,11 @@ SOURCE:
         then average across the risky basket. THIS IS OUR INVENTION; the
         paper's exact momentum-index formula is not in our source
         material.
-      * Cash protection: when the momentum index < 0 -> 100% cash
+      * Cash protection: when the momentum index <= 0 -> 100% cash
         (T-bills, SHY); when > 0 -> hold the risky basket equal-weight.
+        (The == 0 boundary was assigned to cash on 2026-11-17; it
+        previously left an all-zero weight row. No historical month
+        sits exactly on the boundary.)
         THE THRESHOLD AND THE "100% CASH" SPEC ARE OUR INVENTION; the
         abstract only states that the strategy moves to cash protection
         in negative market periods.
@@ -34,6 +37,18 @@ SOURCE:
   - Validation: no published figures available to validate against (we
     lack the paper's performance tables). This file is kept as a labeled
     reconstruction and must never be attributed as a verified replication.
+  - EXTENDED MODE 2026-11-25 (low-drawdown audit §2, batch E2; NEW mode
+    only, originals unchanged): paaa_base_ext — same-index fund splice
+    VNQ→VGSIX (both MSCI US REIT). Seam: VGSIX first valid 1996-05-13;
+    _ext window starts 2004-04-30 (EEM Apr 2003 + 12m 12-1 momentum).
+    Measured overlap cost (total-return legs, 2004-09-29→2026-11-23):
+    VGSIX trails VNQ by −0.10pp/yr CAGR, monthly-return corr 0.994.
+    Runner-verified window/figures (paper map): Runner-verified
+    (FILE_FILTER trial run 2, Nov 25, 2026, EXIT=0, 79 runs, 0 omitted):
+    paaa_base_ext 2004-04-30→2026-10-31, 9.28%/0.84/MaxDD-d −21.83%
+    (MaxDD-m −21.83%), monthly leg (monthly series ends Oct 2026).
+    Overlap vs paaa_base (2005-09-30→2026-10-31) −0.01pp CAGR — PASS
+    (reproduces to the digit at 2dp).
 
 ALGORITHM INTUITION:
   Markets trend in the short run but reverse or crash fast enough that a
@@ -62,7 +77,7 @@ WHEN IT DOESN'T:
 PAPER-UNIQUE ITEMS:
   - Composite 12-1 momentum index (avg of trailing 12m / 6m / 3m returns,
     skipping the latest month) averaged across SPY, EFA, EEM, VNQ.
-  - Binary trigger: index > 0 -> equal-weight risky basket; index < 0 ->
+  - Binary trigger: index > 0 -> equal-weight risky basket; index <= 0 ->
     100% SHY. No partial hedges, no bands.
   - Monthly rebalance, month-end signals, next-open execution
     (Convention A).
@@ -124,7 +139,7 @@ from taa_common.loaders import read_price_csv
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
 # from the FRED caches; parquet/csv are files.
 DATA_SOURCES = {
-    "yahoo": ["EEM", "EFA", "SHY", "SPY", "VNQ"],
+    "yahoo": ["EEM", "EFA", "SHY", "SPY", "VGSIX", "VNQ"],
     "fmp": [],
     "fred": [],
     "parquet": [],
@@ -163,6 +178,33 @@ PAAA_MODE_REGISTRY = {
     },
 }
 
+# --- Low-drawdown _ext mode (Nov 25, 2026; lowdd_ext audit §2,
+# batch E2) --- Same-index fund splice: VNQ→VGSIX (both track the MSCI
+# US REIT index; mutual fund vs ETF). Seam: VGSIX first valid
+# 1996-05-13; the _ext window starts 2004-04-30 (next binder EEM Apr
+# 2003 + 12m 12-1 momentum). Measured overlap cost (total-return legs,
+# 2004-09-29→2026-11-23): VGSIX trails VNQ by −0.10pp/yr CAGR,
+# monthly-return corr 0.994. Original modes untouched. No PANEL_UNIVERSE
+# needed: run() ignores the handed panel (loads its own tickers from
+# taa_prices.csv) and required_tickers() already declares the mode's
+# tickers.
+PAAA_MODE_REGISTRY["paaa_base_ext"] = {
+    "label": "PAAA (Bellu & Conversano 2020, labeled reconstruction): "
+    "12-1 composite momentum index over SPY/EFA/EEM/VGSIX; "
+    "index > 0 -> equal-weight risky basket, index < 0 -> "
+    "100% SHY cash protection [extended: VNQ→VGSIX splice]",
+    "citation": "Bellu & Conversano (2020), Finance Research Letters "
+    "32, doi:10.1016/j.frl.2019.01.007. LABELED "
+    "RECONSTRUCTION: momentum-index formula, cash trigger, "
+    "and universe are our spec from the abstract; exact "
+    "paper figures unavailable.",
+    "protect": True,
+    "tickers": {"risky": ["SPY", "EFA", "EEM", "VGSIX"], "cash": CASH},
+}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"PAAA": ["paaa_base", "paaa_noprotect", "paaa_base_ext"]}
+
 
 # ============================================================
 # DATA
@@ -170,11 +212,14 @@ PAAA_MODE_REGISTRY = {
 _px_cache = {}
 
 
-def _load_prices():
-    if "px" in _px_cache:
-        return _px_cache["px"]
-    px = read_price_csv(ensure_cache("taa_prices.csv"), RISKY + [CASH])
-    _px_cache["px"] = px
+def _load_prices(cols=None):
+    if cols is None:
+        cols = RISKY + [CASH]
+    key = tuple(cols)
+    if key in _px_cache:
+        return _px_cache[key]
+    px = read_price_csv(ensure_cache("taa_prices.csv"), list(cols))
+    _px_cache[key] = px
     return px
 
 
@@ -193,43 +238,51 @@ class PAAA(Algo):
         if key not in PAAA_MODE_REGISTRY:
             raise ValueError(f"Unknown PAAA mode: {key}")
         cfg = PAAA_MODE_REGISTRY[key].copy()
-        tickers = cfg.pop("tickers")
-        algo = PAAA(mode=key, **cfg, **kwargs)
-        algo.tickers = tickers
-        return algo
+        tickers = kwargs.pop("tickers", cfg.pop("tickers"))
+        return PAAA(mode=key, tickers=tickers, **cfg, **kwargs)
 
     def required_tickers(self):
-        return ["SPY", "EFA", "EEM", "VNQ", CASH]
+        return self.risky + [self.cash]
 
-    def __init__(self, mode="paaa_base", protect=True, **kwargs):
+    def __init__(self, mode="paaa_base", protect=True, tickers=None, **kwargs):
         super().__init__(**kwargs)
         self.mode = mode
         self.protect = protect
+        t = dict(tickers) if tickers is not None else dict(PAAA_MODE_REGISTRY[mode]["tickers"])
+        self.tickers = t
+        self.risky = list(t["risky"])
+        self.cash = t["cash"]
+        self.investable = self.risky + [self.cash]
 
     def _monthly_weights(self, px: pd.DataFrame) -> pd.DataFrame:
         me = px[px.notna().any(axis=1)].resample("ME").last()
         # 12-1 formation: skip the most recent month (PIT by construction).
-        r12 = me[RISKY].pct_change(12, fill_method=None).shift(1)
-        r6 = me[RISKY].pct_change(6, fill_method=None).shift(1)
-        r3 = me[RISKY].pct_change(3, fill_method=None).shift(1)
+        r12 = me[self.risky].pct_change(12, fill_method=None).shift(1)
+        r6 = me[self.risky].pct_change(6, fill_method=None).shift(1)
+        r3 = me[self.risky].pct_change(3, fill_method=None).shift(1)
         comp = (r12 + r6 + r3) / 3.0  # per-asset composite
         idx = comp.mean(axis=1)  # basket-wide momentum index
-        cols = RISKY + [CASH]
+        cols = self.risky + [self.cash]
         Bm = pd.DataFrame(0.0, index=me.index, columns=cols)
         valid = comp.notna().all(axis=1)  # need full 12m history: PIT
         long_mask = valid & (idx > 0)
-        cash_mask = valid & (idx < 0) if self.protect else None
-        Bm.loc[long_mask, RISKY] = 1.0 / len(RISKY)
+        # idx == 0 exactly -> cash (fixed 2026-11-17): the row used to
+        # match neither mask and stayed all-zero (a 0% month earning
+        # nothing, not even the cash rate). No historical month has
+        # idx == 0.0 (min |idx| = 1.5e-4 over 254 valid months), so
+        # this closes an undefined edge without changing any result.
+        cash_mask = valid & (idx <= 0) if self.protect else None
+        Bm.loc[long_mask, self.risky] = 1.0 / len(self.risky)
         if self.protect:
-            Bm.loc[cash_mask, CASH] = 1.0
+            Bm.loc[cash_mask, self.cash] = 1.0
         else:
             # no protection: exactly idx <= 0 rows stay in the basket
-            Bm.loc[valid & ~long_mask, RISKY] = 1.0 / len(RISKY)
+            Bm.loc[valid & ~long_mask, self.risky] = 1.0 / len(self.risky)
         Bm = Bm.loc[valid]
         return Bm
 
     def run_monthly_direct(self, initial_wealth=1.0) -> AlgoResult:
-        px = _load_prices()
+        px = _load_prices(self.risky + [self.cash])
         Bm = self._monthly_weights(px)
         me = px[px.notna().any(axis=1)].resample("ME").last()
         r = me.pct_change(fill_method=None).loc[Bm.index]

@@ -110,7 +110,7 @@ import pandas as pd
 from algo import Algo
 from data.ensure_cache import ensure_cache
 from result import AlgoResult
-from taa_common.loaders import spy_with_rf
+from taa_common.loaders import _load_holidays, spy_with_rf
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
@@ -148,6 +148,9 @@ PREHOLIDAY_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"PreHoliday": ["prehol_spy", "prehol_spy_zero"]}
+
 
 # ============================================================
 # DATA
@@ -161,12 +164,6 @@ def _load_prices():
     px = spy_with_rf(ensure_cache("taa_prices.csv"), ensure_cache("french_rf_daily.parquet"), CASH_ANN)
     _px_cache["px"] = px
     return px
-
-
-def _load_holidays():
-    return pd.DatetimeIndex(
-        pd.read_csv(ensure_cache("nyse_scheduled_holidays.csv"), parse_dates=["date"])["date"].values
-    )
 
 
 def _prehol_mask(dates):

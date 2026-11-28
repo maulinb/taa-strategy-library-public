@@ -182,6 +182,9 @@ TURTLE_MULTI_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"TurtleMulti": ["turtle_multi_s2", "turtle_multi_s2_ls", "turtle_multi_s1", "turtle_multi_s1_ls"]}
+
 
 # ============================================================
 # DATA

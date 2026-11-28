@@ -261,6 +261,7 @@ if REPO_ROOT not in sys.path:
 from algo import Algo  # noqa: E402
 from data.ensure_cache import ensure_cache  # noqa: E402
 from result import AlgoResult  # noqa: E402
+from taa_common.metrics import perf_stats  # noqa: E402
 from trading_calendar import last_trading_days  # noqa: E402
 
 HERE = REPO_ROOT
@@ -324,6 +325,9 @@ CASHTRIGGER_MODE_REGISTRY = {
 
 MODE_REGISTRY = CASHTRIGGER_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"CashTrigger": ["cashtrigger_standard", "cashtrigger_shy_defense"]}
+
 _BOND_ROLES = ["bond_tlt", "bond_jnk", "bond_mub", "bond_shy"]
 
 
@@ -355,19 +359,16 @@ def _load_panel(tickers: dict) -> pd.DataFrame:
 
 
 def _stats(equity: pd.Series) -> dict:
-    yrs = (equity.index[-1] - equity.index[0]).days / 365.25
-    cagr = float(equity.iloc[-1] ** (1.0 / yrs) - 1.0) if yrs > 0 else 0.0
-    r = equity.pct_change().dropna()
-    sharpe = float(r.mean() / r.std() * np.sqrt(252.0)) if r.std() > 0 else 0.0
+    # Canonical definitions, proposal #34
+    s = perf_stats(equity)
     dd = equity / equity.cummax() - 1.0
-    maxdd = float(dd.min())
     trough = dd.idxmin()
     peak = equity.loc[:trough].idxmax()
     return {
-        "cagr": cagr,
-        "vol": float(r.std() * np.sqrt(252.0)),
-        "sharpe": sharpe,
-        "maxdd": maxdd,
+        "cagr": float(s["CAGR"]),
+        "vol": float(s["Vol"]),
+        "sharpe": float(s["Sharpe"]),
+        "maxdd": float(s["MaxDD"]),
         "peak": peak,
         "trough": trough,
     }

@@ -65,15 +65,18 @@ def main():
     print(f"[pull_scoutd_oct2026] downloading {len(TICKERS)} tickers from Yahoo (start={START}) ...", flush=True)
     d = yf.download(TICKERS, start=START, auto_adjust=False, progress=False, group_by="ticker")
     frames = {}
+    missing = []
     for t in TICKERS:
         try:
             sub = d[t]
         except KeyError:
             print(f"[pull_scoutd_oct2026] WARNING: no data for {t}")
+            missing.append(t)
             continue
         sub = sub.dropna(how="all")
         if sub.empty:
             print(f"[pull_scoutd_oct2026] WARNING: empty data for {t}")
+            missing.append(t)
             continue
         adj = sub["Adj Close"].astype(float)
         ratio = (adj / sub["Close"].astype(float)).replace([float("inf"), float("-inf")], float("nan"))
@@ -83,9 +86,13 @@ def main():
     out = pd.DataFrame(frames).sort_index()
     out.index = pd.to_datetime(out.index)
     out = out[~out.index.duplicated(keep="first")]
+    if missing:
+        raise SystemExit(f"[pull_scoutd_oct2026] no data for {missing}; not writing a partial cache.")
     if out.empty:
         raise SystemExit("[pull_scoutd_oct2026] download returned no rows (rate-limited?); not writing an empty cache.")
-    out.to_parquet(OUT)
+    from atomic_io import atomic_write_parquet
+
+    atomic_write_parquet(out, OUT)
     print(
         f"[pull_scoutd_oct2026] wrote {OUT} ({len(out)} rows, "
         f"{out.index[0].date()} -> {out.index[-1].date()}, "

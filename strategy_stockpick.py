@@ -124,6 +124,7 @@ from algo import Algo
 from data.ensure_cache import ensure_cache
 from data.investable_universe import members_on
 from result import AlgoResult
+from taa_common.signals import _num
 from trading_calendar import month_end
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -222,6 +223,21 @@ STOCKPICK_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "StockPick": [
+        "piotroski_momentum",
+        "piotroski_momentum_q",
+        "piotroski_momentum_m",
+        "piotroski_only",
+        "momentum_only",
+        "pm_3m_q",
+        "pm_6m_q",
+        "pm_3m_m",
+        "pm_6m_m",
+    ],
+}
+
 
 # ============================================================
 # DATA LOADING
@@ -293,10 +309,6 @@ def _stmt_frame(df, symbol, stmt):
     sub = df.iloc[pos if pos is not None else []].copy()
     sub = sub.sort_values("date").drop_duplicates("date", keep="last")
     return sub.set_index("date")
-
-
-def _num(s):
-    return pd.to_numeric(s, errors="coerce")
 
 
 def compute_annual_fscores(symbols=None):

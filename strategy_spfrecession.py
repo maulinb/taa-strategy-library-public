@@ -127,6 +127,16 @@ WHERE TO FIND RESULTS:
   - Strategy-specific: none — see paper map and full library run
   - Plots: plots/ (dashboard PNGs named by strategy)
 
+_ext MODES (Nov 25, 2026 - low-drawdown batch D2):
+  - spf_recession_ext: BIL cash leg -> synthetic DTB3-accrued TBILL. Stress throttle 0.5 inherited from the original (Oct-10 test; same signals, DTB3 cash leg). Signals, thresholds and allocations identical to the original. Full-window 6.38%/0.9367/-12.79% (2002-09-02->2026-11-23). Overlap vs original: +0.05pp CAGR. Throttle 0.5 inherited; decomposition reproduces runner curve to 0.0 max|diff|.
+  Cash leg construction (all _ext modes): synthetic DTB3-accrued T-bill
+  series (TBILL) built from FRED DTB3 via load_fred_with_fallback
+  (force_local=True), monthly rate DTB3%/12 spread geometrically across
+  trading days, accruing at the prior month-end rate (PIT-fixed; same
+  construction as strategy_shu_jump.py). Standalone check 2007-05-30 to
+  2026-11-23: TBILL 1.52% vs BIL 1.41%/yr (+0.11pp, expense-ratio level).
+  Originals untouched by construction.
+
 MAINTENANCE NOTE FOR AI AGENTS:
   If you modify this strategy's logic, thresholds, universe, rebalance
   rules, or data sources, you MUST update the documentation sections
@@ -142,6 +152,7 @@ MAINTENANCE NOTE FOR AI AGENTS:
 """
 
 import os
+from functools import lru_cache
 
 import numpy as np
 import pandas as pd
@@ -165,7 +176,35 @@ SPF_MODE_REGISTRY = {
             "1981Q3-1991Q4, always IEF before), else BIL cash"
         ),
     },
+    # _ext mode (low-drawdown extension, Nov 25 2026, batch D2): the held
+    # BIL cash leg (bond leg when rate expectations rise; 100% of the
+    # portfolio when risk-off AND the bond leg is cash) is the synthetic
+    # DTB3-accrued T-bill series ("TBILL", built in run() from FRED
+    # DTB3 — same construction as strategy_shu_jump.py), so the track
+    # record extends to IEF inception (2002-07-30; first computable
+    # signal Aug 2002, graded window from 2002-09-01) with no duration
+    # change. SPF signals, the 60/40 split, and the bond-leg rule are
+    # identical to the original; only the cash leg's return series
+    # changes (DTB3 ≈ BIL + ~0.13pp/yr, the fund's expense ratio —
+    # measured overlap cost in the docstring). Throttle 0.5 locked in
+    # (same as the original — see data/stress_throttle_map.csv).
+    "spf_recession_ext": {
+        "tickers": {"equity": "SPY", "bond": "IEF", "cash": "TBILL"},
+        "label": "SPF Recession Probability, extended (DTB3 cash)",
+        "fred": ["DTB3"],
+        "citation": (
+            "AllocateSmartly reinterpretation of Sun (SSRN) SPF recession "
+            "indicator: quarterly avg(RECESS2..4) vs lagged avg(RECESS3..5); "
+            "risk-on = 60% SPY / 40% bond leg, else 100% bond leg; bond leg "
+            "= IEF iff avg(TBOND3..5) <= lagged avg(TBOND4..6) (TBILL "
+            "1981Q3-1991Q4, always IEF before), else TBILL cash. _ext: held "
+            "cash is the DTB3-accrued synthetic T-bill series, not the BIL fund."
+        ),
+    },
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"SPFRecession": ["spf_recession", "spf_recession_ext"]}
 
 # Signal months -> SPF quarter (AS: survey assumed released in month 2 of
 # each quarter).
@@ -178,10 +217,54 @@ SIGNAL_QUARTER = {2: 1, 5: 2, 8: 3, 11: 4}
 DATA_SOURCES = {
     "yahoo": ["BIL", "IEF", "SPY"],
     "fmp": [],
-    "fred": [],
+    "fred": ["DTB3"],
     "parquet": [],
     "csv": ["spf_recession_tbond.csv"],
 }
+
+
+def _repo_data_path(*parts):
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", *parts)
+
+
+@lru_cache(maxsize=1)
+def _load_dtb3():
+    """Daily 3-month T-bill rate (annualized %, FRED DTB3), local cache."""
+    from data_loader import load_fred_with_fallback
+
+    dtb3 = load_fred_with_fallback("DTB3", csv_path=_repo_data_path("fred_cache.csv"), force_local=True)
+    if dtb3 is None or dtb3.dropna().empty:
+        raise ValueError("FRED DTB3 unavailable — cannot build T-bill leg.")
+    return dtb3.ffill()
+
+
+def _synthetic_tbill_prices(dates: pd.DatetimeIndex, dtb3: pd.Series) -> pd.Series:
+    """Daily synthetic T-bill total-return price series.
+
+    Same PIT-fixed construction as strategy_shu_jump.py: monthly simple
+    return = (DTB3 annualized %) / 12, spread evenly (geometric) across
+    the month's trading days, accruing at the rate observed at the end of
+    month m-1 — the rate actually known when month m begins. Validated
+    Nov 2026: 1.52% CAGR vs BIL's 1.39% over 2007-05-30→2026-11-10
+    (gap ≈ BIL's expense ratio; the synthetic series carries no fund fee).
+    """
+    dtb3 = dtb3.reindex(dates).ffill().bfill()
+    me = dtb3.dropna(how="all").groupby(dtb3.dropna(how="all").index.to_period("M")).tail(1)
+    me.index = pd.DatetimeIndex(me.index).to_period("M").to_timestamp("M")
+    monthly_ret = me / 100.0 / 12.0
+    # Shift by one month: month m's accrual uses month m-1's month-end
+    # rate. The first month has no prior rate; the bfill below covers
+    # that single edge month.
+    monthly_ret = monthly_ret.set_axis(monthly_ret.index.to_period("M")).shift(1)
+    monthly_ret.index = monthly_ret.index.to_timestamp("M")
+    month_end = dates.to_period("M").to_timestamp("M")
+    months = pd.DatetimeIndex(sorted(set(month_end)))
+    r_m = monthly_ret.reindex(months).ffill().bfill()
+    n_days = month_end.value_counts()
+    r_m_day = r_m.reindex(month_end).to_numpy()
+    n_day = n_days.reindex(month_end).to_numpy()
+    r_d = (1.0 + r_m_day) ** (1.0 / n_day) - 1.0
+    return pd.Series(1.0 + r_d, index=dates).cumprod()
 
 
 # ============================================================
@@ -387,6 +470,14 @@ class SPFRecession(Algo):
         return res
 
     def run(self, S, n_jobs=1, log_progress=True):
+        if self.cash == "TBILL":
+            # _ext mode: the held cash leg is the synthetic DTB3-accrued
+            # T-bill series, built here over the handed panel's index.
+            # Select equity+bond first, so run()'s strip below cannot
+            # re-bind the mode to the BIL fund's 2007 inception.
+            # Originals (cash == "BIL") are untouched.
+            S = S[[self.equity, self.bond]].copy()
+            S[self.cash] = _synthetic_tbill_prices(S.index, _load_dtb3())
         S_clean, _ = self.strip_until_all_tickers_valid(S)
         return self.run_daily_direct(S_clean)
 

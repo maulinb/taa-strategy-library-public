@@ -18,6 +18,23 @@ SOURCE:
     equivalents); no per-asset 10m SMA gate — the book's GTAA does not
     use one (that gate belongs to the "QTAA" variant). T-bills modeled by
     BIL (live since 2007), which binds the backtest start.
+  - EXTENDED MODE 2026-11-24 (defensive-extension audit §2, pushed to the
+    honest pre-GFC limit per Maulin's Nov 24 12:54 amendment; NEW mode only,
+    original ivy_top3_base unchanged): ivy_top3_base_ext swaps the bills
+    leg BIL→VFISX and the commodity leg DBC→PCRIX (PIMCO CommodityRealReturn,
+    2002; different commodity index + TIPS collateral — monthly-ret corr
+    0.907 vs DBC, overlap cost dCAGR -0.65pp, disclosed). CAVEAT: BIL is
+    HELD here (failed-gate slots park in bills), so VFISX changes what
+    defensive means — VFISX is 1–5y Treasuries (~2y duration) vs BIL 1–3mo
+    bills; 2022: VFISX −4.7% vs BIL +1.4%; VFISX worst drawdown −6.87% vs
+    BIL −0.78%. Window → 2005-09-30 (binder VNQ 2004-09-29 + 13 month-end
+    closes). Runner-verified: 7.54%/0.67/−19.56% daily (−17.71% monthly).
+    MaxDDs are reported on BOTH daily and monthly bases — do not compare
+    across bases (attempt-37 figures are monthly-basis). NOTE: the first
+    runner trial showed ivy_top3_base_ext starting 2008-05-30 — the module
+    DATA_SOURCES still lists BIL, which bound the panel; fixed by setting
+    PANEL_UNIVERSE on the class (per-mode panel scoping, same opt-in as
+    GEMExact).
   - Validation: measured in main() on first clean run; figures to be
     recorded here (see WHERE TO FIND RESULTS).
 
@@ -132,7 +149,7 @@ from trading_calendar import month_end
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
 # from the FRED caches; parquet/csv are files.
 DATA_SOURCES = {
-    "yahoo": ["AGG", "BIL", "DBC", "EFA", "SPY", "VNQ"],
+    "yahoo": ["AGG", "BIL", "DBC", "EFA", "PCRIX", "SPY", "VFISX", "VNQ"],
     "fmp": [],
     "fred": [],
     "parquet": [],
@@ -155,6 +172,27 @@ MODE_PARAMS = {
         "top_n": 3,
         "label": "Ivy Portfolio GTAA — faithful top-3 (Faber & Richardson 2009)",
     },
+    # Defensive-extension mode (Nov 24, 2026; audit §2, pushed to the
+    # honest pre-GFC limit per Maulin's Nov 24 12:54 amendment). NEW mode
+    # only; the original ivy_top3_base is untouched. Proxy chain, all real
+    # funds, all labeled: bills BIL→VFISX (see CAVEAT below) and
+    # commodities DBC→PCRIX (PIMCO CommodityRealReturn, 2002; different
+    # commodity index + TIPS collateral vs DBC — monthly-ret corr 0.907,
+    # overlap cost vs DBC: dCAGR -0.65pp, disclosed). Window → 2005-09-30
+    # (binder: VNQ 2004-09-29 + 13 month-end closes). Further extension
+    # would need a pre-2004 REIT proxy for VNQ — not attempted.
+    "ivy_top3_base_ext": {
+        "tickers": {
+            "us_stocks": "SPY",  # US stocks (book: VTI)
+            "foreign": "EFA",  # foreign developed stocks (book: VEU)
+            "bonds": "AGG",  # US aggregate bonds (book: BND)
+            "reits": "VNQ",  # US REITs
+            "commodities": "PCRIX",  # commodities proxy (was DBC)
+            "bills": "VFISX",  # T-bills proxy: failed-gate destination (was BIL)
+        },
+        "top_n": 3,
+        "label": "Ivy Portfolio GTAA — faithful top-3 (Faber & Richardson 2009) [extended: PCRIX/VFISX proxy]",
+    },
 }
 
 
@@ -176,6 +214,14 @@ class IvyTop3(Algo):
         self.investable = sorted(set(self.assets) | {self.bills})
         self.tickers = list(self.investable)
         self.all_assets = list(self.investable)
+        # Runner restricts its panel to these columns (per-mode panel
+        # scoping, same opt-in as GEMExact): without this, the module's
+        # DATA_SOURCES (which still lists BIL for the original mode) would
+        # bind the _ext mode's panel to BIL's 2007 inception and void the
+        # extension (Nov 24, 2026: trial showed ivy_top3_base_ext starting
+        # 2008-05-30 instead of its extended 2005-09-30 start before this
+        # was set).
+        self.PANEL_UNIVERSE = set(self.investable)
 
     @classmethod
     def from_registry(cls, mode="ivy_top3_base", **kwargs):
@@ -260,6 +306,9 @@ class IvyTop3(Algo):
 
 
 MODE_REGISTRY = {k: IvyTop3 for k in MODE_PARAMS}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"IvyTop3": ["ivy_top3_base", "ivy_top3_base_ext"]}
 
 
 def main():

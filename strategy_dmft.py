@@ -393,6 +393,9 @@ DMFT_MODE_REGISTRY = {
 
 MODE_REGISTRY = DMFT_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"Dmft": ["dmft_base", "dmft_monthly", "dmft_smallcap"]}
+
 
 @dataclass
 class DmftResults:

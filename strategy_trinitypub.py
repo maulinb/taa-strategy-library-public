@@ -234,6 +234,7 @@ if _ROOT not in sys.path:
 
 from algo import Algo  # noqa: E402
 from data.ensure_cache import ensure_cache  # noqa: E402
+from taa_common.metrics import stats_monthly_dd as _stats
 
 # Explicit data sources (declare-then-use): the strategy self-loads
 # the scoutd daily panel (data/scoutd_oct2026_daily.parquet, builder
@@ -273,6 +274,9 @@ MODE_REGISTRY = {
         },
     },
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"TrinityPubAlgo": ["trinity_dynamic"]}
 
 _CACHE = {}
 
@@ -339,34 +343,6 @@ def _run_monthly():
     # Decision-date-aligned weights: w[k+1] was decided at months[k].
     weights = pd.DataFrame(w[1:], index=months.index[:-1], columns=cols)
     return port, months, cash_frac, weights
-
-
-def _stats(rets):
-    r = pd.Series(rets).dropna()
-    if len(r) == 0:
-        return {"n": 0, "cagr": np.nan, "sharpe": np.nan, "maxdd": np.nan}
-    eq = (1 + r).cumprod()
-    yrs = len(r) / 12
-    cagr = eq.iloc[-1] ** (1 / yrs) - 1 if yrs > 0 else np.nan
-    vol = r.std(ddof=1) * np.sqrt(12)
-    sharpe = (r.mean() * 12) / vol if vol > 0 else np.nan
-    maxdd = (eq / eq.cummax() - 1).min()
-    dd = eq / eq.cummax() - 1
-    trough = dd.idxmin()
-    peak = eq.loc[:trough].idxmax()
-    rec = eq.loc[trough:]
-    rec = rec[rec >= eq.loc[peak]]
-    rec_date = rec.index[0] if len(rec) else pd.NaT
-    return {
-        "n": int(len(r)),
-        "cagr": cagr,
-        "sharpe": sharpe,
-        "maxdd": maxdd,
-        "final_equity": float(eq.iloc[-1]),
-        "dd_peak": peak,
-        "dd_trough": trough,
-        "dd_recover": rec_date,
-    }
 
 
 class TrinityPubResults:

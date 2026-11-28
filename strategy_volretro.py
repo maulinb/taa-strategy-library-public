@@ -67,7 +67,24 @@ SPY/BIL in adapmom. They are applied here UNCHANGED — no per-strategy
 re-tuning (that would be overfitting). If they don't transfer, the verdict
 says so.
 
-MODES (10): {gem,haa_simple,faa,daa,paa}_{fixed,voladapt}
+MODES (13): {gem,haa_simple,faa,daa,paa}_{fixed,voladapt} + {daa,faa,paa}_fixed_ext
+(extended-window modes, Nov 24 2026 — see below).
+
+EXTENDED-WINDOW MODES (defensive-extension program, Nov 24, 2026):
+  daa_fixed_ext, faa_fixed_ext, paa_fixed_ext — the same fixed-lookback
+  rules run on per-mode universe panels (PANEL_UNIVERSE, declared only
+  for these three modes). The originals were bound by the module-wide
+  shared panel (VEA, Jul 2007) although no fixed mode holds VEA, so all
+  three started 2008-08-29 regardless of their own universe. daa/paa
+  keep their own universes (zero fidelity cost — post-2008-08-29 signals
+  bit-identical to the originals); faa proxies VEA->EFA + BND->AGG.
+  Re-verified runner-path (Nov 24 panel, -> 2026-11-23): daa_fixed_ext
+  8.02% / 1.02 / -15.66% from 2003-08-29 (original 6.35% / -15.66% from
+  2008-08-29, attempt-37); paa_fixed_ext 7.60% / 0.65 / -16.98% from
+  2007-03-30 (original 6.87% / -16.98%); faa_fixed_ext 7.10% / 0.84 /
+  -11.58% from 2007-03-30 (original 6.36% / -10.36%). All three return
+  to the strict GFC set. Base modes deliberately keep no PANEL_UNIVERSE
+  — their published windows are unchanged.
 
 ALGORITHM INTUITION:
   Bets that the momentum signal itself should adapt to market conditions: fast signals in calm markets (catch trends early), slow signals in volatile markets (avoid whipsaws). Volatility regimes determine the optimal lookback, not fixed rules.
@@ -219,8 +236,51 @@ for _s in STRATEGIES:
     }
 del _s, _lbl
 
+# Extended-window proxy modes (defensive-extension program, Nov 24 2026).
+# Same fixed-lookback rules on per-mode universe panels (PANEL_UNIVERSE):
+# the originals were bound by the module-wide shared panel (VEA, Jul 2007)
+# although no fixed mode holds VEA. daa/paa keep their own universes
+# (zero fidelity cost); faa proxies VEA->EFA + BND->AGG. Originals untouched.
+# Format: ext mode -> (base strat, ticker proxy map).
+VOLRETRO_EXT_CONFIG = {
+    "daa_fixed_ext": ("daa", {}),
+    "paa_fixed_ext": ("paa", {}),
+    "faa_fixed_ext": ("faa", {"VEA": "EFA", "BND": "AGG"}),
+}
+for _m, (_s, _proxy) in VOLRETRO_EXT_CONFIG.items():
+    _lbl = PAIR_CONFIG[_s]["citation"]
+    _prox = (
+        f" Proxy: {', '.join(f'{a}->{b}' for a, b in _proxy.items())}."
+        if _proxy
+        else " Own-universe panel only (no ticker proxy)."
+    )
+    VOLRETRO_MODE_REGISTRY[_m] = {
+        "label": f"{_s.upper()} fixed lookback (original rules) — extended window",
+        "citation": _lbl + " EXTENDED mode (Nov 24, 2026): per-mode PANEL_UNIVERSE panel." + _prox,
+    }
+del _m, _s, _proxy, _lbl, _prox
+
 # Alias expected by the runner's discovery convention
 MODE_REGISTRY = VOLRETRO_MODE_REGISTRY
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "VolRetro": [
+        "gem_fixed",
+        "gem_voladapt",
+        "haa_simple_fixed",
+        "haa_simple_voladapt",
+        "faa_fixed",
+        "faa_voladapt",
+        "daa_fixed",
+        "daa_voladapt",
+        "paa_fixed",
+        "paa_voladapt",
+        "daa_fixed_ext",
+        "faa_fixed_ext",
+        "paa_fixed_ext",
+    ],
+}
 
 
 # ============================================================
@@ -305,6 +365,11 @@ class VolRetro(Algo):
         key = mode.lower()
         if key not in VOLRETRO_MODE_REGISTRY:
             raise ValueError(f"Unknown volretro mode: {mode}")
+        ext = False
+        if key in VOLRETRO_EXT_CONFIG:
+            strat, proxy = VOLRETRO_EXT_CONFIG[key]
+            ext = True
+            return VolRetro(strat=strat, adaptive=False, proxy=proxy, ext=ext, **kwargs)
         if key.endswith("_voladapt"):
             strat, adaptive = key[: -len("_voladapt")], True
         elif key.endswith("_fixed"):
@@ -315,15 +380,23 @@ class VolRetro(Algo):
             raise ValueError(f"Unknown volretro strategy: {strat}")
         return VolRetro(strat=strat, adaptive=adaptive, **kwargs)
 
-    def __init__(self, strat="gem", adaptive=False, **kwargs):
+    def __init__(self, strat="gem", adaptive=False, proxy=None, ext=False, **kwargs):
         # 12m leg + vol warmup for every pair (both modes share the window).
         super().__init__(min_history_months=14, **kwargs)
         self.strat = strat
         self.adaptive = adaptive
+        self.ext = ext
+        self.proxy = dict(proxy or {})
         cfg = PAIR_CONFIG[strat]
-        self.universe = list(cfg["universe"])
-        self.vol_ticker = cfg["vol_ticker"]
-        self.mode = f"{strat}_{'voladapt' if adaptive else 'fixed'}"
+        self.universe = [self.proxy.get(t, t) for t in cfg["universe"]]
+        self.vol_ticker = self.proxy.get(cfg["vol_ticker"], cfg["vol_ticker"])
+        self.mode = f"{strat}_{'voladapt' if adaptive else 'fixed'}" + ("_ext" if ext else "")
+        # Extended modes only: per-mode panel scoping (PANEL_UNIVERSE) so
+        # the module-wide shared panel (VEA, Jul 2007) cannot truncate a
+        # mode that never holds VEA. Base modes deliberately keep no
+        # PANEL_UNIVERSE — their published windows are unchanged.
+        if ext:
+            self.PANEL_UNIVERSE = set(self.universe)
 
     # --------------------------------------------------------
     # VALID START DATE (shared by both modes of a pair)
@@ -463,7 +536,7 @@ class VolRetro(Algo):
     # 3. FAA — Keller & van Putten (2012), paper spec
     # --------------------------------------------------------
     def _w_faa(self, prices_daily):
-        funds = PAIR_CONFIG["faa"]["universe"]  # 7 risky incl. SHY
+        funds = list(self.universe)  # ext modes use the proxied universe (EFA/AGG)
         safe = "SHY"
         px = prices_daily[funds].sort_index()
         monthly = month_end(px[px.notna().any(axis=1)], "last")
@@ -514,9 +587,12 @@ class VolRetro(Algo):
     # 4. DAA — Keller (2016), mirroring strategy_daa3.py
     # --------------------------------------------------------
     def _w_daa(self, prices_daily):
-        risky = ["VFINX", "NAESX", "FDIVX", "VEIEX", "VGSIX", "VUSTX", "VWEHX", "VBMFX", "PCRIX", "VFITX"]
-        canary = ["VEIEX", "VBMFX"]
-        cash = "VFISX"
+        _p = self.proxy.get
+        risky = [
+            _p(t, t) for t in ["VFINX", "NAESX", "FDIVX", "VEIEX", "VGSIX", "VUSTX", "VWEHX", "VBMFX", "PCRIX", "VFITX"]
+        ]
+        canary = [_p(t, t) for t in ["VEIEX", "VBMFX"]]
+        cash = _p("VFISX", "VFISX")
         defensive = [cash]  # mirrors daa3.py default (universe8 has no key)
         prices_m, vol_m, reg, hurdle, stressed = self._frame(prices_daily)
 
@@ -565,8 +641,9 @@ class VolRetro(Algo):
     # 5. PAA — Keller (2016), mirroring strategy_paa2.py
     # --------------------------------------------------------
     def _w_paa(self, prices_daily):
-        aggressive = ["VTI", "EFA", "VEIEX", "VNQ", "DBC", "GLD", "TLT", "IEF"]
-        safe = "VFISX"
+        _p = self.proxy.get
+        aggressive = [_p(t, t) for t in ["VTI", "EFA", "VEIEX", "VNQ", "DBC", "GLD", "TLT", "IEF"]]
+        safe = _p("VFISX", "VFISX")
         prices_m, vol_m, reg, hurdle, stressed = self._frame(prices_daily)
 
         if not self.adaptive:

@@ -196,6 +196,9 @@ class MedianSector(Algo):
 
 MODE_REGISTRY = {k: MedianSector for k in MODE_PARAMS}
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"MedianSector": ["median_sector_qtr"]}
+
 
 def main():
     from utils_plotting import compute_stats

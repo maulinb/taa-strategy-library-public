@@ -113,7 +113,13 @@ trend classifier per stock from `dev = p_t/MA_w − 1`: uptrend (dev >
 −0.5%) → follow-the-loser `x̃ = MA_w/p_t`; flat → `x̃ = 1`. Then the PA
 update with eps = 1.0 (PAMR-style: rebalance only when predicted return
 < 1). `tppt_ens` (`_TPPTEnsState`) wealth-weights three TPPT experts
-over w ∈ {5, 10, 20}.
+over w ∈ {5, 10, 20}. Expert scoring is causal: on each day, every
+expert is first scored on today's return with the portfolio it chose
+yesterday (held coming into today); only then are the experts updated
+with today's data, and their new portfolios are mixed by the updated
+wealths. (Fixed Nov 17, 2026 — previously each expert's
+same-day-updated portfolio was scored on the very return it had just
+been fitted to, an in-sample weighting.)
 
 ## 5. Per-mode parameter table
 
@@ -160,6 +166,25 @@ The docstring's DRAWDOWN ANATOMY records observed episodes: CORN COVID
 `rmr_w10` 27.56% CAGR driven by a few massive single-day reversals
 (+74.6% best day, −52.4% worst); UP COVID −37.49%; EG COVID −40.58%;
 TPPT COVID −40.58%.
+
+Runner after the Nov 14 #100 fill-aware-X fix (Nov 11 data vintage;
+verified to reproduce the honest next-open equity_net to machine
+precision; identical to the Oct 12 standalone validation CSV):
+
+- `corn`: **10.49% CAGR / −40.79% MaxDD** (before: 10.40% / −40.87%).
+- `corn_w10`: **10.49% CAGR / −40.78% MaxDD** (before: 10.39% / −40.87%).
+- `eg`: **10.56% CAGR / −40.58% MaxDD** (before: 10.45% / −40.66%).
+- `eg_agg`: **11.87% CAGR / −38.63% MaxDD** (before: 11.65% / −38.71%).
+- `rmr_w10`: **27.52% CAGR / −86.61% MaxDD** (before: 34.86% / −82.76% —
+  the old close-to-close X overstated it by 7.3pp).
+- `tppt`: **10.51% CAGR / −40.58% MaxDD** (before: 10.35% / −40.67%).
+- `tppt_ens`: **10.73% CAGR / −39.60% MaxDD** (before: 10.48% / −39.67%).
+- `up`: **13.77% CAGR / −37.49% MaxDD** (before: 13.66% / −37.57%).
+- `up_norand`: **14.44% CAGR / −36.84% MaxDD** (before: 14.34% / −36.91%).
+- `wmamr`: **0.72% CAGR / −91.49% MaxDD** (before: 7.37% / −90.20% —
+  overstated by 6.7pp).
+- `wmamr_w10`: **15.93% CAGR / −88.62% MaxDD** (before: 22.64% / −87.46% —
+  overstated by 6.7pp).
 
 Paper headlines (cited, NOT verified — papers' datasets unavailable):
 CORN beats the market index and best stock "substantially" on the

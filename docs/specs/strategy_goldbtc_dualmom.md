@@ -10,7 +10,7 @@ PDF snapshot `docs/literature/web/goldbtc-dualmom-quantpedia/paper-page.pdf`,
 2026-10-17).
 **Replication status:** implemented from the public rules as stated in the
 article — a **labeled reconstruction of a practitioner research note, not
-a peer-reviewed paper**. Deviations D1–D4 below.
+a peer-reviewed paper**. Deviations D1–D5 below.
 **Spec scope:** all 4 modes in `GOLDBTC_DUALMOM_MODE_REGISTRY`.
 ⚠️ Registry has **no top-level `MODE_REGISTRY` alias** in this file.
 ⚠️ UNUSUAL ENGINE: `run()` is **overridden** (it does not define
@@ -37,17 +37,19 @@ Per-mode `"tickers"` dict (shared `_GB_TICKERS`):
 |---|---|---|
 | `gold` | GLD | physical gold leg |
 | `crypto` | BTC-USD | digital gold leg |
-| `cash` | CASH | absolute-filter fallback — a VIRTUAL ticker, earns 0%; never a traded position |
+| `cash` | BIL | absolute-filter fallback — earns the 3-month T-bill rate; the unallocated weight (absolute-filter months + vol-cap scale-down remainder) sits in BIL |
 
-⚠️ `CASH` is not downloaded or traded: the absolute filter is implemented
-as zero weight on both legs. `required_tickers()` returns only
-`[GLD, BTC-USD]` — the runner must not try to download "CASH".
-
-DATA_SOURCES declares yahoo: BTC-USD, GLD.
+Cash leg (Nov 2026 fix, D5): the cash role is BIL, loaded from the
+runner panel like any other ticker. `required_tickers()` returns
+`[GLD, BTC-USD, BIL]` and `run()` assigns `B[BIL] = 1 − B[GLD] −
+B[BTC-USD]` (clipped at 0). Previously the role was a virtual `CASH`
+earning 0% and the absolute filter was implemented as zero weight on
+both legs (the runner synthesized a flat-1.0 CASH series). DATA_SOURCES
+declares yahoo: BTC-USD, GLD, BIL.
 
 ## 3. Data inputs and point-in-time timing
 
-- **Prices:** daily closes of GLD and BTC-USD (Yahoo). Dedupe index
+- **Prices:** daily closes of GLD, BTC-USD and BIL (Yahoo). Dedupe index
   (keep first); zeros replaced with NaN and ffill'd. BTC is
   session-aligned to GLD's NYSE calendar; the library runner drops weekend
   bars (deviation D2).
@@ -61,7 +63,7 @@ DATA_SOURCES declares yahoo: BTC-USD, GLD.
 
 ## 4. Signal computation (per Wednesday decision date)
 
-For each lookback n, the sleeve emits 100% / 100% / cash:
+For each lookback n, the sleeve emits 100% / 100% / BIL:
 
 ```
 valid = ret_gold and ret_crypto both non-NaN
@@ -70,12 +72,12 @@ hold_crypto = valid AND (ret_crypto > ret_gold) AND (ret_crypto >= 0)
 ```
 
 - Relative winner = higher trailing return; **ties go to gold** (`>=`).
-- Absolute filter: the winner's trailing return must be ≥ 0, else cash
-  (zero weight). With a two-asset universe this equals "cash when both
+- Absolute filter: the winner's trailing return must be ≥ 0, else BIL
+  (100% cash leg). With a two-asset universe this equals "cash when both
   lookbacks print negative".
 - The composite (`gb_comp_4812`) averages the three sleeve weight frames
   (each leg's composite weight ∈ {0, 1/3, 2/3, 1}; row sum ≤ 1, remainder
-  is implicit cash).
+  is BIL).
 - **Vol cap (composite only, D3):** `scale = min(1, 0.20 / trail_vol)`,
   composite weights multiplied by scale. The article does not spell out
   the scaling mechanics — `min(1, target/vol)` is our implementation.
@@ -86,11 +88,11 @@ hold_crypto = valid AND (ret_crypto > ret_gold) AND (ret_crypto >= 0)
 
 ## 5. Portfolio construction
 
-Weekly target: 100% of the winning sleeve's leg (or cash), or the
-signal-averaged composite scaled to the 20% vol cap. Single/dual sleeve —
-never a blend of gold AND crypto in one sleeve (each sleeve is
-all-or-nothing; the composite is the average of three all-or-nothing
-sleeves).
+Weekly target: 100% of the winning sleeve's leg (or BIL), or the
+signal-averaged composite scaled to the 20% vol cap (remainder in BIL).
+Single/dual sleeve — never a blend of gold AND crypto in one sleeve
+(each sleeve is all-or-nothing; the composite is the average of three
+all-or-nothing sleeves).
 
 ## 6. Tie-breaking and comparison-edge summary (normative)
 
@@ -98,14 +100,14 @@ sleeves).
 |---|---|
 | Relative leg ties | `ret_gold >= ret_crypto` → gold wins ties |
 | Absolute filter | winner's trailing return ≥ 0 required; exactly 0.0 stays invested |
-| Both negative | cash (zero weight on both legs) |
-| Missing weekly data | sleeve invalid → cash for that sleeve |
+| Both negative | BIL (100% cash leg) |
+| Missing weekly data | sleeve invalid → BIL for that sleeve |
 | Composite definedness | ALL lookbacks defined (AND); otherwise zero weights |
 | Vol scaler | `min(1, 0.20/trail_vol)`; NaN vol → zero weights (via gate) |
 
 ## 7. Gates/filters
 
-The absolute-momentum filter (winner's trailing return < 0 → cash) is the
+The absolute-momentum filter (winner's trailing return < 0 → BIL) is the
 only regime gate; there is no Sahm gate or trend filter in this file.
 
 ## 8. Warmup, validity, and start of track record
@@ -130,16 +132,18 @@ only regime gate; there is no Sahm gate or trend filter in this file.
   index (decision-date convention); `run()` itself computes
   `port = (B.shift(1) × (X − 1)).sum(axis=1)` — **positions take effect
   the next trading day, computed inside the method** (no lookahead). The
-  returned `equity = (1 + port.fillna(0)).cumprod()`.
+  returned `equity = (1 + port.fillna(0)).cumprod()`. `B` carries an
+  explicit BIL column (`1 − GLD − BTC` weight); `X` carries BIL daily
+  gross returns from the panel.
 - No transaction costs modeled (the paper likewise reports gross, D4).
 
 ## 10. Worked example (gb_8w, Wednesday d)
 
 8-week trailing returns: GLD +12%, BTC +25%. Relative winner = BTC
 (25% > 12%) and 25% ≥ 0 → 100% BTC-USD effective the next trading day.
-If GLD −5%, BTC −15% → both negative → cash (zero weight both legs).
+If GLD −5%, BTC −15% → both negative → 100% BIL.
 In `gb_comp_4812`, the 4w/8w/12w sleeves vote independently; e.g. sleeves
-{gold, crypto, cash} → 1/3 GLD + 1/3 BTC + 1/3 cash, then scaled by
+{gold, crypto, cash} → 1/3 GLD + 1/3 BTC + 1/3 BIL, then scaled by
 min(1, 0.20/trail_vol).
 
 ## 11. Reference results (for validation, not for fitting)
@@ -156,6 +160,23 @@ filter cannot react within a week to a joint waterfall, and failed
 leadership flips whipsaw the weekly rebalance. Composite −12.27% — the
 vol cap, not the signal, does most of the drawdown work.
 
+Our validation (same Dec 2018–Apr 2026 window, canonical stats,
+weekday calendar, Nov-10-2026 panel vintage) — cash leg = BIL (D5 fix,
+Nov 2026):
+
+- `gb_8w`: **81.84% CAGR / −50.48% MaxDD** (was 81.28% / −50.74% with
+  zero-yield cash) vs published 79.91% / −43.94%.
+- `gb_comp_4812`: **43.55% / −34.06%** (was 42.10% / −34.44%) vs
+  published 12.01% / −12.27% — the composite gap is the D3 vol-cap
+  interpretation, unchanged by the cash-leg fix.
+- Full-window runner trial (first signal → 2026-11-20): gb_4w 63.94%,
+  gb_8w 75.45%, gb_12w 68.50%, gb_comp_4812 37.19% (was 63.42% / 75.42% /
+  67.98% / 36.03% with zero-yield cash). Start dates unchanged except
+  gb_8w, 2014-12-03 → 2014-11-12: the first three weeks were 100% cash,
+  which previously returned exactly 0% and was trimmed as a leading flat
+  stretch; with BIL they accrue T-bill yield, so the track now starts at
+  the first signal date.
+
 ## 12. Known deviations from the paper
 
 1. **D1:** BTC data is BTC-USD daily closes (Yahoo) session-aligned to
@@ -167,6 +188,13 @@ vol cap, not the signal, does most of the drawdown work.
 3. **D3:** the 20% vol cap scaling mechanics (`min(1, 0.20/trail_vol)`) are
    our implementation — the article does not spell them out.
 4. **D4:** no transaction costs modeled (paper likewise reports gross).
+5. **D5 (Nov 2026 cash-leg fix):** cash leg = BIL (3-month T-bill
+   rate). The article parks the sleeve in cash on the absolute filter;
+   the original build left the unallocated weight earning 0% (virtual
+   `CASH`, zero weight on both legs). Per the library cash-leg
+   principle every cash leg earns the 3-month Treasury rate. Effect is
+   small (+0.0–1.2pp CAGR on the full window; +0.5–1.4pp on the paper
+   window) — see §11.
 
 ## 13. Pseudocode
 
@@ -185,7 +213,8 @@ if vol_cap is not None:
     w_wk = w_wk * min(1, 0.20/trail_vol)
 first = first Wednesday with every sleeve defined (and vol scaler defined if capped)
 B = w_wk ffwd onto daily index, trimmed to start at first
-X = daily gross returns, trimmed to start at first
+B[BIL] = 1 - B[GLD] - B[BTC-USD]                       # cash leg earns BIL (D5)
+X = daily gross returns incl. BIL, trimmed to start at first
 port = (B.shift(1) * (X - 1)).sum(axis=1)          # T+1 execution, inside run()
 equity = (1 + port.fillna(0)).cumprod()
 ```

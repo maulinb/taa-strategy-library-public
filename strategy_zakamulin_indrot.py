@@ -37,11 +37,42 @@ SOURCE:
     - Expected industry return = mean industry return over months s+1 for
       the similar states (all <= M-35, so no lookahead).
     - Long-only mode: equal-weight industries with expected return > 0;
-      100% T-bill (FF RF) if none qualify.
+      100% T-bill (FF RF) if none qualify. The T-bill leg is carried
+      as an explicit RF column in B/X (weight 1 - row sum, relatives
+      1 + RF) since Nov 19, 2026 — see CASH-LEG AUDIT note below.
     - Long-short mode (paper's backtest): long the positive-expected
       industries, short the negative-expected ones, each side equal-weight
       at 100% gross (zero-net portfolio, no cash leg).
     - Signals at month-end M apply to month M+1.
+    - EXECUTION NOTE (Nov 17, 2026): weights are recorded at the
+      decision month M (B[M]), so the runner's Convention-A shift earns
+      them in month M+1 as documented. Before the fix they were
+      recorded at M+1 and the runner earned them in M+2 — one month
+      late (runner long-only MaxDD printed -52.95% vs the file's
+      -50.72%); the file's own accounting paired the holding-indexed
+      weights with same-month returns and was always correct, so the
+      validated figures below are unchanged by the recording fix.
+    - CASH-LEG AUDIT (Nov 19, 2026): the file's own accounting always
+      earned FF RF on the residual cash sleeve — both the industry
+      panel and the FF series are month-start dated, so rf.reindex(
+      W.index) matched every month (verified: 0 NaN months over the
+      278-month window; the 72 zero months are genuine ZLB-era
+      RF = 0.00%). But the runner-facing B/X carried no RF column, so
+      the runner's (B.shift(1) * (X - 1)).sum() dropped the residual
+      cash leg entirely (0% in the runner) — the same defect
+      zakamulin_opt carried before Nov 17. Fixed by carrying an
+      explicit RF column in B/X for the long-only mode (weight 1 - row
+      sum, relatives 1 + RF) and aligning RF by calendar month
+      (period) instead of by label, so a future panel-date change
+      cannot silently zero the leg (Sadek D6 pattern). Long-short is
+      zero-net and has no cash leg. Figure impact ~0.00pp on current
+      data: the strategy is almost always fully invested (mean cash
+      weight 0.4%, 1 month 100% cash in 278; realized yield on cash
+      $0.84%/yr) — a construction fix, not a figure change.
+      Validated figures below are unchanged by the fix; Sharpe figures
+      are now the canonical CAGR/Vol definition (proposal #34, Nov 14,
+      2026): 0.71 / 0.21, vs 0.76 / 0.30 under the pre-#34 mean/std
+      definition (CAGR/MaxDD are definition-stable and unchanged).
     - No weights before the full lookback exists (480+36 months of z-score
       history; no zero-filling).
   - Our deviations: 48 French industries (paper backtests 30, with
@@ -50,8 +81,10 @@ SOURCE:
     leg; 2 bps costs (our assumption); OOS starts 2003-07 because the
     repo's FF monthly series begins 1963-07 (paper used 1926+ CRSP data).
   - Validation: ours (48 French industries, 2003-08-01->2026-08-01,
-    2 bps costs): long-only 11.46% / 0.76 / -50.72%; long-short
-    3.76% / 0.30 / -54.73%. The paper's headline numbers are not publicly
+    2 bps costs): long-only 11.46% / 0.71 / -50.72%; long-short
+    3.76% / 0.21 / -54.73% (Sharpe = canonical CAGR/Vol, proposal
+    #34; pre-#34 mean/std Sharpe was 0.76 / 0.30). The paper's headline
+    numbers are not publicly
     available (CXO Advisory's findings section is paywalled), so there is no
     published figure to validate against — reported plainly.
 
@@ -173,6 +206,9 @@ ZAKAMULIN_INDROT_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"ZakamulinIndustryRotation": ["zakamulin_indrot_longonly", "zakamulin_indrot_longshort"]}
+
 MODE_PARAMS = list(ZAKAMULIN_INDROT_MODE_REGISTRY)
 
 
@@ -266,21 +302,30 @@ class ZakamulinIndustryRotation(Algo):
             if len(nxt) == 0:
                 continue
             exp_ret = np.nanmean(iarr[nxt][:, :], axis=0)
+            # Weights are recorded at the DECISION month m (not the
+            # holding month m+1): under the runner's Convention A,
+            # B[m] earns month m+1 — "signals at month-end M apply to
+            # month M+1" as documented. Before Nov 17, 2026 they were
+            # recorded at m+1 and the runner earned them in m+2, one
+            # month late; the file's own accounting was correct because
+            # it paired the holding-indexed W with same-month returns
+            # (it now derives held weights as W.shift(1) instead — the
+            # validated equity is unchanged).
             if self.long_short:
                 longs = [c for c, e in zip(cols, exp_ret, strict=False) if e > 0]
                 shorts = [c for c, e in zip(cols, exp_ret, strict=False) if e < 0]
                 if m + 1 >= n:
                     continue
                 if longs:
-                    W.iloc[m + 1, [cols.index(c) for c in longs]] = 1.0 / len(longs)
+                    W.iloc[m, [cols.index(c) for c in longs]] = 1.0 / len(longs)
                 if shorts:
-                    W.iloc[m + 1, [cols.index(c) for c in shorts]] = -1.0 / len(shorts)
+                    W.iloc[m, [cols.index(c) for c in shorts]] = -1.0 / len(shorts)
             else:
                 longs = [c for c, e in zip(cols, exp_ret, strict=False) if e > 0]
                 if m + 1 >= n:
                     continue
                 if longs:
-                    W.iloc[m + 1, [cols.index(c) for c in longs]] = 1.0 / len(longs)
+                    W.iloc[m, [cols.index(c) for c in longs]] = 1.0 / len(longs)
                 # else: 100% cash (zero equity weights)
         held = W.abs().sum(axis=1) > 1e-12
         if not held.any():
@@ -291,20 +336,55 @@ class ZakamulinIndustryRotation(Algo):
         ind, mktrf, rf = self._load(prices_daily=prices_daily)
         W = self._monthly_weights(ind, mktrf)
         r = ind.loc[W.index]
-        gross = (W * r.fillna(0.0)).sum(axis=1)
+        # W is decision-indexed (Nov 17, 2026): held weights during
+        # month t are the decision weights of month t-1.
+        H = W.shift(1).fillna(0.0)
+        gross = (H * r.fillna(0.0)).sum(axis=1)
+        # RF is month-start dated (French library). W.index is the
+        # industry panel's month-start index today, so a plain
+        # rf.reindex(W.index) happens to match — but align by calendar
+        # month (period), not by label, so a future panel-date change
+        # cannot silently zero the cash leg (Sadek D6 / zakamulin_opt
+        # Nov 19, 2026 pattern: rf.reindex(month-end index) matched 0
+        # of 563 months). Verified identical on current data: 0 NaN
+        # months over the 278-month window, same values.
+        rf_p = rf.copy()
+        rf_p.index = rf_p.index.to_period("M")
+        rf_m = rf_p.reindex(W.index.to_period("M"))
+        rf_m.index = W.index
+        rf_m = rf_m.fillna(0.0)
         if self.long_short:
             # zero-net portfolio: no cash leg
             net = gross
-            traded = W.diff().abs().sum(axis=1).fillna(W.abs().sum(axis=1))
+            traded = H.diff().abs().sum(axis=1).fillna(H.abs().sum(axis=1))
         else:
-            w_cash = 1.0 - W.sum(axis=1)
-            rf_m = rf.reindex(W.index).fillna(0.0)
+            w_cash = 1.0 - H.sum(axis=1)
             net = gross + w_cash * rf_m
-            traded = W.diff().abs().sum(axis=1).fillna(W.abs().sum(axis=1))
+            traded = H.diff().abs().sum(axis=1).fillna(H.abs().sum(axis=1))
         net = net - COST_BPS * traded
+        # The first row is the first decision month (nothing held yet);
+        # the validated equity starts at the first holding month,
+        # exactly as before the recording fix.
+        net = net.iloc[1:]
         equity = initial_wealth * (1.0 + net.fillna(0.0)).cumprod()
         X = (1.0 + r).fillna(1.0)
-        res = AlgoResult(X, W, initial_wealth=initial_wealth)
+        B_out = W
+        if not self.long_short:
+            # Runner-facing T-bill leg (Nov 19, 2026 cash-leg audit):
+            # the file's own accounting always earned FF RF on the
+            # residual (1 - sum W), but B/X carried no RF column, so
+            # the runner's (B.shift(1) * (X - 1)).sum() dropped the
+            # cash leg entirely (0% in the runner — the same defect
+            # zakamulin_opt carried before Nov 17). Carry it
+            # explicitly, mirroring zakamulin_opt: weight 1 - row sum,
+            # relatives 1 + RF. Long-short is zero-net: no cash leg,
+            # no column. Figure impact is ~0.00pp on current data
+            # (mean cash weight 0.4%, 1 month 100% cash in 278), so
+            # this is a construction fix, not a figure change.
+            B_out = W.copy()
+            B_out["RF"] = 1.0 - W.sum(axis=1)
+            X["RF"] = 1.0 + rf_m
+        res = AlgoResult(X, B_out, initial_wealth=initial_wealth)
         res.mode = self.mode
         res._port_net = net
         res._equity = equity

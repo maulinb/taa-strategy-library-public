@@ -21,5 +21,5 @@ pip install -q -r requirements.txt
 echo "Running full strategy library (this takes a while — hours for 1,500+ modes)..."
 python3 run_all_strategies.py
 echo "Building dashboard..."
-python3 generate_dashboard.py
+python3 tools/generate_dashboard.py
 echo "Done. See data/final_summary_report.csv and taa_library_dashboard.html"

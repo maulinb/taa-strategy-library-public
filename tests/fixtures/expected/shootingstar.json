@@ -2,10 +2,10 @@
  "strategy": "strategy_shootingstar",
  "mode": "star_short",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.08432288018137846,
- "sharpe": 0.5484702989897854,
- "maxdd": -0.5587246244441177,
- "final_equity": 14.987219142438784,
- "n_periods": 8427
+ "generated": "2026-11-28",
+ "cagr": 0.0846943994183662,
+ "sharpe": 0.5504212706285201,
+ "maxdd": -0.5587226472189439,
+ "final_equity": 15.155005071298131,
+ "n_periods": 8426
 }

@@ -18,6 +18,7 @@ bundled CSV (no network at run time).
 | Mode | Description |
 |---|---|
 | `spf_recession` | Quarterly SPF recession-probability timing: risk-on = 60% SPY / 40% bond leg; risk-off = 100% bond leg |
+| `spf_recession_ext` | Same rule; cash leg TBILL (DTB3-accrued) instead of BIL; stress throttle 0.5 inherited from the original |
 
 The registry `SPF_MODE_REGISTRY` holds exactly one entry. There are no
 parameter variations.
@@ -170,3 +171,19 @@ for each month-end T in M (chronological):
 # execution: weights at month-end T apply from the first day of month T+1
 # trailing: do not forward-fill past the last signal month + 3 months
 ```
+
+## _ext modes (Nov 25, 2026 — low-drawdown batch D2)
+
+Held BIL cash legs are replaced by the synthetic DTB3-accrued T-bill series
+(`TBILL`, built from FRED DTB3 via `load_fred_with_fallback(force_local=True)`,
+monthly rate DTB3%/12 spread geometrically across trading days, PIT-fixed;
+same construction as `strategy_shu_jump.py`). Signals, thresholds and
+allocations are identical to the originals; the only changes are the cash
+leg (and, where noted, same-index fund swaps). Originals untouched.
+All figures are total-return legs from the trial-2 FILE_FILTER grading run
+(end 2026-11-23); overlap is the overlap-window (original's window) CAGR
+difference vs the original's throttled runner figure.
+
+| Mode | Window | CAGR / Sharpe / MaxDD-d | Overlap dCAGR | Notes |
+|---|---|---|---|---|
+| `spf_recession_ext` | 2002-09-02->2026-11-23 | 6.38% / 0.9367 / -12.79% | +0.05pp | Throttle 0.5 inherited; decomposition reproduces runner curve to 0.0 max|diff|. |

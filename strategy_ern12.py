@@ -191,6 +191,9 @@ ERN12_MODE_REGISTRY = {
 
 MODE_REGISTRY = ERN12_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"ERN12": ["ern12_base", "ern12_aggressive"]}
+
 
 class ERN12(Algo):
     PRICE_TYPE = "absolute"

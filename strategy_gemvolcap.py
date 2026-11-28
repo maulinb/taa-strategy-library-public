@@ -227,6 +227,9 @@ GEMVOLCAP_MODE_REGISTRY = {
 
 MODE_REGISTRY = GEMVOLCAP_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"GemVolCap": ["gemvolcap_base", "gemvolcap_putproxy"]}
+
 EQUITIES = ("us", "intl")
 
 
@@ -349,7 +352,12 @@ class GemVolCap(Algo):
                 v = np.nan
             scale = 1.0 if not np.isfinite(v) or v <= 0 else min(1.0, VOL_TARGET / v)
             B.loc[rdate, chosen] = scale
-            B.loc[rdate, self.bills] = 1.0 - scale
+            # When the availability guard fired, chosen IS the bills leg
+            # (scale is 1.0) and there is no remainder to assign — the old
+            # code overwrote the 1.0 with 1.0 - scale = 0.0, an all-zero
+            # row. Only top up the bills leg when it is not the chosen leg.
+            if chosen != self.bills:
+                B.loc[rdate, self.bills] = 1.0 - scale
 
             if self.put_hedge and crole in ("us", "intl"):
                 try:

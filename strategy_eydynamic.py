@@ -160,6 +160,9 @@ EEY_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"ExcessEarningsYieldDynamic": ["eey_valuation", "eey_momentum"]}
+
 SIGMA_STOCK = 0.182  # constant stock volatility in the Merton rule
 MOMENTUM_BUMP = 0.02  # +/-2% momentum overlay on the excess earnings yield
 RISK_PREMIUM = 0.04  # 4%/yr constant risk premium in the momentum discount

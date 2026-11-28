@@ -160,6 +160,9 @@ COMMODITYVALUE_MODE_REGISTRY = {
 
 MODE_REGISTRY = COMMODITYVALUE_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"CommodityValue": ["commodityvalue_ls", "commodityvalue_longonly"]}
+
 _VALUE_LAG = 60  # 5-year value signal in months
 
 

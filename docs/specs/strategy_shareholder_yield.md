@@ -14,10 +14,14 @@ missing dividend leg, monthly cadence and PIT adaptations are OUR SPEC).
 | `sy_30` | Top-30 S&P 500 by shareholder yield (buyback + debt-paydown), equal-weight | trend=False, top_n=30 |
 | `sy_trend` | Same sort, additionally requiring close(T) > 200-day MA (Faber's trend variant) | trend=True, top_n=30 |
 
-Registry `tickers` dicts are EMPTY (`{}`) — the universe is the PIT S&P 500
-membership loaded from `data/investable_universe.py`, not a ticker list.
-`required_tickers()` returns `["SPY"]` only (to give the runner a non-empty
-panel so its ticker scan doesn't misfire; the strategy self-loads).
+Registry `tickers` dicts carry two roles (wired 2026-11-17; previously
+EMPTY `{}`): `universe` = `"sp500"` — the PIT S&P 500 membership set
+loaded from `data/investable_universe.py`, queried via
+`members_on(self.tickers["universe"], ...)` — and `reference` = `"SPY"`.
+The stock universe itself is point-in-time membership, not a fixed
+ticker list. `required_tickers()` returns `[self.tickers["reference"]]`
+only (to give the runner a non-empty panel so its ticker scan doesn't
+misfire; the strategy self-loads).
 
 ## 2. Universe (exact tickers and roles)
 
@@ -92,6 +96,12 @@ changes); monthly rebalance (book: lower frequency); PIT S&P 500 universe
   `stock_pit.GAMMA = 0.0002` (2 bps half-turnover).
 - Returns `AlgoResult(X_d, B_d)` with `res.execution = "open"`,
   `res.equity_net = eq`, `res.daily_turnover = to`.
+- **Runner accounting (fill-aware X, fixed 2026-11-14, #177 pattern):**
+  `X_d` encodes the EXACT honest daily return on every day (not
+  close-to-close), so the runner's `(B.shift(1)*(X-1))` reproduces
+  `res.equity_net` to machine precision (verified: max |daily-return
+  diff| 1.4e-17, terminal-wealth ratio 1.0000, `n_cash_mismatch_days = 0`
+  on both modes).
 
 ## 6. Tie-breaking and comparison-edge summary (normative)
 
@@ -114,6 +124,11 @@ changes); monthly rebalance (book: lower frequency); PIT S&P 500 universe
 - **Monthly rebalance** at month-end closes; **next-open execution** via
   `stock_pit.execute_next_open`; 2 bps half-turnover cost (`GAMMA`).
 - Turnover (measured Oct 11 2026): sy_30 ~2.2x/yr, sy_trend ~4.1x/yr.
+- Re-measured 2026-11-14 (data through 2026-10-09, honest engine):
+  sy_30 **9.42% CAGR / 0.50 Sharpe / −45.58% MaxDD**, sy_trend **10.47% /
+  0.61 / −38.41%**; the runner path now reproduces these exactly
+  (fill-aware X fix, §5) — before the fix the runner read 9.61% /
+  −46.09% and 10.88% / −38.77%.
 
 ## 9. Panel contract
 

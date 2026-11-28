@@ -588,6 +588,9 @@ class QLibTRA(MLRank):
 
 MODE_REGISTRY = {k: QLibTRA for k in TRA_MODES}
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"QLibTRA": ["tra_k1", "tra_k4"], "TRAStacked": ["mom50_tra20"]}
+
 # ---------------------------------------------------------------------------
 # Stacked mode: momentum pool -> TRA ranks within (Maulin 2026-10-10).
 #

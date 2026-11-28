@@ -155,6 +155,9 @@ INFLATIONTHRESHOLD_MODE_REGISTRY = {
 
 MODE_REGISTRY = INFLATIONTHRESHOLD_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"InflationThreshold": ["inflationthreshold"]}
+
 
 def _load_cpi_yoy() -> pd.Series:
     """Monthly CPI YoY (decimal), month-end stamped, via shared cache."""
@@ -169,6 +172,14 @@ def _load_cpi_yoy() -> pd.Series:
     cpi = cpi.astype(float).dropna()
     cpi.index = pd.to_datetime(cpi.index)
     cpi.index = cpi.index.to_period("M").to_timestamp("M")
+    # fred_cache.csv is a DAILY panel: load_fred_series ffill()s the monthly
+    # observation across every day of the month, so the month-end conversion
+    # above collapses ~30 daily rows onto one label. Values within a month
+    # are identical (one ffilled observation), so keep the last row per
+    # month — and do it BEFORE the 12m shift below, so shift(12) means
+    # 12 months, not 12 daily rows. Without this, .loc[month] returns a
+    # Series and float() raises "cannot convert the series" (Nov 10 run).
+    cpi = cpi[~cpi.index.duplicated(keep="last")]
     cpi = cpi.sort_index()
     return cpi / cpi.shift(12) - 1.0
 

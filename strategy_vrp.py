@@ -128,6 +128,9 @@ VRP_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"VRPTiming": ["vrp_timing"]}
+
 
 # ============================================================
 # VRP TIMING

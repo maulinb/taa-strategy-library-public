@@ -1,0 +1,2 @@
+label,file,throttle,basis
+FiveAssetMomentumRotation [fiveasset_standard_ext],strategy_fiveasset.py,0.5,same 0.5 factor as original fiveasset_standard (IMPROVED lock-in row, Nov 25 2026 lowdd batch B)

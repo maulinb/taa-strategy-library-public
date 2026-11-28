@@ -31,6 +31,8 @@ ASSUMPTIONS (flagged):
   - A1: thresholds (40 stress, medians, 3/1 vote cutoffs) are OUR spec.
   - A2: VIX from yfinance ^VIX; HY spread = FRED BAMLH0A0HYM2 with
     Moody's BAA-10Y splice for long history (same as strategy_gh_credit.py).
+    Nov 2026 (attempt-34 fix): _load_vix raises on a failed/empty ^VIX
+    download instead of degrading the vote (all-NaN on Yahoo 429).
   - A3: month-end signals, next-month application, no lookahead.
   - A4: components requiring history are skipped (vote among available).
 
@@ -85,6 +87,8 @@ MAINTENANCE NOTE FOR AI AGENTS:
   "needs review" rather than leaving it wrong.
 """
 
+import os
+
 import numpy as np
 import pandas as pd
 import yfinance as yf
@@ -124,6 +128,9 @@ MULTICANARY_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"MultiCanary": ["multicanary_vote"]}
+
 
 # ============================================================
 # SIGNAL HELPERS
@@ -131,12 +138,41 @@ MULTICANARY_MODE_REGISTRY = {
 from taa_common.signals import mom_13612u as _mom_13612U
 
 
+def _offline_or_snapshot():
+    """Mirror data_loader._offline_or_snapshot: TAA_OFFLINE set decides;
+    unset + TAA_DATA_DIR set means offline."""
+    v = os.environ.get("TAA_OFFLINE")
+    if v is not None:
+        return v.strip().lower() in ("1", "true", "yes", "on")
+    return bool(os.environ.get("TAA_DATA_DIR"))
+
+
 def _load_vix(index) -> pd.Series:
+    # Fail loudly (Nov 2026, attempt-34 fix): a failed ^VIX download used
+    # to surface as an opaque KeyError, or — on a Yahoo 429 that returns
+    # all-NaN closes without raising — as a silent all-NaN series whose
+    # votes then abstained. There is no local ^VIX cache read here
+    # (data/vix_cache.csv ends Oct 30, 2026 — stale vs a Nov-20 panel), so
+    # under TAA_OFFLINE=1 the download is still attempted (yfinance
+    # bypasses the socket block taa_testdata installs) and any failure
+    # raises instead of degrading.
     start = (index[0] - pd.offsets.BDay(400)).date().isoformat()
-    vix = yf.download("^VIX", start=start, auto_adjust=True)["Close"]
-    if isinstance(vix, pd.DataFrame):
-        vix = vix.iloc[:, 0]
-    return vix.reindex(index).ffill()
+    try:
+        raw = yf.download("^VIX", start=start, auto_adjust=True)["Close"]
+    except Exception as e:
+        raise RuntimeError(
+            "[multicanary] Yahoo download failed for ^VIX "
+            f"(start {start}, TAA_OFFLINE={os.environ.get('TAA_OFFLINE')!r}); "
+            f"aborting instead of degrading the VIX vote: {e}"
+        ) from e
+    if isinstance(raw, pd.DataFrame):
+        raw = raw.iloc[:, 0]
+    if raw is None or len(raw) == 0 or raw.notna().sum() == 0:
+        raise RuntimeError(
+            "[multicanary] Yahoo download for ^VIX returned no usable data "
+            f"(start {start}); aborting instead of degrading the VIX vote."
+        )
+    return raw.reindex(index).ffill()
 
 
 def _load_hy_spread(index) -> pd.Series:

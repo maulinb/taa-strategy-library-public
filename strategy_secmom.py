@@ -228,6 +228,9 @@ SECMOM_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"SecMomAlgo": ["secmom_1ps", "secmom_2ps", "secmom_3ps", "secmom_unconstr"]}
+
 N_SECTORS = 11  # FMP/modern GICS sectors in our map (A3)
 
 

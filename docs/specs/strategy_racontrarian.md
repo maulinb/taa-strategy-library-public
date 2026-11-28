@@ -75,13 +75,13 @@ pandas default sort order. (Flag — unlikely to bind on continuous returns.)
   close t (Convention A); the runner applies `B.shift(1)`, so the position
   is effective the NEXT trading day. The file's own net equity applies the
   same `B_exec = B_d.shift(1)`.
-- **Costs — AMBIGUITY (flagged):** the file computes `res.equity_net` with a
-  **2bps half-turnover cost** (`GAMMA = 0.0002`, turnover = |ΔB_exec|/2) and
-  stores it on the result, but the returned `X_d`/`B_d` are GROSS — costs
-  are NOT baked into the weights/returns the runner consumes. The runner's
-  equity from `B.shift(1) * (X−1)` is gross; the file's `equity_net` is the
-  net figure the docstring validates against. A reimplementation must bake
-  the same 2bps cost to match the reference numbers.
+- **Costs — RESOLVED 2026-11-14 (fill-aware X, #177):** the file computes
+  `res.equity_net` with a **2bps half-turnover cost** (`GAMMA = 0.0002`,
+  turnover = |ΔB_exec|/2), and the returned `X_d` now encodes the EXACT
+  costed daily return uniformly (`X_d[d] = 1 + R[d]/sum(B)`; B rows sum
+  to 1.0, long-only), so the runner's `B.shift(1) * (X−1)` reproduces the
+  net `equity_net` to machine precision. Previously `X_d`/`B_d` were
+  gross and the runner's equity missed the costs.
 - The active window is trimmed to the first trade day
   (`active = B_d.sum(axis=1) > 1e-12`).
 - `run(S=None)`: if the runner passes a panel it is used (`S[self.etfs]`);
@@ -142,8 +142,9 @@ six-factor universe — the paper's core claim holds directionally.
 
 ## 10. Ambiguity flags
 
-1. **Costs live outside X/B:** 2bps half-turnover is in `equity_net` only;
-   the returned weights/returns are gross. Match by baking the cost.
+1. **Costs (resolved 2026-11-14):** 2bps half-turnover is charged in
+   `equity_net` AND encoded into the returned `X_d` (fill-aware X,
+   #177), so the runner reproduces the net figure exactly.
 2. **Tie-break:** unspecified (pandas default sort); follow the code.
 3. `required_tickers()` returns `[]` even though 6 ETFs are mandatory —
    the requirement is enforced inside `_annual_weights`, not via the

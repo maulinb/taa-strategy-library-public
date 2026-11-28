@@ -2,10 +2,10 @@
  "strategy": "strategy_macroregime_taa",
  "mode": "macroregime_mx",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.008806890263474143,
- "sharpe": 0.17230010185453118,
- "maxdd": -0.3175944560752161,
- "final_equity": 1.5961188859722448,
+ "generated": "2026-11-28",
+ "cagr": 0.0010662543879738084,
+ "sharpe": 0.05118727778252215,
+ "maxdd": -0.20014012334754516,
+ "final_equity": 1.0584738929627335,
  "n_periods": 13438
 }

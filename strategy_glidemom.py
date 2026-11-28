@@ -434,6 +434,9 @@ GLIDEMOM_MODE_REGISTRY = {
 
 MODE_REGISTRY = GLIDEMOM_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"GlideMom": ["glidemom_ls", "glidemom_mom_ls", "glidemom_longonly"]}
+
 MIN_ELIGIBLE = 100  # paper: drop months with < 100 eligible stocks
 
 

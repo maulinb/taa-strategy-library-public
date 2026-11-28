@@ -2,10 +2,10 @@
  "strategy": "strategy_erbmom",
  "mode": "erb_ts12",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.09621916778623074,
- "sharpe": 0.8429128082588151,
- "maxdd": -0.18351346900371168,
- "final_equity": 1.684845910010531,
+ "generated": "2026-11-28",
+ "cagr": 0.09623804699658178,
+ "sharpe": 0.8430601429890179,
+ "maxdd": -0.18351346900371146,
+ "final_equity": 1.6850106895221681,
  "n_periods": 1431
 }

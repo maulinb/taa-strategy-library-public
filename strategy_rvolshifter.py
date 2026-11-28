@@ -232,6 +232,9 @@ RVOLSHIFTER_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"RVolShifter": ["rvolshifter_cashonly", "rvolshifter_vrfix", "rvolshifter_qqqrvol", "rvolshifter_novr"]}
+
 SMA_DAYS = 200
 RVOL_DAYS = 20
 CREDIT_DAYS = 60

@@ -37,6 +37,19 @@ SOURCE:
   - Validation: NO published figures are available at the abstract level,
     so there is nothing to validate against. Keep as labeled
     reconstruction; do not quote alongside verified replications.
+  - _ext mode (Nov 25, 2026; low-drawdown audit §3): trendcluster_base_ext —
+    same rules; DBC leg chain-linked from PCRIX (PIMCO CommodityRealReturn,
+    2002-07-01) at DBC's first valid date 2006-02-06 (PROXY, different
+    index: PCRIX tracks the Bloomberg Commodity index vs DBC's DBIQ
+    Optimum Yield index — never called a splice). Measured overlap cost
+    PCRIX vs DBC −0.53pp/yr (2006–2026, audit §3.2; tracking error
+    10.3%/yr). Next binder VNQ 2004-09-29 + 12m 12-1 momentum → audit-
+    estimated start 2005-09-30; trial track starts 2005-12-30 (first
+    valid signal month Dec 2005). Trial (Nov 25, 2026): overlap window
+    reproduces the original to the digit (12-1 momentum, 60d corr and
+    252d semidev windows fully post-seam at the original's Mar 2007
+    start); full window 2005-12-30→2026-11-23, 6.65%/0.65/−20.25%/
+    −16.77% (CAGR/Sharpe/MaxDD-d/MaxDD-m).
 
 ALGORITHM INTUITION:
   Plain trend-following treats each asset independently and can end up
@@ -143,13 +156,14 @@ from scipy.spatial.distance import squareform
 from algo import Algo
 from data.ensure_cache import ensure_cache
 from result import AlgoResult
+from taa_common.ext_splice import scope_like_runner, splice_and_scope
 from taa_common.loaders import read_price_csv
 
 # Data sources (tools/gen_data_sources.py, Oct 15 2026; AGENT_PROCEDURES
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
 # from the FRED caches; parquet/csv are files.
 DATA_SOURCES = {
-    "yahoo": ["DBC", "EEM", "EFA", "GLD", "IEF", "SPY", "TLT", "VNQ"],
+    "yahoo": ["DBC", "EEM", "EFA", "GLD", "IEF", "PCRIX", "SPY", "TLT", "VNQ"],
     "fmp": [],
     "fred": [],
     "parquet": [],
@@ -190,6 +204,24 @@ TRENDCLUSTER_MODE_REGISTRY = {
         },
     },
 }
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"TrendCluster": ["trendcluster_base", "trendcluster_notrend", "trendcluster_base_ext"]}
+
+
+# --- Low-drawdown extension (Nov 25, 2026; audit §3) ---
+# trendcluster_base_ext: same rules; the DBC leg is chain-linked from PCRIX
+# at 2006-02-06 (PROXY, different index). Overlap window reproduces the
+# original to the digit. Earliest honest start 2005-09-30.
+_TRENDCLUSTER_EXT = dict(TRENDCLUSTER_MODE_REGISTRY["trendcluster_base"])
+_TRENDCLUSTER_EXT["label"] = (
+    "Trend-clustering (Donovan Co 2023 reconstruction): 12-1 momentum trend filter, "
+    "correlation-distance hierarchical clustering, equal weight within cluster, "
+    "clusters weighted by inverse downside semideviation [extended: DBC<-PCRIX proxy]"
+)
+_TRENDCLUSTER_EXT["_ext_splice"] = {"DBC": "PCRIX"}
+TRENDCLUSTER_MODE_REGISTRY["trendcluster_base_ext"] = _TRENDCLUSTER_EXT
+del _TRENDCLUSTER_EXT
 
 UNIVERSE = ["SPY", "EFA", "EEM", "TLT", "IEF", "GLD", "DBC", "VNQ"]
 CORR_WINDOW = 60  # trading days of daily returns for the distance matrix
@@ -232,6 +264,10 @@ class TrendCluster(Algo):
         return algo
 
     def __init__(self, mode="trendcluster_base", trend_filter=True, n_clusters=4, **kwargs):
+        # _ext chain-link map (None for originals): {"real": "proxy"}.
+        # Popped before super().__init__ so it never lands in self.kwargs
+        # (from_registry passes the whole registry cfg as **cfg).
+        self._ext_splice_map = kwargs.pop("_ext_splice", None)
         super().__init__(
             min_history_months=13,  # 12-1 momentum needs 13 monthly bars
             **kwargs,
@@ -240,6 +276,18 @@ class TrendCluster(Algo):
         self.trend_filter = bool(trend_filter)
         self.n_clusters = int(n_clusters)
         self._start_date = None
+
+    def prepare_panel(self, panel: pd.DataFrame) -> pd.DataFrame:
+        """Panel contract (Nov 25, 2026): _ext modes chain-link the DBC leg
+        from PCRIX, then restrict to UNIVERSE and trim to the common valid
+        period. Originals keep the runner's exact panel: required_tickers()
+        columns (UNIVERSE), common valid period (column scope). run() does
+        not strip, so the column restriction is what keeps the module trim
+        from re-binding the mode."""
+        ext = getattr(self, "_ext_splice_map", None)
+        if ext:
+            return splice_and_scope(panel, ext, UNIVERSE)
+        return scope_like_runner(panel, UNIVERSE, column_scope=True)
 
     # --------------------------------------------------------
     # MONTHLY SIGNALS
@@ -288,8 +336,15 @@ class TrendCluster(Algo):
         if corr.isna().any().any():
             return {a: 1 for a in assets}
         dist = np.sqrt(2.0 * (1.0 - corr.clip(-1.0, 1.0)))
-        np.fill_diagonal(dist.values, 0.0)
-        condensed = squareform(dist.values, checks=False)
+        # pandas 3 (CoW always on): .corr().values is a read-only view,
+        # and np.sqrt() of a DataFrame returns a DataFrame whose .values
+        # inherits the read-only flag, so np.fill_diagonal() on it raises
+        # ValueError ("underlying array is read-only"). Take an explicit
+        # writable copy first; values are unchanged (verified identical
+        # vs pandas 2 on the same data, Nov 2026).
+        dist = dist.to_numpy(copy=True)
+        np.fill_diagonal(dist, 0.0)
+        condensed = squareform(dist, checks=False)
         if not np.all(np.isfinite(condensed)) or (condensed < 0).any():
             return {a: 1 for a in assets}
         Z = linkage(condensed, method="average")
@@ -380,8 +435,9 @@ class TrendCluster(Algo):
 
         combined_index = monthly_weights.index.union(px.index).sort_values()
         # Convention A: B holds DECISION-date weights (unshifted); the
-        # runner applies B.shift(1) for next-open execution. Do NOT shift
-        # here — an internal shift would double-lag in the runner.
+        # runner applies B.shift(1) for the one trading-day execution
+        # lag. Do NOT shift here — an internal shift would double-lag
+        # in the runner.
         B_d = monthly_weights.reindex(combined_index).ffill().reindex(px.index).fillna(0.0).reindex(columns=UNIVERSE)
 
         res = AlgoResult(X_d, B_d, initial_wealth=initial_wealth)
@@ -407,7 +463,10 @@ def main():
     for mode in TRENDCLUSTER_MODE_REGISTRY:
         algo = TrendCluster.from_registry(mode)
         res = algo.run_daily_direct()
-        rets = (res.B * (res.X - 1)).sum(axis=1)
+        # Convention A: B holds decision-date weights; the runner applies
+        # B.shift(1). main() previously used unshifted B (1-day lookahead
+        # in the printed stats; the engine was already correct).
+        rets = (res.B.shift(1).fillna(0.0) * (res.X - 1)).sum(axis=1)
         eq = (1.0 + rets).cumprod()
         s = compute_stats(eq)
         print(f"  {mode:22s} [{s['Start']} -> {s['End']}]")

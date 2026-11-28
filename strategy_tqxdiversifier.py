@@ -259,6 +259,9 @@ TQXDIV_MODE_REGISTRY: Dict[str, Dict] = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"TQXDiversifier": ["tqxdiversifier_full", "tqxdiversifier_nocrypto"]}
+
 
 # ============================================================
 # DATA LOADING (volume panel for the liquidity screen)

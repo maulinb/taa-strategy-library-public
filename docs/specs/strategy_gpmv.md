@@ -55,7 +55,10 @@ VFISX, VFITX, VGPMX, VGSIX, VIMSX, VPACX, VUSTX, VWEHX.
 ## 3. Data inputs and point-in-time timing
 
 - **Prices:** daily total-return closes (mutual-fund NAVs, adjusted).
-- **Signal calendar:** monthly prices via `resample("ME").last()`.
+- **Signal calendar:** monthly prices via `trading_calendar.month_end(..., "last")` — the
+  last trading day of each month. (Before the 2026-11-14 fix (#14) this was
+  `resample("ME").last()` — calendar month-end labels, which silently skipped 56 of 343
+  monthly rebalances.)
 - Monthly returns = `prices_m.pct_change()`; 1/3/6/12-month returns via
   `pct_change(1/3/6/12)`. No macro or fundamental inputs.
 
@@ -140,6 +143,13 @@ From the module docstring (2026-10-08 validation):
   (same window).
 - No paper figure on file for direct comparison.
 
+**FIX 2026-11-14 (#14, MONTHEND):** month-ends moved from calendar month-ends to last
+trading days (see §3). Runner trial on the frozen Nov 10, 2026 snapshot: `gpmv` 6.35% →
+8.01% CAGR / 0.66 → 0.87 Sharpe / −16.84% → −13.58% MaxDD (2007-05-30 → 2026-11-10).
+Signals verified bit-identical; the move is 56 restored rebalances (16% of months), not a
+join bug — see the PR body for the attribution. The Oct-08 standalone figures above are
+pre-fix; re-measure at the next validation run.
+
 ## 12. Known deviations from the source
 
 1. **Labeled reconstruction:** the site's exact GPMv tweak mechanics are
@@ -155,7 +165,7 @@ From the module docstring (2026-10-08 validation):
 ```
 INPUT: daily NAV panel P (runner pre-trimmed — §8)
 S = P stripped to first all-tickers-valid date
-prices_m = S.resample("ME").last()
+prices_m = trading_calendar.month_end(S, "last")
 r_avg, ci, zi as in GPM
 U = 11
 for each month-end T:

@@ -43,6 +43,41 @@ SOURCE:
       short up to -100%; weak/noisy regimes sit near zero. Regimes with
       <12 observations fall back to pooled (all-regime) estimates.
     - Signals at month-end M apply to month M+1 (no lookahead).
+    - EXECUTION NOTE (Nov 17, 2026): weights are recorded at the
+      decision month M (B[M]) and the T-bill leg is carried as an
+      explicit RF column in B/X (weight 1-w, relatives 1+RF), so the
+      runner reproduces the funded construction earning month M+1.
+      Before the fix, weights were recorded at M+1 (the runner earned
+      them in M+2 — e.g. 2-regime printed 8.27% / -35.19% vs the
+      file's 7.67% / -32.43%) and B/X carried only the risky asset, so
+      the runner also dropped the (1-w) T-bill return entirely.
+    - RF FIX (Nov 19, 2026 — french_ff5 audit, Sadek D6 pattern):
+      the Nov 17 note's claim that "the file's own accounting was
+      always correct" was WRONG: _load_rf() returned the month-start
+      French RF, which rf.reindex(m.index) onto last-trading-day
+      month-ends matched NOT AT ALL (0 of 563 months non-zero), so
+      the T-bill leg silently earned 0% and every excess return was
+      computed gross. Fixed by aligning RF to m.index by calendar
+      month (period) — a plain MonthEnd shift is insufficient here,
+      calendar month-ends fall on weekends ~30% of months. Validated
+      figures below are POST-FIX, re-verified 2026-11-19; same-data
+      pre-fix figures (main() convention, to 2026-10-31): 2regime
+      7.46%/0.55/-32.43%, longonly 7.74%/0.64/-30.23%, 4regime
+      5.37%/0.45/-24.49%, 4regime_longonly 5.60%/0.52/-24.49%,
+      taa 5.35%/0.50/-30.42%.
+    - CASH-LEG AUDIT VERIFICATION (Nov 19, 2026): the RF fix was
+      verified by instrumenting the trial, not just by headline CAGR
+      — on the exact docstring window (1999-03-31->2026-10-31) all
+      five modes reproduce the post-fix figures exactly, and the cash
+      leg's realized yield (cash-weighted RF, annualized) is: 2regime
+      1.50%/yr (mean cash weight 33.0%, +0.50pp/yr contribution),
+      2regime_longonly 1.73%/yr (19.8%, +0.34pp), 4regime 1.72%/yr
+      (39.4%, +0.68pp), 4regime_longonly 1.88%/yr (30.4%, +0.57pp),
+      taa 1.68%/yr (6.9%, +0.12pp). RF aligns on every month where
+      the French vintage has data (only 2026-09/10 are NaN — vintage
+      ends 2026-08; the 72 zero months are genuine ZLB-era RF = 0).
+      Runner-style B/X returns reproduce the file's gross to machine
+      precision; the CI golden was regenerated (stale since Oct 17).
     - Burn-in: no weights before 60 months of history (no zero-filling).
     - Long-only TAA variants clip w_r to [0,1] and park the rest in T-bills.
     - zakamulin_opt_taa (ORIGINAL RESEARCH extension): per-asset
@@ -52,18 +87,56 @@ SOURCE:
     index portfolios; 60-month burn-in instead of the paper's fixed training
     windows (1926-1968 / through-1997 / through-2003); long-only variants and
     the multi-asset TAA mode are our extensions.
-  - Validation: ours (SPY monthly, 1999-03-31->2026-10-31, 2 bps costs):
-      zakamulin_opt_2regime            7.58% / 0.61 / -32.43%
-      zakamulin_opt_2regime_longonly   7.86% / 0.69 / -30.23%
-      zakamulin_opt_4regime            5.47% / 0.50 / -24.49%
-      zakamulin_opt_4regime_longonly   5.70% / 0.57 / -24.49%
-      zakamulin_opt_taa                5.41% / 0.54 / -30.42%
+  - Validation: ours (SPY monthly, 1999-03-31->2026-10-31, 2 bps costs;
+    POST RF FIX, re-verified 2026-11-19):
+      zakamulin_opt_2regime            8.06% / 0.58 / -33.03%
+      zakamulin_opt_2regime_longonly   8.11% / 0.70 / -21.80%
+      zakamulin_opt_4regime            5.97% / 0.50 / -29.42%
+      zakamulin_opt_4regime_longonly   6.43% / 0.64 / -20.84%
+      zakamulin_opt_taa                5.84% / 0.55 / -30.42%
     Paper (OOS 1998-2025, 18 diversified French-index datasets): avg Sharpe
       0.208 -> 0.506 (2-regime vs TSM), 0.496 -> 0.628 (4-regime vs
       dynamic-speed momentum). No SPY-ETF figure exists in the paper, so
       there is no direct published number to validate against; our 2-regime
-      Sharpe (0.61-0.69) sits in the same ballpark as the paper's OPT range,
+      Sharpe (0.58-0.70) sits in the same ballpark as the paper's OPT range,
       reported plainly.
+  - _ext MODES (Nov 25, 2026, low-drawdown extension; T1 trial pattern):
+    zakamulin_opt_2regime_longonly_ext and
+    zakamulin_opt_4regime_longonly_ext run the identical regime-optimal
+    rule with the equity leg on VFINX (Vanguard 500 Index Fund — same
+    S&P 500 index as SPY, so this is a SPLICE per audit §3.1 rules 1-3,
+    not a proxy). The equity leg is VFINX closes for the FULL window
+    (outright same-index fund swap, as in trial T1 — there is no
+    chain-link seam; VFINX is in-panel from 1980-01-02), loaded via
+    load_prices_with_fallback(["VFINX"]); required_tickers() honors
+    config["tickers"]["equity"]. Cash leg unchanged (FF monthly RF).
+    First weights at monthly-return index 72 (60m burn-in + 12m
+    regime-history) -> first signal 1986-02-28. Panel overlap cost
+    (audit §3.2): VFINX vs SPY +0.00pp/yr CAGR over 1993-2026 (daily
+    corr 0.985); ER gap VFINX 0.14% vs SPY 0.09% is 0.05pp/yr, below
+    the 0.10pp rule-3 threshold, so no ER adjustment applied. No
+    throttle applies to any Zakamulin mode (no ZakamulinOptimalRegime
+    label in data/stress_throttle_map.csv, verified Nov 25, 2026),
+    originals and _ext alike.
+    KNOWN DISCREPANCY (trial T1): the stitch reproduces the return
+    LEVEL but not the exact drawdown path — on the shared window the
+    trial 2-regime _ext MaxDD was +6.34pp shallower than the original
+    (regime-weight flips at the margin). Measured overlap for the two
+    longonly _ext modes (FILE_FILTER trial Nov 25, 2026; grading
+    output data/final_summary_report.filtered.csv; overlap =
+    original's window 1999-02-26 -> 2026-11-23): 2regime_longonly_ext
+    +0.50pp CAGR (8.55% vs 8.06%), MaxDD +1.35pp shallower (-20.42%
+    vs -21.77%) — MISSES the 0.3pp T1 bar, disclosed not tuned;
+    4regime_longonly_ext +0.11pp CAGR (6.53% vs 6.43%), MaxDD +1.18pp
+    shallower (-19.62% vs -20.80%) — within the bar. Decomposition
+    (standalone, shared window 1999-03-31 -> 2026-11-23): the
+    2-regime +0.50pp is +0.52pp longer-estimation-history effect
+    (13 extra years of regime observations change the expanding-window
+    mu/sigma estimates) and -0.01pp VFINX-vs-SPY return noise; the
+    4-regime +0.08pp is +0.67pp history effect offset by -0.59pp
+    return noise. For regime-estimation rules the extension changes
+    the estimates themselves, not just the window — the overlap gap
+    is that effect, measured, not a tracking cost.
 
 ALGORITHM INTUITION:
   Standard time-series momentum hard-codes exposures (+1 bull / -1 bear),
@@ -103,27 +176,36 @@ PAPER-UNIQUE ITEMS:
     cases the optimal bear-market exposure is close to zero and sometimes
     even mildly positive."
 
-DRAWDOWN ANATOMY (all [observed], 1999-03->2026-10):
-  - 2-regime (long/short): Sep 2000 - Oct 2006: -32.4% (trough Jun 2003).
-    Cause: tech-bust grinding bear. Mechanism: per the paper's own finding,
-    the optimal bear exposure is near zero rather than -100% short, so the
-    rule rides part of the decline; bull weight rebuilds only as regime
-    estimates adapt.
-  - 2-regime: Mar 2009 - Mar 2012: -29.8% (trough Sep 2009). Cause:
-    post-GFC whipsaw. Mechanism: short/zero bear exposure into the V-shaped
-    recovery, then slow re-entry as bull-regime Sharpe estimates rebuild.
-  - 2-regime long-only: Sep 2000 - Sep 2006: -30.2% (trough May 2002);
-    Jan 2022 - Feb 2024: -21.5% (trough Sep 2022). Cause: 2022 bear —
-    the 12m regime detector stayed "bull" into the decline, then held only
-    partial exposure through the choppy bottom.
-  - 4-regime: Sep 2000 - Oct 2006: -24.5% (trough Sep 2001);
-    Jan 2022 - Jun 2024: -23.7% (trough Dec 2022). Cause: same slow-regime
-    recognition; the 4-state model exits faster via correction/rebound
-    states, hence the shallower drawdowns vs 2-regime.
-  - taa (multi-asset): Sep 2000 - Mar 2006: -30.4% (trough Sep 2001);
-    Nov 2007 - Jan 2012: -23.1% (trough Oct 2008). Cause: equity assets
-    (SPY/EFA/VNQ) all entered bear regimes together; the diversifiers
-    (IEF/GLD/DBC) had short histories and thin regime estimates.
+DRAWDOWN ANATOMY (all [observed], 1999-03->2026-10; RE-VERIFIED 2026-11-19
+post RF-alignment fix — all episodes below are post-fix):
+  - 2-regime (long/short): Feb 2009 - Sep 2009: -33.0% (worst; pre-fix
+    this episode was -29.8%). Cause: post-GFC whipsaw. Mechanism:
+    short/zero bear exposure into the V-shaped recovery, then slow
+    re-entry as bull-regime Sharpe estimates rebuild. The tech-bust
+    grind that was -32.4% pre-fix now bottoms at -23.7% (trough
+    Dec 2001) — the cash leg now earns RF through the grind.
+  - 2-regime: Sep 2018 - Apr 2020: -25.5%. Cause: COVID crash/rebound
+    whipsaw. Mechanism: same slow-regime recognition; bear exposure
+    near zero into the rebound, then slow re-entry.
+  - 2-regime long-only: Aug 2000 - Sep 2001: -21.8% (worst; pre-fix
+    -30.2% to Sep 2006). Cause: tech-bust grinding bear — the 12m
+    regime detector stayed "bull" into the decline, then held only
+    partial exposure through the choppy bottom. Dec 2021 - Jun 2022:
+    -20.0%. Cause: 2022 bear — same slow recognition.
+  - 4-regime: Feb 2009 - Jun 2010: -29.4% (worst; pre-fix worst was
+    -24.5% Sep 2000 - Oct 2006). Cause: post-GFC whipsaw; the 4-state
+    model exits faster via correction/rebound states, but the 2009-2010
+    grind still dominates. Jul 2015 - Mar 2016: -25.5%. Cause: 2015-16
+    selloff — slow regime recognition in a grinding, non-crashing decline.
+  - 4-regime long-only: Dec 2021 - Sep 2022: -20.8% (worst). Cause:
+    2022 bear — detector stayed "bull" into the decline. Aug 2000 -
+    Aug 2001: -20.0%. Cause: tech-bust grinding bear.
+  - taa (multi-asset): Sep 2000 - Mar 2006: -30.4% (trough Sep 2001;
+    UNCHANGED by the fix). Dec 2021 - Sep 2022: -21.4%. Cause: 2022
+    bear — equity assets (SPY/EFA/VNQ) all entered bear regimes
+    together; the diversifiers (IEF/GLD/DBC) had short histories and
+    thin regime estimates. The 2007-2012 episode is now -18.7%
+    (trough Oct 2008; pre-fix -23.1%).
 
 WHERE TO FIND RESULTS:
   - Paper map: data/paper_algorithm_map.csv (search for this filename —
@@ -161,7 +243,7 @@ from trading_calendar import month_end
 # §8.11): the runner downloads only yahoo + fmp names; fred series come
 # from the FRED caches; parquet/csv are files.
 DATA_SOURCES = {
-    "yahoo": ["DBC", "EFA", "GLD", "IEF", "SPY", "VNQ"],
+    "yahoo": ["DBC", "EFA", "GLD", "IEF", "SPY", "VFINX", "VNQ"],
     "fmp": [],
     "fred": [],
     "parquet": ["french_ff5_monthly.parquet"],
@@ -193,6 +275,19 @@ ZAKAMULIN_OPT_MODE_REGISTRY = {
         "multi_asset": False,
         "tickers": {"equity": "SPY", "cash": "T-bill (FF RF series)"},
     },
+    # _ext modes (low-drawdown extension, Nov 25 2026; T1 trial pattern):
+    # identical regime-optimal rule with the equity leg on VFINX
+    # (Vanguard 500 Index Fund — same S&P 500 index as SPY, audit §3.1
+    # rules 1-3). Requires the required_tickers() patch below; a registry
+    # swap alone does nothing because run() ignores the handed panel and
+    # _load() uses required_tickers(). Originals untouched.
+    "zakamulin_opt_2regime_longonly_ext": {
+        "label": "Zakamulin OPT 2-regime (long-only TAA) — VFINX stitch [_ext]",
+        "n_regimes": 2,
+        "long_only": True,
+        "multi_asset": False,
+        "tickers": {"equity": "VFINX", "cash": "T-bill (FF RF series)"},
+    },
     "zakamulin_opt_4regime": {
         "label": "Zakamulin OPT 4-regime (long/short)",
         "n_regimes": 4,
@@ -207,6 +302,13 @@ ZAKAMULIN_OPT_MODE_REGISTRY = {
         "multi_asset": False,
         "tickers": {"equity": "SPY", "cash": "T-bill (FF RF series)"},
     },
+    "zakamulin_opt_4regime_longonly_ext": {
+        "label": "Zakamulin OPT 4-regime (long-only TAA) — VFINX stitch [_ext]",
+        "n_regimes": 4,
+        "long_only": True,
+        "multi_asset": False,
+        "tickers": {"equity": "VFINX", "cash": "T-bill (FF RF series)"},
+    },
     "zakamulin_opt_taa": {
         "label": "Zakamulin OPT multi-asset TAA (original extension)",
         "n_regimes": 2,
@@ -214,6 +316,19 @@ ZAKAMULIN_OPT_MODE_REGISTRY = {
         "multi_asset": True,
         "tickers": {"universe": "SPY/EFA/IEF/VNQ/GLD/DBC", "cash": "T-bill (FF RF series)"},
     },
+}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "ZakamulinOptimalRegime": [
+        "zakamulin_opt_2regime",
+        "zakamulin_opt_2regime_longonly",
+        "zakamulin_opt_2regime_longonly_ext",
+        "zakamulin_opt_4regime",
+        "zakamulin_opt_4regime_longonly",
+        "zakamulin_opt_4regime_longonly_ext",
+        "zakamulin_opt_taa",
+    ],
 }
 
 MODE_PARAMS = list(ZAKAMULIN_OPT_MODE_REGISTRY)
@@ -228,7 +343,18 @@ def _load_monthly(tickers):
 
 def _load_rf():
     ff = pd.read_parquet(FF5_PATH)
-    return (ff["RF"] / 100.0).sort_index()
+    rf = (ff["RF"] / 100.0).sort_index()
+    # FIX (Nov 19, 2026 — french_ff5 audit, Sadek D6 pattern): the French
+    # monthly file is dated by MONTH-START, but _load_monthly() returns
+    # last-TRADING-day month-ends, so the pre-fix rf.reindex(m.index)
+    # matched NOTHING (0 of 563 months non-zero): the T-bill leg silently
+    # earned 0% and excess returns were computed gross. A plain MonthEnd
+    # shift is NOT enough here — calendar month-ends fall on weekends
+    # ~30% of months, so the shift would still miss those months. Align
+    # by calendar month (period), not by label; run_monthly_direct maps
+    # the periods back onto m.index.
+    rf.index = rf.index.to_period("M")
+    return rf
 
 
 from taa_common.metrics import monthly_stats_v2 as monthly_stats
@@ -306,7 +432,15 @@ class ZakamulinOptimalRegime(Algo):
         return cls(mode=key, config=cfg, **cfg)
 
     def required_tickers(self):
-        return list(TAA_UNIVERSE) if self.multi_asset else ["SPY"]
+        # _ext patch (low-drawdown extension, Nov 25 2026; T1 trial
+        # pattern): honor the registry's equity ticker so an _ext mode can
+        # load VFINX instead of the hardcoded SPY. Original modes still
+        # resolve to ["SPY"]; the multi-asset mode still resolves to the
+        # 6-ticker TAA universe.
+        if self.multi_asset:
+            return list(TAA_UNIVERSE)
+        eq = (self.config.get("tickers") or {}).get("equity")
+        return [eq] if eq else ["SPY"]
 
     def _load(self, prices_daily=None):
         if self._m is None:
@@ -345,7 +479,14 @@ class ZakamulinOptimalRegime(Algo):
             if len(hist_reg) < MIN_REGIME_OBS:
                 continue
             wt = _optimal_weight(r, np.array(hist_reg), np.array(hist_next), self.n_regimes, self.long_only)
-            w.iloc[m + 1] = wt
+            # Record at the DECISION month m (Nov 17, 2026): under the
+            # runner's Convention A, B[m] earns month m+1 — "signals at
+            # month-end M apply to month M+1" as documented. Before the
+            # fix the weight was recorded at m+1 and the runner earned
+            # it in m+2, one month late; the file's own accounting was
+            # correct because it paired the holding-indexed w with
+            # same-month returns (it now uses held = w.shift(1)).
+            w.iloc[m] = wt
         # trim leading no-position period (never emit pre-data weights)
         held = w.abs() > 1e-12
         if not held.any():
@@ -357,7 +498,10 @@ class ZakamulinOptimalRegime(Algo):
         assets = [a for a in self.required_tickers() if a in m.columns]
         if not assets:
             raise ValueError("No universe tickers in price data")
-        rf_m = rf.reindex(m.index).fillna(0.0)
+        # rf is Period-indexed (see _load_rf): align by calendar month.
+        rf_m = rf.reindex(m.index.to_period("M"))
+        rf_m.index = m.index
+        rf_m = rf_m.fillna(0.0)
 
         if self.multi_asset:
             W = pd.DataFrame(0.0, index=m.index, columns=assets)
@@ -370,10 +514,12 @@ class ZakamulinOptimalRegime(Algo):
             W = W.div(tot.where(tot > 1e-12, np.nan), axis=0).fillna(0.0)
             W = W.loc[(W.abs().sum(axis=1) > 1e-12).idxmax() :]
             r = m[assets].loc[W.index].fillna(0.0)
-            gross = (W * r).sum(axis=1)
-            w_cash = 1.0 - W.sum(axis=1)
+            # W is decision-indexed (Nov 17, 2026): held = W.shift(1).
+            H = W.shift(1).fillna(0.0)
+            gross = (H * r).sum(axis=1)
+            w_cash = 1.0 - H.sum(axis=1)
             gross = gross + w_cash * rf_m.loc[W.index]
-            traded = W.diff().abs().sum(axis=1).fillna(W.abs().sum(axis=1))
+            traded = H.diff().abs().sum(axis=1).fillna(H.abs().sum(axis=1))
         else:
             a = assets[0]
             excess = (m[a] - rf_m).dropna()
@@ -383,14 +529,28 @@ class ZakamulinOptimalRegime(Algo):
             # funded construction: w in equity, (1-w) in T-bills
             r_a = m[a].loc[w.index].fillna(0.0)
             rf_w = rf_m.loc[w.index]
-            gross = w * r_a + (1.0 - w) * rf_w
-            traded = w.diff().abs().fillna(w.abs())
+            held = w.shift(1).fillna(0.0)
+            gross = held * r_a + (1.0 - held) * rf_w
+            traded = held.diff().abs().fillna(held.abs())
             W = pd.DataFrame({a: w})
 
         net = gross - COST_BPS * traded
+        # The first row is the first decision month (nothing held yet);
+        # the validated equity starts at the first holding month,
+        # exactly as before the recording fix.
+        net = net.iloc[1:]
         equity = initial_wealth * (1.0 + net.fillna(0.0)).cumprod()
-        X = (1.0 + m.loc[equity.index, assets]).fillna(1.0)
-        res = AlgoResult(X, W, initial_wealth=initial_wealth)
+        # Runner-facing B/X: W is decision-indexed, and the documented
+        # T-bill leg is carried as an explicit RF column (weight 1 - w,
+        # relatives 1 + RF) so the runner reproduces the funded
+        # construction instead of dropping the cash leg's return
+        # (Nov 17, 2026; before, B/X carried only the risky asset and
+        # the (1-w) sleeve earned 0% in the runner).
+        W_out = W.copy()
+        W_out["RF"] = 1.0 - W.sum(axis=1)
+        X = (1.0 + m.loc[W.index, assets]).fillna(1.0)
+        X["RF"] = 1.0 + rf_m.loc[W.index].fillna(0.0)
+        res = AlgoResult(X, W_out, initial_wealth=initial_wealth)
         res.mode = self.mode
         res._port_net = net
         res._equity = equity

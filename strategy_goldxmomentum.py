@@ -116,6 +116,9 @@ GOLDXMOM_MODE_REGISTRY = {
     },
 }
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"GoldCrossAssetMomentum": ["goldx_standard"]}
+
 
 # ============================================================
 # GOLD CROSS-ASSET MOMENTUM

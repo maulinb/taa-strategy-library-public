@@ -49,10 +49,12 @@ runner's panel is ignored), `PRICE_TYPE = "absolute"`.
 - **TTM construction:** TTM operating income and TTM EBITDA require 4
   consecutive valid quarters; availability date = max `acceptedDate` over
   the 4 input quarters.
-- **Anchors:** December month-end rows of the monthly index only
-  (`anchors = [T for T in months if T.month == 12]`). The paper's anchors
+- **Anchors:** December last-trading-day rows of the monthly index only
+  (`months = trading_calendar.last_trading_days(closes.index)`;
+  `anchors = [T for T in months if T.month == 12]`). The paper's anchors
   are year-end windows; exact anchor dates undisclosed — December
-  month-end is the labeled choice.
+  month-end is the labeled choice. (FIX 2026-11-14, #16: `months` was
+  `stock_pit.monthly_index()` — calendar month-ends.)
 - **Signal computation runs on the strategy's own full panel** (loaded
   inside `run()`); nothing is trimmed before scoring.
 
@@ -168,6 +170,13 @@ quoting as runner figures:
 | `magic_quality` | 13.64% | 0.80 | −35.77% | 0.4× |
 | `magic_cheap` | 6.68% | 0.39 | −56.78% | 0.6× |
 | `magic_combo` | 10.67% | 0.62 | −36.89% | 0.6× |
+
+**FIX 2026-11-14 (#16, MONTHEND):** December anchors moved from calendar month-ends to
+last trading days (see §3). Runner trial on the frozen Nov 10, 2026 snapshot:
+`magic_quality` 13.82% → 13.62% / 0.76 → 0.75 / −35.50% MaxDD; `magic_cheap` 8.06% →
+8.13% / 0.32 → 0.33 / −57.44%; `magic_combo` 11.35% → 11.29% / 0.57 → 0.56 / −37.33%
+(2016-01-04 → 2026-10-09). The Oct-11 standalone figures above are pre-fix; re-measure
+at the next validation run.
 
 The paper's core claim REPLICATES directionally on a disjoint window:
 quality > combo > cheap on CAGR, Sharpe and MaxDD alike. Paper's

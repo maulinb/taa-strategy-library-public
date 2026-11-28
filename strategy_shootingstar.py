@@ -117,6 +117,9 @@ STAR_MODE_REGISTRY = {
 }
 MODE_REGISTRY = STAR_MODE_REGISTRY
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"ShootingStar": ["star_short", "star_defensive"]}
+
 
 from taa_common.ohlc import _ticker_ohlc
 

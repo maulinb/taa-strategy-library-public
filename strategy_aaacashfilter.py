@@ -226,6 +226,25 @@ WHERE TO FIND RESULTS:
     (PortfoliosLab web source, not an academic paper); no
     docs/literature/ folder or PDF was found for it as of
     2026-10-31 — none fabricated here.
+  - _ext MODES (low-drawdown extension, Nov 25 2026 — branch
+    batch/lowdd-ext-D1, merged Nov 25, 2026): aaacashfilter_ext /
+    aaacashfilter_survivors_ext hold the synthetic DTB3 T-bill series
+    (TBILL) as the cash leg instead of the BIL fund; ranking,
+    min-variance and cash-filter rules unchanged. BIL is HELD (the
+    cash-filter destination). Cash-leg construction:
+    _synthetic_tbill_prices (this file; ivy / kalmantrend
+    construction — monthly DTB3/12 accrued at the prior month-end
+    rate, spread geometrically over the month's trading days). Seam:
+    none — TBILL is a series, not a splice. KNOWN DISCREPANCY vs
+    the build list: the _ext modes start ~2006-08, not 2005-05-31 —
+    the build-list date assumed a DBC->PCRIX commodity swap that is
+    NOT part of batch D1 (cash-only scope); DBC stays DBC and binds
+    via compute_valid_start_date (first valid 2006-02-06 + 131
+    trading days). D3 in the docstring is superseded for the _ext
+    modes only: cash is DTB3 TBILL, not BIL. Measured overlap cost
+    and full-window figures: see the batch-D1 report
+    (lowdd_ext_batch_D1_2026-11-25.md) and docs/specs/
+    strategy_aaacashfilter.md. No stress throttle on either mode.
 
 MAINTENANCE NOTE FOR AI AGENTS:
   Modifying logic/thresholds/universe/rebalance/data MUST update the
@@ -241,6 +260,7 @@ MAINTENANCE NOTE FOR AI AGENTS:
 
 import os
 import sys
+from functools import lru_cache
 
 import numpy as np
 import pandas as pd
@@ -251,17 +271,17 @@ import pandas as pd
 # research/sandbox/; that anchor would resolve above the repo here.)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from scipy.optimize import minimize  # noqa: E402
 
 from algo import Algo  # noqa: E402
 from result import AlgoResult  # noqa: E402
+from taa_common.optimize import _min_variance_weights
 
 DATA_SOURCES = {
     "yahoo": ["BIL", "DBC", "EEM", "EFA", "GLD", "IWM", "IYR", "QQQ", "SPY", "TLT"],
     "fmp": [],
-    "fred": [],
+    "fred": ["DTB3"],
     "parquet": [],
-    "csv": [],
+    "csv": ["fred_cache.csv"],
 }
 
 # ============================================================
@@ -306,29 +326,109 @@ MODE_REGISTRY = {
         "vol_days": 63,
         "cash_mode": "survivors",
     },
+    # _ext modes (low-drawdown extension, Nov 25 2026): cash leg TBILL
+    # (synthetic DTB3 T-bill series; see _synthetic_tbill_prices below)
+    # instead of the BIL fund. Ranking, min-variance and cash-filter
+    # rules unchanged. DBC stays DBC (no DBC->PCRIX swap in batch D1),
+    # so DBC (first valid 2006-02-06) binds the _ext start via
+    # compute_valid_start_date — NOT the build list's 2005-05-31.
+    "aaacashfilter_ext": {
+        "label": "AAA with cash filter, DTB3 cash (PortfoliosLab; min-vol then transfer to cash)",
+        "tickers": {
+            "SPY": "SPY",
+            "QQQ": "QQQ",
+            "IWM": "IWM",
+            "IYR": "IYR",
+            "EFA": "EFA",
+            "EEM": "EEM",
+            "GLD": "GLD",
+            "DBC": "DBC",
+            "TLT": "TLT",
+        },
+        "cash": "TBILL",
+        "top_n": 5,
+        "mom_days": 126,
+        "vol_days": 63,
+        "cash_mode": "transfer",
+    },
+    "aaacashfilter_survivors_ext": {
+        "label": "AAA cash filter, DTB3 cash, sensitivity: min-vol over survivors only",
+        "tickers": {
+            "SPY": "SPY",
+            "QQQ": "QQQ",
+            "IWM": "IWM",
+            "IYR": "IYR",
+            "EFA": "EFA",
+            "EEM": "EEM",
+            "GLD": "GLD",
+            "DBC": "DBC",
+            "TLT": "TLT",
+        },
+        "cash": "TBILL",
+        "top_n": 5,
+        "mom_days": 126,
+        "vol_days": 63,
+        "cash_mode": "survivors",
+    },
+}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "AAACashFilter": ["aaacashfilter", "aaacashfilter_survivors", "aaacashfilter_ext", "aaacashfilter_survivors_ext"]
 }
 
 FUNDS = ["SPY", "QQQ", "IWM", "IYR", "EFA", "EEM", "GLD", "DBC", "TLT"]
 CASH_TICKER = "BIL"
 
 
-def _min_variance_weights(cov: pd.DataFrame) -> np.ndarray:
-    """Long-only, fully-invested minimum-variance weights via SLSQP."""
-    n = cov.shape[0]
-    sigma = cov.values
+# ============================================================
+# SYNTHETIC T-BILL CASH LEG (low-drawdown _ext, Nov 25, 2026)
+# ============================================================
+# Same PIT-fixed construction as strategy_ivy.py /
+# strategy_kalmantrend.py: monthly simple return = (DTB3 annualized %)
+# / 12, spread evenly (geometric) across the month's trading days,
+# accruing at the rate observed at the end of month m-1 — the rate
+# actually known when month m begins. Validated Nov 2026 (ivy):
+# 1.52% CAGR vs BIL's 1.39% over 2007-05-30 -> 2026-11-10 (gap ~
+# BIL's expense ratio; the synthetic series carries no fund fee).
+# The _ext modes hold TBILL, never VFISX (VFISX is 1-3y duration,
+# not cash — audit §3.1 rule 4 / §4).
 
-    def obj(w):
-        return float(w @ sigma @ w)
 
-    cons = {"type": "eq", "fun": lambda w: np.sum(w) - 1.0}
-    bounds = [(0.0, 1.0)] * n
-    x0 = np.full(n, 1.0 / n)
+def _repo_data_path(*parts):
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", *parts)
 
-    res = minimize(obj, x0, method="SLSQP", bounds=bounds, constraints=cons, options={"maxiter": 1000, "ftol": 1e-12})
-    if not res.success:
-        raise RuntimeError(f"Min-variance optimization failed: {res.message}")
-    w = np.clip(res.x, 0.0, 1.0)
-    return w / w.sum()
+
+@lru_cache(maxsize=1)
+def _load_dtb3():
+    """Daily 3-month T-bill rate (annualized %, FRED DTB3), local cache."""
+    from data_loader import load_fred_with_fallback
+
+    dtb3 = load_fred_with_fallback("DTB3", csv_path=_repo_data_path("fred_cache.csv"), force_local=True)
+    if dtb3 is None or dtb3.dropna().empty:
+        raise ValueError("FRED DTB3 unavailable — cannot build T-bill leg.")
+    return dtb3.ffill()
+
+
+def _synthetic_tbill_prices(dates: pd.DatetimeIndex, dtb3: pd.Series) -> pd.Series:
+    """Daily synthetic T-bill total-return price series (see above)."""
+    dtb3 = dtb3.reindex(dates).ffill().bfill()
+    me = dtb3.dropna(how="all").groupby(dtb3.dropna(how="all").index.to_period("M")).tail(1)
+    me.index = pd.DatetimeIndex(me.index).to_period("M").to_timestamp("M")
+    monthly_ret = me / 100.0 / 12.0
+    # Shift by one month: month m's accrual uses month m-1's month-end
+    # rate. The first month has no prior rate; the bfill below covers
+    # that single edge month.
+    monthly_ret = monthly_ret.set_axis(monthly_ret.index.to_period("M")).shift(1)
+    monthly_ret.index = monthly_ret.index.to_timestamp("M")
+    month_end = dates.to_period("M").to_timestamp("M")
+    months = pd.DatetimeIndex(sorted(set(month_end)))
+    r_m = monthly_ret.reindex(months).ffill().bfill()
+    n_days = month_end.value_counts()
+    r_m_day = r_m.reindex(month_end).to_numpy()
+    n_day = n_days.reindex(month_end).to_numpy()
+    r_d = (1.0 + r_m_day) ** (1.0 / n_day) - 1.0
+    return pd.Series(1.0 + r_d, index=dates).cumprod()
 
 
 # ============================================================
@@ -483,6 +583,13 @@ class AAACashFilter(Algo):
     # DAILY EXECUTION
     # --------------------------------------------------------
     def run_daily_direct(self, prices_daily: pd.DataFrame, initial_wealth: float = 1.0) -> AlgoResult:
+        # _ext modes: the runner's panel carries no TBILL column (it is
+        # a synthetic series, not a ticker) — build it on the handed
+        # index from FRED DTB3 before any leg is selected. Fails loudly
+        # if DTB3 is unavailable; never silently degrades to 0% cash.
+        if self.cash == "TBILL":
+            prices_daily = prices_daily.copy()
+            prices_daily["TBILL"] = _synthetic_tbill_prices(prices_daily.index, _load_dtb3())
         monthly_weights = self._compute_monthly_weights(prices_daily)
 
         start_date = self.compute_valid_start_date(prices_daily)
@@ -513,7 +620,11 @@ class AAACashFilter(Algo):
         return res
 
     def run(self, S, n_jobs=1, log_progress=True):
-        S_clean, _ = self.strip_until_all_tickers_valid(S)
+        # Strip on the mode's own investable set only: the runner may hand
+        # extra columns (e.g. BIL, kept by row-scoped panel prep), and
+        # stripping on those would re-bind an _ext mode to BIL inception.
+        cols = [c for c in self.investable if c in S.columns]
+        S_clean, _ = self.strip_until_all_tickers_valid(S[cols])
         return self.run_daily_direct(S_clean)
 
 

@@ -2,10 +2,10 @@
  "strategy": "strategy_sepplucic",
  "mode": "sepplucic_european",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.08845329444944539,
- "sharpe": 0.6332719497979351,
- "maxdd": -0.28289189746523724,
- "final_equity": 4.798741293752441,
+ "generated": "2026-11-28",
+ "cagr": 0.08845300511921939,
+ "sharpe": 0.6332702318100949,
+ "maxdd": -0.2828931937416871,
+ "final_equity": 4.798717690317467,
  "n_periods": 4663
 }

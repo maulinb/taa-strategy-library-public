@@ -2,10 +2,10 @@
  "strategy": "strategy_prefomc",
  "mode": "prefomc",
  "fixture": "market_panel.parquet (2018-2022)",
- "generated": "2026-10-17",
- "cagr": 0.04139472875535222,
- "sharpe": 1.2341295847910083,
- "maxdd": -0.041924099896576195,
- "final_equity": 3.9197707475014454,
+ "generated": "2026-11-28",
+ "cagr": 0.04139454137978826,
+ "sharpe": 1.2341221403819098,
+ "maxdd": -0.04192453624120074,
+ "final_equity": 3.9197469949301644,
  "n_periods": 8487
 }

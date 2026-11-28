@@ -309,6 +309,9 @@ class GScore(Algo):
 
 MODE_REGISTRY = {k: GScore for k in MODE_PARAMS}
 
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {"GScore": ["gscore_long", "gscore_hedge"]}
+
 
 # ============================================================
 # VALIDATION

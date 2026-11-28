@@ -100,6 +100,14 @@ Two cost treatments (documented in the docstring):
   difference is second-order in gam).
 - **Final backtest:** the standard next-open engine with
   `r_net = (1 + r_gross)·(1 − gamma·turnover) − 1`, `gamma = 0.0002`.
+- **Reporting basis (known discrepancy, disclosed Nov 2026):** the
+  next-open costed engine above produces `equity_net` (validation
+  reference). The runner-facing `B_d`/`X_d` pair is plain close-to-close
+  and costless (Convention A) — this file never received the fill-aware
+  X encoding of the root OLPS siblings, so runner-reported figures (if
+  the file is ever promoted out of quarantine) would be on the
+  close/costless basis, not the `equity_net` basis. The file is
+  QUARANTINED and not in full library runs.
 
 ## 8. Warmup, validity, panel contract, rebalance
 

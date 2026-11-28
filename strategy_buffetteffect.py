@@ -15,7 +15,14 @@ SOURCE:
     13F position a group's funds disclosed. A stock enters on the first
     trading day after the EDGAR filing that revealed it and is held exactly
     H=63 trading days. Equal-weighted with weights reset daily; portfolio
-    days with fewer than 5 open positions sit in cash (0% idle).
+    days with fewer than 5 open positions sit in cash (0% idle) — that is
+    the PAPER's own convention: Figure IA.5's growth-of-$1 chart is FLAT
+    on idle days ("The high-recognition portfolio's flat stretches are
+    periods with fewer than five open positions, when the portfolio is
+    out of the market"). The paper therefore specifies zero idle return,
+    so the three paper modes are preserved BIT-IDENTICAL and three
+    `_bil` twins are added alongside (Nov 20, 2026, dual-mode precedent):
+    same rules, idle cash earns the 3-month T-bill rate via BIL.
   - Our deviations:
     (1) 13F history from 2013-01-01 (XML information-table era) vs the
         paper's 2000-2025 (Thomson Reuters); pre-2013 filings are SGML .txt
@@ -27,7 +34,13 @@ SOURCE:
     (3) Entry = first trading day after filing (the paper's headline
         convention), not its delayed-entry robustness variant; the paper
         warns this credits the filing-day close move a real copier may not
-        get.
+        get. Implementation: each holding window is recorded one trading
+        day early (B[t] is held during t+1 under Convention A), so the
+        position earns the entry day's move. Before Nov 17, 2026 the
+        window was recorded on the entry day itself, which under the
+        runner's shift entered positions at the entry day's close — the
+        delayed variant — contradicting this deviation; fixed Nov 17,
+        2026 (verdict burn-down batch C1).
     (4) CUSIP->ticker via FMP search (paper uses CRSP); CUSIPs with no
         US-listed ticker are dropped (audit trail: data/cusip_ticker_map.csv).
     (5) CIK roster resolved by us from EDGAR company search, Oct 14, 2026,
@@ -99,6 +112,15 @@ PAPER-UNIQUE ITEMS:
     H=21/63/126 trading days; equal-weight reset daily; days with <5 open
     positions out of market; buy-and-hold variant gives identical estimates
     (paper Internet Appendix IA.7).
+  - Cash (dual mode, Nov 20, 2026): the paper's Figure IA.5 growth chart
+    is flat on idle days — paper-specified zero idle return — so the
+    three paper modes keep cash at 0% and three `_bil` twins earn BIL on
+    idle days (BIL from the shared taa_prices.csv panel; window 2013+
+    fully covers BIL, first valid 2007-05-30). The twin's cash column is
+    named TBILL, not BIL: the 13F universe can itself contain BIL shares
+    (the control leg does), so a "BIL" cash column would overwrite that
+    stock's weights. Idle share is small (measured in the Nov 20, 2026
+    trial — see WHERE TO FIND RESULTS), so the twins move only modestly.
 
 DRAWDOWN ANATOMY:
   - Needs review: observed drawdown episodes not yet characterized on the
@@ -117,6 +139,13 @@ WHERE TO FIND RESULTS:
     windows stated; no published CAGR/Sharpe exists)
   - Full library run: data/final_summary_report.csv (CAGR/Sharpe/MaxDD
     across all strategies, same window)
+  - Dual cash (Nov 20, 2026; runner trial, Nov-20 panel, 0 omitted):
+    paper modes BIT-IDENTICAL before/after — highrec 10.04%/0.41/
+    -58.90%, recognized 14.90%/0.62/-55.38%, control 11.14%/0.57/
+    -37.76% (2013-08-14 -> 2026-10-14); twins — highrec_bil 10.06%/
+    0.42/-58.90% (+0.02pp CAGR), recognized_bil 14.91%/0.62/-55.38%
+    (+0.01pp), control_bil 11.14%/0.57/-37.76% (unchanged). Idle
+    shares: highrec 2.12%, recognized 1.34%, control 0.12% of days.
   - 13F raw material: data/thirteenf_events.csv (new-position events),
     data/thirteenf_prices.parquet (daily closes),
     data/cusip_ticker_map.csv (CUSIP->ticker audit trail)
@@ -148,14 +177,16 @@ from data.ensure_cache import ensure_cache
 
 # Explicit data sources: only yahoo/fmp names reach the price loader.
 # PIT-managed universe (disclosed tickers are event-driven/dynamic); the
-# strategy self-loads its 13F events and price panel. BIL is the declared
-# idle-cash role but no BIL price data is ever loaded (idle days earn 0%).
+# strategy self-loads its 13F events and price panel. BIL is the idle-cash
+# role: the paper modes earn 0% on idle days (paper Figure IA.5 is flat
+# there); the _bil twins load BIL prices from taa_prices.csv via
+# ensure_cache (raises loudly if missing).
 DATA_SOURCES = {
     "yahoo": ["BIL"],
     "fmp": [],
     "fred": [],
     "parquet": ["thirteenf_prices.parquet"],
-    "csv": ["thirteenf_events.csv"],
+    "csv": ["thirteenf_events.csv", "taa_prices.csv"],
 }
 
 # ============================================================
@@ -172,6 +203,7 @@ BUFFETTEFFECT_MODE_REGISTRY: Dict[str, Dict] = {
         "groups": ["highrec"],  # paper Table I ranks 1-12
         "holding_days": 63,
         "min_open": 5,
+        "bil_cash": False,  # paper mode: idle days earn 0% (Figure IA.5 flat)
     },
     "buffetteffect_recognized": {
         "label": "Buffett Effect — All-Recognized Copy",
@@ -179,6 +211,7 @@ BUFFETTEFFECT_MODE_REGISTRY: Dict[str, Dict] = {
         "groups": ["highrec", "moderate"],  # paper Table I ranks 1-24
         "holding_days": 63,
         "min_open": 5,
+        "bil_cash": False,  # paper mode: idle days earn 0% (Figure IA.5 flat)
     },
     "buffetteffect_control": {
         "label": "Buffett Effect — Control Copy",
@@ -186,7 +219,44 @@ BUFFETTEFFECT_MODE_REGISTRY: Dict[str, Dict] = {
         "groups": ["control"],  # paper Table II matched funds
         "holding_days": 63,
         "min_open": 5,
+        "bil_cash": False,  # paper mode: idle days earn 0% (Figure IA.5 flat)
     },
+    "buffetteffect_highrec_bil": {
+        "label": "Buffett Effect — High-Recognition Copy (BIL cash)",
+        "tickers": {"cash": "BIL"},
+        "groups": ["highrec"],  # paper Table I ranks 1-12
+        "holding_days": 63,
+        "min_open": 5,
+        "bil_cash": True,  # twin: idle days earn the 3-month T-bill rate via BIL
+    },
+    "buffetteffect_recognized_bil": {
+        "label": "Buffett Effect — All-Recognized Copy (BIL cash)",
+        "tickers": {"cash": "BIL"},
+        "groups": ["highrec", "moderate"],  # paper Table I ranks 1-24
+        "holding_days": 63,
+        "min_open": 5,
+        "bil_cash": True,  # twin: idle days earn the 3-month T-bill rate via BIL
+    },
+    "buffetteffect_control_bil": {
+        "label": "Buffett Effect — Control Copy (BIL cash)",
+        "tickers": {"cash": "BIL"},
+        "groups": ["control"],  # paper Table II matched funds
+        "holding_days": 63,
+        "min_open": 5,
+        "bil_cash": True,  # twin: idle days earn the 3-month T-bill rate via BIL
+    },
+}
+
+# Declared modes (#31): the runner plans exactly these modes for each class.
+MODES = {
+    "BuffettEffect": [
+        "buffetteffect_highrec",
+        "buffetteffect_recognized",
+        "buffetteffect_control",
+        "buffetteffect_highrec_bil",
+        "buffetteffect_recognized_bil",
+        "buffetteffect_control_bil",
+    ]
 }
 
 
@@ -223,6 +293,7 @@ class BuffettEffect(Algo):
         self.groups = list(cfg["groups"])
         self.holding_days = int(cfg["holding_days"])
         self.min_open = int(cfg["min_open"])
+        self.bil_cash = bool(cfg.get("bil_cash", False))
 
     @classmethod
     def from_registry(cls, mode: str, **kwargs) -> "BuffettEffect":
@@ -238,12 +309,45 @@ class BuffettEffect(Algo):
         prices = prices[~prices.index.duplicated(keep="first")]
         return events, prices
 
+    @staticmethod
+    def _load_bil_returns(idx):
+        """Daily BIL returns aligned to ``idx`` (raises loudly if missing).
+
+        BIL (3-month T-bill ETF, first valid 2007-05-30) is the idle-cash
+        leg of the ``_bil`` twins (Nov 20, 2026, library cash principle).
+        Loaded from the shared taa_prices.csv panel via ensure_cache —
+        the same single source for standalone and runner runs.
+        """
+        path = ensure_cache("taa_prices.csv")
+        px = pd.read_csv(path, index_col=0, parse_dates=True)
+        if "BIL" not in px.columns:
+            raise RuntimeError(f"BIL missing from taa_prices.csv ({path}) — cash leg cannot earn T-bills")
+        bil = px["BIL"].astype(float).sort_index()
+        bil = bil.reindex(pd.to_datetime(idx), method="ffill")
+        if bil.isna().all():
+            raise RuntimeError(f"BIL has no valid prices over the buffetteffect window ({path})")
+        rets = bil.pct_change(fill_method=None).fillna(0.0)
+        if (rets.loc[bil.notna()] == 0.0).all():
+            raise RuntimeError("BIL returns are all zero over the buffetteffect window — cash leg not earning")
+        return rets
+
     def _build_windows(self, events: pd.DataFrame, prices: pd.DataFrame):
         """Map (filing_date, ticker) events to (entry, exit, ticker) windows.
 
         Entry: first trading day strictly after the filing date (paper
         convention — no lookahead; the filing is public on filing_date).
         Exit: entry + holding_days trading days.
+
+        RECORDING (Nov 17, 2026 fix): the returned window is the B-recording
+        window, shifted one trading day EARLIER than the holding window.
+        Under Convention A the runner earns B[t] on day t+1, so recording
+        the position from the trading day before entry makes it held during
+        entry .. entry+H-1 exactly as documented — the entry day's move is
+        earned (the paper's headline convention). Before this fix the
+        window was recorded on the entry day itself, so positions
+        effectively entered at the entry day's close and missed the
+        entry-day move — the paper's delayed-entry variant, contradicting
+        deviation (3) in the SOURCE block.
         """
         ev = events[events["group"].isin(self.groups)].copy()
         ev = ev[ev["ticker"].isin(prices.columns)]
@@ -253,9 +357,9 @@ class BuffettEffect(Algo):
             pos = trading.searchsorted(pd.Timestamp(filing).normalize() + pd.Timedelta(days=1))
             if pos >= len(trading):
                 continue
-            entry = trading[pos]
-            exit_i = min(pos + self.holding_days - 1, len(trading) - 1)
-            wins.append((entry, trading[exit_i], ticker))
+            rec_start = trading[max(pos - 1, 0)]
+            rec_end = trading[min(pos + self.holding_days - 2, len(trading) - 1)]
+            wins.append((rec_start, rec_end, ticker))
         return wins
 
     # -- run ----------------------------------------------------------
@@ -283,6 +387,19 @@ class BuffettEffect(Algo):
             B = B.loc[held.idxmax() :]
         px = prices.loc[B.index, tickers].replace(0, np.nan).ffill()
         X = px.pct_change(fill_method=None).add(1.0).fillna(1.0)
+
+        if self.bil_cash:
+            # _bil twin: the uninvested remainder is an explicit cash
+            # position earning the 3-month T-bill rate via BIL. The
+            # column is named TBILL, NOT BIL: the 13F universe is
+            # dynamic and can itself contain BIL shares (the control leg
+            # does — a disclosed BIL position), so a "BIL" cash column
+            # would overwrite that stock's weights/relatives. X["TBILL"]
+            # carries BIL's daily returns; the stock BIL column (when
+            # present) keeps its own 13F price relatives untouched.
+            # Paper modes leave B/X stock-only (B=0 on idle days -> 0%).
+            B["TBILL"] = 1.0 - B.sum(axis=1)
+            X["TBILL"] = 1.0 + self._load_bil_returns(B.index)
 
         port = (B.shift(1) * (X - 1.0)).sum(axis=1)
         equity = (1.0 + port.fillna(0.0)).cumprod()

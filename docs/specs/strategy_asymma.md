@@ -16,6 +16,7 @@ filename stem — a different asymmetry entirely.
 | Mode | `buy_ma` (pl) | `sell_ma` (ql) | Rule |
 |---|---|---|---|
 | `asymma` | 120 | 6 | Enter SPY when close > 120-day SMA; exit to BIL when close < 6-day SMA; hysteresis between |
+| `asymma_ext` | 120 | 6 | Same rule; exit to TBILL (DTB3-accrued) instead of BIL |
 
 `buy_ma=120` is our choice from the paper's tested set {60, 90, 120, 150} (no
 single winner named; 120 is the representative middle). `sell_ma=6` is the middle
@@ -161,3 +162,19 @@ for each T in M with T >= first finite state date:
     emit w                        # sums to 1.0
 B_d = monthly weights forward-filled to daily; runner applies B.shift(1)
 ```
+
+## _ext modes (Nov 25, 2026 — low-drawdown batch D2)
+
+Held BIL cash legs are replaced by the synthetic DTB3-accrued T-bill series
+(`TBILL`, built from FRED DTB3 via `load_fred_with_fallback(force_local=True)`,
+monthly rate DTB3%/12 spread geometrically across trading days, PIT-fixed;
+same construction as `strategy_shu_jump.py`). Signals, thresholds and
+allocations are identical to the originals; the only changes are the cash
+leg (and, where noted, same-index fund swaps). Originals untouched.
+All figures are total-return legs from the trial-2 FILE_FILTER grading run
+(end 2026-11-23); overlap is the overlap-window (original's window) CAGR
+difference vs the original's throttled runner figure.
+
+| Mode | Window | CAGR / Sharpe / MaxDD-d | Overlap dCAGR | Notes |
+|---|---|---|---|---|
+| `asymma_ext` | 1993-07-30->2026-11-23 | 7.00% / 0.7099 / -18.72% | +0.07pp | No discrepancy. |
