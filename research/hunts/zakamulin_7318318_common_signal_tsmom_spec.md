@@ -89,7 +89,7 @@ Keep the ten-dataset paper implementation separate from the 30-industry single-u
 
 The initial 30-industry implementation at `research/sandbox/zakamulin_common_signal_tsmom.py` is explicitly a single-universe extension; the 30-industry universe is not one of the paper's ten datasets. Its focused tests are in `tests/test_zakamulin_common_signal_tsmom.py`.
 
-The paper-faithful ten-dataset implementation is now present at `research/sandbox/zakamulin_ten_dataset_tsmom.py`. Its ten daily French value-weighted source files are built by `data/pull_french_tsmom_daily.py` and registered in `data/ensure_cache.py`. It includes all ten strategy variants, the main 1990-2025 sample, and the July 1963-2025 full-sample robustness window. Focused tests are in `tests/test_zakamulin_ten_dataset_tsmom.py`; the strategy-only CI and French-data backtest workflow include the new module. The focused CI and full-data backtest are pending; no ten-dataset performance results are claimed yet.
+The paper-faithful ten-dataset implementation is now present at `research/sandbox/zakamulin_ten_dataset_tsmom.py`. Its ten daily French value-weighted source files are built by `data/pull_french_tsmom_daily.py` and registered in `data/ensure_cache.py`. It includes all ten strategy variants, the main 1990-2025 sample, the July 1963-2025 full-sample robustness window, and annualized six-factor alpha (monthly OLS intercept × 12). Focused tests are in `tests/test_zakamulin_ten_dataset_tsmom.py`; the strategy-only CI and French-data backtest workflow include the new module. The focused CI and full-data backtest are pending; no ten-dataset performance results are claimed yet.
 
 ## Full-text verification (2026-11-28)
 
