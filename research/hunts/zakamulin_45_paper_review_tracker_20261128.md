@@ -182,3 +182,14 @@ A separate audit records that SSRN 6792618 and 6376479 already have production-p
 - Existing daily panels for five overlapping universes are **not** treated as monthly equivalents; daily portfolios are formed/reconstituted on a different schedule. Existing 6-portfolio size/BM is not the 25-portfolio paper universe. Existing FF3/FF5 monthly caches are candidates for RF reuse after unit/date/vintage parity checks.
 - Exact binary cache presence cannot be proven from the tracked GitHub tree because these Parquet caches are ignored/local. The workflow will report actual `REUSE` vs `FETCH/WRITE` outcomes and upload the 12 resulting panels as a workflow artifact.
 - Data workflow run currently queued: `46198340387`. Focused parser tests run before downloads. No broad CI required.
+
+
+### SSRN 4092437 — Optimal Trend-Following in a Markov Switching Model (2022)
+
+- Full 12-page PDF extracted from the 45-paper artifact and reviewed.
+- This is a distinct analytical EMA rule, not the negative-binomial expanded-state regime allocation paper (SSRN 4217513).
+- The paper proves the optimal one-step return-direction predictor under a two-state Markov-switching return model is an EMA of past returns. Closed form: `phi=1-alpha-beta`, `c=pi_A*pi_B*(mu_A-mu_B)^2 / Var(r)`, `d=[1+phi^2*(1-2c)]/[2*phi*(1-c)]`, `lambda=d-sqrt(d^2-1)`, and equivalent EMA span `n=(1+lambda)/(1-lambda)`.
+- The paper's S&P 500 Table 1 inputs (alpha=.035, beta=.0742, annualized bull/bear means +23.79%/-28.69%, volatilities 16.19%/19.70%) reproduce lambda=.79703 and n=8.85374 using monthly-unit conversions, matching the paper's reported .797 and rounded 9-month EMA.
+- Added `research/sandbox/zakamulin_optimal_ema_markov.py`, focused tests, a full specification, and dedicated focused-test workflow. State-label estimation requires caller-supplied bull/bear dates; it does not invent a substitute for the paper's Pagan-Sossounov dating procedure. The EMA's theoretical infinite history is approximated by a documented recursive implementation with explicit warm-up.
+- Formula-level reproduction is established; independent S&P 500 performance replication is not yet done. No production registry change.
+- Focused test workflow run currently queued: `46198850030` (later commits also triggered reruns).
