@@ -32,3 +32,16 @@ This is an execution ledger, not a claim that every candidate is production-read
 - Preserve original paper variants separately from extensions, approximations, and robustness checks.
 - A passing unit test is not a completed replication. Require full backtest output and a written paper-vs-code reconciliation.
 - Use GitHub Actions focused strategy workflows for algorithm-specific tests; do not block unrelated algorithm work on full repository CI.
+
+
+## Validation update (2026-11-28 22:20 UTC)
+
+- The Zakamulin focused strategy workflow passed after adding tests for SSRN 6910478 and 7318318 (run 46195592984).
+- The earlier French-data full backtest workflow passed all five steps: 6792618, 6376479, 6910478, 7318318 30-industry extension, and the 7318318 ten-dataset run (run 46194318824).
+- 6910478 daily market OOS 1995–2025: buy-and-hold CAGR 11.21%, excess Sharpe 0.611, MDD -50.14%; long-only momentum CAGR 11.22%, excess Sharpe 0.735, MDD -20.06%; log-GARCH-X volatility timing CAGR 9.54%, excess Sharpe 0.759, MDD -17.33%.
+- 7318318 ten-dataset arithmetic average, 1990–2025: market-momentum long-only CAGR 11.05%, excess Sharpe 0.669, MDD -31.40%; own-momentum long-only with EWMA volatility timing CAGR 7.21%, excess Sharpe 0.626, MDD -14.53%. These are historical research results, not a guarantee or production recommendation.
+- 6792618 full-text 30-industry baseline currently reports CAGR 12.46%, excess Sharpe 0.82, MDD -23.75%; the paper reports a slightly different MDD (-20.92%), so the drawdown reconciliation remains open.
+- 6376479 outputs currently represent 48-industry research extensions across multiple fixed training cutoffs; retain the extension label and do not present these numbers as a direct replication of the paper's original universe/protocol.
+- 7116239 dedicated focused tests and full data/forecast build passed on run 46195648447. Its 21-series OOS score artifacts are available for the next paper-table comparison.
+- Added full-text specifications for SSRN 4282126 and 4217513. Started the 4282126 Lo 20 daily SMA-crossover implementation and focused tests; workflow validation is queued. The 4217513 empirical pipeline is intentionally blocked until the pre-1926 U.S. series is sourced.
+- Zhou GMA proxy rebuild and focused tests are running separately. The proxy is not CRSP-identical and must remain labeled accordingly.
