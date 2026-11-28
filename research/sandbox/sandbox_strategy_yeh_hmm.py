@@ -83,6 +83,7 @@ YEH REGIME-SWITCHING TACTICAL ASSET ALLOCATION (2026)
 import sys
 from pathlib import Path
 
+# isort: split
 # Allow direct execution from the repository root or from another working directory.
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPO_ROOT) not in sys.path:
