@@ -61,3 +61,51 @@ Only after the forecast model reproduces the paper's OOS comparisons should a se
 ## Status
 
 **Research intake only; no strategy code written yet.** The SSRN abstract is sufficient to identify the nonlinear momentum-volatility hypothesis, but not enough to write a paper-faithful estimator. The 51-page PDF is committed in the literature folder. A focused GitHub Actions workflow extracts it to a downloadable text artifact so equations and tables can be audited without running or waiting for the general CI suite.
+
+
+## Full-text audit (51-page PDF, extracted 2026-11-28)
+
+**Full-text verdict:** this is a forecast-model paper, not a portfolio allocation rule. Do not present a volatility forecast as a source-prescribed trading signal. A portfolio overlay is a separate application after forecast parity.
+
+### Exact data and variable construction
+
+- Source: Kenneth French Data Library daily U.S. market, risk-free, size, book-to-market, and industry returns.
+- Sample: January 1927–December 2025.
+- 21 series: market; five size quintiles (Lo20, Qnt2, Qnt3, Qnt4, Hi20); five book-to-market quintiles; ten industries (NoDur, Durbl, Manuf, Enrgy, HiTec, Telcm, Shops, Hlth, Utils, Other).
+- Portfolio daily returns are total returns. Daily excess return is portfolio daily total return minus daily RF.
+- Aggregate market daily return is the French Mkt-RF series.
+- Monthly portfolio excess returns: compound daily total portfolio returns and daily RF separately within each calendar month, then subtract the compounded monthly RF.
+- Monthly market excess return: compound daily Mkt-RF observations within each calendar month.
+- Monthly realized variance for series i: RV2(i,t) = sum_d(r_excess(i,d)^2) across trading days in month t; realized volatility is its square root.
+- Portfolio momentum: M(i,t) = mean(r_excess(i,t), ..., r_excess(i,t-11)). Market momentum uses the same construction on market excess returns. The current month is included and the signal predicts month t+1.
+- Return innovation: epsilon(i,t) = r(i,t) - mu(i), with unconditional mean in the in-sample analysis. A small positive numerical floor is imposed before log(epsilon^2); the paper does not specify the exact floor in the text.
+- Downside indicator: Iminus(i,t) = 1{epsilon(i,t) < 0}.
+
+### Exact model equations
+
+The target is next-month log realized variance, y(i,t+1) = log(RV2(i,t+1)).
+
+- BRV: y(t+1) = omega + beta*log(RV2(t)) + alpha*log(epsilon(t)^2 + floor) + u(t+1).
+- D-BRV: BRV plus gamma*Iminus(t)*epsilon(t)^2.
+- MARV: BRV plus eta1*M(t) + eta2*M(t)^2.
+- D-MARV: D-BRV plus eta1*M(t) + eta2*M(t)^2.
+
+The expected U-shaped momentum effect is eta1 < 0, eta2 > 0; its turning point is M* = -eta1/(2*eta2). The downside term is zero for nonnegative innovations and equals the squared innovation for negative innovations.
+
+### Estimation and validation protocol
+
+- In-sample estimation: OLS for the four nested models, Newey-West HAC standard errors with 12 lags; report R2, adjusted R2, RMSE, AIC, BIC and the joint HAC Wald test of eta1=eta2=0.
+- In-sample market reference (1927–2025, 1,182 observations): BRV adjusted R2 0.530 / RMSE 0.7103; D-BRV 0.537 / 0.7054; MARV 0.548 / 0.6960; D-MARV 0.551 / 0.6937. D-MARV has the lowest RMSE/AIC/BIC.
+- Market D-MARV coefficients: lagged log RV2 0.6168; log innovation squared 0.0209; downside term 12.5607; momentum -4.1788; momentum squared 232.8460. HAC joint Wald statistic 24.063, p < 0.0001. Turning point approximately 0.8973% monthly.
+- Recursive OOS: expanding-window one-month-ahead forecasts; first forecast after 240 usable monthly regression observations. At each origin, estimate mean return using monthly excess returns through that origin, reconstruct all historical/current innovations using that origin-specific mean, refit all four models, and forecast next-month log RV2.
+- Score both MSFE and MAFE on identical forecast dates. The paper reports the same selection count under both losses: BRV 0 wins, D-BRV 0, MARV 5, D-MARV 16 across 21 series.
+- Market OOS reference: MSFE BRV 0.4949, D-BRV 0.4905, MARV 0.4783, D-MARV 0.4768; MAFE BRV 0.5371, D-BRV 0.5323, MARV 0.5247, D-MARV 0.5229.
+- Robustness: shorter 1970–2025 sample and 120–480 month initial windows preserve the qualitative result; the nonlinear effect is most reliably identified with more than 20–30 years of diverse market states.
+
+### Implementation decisions / unresolved replication details
+
+- The paper gives no exact numeric floor for epsilon^2; record and sensitivity-test a transparent numerical choice, never claim exact coefficient parity without resolving it.
+- The text does not fully freeze the data-vintage snapshot. French returns changed from CRSP FIZ to CIZ beginning with the January 2025 French-library release; preserve a vintage note and compare source period/definitions.
+- The daily French portfolio archives contain multiple portfolio partitions; select the five named quintile columns (Lo 20, Qnt 2, Qnt 3, Qnt 4, Hi 20) rather than deriving quintiles by averaging deciles.
+- Use the ten-industry daily archive, not the existing 12-, 30-, or 48-industry panel.
+- Keep the forecast engine distinct from any future risk-sizing experiment. No stop-loss, inverse-volatility exposure, or asset allocation rule is claimed by this paper.
