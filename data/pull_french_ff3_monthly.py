@@ -29,7 +29,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "french_ff3_monthly.parquet")
 URL = "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/F-F_Research_Data_Factors_CSV.zip"
 EXPECTED_COLUMNS = ["Mkt-RF", "SMB", "HML", "RF"]
-MONTHLY_ROW = re.compile(r"^\\s*(\\d{6}),")
+MONTHLY_ROW = re.compile(r"^\s*(\d{6}),")
 
 
 def parse_monthly_factors(text: str) -> pd.DataFrame:
