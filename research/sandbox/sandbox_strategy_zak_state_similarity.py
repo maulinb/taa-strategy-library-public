@@ -69,7 +69,7 @@ DATA_SOURCES = {
     "yahoo": [],
     "fmp": [],
     "fred": [],
-    "parquet": ["french_48_industry_vw_daily.parquet", "french_rf_daily.parquet"],
+    "parquet": ["french_48_industry_vw_daily.parquet", "french_mkt_rf_daily.parquet"],
     "csv": [],
 }
 
@@ -234,23 +234,25 @@ def forecasts_to_weights(forecasts: pd.DataFrame) -> pd.DataFrame:
 
 
 def _load_monthly_inputs() -> Tuple[pd.DataFrame, pd.Series]:
-    """Load French industry/RF caches and form explicitly labelled proxies."""
+    """Load French value-weighted industries and the French market excess factor."""
     ind_path = ensure_cache("french_48_industry_vw_daily.parquet")
-    rf_path = ensure_cache("french_rf_daily.parquet")
+    mkt_path = ensure_cache("french_mkt_rf_daily.parquet")
     daily_ind = pd.read_parquet(ind_path).replace([-99.99, -999.0, -99.9], np.nan) / 100.0
-    daily_rf = pd.read_parquet(rf_path)
-    if isinstance(daily_rf, pd.DataFrame):
-        daily_rf = daily_rf.iloc[:, 0]
-    daily_rf = daily_rf.replace([-99.99, -999.0, -99.9], np.nan) / 100.0
+    daily_mkt_rf = pd.read_parquet(mkt_path)
+    if isinstance(daily_mkt_rf, pd.DataFrame):
+        if "Mkt-RF" not in daily_mkt_rf.columns:
+            raise ValueError("french_mkt_rf_daily.parquet must contain Mkt-RF")
+        daily_mkt_rf = daily_mkt_rf["Mkt-RF"]
+    daily_mkt_rf = daily_mkt_rf.replace([-99.99, -999.0, -99.9], np.nan) / 100.0
 
     monthly_ind = _monthly_compound(daily_ind)
-    monthly_rf = (1.0 + daily_rf).groupby(daily_rf.index.to_period("M")).prod(min_count=1) - 1.0
+    # Ken French Mkt-RF is already the daily market excess return. Compound
+    # it directly; do not subtract a separately compounded RF series.
+    monthly_market_excess = (1.0 + daily_mkt_rf).groupby(daily_mkt_rf.index.to_period("M")).prod(min_count=1) - 1.0
     month_ends = _month_end_rows(daily_ind).index
-    monthly_rf.index = month_ends
-    # Explicit proxy: equal-weight mean of available French industry returns.
-    # This is not the French market excess return used by the paper.
-    market_proxy = monthly_ind.mean(axis=1, skipna=True) - monthly_rf.reindex(monthly_ind.index)
-    return monthly_ind, market_proxy
+    monthly_market_excess.index = _month_end_rows(daily_mkt_rf.to_frame()).index
+    monthly_market_excess = monthly_market_excess.reindex(monthly_ind.index)
+    return monthly_ind, monthly_market_excess
 
 
 class ZakStateSimilarity(Algo):
@@ -269,8 +271,8 @@ class ZakStateSimilarity(Algo):
         return cls(mode=mode, **kwargs)
 
     def run(self, price_df: pd.DataFrame = None):
-        monthly_ind, market_proxy = _load_monthly_inputs()
-        forecasts, counts = estimate_industry_forecasts(market_proxy, monthly_ind)
+        monthly_ind, market_excess = _load_monthly_inputs()
+        forecasts, counts = estimate_industry_forecasts(market_excess, monthly_ind)
         weights = forecasts_to_weights(forecasts).fillna(0.0)
         # AlgoResult expects price relatives and decision-date weights. The
         # runner applies the sole execution lag; do not shift weights here.
@@ -279,7 +281,7 @@ class ZakStateSimilarity(Algo):
         result._diag = {
             "neighbour_count": counts,
             "prototype": True,
-            "market_proxy": "equal_weight_available_industries_not_French_market",
+            "market_input": "Ken_French_daily_Mkt-RF_compounded_to_monthly",
         }
         return result
 
@@ -288,7 +290,7 @@ MODE_REGISTRY = {
     "state_similarity_ls": {
         "label": "Zakamulin market-state industry similarity (research prototype; equal-weight long/short)",
         "kind": "timing",
-        "tickers": {"industries": "french_48_industry_vw_daily", "rf": "french_rf_daily"},
+        "tickers": {"industries": "french_48_industry_vw_daily", "market_excess": "french_mkt_rf_daily"},
         "citation": "Zakamulin (2026), Industry Rotation Using Market-State Similarity, SSRN 6792618.",
     }
 }
@@ -310,7 +312,7 @@ def _stats(returns: pd.Series) -> Tuple[float, float, float, float]:
 def main():
     """Direct Spyder/terminal entry point; no command-line arguments."""
     monthly_ind, market_proxy = _load_monthly_inputs()
-    forecasts, counts = estimate_industry_forecasts(market_proxy, monthly_ind)
+    forecasts, counts = estimate_industry_forecasts(market_excess, monthly_ind)
     weights = forecasts_to_weights(forecasts)
     next_returns = monthly_ind.shift(-1)
     portfolio_returns = (weights * next_returns).sum(axis=1, min_count=1).dropna()
@@ -319,7 +321,7 @@ def main():
     print(f"Window: {portfolio_returns.index[0].date()} -> {portfolio_returns.index[-1].date()}")
     print(f"Months: {len(portfolio_returns)} | Mean analogues: {np.mean(list(counts.values())) if counts else np.nan:.1f}")
     print(f"CAGR {cagr:.2%} | Vol {vol:.2%} | Sharpe {sharpe:.2f} | MaxDD {mdd:.2%}")
-    print("WARNING: market proxy, distance metric, neighbour rules and sizing require full-paper verification.")
+    print("WARNING: distance metric, neighbour rules and sizing require full-paper verification.")
 
 
 if __name__ == "__main__":
