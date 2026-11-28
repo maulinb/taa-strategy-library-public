@@ -71,6 +71,8 @@ def test_registry_constructs_without_loading_data():
     algo = ZakStateSimilarity.from_registry("state_similarity_ls")
     assert algo.mode == "state_similarity_ls"
     assert algo.SELF_LOADING is True
+    assert "run" not in type(algo).__dict__
+    assert "run_daily_direct" in type(algo).__dict__
 
 
 def test_monthly_compound_uses_actual_last_trading_day_labels():
