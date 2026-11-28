@@ -100,6 +100,8 @@ BUILDERS = {
     "french_ff5_daily.parquet": "pull_french_factors_daily.py",
     "french_mom_daily.parquet": "pull_french_factors_daily.py",
     # --- French daily industry panels + daily RF ---
+    "french_30_industry_vw_daily.parquet": "pull_french_industry_daily.py",
+    "french_30_industry_ew_daily.parquet": "pull_french_industry_daily.py",
     "french_48_industry_vw_daily.parquet": "pull_french_industry_daily.py",
     # --- PIT TTM fundamentals panel (monthly, month-end x ticker x field) ---
     "fundamentals_ttm_pit.parquet": "build_fundamentals_ttm_pit.py",
