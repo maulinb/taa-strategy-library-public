@@ -16,6 +16,6 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install test dependencies
-        run: python -m pip install --upgrade pip numpy pandas tqdm
+        run: python -m pip install --upgrade pip numpy pandas scipy cvxopt tqdm
       - name: Run Zhou 968216 tests
         run: python -m unittest tests.test_zhou_ssrn968216_sandbox -v
