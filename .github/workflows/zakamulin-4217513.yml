@@ -1,0 +1,41 @@
+name: Zakamulin 4217513 two-state trend replication
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "research/sandbox/zakamulin_two_state_optimal_trend.py"
+      - "data/pull_schwert_monthly.py"
+      - "data/pull_historical_us_rf.py"
+      - "data/ensure_cache.py"
+      - "tests/test_zakamulin_two_state_optimal_trend.py"
+      - "tests/test_schwert_historical_data.py"
+      - ".github/workflows/zakamulin-4217513.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  empirical-us:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install research dependencies
+        run: python -m pip install --disable-pip-version-check numpy pandas scipy pyarrow requests statsmodels
+      - name: Run theoretical and frozen-weight U.S. OOS replication
+        run: python research/sandbox/zakamulin_two_state_optimal_trend.py
+      - name: Upload results only (never upload restricted Schwert source cache)
+        uses: actions/upload-artifact@v4
+        with:
+          name: zakamulin-4217513-us-oos-results
+          path: |
+            research/sandbox/results/zakamulin_4217513_theoretical_weights.csv
+            research/sandbox/results/zakamulin_4217513_us_oos.csv
+            research/sandbox/results/zakamulin_4217513_us_oos_weights.csv
+          if-no-files-found: error
+          retention-days: 90
