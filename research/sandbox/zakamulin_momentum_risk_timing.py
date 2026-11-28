@@ -348,6 +348,11 @@ def main():
         vol_excess = float(excess_returns.std(ddof=1) * np.sqrt(ANNUALIZATION))
         sharpe_excess = mean_excess / vol_excess if vol_excess > 0.0 else np.nan
         print(
+            f"  DEBUG rel_mean={total_return_relatives.mean():.6f} "
+            f"simple_mean={total_returns.mean():.6f} rf_mean={rf_oos.mean():.6f} "
+            f"excess_mean={excess_returns.mean():.6f}"
+        )
+        print(
             f"{label:34s} OOS {oos_start.date()} -> {stats['End']} "
             f"CAGR={stats['CAGR']:.2%} MeanExcess={mean_excess:.2%} "
             f"VolExcess={vol_excess:.2%} SharpeExcess={sharpe_excess:.3f} "
