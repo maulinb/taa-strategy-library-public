@@ -51,6 +51,7 @@ jobs:
           path: |
             zakamulin_6792618_backtest.txt
             zakamulin_6376479_backtest.txt
+            data/french_30_industry_vw_daily.parquet
             data/french_48_industry_vw.parquet
             data/french_ff3_monthly.parquet
             data/french_48_industry_vw_daily.parquet
