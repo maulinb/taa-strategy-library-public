@@ -361,7 +361,8 @@ def main() -> None:
     coefficient_rows = []
     oos_score_rows = []
     oos_forecast_rows = []
-    for name, panel in load_all_series().items():
+    all_series = load_all_series()
+    for name, panel in all_series.items():
         in_sample, fitted_models = fit_in_sample_models(panel["excess_return"], panel["log_rv2"])
         in_sample.insert(0, "series", name)
         in_sample_rows.append(in_sample)
