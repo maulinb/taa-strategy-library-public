@@ -55,3 +55,15 @@ Focused tests cover:
 - strict sign convention and exactly one next-period execution lag.
 
 No performance backtest or production registration is claimed at this stage.
+
+
+## Implementation update — 2026-11-28
+
+Added:
+- `research/sandbox/zakamulin_optimal_ema_markov.py`
+- `tests/test_zakamulin_optimal_ema_markov.py`
+- `.github/workflows/zakamulin-4092437.yml`
+
+The module implements the paper's closed-form lambda, equivalent n, a caller-supplied-state parameter estimator, causal recursive EMA, direction signal, and one-period execution helper. Transition estimates count only adjacent valid monthly state observations; missing months are not bridged. No automatic cycle dating is supplied, so no arbitrary regime-label algorithm is being passed off as Pagan-Sossounov.
+
+A parameter check using the rounded Table 1 values reproduces lambda=0.79703 and n=8.85374, matching the paper's lambda=0.797 and rounded 9-month EMA. This is a formula-level reproduction, not an independent S&P 500 backtest. Focused workflow run: `46198850030` (queued at last check). No production registry change.
