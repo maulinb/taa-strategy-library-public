@@ -52,14 +52,14 @@ Metadata: 5,434 daily rows, 2004-11-18 through 2026-06-26; Yahoo Finance/yfinanc
 4. Shared `regime_models.py` is reused. Its EM implementation can converge to different local optima from the authors' hmmlearn fit; results must therefore be treated as a port, not presumed bit-for-bit replication.
 5. The optimizer now raises on failure or infeasible weights rather than silently using a failed solution.
 6. Cash is represented as synthetic `_CASH`, avoiding an external ticker role. Its daily gross return uses the previous close's annualized ^IRX yield converted to a daily effective rate. Missing daily ^IRX values are forward-filled only after the observation date, preserving causality.
-7. The AlgoResult fee is set to 10 bps, so the library's drift-aware turnover accounting applies transaction costs. This still needs reconciliation against the authors' first-entry and drift-adjustment conventions in a local run.
+7. Daily B is built as a buy-and-hold drift path between monthly targets. The framework's generic scalar fee would otherwise charge turnover on every daily weight reset, so it is disabled and 10bp costs are applied explicitly only on initial deployment and monthly target changes. Fees are deducted on the first return interval after each trade, matching the author's monthly backtest convention.
 
 ## Important reproduction caveats
 
 - The authors' data are a Yahoo snapshot, not point-in-time macro vintages.
 - ^TNX and ^IRX are Yahoo index series, not direct FRED observations; the source's precise vintage/revision behavior is not established. The committed macro CSV contains six missing yield observations; the port now preserves asset-price rows and handles macro data separately rather than dropping all six dates.
 - The shared HMM implementation uses a different EM implementation and initialization strategy from hmmlearn. State labels are sorted by the SPY-return feature, but local optima may differ.
-- The source reports 223 OOS months (Dec 2007–Jun 2026). The library's exact first/last signal and execution dates must be checked after running.
+- The source reports 223 OOS months (Dec 2007–Jun 2026). The monthly diagnostic excludes AlgoResult's synthetic flat first signal-date row so the comparison starts on the first actual holding month.
 - The authors' README reports the regime strategy's lower drawdown, but no statistically significant Sharpe improvement. The port must be compared on the exact common OOS dates against the supplied baseline definitions.
 - The sandbox implementation and new tests have not yet been executed in a Python runtime. No performance claim is made for this port.
 - The standalone default loads the upstream data files from the exact source commit `eef9180c96705df65bfc1bf2dcef255eeb577317`, not current Yahoo data. It compounds our daily framework returns to monthly frequency and uses the author's monthly IRX/1200 risk-free convention. This normalizes frequency and sample, but it does not make the custom HMM fit or framework fee accounting identical to the upstream `hmmlearn` monthly backtest.
@@ -87,4 +87,4 @@ There are no command-line arguments or interactive prompts. Edit the constants a
 - `DATA_SOURCE = "yahoo"`: downloads refreshed adjusted Yahoo data from `START_DATE` through the latest available date (or `END_DATE`).
 - `OUTPUT_CSV`: optionally saves daily equity, returns, and target weights.
 
-The script prints daily statistics and monthly-frequency statistics on the same sample/risk-free convention as the paper, followed by the author's published OOS reference table. This is a diagnostic comparison, not a claim of exact replication: our HMM EM engine and daily framework fee accounting differ from the author's original `hmmlearn` monthly implementation. The first run must confirm the actual monthly observation count and dates before comparing headline metrics.
+The script prints daily statistics and monthly-frequency statistics on the same sample/risk-free convention as the paper, followed by the author's published OOS reference table. A GitHub Actions workflow runs the six sandbox tests and the full snapshot backtest on every branch push/PR update. This is a diagnostic comparison, not a claim of exact replication: our HMM EM engine and daily framework fee accounting differ from the author's original `hmmlearn` monthly implementation. The first run must confirm the actual monthly observation count and dates before comparing headline metrics.
