@@ -286,9 +286,14 @@ class ZakamulinRegimeOptimalFullText(Algo):
         self.regime_exposures = exposures
         self.excluded_assets = sorted(set(excess.columns) - set(exposures.index))
         weights = build_oos_decision_weights(regimes, exposures, self.train_end, scale_by_universe=True)
+        # Retain only the final training-month decision row as the equity
+        # anchor; the first strategy return is the following OOS month.
+        start_month = pd.Timestamp(self.train_end).to_period("M")
+        keep = weights.index.to_period("M") >= start_month
+        weights = weights.loc[keep]
         relatives = 1.0 + industries
         relatives["CASH"] = 1.0 + rf
-        relatives = relatives.reindex(columns=weights.columns)
+        relatives = relatives.reindex(columns=weights.columns).loc[weights.index]
         result = AlgoResult(relatives, weights, initial_wealth=initial_wealth)
         result.mode = self.mode
         result.regime_exposures = exposures
@@ -311,12 +316,15 @@ def main():
             algo = ZakamulinRegimeOptimalFullText(n_regimes=n_regimes, train_end=train_end)
             result = algo.run(pd.DataFrame(), log_progress=False)
             stats = monthly_stats_v2(result.equity)
+            oos_start = result.equity.index[1] if len(result.equity) > 1 else result.equity.index[0]
             print(
-                f"{algo.mode:72s} {stats['Start']} -> {stats['End']} "
+                f"{algo.mode:72s} OOS {oos_start.date()} -> {stats['End']} "
                 f"CAGR={stats['CAGR']:.2%} Vol={stats['Vol']:.2%} "
                 f"Sharpe={stats['Sharpe']:.2f} MaxDD={stats['MaxDD']:.2%}"
             )
-            benchmark = (1.0 + benchmark_returns.reindex(result.equity.index)).cumprod()
+            benchmark_window = benchmark_returns.reindex(result.equity.index).copy()
+            benchmark_window.iloc[0] = 0.0
+            benchmark = (1.0 + benchmark_window).cumprod()
             benchmark_stats = monthly_stats_v2(benchmark)
             print(
                 f"Passive equal-weight industry benchmark: "
