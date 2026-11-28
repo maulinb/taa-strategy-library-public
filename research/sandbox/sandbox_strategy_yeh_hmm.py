@@ -200,7 +200,7 @@ def _yeh_forward_filter(X, pi, transition, means, covs):
 def _yeh_smoothed_probs(X, pi, transition, means, covs):
     """Exact reference forward-backward posterior for in-sample moments."""
     log_a = np.log(transition + _LOG_FLOOR)
-    log_b = _yeh_log_emissions(X, pi, transition, means, covs)
+    log_b = _yeh_log_emissions(X, means, covs)
     log_alpha = np.empty_like(log_b)
     log_alpha[0] = np.log(pi + _LOG_FLOOR) + log_b[0]
     for t in range(1, len(X)):
