@@ -132,7 +132,7 @@ def build_predictors(
     return pd.DataFrame(
         {
             "log_rv2_lag": log_variance,
-            "log_epsilon2": np.log(epsilon2 + epsilon_squared_floor),
+            "log_epsilon2": np.log(epsilon2.clip(lower=epsilon_squared_floor)),
             "downside_epsilon2": epsilon2.where(epsilon < 0.0, 0.0),
             "momentum": momentum,
             "momentum2": momentum.pow(2),
