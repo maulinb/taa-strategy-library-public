@@ -325,7 +325,7 @@ def main():
         ZakamulinCommonSignalTSMOM.load_monthly_inputs()
     )
     benchmark_returns = industry_total.mean(axis=1)
-    for mode, config in MODE_REGISTRY.items():
+    for mode in MODE_REGISTRY:
         algo = ZakamulinCommonSignalTSMOM(mode=mode)
         result = algo.run(pd.DataFrame(), log_progress=False)
         anchor_month = pd.Timestamp(OOS_START).to_period("M") - 1
