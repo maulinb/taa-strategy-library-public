@@ -34,7 +34,7 @@ For each constituent selected at the beginning of a holding month, let P0 be its
 **Loser / short-leg stock**
 1. Symmetrically, monitor the day's high for the first trigger at SPU = (1+L)P0.
 2. After the trigger day, use the buyback limit LPU = (1+0.5L)SPU.
-3. Apply the symmetric daily OHLC crossing / gap-through execution logic to cover the short and hold the proceeds/cash exposure in the risk-free asset for the remainder of the month.
+3. If the day's range crosses LPU, cover at LPU. If the day's low is above LPU, cover at that day's close. If the day's high is below LPU, keep the short and continue monitoring on subsequent days. After covering, hold the resulting proceeds/cash exposure in the risk-free asset for the remainder of the month.
 
 The loser-side execution must be encoded as the exact symmetric counterpart of the winner-side rule and separately unit-tested for limit crossing, gap-through, and no-fill cases. Do not replace either side with an at-threshold fill on the trigger day, a simple stop at +/-L, or a trigger-day-close exit. Those are different strategies.
 
