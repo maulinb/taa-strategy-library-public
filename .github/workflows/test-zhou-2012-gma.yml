@@ -34,3 +34,21 @@ jobs:
         run: python -m pip install --disable-pip-version-check numpy pandas pytest tqdm scipy cvxopt pandas-datareader statsmodels
       - name: Run Zhou 2012 GMA tests
         run: python -m pytest tests/test_zhou_zhu_qiang_2012_sandbox.py tests/test_zhou_zhu_qiang_2012_data_sandbox.py -q
+
+  rebuild-proxy-data:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install data-build dependencies
+        run: python -m pip install --disable-pip-version-check numpy pandas pyarrow
+      - name: Reconstruct Zhou 2012 daily proxy panel
+        run: python research/sandbox/prepare_zhou_zhu_qiang_2012_data.py
+      - name: Upload reconstructed panel
+        uses: actions/upload-artifact@v4
+        with:
+          name: zhou-zhu-qiang-2012-daily-proxy
+          path: research/sandbox/data/zhou_zhu_qiang_2012_daily.csv
+          if-no-files-found: error
