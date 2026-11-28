@@ -295,8 +295,8 @@ def load_all_series() -> dict[str, pd.DataFrame]:
         series[label] = build_monthly_series(size[column], market, rf)
     for label, column in zip(
         ["Value Lo20", "Value Qnt2", "Value Qnt3", "Value Qnt4", "Value Hi20"],
-        ["Lo 20", "Qnt 2", "Qnt 3", "Qnt 4", "Hi 20"],,
-        strict=True
+        ["Lo 20", "Qnt 2", "Qnt 3", "Qnt 4", "Hi 20"],
+        strict=True,
     ):
         series[label] = build_monthly_series(value[column], market, rf)
     for column in industry.columns:
