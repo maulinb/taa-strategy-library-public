@@ -170,5 +170,5 @@ Added from legal open-access sources. See `docs/LITERATURE_GAPS.md` for the full
 
 | Authors | Year | Title | Algorithms | Status | Local PDF | Source |
 |---|---:|---|---|---|---|---|
-| Han, Liu, Xu & Zhou | 2026 | Sharpe Ratio Timing with Stop Loss and Reentry (SSRN 5511318) | sandbox implementation pending source-rule extraction | PDF present; full equations and stop/reentry rules to be verified before replication | `literature/ssrn-5511318.pdf` | https://ssrn.com/abstract=5511318 |
-| Feng, Huang & Li | 2026 | Momentum Timing and Leverage: Crash Signals, Exposure Caps, and Portfolio Performance (SSRN 7681385) | sandbox implementation pending source-rule extraction | PDF present; full exposure, warning, and cost rules to be verified before replication | `literature/ssrn-7681385.pdf` | https://ssrn.com/abstract=7681385 |
+| Han, Liu, Xu & Zhou | 2026 | Sharpe Ratio Timing with Stop Loss and Reentry (SSRN 5511318) | sandbox strategy: next-session no-lookahead reconstruction | PDF and full text extracted; Table 2 validation gap documented; not an exact replication | `literature/ssrn-5511318.pdf` | https://ssrn.com/abstract=5511318 |
+| Feng, Huang & Li | 2026 | Momentum Timing and Leverage: Crash Signals, Exposure Caps, and Portfolio Performance (SSRN 7681385) | sandbox strategy: factor-level momentum timing and leverage | PDF and full text extracted; close Table 10 reconstruction; financing and trading costs excluded | `literature/ssrn-7681385.pdf` | https://ssrn.com/abstract=7681385 |
