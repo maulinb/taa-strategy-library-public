@@ -45,11 +45,11 @@ These must be read and compared. The candidate is only novel if it uses the pape
 
 ## Data feasibility
 
-The paper uses Kenneth French monthly industry portfolios and market/risk-free series, not ETF histories. First inspect the repository's existing data sources/caches and determine whether the French industry portfolios are already present. If not, acquire the public French monthly files and preserve source/version metadata. An ETF-only proxy should be a separately labeled adaptation, not called a replication.
+The paper uses Kenneth French monthly industry portfolios and market/risk-free series, not ETF histories. Repository data audit found daily French 48-industry value-weighted returns and the French daily factor download. The builder now also persists daily `Mkt-RF` as `french_mkt_rf_daily.parquet`; the prototype compounds that factor directly to monthly excess returns. This removes the earlier equal-weighted-industry market proxy. The factor cache is sourced from the Ken French daily Fama-French Factors file; preserve the CRSP vintage caveat when comparing to the paper.
 
 ## Proposed sandbox module (not created until full paper read)
 
-`research/sandbox/sandbox_strategy_zak_state_similarity.py`
+`research/sandbox/sandbox_strategy_zak_state_similarity.py` (prototype started; not paper replication)
 
 Expected requirements:
 - Implement exact monthly signal timing; use only information available at formation.
@@ -77,4 +77,4 @@ Expected requirements:
 
 ## Status
 
-Candidate verified and selected as first Zakamulin implementation target. **No code has been written** because the full 34-page current revision could not be retrieved from SSRN (403 / download denied). The paper PDF must be attached or supplied through an accessible source before a faithful implementation is started.
+Candidate selected and prototype implemented in `research/sandbox/`; the full 34-page current revision is still not verified from PDF text, so this is not a faithful replication. The data input has been upgraded from an equal-weighted industry proxy to the actual Ken French daily `Mkt-RF` factor, compounded to monthly frequency. The cache builder and `ensure_cache` registry now produce `french_mkt_rf_daily.parquet`. Warm-up rows with no valid forecast remain NaN rather than becoming implicit all-zero portfolios. Pure-logic tests have been added, but have not been executed in this session. Remaining blockers: resolve 1D-vs-3D specification from the full text, verify distance/neighbor/forward-return/portfolio/cost rules, and obtain reproducible execution plus backtest results.
