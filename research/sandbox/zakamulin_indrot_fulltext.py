@@ -252,11 +252,16 @@ class ZakamulinIndustryRotationFullText(Algo):
 
         factors.index = factors.index.to_period("M")
         month_end = pd.Series(daily_rf.index, index=daily_rf.index.to_period("M")).groupby(level=0).last()
-        common = industries.index.to_period("M").intersection(factors.index).intersection(month_end.index)
+        industry_periods = (
+            industries.index
+            if isinstance(industries.index, pd.PeriodIndex)
+            else industries.index.to_period("M")
+        )
+        common = industry_periods.intersection(factors.index).intersection(month_end.index)
         if common.empty:
             raise ValueError("French industry, FF3, and daily RF panels have no common months.")
 
-        industries.index = industries.index.to_period("M")
+        industries.index = industry_periods
         industries = industries.loc[common]
         factors = factors.loc[common].replace([-99.99, -999.0, -99.9], np.nan) / 100.0
         trading_dates = pd.DatetimeIndex(month_end.loc[common].to_numpy())
