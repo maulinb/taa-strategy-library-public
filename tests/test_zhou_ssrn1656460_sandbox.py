@@ -86,8 +86,8 @@ class TestZhouSSRN1656460(unittest.TestCase):
         signal = pd.Series([0, 1, 1, 0, 0, 1, 1, 1, 0], dtype=float)
         out = holding_diagnostics(signal)
         self.assertAlmostEqual(out["average_holding_days"], 2.5)
-        self.assertEqual(out["switches"], 3.0)
-        self.assertAlmostEqual(out["trading_frequency"], 3.0 / 9.0)
+        self.assertEqual(out["switches"], 4.0)
+        self.assertAlmostEqual(out["trading_frequency"], 4.0 / 9.0)
 
     def test_hac_alpha_recovers_synthetic_intercept(self):
         rng = np.random.default_rng(1656460)
