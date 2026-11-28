@@ -264,8 +264,10 @@ def load_cached_shiller_dividends(data_dir: Path | None = None) -> pd.Series:
         raise ValueError("Shiller cache schema mismatch: expected date and D columns.")
     dates = pd.to_datetime(frame["date"], errors="coerce")
     dividends = pd.to_numeric(frame["D"], errors="coerce")
+    valid = dates.notna() & dividends.notna()
+    dates = dates.loc[valid]
+    dividends = dividends.loc[valid]
     out = pd.Series(dividends.to_numpy(), index=dates.dt.to_period("M").astype(str), name="annualized_dividend")
-    out = out[out.index.notna() & out.notna()]
     out = out[~out.index.duplicated(keep="last")].sort_index()
     if out.empty:
         raise ValueError("Cached Shiller file contains no valid monthly dividends.")
