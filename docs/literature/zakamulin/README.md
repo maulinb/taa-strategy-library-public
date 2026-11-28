@@ -89,7 +89,7 @@ The French-data workflow also uploads the regenerated monthly/daily Parquet cach
 
 #### Zhou 2012 GMA proxy backtest (completed 2026-11-28)
 
-Run [46195484630](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46195484630) rebuilt the 22,441-row 1926-07–2011-03 proxy panel, passed the focused tests, and ran both constant-volatility and point-in-time GARCH(1,1) GMA variants:
+Run [46195484630](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46195484630) rebuilt the 22,441-row 1926-07–2011-03 proxy panel, passed the focused tests, and ran both constant-volatility and point-in-time GARCH(1,1) GMA variants. **These numbers are provisional:** subsequent paper-parity review corrected the return convention to log excess returns, the unconditional-moment warm-up treatment, and the historical Schwert/Welch-Goyal cache construction. A corrected rerun is in progress; do not treat the table below as the final Zhou replication:
 
 | Variant | CAGR | Sharpe | Max drawdown | Annualized vol |
 |---|---:|---:|---:|---:|
