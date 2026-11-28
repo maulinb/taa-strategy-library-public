@@ -6,10 +6,23 @@ source archive, with this repository on PYTHONPATH.
 import numpy as np
 import pandas as pd
 
+from sklearn.preprocessing import StandardScaler
+
 from regime_allocation.features import build_monthly
 from regime_allocation.backtest import walk_forward_regime_weights, run_backtest
+from regime_allocation.hmm_regime import (
+    fit_gaussian_hmm as ref_fit_hmm,
+    forward_filter as ref_forward_filter,
+    smoothed_probs as ref_smoothed_probs,
+)
+from regime_allocation.allocation import (
+    regime_conditional_moments as ref_regime_moments,
+    blend_moments as ref_blend_moments,
+    mean_variance_weights as ref_mv_weights,
+)
+from regime_models import forward_filter, smoothed_probs
 from research.sandbox.sandbox_strategy_yeh_hmm import (
-    YehHMMTactical, _monthly_inputs,
+    YehHMMTactical, _fit_and_signal, _monthly_inputs,
 )
 
 
@@ -28,6 +41,47 @@ def main():
     cfg = dict(n_states=3, init_window=36, refit_freq=12,
                method="mean_variance", risk_aversion=6.0,
                target_vol=0.10, w_cap=0.70, smooth_span=3, seed=0)
+    print("\nREFIT-BY-REFIT HMM / POSTERIOR PARITY")
+    fit_params = {
+        "n_states": 3, "seed": 0, "cov_shrink": 0.15,
+        "risk_aversion": 6.0, "w_cap": 0.70,
+    }
+    refit_diffs = []
+    for h in range(36, len(ref_feat), 12):
+        scaler = StandardScaler().fit(ref_feat.iloc[:h].to_numpy())
+        z = scaler.transform(ref_feat.iloc[:h].to_numpy())
+        ref_params = ref_fit_hmm(z, n_states=3, seed=0)
+        port_mu, port_cov, port_p, port_hmm, _, _, _ = _fit_and_signal(
+            port_feat.iloc[:h], port_ret.iloc[:h].to_numpy(), fit_params
+        )
+        ref_p = ref_forward_filter(z, ref_params)[-1]
+        ref_sm = ref_smoothed_probs(z, ref_params)
+        port_sm = smoothed_probs(
+            z, port_hmm["pi"], port_hmm["A"],
+            port_hmm["means"], port_hmm["covs"],
+        )
+        ref_reg_mu, ref_reg_cov = ref_regime_moments(
+            ref_ret.iloc[:h].to_numpy(), ref_sm, 3
+        )
+        ref_blend_mu, ref_blend_cov = ref_blend_moments(
+            ref_reg_mu, ref_reg_cov, ref_p
+        )
+        ref_w = ref_mv_weights(ref_blend_mu, ref_blend_cov, 6.0, 0.70)
+        port_w_fit = ref_mv_weights(port_mu, port_cov, 6.0, 0.70)
+        pdiff = max(
+            np.max(np.abs(ref_params["startprob"] - port_hmm["pi"])),
+            np.max(np.abs(ref_params["transmat"] - port_hmm["A"])),
+            np.max(np.abs(ref_params["means"] - port_hmm["means"])),
+            np.max(np.abs(ref_params["covars"] - port_hmm["covs"])),
+        )
+        wdiff = float(np.max(np.abs(ref_w - port_w_fit)))
+        refit_diffs.append((
+            h, pdiff, float(np.max(np.abs(ref_p - port_p))),
+            float(np.max(np.abs(ref_sm - port_sm))), wdiff
+        ))
+    for row in refit_diffs:
+        print("h=%d params=%.3g filtered=%.3g smoothed=%.3g risky_w=%.3g" % row)
+
     ref_w, _ = walk_forward_regime_weights(ref_ret, ref_feat, **cfg)
     ref_bt = run_backtest(ref_w, ref_ret, ref_rf, cost_bps=10.0)
 
