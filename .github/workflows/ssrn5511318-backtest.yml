@@ -3,15 +3,17 @@ name: SSRN 5511318 full-sample backtest
 on:
   push:
     branches:
-      - research/new-paper-algorithms-2026-11-28
+      - main
     paths:
       - .github/workflows/ssrn5511318-backtest.yml
+      - docs/literature/ssrn-5511318.pdf
+      - research/paper_text/ssrn-5511318.txt
       - research/sandbox/sandbox_strategy_ssrn5511318.py
       - tests/test_ssrn5511318_sandbox.py
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   backtest:
@@ -20,8 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: research/new-paper-algorithms-2026-11-28
-          persist-credentials: true
+          ref: main
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -39,4 +40,4 @@ jobs:
           name: ssrn5511318-backtest-report
           path: /tmp/ssrn5511318-results.txt
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 90
