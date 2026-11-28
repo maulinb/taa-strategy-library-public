@@ -30,8 +30,11 @@ MODEL_COLUMNS = {
     "D-BRV": ["log_rv2_lag", "log_epsilon2", "downside_epsilon2"],
     "MARV": ["log_rv2_lag", "log_epsilon2", "momentum", "momentum2"],
     "D-MARV": [
-        "log_rv2_lag", "log_epsilon2", "downside_epsilon2",
-        "momentum", "momentum2",
+        "log_rv2_lag",
+        "log_epsilon2",
+        "downside_epsilon2",
+        "momentum",
+        "momentum2",
     ],
 }
 
@@ -63,6 +66,7 @@ SERIES_FILES = {
 def _period_compound_percent(frame: pd.DataFrame | pd.Series) -> pd.DataFrame | pd.Series:
     """Compound daily percentage returns to calendar-month percentage returns."""
     periods = frame.index.to_period("M")
+
     def compound(values: pd.Series) -> float:
         valid = values.dropna().astype(float)
         if valid.empty:
@@ -205,7 +209,9 @@ def recursive_oos_forecasts(
         origin_date = r.index[origin_pos]
         mu = float(r.iloc[: origin_pos + 1].mean())
         predictors = build_predictors(
-            r, rv, mean_return=mu,
+            r,
+            rv,
+            mean_return=mu,
             epsilon_squared_floor=epsilon_squared_floor,
         )
         target = rv.shift(-1)
@@ -224,14 +230,10 @@ def recursive_oos_forecasts(
             continue
 
         for model, columns in MODEL_COLUMNS.items():
-            x_train = np.column_stack(
-                [np.ones(len(train)), train[columns].to_numpy(dtype=float)]
-            )
+            x_train = np.column_stack([np.ones(len(train)), train[columns].to_numpy(dtype=float)])
             y_train = train["target"].to_numpy(dtype=float)
             beta, *_ = np.linalg.lstsq(x_train, y_train, rcond=None)
-            x_current = np.concatenate(
-                [[1.0], current[columns].to_numpy(dtype=float).ravel()]
-            )
+            x_current = np.concatenate([[1.0], current[columns].to_numpy(dtype=float).ravel()])
             forecast = float(x_current @ beta)
             records.append(
                 {
@@ -258,7 +260,7 @@ def score_oos_forecasts(forecasts: pd.DataFrame) -> pd.DataFrame:
             {
                 "model": model,
                 "observations": len(group),
-                "msfe": float(np.mean(error ** 2)),
+                "msfe": float(np.mean(error**2)),
                 "mafe": float(np.mean(np.abs(error))),
             }
         )
@@ -313,14 +315,10 @@ def run_full_validation() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     in_sample_rows = []
     oos_rows = []
     for name, panel in load_all_series().items():
-        insample, _ = fit_in_sample_models(
-            panel["excess_return"], panel["log_rv2"]
-        )
+        insample, _ = fit_in_sample_models(panel["excess_return"], panel["log_rv2"])
         insample.insert(0, "series", name)
         in_sample_rows.append(insample)
-        forecasts = recursive_oos_forecasts(
-            panel["excess_return"], panel["log_rv2"]
-        )
+        forecasts = recursive_oos_forecasts(panel["excess_return"], panel["log_rv2"])
         if forecasts.empty:
             raise ValueError(f"{name}: recursive OOS produced no forecasts.")
         forecasts.insert(0, "series", name)
@@ -377,9 +375,7 @@ def main() -> None:
     print("\n21-SERIES OOS ARITHMETIC AVERAGES")
     print(summary.to_string(float_format=lambda value: f"{value:.6f}"))
     for loss in ("msfe", "mafe"):
-        winners = oos_scores_all.loc[
-            oos_scores_all.groupby("series")[loss].idxmin(), ["series", "model"]
-        ]
+        winners = oos_scores_all.loc[oos_scores_all.groupby("series")[loss].idxmin(), ["series", "model"]]
         print(f"\n{loss.upper()} wins:\n{winners['model'].value_counts().to_string()}")
     print(f"Saved results to {RESULTS_DIR}")
 
