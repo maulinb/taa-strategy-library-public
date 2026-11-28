@@ -1,0 +1,2895 @@
+      Sharpe Ratio Timing with Stop Loss and Reentry∗
+
+                                          Yufeng Han
+                             University of North Carolina at Charlotte
+
+
+
+                                            Hong Liu
+                                 Washington University in St. Louis
+
+
+
+                                             Jing Xu
+                                     Renmin University of China
+
+
+
+                                          Guofu Zhou
+                                 Washington University in St. Louis
+
+
+
+                                  This Version: November, 2026
+
+
+
+
+  ∗
+    The authors can be reached at yufeng.han@charlotte.edu, liuh@wustl.edu, jing.xu@ruc.edu.cn and
+zhou@wustl.edu, respectively. We thank Michael S. O’Doherty and seminar participants at the 2026 Midwest
+Finance Association (MFA) Annual Meetings, Peking University, Washington University in St. Louis for
+their very helpful comments.
+
+
+                                                   1
+    Sharpe Ratio Timing with Stop Loss and Reentry
+
+
+
+                                         Abstract
+
+We propose a three-part strategy: Sharpe ratio timing, a stop-loss that exits deteriorating
+positions, and a reentry rule that re-establishes them once conditions improve. Our theo-
+retical contribution is a tractable model of Bayesian learning about an unknown expected
+return under stochastic volatility and transaction costs, in which timing, stop-loss, and reen-
+try all emerge jointly as optimal — the first model to derive this full policy from investor
+optimization. Empirically, each layer adds meaningfully: the S&P 500’s Sharpe ratio rises
+from 0.20 (buy-and-hold) to 0.25, 0.47, and 0.57 as timing, stop-loss, and reentry are added
+in turn.
+
+JEL Code: C02, G11
+Keywords: Market Timing, Portfolio Choice, Sharpe Ratio Timing, Bayesian Learning.
+
+
+
+
+                                              2
+1         Introduction
+
+Fleming, Kirby, and Ostdiek (2001, 2003) document the economic value of volatility timing,
+
+showing that incorporating volatility forecasts into daily asset allocation improves portfo-
+
+lio performance. Subsequent research reinforces this evidence. Barroso and Santa-Clara
+
+(2015) demonstrate that volatility-timing strategies mitigate the downside risk of momen-
+
+tum portfolios, while Han, Huang, and Zhou (2021) report broader benefits across multiple
+
+asset classes. Moreira and Muir (2017) propose a volatility-managed portfolio that scales
+
+market exposure inversely with recent volatility, exploiting its persistence. More recent stud-
+
+ies, however, highlight important limitations. Liu, Tang, and Zhou (2019) and Cederburg,
+
+O’Doherty, Wang, and Yan (2020) show that performance gains attenuate once estimation
+
+error is properly accounted for, and Barroso and Detzel (2021) document that transaction
+
+costs further erode the benefits.1
+
+        In this paper, we make two contributions to the market-timing literature. On the theoret-
+
+ical side, we develop a tractable continuous-time portfolio-choice model in which an investor
+
+jointly learns about an unknown expected return via Bayesian filtering and responds to
+
+stochastic return volatility, subject to proportional transaction costs. Solving the resulting
+
+free-boundary problem, we show that the volatility-timing strategies studied in the existing
+
+literature arise as a special case of a more general timing rule that emerges once expected
+
+returns are also allowed to be time-varying and unknown—namely, Sharpe ratio timing. The
+
+model further shows that it is optimal to overlay this timing rule with a stop-loss-and-reentry
+
+policy: sell the risky asset when the Sharpe ratio deteriorates sufficiently, and buy it back
+
+when the ratio subsequently improves sufficiently.
+    1
+      DeMiguel, Martı́n-utrera, and Uppal (2024) show that volatility timing remains effective for diversified
+factor portfolios. In contrast, our paper demonstrates that Sharpe ratio timing delivers significant gains even
+for the single market factor, which is the primary focus of much of the existing literature.
+
+
+
+
+                                                      3
+   On the empirical side, we translate these qualitative predictions into an implementable
+
+trading rule and show, across a wide range of test assets, that Sharpe ratio timing with
+
+stop-loss and reentry delivers large and robust improvements in risk-adjusted performance
+
+relative to both a buy-and-hold benchmark and existing volatility-timing strategies.
+
+   In particular, we find that Sharpe ratio timing on the market outperforms volatility
+
+timing, and incorporating the stop-loss and reentry strategies substantially improves the
+
+performance. For example, using S&P 500 index as the market portfolio, the buy-and-hold
+
+strategy generates an annualized Sharpe ratio of 0.20 with an average excess return of 3.10%
+
+and a standard deviation of 15.5%. The volatility timing strategy delivers an annualized
+
+Sharpe ratio of 0.21 with an average excess return of 3.30% and a standard deviation of
+
+15.4%. The Sharpe ratio timing strategy generates an even higher Sharpe ratio (0.25) with
+
+a lower average excess return (2.11%) and a lower standard deviation (8.45%). Substantially
+
+better performance is achieved with stop loss: the Sharpe ratio is 0.47 while the average
+
+excess return is about 1.26% and the standard deviation is only 2.67%. With reentry, the
+
+strategy achieves the best performance; it yields a Sharpe ratio of 0.57 with an average excess
+
+return of 2.06% and a standard deviation of 3.61%.
+
+   We apply these strategies to alternative market indexes such as CRSP value-weighted and
+
+equal-weighted indexes and obtain even stronger performance. For example, applying Sharpe
+
+ratio timing with stop loss to value (equal)-weighted CRSP index increases the Sharpe ratio
+
+from 0.36 (0.71) to 0.44 (0.82), and applying Sharpe ratio timing with stop-loss and reentry
+
+futher increases the Sharpe ratio to 0.93 (1.34).
+
+   We then apply these strategies to Industry portfolios and obtain similar superior perfor-
+
+mance. For example, applying Sharpe ratio timing with stop-loss and reentry to five industry
+
+portfolios separately yields the highest Sharpe ratios. The Sharpe ratios are 0.84 (Cnsmr),
+
+
+
+
+                                              4
+0.75 (HiTec), 0.79 (Hlth), 0.77 (Manuf), and 0.72 (Other) vs. 0.46, 0.40, 0.43, 0.41, and 0.32
+
+for the buy-and-hold (BH) strategy.
+
+   We further apply these strategies to 25 Size and Book-to-Market double sorted portfolios,
+
+and observe similar performance. These strategies, especially with stop-loss and reentry,
+
+substantially outperform the BH strategy in all cases in terms of Sharpe ratio.
+
+   Finally, we extend the analysis to anomalies. We observe substantial improvement in
+
+Sharpe ratio after applying the Sharpe ratio timing strategies to the top decile of the anoma-
+
+lies. For example, For AM (total asset to market) anomaly, the BH strategy has a Sharpe
+
+ratio of 0.47, the Sharpe ratio timing with stop-loss improves it to 0.95, and the Sharpe ratio
+
+timing with stop-loss and reentry further improves it to 1.19.
+
+   Our paper contributes to the growing literature on volatility timing. We provide the
+
+first formal economic rationale for reentry—the decision to return to a previously exited
+
+position—rather than treating reentry as an ad hoc addition layered on top of a stop-loss
+
+rule. While stop-loss and reentry have a long history in practice, they are typically treated
+
+as exogenous heuristics, rather than deriving them as the solution to an investor’s dynamic
+
+optimization problem. In our model, by contrast, both the decision to sell after a loss and the
+
+decision to buy back after a subsequent gain follow directly from Bayesian updating about
+
+the unknown expected return under stochastic volatility and transaction costs. Building
+
+on this model, we introduce empirically a novel stop-loss and reentry mechanism to exploit
+
+time-varying investment opportunities more effectively.
+
+   The rest of the paper is organized as follows. Section 2 presents our theoretical model,
+
+and Section 3 illustrates the model with numeric examples. Section 4 discusses the empir-
+
+ical Sharpe ratio timing strategies and data, and Section 5 presents the empirical results.
+
+Section 6 concludes the paper. The Appendix contains the detailed proof of the theorem.
+
+Additional analyses and results are in the Online Appendix.
+
+
+                                              5
+2     The model
+
+Assets. Throughout this paper we assume a complete probability space (Ω, F, P ) on which
+
+a filtration {Ft } is defined. We consider an investor that can invest in two assets. The
+
+first asset (“the bond” hereafter) is a money market account growing at a continuously
+
+compounded, constant rate of r. The second asset (“the stock” hereafter) is risky. The stock
+
+price St evolves as follows:
+                                     dSt        p
+                                         = µdt + Vt dw1t ,                                (1)
+                                      St
+
+where µ is an unobservable constant. Vt is the variance of the stock return following
+
+
+                                               p           p
+                     dVt = k(V̄ − Vt )dt + σ    Vt (ρdw1t + 1 − ρ2 dw2t ),                (2)
+
+
+where σ > 0 is the coefficient for the volatility of volatility, V̄ is the long-term return
+
+variance, k is the rate of reversion to the long-term return variance, ρ ∈ (−1, 1) is the
+
+correlation coefficient between stock return and return variance, and w1t and w2t are two
+
+independent Brownian motion processes adapted to the filtration {Ft }. Moreover, in (2), we
+
+assume the Feller condition 2k V̄ > σ 2 holds so that 0 is not accessible by Vt .
+
+
+Investor Learning. At time zero the investor views the distribution of µ as normal with
+
+mean m0 and variance v0 . Let the expectation and variance of µ conditional on observing
+
+the realized returns up to time t be mt and vt respectively. Then, applying the optimal
+
+filtering theory in Liptser and Shiryaev (2013) yields the following dynamics of mt and vt :
+
+
+                                      vt        vt   ρ
+                               dmt = √ dw̃1t − √ p         dw̃2t                          (3)
+                                       Vt        Vt 1 − ρ2
+
+
+
+
+                                                 6
+and
+                                                           vt2
+                                           dvt = −                 dt,                    (4)
+                                                       (1 − ρ2 )Vt
+
+where
+                                                 Z t
+                                                    µ − ms
+                                        w̃1t =       √     ds + w1t                       (5)
+                                                  0    Vs
+
+and
+                                          Z t
+                                                       ρ       µ − ms
+                                 w̃2t =         −p              √     ds + w2t            (6)
+                                           0         1 − ρ2       Vs
+
+are two innovation processes in the observation filter. Note that the process vt is stochastic
+
+due to the stochastic volatility of returns. Hence, the stock return and variance processes
+
+follow
+                                          dSt          p
+                                              = mt dt + Vt dw̃1t                          (7)
+                                          St
+
+and
+                                                       p            p
+                         dVt = k(V̄ − Vt )dt + σ        Vt (ρdw̃1t + 1 − ρ2 dw̃2t ),      (8)
+
+
+respectively, in the observation filter.
+
+
+Trading Strategy. We assume that when trading, the investor either invests all in the
+
+stock or all in the bond.2 Thus, we use ϵt ∈ {0, 1} to denote the type of investment position
+
+at time t, with ϵt = 0 denoting all in the bond and ϵt = 1 denoting all in the stock.
+
+Moreover, we assume trading the stock incurs transaction costs proportional to the dollar
+
+trading volume, with a rate of θ for purchasing and α for selling.3 The investor’s trading
+
+strategy can be characterized by a sequence of stopping times which represent the time of
+
+changing the position between the stock and the bond. Let ηi (or ξi ) be the time of ith
+  2
+      This can be consistent with the presence of a fixed trading cost.
+  3
+      This implies infrequent rebalancing of the position as in practice.
+
+
+
+
+                                                           7
+switching from the stock to the bond (or from the bond to the stock) and let the initial time
+
+be t = 0. If the wealth was invested in the stock at the initial time (i.e., ϵ0 = 1), we have
+
+0 ≤ η1 < ξ1 < η2 < ...; otherwise (i.e., ϵ0 = 0), we have 0 ≤ ξ1 < η1 < ξ2 < ....
+
+   Then, if ϵt = 0, between the time of trading (i.e., when t ∈ (ηi , ξi )), the law-of-motion of
+
+the investor’s wealth process is
+                                            dXt
+                                                = rdt,                                       (9)
+                                            Xt
+
+and if ϵt = 1, between the time of trading (i.e., when t ∈ (ξi , ηi )),
+
+
+                                    dXt          p
+                                        = mt dt + Vt dw̃1t .                                (10)
+                                    Xt
+
+
+At the time of buying the stock, the law is
+
+
+                                                 1
+                                        Xξi =      Xξ − ,                                   (11)
+                                                1+θ i
+
+
+while at the time of selling the stock, the law is
+
+
+                                       Xηi = (1 − α)Xηi − ,                                 (12)
+
+
+due to the presence of transaction cost.
+
+
+Optimization Problem. Given the initial position type ϵ0 , the investor chooses the op-
+
+timal trading strategy
+
+                                    (ξ, η) = {(ξi , ηi ) : i ≥ 1}                           (13)
+
+
+
+
+                                                 8
+to maximize the expected continuously compounded return, net of transaction cost, from
+
+time 0 to τ > 0, that is,
+
+                                             max E[log(X̃τ )],                                           (14)
+
+
+where τ is the first jump time of a Poisson process nt with intensity λ > 0,4 and
+
+                                            
+                                             Xτ
+                                            
+                                                             if ϵτ = 0,
+                                    X̃τ =                                                                (15)
+                                             (1 − α)Xτ if ϵτ = 1
+                                            
+
+
+is the net-of-transaction cost wealth process. We assume nt is independent of the Brownian
+
+motion processes defined before.
+
+       For i = 0, 1, we denote the investor’s value function as Ji (X, m, v, V ) if ϵ0 = i, where
+
+X > 0, m ∈ R, v ≥ 0, and V > 0. Then, they satisfy the following coupled system of
+
+Hamilton-Jacobi-Bellman (HJB) equations:
+
+
+   max{L0 J0 + λ(log X − J0 ), J1 (X/(1 + θ), m, v, V ) − J0 (X, m, v, V )} = 0,                         (16)
+
+   max{L1 J1 + λ(log((1 − α)X) − J1 ), J0 ((1 − α)X, m, v, V ) − J1 (X, m, v, V )} = 0,                  (17)
+
+
+where
+
+
+                 ∂J0       v2     ∂J0              ∂J0 1      v2     ∂ 2 J0 1 2 ∂ 2 J0
+   L0 J0 = rX        −                + k(V̄ − V )    +                    + σ V       ,                 (18)
+                 ∂X    (1 − ρ2 )V ∂v               ∂V   2 (1 − ρ2 )V ∂m2 2       ∂V 2
+   4
+      Using the first jump time of a Poisson process with constant intensity as the investment horizon sim-
+plifies the analysis by eliminating the time dimension, but does not change the main qualitative results (see,
+e.g., Liu and Loewenstein (2002)).
+
+
+
+
+                                                      9
+and
+
+
+                  ∂J1         v2     ∂J1                  ∂J1 1 2 ∂ 2 J1 1          v2     ∂ 2 J1
+      L1 J1 =mX       −                     + k( V̄ − V )       +    X V     +
+                  ∂X      (1 − ρ2 )V ∂v                   ∂V       2     ∂X 2 2 (1 − ρ2 )V ∂m2
+                1     ∂ 2 J1         ∂ 2 J1              ∂ 2 J1
+               + σ2V         + Xv            + ρσXV              .                                (19)
+                2     ∂V 2          ∂X∂m                ∂X∂V
+
+
+   Thanks to the homogeneity property of the model, for i = 0, 1, the value function
+
+Ji (X, m, v, V ) takes the following form
+
+
+                               Ji (X, m, v, V ) = log X + φi (m, v, V )                          (20)
+
+
+for a function φi (m, v, V ) defined on Ω = {(m, v, V ) : m ∈ R, v ≥ 0, V > 0}. Straightforward
+
+calculations show that φ0 (m, v, V ) and φ1 (m, v, V ) satisfy the following HJB equations
+
+
+                      max{r + Mφ0 + λ(−φ0 ), φ1 − log(1 + θ) − φ0 } = 0,                         (21)
+
+            max{m − 21 V + Mφ1 + λ(log(1 − α) − φ1 ), φ0 + log(1 − α) − φ1 } = 0,                (22)
+
+
+where
+
+
+                          v2     ∂φ              ∂φ 1       v2     ∂ 2φ   1 2 ∂ 2φ
+            Mφ = −                  + k(V̄ − V )    +                   +  σ V      .            (23)
+                      (1 − ρ2 )V ∂v              ∂V   2 (1 − ρ2 )V ∂m2 2       ∂V 2
+
+
+   Next, we provide a verification theorem that formally characterizes the optimal trading
+
+strategy:
+
+
+Proposition 1. (Verification theorem) Suppose φ̃0 (m, v, V ) and φ̃1 (m, v, V ) are solutions
+
+to the HJB equations (21)–(22), satisfying certain regularity conditions. Define the following
+
+two regions:
+
+                        Buy = {(m, v, V ) ∈ Ω : φ̃1 − log(1 + θ) − φ̃0 = 0}                      (24)
+
+                                                  10
+and
+
+                      Sell = {(m, v, V ) ∈ Ω : φ̃0 + log(1 − α) − φ̃1 = 0}.                    (25)
+
+
+Then, the optimal trading strategy can be characterized as follows. If ϵ0 = 0, then define
+
+η0∗ = 0 and for i ≥ 1 recursively define
+
+
+                                            ∗
+                             ξi∗ = inf{t ≥ ηi−1 : (mt , vt , Vt ) ∈ Buy}                       (26)
+
+
+and
+
+                              ηi∗ = inf{t ≥ ξi∗ : (mt , vt , Vt ) ∈ Sell}.                     (27)
+
+
+If ϵ0 = 1 instead, then define ξ0∗ = 0 and for i ≥ 1 recursively define
+
+
+                             ηi∗ = inf{t ≥ ξi−1
+                                            ∗
+                                                : (mt , vt , Vt ) ∈ Sell}                      (28)
+
+
+and
+
+                              ξi∗ = inf{t ≥ ηi∗ : (mt , vt , Vt ) ∈ Buy}.                      (29)
+
+
+Then, (ξ ∗ , η ∗ ) is the optimal trading strategy. Moreover, let
+
+
+                             J˜0 (X, m, v, V ) = log X + φ̃0 (m, v, V ),                       (30)
+
+                             J˜1 (X, m, v, V ) = log X + φ̃1 (m, v, V ).                       (31)
+
+
+Then, J˜0 (X, m, v, V ) and J˜1 (X, m, v, V ) coincide with the value functions J0 (X, m, v, V ) and
+
+J1 (X, m, v, V ).
+
+
+
+
+                                                  11
+3     Implications of the model
+
+In this section, we analyze the model’s main implications for optimal Sharpe Ratio Timing.
+
+
+
+3.1    Theoretical results
+
+First, we have the following theoretical result.
+
+
+Proposition 2. Let Buy and Sell be as defined by (24) and (25), respectively. We have (i)
+
+if (m1 , v, V ) ∈ Buy and m2 > m1 , then (m2 , v, V ) ∈ Buy; and (ii) if (m1 , v, V ) ∈ Sell and
+
+m2 < m1 , then (m2 , v, V ) ∈ Sell.
+
+
+    Proposition 2 implies that given (v, V ), by defining
+
+
+                            mb (v, V ) = inf{m : (m, v, V ) ∈ Buy},                        (32)
+
+                            ms (v, V ) = sup{m : (m, v, V ) ∈ Sell},                       (33)
+
+
+we can express Buy and Sell as
+
+
+                              Buy = {(m, v, V ) : m ≥ mb (v, V )},                         (34)
+
+                              Sell = {(m, v, V ) : m ≤ ms (v, V )}.                        (35)
+
+
+We term mb (v, V ) and ms (v, V ) the Buy Boundary and the Sell Boundary, respectively. For
+
+a given (v, V ), it is optimal to buy (or sell) the stock if the estimated expected return is
+
+higher (or lower) than a certain threshold that is a function of (v, V ).
+
+    We also have the following characterization of the optimal trading strategy in terms of
+
+the return variance V .
+
+
+
+
+                                               12
+Proposition 3. Let Buy and Sell be as defined by (24) and (25), respectively. For any fixed
+
+m ∈ R, define V ∗ (m) = max{m − r, λ+2k
+                                    kV̄
+                                        }. Then, for any V2 > V1 ≥ V ∗ (m) we have: (i) if
+
+(m, v, V1 ) ∈ Sell, then (m, v, V2 ) ∈ Sell; and (ii) if (m, v, V2 ) ∈ Buy, then (m, v, V1 ) ∈ Buy.
+
+
+       Roughly speaking, Proposition 3 indicates that for a given (m, v), it is optimal to buy (or
+
+sell) the stock if the return variance V is low (or high). The combination of Propositions 2
+
+and 3 suggests traditional volatility timing cannot be optimal because it does not take into
+
+account time varying expected return, instead conditional Sharpe ratio timing makes better
+
+economic sense.
+
+
+
+3.2       Numerical results
+
+Next, we perform a numerical analysis to more concretely demonstrate the features of the
+
+optimal trading strategy.
+
+       In the default case, we set the (annual) risk-free rate to r = 2% and the true (annual)
+
+expected stock return to µ = 10%.5 The values of volatility-related parameters are taken
+
+from Aı̈t-Sahalia and Kimmel (2007), as follows: the mean reversion speed of the variance
+
+process is k = 5.07; the long-term variance of stock return is V̄ = 4.57%; the coefficient
+
+of volatility of volatility is σ = 0.48; and the correlation coefficient between stock return
+
+and return variance is ρ = −0.767. The negative correlation coefficient implies a leverage
+
+effect between stock return and return volatility. To be consistent with our empirical trading
+
+strategy, we set the Poisson intensity to λ = 12 so that the average horizon is one month.
+
+In addition, we set the transaction cost rate for selling to α = 0.1% and that for buying to
+
+θ = 0%, which imply a round-trip transaction cost rate of 10 basis points. We summarize
+
+these parameter values in Table 1.
+   5
+     It is worth mentioning that the true value of µ is unobservable to the investor, but we need it to perform
+simulations under the physical probability measure.
+
+
+
+                                                      13
+   In Figure 1, we show the free boundaries that characterize the investor’s optimal trading
+
+decisions. Specifically, for a given value of the estimation variance (i.e., vt ), an investor with
+
+wealth being invested in the stock should switch to the bond only when the state variables
+
+(mt , Vt ) lie below the dashed line. That is, when the return volatility is sufficiently large
+
+or the conditional expected return is sufficiently low. Similarly, an investor with wealth
+
+being invested in the bond should switch to the stock only when (mt , Vt ) lie above the solid
+
+line. That is, when the return volatility is sufficiently small or or the conditional expected
+
+return is sufficiently high. The shape of the optimal free boundaries suggests that one should
+
+trade off risk and return, which can be qualitatively captured by Sharpe ratio. In the area
+
+between these two lines, it is optimal to not switch position to save on transaction cost. The
+
+no-switch region is wider when the estimation variance vt is larger. This is because with a
+
+greater estimation variance, the investor is more uncertain about the true expected return
+
+of the stock; as a result, she trades more cautiously to save on transaction cost.
+
+   In addition, the free boundaries are increasing in the estimated expected return (i.e., mt ).
+
+This feature implies that the stock’s past returns will have an impact on the optimal trading
+
+decision, since they affect the investor’s estimate of the stock expected return. Specifically,
+
+(3) implies that a large positive (or negative) shock on the stock’s realized return, represented
+
+by a large positive (or negative) value of dw1t , can make the investor increase (or decrease)
+
+her estimation of the stock’s expected return. This can trigger stock trading even if the
+
+stock’s return volatility does not change significantly. For example, if the investor held the
+
+stock and then experienced a large loss on the stock, then the decrease in the estimated
+
+expected return may make her sell the stock (e.g., represented by the arrow from point A
+
+to point B1 in Panel A). This indicates that the investor’s optimal strategy can exhibit a
+
+stop-loss feature. Afterwards, if the stock’s realized return from the time of selling were
+
+sufficiently large, then the increase in the estimated expected return can make the investor
+
+
+                                                14
+buy the stock back (e.g., signified by the arrow from point C to point D1 in Panel B). This
+
+suggests that reentry can be optimal after a sale.
+
+       Under the baseline parameterizations, the stock return and return volatility are negatively
+
+correlated. This return-volatility leverage effect implies that a negative (or positive) shock
+
+on stock return is likely accompanied by a positive (or negative) shock on return volatility,
+
+which reinforces the investor’s incentive to sell the stock after a large loss on the stock from
+
+the time of purchasing (e.g., represented by the arrow from point A to point B2 in Panel
+
+A of Figure 1), or to repurchase the stock after a large gain on the stock from the time of
+
+selling (e.g., represented by the arrow from point C to point D2 in Panel B of Figure 1).
+
+       To summarize, the optimal trading strategy implied by our model has the following
+
+features:
+
+
+       • Invest in the stock (or bond) if the spot volatility is low (or high), or if the estimated
+
+         expected return is high (or low), suggesting Sharpe Ratio timing;
+
+
+       • Sell the stock after a large loss (cumulated from the last time of purchasing) on the
+
+         stock, suggesting the optimality of stop-loss;
+
+
+       • Repurchase the stock back after a large gain (cumulated from the last time of selling)
+
+         on the stock, suggesting the optimality of reentry.
+
+
+       To show how the optimal trading strategy in our model resembles Sharpe ratio timing,
+
+we fit two Sharpe ratio timing boundaries to the optimal trading boundaries and calculate
+
+the investor’s utility loss should she trades according to the Sharpe ratio timing boundaries.6
+
+In Figure 2 we show the results. As can be seen, within reasonable ranges of the three state
+
+variables, the annualized certainty equivalent wealth loss is small (typically below 0.5% and
+   6
+     Here, Sharpe ratio timing boundary refers to the trading strategy that the investor buys (or sells) the
+                                                    m−r
+stock when its instantaneous estimated Sharpe ratio √ V
+                                                         rises above (or drops below) a certain threshold.
+
+
+
+                                                    15
+is often much smaller). This indicates that the performance of Sharpe ratio timing is indeed
+
+close to that of the optimal trading strategy. Because Sharpe ratio timing is much simpler
+
+to implement in practice, we use Sharpe ratio timing in our empirical analysis.
+
+        Lastly, we calculate the utility loss incurred by the investor should she perform the
+
+following simple volatility timing trading strategy: the investor only optimally determines
+
+at the initial time the volatility threshold for investing her wealth in the stock or not; and
+
+after that, she holds the investment until the random horizon τ . In other words, the simple
+
+trading strategy does not allow to stop loss or reentry or revision to reflect the changes in
+
+the conditional expected return or volatility. In Figure 3, we show the contour plot of the
+
+annualized certainty equivalent wealth loss as a function of m − r and V for a fixed value
+
+of v = 0.0025.7 As can be seen, for some values of (m − r, V ), the loss can be large (more
+
+than 1.3%).8 This analysis suggests the importance of stop-loss and reentry combined with
+
+revision to reflect the changes in the conditional expected return or volatility.
+
+        Overall, our model suggests a better trading strategy than simple volatility timing is
+
+Sharpe ratio timing. In addition, adding stop-loss and reentry can significantly improve the
+
+performance further.
+
+
+
+4         Empirical analysis
+
+4.1         Strategies
+
+Assume that an investor will allocate her funds between the market (proxied by S&P500
+
+index) and a risk-free asset (T-bill). The investor either invests 100% in the market or 100%
+    7
+         The results are quantitative for other values of v.
+    8
+         The loss can be even larger if we set lower transaction cost rates.
+
+
+
+
+                                                         16
+in the T-bill depending on the Sharpe ratio estimated from the previous months. In the
+
+main analysis, we use Sharpe ratios estimated using the past 12 months monthly returns.
+
+   We first consider a simple Sharpe Ratio timing strategy. Specifically, at the beginning of
+
+each month, we compare the Sharpe ratio with a threshold a, estimated using training data,
+
+and invest accordingly.
+                                           n rtc , if SRt−1 > a;
+                                 r̃tsr =                                                  (36)
+                                             0,    otherwise,
+
+where rtc is the monthly log excess returns in month t. We repeat the process each month.
+
+   Then, we modify the simple Sharpe ratio timing strategy by continuously monitoring the
+
+performance of the strategy, and exit from it if the performance deteriorates to certain level.
+
+We refer the modified strategy Sharpe ratio timing with stop. Specifically,
+
+
+  1. Each month, we employ the same monthly Sharpe Ratio Timing strategy.
+
+
+  2. When we are in the market, we monitor the performance on a daily basis. If the
+
+     performance is worsening below a pre-specified threshold, b, estimated from the training
+
+     data, we stop and leave the market.
+
+                                                               c
+                                                              r1,d
+                                       srs
+                                               n rd,t , if
+                                                              σt−1
+                                                                   ≥ b;
+                                     r̃d,t =                                              (37)
+                                                   0,     otherwise,
+
+                                                                                     c
+     where rd,t is the log excess returns on the S&P 500 index on day d in month t, r1,d is
+
+     the cumulative daily log excess returns in month t up to day d from the first trading of
+
+     the month t, and σt is the sample standard deviation in month t estimated using the
+
+     daily log excess returns.
+                                                   PDt               2
+                                                    d=1 (rd,t − r̄t )
+                                           σt2 =                         ,
+                                                         Dt − 1
+
+
+
+
+                                                    17
+     where r̄t is the sample mean in month t estimated using the daily log excess returns,
+             PDt
+              d=1 rd,t
+     r̄t =     Dt
+                         , and Dt is the total number of trading days in month t.
+
+     The monthly return of the strategy when a stop is triggered is given as
+
+                                                              ds
+                                                              X
+                                                   r̃tsrs =           srs
+                                                                    r̃d,t ,              (38)
+                                                              d=1
+
+
+
+     where ds is the trading day when the stop is triggered.
+
+
+  3. Repeat the process each month.
+
+   Finally, we further modify the Sharpe ratio timing strategy with stop to allow reentering
+
+the market after exiting the market.
+
+
+  1. Each month, we employ the same monthly Sharpe Ratio Timing strategy with stop.
+
+
+  2. We continue monitoring the market performance after stop. If the performance of the
+
+     market gets better than a pre-specified threshold, c, we re-enter the market.
+
+                                                                       rdc s ,d
+                                          srsr
+                                                   n rd,t , if
+                                                                       σt−1
+                                                                                ≥ c;
+                                        r̃d,t  =                                         (39)
+                                                      0,       otherwise,
+
+
+     where rdc s ,d is the cumulative daily returns from day ds when the stop is triggered to
+
+     day d.
+
+     The monthly return of the strategy when both a stop and a subsequent reentry are
+
+     triggered is given as
+
+                                                     ds
+                                                     X                Dt
+                                                                      X
+                                         r̃tsrsr =           srs
+                                                           r̃d,t +              srsr
+                                                                              r̃d,t  ,   (40)
+                                                     d=1             d=dsr
+
+
+
+     where dsr is the trading day when the reentry is triggered.
+
+                                                       18
+   3. Repeat the process each month.
+
+
+       Figure 4 illustrates the strategies in a flow chart. It shows the different conditions and
+
+the corresponding investment decisions within each month.
+
+
+
+4.2       Data and estimation
+
+We primarily use S&P 500 index daily returns from January 1966 to December 2023. As
+
+robustness, we also use CRSP both equal-weighted and value-weighted index daily returns
+
+from January 1926 to December 2024. In addition, we use Fama and French industry portfo-
+
+lios and double sorted portfolios such as 25 size and book-to-market sorted portfolios, which
+
+start from January 1927 to December 2024. Finally, we use 178 top decile portfolios sorted
+
+by various firm characteristics constructed by Chen and Zimmermann (2022).
+
+       We convert daily simple returns to log returns and calculate log excess returns by sub-
+
+tracting the risk-free daily rate from Fama and French. We estimate the average returns
+
+and standard deviations each month using the daily log excess returns. We construct the
+
+monthly log excess returns and use them to estimate the Sharpe ratios each month with the
+
+past 12-month returns.
+
+       We pre-specify a range of parameters (thresholds) and identify the top three sets of
+
+parameters by the estimated Sharpe ratios.9 Estimation of the parameters is done recursively
+
+with rolling windows. we use five years as the training period and apply the three sets of
+
+estimated thresholds for the next five years before reestimating the parameters. The strategy
+
+returns are the average returns of the three strategies from each set of estimated parameters.
+
+We do robustness tests varying one aspect of the procedure at a time. For example, instead
+
+of five-year testing period, we use three years.
+   9
+     Threshold a is from 0.03 to 0.57 by an increment of 0.03; b is from 0 to 0.95 by an increment of 0.05; c is
+from 0.02 to 0.38 by increment of 0.02. The total number of threshold sets on the grid is 19 × 20 × 19 = 7220.
+
+
+                                                      19
+5        Results
+
+This section presents the empirical results. We first show the results of Sharpe ratio timing
+
+with the market portfolios starting with the S&P 500 index. We then present results on the
+
+Fama-French Industry portfolios, Fama-French double sorted portfolios, and the anomalies.
+
+
+
+5.1       S&P 500 index
+
+The out-of-sample period for the index starts from January 04, 1971 as we use the first five
+
+years to estimate the thresholds. From January 1971 to December 2023, the Sharpe ratio
+
+timing strategies enter the market in 365 months out of the total 636 months, about 57.39%,
+
+of which only in two months, the Sharpe ratio timing with stop strategy does not trigger the
+
+stop. In other words, stop trade is triggered 99.45% of the months when the strategy is in
+
+the market. Out of the 363 months when the strategy triggers a stop trade, in 284 months
+
+the Sharpe ratio timing with stop-and-reentry strategy reentrys the investment, which is to
+
+say, in about 78.24% of the months when the stops are triggered, the strategy re-enters the
+
+market.
+
+       Although after the stop trade is triggered, the Sharpe ratio timing with stop strategy stays
+
+out of the market for the remaining days of the month, the timing strategy with stop-and-
+
+reentry allows repeated stop-and-reentry in a month. During the 636 out-of-sample months,
+
+the median is three stops and two reentrys.10 For the thresholds, the median (mean) of a is
+
+0.080 (0.095), of b is 0.617 (0.659), of c is 0.120 (0.168). a is heavily left-skewed with 25%
+
+of months hitting the floor at 0.03 (the minimum of the search grid), suggesting the optimal
+
+entry threshold is often very low. b is much larger and relatively concentrated in the upper
+
+half of its range (0.55 − 0.88), meaning the strategy tends to stay in the market unless the
+  10
+      Similar (albeit slightly weaker) performance is obtained when we only allow reentry once. The Sharpe
+ratio is 0.50.
+
+
+                                                   20
+Sharpe ratio drops substantially. c sits between the two, with a median of 0.12 — roughly
+
+half the typical a.
+
+
+5.1.1   The overall performance
+
+Table 2 reports the performance of three Sharpe ratio timing strategies: simple Sharpe ratio
+
+timing, Sharpe ratio timing with stop, and Sharpe ratio timing with stop-and-reentry, applied
+
+to the S&P 500 index. We use the buy-and-hold strategy as the benchmark, which yields an
+
+annualized average return of 3.10% and an annual standard deviation of 15.5%. The Sharpe
+
+ratio is thus low, about 0.20, the skewness is −0.69, and the kurtosis is 2.37. As a second
+
+benchmark, the second row in Table 2 report the corresponding performance of volatility
+
+timing strategy where investors enter the market when the volatility of the previous month
+
+is lower than a threshold, and otherwise stay out of the market. Although the strategy
+
+generates even lower Sharpe ratio (0.04), it has more moderate negative skewness, much
+
+smaller maximum losses, and smaller maximum drawdowns, compared to the buy-and-hold
+
+strategy.
+
+   For all three Sharpe ratio timing strategies, the average returns are smaller than the
+
+market returns but larger than that of the volatility timing strategy; they also generate
+
+much lower standard deviations. The simple Sharpe ratio timing strategy earns 2.11% per
+
+annum with an annual standard deviation of 8.45%; the Sharpe ratio timing with stop
+
+strategy gains 1.26% per annum but with an annual standard deviation of only 2.67%; the
+
+Sharpe ratio timing with stop and reentry yields an annual average return of 2.06% and an
+
+annual standard deviation of 3.61%. Not surprisingly, all three Sharpe ratio timing strategies
+
+generate higher Sharpe ratios than the market and volatility timing strategy. Specifically,
+
+the simple Sharpe ratio timing yields a Sharpe ratio of 0.25, the lowest of the three, while
+
+the Sharpe ratio timing with stop yields a much higher Sharpe ratio of 0.47, and the Sharpe
+
+
+                                             21
+ratio timing with stop-and-reentry yields the highest Sharpe ratio of 0.57, which is almost
+
+three times that of the market’s Sharpe ratio.
+
+      The latter two timing strategies also have positive skewness and large kurtosis, suggest-
+
+ing that they successfully avoid big losses but still manage to keep large gains. Indeed,
+
+the biggest annualized monthly loss of the market is −3.02(−302%), whereas the biggest
+
+annualized monthly losses of the three timing strategies are −1.94(−194%), −0.36(−36%),
+
+and −0.71(−71%), respectively. On the other hand, the annualized monthly maximal gain is
+
+reduced from 1.75 (175%) (market) to 1.23 (123%), 0.77 (77%), and 0.96 (96%), respectively,
+
+for the three timing strategies.
+
+      The last column in Table 2 reports the downside performance. The maximal drawdown,
+
+which measures the largest drop in price, is −0.66 or −66% for the market but is reduced
+
+to −0.38(−38%), −0.09(−9%), and −0.15(−15%), respectively for the three Sharpe ratio
+
+timing strategies.11
+
+
+5.1.2      The cumulative performance
+
+Table 3 presents the cumulative performance over every ten years starting from January
+
+1971. To save space, we only report the Sharpe ratios. For the market, the Sharpe ratio
+
+generally increases over time from the lowest, −0.168, in the first decade to the highest, 0.200
+
+over the entire sample period. However, there is a big drop in performance in the decade
+
+ending in 2010 due to the Great Recession. Similar pattern is observed for the volatility
+
+timing strategy with lower Sharpe ratios.
+
+      In the first ten years, the simple Sharpe ratio timing strategy also follows the similar
+
+increasing pattern, starting with a Sharpe ratio of −0.332 and rises to 0.259 at the end of
+
+the sample. Interestingly, the Sharpe ratio jumps from 0.156 to 0.237 during exactly the
+ 11
+       Unlike the biggest monthly losses reported earlier, the maximum drawdowns are not annualized.
+
+
+
+                                                    22
+same decade containing the Great Recession, in contrast to what happens to the market and
+
+the volatility timing strategy. The Sharpe ratio timing with stop strategy starts with the
+
+worst performance among all the strategies, a Sharpe ratio of −0.563, but the performance
+
+improves drastically in the next thirty years — by the end of 2010, the Sharpe ratio increases
+
+to 0.468. There is an even bigger jump in performance for this strategy during the Great
+
+Recession — the Sharpe ratio rises from 0.242 by the end of 2000 to 0.468 by the end of
+
+2010. Lastly, the performance of the Sharpe ratio timing with stop-and-reentry is surprisingly
+
+stable; the Sharpe ratios are all above 0.5 except for 1990’s when the performance drops to
+
+0.294. The strategy also delivers improved Sharpe ratio during the Great Recession era.
+
+
+5.1.3   The subperiod performance
+
+We use the orthogonalized sentiment index to divide the out-of-sample period into high
+
+sentiment period (sentiment is above the median) and low sentiment period, and examine
+
+the performance of the Sharpe ratio timing strategies in each of the subperiods. Table 4
+
+reports the results. First, all strategies including the buy-and-hold perform better in the low
+
+sentiment period than the high sentiment period. For example, the buy-and-hold (market)
+
+yields a Sharpe ratio of 0.32 in the low sentiment period, compared to a 0.08 in the high
+
+sentiment period, and 0.20 in the whole sample period. The volatility timing strategy earns
+
+a Sharpe ratio of 0.14 in the low sentiment period versus −0.08 in the high sentiment period.
+
+   The simple Sharpe ratio timing delivers a remarkable performance in the low sentiment
+
+period with a Sharpe ratio of 0.62, but a merely −0.02 in the high sentiment period and
+
+0.25 in the full period. Similarly, the Sharpe ratio timing with stop-and-reentry yields a
+
+Sharpe ratio of 0.80 in the low sentiment period, while it delivers a Sharpe ratio of 0.43 in
+
+the high sentiment period, compared to 0.57 in the full period. The Sharpe ratio timing
+
+with stop also performs better in the low sentiment period, but the performance difference
+
+
+                                              23
+between the low and high sentiment periods is not as large as the other two Sharpe ratio
+
+timing strategies.12
+
+
+
+5.2       CRSP indexes
+
+We extend the analysis to the much longer CRSP market indexes. Panel A of Table 5 reports
+
+the performance of the value-weighted CRSP index. The performance evaluation period is
+
+from January 1931 to December 2024. The results are generally similar to using the S&P
+
+500 index except that the overall performance is much stronger likely due to longer sample
+
+period. The market now yields an average return of 6.57%, which is statistically significant
+
+at 1% and a Sharpe ratio of 0.36. The volatility timing strategy delivers lower average return
+
+and standard deviation but similar Sharpe ratio to the market.
+
+       However, the simple Sharpe ratio timing fails to outperform the market, although the
+
+other two more sophisticated timing strategies still substantially outperform both the market
+
+and the volatility timing strategy. For example, the Sharpe ratio timing with stop-and-
+
+reentry yields a Sharpe ratio of 0.93 that is almost triple that of the market’s; the skewness
+
+is 1.47 instead of −0.46, the biggest annualized monthly loss is −1.00(−100%) instead of
+
+−4.14(−414%); and the maximal drawdown is only −0.09(−9%) instead of −0.77(−77%).
+
+       Even stronger results for the CRSP equal-weighted index are reported in Panel B of
+
+Table 5, but the patterns are the same as those of the value-weighted index. The market
+
+now yields an average return of 17.0% with a Sharpe ratio of 0.71. Skewness is now positive.
+
+Neither the volatility timing nor the simple Sharpe ratio timing outperforms the market, and
+
+only the more sophisticated timing strategies can outperform it. For example, the Sharpe
+
+ratio timing with stop-and-reentry delivers a Sharpe ratio of 1.34, almost twice that of the
+  12
+    In the Online Appendix, we also report the subperiod performance by business cycle as well as by
+market volatility.
+
+
+
+
+                                                24
+market. The largest annualized monthly loss is −1.19 or −119% versus −3.80 or −380% for
+
+the market, and the maximal drawdown is −0.10(−10%) instead of −0.70(−70%).13
+
+
+
+5.3        Timing regressions
+
+The traditional market timing strategy adjusts its exposure to the markets, as a result,
+
+its beta is a function of the market, and a quadratic regression can be used to detect the
+
+effectiveness of timing.
+
+       Table 6 reports the regression results for the volatility timing and the three Sharpe ratio
+
+timing strategies using the three market indexes, respectively. Results are similar across the
+
+three indexes. Taking the value-weighted CRSP index as an example, the simple Sharpe ratio
+
+timing strategy has a positive but insignificant alpha, with a very small beta, suggesting it
+
+indeed has much smaller risk. With the quadratic timing regression, it has a negative and
+
+significant coefficient for the quadratic term, but a positive and significant alpha, 2.28%
+
+per annum. The volatility timing strategy is very similar except that it has slightly higher
+
+alpha and much larger betas. Interestingly, the Sharpe ratio timing with stop always yields
+
+positive and significant alphas with even smaller beta, but its loading on the quadratic term
+
+is very small. Similar results are observed for the Sharpe ratio timing with stop-and-reentry,
+
+except that alphas are larger.
+
+
+
+5.4        Industry portfolios
+
+In the sequel, we focus on the two more sophisticated timing strategies to save space. In this
+
+subsection, we apply the timing strategies to Fama-French five-industry portfolios.14 Table 7
+
+reports the results for five industries, Consumer (Cnsmr), High Tech (HiTec), Health (Hlth),
+  13
+     In the Online Appendix, we also report the 10-year cumulative performance and subperiod performance
+of the CRSP indexes.
+  14
+        In the Online Appendix, we also report results for 10-indsustry and 30-industry portfolios, respectively.
+
+
+                                                        25
+Manufacture (Manuf), and others (Other). Results are similar across the five industries. For
+
+example, for Cnsmr, the buy-and-hold (B+H) strategy generates an annual average return
+
+of 8.14%, an annual standard deviation of 17.6%, and a Sharpe ratio of 0.46. Similarly, the
+
+volatility timing (VolTimng) strategy yields an average return of 5.31%, a standard deviation
+
+of 12.6%, and thus a Sharpe ratio of 0.42.
+
+       In contrast, the Sharpe ratio timing with stop (SRTimng+S) strategy delivers an annual
+
+average return of 2.40%, an annual standard deviation of 4.66%, and a Sharpe ratio of 0.52.
+
+As with the market indexes, stronger performance is observed for the Sharpe ratio timing
+
+with stop-and-reentry strategy, which yields an annual average return of 4.58%, an annual
+
+standard deviation of 5.44%, and a Sharpe ratio of 0.84, almost double those of the B+H
+
+and VolTimng strategies.
+
+       In terms of downside performance, both timing strategies have positive skewness versus
+
+negative for the B+H and VolTimng strategies. The Kurtosis is much higher, while the
+
+biggest monthly loss is much smaller for the Sharpe ratio timing strategies than for the
+
+B+H and VolTimng strategies. Similarly, the two Sharpe ratio timing strategies enjoy much
+
+smaller maximal drawdown than the benchmarks.
+
+
+
+5.5       Fama-French double-sorted portfolios
+
+In this subsection, we apply the two Sharpe ratio timing strategies to 25 Fama-French double-
+
+sorted portfolios. Table 8 reports results for the size and book-to-market double-sorted
+
+portfolios.15 To save space, we only report the Sharpe ratio. The same pattern holds,
+
+i.e., the SRTimng+S strategy often generates a higher Sharpe ratio than the benchmark
+
+including B+H and VolTimng strategies, and SRTimng+S+R performs even much stronger
+  15
+    We report the results for the size and investment (SZ/INV), and size and operating profitability
+(SZ/OP) double-sorted portfolios, respectively, in the Online Appendix.
+
+
+
+
+                                                26
+than SRTimng+S. For example, for the small/low portfolio, the B+H strategy yields a Sharpe
+
+ratio of 0.05, while the VolTimng strategy generates a Sharpe ratio of 0.02. In contrast, the
+
+SRTimng+S strategy delivers a Sharpe ratio of 0.30. Furthermore, SRTimng+S+R generates
+
+a Sharpe ratio of 0.56, which is a magnitude higher than those of B+H and VolTimng. For the
+
+small/high portfolio, the Sharpe ratios are 0.47 (B+H), 0.42 (VolTimng), 0.71 (SRTimng+S),
+
+and 0.94 (SRTimng+S+R), repsectively, so the the last strategy performs twice as good as
+
+the benchmarks.
+
+
+
+5.6       Anomalies
+
+In this subsection, we extend the analysis to a comprehensive set of anomalies. We download
+
+the daily return data for 178 anomalies from Chen and Zimmermann (2022) at Open Source
+
+Asset Pricing (OSAP) website. These anomalies are decile portfolios. We focus on the top
+
+deciles, which always yield the highest returns as the sorting variables are signed in such
+
+way.
+
+       Table 9 reports the results. To save space, we only report the Sharpe ratio for the
+
+strategies. Again, we observe large improvements across anomalies. For the Sharpe ratio
+
+timing with stop (SRT+S) strategy, 146 out of 178, or 82.02% anomalies experience higher
+
+Sharpe ratios. For the Sharpe ratio timing with stop-and-reentry (SRT+S+R), 176 out of
+
+178, or 98.88% anomalies have much higher Sharpe ratios than the B+H and VolTimng
+
+strategies.16 For example, for total asset to market (AM) anomaly, the B+H yields a Sharpe
+
+ratio of 0.47 and volatility timing (VT) yields 0.44, while SRT+S delivers 0.95 and SRT+S+R
+
+delivers 1.19. For beta (Bet) anomaly, the Sharpe ratios are 0.17, 0.03, 0.36, and 0.89 for
+
+B+H, VT, SRT+S, and SRT+S+R, respectively. For Percent Total Accruals (PctTotAc)
+  16
+     The two anomalies are Activism2 (Act2) and ProbInformedTrading (ProInfTr). Tables IA.16 and IA.17
+in the Online Appendix report the results of applying the Sharpe ratio timing to the negative of Decile 1
+returns (short) and the long-short returns, respectively.
+
+
+                                                   27
+anomaly, the B+H strategy yields a Sharpe ratio of 0.42, which is almost the same as that
+
+of SRT+S, generating a Sharpe ratio of 0.41. However, the SRT+S+R strategy manages to
+
+generate a Sharpe ratio of 0.84, twice as high.
+
+   Figure 5 plots the histogram of the Sharpe ratios among the anomalies. For clarity, we
+
+only compare the distribution for the benchmark buy-and-hold strategy and the Sharpe ratio
+
+timing with stop-and-reentry. Clearly the distribution of latter shifts rightwards, indicating
+
+for most anomalies, the Sharpe ratios are much higher for the timing strategy than for the
+
+benchmark strategy.
+
+   Figure 6 shows the average Sharpe ratio across all the anomalies for the buy-and-hold
+
+strategy, volatility timing strategy, and the Sharpe ratio timing strategies. Even though the
+
+simple Sharpe ratio timing does not outperform the benchmarks on average, the strategy
+
+with stops clearly outperforms the benchmark. Furthermore, the average Sharpe ratio of the
+
+Sharpe ratio timing with stop-and-reentry strategy is more than twice as large as those of
+
+the benchmarks, 0.95 versus 0.45 and 0.40.
+
+   Finally, Figure 7 highlights the top ten anomalies with the highest Sharpe ratios under
+
+the Sharpe ratio timing with stop-and-reentry strategy. The highest Sharpe ratio is achieved
+
+by roaq anomaly, as high as 1.35, whereas its benchmark Sharpe ratio is only 0.51 (BH) or
+
+0.55 (VolTimng). Similarly, the next two anomalies are trend factor and short-term reversal,
+
+both achieving 1.34 Sharpe ratios versus 0.65 or 0.74 (TreFac) and 0.74 or 0.68 (STre). The
+
+fourth highest one is Volume to market equity (VolMkt), achieving a Sharpe ratio of 1.30
+
+compared to its benchmark value of 0.75. The rest six anomalies all have much higher
+
+Sharpe ratios under the Sharpe ratio timing with stop-and-reentry than the buy-and-hold
+
+and volatility timing.
+
+
+
+
+                                             28
+5.7    Statistical significance
+
+The tables above show that the stop-based strategies deliver higher Sharpe ratios, but a
+
+natural question is whether the improvements are statistically significant, especially given
+
+the strongly non-normal return distributions (the skewness and kurtosis in Table 2 are far
+
+from Gaussian) and the serial dependence that the stop and restart mechanism mechanically
+
+induces. Table 10 therefore reports formal tests of the pairwise differences in Sharpe ratios,
+
+using the Ledoit and Wolf (2008) procedure, which combines a HAC standard error with a
+
+studentized circular block bootstrap and is robust to both heavy tails and serial correlation.
+
+Each cell reports the Sharpe ratio of the column strategy minus that of the row strategy,
+
+so a positive entry means the column strategy has the higher Sharpe ratio. To place the
+
+Sharpe ratio timing strategies in context, we include the volatility timing strategy alongside
+
+the market as a benchmark. Panel A uses the S&P 500 index, and Panels B and C use the
+
+CRSP value- and equal-weighted indexes.
+
+   For the S&P 500 (Panel A), only the stop-and-restart strategy is statistically distinguish-
+
+able from the alternatives. Its Sharpe ratio exceeds that of the market by 0.371 (t = 2.24),
+
+of the volatility timing strategy by 0.357 (t = 2.14), and of the simple Sharpe ratio timing
+
+strategy by 0.321 (t = 2.10), significant at the 5%, 5%, and 10% levels, respectively. The
+
+stop strategy, by contrast, is not significantly better than the market (0.273), volatility tim-
+
+ing (0.259), or simple timing (0.223), and the incremental gain from adding restart to the
+
+stop strategy, though positive (0.098), is not significant in this sample. Neither the volatil-
+
+ity timing strategy nor the simple Sharpe ratio timing strategy is distinguishable from the
+
+market (differences of 0.014 and 0.050) or from each other (0.036). Thus, in the S&P 500
+
+sample the stop-and-restart strategy is the only specification that significantly improves on
+
+both the market and the volatility timing benchmark.
+
+
+
+
+                                              29
+   The longer CRSP sample delivers much sharper inference (Panels B and C). For both the
+
+value- and equal-weighted indexes, the stop-and-restart strategy significantly outperforms
+
+every other specification at the 1% level. On the value-weighted index it exceeds the market
+
+by 0.568 (t = 4.24), volatility timing by 0.555 (t = 4.14), simple timing by 0.605 (t = 5.00),
+
+and the stop strategy by 0.463 (t = 5.46), with comparable magnitudes on the equal-weighted
+
+index (0.628, 0.716, 0.779, and 0.526, all significant at the 1% level). The incremental value of
+
+the restart mechanism, insignificant for the S&P 500, is therefore large and highly significant
+
+in the longer sample. The stop strategy also begins to separate from the weaker specifications
+
+on the equal-weighted index, where it exceeds volatility timing by 0.191 (t = 1.57) and
+
+simple timing by 0.253 (t = 2.29), significant at the 10% and 5% levels, though it still does
+
+not significantly beat the market (0.102). Notably, on the equal-weighted index both the
+
+volatility timing and the simple Sharpe ratio timing strategies significantly underperform
+
+the market, by 0.088 and 0.151 respectively (both at the 10% level), so it is the stop and
+
+restart mechanisms that turn an underperforming timing rule into a strategy that dominates
+
+buy-and-hold.
+
+   Overall, the tests confirm that the risk-adjusted gains of the stop-and-restart strategy are
+
+statistically significant and not an artifact of the non-normality of its returns. In particular,
+
+the restart mechanism is the key source of this edge—marginal for the S&P 500 but large
+
+and highly significant in the longer CRSP sample.
+
+
+
+5.8    Transaction costs
+
+A potential concern with the stop-and-reentry strategies is that they trade more frequently
+
+than the simple monthly timing strategy and could therefore be eroded by transaction costs.
+
+While the simple Sharpe ratio timing strategy rebalances at most once a month, the stop
+
+strategy can exit intramonth and the stop-and-reentry strategy can exit and re-enter several
+
+
+                                               30
+times within a single month (during the out-of-sample period the median is three stops and
+
+two reentrys per month). We therefore focus on these two strategies and ask whether their
+
+gains survive realistic trading frictions.
+
+       We impose round-trip transaction costs in two places. First, we charge the cost in the
+
+estimation step, so that the thresholds are selected to be optimal net of costs rather than
+
+choosing frictionless-optimal thresholds and subtracting costs afterward. Second, we apply
+
+the same cost in the out-of-sample testing period. A cost is incurred only when the position
+
+actually changes: at the beginning of a month when the entry decision differs from the
+
+previous holding, when a stop is triggered, and when the strategy re-enters the market. We
+
+consider three levels of round-trip cost, 1, 2, and 5 basis points,17 and report the results in
+
+Panels A, B, and C of Table 11. Because the buy-and-hold benchmark trades only once,
+
+its performance is essentially unchanged across panels and is only presented once as the top
+
+row.
+
+       Table 11 shows that the superior risk-adjusted performance of the two strategies is robust
+
+to transaction costs. For the Sharpe ratio timing with stop strategy, the annualized Sharpe
+
+ratio is 0.46, 0.44, and 0.38 at 1, 2, and 5 basis points, respectively, compared with 0.47 in
+
+the frictionless case (Table 2). For the Sharpe ratio timing with stop-and-reentry strategy,
+
+the Sharpe ratio is 0.49, 0.40, and 0.28, compared with 0.57 without costs. Even at the
+
+highest cost level of 5 basis points, both strategies retain a Sharpe ratio higher than that
+
+of the market (0.20), and the average excess returns remain statistically significant at the
+  17
+      The actual transaction costs are difficult to obtain and implement. Historically, before the decimal-
+ization, the minimum tick size is 1/16 of a dollar, and thus the quoted bid-ask spread for SPY is about 5
+bps by year 2000. After 2001, the minimum tick size is reduced to $0.01 and the bid-ask spread for SPY
+is roughly 1-2 bps. As the price of SPY continues to grow, the bid-ask spread continues to drop, and the
+current bid-ask percentage spread is less than 0.3 bp. These are quoted spreads; effective spreads (which
+credit price improvement inside the quote) run narrower. Table IA.14 in the Online Appendix reports the
+performance after year 2000 with the same transaction costs.
+
+
+
+
+                                                    31
+1% or 5% level. The deterioration in performance is therefore modest, and the economic
+
+conclusion is unaffected.
+
+       Two further features of Table 11 are worth noting. First, the relationship between
+
+the cost level and performance is not strictly monotonic: for the stop-and-reentry strat-
+
+egy, for example, the reduction of Sharpe ratio is proportionally smaller at 5 basis points
+
+(0.57−0.28 = 0.29) than at 1 (0.57−0.49 = 0.08) or 2 basis points (0.57−0.40 = 0.17). This
+
+is because the thresholds are re-estimated at each cost level. A higher assumed cost shifts
+
+the selected thresholds toward parameters that trade less frequently, which partly offsets the
+
+direct drag of the higher cost, so the net effect on performance need not be proportional.
+
+Second, the downside protection that motivates the stop mechanism is preserved under costs.
+
+The skewness remains strongly positive (between 1.60 and 2.75), the maximum drawdown
+
+stays small (about −0.10 for the stop strategy and less than −0.20 for the stop-and-reentry
+
+strategy, versus −0.66 for the market and −0.59 for the volatility timing strategy), and
+
+the largest annualized monthly loss remains far smaller than the market’s −3.02. Intu-
+
+itively, a small per-trade cost lowers the level of returns but leaves the shape of the return
+
+distribution—and hence the risk-control benefit of the strategy—essentially intact.18
+
+
+
+5.9       Robustness
+
+In this subsection, we explore the robustness of our results in several dimensions. Specifically,
+
+we consider the following cases. 1) We set the rolling testing period to three years instead
+
+of five years. 2) We set both rolling estimation period and testing period to three years.
+
+3) We average five strategies from the top five sets of thresholds instead of the top three
+
+in the original setting. 4) We only choose the best set of thresholds instead of averaging
+  18
+     In Table IA.15 of the Online Appendix, we report the performance of the CRSP indexes after imposing
+10 bps transaction costs.
+
+
+
+
+                                                  32
+the top three. 5) We use Sharpe ratio estimated using six-month rolling windows instead of
+
+12-month rolling windows. 6) We use past 24 months to estimate the Sharpe ratio. 7) We
+
+restrict to only one restart each month.
+
+    The results are reported in Table 12, which only shows the performance of the Sharpe
+
+ratio timing with stop (SRTimng+S), and the Sharpe ratio timing with stop-and-reentry
+
+(SRTimng+S+R). Overall, the performance is very robust to changing some aspect of the
+
+procedure. For example, if we only choose the set of thresholds from the best strategy in the
+
+past five years, SRTimng+S strategy yields a Sharpe ratio of 0.43, compared to 0.47 when we
+
+average the top three sets of thresholds in Table 2. Similarly, the SRTimng+S+R strategy
+
+delivers a Sharpe ratio of 0.55, versus 0.57 in Table 2. The last case is interesting. In this case,
+
+we only allow the strategy to restart once in a month, the corresponding SRTimng+S+R
+
+delivers a Sharpe ratio of 0.50, only slightly lower than the baseline.
+
+
+
+6     Conclude
+
+This paper makes two main contributions. First, on the theoretical side, we develop a
+
+tractable framework that jointly models an investor’s evolving Bayesian beliefs about an
+
+unknown expected return and the stochastic dynamics of return volatility, subject to pro-
+
+portional transaction costs. Investors learn about the expected return and variance from
+
+past realized returns and form strategies to maximize expected continuously compounded
+
+return net of transaction costs.
+
+    The optimal strategy that emerges has three features: (1) invest in the stock (or bond)
+
+if the spot volatility is low (or high) and the expected return is high (low); (2) sell the
+
+stock after a large loss on the stock; and (3) repurchase the stock after a large gain on the
+
+stock. The first feature nests standard volatility timing as a special case and, more generally,
+
+
+
+                                                33
+characterizes Sharpe ratio timing; the second and third features jointly rationalize stop-loss
+
+and reentry as emergent, and not ad hoc, properties of optimal portfolio choice. To our
+
+knowledge, this is the first model to derive both the stoploss decision and the reentry decision
+
+as jointly optimal features of a single dynamic optimization problem, thereby providing a
+
+formal economic rationale for a pattern of trading behavior long used in practice but not
+
+previously justified from first principles.
+
+   Second, on the empirical side, building on the implications from the model, we intro-
+
+duce a simple Sharpe ratio timing strategy, a Sharpe ratio timing with stop strategy, and
+
+a Sharpe ratio timing with stop-and-reentry strategy. We show that the latter two strate-
+
+gies generate substantially better risk adjusted performance than the buy-and-hold strategy
+
+and also outperform volatility-timing strategies. The performance of the strategies is fairly
+
+robust: we obtain superior risk-adjusted performance when applying them to alternative
+
+market indexes, industry portfolios, size-and-book-to-market sorted portfolios, and a broad
+
+cross-section of 178 return anomalies, and the gains survive realistic transaction costs and a
+
+range of implementation choices.
+
+   The strategies proposed in this paper can be potentially applied to many other asset
+
+classes and international equity markets. Extending the strategies to the case with multiple
+
+assets is another interesting issue to explore. Future research can examine these interesting
+
+issues.
+
+
+
+
+                                              34
+References
+Aı̈t-Sahalia, Y., and R. Kimmel. 2007. Maximum likelihood estimation of stochastic volatility
+  models. Journal of Financial Economics 83:413–52.
+
+Baker, M., and J. Wurgler. 2006. Investor sentiment and the cross-section of stock returns.
+  Journal of Finance 61:1645–80.
+
+Barroso, P., and A. Detzel. 2021. Do limits to arbitrage explain the benefits of volatility-
+  managed portfolios? Journal of Financial Economics 140:744–67.
+
+Cederburg, S., M. S. O’Doherty, F. Wang, and X. S. Yan. 2020. On the performance of
+  volatility-managed portfolios. Journal of Financial Economics 138:95–117.
+
+Chen, A. Y., and T. Zimmermann. 2022. Open source cross-sectional asset pricing. Critical
+  Finance Review 27:207–64.
+
+Dai, M., Q. Zhang, and J. Zhu. 2010. Trend following trading under a regime switching
+  model. SIAM Journal of Financial Mathematics 1:780–810.
+
+DeMiguel, V., A. Martı́n-utrera, and R. Uppal. 2024. A multifactor perspective on volatility-
+  managed portfolios. Journal of Finance 79:3859–91.
+
+Fleming, J., C. Kirby, and B. Ostdiek. 2001. The economic value of volatility timing. Journal
+  of Finance 56:329–51.
+
+———. 2003. The economic value of volatility timing using “ realized” volatility. Journal
+  of Financial Economics 67:0–.
+
+Han, Y., D. Huang, and G. Zhou. 2021. Anomalies enhanced: A portfolio rebalancing
+  approach. Financial Management 50:371–424.
+
+Ledoit, O., and M. Wolf. 2008. Robust performance hypothesis testing with the sharpe ratio.
+  Journal of Empirical Finance 15:850–9.
+
+Liptser, R. S., and A. N. Shiryaev. 2013. Statistics of random processes ii: Applications,
+  vol. 6. Springer Science & Business Media.
+
+
+
+                                             35
+Liu, F., X. Tang, and G. Zhou. 2019. Volatility-managed portfolio: Does it really work?
+  Journal of Portfolio Management 46:38–51.
+
+Liu, H., and M. Loewenstein. 2002. Optimal portfolio selection with transaction costs and
+  finite horizons. Review of Financial Studies 24:805–35.
+
+Moreira, A., and T. Muir. 2017. Volatility-managed portfolios. Journal of Finance 72:1611–
+  44.
+
+
+
+
+                                            36
+Appendix
+Proposition 1
+
+Proof. We present the main arguments for the case with ϵ0 = 0, and those for the other
+case are similar. First, it is easy to show that if φ̃0 (m, v, V ) and φ̃1 (m, v, V ) are solutions
+to the HJB equations (21)–(22), then J˜0 (X, m, v, V ) and J˜1 (X, m, v, V ) are solutions to the
+HJB equations (16)–(17). Let (ξ, η) = 0 ≤ ξ1 < η1 < ξ2 < η2 < ... be an arbitrary trading
+strategy and define η0 = 0. Define
+
+
+Nt0 =J˜0 (X0 , m0 , v0 , V0 )
+          Z ξ1
+      +        e−λs λ log Xs ds + e−λξ1 J˜0 (Xξ1 − , mξ1 − , vξ1 − , Vξ1 − ) − J˜0 (X0 , m0 , v0 , V0 )
+            0
+
+       + e−λξ1 (J˜1 (Xξ1 , mξ1 , vξ1 , Vξ1 ) − J˜0 (Xξ1 − , mξ1 − , vξ1 − , Vξ1 − ))
+         Z η1
+       +      e−λs λ log((1 − α)Xs )ds + e−λη1 J˜1 (Xη1 − , mη1 − , vη1 − , Vη1 − ) − e−λξ1 J˜1 (Xξ1 , mξ1 , vξ1 , Vξ1 )
+            ξ1
+
+       + e−λη1 (J˜0 (Xη1 , mη1 , vη1 , Vη1 ) − J˜1 (Xη1 − , mη1 − , vη1 − , Vη1 − ))
+
+       + ......
+         Z t
+       +      e−λs λ log((1 − α)Xs )ds + e−λt J˜1 (Xt , mt , vt , Vt ) − e−λξk J˜1 (Xξk , mξk , vξk , Vξk )
+            ξk
+
+                                                                                                              (A-1)
+
+
+
+
+                                                          37
+if t ∈ [ξk , ηk ); and
+
+
+Nt0 =J˜0 (X0 , m0 , v0 , V0 )
+          Z ξ1
+      +        e−λs λ log Xs ds + e−λξ1 J˜0 (Xξ1 − , mξ1 − , vξ1 − , Vξ1 − ) − J˜0 (X0 , m0 , v0 , V0 )
+                 0
+
+        + e−λξ1 (J˜1 (Xξ1 , mξ1 , vξ1 , Vξ1 ) − J˜0 (Xξ1 − , mξ1 − , vξ1 − , Vξ1 − ))
+          Z η1
+        +      e−λs λ log((1 − α)Xs )ds + e−λη1 J˜1 (Xη1 − , mη1 − , vη1 − , Vη1 − ) − e−λξ1 J˜1 (Xξ1 , mξ1 , vξ1 , Vξ1 )
+                 ξ1
+
+        + e−λη1 (J˜0 (Xη1 , mη1 , vη1 , Vη1 ) − J˜1 (Xη1 − , mη1 − , vη1 − , Vη1 − ))
+
+        + ......
+          Z t
+        +       e−λs λ log Xs ds + e−λt J˜0 (Xt , mt , vt , Vt ) − e−ληk J˜0 (Xηk , mηk , vηk , Vηk )                     (A-2)
+                 ηk
+
+
+if t ∈ [ηk , ξk+1 ).
+     Applying the Ito’s formula yields
+     Z ηi
+             e−λs λ log((1 − α)Xs )ds + e−ληi J˜1 (Xηi − , mηi − , vηi − , Vηi − ) − e−λξi J˜1 (Xξi , mξi , vξi , Vξi )
+     Zξiηi             h                                                                            i
+ =           e   −λs          ˜                                             ˜
+                           L1 J1 (Xs , ms , vs , Vs ) + λ(log((1 − α)Xs ) − J1 (Xs , ms , vs , Vs )) ds
+      ξi
+
+     + Ito integrals.                                                                                                     (A-3)
+
+
+Thus, using the HJB equations (16)–(17), we have
+    Z ηi                                                                                                                      
+E            e−λs
+                      λ log((1 − α)Xs )ds + e−ληi J˜1 (Xηi − , mηi − , vηi − , Vηi − ) − e−λξi J˜1 (Xξi , mξi , vξi , Vξi )        ≤ 0.
+      ξi
+
+                                                                                                                          (A-4)
+
+Similarly, we have
+    Z ξi+1                                                                                                                        
+E                e   −λs
+                           λ log Xs ds + e−λξi+1 J˜1 (Xξi+1 − , mξi+1 − , vξi+1 − , Vξi+1 − ) − e−ληi J˜1 (Xηi , mηi , vηi , Vηi )     ≤ 0,
+      ηi
+
+                                                                                                                          (A-5)
+
+
+
+
+                                                                   38
+                   E[e−λξi (J˜1 (Xξi , mξi , vξi , Vξi ) − J˜0 (Xξi − , mξi − , vξi − , Vξi − ))] ≤ 0,               (A-6)
+
+
+and
+
+
+                  E[e−ληi (J˜0 (Xηi , mηi , vηi , Vηi ) − J˜1 (Xηi − , mηi − , vηi − , Vηi − ))] ≤ 0.                (A-7)
+
+
+Thus, we conclude that
+                                                          N00 ≥ E[Nt0 ]                                              (A-8)
+
+for any t ≥ 0, which simplifies to
+                                               Z t                                                             
+                J˜0 (X0 , m0 , v0 , V0 ) ≥ E              e   −λs
+                                                                    λ log X̃s ds + e−λt J˜1 (Xt , mt , vt , Vt )     (A-9)
+                                                      0
+
+
+if t ∈ [ξk , ηk ); and
+                                           Z t                                                             
+            J˜0 (X0 , m0 , v0 , V0 ) ≥ E          e   −λs
+                                                            λ log X̃s ds + e−λt J˜0 (Xt , mt , vt , Vt )            (A-10)
+                                              0
+
+
+if t ∈ [ηk , ξk+1 ). Suppose the solutions satisfy the following transversality condition:
+
+
+                                   lim E[e−λt Ji (Xt , mt , vt , Vt )] = 0, i = 0, 1.                               (A-11)
+                                  t→∞
+
+
+
+Then, we have
+                                                          Z ∞                            
+                         J˜0 (X0 , m0 , v0 , V0 ) ≥ E                 e  −λs
+                                                                               λ log X̃s ds = E[log X̃τ ]           (A-12)
+                                                               0
+
+
+Due to the arbitrariness of (ξ, η), we have
+
+
+                                    J˜0 (X0 , m0 , v0 , V0 ) ≥ J0 (X0 , m0 , v0 , V0 ).                             (A-13)
+
+
+On the other hand, when the proposed trading strategy (ξ ∗ , η ∗ ) is taken, all inequalities
+above become equalities. Hence, we have
+
+
+                     J˜0 (X0 , m0 , v0 , V0 ) = E[log X̃τ |(ξ ∗ , η ∗ )] ≤ J0 (X0 , m0 , v0 , V0 ).                 (A-14)
+
+                                                                    39
+Combining (A-13) and (A-14) yields the desired results.
+
+
+Propositions 2 and 3
+
+Proof. We first prove Proposition 2.       Define ψ(m, v, V ) = φ1 (m, v, V ) − log(1 − α) −
+φ0 (m, v, V ). Then, following the proof of Theorem 2.5 in Dai, Zhang, and Zhu (2010),
+we can show that ψ(m, v, V ) satisfies the following double obstacle problem on Ω:
+                                                                             
+                              V                             1+θ
+        min       max − m + r + − Mψ + λψ,            ψ − ln     ,        ψ       = 0,   (A-15)
+                               2                             1−α
+
+where the differential operator M is as given in (23). Due to the definition of ψ, the regions
+Buy and Sell defined by (24) and (25) can be equivalently characterized by
+
+                                                               1+θ
+                           Buy = {(m, v, V ) ∈ Ω : ψ = log         },                    (A-16)
+                                                               1−α
+                           Sell = {(m, v, V ) ∈ Ω : ψ = 0}.                              (A-17)
+
+
+We further define the inaction region as
+
+                                                                 1+θ
+                         N T R = {(m, v, V ) ∈ Ω : 0 < ψ < log       }.                  (A-18)
+                                                                 1−α
+
+   Next, we show that ψm ≥ 0. Since ψ assumes constant value in either Buy or Sell, it
+suffices to establish the result in N T R, where ψ satisfies
+
+                                           V
+                                −m + r +     − Mψ + λψ = 0.                              (A-19)
+                                           2
+
+Differentiating the above equation with respect to m yields
+
+
+                                   −Mψm + λψm = 1 > 0.                                   (A-20)
+
+
+Note that ψm = 0 on the boundary of N T R due to the C 1 smoothness. Since λ > 0, applying
+the maximum value principle for the elliptic PDE yields that ψm ≥ 0 in N T R.
+
+
+
+
+                                               40
+   Now, we can complete the proof of Proposition 2. For part (i), on the one hand,
+                                               1+θ
+(m1 , v, V ) ∈ Buy implies ψ(m1 , v, V ) = log 1−α ; on the other, m2 > m1 implies ψ(m2 , v, V ) ≥
+                    1+θ                                 1+θ
+ψ(m1 , v, V ) = log 1−α . Note that ψ(m2 , v, V ) ≤ log 1−α from (A-15), we must have ψ(m2 , v, V ) =
+    1+θ
+log 1−α . Hence, (m2 , v, V ) ∈ Buy. Part (ii) can be analogously proved.
+                                                                             T
+   Next, we prove Proposition 3. First, we show that ψV ≤ 0 in N T R             ΩV , where ΩV =
+{(m, v, V ) ∈ Ω : V ≥ V ∗ (m)}. Note that in N T R ΩV , ψ satisfies
+                                                  T
+
+
+                                            V
+                                −m + r +      − Mψ + λψ = 0,                              (A-21)
+                                            2
+
+or equivalently
+
+                v 2 ∂ψ                     1 v2 ∂ 2ψ    1 2 2 ∂ 2ψ
+                                                                  
+      V                               ∂ψ
+(−m+r+ )V − −           + k(V̄ − V )V    +             + σ V         +λV ψ = 0.
+      2       1 − ρ2 ∂v               ∂V   2 1 − ρ2 ∂m2 2     ∂V 2
+                                                                         (A-22)
+Differentiating the above equation with respect to V and denoting as f (m, v, V ) = ψV (m, v, V ),
+we can infer that f satisfies
+
+                     v 2 ∂f                                      ∂f   1 v2 ∂ 2f
+     −m + r + V +            − (k V̄ − 2kV − λV )f − k(V̄ − V )V    −
+                   1 − ρ2 ∂v                                     ∂V   2 1 − ρ2 ∂m2
+                             2
+                ∂f   1      ∂ f
+          − σ2V    − σ2V 2       + λψ = 0.
+                ∂V   2      ∂V 2
+                                              T
+Combining the fact that ψ > 0 in N T R    ΩV with that −m + r + V ≥ 0 and k V̄ −
+                                                                               T
+2kV − λV ≤ 0 in ΩV , we can infer that f cannot assume positive values in N T R ΩV ,
+otherwise a contradiction will emerge at the local maximum point, which is an interior point
+of N T R (note that f = 0 on the boundary of N T R). Thus, we have ∂V ϕ(m, v, V ) ≤ 0 in
+      T
+N T R ΩV . Thus, the results follow from the same argument as in the last part of the proof
+of Propositions 2.
+
+
+
+
+                                               41
+                         Panel A: v = 0.052                                                       Panel B: v = 0.022
+      0.12                                                                    0.12
+
+
+       0.1                                                                     0.1
+                  Buy                                                                      Buy
+
+      0.08                       NTR                                          0.08                D        NTR
+                                                                                                      1
+
+                          A                                                                  D2
+      0.06                                                                    0.06
+m-r                              B
+                                     2                                  m-r                        C
+      0.04                                                                    0.04
+                                               Sell
+                          B1                                                                                       Sell
+
+      0.02                                                                    0.02
+
+
+         0                                                                       0
+
+
+      -0.02                                                                   -0.02
+              0   0.05   0.1    0.15     0.2          0.25   0.3                      0   0.05    0.1     0.15   0.2      0.25   0.3
+                                 V                                                                         V
+
+
+                                Figure 1: Optimal Trading Boundaries
+This figure shows the optimal trading boundaries in the base case for two values of the estimation
+variance. Other parameter values used for generating this figure are reported in Table 1.
+
+
+
+
+                                                                   42
+                        -3   Panel A                                      -3     Panel B                                     -3   Panel C
+                   10                                                10                                                 10
+         1.4                                                5                                                 1.2
+
+                                                           4.5
+         1.2
+                                                                                                               1
+                                                            4
+
+          1                                                3.5
+                                                                                                              0.8
+                                                            3
+         0.8
+
+  CEWL                                              CEWL                                               CEWL
+                                                           2.5                                                0.6
+         0.6
+                                                            2
+                                                                                                              0.4
+         0.4                                               1.5
+
+                                                            1
+                                                                                                              0.2
+         0.2
+                                                           0.5
+
+          0                                                 0                                                  0
+               0    0.05     0.1       0.15   0.2                0             0.05       0.1   0.15                0              0.005    0.01
+                                   V                                                  m                                              v
+
+
+                    Figure 2: Utility Loss from Using a Fitted SR Timing Strategy
+This figure shows the investor’s utility loss, measured by the annualized certainty equivalent rate
+of return, from performing a Sharpe ratio timing strategy fitted to the optimal trading strategy.
+In Panel A we fix m = µ = 0.1 and v = 0.052 ; in Panel B we fix V = V̄ = 0.0457 and v = 0.052 ;
+and in Panel C we fix m = µ = 0.1 and V = V̄ = 0.0457. The parameter values used are reported
+in Table 1.
+
+
+
+
+                                                                                  43
+      0.4
+                                                                                                                     6
+                                                                                                                58
+                                                                                                             24                                           87
+     0.35                                                                                                  0.                                           05
+                                                                                                                                                    0.5
+                                                                                                                                                                        88
+                                                                                                                                                                     65
+                                                                                                                                                                  0.7              9
+                                                                                                                                                                                25
+      0.3                                                                                                                                                                    1.0           9           59
+                                                                                                                                                                                        85        1.28
+                                                                                                                                                                                     1.2             59
+                                                                                    6                                                                                                           1.02 8
+                                                                                8                              87                                                                                   5 8
+                                                                         2   45                              05                                                                                0.76 587
+     0.25                                                              0.                                 0.5                  88                                                                 0.50
+                                                                                                                            65
+                                                                                                                         0.7                   9               59
+                                                                                                                                                          1.02 8
+                                                                                                                                          25
+                                                                                                                                    1.0                       58
+                                                                                                                                                         0.76 587
+                                                                                                                                                            0.50      586
+ V    0.2                                                                                                                                                        0.24
+                                                                          87                                  588
+                                                          6            05                    88          0.76 0587
+                                                    4   58         0.5                  65                  0.5      586
+                                                0.2                                 0.7                         0.24
+     0.15
+                                                                    587 6
+                                                                0.50    58
+                                                                    0.24
+                                                87
+      0.1                                     05
+                                6        0.5
+                            8             4 5 86
+                         45           0.2
+                      0.2
+
+     0.05
+                586
+            0.24
+
+
+       0
+       0.03           0.04          0.05                 0.06      0.07                           0.08               0.09                          0.1              0.11                   0.12             0.13
+                                                                                                  m-r
+
+
+                                    Figure 3: Utility Loss from Simple Timing
+This figure shows the contour plot of the investor’s utility loss, measured by the annualized certainty
+equivalent rate of return, from only performing timing at the initial time. When generating the
+result, we set the initial estimation variance to v0 = 0.052 ; the other parameter values used are
+reported in Table 1.
+
+
+
+
+                                                                                          44
+                                                        SR Timing Strategy
+                (D) Initial cash        no                              Month entry
+               SR < a : rsrs
+                         d = rd = 0
+                              srsr                                        SR a ?
+                                                                                    yes
+                                                        (A) Enter market   day 1
+                                                             rd = r1, rd = r1, r1, d = r1
+                                                            srsr  srs    c
+                                                                                                                                         next day
+                                                                  Daily SR check                      yes     Stay in market
+                                                               r1,c d                                       accumulate rsrsr
+                                                                         b and not stop ?                               d , rd , r1, d
+                                                                                                                             srs c
+                                                                t 1
+
+                                                                                    no
+                                                             (B) Stop triggered
+                                              stop = True, rdcs, d = rd, rsrs
+                                                                          d flat, record triggered1
+ back to
+daily loop                                                                                                                               next day
+                                                              Recovery SR check                       yes     Stay out (cash)
+                                                                   r       c
+                                                                                                            rsrsr
+                                                                                                             d flat, accumulate rds, d
+                                                                                                                                 c
+                                                                           ds, d
+                                                                           t 1     <c ?
+                                                                                    no
+                                                     (C) Restart re-enter market
+                                                    stop = False, r1,c d reset, record triggered2
+
+
+
+
+                Legend
+                        Market / invested state
+                        Exit / stop event
+                        Decision or neutral step
+                        Loop / next-day iteration
+
+             Figure 4: Sharpe Ratio Timing with Stop-loss and Reentry Flow Chart
+        This figure presents the flow chart of the Sharpe ratio timing with stop-loss and reentry strategy.
+        It illustrates the market states and corresponding decisions within each month. Decision is made
+        each trading day. There are three different kind of decisions: initial decision at the beginning of
+        the month, decision to continue daily, decision to reentering the market after exit.
+
+
+
+
+                                                                              45
+                                    Shift in Sharpe Ratio Distribution across Anomalies
+                                                                                           BH (Baseline)
+          4.0                                                                              SRTimng+S+R (Full Strategy)
+
+          3.5
+
+          3.0
+
+          2.5
+
+Density   2.0
+
+          1.5
+
+          1.0
+
+          0.5
+
+          0.0
+                           0.2            0.4           0.6            0.8           1.0             1.2             1.4
+                                                      Annualized Sharpe Ratio
+                                 Figure 5: Sharpe Ratio Distributions among Anomalies
+                This figure plots and compares the histogram of the Sharpe ratios of the anomalies for the buy-
+                and-hold (BH) and Sharpe ratio timing with stop-and-reentry (SRTiming+S+R) reported in Table
+                9.
+
+
+
+
+                                                              46
+                                                                 Average Sharpe Ratio with Standard Error)
+                               1.0                                                                                              0.95
+
+
+                               0.8
+
+
+
+
+Mean Annualized Sharpe Ratio
+                                                                                                            0.61
+                               0.6
+
+                                             0.45
+                                                                  0.40
+                               0.4
+                                                                                       0.32
+
+
+                               0.2
+
+
+
+                               0.0
+                                              BH                VolTimng             SRTimng             SRTimng+S           SRTimng+S+R
+                                                                              Strategy Specification
+                                                    Figure 6: Anomaly Average Sharpe Ratio Comparison
+                                     This figure shows the average Sharpe ratios of the anomalies for the buy-and-hold (BH), volatility
+                                     timing (VolTimng), and Sharpe ratio timing strategies including Sharpe ratio timing (SRTiming),
+                                     Sharpe ratio timing with stop (SRTiming+S), and Sharpe ratio timing with stop-and-reentry (SR-
+                                     Timing+S+R) reported in Table 9.
+
+
+
+
+                                                                                    47
+                                                        Top 10 Anomalies: Strategy Comparison (Ranked by SRTimng+S+R)
+                          1.4          1.35            1.34           1.34
+                                                                                     1.30                                                                                            Strategy Type
+                                                                                                      1.28           1.27           1.26                                               BH
+                                                                                                                                                    1.24        1.23          1.23     VolTimng
+                          1.2                                                                                                                                                          SRTimng
+                                                                                                                                                                                       SRTimng+S
+                                                                                                                                                                                       SRTimng+S+R
+                          1.0
+
+
+
+
+Annualized Sharpe Ratio
+                          0.8
+
+
+                          0.6
+
+
+                          0.4
+
+
+                          0.2
+
+
+                          0.0
+                                roaq           cto r          ersal          Vo
+                                                                               t
+                                                                                            en
+                                                                                              m               turn          erage
+                                                                                                                                              Y
+                                                                                                                                            Iss
+                                                                                                                                                            c
+                                                                                                                                                           de            st
+                                                                                                                                                                        ere
+                                              dFa                              lMk             tu            tRe                                1          BM
+                                         Tre             STrev                           om                             Le v               are                         Int
+                                             n                                        alM              me n           OP              Sh                          ort
+                                                                                                      ce                                                         Sh
+                                                                                     du             no
+                                                                                 Re si                un
+                                                                                               An
+                                                                                                    Anomaly Name
+
+                                                          Figure 7: Anomaly Average Sharpe Ratio Comparison
+                                This figure plots the top ten anomalies with the highest Sharpe ratios for the Sharpe ratio timing
+                                with stop-and-reentry strategy (SRTiming+S+R). As a comparison, we also show the Sharpe ratios
+                                for the buy-and-hold (BH), volatility timing (VolTimng), and other Sharpe ratio timing strategies
+                                including Sharpe ratio timing (SRTiming) and Sharpe ratio timing with stop (SRTiming+S).
+
+
+
+
+                                                                                                                     48
+                           Table 1: Default Parameter Values
+This table summarizes our default parameter values.
+
+       Parameter                                               Symbol   Default value
+       Mean reversion speed of return variance                 k        5.07
+       Long-term variance                                      V̄       0.0457
+       Coefficient of volatility of volatility                 σ        0.48
+       Correlation coefficient between return and volatility   ρ        -0.767
+       Expected return of the stock                            µ        0.1
+       Transaction cost rate for selling                       α        0.1%
+       Transaction cost rate for purchasing                    θ        0.0%
+       Risk-free rate                                          r        0.02
+       Poisson intensity                                       λ        12
+
+
+
+
+                                               49
+                              Table 2: Sharpe Ratio Timing
+This table reports the performance of various Sharpe ratio timing strategies and compares
+it with the buy-and-hold strategy, i.e., holding the S&P 500 market portfolio, and volatility
+timing strategy. VolTimng: at the beginning of each month, we invest in the S&P 500
+when the estimated volatility is lower than a threshold. SRTimng: at the beginning of each
+month, we invest in the S&P 500 when the Sharpe ratio estimated using last twelve months
+is higher than a threshold estimated using the training data. SRTimng+S: while in the
+market, we continuously monitor the market performance via the Sharpe ratio and exit the
+market if the performance is below a pre-specified threshold. SRTimng+S+R: we continue
+monitoring the market performance and get back to the market if the estimated Sharpe
+ratio is above a prespecified threshold. We estimate the various threshold parameters using
+rolling windows of five years and update the parameters after five years. All quantities
+are annualized and numbers in percentage are indicated. Sharpe is Sharpe ratio. Max
+Draw is maximum drawdown. Min and Max are the minimum and maximum returns of the
+strategies. t-statistics are in parentheses and significance at the 1%, 5%, and 10% levels is
+given by an ***, and **, and an *, respectively. The out-of-sample testing period is from
+January 1971 to December 2023.
+
+
+Strategy         Mean(%) Std Dev(%) Sharpe Skewness Kurtosis Min Max Max Draw
+
+Market              3.10       15.5      0.20     -0.69      2.37   -3.02 1.75     -0.66
+                   (1.46)
+VolTimng            0.36       9.47      0.04     -0.42      3.71   -1.52 1.29     -0.59
+                   (0.28)
+SRTimng            2.11∗       8.45      0.25     -0.62      7.64   -1.94 1.23     -0.38
+                   (1.82)
+SRTimng+S         1.26∗∗∗      2.67      0.47      2.74      20.7   -0.36 0.77     -0.09
+                  (3.44)
+SRTimng+S+R       2.06∗∗∗      3.61      0.57      1.39      16.5   -0.71 0.96     -0.15
+                  (4.15)
+
+
+
+
+                                             50
+                        Table 3: Ten-Year Cumulative Sharpe Ratios
+This table reports the Sharpe ratios for every ten years for the market and the Sharpe ratio
+timing strategies. The Sharpe ratio is measured recursively with expending windows and
+annualized. The out-of-sample testing period is from January 1971 to December 2023.
+
+
+  Date        Market       VolTimng     SRTimng      SRTimng+S       SRTimng+S+R
+
+  12/1980      -0.168       -0.209       -0.332         -0.563            0.517
+  12/1990      -0.072       -0.187       -0.225         -0.129            0.294
+  12/2000      0.149         0.006        0.156         0.242             0.528
+  12/2010      0.067        -0.049        0.237         0.468             0.572
+  12/2020      0.191         0.040        0.239         0.458             0.566
+  12/2023      0.200         0.039        0.250         0.473             0.571
+
+
+
+
+                                            51
+                Table 4: Performance Under Different Sentiment Periods
+We divide the out-of-sample period from January 1971 to December 2023 into low and high
+sentiment periods by the median of Baker and Wurgler (2006) orthogonalized sentiment
+index, and examine the performance of the Sharpe ratio timing strategies separately in
+the two subperiod. All quantities are annualized and numbers in percentage are indicated.
+Sharpe is Sharpe ratio. Max Draw is maximum drawdown. Min and Max are the minimum
+and maximum returns of the strategies. t-statistics are in parentheses and significance at
+the 1%, 5%, and 10% levels is given by an ***, and **, and an *, respectively.
+
+
+
+Strategy         Mean(%) Std Dev(%) Sharpe Skewness Kurtosis Min Max Max Draw
+
+                                       Panel A: Low Sentiment
+Market            4.96∗       15.5      0.32     -0.65     1.50   -0.19 0.15    -0.54
+                  (1.65)
+VolTimng           1.42       10.1      0.14     -0.74     3.60   -0.13 0.11    -0.45
+                  (0.73)
+SRTimng           4.43∗∗∗     7.16      0.62     -0.02     7.21   -0.10 0.10    -0.22
+                  (3.18)
+SRTimng+S         1.20∗∗∗     2.32      0.52     0.97      12.6   -0.03 0.04    -0.07
+                  (2.65)
+SRTomng+S+R       2.33∗∗∗     2.91      0.80     1.92      16.1   -0.03 0.07    -0.05
+                  (4.14)
+                                       Panel B: High Sentiment
+Market             1.23       15.5      0.08     -0.73     3.31   -0.25 0.12    -0.59
+                  (0.41)
+VolTimng           -0.69      8.85      -0.08    0.02      3.90   -0.10 0.10    -0.42
+                  (-0.40)
+SRTimng            -0.20      9.54      -0.02    -0.77     6.76   -0.16 0.10    -0.47
+                  (-0.11)
+SRTimng+S         1.33∗∗      2.99      0.45     3.48      22.0   -0.03 0.06    -0.06
+                  (2.29)
+SRTomng+S+R       1.79∗∗      4.20      0.43     1.17      14.1   -0.06 0.08    -0.13
+                  (2.19)
+
+
+
+
+                                           52
+                              Table 5: CRSP Market Index
+We use CRSP value-weighted market index (Panel A) and equal-weighted index (Panel B)
+to conduct the same Sharpe ratio timing strategies. We use five-year rolling windows to
+estimate the parameters and update them after five years. All quantities are annualized
+and numbers in percentage are indicated. Sharpe is Sharpe ratio. Max Draw is maximum
+drawdown. Min and Max are the minimum and maximum returns of the strategies. t-
+statistics are in parentheses and significance at the 1%, 5%, and 10% levels is given by an
+***, and **, and an *, respectively. The out-of-sample testing period is from January 1931
+to December 2024.
+
+
+Strategy         Mean(%) Std Dev(%) Sharpe Skewness Kurtosis Min Max Max Draw
+
+                                     Panel A: Value-Weighted Index
+Market            6.57∗∗∗     18.3       0.36    -0.46     7.05    -4.14 3.98    -0.77
+                  (3.49)
+VolTimng          4.92∗∗∗     13.2       0.37    -1.35     8.76    -0.35 0.12    -0.58
+                  (3.61)
+SRTimng           3.25∗∗∗     10.1       0.32    -1.18     10.8    -3.14 1.43    -0.34
+                  (3.13)
+SRTimng+S         1.98∗∗∗     4.25       0.47     3.61     24.0    -0.86 1.40    -0.12
+                  (4.51)
+SRTimng+S+R       3.62∗∗∗     3.91       0.93     1.47     13.7    -1.00 1.05    -0.09
+                  (8.99)
+                                     Panel B: Equal-Weighted Index
+Market            17.0∗∗∗     23.9       0.71     1.14     12.4    -3.80 7.29    -0.70
+                  (6.90)
+VolTimng          11.7∗∗∗     18.7       0.62    -0.70     5.79    -0.32 0.28    -0.68
+                  (6.05)
+SRTimng           8.48∗∗∗     15.1       0.56    -0.18     11.3    -3.56 3.99    -0.45
+                  (5.44)
+SRTimng+S         6.59∗∗∗     8.09       0.81     3.52     21.1    -1.43 2.91    -0.15
+                  (7.89)
+SRTimng+S+R       8.94∗∗∗     6.67       1.34     4.28     47.9    -1.19 3.40    -0.10
+                  (13.0)
+
+
+
+
+                                            53
+                               Table 6: Market Timing Regressions
+We regress the monthly returns of the volatility timing (VolTimng) Sharpe ratio timing
+(SRTimng), Sharpe ratio timing with stop (SRTimng+S ), and Sharpe ratio timing with
+stop and restart (SRTimng+S+R), to the market returns in Columns (1), (3) and (5),
+respectively, and to the market returns as well as the market squared returns in Columns
+(2), (4), and (6). Panel A reports thre results for the S&P 500 index, Panel B for the CRSP
+Value-weighted index, and Panel C for the CRSP equal-weighted index, respectively. α is
+annualized and in percentage. t-statistics are in parentheses and significance at the 1%, 5%,
+and 10% levels is given by an ***, and **, and an *, respectively.
+
+              VolTimng               SRTimng               SRTimng+S         SRTimng+S+R
+
+             (1)       (2)         (3)        (4)          (5)       (6)       (7)       (8)
+
+                                         Panel A: SP 500 Index
+     α      -0.84    -2.52**       1.20       0.24       1.20***   0.72*     1.92***    0.48
+           (-0.77)   (-2.15)      (1.21)     (0.20)       (3.24)   (1.75)     (3.90)   (0.92)
+     β     0.38***   0.39***     0.30***    0.31***      0.03***   0.03***   0.06***   0.08***
+            (19.5)    (19.7)      (16.7)     (16.6)       (4.07)    (4.60)    (7.15)    (8.60)
+     βsq             0.69***                 0.39*                 0.19**              0.56***
+                      (3.15)                 (1.88)                (2.44)               (5.62)
+                             Panel B: CRSP Value-Weighted Index
+     α      1.44     3.96***       1.08      2.28**      1.56***   1.20***   3.24***   3.12***
+           (1.55)     (4.13)      (1.33)     (2.57)       (3.67)    (2.81)    (8.30)    (7.64)
+     β     0.53***   0.52***     0.32***    0.32***      0.06***   0.06***   0.06***   0.06***
+            (35.7)    (35.9)      (24.2)     (24.0)       (9.52)    (9.68)    (10.0)    (10.0)
+     βsq             -0.73***               -0.34***               0.09**               0.02
+                      (-7.99)                (-3.96)               (2.04)              (0.60)
+                             Panel C: CRSP Equal-Weighted Index
+     α      1.20     6.48***       1.56     4.08***      4.44***   4.44***   6.72***   6.36***
+           (1.02)     (6.66)      (1.25)     (3.44)       (5.61)    (5.54)    (10.8)    (10.1)
+     β     0.61***   0.74***     0.41***    0.47***      0.13***   0.13***   0.13***   0.12***
+            (42.0)    (61.1)      (28.5)     (31.9)       (13.5)    (12.5)    (18.2)    (15.6)
+     βsq             -1.25***               -0.61***                -0.01              0.09***
+                      (-27.8)                (-11.1)               (-0.17)              (3.07)
+
+
+
+
+                                                    54
+                            Table 7: Five Industry Portfolios
+We apply the same Sharpe ratio timing strategies to Fama and French Five Industry port-
+folios. We use five-year rolling windows to estimate the parameters and update them after
+five years. The out-of-sample testing period is from January 1932 to December 2024. All
+quantities are annualized and numbers in percentage are indicated. Sharpe is Sharpe ratio.
+Max Draw is maximum drawdown. Min and Max are the minimum and maximum returns
+of the strategies. t-statistics are in parentheses and significance at the 1%, 5%, and 10%
+levels is given by an ***, and **, and an *, respectively.
+
+Strategy        Mean(%) Std Dev(%) Sharpe Skewness Kurtosis Min Max Max Draw
+
+                                                Cnsmr
+B+H             8.14∗∗∗       17.6      0.46     -0.25     5.97   -0.29 0.36    -0.63
+                (4.43)
+VolTimng        5.31∗∗∗       12.6      0.42     -1.18     7.97   -0.29 0.13    -0.54
+                (4.01)
+SRTimng+S       2.40∗∗∗       4.66      0.52     3.80      25.3   -0.07 0.13    -0.16
+                (4.89)
+SRTimng+S+R 4.58∗∗∗           5.44      0.84     1.94      13.3   -0.09 0.13    -0.15
+            (7.93)
+                                                 HiTec
+B+H             7.40∗∗∗       18.6      0.40     -0.46     3.32   -0.26 0.29    -0.85
+                (3.80)
+VolTimng        5.29∗∗∗       11.5      0.46     -0.32     3.10   -0.18 0.14    -0.54
+                (4.47)
+SRTimng+S       1.48∗∗∗       4.43      0.33     4.79      39.5   -0.05 0.15    -0.14
+                (3.10)
+SRTimng+S+R 4.04∗∗∗           5.41      0.75     1.81      14.7   -0.07 0.13    -0.14
+            (7.02)
+
+
+
+
+                                           55
+Strategy     Mean(%) Std Dev(%) Sharpe Skewness Kurtosis Min Max Max Draw
+
+                                        Hlth
+B+H          8.01∗∗∗    18.7     0.43   -0.41   7.17   -0.43 0.31   -0.60
+             (4.12)
+VolTimng     5.84∗∗∗    13.8     0.42   -0.46   3.46   -0.24 0.15   -0.59
+             (4.22)
+SRTimng+S    2.85∗∗∗    5.52     0.52   4.47    28.7   -0.05 0.15   -0.10
+             (4.95)
+SRTimng+S+R 3.92∗∗∗     4.93     0.79   1.48    8.02   -0.06 0.10   -0.13
+            (7.64)
+                                        Manuf
+B+H          7.42∗∗∗    18.1     0.41   -0.05   6.96   -0.29 0.36   -0.56
+             (3.96)
+VolTimng     4.04∗∗∗    11.4     0.35   -0.78   5.29   -0.25 0.12   -0.66
+             (3.61)
+SRTimng+S    2.05∗∗∗    4.34     0.47   3.74    27.6   -0.07 0.12   -0.11
+             (4.55)
+SRTimng+S+R 4.00∗∗∗     5.20     0.77   1.89    13.8   -0.09 0.12   -0.12
+            (7.44)
+                                        Other
+B+H          6.87∗∗∗    21.5     0.32   -0.13   8.68   -0.37 0.46   -0.73
+             (3.09)
+VolTimng     3.78∗∗∗    15.0     0.25   -0.89   5.94   -0.28 0.22   -0.63
+             (2.44)
+SRTimng+S    2.12∗∗∗    5.50     0.39   3.67    25.4   -0.09 0.14   -0.14
+             (3.72)
+SRTimng+S+R 4.48∗∗∗     6.20     0.72   2.14    14.6   -0.11 0.14   -0.13
+            (6.95)
+
+
+
+
+                                 56
+                 Table 8: Twenty Five Size and Book-to-Market Portfolios
+We apply the same Sharpe ratio timing strategies to Fama and French size and book-to-
+market sorted twenty five portfolios. We use five-year rolling windows to estimate the pa-
+rameters and update them after five years. The out-of-sample testing period is from January
+1932 to December 2024. We only report Sharpe ratio (Sharpe) to measure risk-adjusted per-
+formance.
+
+
+
+SZ    Strategy            Sharpe         Sharpe         Sharpe         Sharpe          Sharpe
+
+                                                          BM
+                           Low             2               3              4             High
+Small B+H                  0.05           0.19           0.34            0.46           0.47
+      VolTimng             0.02           0.13           0.33            0.43           0.42
+      SRTimng+S            0.30           0.33           0.56            0.69           0.71
+      SRTimng+S+R          0.56           0.77           0.86            0.83           0.94
+2     B+H                  0.21           0.38           0.43            0.47           0.44
+      VolTimng             0.09           0.32           0.41            0.49           0.40
+      SRTimng+S            0.36           0.50           0.56            0.58           0.48
+      SRTimng+S+R          0.62           0.83           0.82            0.93           0.79
+3     B+H                  0.27           0.44           0.45            0.48           0.41
+      VolTimng             0.26           0.44           0.48            0.52           0.40
+      SRTimng+S            0.37           0.47           0.59            0.44           0.31
+      SRTimng+S+R          0.70           1.06           1.14            0.89           0.63
+4     B+H                  0.36           0.41           0.44            0.47           0.35
+      VolTimng             0.29           0.40           0.40            0.42           0.45
+      SRTimng+S            0.28           0.41           0.47            0.47           0.38
+      SRTimng+S+R          0.91           0.81           0.87            0.97           0.73
+Big   B+H                  0.40           0.39           0.44            0.32           0.35
+      VolTimng             0.41           0.38           0.50            0.43           0.41
+      SRTimng+S            0.52           0.28           0.47            0.35           0.10
+      SRTimng+S+R          0.76           0.56           0.76            0.56           0.45
+
+
+
+
+                                            57
+                            Table 9: Anomaly Portfolios (Long)
+We apply the Sharpe ratio timing strategies to anomaly long legs obtained from Chen and
+Zimmermann (2022), and the negative of the short legs. We use five-year rolling windows to
+estimate the parameters and update them after five years. The table reports the annualized
+Sharpe ratios for the long leg itself (B+H ), volatility timing (VT), the Sharpe ratio timing
+with stop (SRT+S ), and the Sharpe ratio timing with stop and restart (SRT+S+R).
+
+  Anomaly     B+H    VT     SRT+S SRT+SR       Anomaly      B+H VT SRT+S SRT+SR
+
+  AM          0.47   0.44    0.95    1.19      Lev          0.47 0.49    0.96     1.18
+  AOP         0.34   0.35    0.42    0.95      MRre         0.38 0.36    0.58      0.81
+  AbnAcc      0.21   0.17    0.58    0.83      MaxRet       0.51 0.51    0.64     1.08
+  Acc         0.42   0.44    0.58    1.04      MeRaReGr     0.43 0.45    0.78     1.01
+  Act1        0.54   0.58    0.29    1.16      Mom12        0.55 0.61    0.58      1.10
+  Act2        0.90   0.66    0.83    0.69      Mo12OfSe     0.54 0.60    0.63      1.06
+  AdExp       0.35   0.30    0.63    0.69      Mom6Jun      0.52 0.64    0.30      0.56
+  AgeIPO      0.19   0.09    0.20    0.50      Mom6         0.47 0.45    0.53     0.93
+  AnaRev      0.31   0.32    0.41    1.11      MoOS06YP 0.53 0.40        0.65      0.96
+  AnaVal      0.22   0.23    0.59    0.78      MoOS11YP 0.57 0.54        0.69      1.00
+  AnnRet      0.57   0.63    0.70    1.27      MoOS16YP 0.53 0.44        0.53      0.97
+  AssGro      0.43   0.38    0.68    0.98      MomOffSe     0.49 0.39    0.59      0.95
+  BM          0.50   0.53    0.78    0.97      MoSe06YP     0.56 0.45    0.58      0.88
+  BMde        0.60   0.60    0.90    1.23      MoSe11YP     0.65 0.60    0.59      0.97
+  BPEBM       0.36   0.32    0.50    1.06      MoSe16YP     0.60 0.54    0.58     1.05
+  BetFP       0.13 -0.04     0.32    0.66      MomSea       0.53 0.45    0.62      1.14
+  BetLiqPS    0.34   0.41    0.42    0.72      MomSeaSh     0.54 0.51    0.63      0.97
+  Bet         0.17   0.03    0.36    0.89      NOA          0.30 0.22    0.39      0.91
+  BetTaiRi    0.35   0.18    0.33    0.75      NetDebFi     0.43 0.32    0.74      1.00
+  BidAskSp    0.35   0.19    0.71    0.81      NetDebPr     0.53 0.45    0.84      1.07
+  BooLev      0.25   0.27    0.73    0.89      NetEquFi     0.64 0.60    0.52      0.85
+  BraInv      0.27   0.27    0.61    0.69      NetPayYi     0.64 0.63    0.61     1.14
+  CBOpePro 0.40      0.28    0.35    0.44      NumEarIn     0.44 0.43    0.46      1.01
+  CF          0.41   0.39    0.75    1.04      OPLev        0.42 0.40    0.80      1.26
+  CPVolSpr    0.45   0.25    0.45    0.71      OpePro       0.29 0.21    0.47      0.97
+
+
+
+
+                                             58
+Anomaly    B+H    VT     SRT+S SRT+SR        Anomaly    B+H VT SRT+S SRT+SR
+
+Cas        0.30   0.27    0.41   1.05        OpeProRD 0.38 0.30     0.28   0.49
+CasPro     0.45   0.44    0.90   1.17        OptVol1    0.36 0.29   0.28   0.64
+ChAssTur   0.37   0.36    0.49   0.93        OptVol2    0.33 0.26   0.36   0.36
+ChEQ       0.26   0.25    0.73   1.01        OrdBacCh   0.41 0.35   0.50   0.87
+ChInvIA    0.45   0.42    0.71   1.06        OrdBac     0.42 0.35   0.58   0.75
+ChInv      0.52   0.47    0.79   1.21        OrgCap     0.58 0.57   0.34   0.64
+ChNNCOA 0.33      0.30    0.57   1.08        PS         0.46 0.50   0.49   0.72
+ChNWC      0.36   0.33    0.67   1.05        PayYie     0.40 0.42   0.67   0.98
+ChTax      0.49   0.44    0.67   1.19        PctAcc     0.33 0.31   0.49   0.97
+ChaInRec   0.36 -0.06     0.38   0.59        PctTotAc   0.42 0.38   0.41   0.84
+ComEquIs   0.33   0.33    0.45   0.78        PreFE      0.53 0.53   0.25   0.62
+ComDebIs   0.47   0.45    0.72   1.09        PriDelRs   0.63 0.62   0.80   1.08
+CosACX     0.41   0.35    0.47   0.92        PriDelSl   0.62 0.57   0.94   1.03
+Cos        0.47   0.39    0.42   0.83        PriDelTs   0.52 0.44   0.56   0.89
+CusMom     0.25   0.21    0.45   0.59        Pri        0.52 0.39   0.90   1.05
+DelBre     0.45   0.53    0.39   0.90        ProInfTr   0.49 0.17   0.40   0.34
+DelCOA     0.45   0.39    0.73   0.97        RDAbi      0.31 0.24   0.22   0.56
+DelCOL     0.38   0.40    0.75   0.91        RD         0.46 0.50   0.80   0.90
+DelDRC     0.32   0.07    0.18   0.48        RDS        0.29 0.11   0.47   0.92
+DelEqu     0.27   0.27    0.62   0.72        RDca       0.15 0.06   0.50   0.61
+DelFINL    0.45   0.42    0.75   1.10        REV6       0.40 0.29   0.61   1.03
+DelLTI     0.49   0.43    0.75   1.15        RIVolSpr   0.18 0.12   0.54   0.60
+DelNetFi   0.38   0.36    0.68   1.03        ReaVol     0.50 0.52   0.68   1.10
+DolVol     0.62   0.60    1.06   1.04        ResMom     0.68 0.64   0.74   1.28
+EBM        0.40   0.40    0.60   0.98        RetSke3F   0.50 0.47   0.71   1.22
+EP         0.41   0.40    0.60   1.01        RetSke     0.56 0.49   0.85   1.22
+EarSupBi   0.40   0.33    0.60   1.05        RevSur     0.54 0.52   0.72   1.10
+EarCon     0.34   0.27    0.36   0.88        RoE        0.31 0.20   0.50   1.02
+EarForDi   0.39   0.27    0.32   0.50        SP         0.50 0.45   0.94   1.14
+EarStr     0.56   0.41    0.68   0.95        STre       0.74 0.68   1.15   1.34
+EarSur     0.51   0.44    0.62   1.09        ShaIss1Y   0.63 0.56   0.65   1.24
+EntMul     0.65   0.72    0.92   1.18        ShaIss5Y   0.65 0.69   0.79   1.21
+
+
+
+                                        59
+Anomaly    B+H    VT     SRT+S SRT+SR        Anomaly    B+H VT SRT+S SRT+SR
+
+EquDur     0.35   0.28    0.51   1.08        ShoInt     0.72 0.65   0.91   1.23
+ExcExp     0.59   0.59    0.52   1.10        Siz        0.56 0.56   0.99   1.21
+FEPS       0.62   0.61    0.49   1.01        SmiSlo     0.39 0.41   0.67   0.63
+FR         0.46   0.29    0.74   0.47        Tax        0.45 0.44   0.67   1.07
+FirAge     0.35   0.26    0.47   0.91        TotAcc     0.25 0.25   0.60   0.99
+FirAgeMo   0.53   0.55    0.38   0.90        TreFac     0.65 0.47   0.83   1.34
+ForDis     0.63   0.66    0.45   0.91        VarCF      0.33 0.25   0.38   0.80
+Fro        0.57   0.55    0.88   1.15        VolMkt     0.75 0.76   0.93   1.30
+GP         0.52   0.49    0.61   0.97        VolSD      0.74 0.68   0.92   1.21
+GrAdExp    0.39   0.33    0.41   0.76        VolTre     0.61 0.52   0.80   1.14
+GrLTNOA    0.28   0.15    0.52   1.00        XFIN       0.61 0.54   0.72   1.20
+GrSaToGI   0.32   0.29    0.50   1.10        betVIX     0.31 0.29   0.25   0.74
+GrSaToGO 0.15     0.08    0.34   1.03        cfp        0.50 0.49   0.81   1.18
+HerAss     0.45   0.41    0.75   1.13        dCPVolSp 0.26 0.24     0.73   0.73
+HerBE      0.45   0.43    0.62   0.96        dNoa       0.41 0.35   0.79   1.04
+Her        0.38   0.42    0.84   1.09        dVolCal    0.16 0.27   0.37   0.53
+Hig52      0.53   0.56    0.51   0.94        dVolPut    0.18 0.12   0.39   0.67
+IO         0.09 -0.19     0.27   0.37        fgr5Lag    0.55 0.37   0.69   0.72
+IdiVol3F   0.50   0.39    0.49   0.91        grcapx3y   0.41 0.38   0.68   1.06
+IdiVoAHT   0.51   0.47    0.48   0.73        grcapx     0.41 0.35   0.65   1.09
+Ill        0.49   0.33    0.67   1.11        hire       0.37 0.36   0.76   1.01
+IndMom     0.43   0.46    0.67   1.17        iomom      0.54 0.52   0.38   0.71
+IndRetBi   0.72   0.70    0.77   1.03        realesta   0.33 0.53   0.32   0.70
+IntMom     0.46   0.39    0.43   1.09        retCon     0.59 0.65   0.53   0.97
+IntBM      0.36   0.28    0.66   1.11        roaq       0.51 0.55   0.57   1.35
+IntCFP     0.42   0.35    0.73   1.15        sfe        0.50 0.56   0.74   1.05
+IntEP      0.43   0.39    0.56   1.07        skew1      0.27 0.18   0.33   0.62
+IntSP      0.39   0.32    0.82   1.02        std        0.66 0.67   0.80   0.88
+InvGro     0.41   0.34    0.76   1.03        tang       0.38 0.41   0.63   0.94
+InvPPEIn   0.52   0.49    0.78   1.05        zer12M     0.66 0.61   0.88   1.03
+Inv        0.33   0.24    0.38   0.80        zer1M      0.66 0.57   0.78   1.03
+LRre       0.38   0.31    0.68   0.95        zer6M      0.61 0.62   0.85   1.00
+
+
+
+                                        60
+                Table 10: Statistical Comparison Tests for Sharpe Ratios
+We conduct statistical tests comparing column stategies with the row strategies. These tests
+use standard errors estimated following Ledoit and Wolf (2008) using the HAC standard
+error plus a studentized circular block bootstrap. Panel A is for the S&P 500 index, and
+The out-of-sample testing period is from January 1971 to December 2023. Panel B is for
+the CRSP value-weighted index, and Panel C is for the CRSP equal-weighted index. The
+out-of-sample testing period is from January 1931 to December 2024. t-statistics are in
+parentheses and significance at the 1%, 5%, and 10% levels is given by an ***, and **, and
+an *, respectively.
+
+
+         Benchmark      VolTimng      SRTimng      SRTimng+S   SRTimng+S+R
+
+                                       Panel A: S&P 500 Index
+         Market            0.014        0.050        0.273          0.371∗∗
+                          (0.998)      (0.329)      (1.507)         (2.236)
+         VolTimng                       0.036        0.259          0.357∗∗
+                                       (0.232)      (1.428)         (2.136)
+         SRTimng                                     0.223          0.321∗
+                                                    (1.333)         (2.098)
+         SRTimng+S                                                   0.098
+                                                                    (0.820)
+                              Panel B: CRSP Value-Weighted Index
+         Market            0.013        -0.037       0.105         0.568∗∗∗
+                          (0.148)      (-0.342)     (0.868)        (4.240)
+         VolTimng                       -0.050       0.092         0.555∗∗∗
+                                       (-0.419)     (0.753)        (4.137)
+         SRTimng                                     0.142         0.605∗∗∗
+                                                    (1.327)        (4.995)
+         SRTimng+S                                                 0.463∗∗∗
+                                                                   (5.455)
+                                    Panel C: Equal-Weighted Index
+         Market          -0.088∗       -0.151∗       0.102         0.628∗∗∗
+                         (-1.388)      (-1.769)     (0.923)        (4.513)
+         VolTimng                       -0.062      0.191∗         0.716∗∗∗
+                                       (-0.679)     (1.573)        (5.036)
+         SRTimng                                    0.253∗∗        0.779∗∗∗
+                                                    (2.285)        (5.947)
+         SRTimng+S                                                 0.526∗∗∗
+                                                                   (4.685)
+
+                                              61
+                      Table 11: Performance with Transaction Costs
+We impose different levels of round-trip transaction costs during estimation to choose the
+best sets of parameters and also apply the same transaction costs in the out-of-sample testing
+period. For the Sharpe ratio timing strategies, we only apply the transaction cost when the
+positions change, e.g., when a stop-loss trade is triggered or when the strategies re-enter the
+market. We also apply the transaction cost at the beginning of the month if the position
+changes. We apply three levels of transaction costs, 1, 2 and 5 basis points, and report
+the corresponding results in Panel A, B, and C. All quantities are annualized and numbers
+in percentage are indicated. Sharpe is Sharpe ratio. Max Draw is maximum drawdown.
+Min and Max are the minimum and maximum returns of the strategies. t-statistics are in
+parentheses and significance at the 1%, 5%, and 10% levels is given by an ***, and **, and
+an *, respectively.
+
+
+Strategy         Mean(%) Std Dev(%) Sharpe Skewness Kurtosis Min Max Max Draw
+
+                                   Panel A: Transaction Cost: 1.0 bps
+Market B+H          3.10        15.5      0.20     -0.69      2.37    -3.02 1.75     -0.66
+                   (1.46)
+VolTimng            0.36        9.47      0.04     -0.42      3.72    -1.52 1.29     -0.59
+                   (0.27)
+SRTimng+S         1.23∗∗∗       2.67      0.46      2.74      20.8    -0.36 0.77     -0.09
+                  (3.36)
+SRTimng+S+R       1.81∗∗∗       3.70      0.49      1.60      14.8    -0.71 0.96     -0.16
+                  (3.56)
+                                   Panel B: Transaction Cost: 2.0 bps
+VolTimng            0.34        9.47      0.04     -0.42      3.72    -1.52 1.29     -0.59
+                   (0.27)
+SRTimng+S         1.18∗∗∗       2.66      0.44      2.75      21.2    -0.36 0.77     -0.10
+                  (3.22)
+SRTimng+S+R       1.47∗∗∗       3.68      0.40      2.19      19.2    -0.72 1.00     -0.17
+                  (2.91)
+                                   Panel C: Transaction Cost: 5.0 bps
+VolTimng            0.31        9.47      0.03     -0.42      3.72    -1.52 1.28     -0.60
+                   (0.24)
+SRTimng+S         0.99∗∗∗       2.60      0.38      2.61      21.6    -0.37 0.77     -0.10
+                  (2.77)
+SRTimng+S+R        1.06∗∗       3.79      0.28      2.09      18.2    -0.79 1.00     -0.20
+                   (2.04)
+
+
+
+
+                                              62
+                                   Table 12: Robustness
+We vary the settings of the Sharpe ratio timing strategies applied to the S&P 500 returns.
+Case 1: we set the rolling testing period to three years instead of five years. Case 2: we set
+both rolling estimation period and testing period to three years. Case 3: we average five
+best strategies instead of three in the original setting. Case 4: we choose the parameters
+for the best strategy and use it in the next month, instead of three strategies and average
+over them. Case 5: we use Sharpe ratio estimated using six-month rolling windows instead
+of 12-month rolling windows. Case 6: we use past 24 months to estimate the Sharpe ratio.
+Case 7: we restrict to only one restart each month. The out-of-sample testing period is from
+January 1971 to December 2023. All quantities are annualized and numbers in percentage
+are indicated. Sharpe is Sharpe ratio. Max Draw is maximum drawdown. Min and Max
+are the minimum and maximum returns of the strategies. t-statistics are in parentheses and
+significance at the 1%, 5%, and 10% levels is given by an ***, and **, and an *, respectively.
+
+
+Strategy         Mean(%) Std Dev(%) Sharpe Skewness Kurtosis Min Max Max Draw
+
+                                                  Case 1
+Market              3.10       15.5       0.20     -0.69     2.37    -3.02 1.75     -0.66
+                   (1.46)
+VolTimng            0.51       10.2       0.05     -0.71     3.57    -1.94 1.22     -0.59
+                   (0.36)
+SRTimng+S         1.12∗∗∗      2.63       0.42     3.11      32.3    -0.37 1.06     -0.14
+                  (3.09)
+SRTimng+S+R       1.82∗∗∗      3.59       0.51     1.44      17.4    -0.77 1.02     -0.14
+                  (3.69)
+                                                  Case 2
+VolTimng            0.78       9.70       0.08     -0.54     4.46    -1.94 1.29     -0.59
+                   (0.59)
+SRTimng+S         1.12∗∗∗      2.82       0.40     4.64      55.9    -0.58 1.22     -0.11
+                  (2.88)
+SRTimng+S+R       2.07∗∗∗      4.04       0.51     2.21      24.6    -0.77 1.43     -0.13
+                  (3.73)
+                                                  Case 3
+VolTimng            0.36       9.47       0.04     -0.42     3.72    -1.52 1.29     -0.59
+                   (0.28)
+SRTimng+S         1.22∗∗∗      2.76       0.44     2.92      19.8    -0.37 0.77     -0.14
+                  (3.22)
+SRTimng+S+R       1.99∗∗∗      3.45       0.58     0.84      13.8    -0.74 0.97     -0.14
+                  (4.20)
+
+
+
+
+                                             63
+Strategy      Mean(%) Std Dev(%) Sharpe Skewness Kurtosis Min Max Max Draw
+
+                                         Case 4
+Market          3.10     15.5     0.20   -0.69    2.37   -3.02 1.75   -0.66
+               (1.46)
+VolTimng        0.37     9.47     0.04   -0.42    3.72   -1.52 1.29   -0.59
+               (0.28)
+SRTimng+S      1.17∗∗∗   2.74     0.43   2.84     21.1   -0.37 0.77   -0.18
+               (3.12)
+SRTimng+S+R    2.24∗∗∗   4.11     0.55   2.87     28.4   -0.68 1.43   -0.15
+               (3.97)
+                                         Case 5
+SRTimng+S      0.61∗     2.55     0.24   1.17     14.2   -0.58 0.61   -0.19
+               (1.75)
+SRTimng+S+R    1.62∗∗∗   3.05     0.53   0.22     10.6   -0.77 0.69   -0.13
+               (3.86)
+                                         Case 6
+SRTimng+S       0.56     3.04     0.19   4.04     33.5   -0.37 1.11   -0.17
+               (1.35)
+SRTimng+S+R    1.48∗∗∗   3.36     0.44   1.29     20.2   -0.77 1.11   -0.15
+               (3.21)
+                                         Case 7
+SRTimng+S      1.26∗∗∗   2.67     0.47   2.74     20.7   -0.36 0.77   -0.09
+               (3.44)
+SRTimng+S+R    1.59∗∗∗   3.17     0.50   0.95     8.59   -0.55 0.68   -0.09
+               (3.65)
+
+
+
+
+                                  64
+

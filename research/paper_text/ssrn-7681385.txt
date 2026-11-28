@@ -1,0 +1,1423 @@
+    Momentum Timing and Leverage: Crash Signals, Exposure Caps,
+                   and Portfolio Performance
+
+
+
+                        Forthcoming in the Journal of Investing
+
+
+
+                      Xuan Feng1*, Linghan Huang2, Zhuohang Li3
+1
+    EDHEC Business School, Nice, France. xuan.feng@edhec.com
+2
+    ISCTE Business School, Lisbon, Portugal. linghan_huang@iscte-iul.pt
+3
+    HHL Leipzig Graduate School of Management, Germany. zhuohang.li@hhl.de
+
+
+
+Abstract
+
+This study asks whether momentum timing adds value beyond leverage and volatility
+control. We examine monthly momentum returns from 2005 through April 2026 using
+fixed exposure, volatility targeting, and Daniel–Moskowitz (DM) forecasts. Constant
+leverage increases drawdowns without changing gross Sharpe. A DM warning rule cuts
+exposure in 28 months, including three of six pre-defined extreme losses. With a 15%
+annual risk target based on prior-month data, adding warnings raises sample Sharpe
+from 0.362 to 0.460 and reduces maximum drawdown from 36.8% to 32.2%. The
+Sharpe improvement is statistically uncertain. DM scores show preliminary crash-
+ranking information, but simple volatility measures also perform well. Exposure limits,
+false alarms, and financing costs are central to the investment decision.
+
+Keywords: momentum crashes; factor timing; leverage constraints; downside risk;
+quantile loss; out-of-sample evaluation.
+
+JEL classification: G11; G12; G14; G17.
+
+
+
+1. Introduction and Related Literature
+
+Momentum offers an important test of risk-managed factor investing: long-run returns
+coexist with abrupt reversals. Jegadeesh and Titman (1993, 2001), Chan, Jegadeesh,
+and Lakonishok (1996), Rouwenhorst (1998), Moskowitz and Grinblatt (1999), Asness,
+Moskowitz, and Pedersen (2013), Wiest (2023), and Geczy and Samonov (2016)
+document its persistence across settings. Fama and French (1993, 1996) and Carhart
+(1997) provide standard multifactor context. The problem for investors is not merely
+an unstable conditional mean; a few negative return months can dominate compounded
+outcomes.
+
+Daniel and Moskowitz (2016) connect major momentum crashes to rebounds in past
+losers after declining markets; Grundy and Martin (2001) and Cooper, Gutierrez, and
+Hameed (2004) also document state dependence. Barroso and Santa-Clara (2015) study
+volatility-managed momentum. Moreira and Muir (2017) examine volatility
+management across factors, and Kim, Tse, and Wald (2016) consider time-series
+momentum and volatility scaling. Yet changes in signal weights also change leverage
+and realized portfolio volatility. Cederburg, O’Doherty, Wang, and Yan (2020) and
+DeMiguel, Martín-Utrera, and Uppal (2024) motivate separating apparent gross
+performance improvements from robust evidence of risk reduction.
+
+The practical question is whether a crash warning improves portfolio outcomes after
+controlling for leverage and the risk budget. We compare unit exposure, fixed leverage,
+volatility scaling, and simple rules that reduce exposure when a forecast turns negative.
+We report both a long-history DM model and one trained from 1995.
+
+We use 256 monthly returns from January 2005 to April 2026. DM models begin
+training in 1966 or 1995, while the VIX model starts in 1995. We assess average-return
+forecasts, crash ranking, and portfolio results. Each crash cutoff is fixed using pre-2005
+data. We check how rankings change when one event is removed and compare DM with
+simple market-risk indicators. Portfolio tests include fixed leverage, exposure caps, a
+warning-only rule, and a risk budget set before each holding month.
+
+Fixed leverage cannot raise a gross Sharpe ratio: it increases the mean and volatility by
+the same proportion. Timing can change when the portfolio bears risk. To distinguish
+these effects, we compare strategies under identical leverage limits and a common risk-
+target rule, and we measure how much the warning rule gives up in false-alarm months.
+Asness (2016) and Asness et al. (2017) also caution that factor timing is difficult to
+establish.
+For return forecasts, we use the historical-mean benchmark of Welch and Goyal (2008)
+and the Clark and West (2007) test. Investor sentiment is a secondary historical
+comparison, following Baker and Wurgler (2006), Stambaugh, Yu, and Yuan (2012),
+Daniel, Hirshleifer, and Subrahmanyam (1998), Barberis, Shleifer, and Vishny (1998),
+and Hong and Stein (1999). Its results appear in Appendix A (Exhibit 12).
+
+The key result is about risk decisions rather than a single prediction score. The long-
+history DM model shows preliminary evidence of ranking extreme losses, but market
+volatility also flags many of those periods. In portfolio tests, a warning overlay reduces
+drawdowns in the full sample while requiring an investor to give up returns in false-
+alarm months.
+
+Six months breach the fixed pre-2005 crash threshold. The 1966-trained DM model
+warns before three of them: May and August 2009 and January 2023. It misses March
+and April 2009 and November 2020. These dates matter because the benefits of the
+warnings are concentrated in the successful calls.
+
+With the same forward-looking volatility budget, the warning overlay improves full-
+sample Sharpe from 0.362 to 0.460, but this advantage disappears when the three
+correctly warned crash months are excluded. We evaluate the shorter-history model and
+two separate sample periods to show how results depend on the signal and market
+conditions.
+
+Section 2 describes the data, and Section 3 sets out the exposure rules. Section 4
+summarizes forecasting evidence. Section 5 compares investment outcomes, warning
+decisions, and sample periods. Additional tests are in Appendices A–D.
+
+
+
+2. Data and Variable Construction
+
+The long–short monthly momentum factor (MOM) is observed from January 1927
+through April 2026. Total market return is the monthly Fama–French market premium
+plus the risk-free rate; daily market returns are used to measure monthly realized market
+variance. The five-factor market series starts in July 1963. VIX begins in January 1990;
+the expanding VIX threshold is initialized with 60 prior observations, allowing a
+composite risk state from January 1995 (Appendix A, Exhibit 17). The main evaluation
+ends with the April 2026 MOM observation. Baker–Wurgler sentiment ends in
+December 2023 and is used only in supplementary historical specifications.
+
+Exhibit 1. Sample Coverage and Variable Availability.
+
+                 Variable                             Start                      End                        N
+
+                  MOM                               1927-01                    2026-04                     1192
+
+                   MKT                              1963-07                    2026-04                      754
+
+                  MktRF                             1963-07                    2026-04                      754
+
+                    RF                              1963-07                    2026-04                      754
+
+                   𝑅𝑉ann                            1963-07                    2026-04                      754
+
+                   VIX                              1990-01                    2026-04                      436
+
+                   Bear                             1965-06                    2026-04                      731
+
+                Composite                           1995-01                    2026-04                      376
+
+Note: This table reports the start date, end date, and number of observations for all variables used in the study. Momentum
+
+is obtained from the Kenneth French Data Library. Market returns, the risk-free rate, and daily market data are also from
+
+the Kenneth French Data Library. VIX is obtained from FRED. The composite indicator is available only after sufficient
+
+VIX history exists to estimate an expanding real-time threshold.
+
+
+The long-history DM estimation sample begins with January 1966 formation months,
+following construction of a 24-month market-state indicator. The VIX composite starts
+in January 1995 and cannot share all earlier DM training observations. Both models
+forecast the identical January 2005–April 2026 returns but use historical means fitted
+to their own eligible training rows. We also report a DM specification initialized in 1995
+to distinguish model design from estimation-window length. Exhibit 1 summarizes the
+input series and their coverage.
+
+The market return is constructed as:
+
+                                         𝑀𝐾𝑇𝑡 = (𝑀𝑘𝑡-𝑅𝐹)𝑡 + 𝑅𝐹𝑡 .
+
+The bear-market indicator follows the logic of Daniel and Moskowitz (2016). Let
+𝑀𝐾𝑇𝑡 denote the monthly total market return. The cumulative 24-month market return
+is:
+
+                                                      23
+
+                                   𝑀𝐾𝑇24𝑡 = ∏(1 + 𝑀𝐾 𝑇𝑡−𝑗 ) − 1.
+                                                     𝑗=0
+
+
+The bear-market state (𝐵𝑡 ) is then:
+                                         1,   if 𝑀𝐾𝑇24𝑡 < 0,
+                              𝐵𝑡 = {
+                                         0,   if 𝑀𝐾𝑇24𝑡 ≥ 0.
+
+The bear state equals one if the trailing 24 observed monthly market returns compound
+to a negative amount. It is measured at the close of month 𝑡 and used for the return in
+month t+1. No market-state values are imputed before the relevant market observations
+begin.
+
+Realized market variance is obtained from the daily total market returns within
+formation month 𝑡. For each calendar month, squared daily returns are summed and
+the total is multiplied by 12 to express the monthly variance measure on an annualized
+scale:
+
+                                    2
+         𝑅𝑉𝑡,ann = 12 ∑𝑑∈𝑡 (𝑟𝑚,𝑑 ) , summed over all trading days 𝑑 in month 𝑡.
+
+The square root of the annualized within-month market variance is summarized in
+Exhibit 2. Returns for each formation month are fully observed before the next holding-
+month MOM payoff begins.
+
+The VIX state at month-end 𝑡 compares that month's last VIX level with the 80th
+percentile of at least 60 earlier monthly VIX observations. This expanding historical
+cutoff can be computed at each formation date without using VIX values from the
+holding month.
+
+                                                      0.80
+                                    1,    if 𝑉𝐼𝑋𝑡 > 𝑄𝑡−1   (𝑉𝐼𝑋),
+                           𝐻𝑡 = {
+                                    0,          otherwise.
+
+The composite crash-state indicator (𝐶𝑡 ) combines the slow bear-market state with the
+fast VIX state:
+
+                                    1,     if 𝐵𝑡 = 1 or 𝐻𝑡 = 1,
+                           𝐶𝑡 = {
+                                    0,    if 𝐵𝑡 = 0 and 𝐻𝑡 = 0.
+
+The composite state combines the bear indicator and the high-VIX indicator, taking a
+value of one when either applies and zero otherwise. It is defined only when both
+constituent indicators are observed. Its coverage begins in January 1995.
+Exhibit 2. Summary Statistics of Momentum Returns and Predictor Variables.
+
+      Variable            N          Mean          Std          Min          P25         Median        P75      Max
+
+       MOM               1192        0.62%        4.68%       -52.61%       -0.96%       0.79%        2.94%    18.02%
+
+        MKT              754         0.96%        4.45%       -22.59%       -1.66%       1.29%        3.79%    16.61%
+
+      𝑅𝑉sqrt,ann         754         13.84%       8.48%        2.92%        9.09%        11.56%       15.97%   93.18%
+
+        VIX              436          19.50        7.39         9.51         13.84        17.49       23.38    59.89
+
+
+Note: MOM and total market returns are monthly decimals; RV is twelve times the within-month sum of squared daily total
+
+market returns and 𝑅𝑉sqrt,ann is its square root. VIX is the final daily observation of each month.
+
+
+The full MOM series has a mean monthly return of 0.62%, a monthly standard deviation
+of 4.68%, and a minimum monthly return of −52.61%. Exhibit 2 summarizes the
+remaining observable market predictors. The main portfolio analysis is evaluated over
+256 subsequent monthly factor payoffs, not the complete 1927–2026 historical series.
+
+
+
+3. Methodology
+
+The analysis first asks what the market-state signals forecast. It then tests whether
+reducing exposure after a negative forecast improves an investor’s results, particularly
+when both the strategy and its benchmark have the same stated volatility target.
+
+3.1 Baseline Momentum Crash Model
+
+The DM-style regression predicts the next month's aggregate momentum return using
+the preceding market's bear state, annualized realized variance, and their interaction. It
+is a reduced-form factor-level relation, not a decomposition of winner and loser legs.
+
+                      𝑀𝑂𝑀𝑡+1 = 𝛼 + 𝛽1 𝐵𝑡 + 𝛽2 𝑅𝑉𝑡 + 𝛽3 (𝐵𝑡 × 𝑅𝑉𝑡 ) + 𝜀𝑡+1 .
+
+The model is fitted both from January 1966 and, for a common VIX-era comparison,
+from January 1995. Coefficients refer to aggregate momentum predictability. The bear-
+by-variance interaction need not reproduce the original security-level conditional-beta
+mechanism.
+
+3.2 Composite Volatility-State Model
+
+The composite forecast uses the bear-or-high-VIX indicator and monthly realized
+market variance. Composite estimation begins only when the expanding VIX state is
+defined, in January 1995.
+                        𝑀𝑂𝑀𝑡+1 = 𝛼 + 𝛿1 𝐶𝑡 + 𝛿2 𝑅𝑉𝑡 + 𝑢𝑡+1 .
+
+The expanding 80th-percentile VIX threshold uses earlier monthly observations and is
+held to the same forecast-origin convention as the DM risk states.
+
+3.3 Out-of-Sample Forecast Evaluation
+
+The first holding-month return is January 2005; the corresponding forecast is set at the
+end of December 2004. A model is refitted every month using earlier signal–next-return
+pairs only. DM is trained from January 1966 and the VIX composite from January 1995;
+a separate DM model begins in 1995. Each model's historical-mean benchmark uses
+precisely the same observed return targets as that model's estimation sample. There are
+256 realized holding months through April 2026.
+
+                                               𝑡
+                                            1
+                               ̂ 𝑡+1
+                               𝑀𝑂𝑀 𝐻𝑀
+                                      =       ∑ 𝑀𝑂𝑀𝑠
+                                            𝑡
+                                              𝑠=1
+
+
+Out-of-sample forecast 𝑅 2 is evaluated as:
+
+                                                 ̂ 𝑡+1 )2
+                                 ∑𝑡∈𝑂𝑂𝑆(𝑀𝑂𝑀𝑡+1 − 𝑀𝑂𝑀
+                     2
+                    𝑅𝑂𝑂𝑆 =1−                              .
+                                 ∑               ̂ 𝑡+1
+                                       (𝑀𝑂𝑀𝑡+1 − 𝑀𝑂𝑀 𝐻𝑀 2
+                                                       )
+                                    𝑡∈𝑂𝑂𝑆
+
+
+Forecasts are compared with a historical mean estimated using the same training dates.
+Full statistical results, including the Clark–West tests, appear in Appendix C (Exhibit
+24). The investment results focus on realized returns and drawdowns.
+
+3.4 Crash Classification
+
+The primary crash outcome uses a pre-evaluation fifth-percentile cutoff calculated from
+February 1995–December 2004 MOM returns (−8.65%). There are six such return
+months during January 2005–April 2026. A retrospective fifth percentile defined within
+2005–2026 is reported only for comparison, not as an ex-ante decision threshold.
+
+A forecast below zero triggers a warning at the end of the preceding month. Precision
+measures the share of warnings followed by a crash; AUC measures how well the score
+ranks crash and non-crash months. We report intervals from circular six-month block
+resampling. To assess stability, we also remove each crash month in turn, vary the block
+length and pre-2005 cutoff, and compare DM against lagged momentum and volatility
+indicators.
+
+Crash performance is evaluated against a fixed, pre-2005 loss threshold. We also
+compare the signal with simple historical-risk measures. See Appendices A–C (Exhibits
+13, 18–21, 25).
+
+A supplementary test compares forecasted fifth-percentile losses with a historical fifth-
+percentile benchmark. See Appendix A (Exhibit 14) for scores.
+
+3.5 Dynamic Momentum Timing Strategies
+
+The static factor portfolio holds one unit of the long–short MOM premium. A constant
+1.6 × position serves as a leverage-only placebo. State-dependent positions follow
+either a monthly-volatility target or a conditional mean divided by trailing momentum
+variance, always applied after the formation-month close.
+
+                                    𝑆𝑡𝑎𝑡𝑖𝑐
+                                   𝑅𝑡+1    = 𝑀𝑂𝑀𝑡+1 .
+
+For volatility scaling, the target is the sample standard deviation of the 119 MOM
+monthly returns from February 1995 through December 2004 (5.77% per month,
+approximately 20.0% annualized). The signal divides that fixed monthly target by the
+rolling standard deviation of the 12 already realized MOM monthly returns and
+truncates the weight at a cap 1 × or 2 ×. This is a deliberately specified aggregate-
+factor monthly volatility rule.
+
+                                                  𝜎∗
+                  𝑤𝑡𝐵𝑆𝐶 = min {𝑐𝑎𝑝, 𝑚𝑎𝑥 [0,            ]} ,   𝑐𝑎𝑝 = 1 𝑜𝑟 2.
+                                                𝜎̂𝑡𝑀𝑂𝑀
+
+For a cap1 rule, weights range from zero to one (0 ≤ 𝑤 ≤ 1) and cannot magnify MOM
+above a unit position. For cap2 they range from zero to two. Both are evaluated without
+re-optimizing parameters during 2005–2026; comparing them shows how leverage
+permissions alter realized strategy outcomes.
+
+                                   𝐵𝑆𝐶
+                                  𝑅𝑡+1 = 𝑤𝑡𝐵𝑆𝐶 𝑀𝑂𝑀𝑡+1 .
+
+A factor-level mean–variance signal divides the next-month mean forecast by the
+variance of the trailing 12 observed MOM returns. The core portfolios use long-only
+weights; signed forecasts remain available as historical diagnostics but are not central
+to the leverage comparison.
+                                                 𝜇̂ 𝑡+1
+                                     𝑤𝑡𝑅𝑎𝑤 =               ,
+                                                𝜎̂𝑡2,𝑀𝑂𝑀
+
+The uncapped forecast-based exposure is a diagnostic weight; a signed version is
+restricted to the interval [−1, 2], while the main long-only strategy uses exposure
+between zero and its stated cap. Weights are computed at 𝑡 from market-state forecasts
+and monthly MOM variance, then multiplied by the realized return at 𝑡 + 1.
+
+                         𝑆𝑖𝑔𝑛𝑒𝑑                                 𝜇̂ 𝑡+1
+                        𝑤𝑡        = min {𝑐𝑎𝑝, max [−1,                    ]}.
+                                                               𝜎̂𝑡2,𝑀𝑂𝑀
+
+The cap1 and cap2 long-only implementations satisfy 0 ≤ 𝑤 ≤ 1 and 0 ≤ 𝑤 ≤ 2,
+respectively.
+
+                 𝐿𝑜𝑛𝑔                              𝜇̂ 𝑡+1
+                𝑤𝑡      = min {𝑐𝑎𝑝, 𝑚𝑎𝑥 [0,               ]} , 𝑐𝑎𝑝 = 1 𝑜𝑟 2.
+                                                 𝜎̂𝑡2,𝑀𝑂𝑀
+
+The monthly factor payoff for each rule equals its predetermined exposure multiplied
+by the next realized MOM return.
+                                   𝑆𝑡𝑟𝑎𝑡𝑒𝑔𝑦
+                                  𝑅𝑡+1        = 𝑤𝑡 𝑀𝑂𝑀𝑡+1 .
+
+These are gross weighted returns of a zero-cost long–short factor. They omit the
+economic effects of borrowing, cash collateral, financing spreads, portfolio
+implementation and turnover. A 1.6 × factor payoff is a descriptive leverage
+benchmark, not a complete self-financing account balance.
+
+We also evaluate a transparent warning policy. The portfolio holds one unit of MOM
+when the previous month’s DM forecast is nonnegative and holds zero after a negative
+forecast. A half-exposure warning rule provides a softer alternative. A constant-
+exposure control holds 89.1% of MOM each month, matching the full warning rule’s
+average position. Each policy uses the same forecast formed before the holding month.
+
+For the risk-budget test, investors choose a 15% annualized volatility target before the
+evaluation period. Each month, exposure equals this target divided by the volatility
+estimated from the previous 12 MOM returns, subject to a two-unit cap (𝑤 ≤ 2). The
+DM warning overlay sets that exposure to zero when its forecast is negative. The
+benchmark uses the same risk budget and cap without the warning. We also report 12%
+and 20% target sensitivities. Realized volatility may differ from the target.
+Annualized mean return, annualized volatility, and Sharpe ratio are computed as:
+
+                                                            𝜇𝑎𝑛𝑛
+                        𝜇𝑎𝑛𝑛 = 12𝑅ˉ , 𝜎𝑎𝑛𝑛 = √12𝜎𝑅 , 𝑆𝑅 =        .
+                                                            𝜎𝑎𝑛𝑛
+
+For factor adjustment, the five-factor regression uses MOM-based strategy payoffs as
+the left-hand-side factor premium. No additional risk-free subtraction is applied to these
+already long–short payoffs.
+     𝑆𝑡𝑟𝑎𝑡𝑒𝑔𝑦
+   𝑅𝑡           = 𝛼 + 𝑏𝑀 𝑀𝐾𝑇𝑡 + 𝑏𝑆 𝑆𝑀𝐵𝑡 + 𝑏𝐻 𝐻𝑀𝐿𝑡 + 𝑏𝑅 𝑅𝑀𝑊𝑡 + 𝑏𝐶 𝐶𝑀𝐴𝑡 + 𝜖𝑡 .
+
+Paired six-month circular moving-block bootstrap intervals are computed from 5,000
+matched return resamples for selected Sharpe differences. The percentiles quantify
+sampling uncertainty. We report the resampled fraction of differences below zero and
+adjust that exploratory family of comparisons using Holm's procedure, without treating
+this fraction as a fully null-imposed test.
+
+                                   Δ𝑆𝑅 = 𝑆𝑅𝐴 − 𝑆𝑅𝐵 .
+
+Because the leverage cap directly changes the distribution of portfolio returns, the core
+comparisons cover volatility scale and DM under both caps, and against static
+momentum and a constant leveraged placebo. Volatility-matched payoffs are
+normalized by realized full-sample volatility and are explicitly descriptive rather than
+implementable real-time portfolios.
+4. Forecasting Evidence
+
+4.1 Long-Run Momentum Performance and Crash Months
+
+
+
+
+Exhibit 3. Long-Term Cumulative Performance of the Momentum Factor, 1927–2026. This figure plots
+
+the cumulative growth of one dollar invested in the Fama-French momentum factor. The vertical axis is shown
+
+on a log scale. The figure illustrates both the substantial long-run profitability of momentum and the presence
+
+of large intermittent drawdowns.
+
+The long-run MOM path contains concentrated reversals, particularly in the early 1930s.
+Exhibit 3 provides historical context for the 2005–2026 portfolio experiment; the state-
+based forecasts themselves are estimated only when their underlying market inputs exist.
+
+
+
+
+Exhibit 4. Drawdown of Static Momentum, January 2005–April 2026. Gross compounded MOM returns
+
+are indexed by realized holding month.
+
+Exhibit 4 records a 57.8% peak-to-trough drawdown in unit-exposure momentum. This
+episode is a useful risk benchmark for the cap1, cap2, and fixed-leverage comparisons
+in Section 5.
+
+Exhibit 5. Largest Historical Momentum Crash Months.
+
+       Date          MOM        MKT           MKT𝟐𝟒𝒎           Bear       VIX           VIXhi   Composite      SENT6
+
+     8/31/1932      -52.61%       -              -               -          -             -         -             -
+
+     7/31/1932      -45.74%       -              -               -          -             -         -             -
+
+     4/30/2009      -34.34%    10.18%         -36.89%            1        36.50           1         1           -0.65
+
+     9/30/1939      -31.45%       -              -               -          -             -         -             -
+
+     1/31/2001      -25.35%    3.79%           10.72%            0        22.02           0         0           1.67
+
+     6/30/1938      -24.87%       -              -               -          -             -         -             -
+
+     6/30/1931      -17.60%       -              -               -          -             -         -             -
+
+     4/30/1933      -17.40%       -              -               -          -             -         -             -
+
+    11/30/2002      -16.43%    6.08%          -24.51%            1        27.50           1         1           -0.27
+
+     1/31/2023      -16.21%    6.95%           6.24%             0        19.40           0         0           0.94
+
+     1/31/1975      -13.80%    14.25%         -31.52%            1          -             -         -           -2.08
+
+     2/28/1931      -13.58%       -              -               -          -             -         -             -
+
+    11/30/2020      -12.55%    12.45%          40.32%            0        20.57           0         0           0.13
+
+     5/31/2009      -12.53%    5.20%          -35.95%            1        28.92           1         1           -0.66
+
+     3/31/2009      -11.83%    9.03%          -40.47%            1        44.14           1         1           -0.56
+
+     7/31/1973      -11.67%    5.68%           12.92%            0          -             -         -           -0.73
+
+     1/31/1931      -11.10%       -              -               -          -             -         -             -
+
+     5/31/2003      -10.75%    6.14%          -18.37%            1        19.47           0         1           -0.48
+
+     1/31/1932      -9.94%        -              -               -          -             -         -             -
+
+     4/30/1938      -9.85%        -              -               -          -             -         -             -
+
+
+Note: This table reports the worst monthly returns of the Fama-French momentum factor over the full available sample.
+
+Market-state variables are reported only when available in the public-data pipeline. Early crash months before the Fama-
+
+French market factor sample are left blank rather than classified as non-bear months.
+
+
+Exhibit 5 records the worst individual momentum-return months across the long
+historical record. Observations before the start of the five-factor market series do not
+receive constructed bear-market states.
+
+April 2009 is the most severe market-era observation in Exhibit 5: MOM falls 34.34%
+while the market gains 10.18%. The adverse market conditions around the episode
+motivates the separate analysis of loss ranking, rather than assuming that a regression
+has explained the short-loser mechanism.
+Exhibit 6. Severity of Historical Momentum Crash Episodes. This figure visualizes the largest monthly
+
+losses of the Fama-French momentum factor identified in Exhibit 5. It highlights the concentration of extreme
+
+negative momentum returns in a small number of episodes.
+
+The large-loss episodes in Exhibit 6 are sparse and unevenly distributed. This
+concentration makes both forecast-error averages and conventional sampling inference
+sensitive to the particular evaluation period.
+
+4.2 In-Sample Market-State Regressions
+
+Longer DM training produces a negative association between prior bear markets and
+subsequent momentum returns. However, a regression coefficient is not a trading rule.
+Detailed estimates are reported in Appendix C. The estimates are given in Exhibit 22.
+
+The VIX-based composite adds little evidence of stable return prediction. We therefore
+evaluate the financial effect of changing exposure rather than treating a regression result
+as proof of timing skill.
+
+For investors, the main questions are whether warnings precede large losses and
+whether acting on those warnings improves results after missed opportunities are
+counted.
+
+4.3 Recent-Sample Market-State Regressions
+
+More recent market-state regressions are also mixed. The period includes several large
+momentum reversals, but the signal–return relationship is not stable enough to support
+an unconditional forecast claim. Appendix C provides the estimates. Exhibit 23 reports
+the recent coefficients.
+
+We use the more recent years as a separate portfolio performance check in Section 5.
+
+4.4 Out-of-Sample Mean Forecast Accuracy
+
+With training beginning in 1966, the DM model comes close to matching the historical
+mean for average-return forecasting. Starting the same model in 1995 makes its
+forecasts substantially less accurate. The composite model also falls short of the mean
+benchmark. Detailed results are in Appendix C. Exhibit 24 provides the forecast-error
+comparison.
+
+Poor average-return accuracy does not rule out information about unusual downside
+months. That is why we also examine loss ranking and the consequences of acting on a
+warning.
+
+4.5 Lower-Tail Crash Ranking
+
+The fixed loss cutoff is −8.65%, set using observations before 2005. The long-history
+DM score has a sample AUC of 0.905, based on just six crash months. This is
+preliminary evidence of tail ranking, not a reliable estimate of future hit rates. Its
+warning rule identifies three of the six crashes. Exhibit 25 gives the full classification
+and ranking results.
+
+Dropping each crash month in turn produces AUC values between 0.889 and 0.930.
+However, a simple market-volatility score also achieves an AUC of 0.885. Results
+change with the definition of a crash. See Appendix B: Exhibits 18 (leave-one-out), 19
+(cutoffs), 20 (benchmarks), and 21 (intervals).
+
+A ranking score has value only if an investor can use it. Section 5 tests a rule that cuts
+exposure after a warning, with its forgone returns on false alarms shown alongside its
+crash protection.
+
+4.6 Conditional Fifth-Percentile Forecasts
+
+Forecast-based estimates of the lower 5% of returns show small improvements over
+historical cutoffs. These results are supplementary and are summarized in Appendix A.
+The corresponding loss scores are in Exhibit 14.
+5. Leverage, Exposure Controls, and Momentum Portfolio Outcomes
+
+5.1 Gross Portfolio Performance under 1 × and 2 × Caps
+
+Exhibit 7. OOS Momentum Strategy Performance, January 2005–April 2026
+
+                                   Mean        Vol                   Max         Mean
+       Strategy           N                             Sharpe                             𝟐 × cap hit   FF5 alpha
+                                    𝒑.a.      𝒑.a.                drawdown       weight
+
+      Static 1 ×         256       2.04%      15.1%      0.135      -57.8%        1.00        0.0%         4.49%
+
+    Constant 1.6 ×       256       3.27%      24.2%      0.135      -78.4%        1.60        0.0%         7.18%
+
+     Vol-scale cap1      256       2.72%      14.0%      0.194      -46.6%        0.97        0.0%         5.06%
+
+  DM (1966) long cap1    256       3.78%      13.2%      0.286      -40.7%        0.89        0.0%         5.87%
+
+  DM (1995) long cap1    256       2.70%      13.1%      0.207      -49.0%        0.84        0.0%         4.52%
+
+  Composite long cap1    256       2.46%      12.3%      0.200      -40.3%        0.88        0.0%         4.06%
+
+     Vol-scale cap2      256       7.11%      21.1%      0.336      -46.7%        1.63        46.9%       10.15%
+
+  DM (1966) long cap2    256       9.23%      23.4%      0.394      -47.0%        1.77        87.5%       12.65%
+
+  DM (1995) long cap2    256       6.99%      22.5%      0.311      -62.6%        1.65        77.3%        9.83%
+
+  Composite long cap2    256       6.17%      22.2%      0.278      -49.9%        1.66        71.9%        8.77%
+
+
+Note: All returns are gross MOM-factor payoffs (256 months). Static 1 × and constant 1.6 × are fixed-exposure
+
+benchmarks. The monthly volatility rule and long-only factor forecasts are evaluated under cap1 and cap2 using their
+
+prior-month signals. Maximum drawdown is computed from compounded factor payoffs; financing and execution costs are
+
+excluded.
+
+
+From January 2005 to April 2026, unit-exposure MOM earns 2.04% a year with 15.1%
+volatility, Sharpe 0.135, and maximum drawdown −57.8%. Constant 1.6-fold exposure
+leaves Sharpe unchanged and deepens drawdown to −78.4%. Exhibit 7 compares the
+main fixed-exposure and dynamic strategies.
+
+The one-unit volatility rule has Sharpe 0.194 and maximum drawdown −46.6%.
+Raising its cap to two raises Sharpe to 0.336 but also increases annualized volatility to
+21.1%. The strategy holds an average weight of 1.63, and its upper cap binds in 46.9%
+of months.
+
+With a one-unit cap, the 1966-trained DM rule earns Sharpe 0.286 and has a maximum
+drawdown of −40.7%. The two-unit version earns Sharpe 0.394 but carries 23.4%
+annual volatility. Its average position is 1.77 units, and the upper cap binds in 87.5% of
+months. Higher Sharpe does not mean lower total risk.
+
+The 1995-trained DM version performs less well under the two-unit cap: its maximum
+drawdown is −62.6%, versus −57.8% for static momentum. The next comparison keeps
+the risk budget fixed and tests whether negative-return warnings help.
+
+Factor-adjusted alpha is computed on the MOM premium itself, using five-factor
+controls without a second risk-free subtraction. Even positive sample alpha does not
+address financing, factor replicability or transaction costs.
+
+
+
+
+Exhibit 8. Cumulative Gross Momentum Payoffs and Leverage Placebo, January 2005–April 2026.
+
+Wealth indices begin at one.
+
+Exhibit 8 includes a constant-leverage comparator. Fixed gearing does not add
+predictive information and suffers greater compounding damage in large negative
+months, while state-dependent cap1 and cap2 payoffs follow different exposure paths.
+Exhibit 9. Realized Gross Sharpe Ratios under Different Exposure Limits, January 2005–April 2026.
+
+Exhibit 9 separates cap1 from cap2 and displays the unchanged Sharpe under constant
+leverage. Risk-adjusted gross outcomes can differ under conditional scaling even
+though pure fixed leverage cannot change Sharpe.
+
+5.2 Volatility-Matched Comparison
+
+Matching realized volatility after the sample ends makes exposures directly comparable,
+but the scaling ratio could not have been known in advance. The full-sample matched
+results are reported in Appendix D. Section 5.4 instead compares portfolios that use the
+same risk target and only past return data. The retrospective risk-normalized results are
+in Exhibit 26.
+
+Fixed leverage increases the size of returns and losses without changing gross Sharpe.
+A warning rule changes when the portfolio holds risk. Its economic value is best
+measured against a rule that follows the same volatility budget but ignores the warning.
+
+The final 28 months materially affect average returns. Exhibit 15 shows that static
+MOM's Sharpe rises from 0.042 through December 2023 to 0.135 through April 2026;
+headline performance comparisons should therefore not be generalized from a single
+endpoint.
+
+5.3 Paired Sharpe Difference Inference
+
+Sharpe comparisons are sensitive to rare crash months. The strategy differences are not
+statistically secure after allowing for multiple tests. Appendix D contains confidence
+intervals and formal comparisons; the main text focuses on exposure, returns, and
+drawdowns. Exhibit 27 reports the paired differences and their uncertainty ranges.
+
+Comparing DM cap1 to DM cap2 gives a sample Sharpe difference of −0.108 [−0.238,
+0.007]; the cap2 advantage is not securely established at conventional two-sided levels.
+The 1 × and 2 × rules also expose very different levels of loss risk and leverage,
+which a Sharpe difference alone does not fully summarize.
+
+In particular, the two-unit cap produces stronger returns in this sample while allowing
+much greater risk. The one-unit cap and 15% risk-budget rules are useful practical
+alternatives.
+Additional inference and confidence intervals are in Appendix D (Exhibit 27). The
+investor-facing results below compare matched risk budgets and distinguish correct
+warnings from missed losses and false alarms.
+
+5.4 Crash Warnings with an Ex-Ante Risk Budget
+
+The signal is a negative DM forecast made at the end of the previous month. A simple
+rule holds no momentum after a warning and one unit otherwise. With the 1966-trained
+model, it issues 28 warnings and correctly identifies three of six crash months. The
+correct calls are May 2009 (−12.53%), August 2009 (−9.10%), and January 2023
+(−16.21%). It misses March 2009 (−11.83%), April 2009 (−34.34%), and November
+2020 (−12.55%).
+
+Exhibit 10 compares the warning strategies. The three correct calls avoid a combined
+−37.84 percentage points of momentum returns. The other 25 warnings are not crash
+months, and the MOM returns on those dates sum to +6.42 points—returns lost by
+going to cash. The shorter-history DM model gives 40 warnings, hits the same three
+crashes, and forgoes +19.68 points across its other 37 warning months. These sums are
+not compounded investment returns.
+
+Exhibit 10. Crash-Warning and Ex-Ante Risk-Budget Strategies, 2005–2026
+
+           Strategy             Mean p.a.    Vol p.a.   Sharpe   Max drawdown   Mean weight
+
+
+           Static 1×             2.04%       15.1%      0.135        -57.8%        1.00
+
+
+       Constant 0.891×           1.82%       13.5%      0.135        -53.1%        0.89
+
+
+       DM warning 0×             3.51%       13.7%      0.256        -45.0%        0.89
+
+
+       DM warning 0.5×           2.78%       14.1%      0.197        -51.2%        0.95
+
+
+        15% risk only            6.31%       17.4%      0.362        -36.8%        1.40
+
+
+    15% risk + DM warning        7.54%       16.4%      0.460        -32.2%        1.32
+
+
+    15% risk + half warning      6.92%       16.7%      0.416        -33.5%        1.36
+
+
+   15% risk + DM continuous      7.59%       16.3%      0.465        -31.4%        1.32
+
+    DM (1995) warning 0×         2.89%       13.3%      0.218       −49.5%         0.84
+
+                                                                                   1.24
+ 15% risk + DM (1995) warning    7.02%       15.5%      0.452       −37.8%
+Note: Annualized returns and volatility are based on 256 monthly gross factor payoffs. A warning reduces next-month
+
+exposure to zero following a negative DM forecast. The 15% volatility-budget portfolios set exposure using the preceding
+
+12 monthly MOM returns, capped at two units. Results exclude financing and trading costs.
+
+
+The shared 15% annualized risk target is fixed in advance; each month, exposure is
+determined by the previous 12 months of MOM volatility and capped at 2×. With the
+1966 DM signal, risk-target Sharpe rises from 0.362 to 0.460 and drawdown falls from
+−36.8% to −32.2%. The 1995 DM signal gives Sharpe 0.452 but drawdown −37.8%.
+The benefit is concentrated in the three correctly warned crash months. If those three
+months are removed from both portfolios, the no-warning 15% risk-target Sharpe is
+0.472, versus 0.463 with the 1966 warning overlay. The improvement in risk-adjusted
+returns therefore disappears. The overall Sharpe difference is also statistically uncertain;
+related tests appear in Appendix D (Exhibit 27).
+
+The two sample periods tell a similar, more qualified story. The 1966 warning overlay
+has virtually no Sharpe advantage in 2005–2012, although it reduces drawdown. Its
+return advantage occurs mainly in 2013–2026. The 1995 warning overlay does worse
+than the no-warning risk-budget strategy in 2005–2012. The period-by-period results
+are reported below. Exhibit 11 reports these comparisons on matched dates.
+
+Exhibit 11. Risk-Budget and Warning Results by Market Period, 2005–2026
+
+   Period                 Rule               Return p.a.          Vol p.a.            Sharpe          Max drawdown
+
+ 2005–2012           15% risk budget            6.13%              17.9%               0.343              −36.8%
+
+ 2005–2012         + DM 1966 warning            5.94%              17.5%               0.339              −32.2%
+
+ 2005–2012         + DM 1995 warning            4.80%              17.1%               0.281              −37.8%
+
+ 2013–2026           15% risk budget            6.41%              17.2%               0.373              −27.9%
+
+ 2013–2026         + DM 1966 warning            8.50%              15.7%               0.542              −22.8%
+
+ 2013–2026         + DM 1995 warning            8.35%              14.6%               0.574              −22.8%
+
+Note: Every strategy targets 15% annualized volatility using information available before the holding month and
+
+caps exposure at 2×. Risk budget is the no-warning benchmark. Drawdowns are reset to the beginning of each
+
+subperiod. All figures are gross of costs.
+
+
+5.5 Exposure Caps and Volatility Targets
+
+The volatility-scaling target is fixed at the pre-2005 monthly standard deviation of
+5.77% and then applied to subsequent returns. With a two-unit cap, its average position
+is 1.63 and 46.9% of months are at the maximum. The 1966-trained DM cap2 rule
+averages 1.77 units and reaches its maximum in 87.5% of months. The result is higher
+overall exposure, not a guarantee of lower portfolio volatility: the volatility-scaling
+cap2 rule realizes 21.1% annualized volatility versus 15.1% for static MOM.
+
+5.6 Sample-Endpoint Sensitivity
+
+The main sample runs to April 2026. Over the shorter 2005–2023 window in Exhibits
+15–16 (Appendix A), static momentum has Sharpe 0.042 rather than 0.135. The long-
+history DM cap1 Sharpe changes from 0.202 to 0.286. Results should be judged across
+market periods, not a single end date.
+
+
+
+6. Discussion and Conclusion
+
+Leverage and timing serve different purposes. Constant leverage makes gains and
+losses larger but leaves gross Sharpe unchanged. Cutting exposure after a negative
+forecast changes the months in which risk is held. The main investor test is whether that
+decision improves outcomes at a shared volatility target.
+
+The evidence is mixed. The long-history DM score offers preliminary crash-ranking
+information, but only six extreme losses occur and market volatility ranks them nearly
+as well. The warning strategy avoids three crashes while missing three others, including
+April 2009. It loses return opportunities in non-crash warning months.
+
+For the full sample, the 1966-trained warning rule improves Sharpe and drawdown at
+the 15% risk target. Its Sharpe advantage disappears when the three correctly warned
+crash months are excluded; it is also uneven across subperiods. The 1995-trained rule
+adds more false alarms and is weaker in the earlier period.
+
+The size of the exposure cap matters. The two-unit versions often remain close to full
+leverage and cannot be described as low-risk portfolios. A fixed risk budget makes the
+comparison more useful for an investor than a ranking of historical Sharpe ratios alone.
+
+The figures are gross factor payoffs. A live investment would also face trading,
+financing, and collateral costs (Korajczyk and Sadka, 2004; Lesmond, Schill, and Zhou,
+2003). The analysis does not estimate those costs or decompose the winner and loser
+legs.
+Momentum crash warnings may help an investor manage exposure, but their value is
+episodic. They should be evaluated against simple risk controls, with missed crashes,
+false alarms, and realistic leverage limits visible in the same comparison.
+
+Appendix A. Supplementary Forecasts and Historical Comparisons
+
+Appendix A reports supplementary forecasting results, sample-window checks, and
+historical comparisons. Main results use January 2005–April 2026 holding-month
+returns. Exhibits 13 and 14 contain the additional crash-label and tail-loss checks;
+Exhibit 16 summarizes historical exposure comparisons.
+
+Historical sentiment specifications use the six-month moving average SENT6𝑡 =
+1
+    ∑5𝑘=0 SENT_ORTH𝑡−𝑘 . T he s entiment -only model regresses MOM𝑡+1 on an
+6
+
+intercept and SENT6𝑡 ; t he h istorical c ombined m odel u ses Composite𝑡 , 𝑅𝑉𝑡 , a nd
+SENT6𝑡 . Recursive training is confined to the 1995-era common sample and evaluation
+ends in December 2023. Reported sentiment outcomes are retrospective associations
+rather than contemporaneously published trading signals. Exhibit 12 reports the
+sentiment-era forecasts.
+
+Exhibit 12. Historical Sentiment and Combined Forecasting, 2005–2023
+
+      Historical model                     N                       OOS 𝑹𝟐                   RMSE            CW one-sided 𝒑
+
+       Historical mean                     228                     0.00%                    4.51%                   —
+
+               DM                          228                     -8.68%                   4.70%                  0.588
+
+         Composite                         228                     -8.64%                   4.70%                  0.607
+
+          Sentiment                        228                     0.97%                    4.48%                  0.120
+
+          Combined                         228                     -7.64%                   4.68%                  0.456
+
+Note: Retrospective, 228-month expanding-window models with a common VIX-era start. These historical sentiment series
+
+do not establish released-at-the-time information. Clark–West 𝑝-values are one-sided HAC results.
+
+
+Exhibit 13. Crash-Event Definitions, ROC AUC Intervals, and Chance Precision
+
+        Rule                 Model               Crash base rate     Hits / warnings   Precision    Lift   AUC      95% AUC CI
+
+       Fixed             DM (1966 train)             2.34%                  3/28        10.7%       4.57   0.905     [0.80,0.97]
+
+       Fixed             DM (1995 train)             2.34%                  3/40         7.5%       3.20   0.830     [0.74,0.93]
+
+       Fixed          Composite (1995 train)         2.34%                  0/19         0.0%       0.00   0.693     [0.51,0.84]
+
+    Retrospective        DM (1966 train)             5.08%                  3/28        10.7%       2.11   0.762     [0.60,0.88]
+
+    Retrospective        DM (1995 train)             5.08%                  4/40        10.0%       1.97   0.736     [0.61,0.84]
+      Rule                  Model                 Crash base rate     Hits / warnings     Precision      Lift      AUC        95% AUC CI
+
+  Retrospective      Composite (1995 train)           5.08%                1/19             5.3%         1.04      0.702       [0.59,0.82]
+
+
+Note: Market-only 2005–2026 outcomes. Fixed: cutoff estimated before 2005; retrospective: within-sample 5th percentile.
+
+Confidence intervals are 3,000 six-month block-bootstrap percentiles; chance 𝑝-value conditions on the warning count.
+
+
+Exhibit 14. Recursive 5% Quantile Pinball Scores
+
+             Model                            N                5% quantile loss          Unconditional loss              Pinball skill
+
+  Composite (1995 train)                    256                     0.00582                   0.00608                       4.25%
+
+      DM (1966 train)                       256                     0.00580                   0.00589                       1.49%
+
+      DM (1995 train)                       256                     0.00577                   0.00608                       5.06%
+
+Note: Mean forecast plus recursively estimated residual 5th percentile is compared with the model-specific training-sample
+
+unconditional 5th percentile. Smaller loss is better.
+
+
+Exhibit 15. Sensitivity to the Evaluation End Date
+
+      End                   Strategy                      N                   Vol 𝒑.a.                Sharpe             Max drawdown
+
+    2023-12                 Static 1 ×                   228                   15.5%                   0.042                 -57.8%
+
+    2023-12              Constant 1.6 ×                  228                   24.8%                   0.042                 -78.4%
+
+    2023-12               Vol-scale cap1                 228                   14.3%                   0.099                 -46.6%
+
+    2023-12            DM (1966) long cap1               228                   13.5%                   0.202                 -40.7%
+
+    2023-12               Vol-scale cap2                 228                   21.2%                   0.242                 -46.7%
+
+    2023-12            DM (1966) long cap2               228                   23.6%                   0.310                 -47.0%
+
+    2026-04                 Static 1 ×                   256                   15.1%                   0.135                 -57.8%
+
+    2026-04              Constant 1.6 ×                  256                   24.2%                   0.135                 -78.4%
+
+    2026-04               Vol-scale cap1                 256                   14.0%                   0.194                 -46.6%
+
+    2026-04            DM (1966) long cap1               256                   13.2%                   0.286                 -40.7%
+
+    2026-04              Vol-scale cap2                  256                   21.1%                   0.336                 -46.7%
+
+    2026-04          DM (1966) long cap2                 256                   23.4%                   0.394                 -47.0%
+
+Note: Both windows begin January 2005; the first ends December 2023 (228 months), the second April 2026 (256 months).
+
+All portfolio models use the same fixed pre-2005 target.
+
+
+Exhibit 16. Historical 2005–2023 Weight and Risk Comparison
+
+    Historical                                                                                                                  Max
+                               Strategy                     N           Mean 𝒑.a.             Vol 𝒑.a.          Sharpe
+     window                                                                                                                  drawdown
+
+     2023-12                   Static 1 ×                  228             0.65%               15.5%            0.042          -57.8%
+
+     2023-12                 Constant 1.6 ×                228             1.05%               24.8%            0.042          -78.4%
+
+     2023-12                 Vol-scale cap1                228             1.42%               14.3%            0.099          -46.6%
+
+     2023-12              DM (1966) long cap1              228             2.72%               13.5%            0.202          -40.7%
+   Historical                                                                                                Max
+                            Strategy                N          Mean 𝒑.a.       Vol 𝒑.a.       Sharpe
+    window                                                                                                drawdown
+
+    2023-12               Vol-scale cap2           228           5.14%           21.2%        0.242         -46.7%
+
+    2023-12            DM (1966) long cap2         228           7.31%           23.6%        0.310         -47.0%
+
+Note: Selected 2005–2023 factor strategies use cap1/cap2 and the fixed leverage placebo. The primary evaluation endpoint
+
+is April 2026; this historical window is displayed for comparability.
+
+
+
+
+Exhibit 17. Historical VIX and Six-Month Sentiment, Descriptive Comparison. The VIX level reflects
+
+market volatility states; the historical sentiment series is displayed without an assertion about publication-
+
+timestamp availability.
+
+
+
+
+Appendix B. Crash-Ranking Sensitivity
+
+All ranking signals use values known by the preceding month-end. Thresholds come
+from the February 1995–December 2004 MOM return distribution. Leave-one-event-
+out values recompute AUC after deleting one crash month. Bootstrap intervals account
+for serial dependence through circular resampling. Exhibit 17 shows the VIX and
+sentiment series. Exhibits 18–21 report omitted-event checks, threshold sensitivity,
+simple risk benchmarks, and confidence intervals by resampling block length.
+
+Exhibit 18. Leave-One-Crash-Out AUC for the 1966-Trained DM Score
+
+         Excluded crash month                            MOM return                       AUC after exclusion
+
+
+                2009-03                                    -11.83%                               0.906
+       Excluded crash month                  MOM return               AUC after exclusion
+
+
+                2009-04                        -34.34%                       0.909
+
+
+                2009-05                        -12.53%                       0.889
+
+
+                2009-08                        -9.10%                        0.893
+
+
+                2020-11                        -12.55%                       0.930
+
+
+                2023-01                        -16.21%                       0.902
+
+
+The leave-one-out AUC ranges from 0.889 to 0.930. The score does not depend on a
+single crash month, but the events are concentrated in a few market episodes. Exhibit
+18 lists each omitted event.
+
+Exhibit 19. AUC under Pre-2005 Crash Thresholds
+
+  Pre-2005 quantile               Cutoff       Crashes        AUC                95% block CI
+
+
+        2.5%                      -9.42%          5           0.890              [0.769, 0.957]
+
+
+        5.0%                      -8.65%          6           0.905              [0.804, 0.964]
+
+
+        7.5%                      -8.06%          7           0.900              [0.812, 0.955]
+
+
+       10.0%                      -5.55%         15           0.752              [0.608, 0.863]
+
+
+An event cutoff at the 10th historical percentile reduces AUC to approximately 0.75.
+Results therefore depend on what an investor calls an extreme loss. Exhibit 19 shows
+the complete sensitivity range.
+
+Exhibit 20. DM and Simple Historical-Risk Ranking Scores
+
+            Lagged score                   Fixed-cutoff AUC             95% block CI
+
+
+               DM (1966)                        0.905                    [0.796, 0.965]
+
+
+         Prior MOM month                        0.665                    [0.082, 0.953]
+
+
+       Trailing MOM volatility                  0.844                    [0.513, 0.983]
+
+
+       Market realized variance                 0.885                    [0.745, 0.956]
+
+
+        Prior 12-month MOM                      0.437                    [0.043, 0.768]
+
+
+Market realized variance ranks the six crash months almost as well as the DM forecast.
+The paired AUC difference is 0.020, with a six-month block-bootstrap interval of
+roughly [−0.064, 0.174]. Exhibit 20 compares the simple indicators.
+Exhibit 21. AUC Bootstrap Confidence Intervals by Block Length
+
+         Months per block                   DM AUC               95% block CI
+
+
+                3                             0.905              [0.824, 0.966]
+
+
+                6                             0.905              [0.804, 0.964]
+
+
+               12                             0.905              [0.805, 0.970]
+Appendix C. Detailed Forecasting Results
+
+Exhibits 22 and 23 show regression estimates with Newey and West (1987) standard
+errors. Exhibit 24 compares return forecasts; Exhibit 25 evaluates crash-event ranking.
+
+Exhibit 22. Factor-Level Conditional Return Regressions, Alternative Training Samples
+
+        Period                 Model              N            𝑩𝒕               𝑹𝑽𝒕        𝑩𝒕 × 𝑹𝑽𝒕      𝑪𝒕         Adj. 𝑹𝟐
+
+    Long 1966–2026                 DM            723         -0.0143           -0.0443      -0.0135      —           0.020
+
+                                                             (-2.14)           (-1.48)      (-0.19)
+
+    VIX 1995–2026                  DM            375         -0.0142           -0.0833      0.0216       —           0.017
+
+                                                             (-1.35)           (-1.17)      (0.22)
+
+    VIX 1995–2026             Composite          375           —               -0.0829        —        -0.0026       0.011
+
+                                                                               (-1.38)                 (-0.38)
+
+
+Note: Six-lag Newey–West HAC 𝑡-statistics appear in parentheses. The dependent variable is next-month MOM; RV is
+
+annualized within-month squared daily market returns. DM in 1966–2026 uses all available market states, while VIX-
+
+composite and matched DM begin in 1995.
+
+
+Exhibit 23. Market-State Regressions, January 2014–March 2026
+
+            Period                      Model          N               𝑩𝒕         𝑹𝑽𝒕       𝑩𝒕 × 𝑹𝑽𝒕          𝑪𝒕     Adj. 𝑹𝟐
+
+      Recent 2014–2026                   DM            147          -0.0340      -0.0241     -0.0092          —        0.033
+
+                                                                    (-1.41)      (-0.26)     (-0.10)
+
+      Recent 2014–2026               Composite         147             —         -0.0446       —          -0.0096      0.010
+
+                                                                                 (-1.54)                  (-0.74)
+
+
+Note: OLS estimates use six-lag Newey–West 𝑡- statistics on 147 forecast-formation observations. The realized MOM
+
+targets extend through April 2026.
+
+
+Exhibit 24. Recursive Return Forecasts, January 2005–April 2026
+
+                          Training                                             Matched                              CW one-
+        Model                            N       OOS 𝑹𝟐         RMSE                        MAE        CW 𝒕
+                           start                                              mean RMSE                              sided 𝒑
+
+    DM (1966 train)       1966-01       256      -0.22%         4.39%           4.39%       2.94%       0.81          0.209
+
+    DM (1995 train)       1995-01       256      -8.33%         4.56%           4.38%       3.02%       -0.22         0.586
+
+ Composite (1995 train)   1995-01       256      -8.40%         4.56%           4.38%       2.99%       -0.30         0.617
+
+
+Note: Predictions formed at the preceding month-end are tested on 256 realized MOM holding months. Every OOS 𝑅2
+
+uses a historical mean trained on exactly the same eligible signal–return pairs as its model. The DM long-history sample
+
+starts in January 1966; the DM/composite common comparison starts in January 1995. One-sided Clark–West 𝑝-values
+
+use six-lag HAC statistics.
+    Exhibit 25. Fixed and Retrospective Crash-Event Ranking, January 2005–April 2026
+
+                                                                  True                 Base                        95% AUC        Chance
+ Threshold              Model             Events     Warnings             Precision            Lift       AUC
+                                                                  hits                 rate                            CI           𝒑
+
+   Fixed            DM (1966 train)         6            28        3       10.7%       2.3%    4.57       0.905   [0.796,0.965]   0.019
+
+   Fixed            DM (1995 train)         6            40        3        7.5%       2.3%    3.20       0.830   [0.737,0.933]   0.051
+
+   Fixed         Composite (1995 train)     6            19        0        0.0%       2.3%    0.00       0.693   [0.509,0.836]   1.000
+
+Retrospective       DM (1966 train)         13           28        3       10.7%       5.1%    2.11       0.762   [0.602,0.877]   0.159
+
+Retrospective       DM (1995 train)         13           40        4       10.0%       5.1%    1.97       0.736   [0.607,0.841]   0.127
+
+Retrospective    Composite (1995 train)     13           19        1        5.3%       5.1%    1.04       0.702   [0.594,0.817]   0.642
+
+
+    Note: The fixed threshold is the pre-2005 MOM fifth percentile (−8.65%, 6 events). A retrospective OOS fifth percentile
+
+    (−6.02%, 13 events) is included as a sensitivity definition. AUC is computed from the negative continuous forecast; its 95%
+
+    percentile interval comes from 3,000 six-month circular block-bootstrap resamples. Chance p assumes exchangeable alert
+
+    months and is not adjusted for searching across models.
+
+
+
+
+    Appendix D. Risk Matching and Sharpe-Ratio Inference
+
+    Exhibit 26 reports volatility-normalized strategies; Exhibit 27 reports paired Sharpe
+    comparisons.
+
+    Exhibit 26. Volatility-Normalized Gross Payoffs, January 2005–April 2026
+
+                                                                                Matched mean          Matched      Matched max
+                  Strategy                 Ex-post scale        Matched vol
+                                                                                      𝒑.a.            Sharpe        drawdown
+
+                Vol-scale cap1                   1.078            15.1%               2.94%            0.194           -49.5%
+
+           DM (1966) long cap1                   1.140            15.1%               4.31%            0.286           -45.7%
+
+           DM (1995) long cap1                   1.158            15.1%               3.13%            0.207           -55.2%
+
+             Composite long cap1                 1.226            15.1%               3.02%            0.200           -47.5%
+
+                Vol-scale cap2                   0.715            15.1%               5.08%            0.336           -35.3%
+
+           DM (1966) long cap2                   0.645            15.1%               5.95%            0.394           -32.0%
+
+           DM (1995) long cap2                   0.673            15.1%               4.70%            0.311           -46.4%
+
+             Composite long cap2                 0.680            15.1%               4.19%            0.278           -36.4%
+
+    Note: Each strategy is multiplied by one ex-post constant chosen to match its full-sample annualized volatility to the 15.11%
+
+    realized volatility of static MOM. The normalization is diagnostic, not an investable rule because the scaling factor uses
+
+    the completed evaluation sample. Sharpe remains unchanged by positive constant scaling.
+Exhibit 27. Paired Block-Bootstrap Sharpe Differences, January 2005–April 2026
+
+                                                                                    95%       95% CI        Holm tail
+         Strategy                Benchmark           𝜟Sharpe      Tail fraction
+                                                                                   CI low      high          fraction
+
+      Vol-scale cap2               Static 1 ×          0.201          0.026        -0.001      0.362          0.314
+
+      Vol-scale cap1               Static 1 ×          0.059          0.140        -0.023      0.126          1.000
+
+   DM (1966) long cap2             Static 1 ×          0.258          0.053        -0.040      0.504          0.579
+
+   DM (1966) long cap1             Static 1 ×          0.150          0.070        -0.047      0.347          0.704
+
+   DM (1995) long cap2             Static 1 ×          0.176          0.133        -0.110      0.414          1.000
+
+   DM (1995) long cap1             Static 1 ×          0.072          0.242        -0.137      0.311          1.000
+
+   Composite long cap2             Static 1 ×          0.142          0.201        -0.137      0.395          1.000
+
+   Composite long cap1             Static 1 ×          0.065          0.325        -0.154      0.253          1.000
+
+   DM (1966) long cap2          Vol-scale cap2         0.057          0.318        -0.145      0.296          1.000
+
+   DM (1966) long cap1          Vol-scale cap1         0.091          0.113        -0.044      0.290          1.000
+
+   DM (1966) long cap1       DM (1966) long cap2       -0.108         0.777        -0.238      0.007          1.000
+
+      Vol-scale cap1            Vol-scale cap2         -0.142         0.979        -0.255      -0.003         1.000
+
+Note: Differences are based on the 256 paired holding months, 5,000 circular bootstrap replications with six-month blocks,
+
+and 95% percentile intervals. Tail fractions count bootstrap Sharpe differences ≤ 0; Holm adjustment is computed across
+
+the twelve comparisons. No null-imposed bootstrap 𝑝-value is claimed.
+Author Information
+
+Dr. Xuan Feng, PhD, CFA, FRM, FDP, PMP, was the main author and primarily
+responsible for methodology design, data collection and quantitative analysis,
+manuscript writing, editing, and supervision. Dr. Feng currently works as a model risk
+quant in a leading global investment bank. And he holds a PhD in Finance from EDHEC
+Business School, France. His research interests include empirical asset pricing,
+portfolio construction, investment strategies, asset allocation, hedge funds, and
+financial risk management, with his work closely tied to practical investment problems
+— particularly factor investing, investment signals, risk-controlled portfolio design,
+strategy evaluation, and the implementation of systematic investment approaches. A
+collectioni of his research papers about quantitative finance, investment and portfolio
+strategies is available at https://github.com/XUAN-FENG9/Quant-Finance-and-
+Investment-Research. Dr. Feng is also a financial engineering practitioner with
+expertise in fixed income, quantitative pricing, and interest-rate derivatives. He has
+developed a widely used, publicly available GitHub tutorial repository (Rates-Pricing-
+Quant-Library)ii on interest-rate model pricing, serving as a comprehensive learning
+resource for interest-rate models and related derivative pricing frameworks —
+reflecting his broader interest in bridging rigorous quantitative finance theory with
+practical model implementation. Further information is available on the author's
+LinkedIn profileiii.
+
+Linghan Huang is a doctoral researcher at Department of Finance of ISCTE Business
+School, Lisbon, Portugal. His research interest covers financial economics, portfolio
+management, and asset pricing. He contributed to this research through sentiment
+analysis, robustness analysis and manuscript revision. More of his research is available
+at LingHan Huang (0009-0009-9801-7532) - ORCID.
+
+Zhuohang Li, CFA, FRM, is a doctoral researcher at HHL Leipzig Graduate School of
+Management. His research focuses on active investment management, particularly
+factor investing, portfolio construction, and the interaction between investment signals,
+risk models, and implementation constraints. His work examines how modelling
+choices and portfolio constraints shape active investment decisions and their risk and
+return outcomes. He is also a quantitative portfolio manager with experience in
+managing systematic equity portfolios, implementing multi-asset strategies, and
+supporting advisory mandates. His investment practice covers portfolio construction,
+implementation, and trading across equities, fixed-income instruments, ETFs,
+derivatives, and foreign exchange. His expertise also includes machine-learning-based
+factor allocation, performance and risk attribution, and presenting investment strategies
+and portfolio positioning to clients and investment committees. He contributed to this
+study through the development of the research framework, interpretation of the
+empirical findings, and revision of the manuscript.
+
+Author Statement
+
+The research was conducted independently outside the authors’ employment and
+previous universities/schools. The views expressed are solely those of the authors and
+do not represent any employer, company, university, or other institution.
+
+The authors report no conflicts of interest, and this research received no financial
+support from any public, commercial, academic, or not-for-profit organization.
+
+OpenAI ChatGPT was used for enhancing analysis codes, language editing, and
+structural refinement. The authors independently reviewed and verified the data,
+methods, source code, numerical results, references, interpretations, and conclusions
+and accepted full responsibility for the manuscript.
+
+Data Availability
+
+The source series and documentation are available from the Kenneth R. French Data
+Library      (https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html)
+and FRED (https://fred.stlouisfed.org/series/VIXCLS).
+
+Replication Package
+
+All data and data-processing scripts, analysis code, robustness tests, and replication
+files      are   available    in    the    following    GitHub      repository:    [JOI:
+Momentum_Timing_and_Leverage]iv. The empirical results reported in this paper are
+fully replicable using the data and code provided in the repository. The notebook (.ipynb)
+reproduces the quantitative results after the user changes a single local DATA_DIR
+setting.
+
+Important Investment Disclaimer
+
+This article is provided for research and informational purposes only. It does not
+constitute investment advice, an offer, or a recommendation to purchase or sell any
+security. Historical results and the ex-post allocation illustrations are not forecasts.
+References
+
+Asness, C. S. (2016). The siren song of factor timing aka “smart beta timing” aka “style
+timing.”     The     Journal      of    Portfolio     Management,        42(5),     1–6.
+https://doi.org/10.3905/jpm.2016.42.5.001
+
+Asness, C. S., Chandra, S., Ilmanen, A., & Israel, R. (2017). Contrarian factor timing is
+deceptively difficult. The Journal of Portfolio Management, 43(5), 72–87.
+https://doi.org/10.3905/jpm.2017.43.5.072
+
+Asness, C. S., Moskowitz, T. J., & Pedersen, L. H. (2013). Value and momentum
+everywhere. The Journal of Finance, 68(3), 929–985.
+
+Baker, M., & Wurgler, J. (2006). Investor sentiment and the cross-section of stock
+returns. The Journal of Finance, 61(4), 1645–1680.
+
+Barberis, N., Shleifer, A., & Vishny, R. (1998). A model of investor sentiment. Journal
+of Financial Economics, 49(3), 307–343.
+
+Barroso, P., & Santa-Clara, P. (2015). Momentum has its moments. Journal of
+Financial Economics, 116(1), 111–120.
+
+Carhart, M. M. (1997). On persistence in mutual fund performance. The Journal of
+Finance, 52(1), 57–82.
+
+Cederburg, S., O’Doherty, M. S., Wang, F., & Yan, X. S. (2020). On the performance
+of volatility-managed portfolios. Journal of Financial Economics, 138(1), 95–117.
+
+Chan, L. K. C., Jegadeesh, N., & Lakonishok, J. (1996). Momentum strategies. The
+Journal of Finance, 51(5), 1681–1713.
+
+Clark, T. E., & West, K. D. (2007). Approximately normal tests for equal predictive
+accuracy in nested models. Journal of Econometrics, 138(1), 291–311.
+
+Cooper, M. J., Gutierrez, R. C., & Hameed, A. (2004). Market states and momentum.
+The Journal of Finance, 59(3), 1345–1365.
+
+Daniel, K., Hirshleifer, D., & Subrahmanyam, A. (1998). Investor psychology and
+security market under- and overreactions. The Journal of Finance, 53(6), 1839–1885.
+
+Daniel, K., & Moskowitz, T. J. (2016). Momentum crashes. Journal of Financial
+Economics, 122(2), 221–247.
+
+DeMiguel, V., Martín-Utrera, A., & Uppal, R. (2024). A multifactor perspective on
+volatility-managed portfolios. The Journal of Finance, 79(6), 3859–3891.
+
+Fama, E. F., & French, K. R. (1993). Common risk factors in the returns on stocks and
+bonds. Journal of Financial Economics, 33(1), 3–56.
+
+Fama, E. F., & French, K. R. (1996). Multifactor explanations of asset pricing
+anomalies. The Journal of Finance, 51(1), 55–84.
+
+Geczy, C. C., & Samonov, M. (2016). Two centuries of price-return momentum.
+Financial Analysts Journal, 72(5), 32–56.
+
+Grundy, B. D., & Martin, J. S. (2001). Understanding the nature of the risks and the
+source of the rewards to momentum investing. The Review of Financial Studies, 14(1),
+29–78.
+
+Hong, H., & Stein, J. C. (1999). A unified theory of underreaction, momentum trading,
+and overreaction in asset markets. The Journal of Finance, 54(6), 2143–2184.
+
+Jegadeesh, N., & Titman, S. (1993). Returns to buying winners and selling losers:
+Implications for stock market efficiency. The Journal of Finance, 48(1), 65–91.
+
+Jegadeesh, N., & Titman, S. (2001). Profitability of momentum strategies: An
+evaluation of alternative explanations. The Journal of Finance, 56(2), 699–720.
+
+Kim, A., Tse, Y., & Wald, J. K. (2016). Time series momentum and volatility scaling.
+Journal of Financial Markets, 30, 103–124.
+
+Korajczyk, R. A., & Sadka, R. (2004). Are momentum profits robust to trading costs?
+The Journal of Finance, 59(3), 1039–1082.
+
+Lesmond, D. A., Schill, M. J., & Zhou, C. (2003). The illusory nature of momentum
+profits. Journal of Financial Economics, 71(2), 349–380.
+
+Moreira, A., & Muir, T. (2017). Volatility-managed portfolios. The Journal of Finance,
+72(4), 1611–1644.
+
+Moskowitz, T. J., & Grinblatt, M. (1999). Do industries explain momentum? The
+Journal of Finance, 54(4), 1249–1290.
+Newey, W. K., & West, K. D. (1987). A simple, positive semi-definite,
+heteroskedasticity and autocorrelation consistent covariance matrix. Econometrica,
+55(3), 703–708.
+
+Rouwenhorst, K. G. (1998). International momentum strategies. The Journal of
+Finance, 53(1), 267–284.
+
+Stambaugh, R. F., Yu, J., & Yuan, Y. (2012). The short of it: Investor sentiment and
+anomalies. Journal of Financial Economics, 104(2), 288–302.
+
+Welch, I., & Goyal, A. (2008). A comprehensive look at the empirical performance of
+equity premium prediction. The Review of Financial Studies, 21(4), 1455–1508.
+
+Wiest, T. (2023). Momentum: What do we know 30 years after Jegadeesh and Titman’s
+seminal paper? Financial Markets and Portfolio Management, 37(1), 95–114.
+https://doi.org/10.1007/s11408-022-00417-8
+
+
+
+
+i https://github.com/XUAN-FENG9/Quant-Finance-and-Investment-Research
+ii
+      https://github.com/XUAN-FENG9/Rates-Pricing-Quant-Library
+iii
+      https://www.linkedin.com/in/dr-xuan-feng-217556a4/
+iv
+  https://github.com/XUAN-FENG9/Quant-Finance-and-Investment-
+Research/tree/main/JOI_Momentum_Timing_and_Leverage
+
