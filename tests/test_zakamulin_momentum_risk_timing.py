@@ -54,8 +54,10 @@ def test_momentum_modes_use_decision_date_signals_and_cash_residual():
     long_only, _ = build_decision_weights(r, rv, "zakamulin_6910478_momentum_longonly")
     long_short, _ = build_decision_weights(r, rv, "zakamulin_6910478_momentum_longshort")
     first = pd.Timestamp("1994-12-31")
-    assert long_only.loc[:first].isna().all().all()
-    assert long_short.loc[:first].isna().all().all()
+    assert long_only.loc[:first].iloc[:-1].isna().all().all()
+    assert long_short.loc[:first].iloc[:-1].isna().all().all()
+    assert long_only.loc[first].notna().all()
+    assert long_short.loc[first].notna().all()
     assert np.isclose(long_only.loc[first].sum(), 1.0)
     assert np.isclose(long_short.loc[first].sum(), 1.0)
     assert long_only.loc[first, "MARKET"] in (0.0, 1.0)
@@ -103,8 +105,8 @@ def test_class_uses_base_algo_run_and_monthly_single_execution_lag(monkeypatch):
     decision = pd.Timestamp("1994-12-31")
     execution = pd.Timestamp("1995-01-31")
     w = result.B.loc[decision, "MARKET"]
-    expected = rf.loc[execution] + w * r.loc[execution]
-    assert np.isclose(result.r.loc[execution], expected, atol=1e-10)
+    expected_relative = 1.0 + rf.loc[execution] + w * r.loc[execution]
+    assert np.isclose(result.r.loc[execution], expected_relative, atol=1e-10)
 
 def test_momentum_benchmarks_do_not_depend_on_realized_volatility_availability():
     r, rv = _synthetic_monthly_inputs()
