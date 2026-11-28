@@ -27,8 +27,6 @@ from __future__ import annotations
 
 import argparse
 import csv
-import io
-import os
 import urllib.request
 import zipfile
 from pathlib import Path
