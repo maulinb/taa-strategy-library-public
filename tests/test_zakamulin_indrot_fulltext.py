@@ -19,7 +19,7 @@ def test_market_state_features_match_paper_definitions():
         expected_mom.iloc[140] - expected_mom.rolling(120).mean().iloc[140]
     ) / expected_mom.rolling(120).std(ddof=1).iloc[140])
     assert np.isclose(
-        state.loc[state.index[130], "momentum_change"],
+        state.loc[state.index[140], "momentum_change"],
         np.clip(
             (expected_delta.iloc[140] - expected_delta.rolling(120).mean().iloc[140])
             / expected_delta.rolling(120).std(ddof=1).iloc[140],
