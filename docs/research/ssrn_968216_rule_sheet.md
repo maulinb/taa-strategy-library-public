@@ -37,7 +37,7 @@ Then the estimated allocation coefficients are:
 - xi_mv = (b1 / b2 - b0) / (sigma2 * (1 - b2))
 - xi_fix = b0 / sigma2 - b2 * xi_mv
 
-The allocation is xi_fix + xi_mv * eta[t]. The paper says to estimate the moments using the sample available at time t, making the estimator feasible as a rolling strategy. For a no-look-ahead daily implementation in this repository, estimate coefficients using completed observations through t-1, form the close-t MA signal, and let the base runner apply the single next-session lag.
+The allocation is xi_fix + xi_mv * eta[t]. The paper says to estimate the moments using the sample available at time t, making the estimator feasible as a rolling strategy. For a no-look-ahead daily implementation in this repository, estimate coefficients at close t using completed returns through t paired with the lagged MA signal from t-1, form the close-t MA signal, and let the base runner apply the single next-session lag.
 
 ## Implementation cautions
 
