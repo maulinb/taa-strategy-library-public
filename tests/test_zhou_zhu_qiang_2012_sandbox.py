@@ -115,6 +115,19 @@ class TestZhouZhuQiang2012(unittest.TestCase):
         self.assertAlmostEqual(out.loc[5, "xi_fix"], (m1 * v2 - m2 * v2) / det)
         self.assertAlmostEqual(out.loc[5, "xi_mv"], (m2 * v1 - m1 * v2) / det)
 
+
+    def test_garch_mode_produces_bounded_portfolio_weights(self):
+        panel = sample_panel(650)
+        weights = gma_weights(
+            panel, "SPY", 50, 100, gamma=4.0, constrain=True,
+            volatility_method="garch11", garch_window=250,
+            garch_refit_every=21,
+        )
+        self.assertTrue(np.isfinite(weights.to_numpy()).all())
+        self.assertTrue((weights["SPY"] >= 0.0).all())
+        self.assertTrue((weights["SPY"] <= 1.0).all())
+        np.testing.assert_allclose(weights.sum(axis=1), 1.0)
+
     def test_degenerate_signal_uses_fixed_allocation_fallback(self):
         r = pd.Series(np.linspace(-0.01, 0.02, 30))
         eta = pd.Series(1.0, index=r.index)
