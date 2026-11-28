@@ -12,6 +12,10 @@ on:
       - "research/hunts/zakamulin_7116239_momentum_augmented_volatility_spec.md"
       - ".github/workflows/zakamulin-7116239.yml"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
