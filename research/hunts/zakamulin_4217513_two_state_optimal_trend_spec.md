@@ -32,10 +32,14 @@ The paper estimates the optimal return weights using U.S. monthly market data fr
 6. Signal at month-end t and apply to month t+1. Preserve each country's local-currency market/RF inputs.
 7. Add unit tests for transition matrices, state-duration means, autocorrelation/AR recovery, optimizer constraints, and future-data perturbation.
 
-## Data blocker
+## Data sourcing and restrictions
 
-The repository's existing French factor histories begin in 1926, while the paper's U.S. estimation sample begins in 1875. A 1926-start substitute is not the paper's OOS design and must be labeled an adaptation. Before coding the empirical replication, obtain and validate the Schwert 1875–1925 monthly return series and the historical U.S. risk-free proxy. The PDF itself supplies the exact method; the missing input is the long pre-1926 U.S. history.
+- Schwert's official page provides STKDATM.ZIP with monthly total returns from January 1802 through December 1925. The builder filters 1875-1925 and stores a local-only cache. Schwert explicitly requests that users not pass the data to others and prohibits commercial use without permission; the raw source and derived cache are git-ignored and must never be uploaded as workflow artifacts.
+- Pre-1920 RF is instrumented using the Welch-Goyal (2008) equation: annual T-bill rate = -0.004 + 0.886 x New York commercial-paper rate, with rates in decimal units. The commercial-paper series is the NBER Macrohistory monthly series distributed through FRED.
+- For 1920-1933, use the NBER short-term Treasury securities monthly yield; from 1934 onward use FRED TB3MS. For 1926 onward market/RF inputs use the Ken French CRSP-based monthly market factor and RF.
+- The French monthly factor file starts in July 1926, so January-June 1926 remain missing. The autocorrelation estimator preserves this calendar gap rather than joining December 1925 directly to July 1926. This is a small source-vintage limitation relative to the paper's January 1926 CRSP start and is disclosed in the result.
+- The paper's 1875-1925 stock index is Schwert's historical index, not the same market universe as CRSP. This is exactly the pre-1926 source identified by the paper.
 
 ## Status
 
-Full PDF audited; specification complete. Hold implementation of the paper's empirical pipeline until the 1875–1925 source data are obtained. A separate synthetic-theory unit test can be developed without claiming empirical replication.
+Full PDF audited; theory module and empirical U.S. frozen-weight pipeline implemented. Local-only Schwert and Welch-Goyal RF builders, tests, and a dedicated workflow are committed. Empirical replication is pending successful cache generation and backtest validation. No Schwert data are committed or redistributed.
