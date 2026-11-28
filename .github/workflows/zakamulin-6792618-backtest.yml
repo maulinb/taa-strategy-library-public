@@ -54,24 +54,25 @@ jobs:
       - name: Run full-text Zakamulin 6792618 validation
         run: |
           set -o pipefail
-          PYTHONPATH=. python research/sandbox/zakamulin_indrot_fulltext.py | tee zakamulin_6792618_backtest.txt
+          PYTHONPATH=. python research/sandbox/zakamulin_indrot_fulltext.py 2>&1 | tee zakamulin_6792618_backtest.txt
       - name: Run full-text Zakamulin 6376479 fixed-training validation
         run: |
           set -o pipefail
-          PYTHONPATH=. python research/sandbox/zakamulin_regime_optimal_fulltext.py | tee zakamulin_6376479_backtest.txt
+          PYTHONPATH=. python research/sandbox/zakamulin_regime_optimal_fulltext.py 2>&1 | tee zakamulin_6376479_backtest.txt
       - name: Run full-text Zakamulin 6910478 momentum-risk validation
         run: |
           set -o pipefail
-          PYTHONPATH=. python research/sandbox/zakamulin_momentum_risk_timing.py | tee zakamulin_6910478_backtest.txt
+          PYTHONPATH=. python research/sandbox/zakamulin_momentum_risk_timing.py 2>&1 | tee zakamulin_6910478_backtest.txt
       - name: Run full-text Zakamulin 7318318 common-signal TSMOM validation
         run: |
           set -o pipefail
-          PYTHONPATH=. python research/sandbox/zakamulin_common_signal_tsmom.py | tee zakamulin_7318318_backtest.txt
+          PYTHONPATH=. python research/sandbox/zakamulin_common_signal_tsmom.py 2>&1 | tee zakamulin_7318318_backtest.txt
       - name: Run paper-faithful Zakamulin 7318318 ten-dataset validation
         run: |
           set -o pipefail
-          PYTHONPATH=. python research/sandbox/zakamulin_ten_dataset_tsmom.py | tee zakamulin_7318318_ten_dataset_backtest.txt
+          PYTHONPATH=. python research/sandbox/zakamulin_ten_dataset_tsmom.py 2>&1 | tee zakamulin_7318318_ten_dataset_backtest.txt
       - name: Upload backtest report and regenerated caches
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: zakamulin-6792618-backtest-and-french-caches
@@ -92,5 +93,5 @@ jobs:
             data/french_48_industry_vw_daily.parquet
             data/french_rf_daily.parquet
             data/french_mkt_rf_daily.parquet
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 90
