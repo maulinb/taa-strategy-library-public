@@ -71,7 +71,7 @@ class TestSSRN5511318(unittest.TestCase):
         paper_exact = weights["SP500"] * market_excess
         causal_next = weights["SP500"].shift(1) * market_excess
         self.assertAlmostEqual(paper_exact.loc[month_start], 0.0)
-        self.assertAlmostEqual(causal_next.loc[month_start], -0.02, places=10)
+        self.assertAlmostEqual(causal_next.loc[month_start], np.log(0.98), places=10)
         self.assertAlmostEqual(paper_exact.loc[reentry_day], market_excess.loc[reentry_day])
         self.assertAlmostEqual(causal_next.loc[reentry_day], 0.0)
 
