@@ -7,9 +7,10 @@ SOURCE
   Valeriy Zakamulin (2026), SSRN 6792618, full 34-page PDF:
   docs/literature/zakamulin/zakamulin_2026_industry_rotation_market_state_similarity_ssrn6792618.pdf
   Exact method extracted in research/hunts/zakamulin_four_papers_fulltext_audit_20261128.md.
-  Data: Kenneth French 48 value-weighted industry monthly returns, French FF5
-  monthly FF3 Mkt-RF and RF. 48 industries are the paper's robustness universe;
-  the paper's baseline is 30 industries.
+  Data: Kenneth French 30 value-weighted industry monthly returns for the
+  paper's baseline and 48 value-weighted industries for robustness, plus
+  monthly FF3 Mkt-RF and RF. Month-start source labels are mapped to actual
+  last-trading-day dates using the daily French RF calendar.
 
 ALGORITHM INTUITION
   Match the current three-dimensional market state (current Mkt-RF, 12-month
@@ -35,15 +36,15 @@ PAPER-UNIQUE ITEMS
   returns; signed equal weights across all industries.
 
 DRAWDOWN ANATOMY
-  Not yet independently backtested in this sandbox. Do not copy historical
-  metrics from the earlier one-variable reconstruction.
+  Both the paper's 30-industry baseline universe and the 48-industry
+  robustness universe are backtested by the French-data workflow. The
+  long-short signed 1/N rule is the paper baseline; long-only is an extension.
 
 WHERE TO FIND RESULTS
-  Paper-reported 30-industry 1990-2025 baseline: mean 9.85%, volatility
-  12.17%, Sharpe 0.81, max drawdown 20.92%. This sandbox uses 48 industries,
-  so its results are a robustness-universe comparison, not an exact
-  replication of the paper's baseline. Local results are printed by main().
-
+  Run main() directly from Spyder or execute the French-data backtest workflow.
+  It reports 1990-01 through 2025-12 CAGR, annualized mean excess return,
+  annualized volatility, excess-return Sharpe, and maximum drawdown for both
+  universes, with passive equal-weight industry benchmarks.
 MAINTENANCE NOTE
   Keep the state vector, sample boundaries, winsorization, neighbour count,
   excess-return forecast, equal 1/N signed weights, and single execution lag
