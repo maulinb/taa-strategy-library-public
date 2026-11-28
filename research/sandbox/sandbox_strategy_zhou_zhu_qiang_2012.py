@@ -111,6 +111,127 @@ def estimate_constant_vol_coefficients(
     })
 
 
+
+def estimate_garch11_variance(
+    excess_returns: pd.Series,
+    min_observations: int = 252,
+    window: int = 1260,
+    refit_every: int = 21,
+) -> pd.Series:
+    """Point-in-time GARCH(1,1) one-step conditional variance forecasts.
+
+    At date t, parameters are estimated only from observations strictly before
+    t. Parameters are refreshed every refit_every observations and held fixed
+    between refits. The rolling estimation window and refit cadence are
+    explicit adaptation choices: the paper reports GARCH(1,1), but does not
+    fully specify these implementation details.
+    """
+    from scipy.optimize import minimize
+
+    r = pd.to_numeric(excess_returns, errors="coerce")
+    out = pd.Series(np.nan, index=r.index, dtype=float, name="garch_variance")
+    values = r.to_numpy(dtype=float)
+    n = len(values)
+    if min_observations < 30 or window < min_observations or refit_every < 1:
+        raise ValueError("Require min_observations >= 30, window >= min_observations, refit_every >= 1.")
+
+    params = None
+    mu = np.nan
+    h_prev = np.nan
+    eps_prev = np.nan
+    for t in range(n):
+        if t < min_observations or not np.isfinite(values[t]):
+            continue
+        if params is None or (t - min_observations) % refit_every == 0:
+            sample = values[max(0, t - window):t]
+            sample = sample[np.isfinite(sample)]
+            if len(sample) < min_observations:
+                continue
+            mu = float(np.mean(sample))
+            eps = (sample - mu) * 100.0
+            var = max(float(np.var(eps, ddof=1)), 1e-8)
+
+            def objective(theta):
+                omega, alpha, beta = theta
+                h = np.empty(len(eps), dtype=float)
+                h[0] = var
+                for j in range(1, len(eps)):
+                    h[j] = omega + alpha * eps[j - 1] ** 2 + beta * h[j - 1]
+                h = np.maximum(h, 1e-10)
+                return float(0.5 * np.sum(np.log(h) + eps ** 2 / h))
+
+            start = [max(var * 0.05, 1e-8), 0.05, 0.90]
+            fit = minimize(
+                objective, start, method="SLSQP",
+                bounds=[(1e-10, None), (1e-8, 0.999), (1e-8, 0.999)],
+                constraints=[{"type": "ineq", "fun": lambda x: 0.999 - x[1] - x[2]}],
+                options={"maxiter": 250, "ftol": 1e-9},
+            )
+            if fit.success and np.isfinite(fit.fun):
+                params = fit.x
+            else:
+                alpha, beta = 0.05, 0.90
+                params = np.array([var * (1.0 - alpha - beta), alpha, beta])
+            omega, alpha, beta = params
+            h_hist = np.empty(len(eps), dtype=float)
+            h_hist[0] = var
+            for j in range(1, len(eps)):
+                h_hist[j] = omega + alpha * eps[j - 1] ** 2 + beta * h_hist[j - 1]
+            h_prev = float(h_hist[-1])
+            eps_prev = float(eps[-1])
+        else:
+            omega, alpha, beta = params
+        h_t = omega + alpha * eps_prev ** 2 + beta * h_prev
+        out.iloc[t] = max(h_t, 1e-10) / 10000.0
+        h_prev = h_t
+        eps_prev = (values[t] - mu) * 100.0
+    return out
+
+
+def estimate_garch_gma_coefficients(
+    excess_returns: pd.Series,
+    signal: pd.Series,
+    conditional_variance: pd.Series,
+    min_observations: int = 252,
+    degeneracy_tolerance: float = 1e-6,
+) -> pd.DataFrame:
+    """Causal GMA coefficients from the paper's conditional-moment equations.
+
+    For binary eta known at t, Var(eta*R | I_t) and
+    Cov(R, eta*R | I_t) both equal eta*h_t. Thus v2=v12=E[eta*h_t],
+    while v1=E[h_t]. All moments use completed (R_t, eta_{t-1}, h_t)
+    observations, and the returned coefficients apply to the current signal.
+    """
+    if min_observations < 2:
+        raise ValueError("min_observations must be >= 2.")
+    paired = pd.concat({
+        "r": pd.to_numeric(excess_returns, errors="coerce"),
+        "eta": pd.to_numeric(signal, errors="coerce").shift(1),
+        "h": pd.to_numeric(conditional_variance, errors="coerce"),
+    }, axis=1).dropna()
+    paired = paired.loc[np.isfinite(paired).all(axis=1)]
+    r, eta, h = paired["r"], paired["eta"], paired["h"]
+    m1 = r.expanding(min_periods=min_observations).mean()
+    m2 = (r * eta).expanding(min_periods=min_observations).mean()
+    v1 = h.expanding(min_periods=min_observations).mean()
+    v2 = (eta * h).expanding(min_periods=min_observations).mean()
+    v12 = v2
+    det = v1 * v2 - v12 ** 2
+    valid = (
+        m1.notna() & m2.notna() & v1.notna() & v2.notna()
+        & (v1 > 0) & (det > degeneracy_tolerance * np.maximum(v1 * v2, 1e-16))
+    )
+    xi_fix = pd.Series(np.nan, index=paired.index, dtype=float)
+    xi_mv = pd.Series(np.nan, index=paired.index, dtype=float)
+    xi_fix.loc[valid] = (m1[valid] * v2[valid] - m2[valid] * v12[valid]) / det[valid]
+    xi_mv.loc[valid] = (m2[valid] * v1[valid] - m1[valid] * v12[valid]) / det[valid]
+    return pd.DataFrame({
+        "xi_fix": xi_fix, "xi_mv": xi_mv, "m1": m1, "m2": m2,
+        "v1": v1, "v2": v2, "v12": v12,
+    })
+
+
+
 def gma_weights(
     panel: pd.DataFrame,
     asset_col: str = "SPY",
@@ -118,8 +239,16 @@ def gma_weights(
     min_observations: int = 252,
     gamma: float = 4.0,
     constrain: bool = True,
+    volatility_method: str = "constant",
+    garch_window: int = 1260,
+    garch_refit_every: int = 21,
 ) -> pd.DataFrame:
-    """Return close-date risky/cash weights; no extra execution shift."""
+    """Return close-date risky/cash weights; no extra execution shift.
+
+    volatility_method='garch11' selects the causal conditional-moment
+    implementation. GARCH window/refit settings are documented adaptation
+    assumptions because the paper does not pin them down fully.
+    """
     if not np.isfinite(gamma) or gamma <= 0:
         raise ValueError("gamma must be positive and finite.")
     data = validate_panel(panel, asset_col)
@@ -127,9 +256,20 @@ def gma_weights(
     asset_ret = data[asset_col].pct_change()
     rf_ret = data["RF"].pct_change()
     excess = (asset_ret - rf_ret).rename("excess")
-    coeff = estimate_constant_vol_coefficients(
-        excess, signal, min_observations=min_observations
-    ).reindex(data.index)
+    if volatility_method == "constant":
+        coeff = estimate_constant_vol_coefficients(
+            excess, signal, min_observations=min_observations
+        ).reindex(data.index)
+    elif volatility_method == "garch11":
+        variance = estimate_garch11_variance(
+            excess, min_observations=min_observations,
+            window=garch_window, refit_every=garch_refit_every,
+        )
+        coeff = estimate_garch_gma_coefficients(
+            excess, signal, variance, min_observations=min_observations
+        ).reindex(data.index)
+    else:
+        raise ValueError("volatility_method must be 'constant' or 'garch11'.")
     risky = (coeff["xi_fix"] + coeff["xi_mv"] * signal) / gamma
     # Warm-up is explicitly invested in the risk-free asset.
     risky = risky.where(signal.notna() & coeff["xi_fix"].notna(), 0.0)
@@ -177,7 +317,8 @@ class ZhouZhuQiang2012GMA(Algo):
     def __init__(
         self, asset_col: str = "SPY", lookback: int = 200,
         min_observations: int = 252, gamma: float = 4.0,
-        constrain: bool = True,
+        constrain: bool = True, volatility_method: str = "constant",
+        garch_window: int = 1260, garch_refit_every: int = 21,
     ):
         super().__init__()
         if lookback < 2 or min_observations < 2:
@@ -189,6 +330,9 @@ class ZhouZhuQiang2012GMA(Algo):
         self.min_observations = min_observations
         self.gamma = gamma
         self.constrain = constrain
+        self.volatility_method = volatility_method
+        self.garch_window = garch_window
+        self.garch_refit_every = garch_refit_every
 
     def prepare_panel(self, panel: pd.DataFrame) -> pd.DataFrame:
         return panel
@@ -197,7 +341,8 @@ class ZhouZhuQiang2012GMA(Algo):
         data = validate_panel(prices, self.asset_col)
         weights = gma_weights(
             data, self.asset_col, self.lookback, self.min_observations,
-            self.gamma, self.constrain,
+            self.gamma, self.constrain, self.volatility_method,
+            self.garch_window, self.garch_refit_every,
         )
         result = AlgoResult(self._convert_prices(data, "ratio"), weights)
         self._last_result = result
