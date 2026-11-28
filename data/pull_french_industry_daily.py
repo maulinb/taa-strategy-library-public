@@ -8,6 +8,7 @@ Outputs (next to this script):
   - french_mkt_rf_daily.parquet          (daily Mkt-RF % from FF daily factors)
 
 Sources:
+  https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/30_Industry_Portfolios_daily_CSV.zip
   https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/48_Industry_Portfolios_daily_CSV.zip
   https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/F-F_Research_Data_Factors_daily_CSV.zip
 
@@ -24,6 +25,7 @@ import requests
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
+IND30_URL = "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/30_Industry_Portfolios_daily_CSV.zip"
 IND_URL = "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/48_Industry_Portfolios_daily_CSV.zip"
 FF_URL = "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/F-F_Research_Data_Factors_daily_CSV.zip"
 
@@ -88,6 +90,12 @@ def main():
         ind_text = z.read(name).decode("utf-8", errors="replace")
     vw, ew = _parse_industry_sections(ind_text)
 
+    ind30_zip = _fetch(IND30_URL)
+    with zipfile.ZipFile(io.BytesIO(ind30_zip)) as z:
+        name = [n for n in z.namelist() if n.lower().endswith(".csv")][0]
+        ind30_text = z.read(name).decode("utf-8", errors="replace")
+    vw30, ew30 = _parse_industry_sections(ind30_text)
+
     ff_zip = _fetch(FF_URL)
     with zipfile.ZipFile(io.BytesIO(ff_zip)) as z:
         name = [n for n in z.namelist() if n.lower().endswith(".csv")][0]
@@ -96,18 +104,24 @@ def main():
     mkt_rf = ff[["Mkt-RF"]]
     rf = ff[["RF"]]
 
+    out_vw30 = os.path.join(HERE, "french_30_industry_vw_daily.parquet")
+    out_ew30 = os.path.join(HERE, "french_30_industry_ew_daily.parquet")
     out_vw = os.path.join(HERE, "french_48_industry_vw_daily.parquet")
     out_ew = os.path.join(HERE, "french_48_industry_ew_daily.parquet")
     out_rf = os.path.join(HERE, "french_rf_daily.parquet")
     out_mkt_rf = os.path.join(HERE, "french_mkt_rf_daily.parquet")
-    if vw.empty or ew.empty or rf.empty:
+    if vw.empty or ew.empty or vw30.empty or ew30.empty or rf.empty:
         raise SystemExit("[pull_french_industry_daily] empty panel(s); not writing cache.")
     from atomic_io import atomic_write_parquet
 
+    atomic_write_parquet(vw30, out_vw30)
+    atomic_write_parquet(ew30, out_ew30)
     atomic_write_parquet(vw, out_vw)
     atomic_write_parquet(ew, out_ew)
     atomic_write_parquet(rf, out_rf)
     atomic_write_parquet(mkt_rf, out_mkt_rf)
+    print(f"wrote {out_vw30} {vw30.shape} {vw30.index[0].date()}->{vw30.index[-1].date()}")
+    print(f"wrote {out_ew30} {ew30.shape} {ew30.index[0].date()}->{ew30.index[-1].date()}")
     print(f"wrote {out_vw} {vw.shape} {vw.index[0].date()}->{vw.index[-1].date()}")
     print(f"wrote {out_ew} {ew.shape} {ew.index[0].date()}->{ew.index[-1].date()}")
     print(f"wrote {out_rf} {rf.shape} {rf.index[0].date()}->{rf.index[-1].date()}")
