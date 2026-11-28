@@ -183,7 +183,7 @@ def run_backtest_grid(
                 }
             )
 
-        holdout = apply_position_and_costs(risky, rf, signals[f"sma_crossover_{selected_fast}_25"], tau).loc[
+        holdout = apply_position_and_costs(risky, rf, signals[f"sma_crossover_{selected_holdout_fast}_25"], tau).loc[
             test_start:
         ]
         holdout_rows.append(
