@@ -85,7 +85,7 @@ Only after the forecast model reproduces the paper's OOS comparisons should a se
 
 The target is next-month log realized variance, y(i,t+1) = log(RV2(i,t+1)).
 
-- BRV: y(t+1) = omega + beta*log(RV2(t)) + alpha*log(epsilon(t)^2 + floor) + u(t+1).
+- BRV: y(t+1) = omega + beta*log(RV2(t)) + alpha*log(max(epsilon(t)^2, floor)) + u(t+1).
 - D-BRV: BRV plus gamma*Iminus(t)*epsilon(t)^2.
 - MARV: BRV plus eta1*M(t) + eta2*M(t)^2.
 - D-MARV: D-BRV plus eta1*M(t) + eta2*M(t)^2.
@@ -104,7 +104,7 @@ The expected U-shaped momentum effect is eta1 < 0, eta2 > 0; its turning point i
 
 ### Implementation decisions / unresolved replication details
 
-- The paper gives no exact numeric floor for epsilon^2; record and sensitivity-test a transparent numerical choice, never claim exact coefficient parity without resolving it.
+- The paper gives no exact numeric floor for epsilon^2. The sandbox uses max(epsilon^2, 1e-8) in squared percentage-return units (a transparent numerical-stability choice), and must sensitivity-test this value; do not claim exact coefficient parity from this convention.
 - The text does not fully freeze the data-vintage snapshot. French returns changed from CRSP FIZ to CIZ beginning with the January 2025 French-library release; preserve a vintage note and compare source period/definitions.
 - The daily French portfolio archives contain multiple portfolio partitions; select the five named quintile columns (Lo 20, Qnt 2, Qnt 3, Qnt 4, Hi 20) rather than deriving quintiles by averaging deciles.
 - Use the ten-industry daily archive, not the existing 12-, 30-, or 48-industry panel.
