@@ -8,6 +8,7 @@ Outputs are raw French percentage returns (missing sentinels retained):
 
 Market Mkt-RF and RF are supplied by pull_french_industry_daily.py.
 """
+
 from __future__ import annotations
 
 import io
@@ -60,10 +61,7 @@ def parse_value_weighted_daily_archive(
     text = _csv_text(archive_bytes).replace("\r", "")
     lines = text.splitlines()
     marker = next(
-        (
-            i for i, line in enumerate(lines)
-            if "Average Value Weighted Returns -- Daily" in line
-        ),
+        (i for i, line in enumerate(lines) if "Average Value Weighted Returns -- Daily" in line),
         None,
     )
     if marker is None or marker + 1 >= len(lines):
@@ -83,7 +81,7 @@ def parse_value_weighted_daily_archive(
         positions = [header.index(name) for name in selected]
 
     rows = []
-    for line in lines[marker + 2:]:
+    for line in lines[marker + 2 :]:
         date_text = line[:8].strip()
         if not date_text.isdigit():
             if rows:
@@ -118,16 +116,11 @@ def main() -> None:
             continue
         url = BASE_URL + archive_name
         print(f"downloading {archive_name}")
-        frame = parse_value_weighted_daily_archive(
-            _fetch(url), selected_columns=selected_columns
-        )
+        frame = parse_value_weighted_daily_archive(_fetch(url), selected_columns=selected_columns)
         if selected_columns is not None and list(frame.columns) != selected_columns:
             raise ValueError(f"{output_name}: quintile column order mismatch.")
         atomic_write_parquet(frame, output_path)
-        print(
-            f"wrote {output_name}: {frame.shape}, "
-            f"{frame.index[0].date()} -> {frame.index[-1].date()}"
-        )
+        print(f"wrote {output_name}: {frame.shape}, {frame.index[0].date()} -> {frame.index[-1].date()}")
 
 
 if __name__ == "__main__":
