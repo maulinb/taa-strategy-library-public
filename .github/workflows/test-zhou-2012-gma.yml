@@ -1,6 +1,7 @@
 name: Zhou 2012 GMA sandbox tests
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
