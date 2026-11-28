@@ -116,7 +116,13 @@ def test_recursive_oos_forecasts_use_only_information_through_origin():
     changed = recursive_oos_forecasts(changed_returns, changed_rv, initial_observations=240)
     left = baseline.loc[baseline["origin"] <= cutoff].reset_index(drop=True)
     right = changed.loc[changed["origin"] <= cutoff].reset_index(drop=True)
-    pd.testing.assert_frame_equal(left, right)
+    # The realized target after the cutoff is intentionally different; only
+    # forecasts and origin-time information must remain invariant.
+    invariant_columns = [
+        "origin", "target_date", "model", "forecast",
+        "mean_return_at_origin", "training_observations",
+    ]
+    pd.testing.assert_frame_equal(left[invariant_columns], right[invariant_columns])
 
 
 def test_recursive_oos_has_240_training_rows_and_next_month_target():
