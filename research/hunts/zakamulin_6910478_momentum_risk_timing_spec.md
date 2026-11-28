@@ -80,7 +80,7 @@ Do not use a generic inverse-volatility target as a substitute for the paper's f
 
 ## Status
 
-**Specification only; no code started.** The accessible abstract establishes a clear and testable risk-timing hypothesis, but the exact forecast horizon, realized-volatility estimator, exposure mapping, and recursive estimation rules require full-text extraction. Keep any implementation in `research/sandbox/` until those details are verified.
+The full-text sandbox implementation now exists at `research/sandbox/zakamulin_momentum_risk_timing.py`, with focused tests at `tests/test_zakamulin_momentum_risk_timing.py`. It implements the daily-to-monthly market excess/RV construction, 12-month momentum, log-GARCH-X volatility forecast, annual expanding re-estimation, and the paper's three directional benchmarks. The strategy-only CI and French-data backtest workflow now include it. The full OOS run is pending; keep it in `research/sandbox/` until its measured results and data-vintage parity are reviewed.
 
 ## Full-text verification (2026-11-28)
 
