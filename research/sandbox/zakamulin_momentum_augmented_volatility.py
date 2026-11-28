@@ -9,6 +9,7 @@ of log realized variance. Any later position-sizing overlay must be separate.
 from __future__ import annotations
 
 from pathlib import Path
+import sys
 
 import numpy as np
 import pandas as pd
@@ -16,6 +17,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = ROOT / "data"
 RESULTS_DIR = ROOT / "research" / "sandbox" / "results"
+sys.path.insert(0, str(ROOT))
 
 SAMPLE_START = "1927-01-01"
 SAMPLE_END = "2025-12-31"
