@@ -40,9 +40,7 @@ def test_optimal_exposure_uses_mean_over_second_moment_and_clips_short_at_minus_
         {"A": [0.0, 0.10, 0.20, 0.10, -0.10, -0.20, -0.10, -0.20]},
         index=idx,
     )
-    exposure, counts = estimate_regime_exposures(
-        returns, regimes, train_start=idx[1], train_end=idx[-1], n_regimes=2
-    )
+    exposure, counts = estimate_regime_exposures(returns, regimes, train_start=idx[1], train_end=idx[-1], n_regimes=2)
     # State 0: mean=.10, E[r^2]=.015 => score=6.6667.
     # State 1: mean=-.15, E[r^2]=.025 => score=-6; normalized and clipped.
     assert counts.loc["A", 0] == 3
@@ -54,17 +52,13 @@ def test_optimal_exposure_uses_mean_over_second_moment_and_clips_short_at_minus_
 def test_training_estimates_are_frozen_and_future_returns_do_not_leak():
     idx = pd.date_range("1960-01-31", periods=30, freq="ME")
     regimes = pd.Series(([0, 1] * 15), index=idx, dtype=float)
-    rng = np.random.default_rng(17)
-    returns = pd.DataFrame({"A": rng.normal(0.01, 0.03, len(idx))}, index=idx)
+    values = np.where(regimes.to_numpy() == 0, 0.02, -0.01)
+    returns = pd.DataFrame({"A": values}, index=idx)
     end = idx[19]
-    original, _ = estimate_regime_exposures(
-        returns, regimes, train_start=idx[1], train_end=end, n_regimes=2
-    )
+    original, _ = estimate_regime_exposures(returns, regimes, train_start=idx[1], train_end=end, n_regimes=2)
     changed = returns.copy()
     changed.loc[idx[20] :] = 0.5
-    altered, _ = estimate_regime_exposures(
-        changed, regimes, train_start=idx[1], train_end=end, n_regimes=2
-    )
+    altered, _ = estimate_regime_exposures(changed, regimes, train_start=idx[1], train_end=end, n_regimes=2)
     pd.testing.assert_frame_equal(original, altered)
 
 
