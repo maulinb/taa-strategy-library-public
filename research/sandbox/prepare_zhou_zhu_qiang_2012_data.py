@@ -7,9 +7,11 @@ outside version control. This is a best-available public-data reconstruction,
 not a CRSP-identical replication:
 - Schwert daily Dow/S&P composite data supplies total and capital-gain returns
   through 1962-07-02.
-- Yahoo Finance ^GSPC close supplies the S&P price index from 1962-07-03 onward.
-- Shiller monthly dividends are accrued evenly across each month's trading days
-  to estimate daily S&P total returns after 1962-07-02.
+- Existing data/GSPC_daily.csv supplies daily ^GSPC closes from 1950 onward.
+- Existing data/kumarmargin_shiller.csv supplies monthly Shiller P/D observations;
+  its D column is used for monthly dividend accrual after 1962-07-02.
+- Yahoo Finance and the Shiller workbook are fallback sources only when caches
+  are absent or do not cover the requested sample.
 - Existing repository caches data/french_mkt_rf_daily.parquet and
   data/french_rf_daily.parquet supply Mkt-RF and Treasury-bill returns from 1926.
   Market total return is reconstructed as Mkt-RF + RF. No duplicate factor
@@ -234,6 +236,41 @@ def parse_shiller_file(path: Path) -> pd.Series:
     return out
 
 
+def load_cached_sp500_close(data_dir: Path | None = None) -> pd.Series:
+    """Load the repository's daily S&P 500 close cache (Date,GSPC)."""
+    path = (ROOT / "data" / "GSPC_daily.csv") if data_dir is None else data_dir / "GSPC_daily.csv"
+    if not path.exists():
+        raise FileNotFoundError("Missing cached S&P close file: %s" % path)
+    frame = pd.read_csv(path, parse_dates=["Date"])
+    if not {"Date", "GSPC"}.issubset(frame.columns):
+        raise ValueError("GSPC cache schema mismatch: expected Date and GSPC.")
+    close = pd.to_numeric(frame["GSPC"], errors="coerce")
+    out = pd.Series(close.to_numpy(), index=pd.DatetimeIndex(frame["Date"]), name="sp500_close")
+    out = out[~out.index.isna() & out.notna()]
+    out = out[out > 0]
+    out = out[~out.index.duplicated(keep="last")].sort_index()
+    if out.empty:
+        raise ValueError("Cached GSPC file contains no valid positive closes.")
+    return out
+
+
+def load_cached_shiller_dividends(data_dir: Path | None = None) -> pd.Series:
+    """Load monthly Shiller dividends from the repository's date,P,D CSV."""
+    path = (ROOT / "data" / "kumarmargin_shiller.csv") if data_dir is None else data_dir / "kumarmargin_shiller.csv"
+    if not path.exists():
+        raise FileNotFoundError("Missing cached Shiller P/D file: %s" % path)
+    frame = pd.read_csv(path)
+    if not {"date", "D"}.issubset(frame.columns):
+        raise ValueError("Shiller cache schema mismatch: expected date and D columns.")
+    dates = pd.to_datetime(frame["date"], errors="coerce")
+    dividends = pd.to_numeric(frame["D"], errors="coerce")
+    out = pd.Series(dividends.to_numpy(), index=dates.dt.to_period("M").astype(str), name="annualized_dividend")
+    out = out[out.index.notna() & out.notna()]
+    out = out[~out.index.duplicated(keep="last")].sort_index()
+    if out.empty:
+        raise ValueError("Cached Shiller file contains no valid monthly dividends.")
+    return out
+
 def download_sp500_close(start: str, end: str) -> pd.Series:
     try:
         import yfinance as yf
@@ -385,13 +422,30 @@ def main() -> None:
     )
     print("Downloading/reading only the missing historical price/dividend inputs...")
     schwert_path = download_if_missing(SCHWERT_URL, SCHWERT_CACHE)
-    if args.refresh_shiller and SHILLER_CACHE.exists():
-        SHILLER_CACHE.unlink()
-    shiller_path = download_if_missing(SHILLER_URL, SHILLER_CACHE)
-
     schwert = parse_schwert_file(schwert_path)
-    dividends = parse_shiller_file(shiller_path)
-    close = download_sp500_close("1962-06-29", "2011-04-01")
+
+    try:
+        dividends = load_cached_shiller_dividends(ROOT / "data")
+        required_last_month = SAMPLE_END.to_period("M").strftime("%Y-%m")
+        if dividends.index.max() < required_last_month:
+            raise ValueError("Cached Shiller dividends end at %s, before required %s." % (dividends.index.max(), required_last_month))
+        print("Shiller cache: %s -> %s (%d monthly rows)" % (dividends.index.min(), dividends.index.max(), len(dividends)))
+    except (FileNotFoundError, ValueError) as exc:
+        print("Cached Shiller data unavailable (%s); using workbook fallback." % exc)
+        if args.refresh_shiller and SHILLER_CACHE.exists():
+            SHILLER_CACHE.unlink()
+        shiller_path = download_if_missing(SHILLER_URL, SHILLER_CACHE)
+        dividends = parse_shiller_file(shiller_path)
+
+    try:
+        close = load_cached_sp500_close(ROOT / "data")
+        required_start = SCHWERT_END + pd.Timedelta(days=1)
+        if close.index.min() > required_start or close.index.max() < SAMPLE_END:
+            raise ValueError("Cached GSPC coverage %s -> %s does not span %s -> %s." % (close.index.min().date(), close.index.max().date(), required_start.date(), SAMPLE_END.date()))
+        print("S&P cache: %s -> %s (%d daily rows)" % (close.index.min().date(), close.index.max().date(), len(close)))
+    except (FileNotFoundError, ValueError) as exc:
+        print("Cached S&P prices unavailable (%s); using Yahoo fallback." % exc)
+        close = download_sp500_close("1962-06-29", "2011-04-01")
     panel = build_panel(schwert, french, dividends, close)
     panel.to_csv(OUTPUT, index_label="Date", float_format="%.12g")
 
