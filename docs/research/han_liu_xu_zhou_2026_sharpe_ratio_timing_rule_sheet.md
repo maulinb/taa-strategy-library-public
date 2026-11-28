@@ -89,6 +89,12 @@ Section 5.1.1 / Table 2 reports:
 
 The paper describes the volatility-timing benchmark as investing when the previous month's volatility is below a threshold and says the threshold parameters are estimated on rolling five-year training windows and updated every five years. The inspected text does not provide the volatility-threshold search grid or full selection details; do not invent those and claim an exact replication.
 
+## CRSP robustness targets (Table 5)
+
+The paper evaluates the CRSP value-weighted index out of sample from January 1931 through December 2024. The value-weighted market benchmark reports 6.57% annual mean excess return, Sharpe 0.36, and maximum drawdown -77%. Sharpe-ratio timing with stop-and-reentry reports Sharpe 0.93 and maximum drawdown -9%; its largest annualized monthly loss is -100%, versus -414% for the market.
+
+For the CRSP equal-weighted index, the paper reports a market mean return of 17.0% and Sharpe 0.71. The stop-and-reentry strategy reports Sharpe 1.34; its largest annualized monthly loss is -119%, versus -380% for the market. These are additional robustness targets, not results reproduced by the current Yahoo `^GSPC` implementation.
+
 ## Implementation in this repository
 
 - Strategy: `research/sandbox/sandbox_strategy_ssrn5511318.py`
