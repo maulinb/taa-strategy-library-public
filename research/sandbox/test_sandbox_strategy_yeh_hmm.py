@@ -10,6 +10,7 @@ from research.sandbox.sandbox_strategy_yeh_hmm import (
     _mean_variance_weights,
     _monthly_inputs,
 )
+from regime_models import smoothed_probs
 
 
 def test_month_ends_are_actual_last_observations():
@@ -57,3 +58,34 @@ def test_monthly_features_use_last_trading_day_index():
     assert list(returns.index) == list(expected)
     assert list(features.index) == list(expected)
     assert (features["term"] == 1.0).all()
+
+
+
+def test_monthly_features_survive_missing_macro_daily_rows():
+    dates = pd.bdate_range("2023-01-02", "2023-04-28")
+    n = len(dates)
+    prices = pd.DataFrame({
+        "SPY": 100 * np.exp(np.arange(n) * 0.0002),
+        "TLT": 100 * np.exp(np.arange(n) * 0.0001),
+        "GLD": 100 * np.exp(np.arange(n) * 0.00015),
+    }, index=dates)
+    macro = pd.DataFrame({
+        "^VIX": 20.0, "^TNX": 4.0, "^IRX": 3.0,
+    }, index=dates)
+    macro.loc[dates[:6], ["^TNX", "^IRX"]] = np.nan
+    returns, features, _ = _monthly_inputs(prices, macro)
+    assert len(returns) == 3
+    assert len(features) == 3
+    assert np.isfinite(features.to_numpy()).all()
+
+
+def test_smoothed_probabilities_are_recomputed_and_normalized():
+    x = np.array([[-0.8], [-0.4], [0.5], [0.9]], dtype=float)
+    pi = np.array([0.5, 0.5])
+    transition = np.array([[0.9, 0.1], [0.1, 0.9]])
+    means = np.array([[-0.5], [0.5]])
+    covs = np.array([[[0.4]], [[0.4]]])
+    probs = smoothed_probs(x, pi, transition, means, covs)
+    assert probs.shape == (4, 2)
+    assert np.all(probs >= 0.0)
+    assert np.allclose(probs.sum(axis=1), 1.0)
