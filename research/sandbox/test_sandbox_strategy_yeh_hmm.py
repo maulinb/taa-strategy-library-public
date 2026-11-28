@@ -1,0 +1,59 @@
+"""Focused tests for the sandbox Yeh HMM port; not part of production CI."""
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from research.sandbox.sandbox_strategy_yeh_hmm import (
+    _last_trading_month_ends,
+    _blend_regime_moments,
+    _mean_variance_weights,
+    _monthly_inputs,
+)
+
+
+def test_month_ends_are_actual_last_observations():
+    idx = pd.to_datetime([
+        "2024-01-30", "2024-01-31", "2024-02-28",
+        "2024-03-27", "2024-03-28",
+    ])
+    got = _last_trading_month_ends(idx)
+    assert list(got) == list(pd.to_datetime(["2024-01-31", "2024-02-28", "2024-03-28"]))
+
+
+def test_mixture_covariance_includes_between_regime_dispersion():
+    means = np.array([[0.10], [-0.10]])
+    covs = np.array([[[0.01]], [[0.01]]])
+    mu, cov = _blend_regime_moments(means, covs, np.array([0.5, 0.5]))
+    assert mu[0] == pytest.approx(0.0)
+    assert cov[0, 0] == pytest.approx(0.02)
+
+
+def test_mean_variance_weights_are_feasible():
+    w = _mean_variance_weights(
+        np.array([0.10, 0.04, 0.06]),
+        np.array([[0.04, 0.01, 0.00], [0.01, 0.02, 0.00], [0.00, 0.00, 0.03]]),
+        risk_aversion=6.0,
+        w_cap=0.70,
+    )
+    assert w.sum() == pytest.approx(1.0, abs=1e-6)
+    assert np.all(w >= -1e-8)
+    assert np.all(w <= 0.70 + 1e-6)
+
+
+def test_monthly_features_use_last_trading_day_index():
+    dates = pd.bdate_range("2023-01-02", "2023-04-28")
+    n = len(dates)
+    prices = pd.DataFrame({
+        "SPY": 100 * np.exp(np.arange(n) * 0.0002),
+        "TLT": 100 * np.exp(np.arange(n) * 0.0001),
+        "GLD": 100 * np.exp(np.arange(n) * 0.00015),
+    }, index=dates)
+    macro = pd.DataFrame({
+        "^VIX": 20.0, "^TNX": 4.0, "^IRX": 3.0,
+    }, index=dates)
+    returns, features, _ = _monthly_inputs(prices, macro)
+    expected = pd.to_datetime(["2023-02-28", "2023-03-31", "2023-04-28"])
+    assert list(returns.index) == list(expected)
+    assert list(features.index) == list(expected)
+    assert (features["term"] == 1.0).all()
