@@ -8,7 +8,10 @@ on:
       - "research/sandbox/zakamulin_regime_optimal_fulltext.py"
       - "research/sandbox/zakamulin_momentum_risk_timing.py"
       - "research/sandbox/zakamulin_common_signal_tsmom.py"
+      - "research/sandbox/zakamulin_ten_dataset_tsmom.py"
+      - "data/pull_french_tsmom_daily.py"
       - "tests/test_zakamulin_common_signal_tsmom.py"
+      - "tests/test_zakamulin_ten_dataset_tsmom.py"
       - "tests/test_zakamulin_regime_optimal_fulltext.py"
       - "tests/test_zakamulin_momentum_risk_timing.py"
       - "data/pull_french_30_industry_monthly.py"
@@ -63,6 +66,10 @@ jobs:
         run: |
           set -o pipefail
           PYTHONPATH=. python research/sandbox/zakamulin_common_signal_tsmom.py | tee zakamulin_7318318_backtest.txt
+      - name: Run paper-faithful Zakamulin 7318318 ten-dataset validation
+        run: |
+          set -o pipefail
+          PYTHONPATH=. python research/sandbox/zakamulin_ten_dataset_tsmom.py | tee zakamulin_7318318_ten_dataset_backtest.txt
       - name: Upload backtest report and regenerated caches
         uses: actions/upload-artifact@v4
         with:
@@ -72,6 +79,9 @@ jobs:
             zakamulin_6376479_backtest.txt
             zakamulin_6910478_backtest.txt
             zakamulin_7318318_backtest.txt
+            zakamulin_7318318_ten_dataset_backtest.txt
+            research/sandbox/results/zakamulin_7318318_ten_dataset_backtest.csv
+            data/french_tsmom_*_vw_daily.parquet
             data/french_30_industry_vw_monthly.parquet
             data/french_30_industry_vw_daily.parquet
             data/french_48_industry_vw.parquet
