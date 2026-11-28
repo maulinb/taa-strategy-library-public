@@ -72,10 +72,10 @@ def test_monthly_series_uses_daily_excess_squared_sum_for_realized_variance():
     rf = pd.Series([0.1, 0.1, 0.1], index=idx)
     market = pd.Series([0.5, -0.2, 0.1], index=idx)
     panel = build_monthly_series(total, market, rf)
-    jan_daily_excess = np.array([0.9, -0.6])
+    jan_daily_excess = np.array([0.009, -0.006])
     assert np.isclose(panel.loc[pd.Timestamp("2020-01-31"), "realized_variance"], np.sum(jan_daily_excess**2))
-    monthly_total = (1.01 * 0.995 - 1.0) * 100.0
-    monthly_rf = (1.001 * 1.001 - 1.0) * 100.0
+    monthly_total = (1.01 * 0.995 - 1.0)
+    monthly_rf = (1.001 * 1.001 - 1.0)
     assert np.isclose(panel.loc[pd.Timestamp("2020-01-31"), "excess_return"], monthly_total - monthly_rf)
 
 
@@ -84,9 +84,9 @@ def test_market_monthly_series_uses_mkt_rf_not_total_minus_rf():
     mkt_rf = pd.Series([0.5, -0.2], index=idx)
     rf = pd.Series([0.1, 0.1], index=idx)
     panel = build_monthly_series(None, mkt_rf, rf, is_market=True)
-    expected = ((1.005 * 0.998) - 1.0) * 100.0
+    expected = (1.005 * 0.998) - 1.0
     assert np.isclose(panel.iloc[0]["excess_return"], expected)
-    assert np.isclose(panel.iloc[0]["realized_variance"], 0.5**2 + (-0.2) ** 2)
+    assert np.isclose(panel.iloc[0]["realized_variance"], 0.005**2 + (-0.002) ** 2)
 
 
 def test_next_month_target_does_not_skip_missing_calendar_months():
