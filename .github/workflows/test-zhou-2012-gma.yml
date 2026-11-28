@@ -19,6 +19,10 @@ on:
       - "tests/test_zhou_zhu_qiang_2012_sandbox.py"
       - ".github/workflows/test-zhou-2012-gma.yml"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
