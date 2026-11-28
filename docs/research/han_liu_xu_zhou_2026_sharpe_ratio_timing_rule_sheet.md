@@ -1,0 +1,115 @@
+# Han, Liu, Xu & Zhou (2026) — Sharpe Ratio Timing with Stop Loss and Reentry
+
+## Source and version
+
+- Authors: Yufeng Han, Hong Liu, Jing Xu, Guofu Zhou.
+- SSRN: https://ssrn.com/abstract=5511318
+- DOI: https://doi.org/10.2139/ssrn.5511318
+- Repository PDF: `docs/literature/ssrn-5511318.pdf`
+- Extracted text: `research/paper_text/ssrn-5511318.txt`
+- Extracted version identifies itself as November 2026 and contains 64 pages. This rule sheet is based on that repository text, not the earlier 40-page 2025 version.
+
+## Paper's three strategies
+
+Let (r_{d,t}) be the daily **log excess return** on the market on trading day (d) of month (t). Let (r^c_{1,d,t}) be the cumulative daily log excess return from the first trading day of month (t) through day (d).
+
+### 1. Monthly Sharpe-ratio timing
+
+At the beginning of month (t), estimate the Sharpe ratio using the past 12 monthly log excess returns, ending in month (t-1). Invest in the market for month (t) if
+
+[
+SR_{t-1} > a,
+]
+
+otherwise remain in the risk-free asset. The strategy's monthly log excess return is the month's market log excess return when invested, and zero otherwise. The threshold (a) is estimated using the training sample.
+
+### 2. Sharpe-ratio timing with stop
+
+First apply the same monthly gate. While invested, monitor cumulative month-to-date daily log excess return. The strategy records the market's day-(d) log excess return only when
+
+[
+rac{r^c_{1,d,t}}{sigma_{t-1}} ge b,
+]
+
+and records zero otherwise. Here (sigma_t) is the sample standard deviation of daily log excess returns within month (t):
+
+[
+sigma_t^2 =
+rac{sum_{d=1}^{D_t}(r_{d,t}-ar r_t)^2}{D_t-1}.
+]
+
+The stop threshold (b) is estimated using the training sample. Once stopped, the strategy remains out of the market for the rest of that month.
+
+### 3. Sharpe-ratio timing with stop and reentry
+
+Use the same monthly gate and stop rule. After a stop on day (d_s), continue to monitor cumulative log excess return from the stop day. Reenter when
+
+[
+rac{r^c_{d_s,d,t}}{sigma_{t-1}} ge c.
+]
+
+The paper permits repeated stop-and-reentry events within a month. A footnote reports a slightly weaker result when reentry is limited to once per month.
+
+## Parameter estimation and walk-forward procedure
+
+- Training window: five years.
+- Test window: the following five years.
+- Re-estimate thresholds recursively at each five-year boundary.
+- Select the top three parameter sets by training-sample Sharpe ratio.
+- The test-period strategy return is the average return of the three strategies associated with those parameter sets.
+- Threshold grid (footnote 9):
+  - (a in {0.03,0.06,ldots,0.57}): 19 values.
+  - (b in {0,0.05,ldots,0.95}): 20 values.
+  - (c in {0.02,0.04,ldots,0.38}): 19 values.
+  - Full stop-and-reentry grid: (19 	imes 20 	imes 19 = 7,220) combinations.
+  - The simple strategy only searches (a); the stop strategy searches ((a,b)); stop-and-reentry searches ((a,b,c)).
+
+## Data and evaluation periods
+
+- Main S&P 500 sample: daily returns January 1966–December 2023.
+- First five years are used for training; OOS starts January 4, 1971 and ends December 2023.
+- Robustness samples described in Section 4.2:
+  - CRSP equal- and value-weighted market indices, January 1926–December 2024.
+  - Fama-French industry portfolios and 25 size/book-to-market double-sorted portfolios, January 1927–December 2024.
+  - 178 top-decile portfolios sorted by firm characteristics from Chen and Zimmermann (2022).
+- Convert daily simple returns to log returns; subtract the daily risk-free rate to obtain daily log excess returns.
+- Aggregate daily log excess returns within each month; estimate the monthly Sharpe signal from the trailing 12 monthly log excess returns.
+
+## S&P 500 results reported in the paper
+
+Section 5.1.1 / Table 2 reports:
+
+| Strategy | Annual mean excess return | Annual volatility | Sharpe | Maximum drawdown |
+|---|---:|---:|---:|---:|
+| Buy and hold | 3.10% | 15.5% | 0.20 | -66% |
+| Volatility timing | 0.37% | 9.47% | 0.04 | — |
+| Sharpe-ratio timing | 2.11% | 8.45% | 0.25 | -38% |
+| Sharpe timing + stop | 1.26% | 2.67% | 0.47 | -9% |
+| Sharpe timing + stop + reentry | 2.06% | 3.61% | 0.57 | -15% |
+
+The paper describes the volatility-timing benchmark only as investing when the previous month's volatility is below a threshold. The inspected text does not specify how that benchmark threshold is calibrated; do not invent a calibration and claim an exact replication.
+
+## Implementation in this repository
+
+- Strategy: `research/sandbox/sandbox_strategy_ssrn5511318.py`
+- Tests: `tests/test_ssrn5511318_sandbox.py`
+- Backtest workflow: `.github/workflows/ssrn5511318-backtest.yml`
+- Data source currently used: Yahoo Finance `^GSPC` close plus Fama-French daily RF. This is a public-data S&P proxy, not a verified match to the paper's original S&P 500 return series or its CRSP robustness datasets.
+- The code downloads January 1965 as lookback-only history so the first January 1966 training signal has its full 12-month formation window. The scored paper sample still begins January 1966; the first OOS test begins January 1971.
+- The paper's equations (37)–(40) define same-day daily strategy returns after the close-of-day stop/reentry test. This convention is used for the paper-exact replication series. It is not executable at that same close without intraday information.
+- The `Algo` implementation separately follows the repository's causal convention: close-of-day decisions are applied on the next session. The backtest reports both `PAPER_EXACT` and `CAUSAL_NEXT`; do not conflate them.
+- The training selector uses the same-day paper return convention and rejects training windows containing incomplete signal-history months.
+- Maximum drawdown is currently computed from cumulative daily log excess returns. Verify this against the paper's exact drawdown construction before claiming table parity.
+
+## Remaining validation
+
+1. Run the main-branch backtest and compare all three S&P strategies to Table 2.
+2. Confirm the paper's S&P data series and whether Yahoo `^GSPC` close is sufficiently close; price-only versus total-return construction can materially affect results.
+3. Determine whether the paper's maximum drawdown is calculated from excess wealth or total wealth.
+4. Resolve the volatility-timing benchmark threshold calibration from an authoritative source or leave it explicitly unreplicated.
+5. Add CRSP and French portfolio robustness only when the exact source series and return definitions are available.
+6. Keep this implementation in `research/sandbox/` until paper-table parity and data-source deviations have been reviewed.
+
+## Status
+
+Full 64-page November 2026 text is present in the repository and the S&P sandbox implementation/tests are on `main`. The backtest workflow has been moved to `main`. The current implementation is a **rule reconstruction using a Yahoo/French public-data proxy**, not yet a verified paper replication; final performance comparison is pending.
