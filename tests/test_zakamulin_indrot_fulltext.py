@@ -147,3 +147,20 @@ def test_strategy_uses_base_algo_run_and_monthly_execution_lag(monkeypatch):
     # AlgoResult applies the one and only execution lag internally.
     expected = ((result.X.iloc[480] - 1.0) * result.B.iloc[479]).sum() + 1.0
     assert np.isclose(result.r.iloc[480], expected - result.fees.iloc[480].sum())
+
+
+def test_paper_weights_do_not_renormalize_when_an_industry_forecast_is_missing():
+    idx = pd.date_range("1980-01-31", periods=620, freq="ME")
+    rng = np.random.default_rng(41)
+    states = pd.DataFrame(rng.normal(size=(len(idx), 3)), index=idx)
+    returns = pd.DataFrame(
+        {
+            "A": np.full(len(idx), 0.01),
+            "B": np.full(len(idx), -0.01),
+            "C": np.full(len(idx), 0.02),
+        },
+        index=idx,
+    )
+    returns["C"] = np.nan
+    weights = build_decision_weights(returns, states)
+    assert weights.dropna().empty
