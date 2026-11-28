@@ -18,6 +18,8 @@ on:
       - "research/sandbox/sandbox_strategy_zak_state_similarity.py"
       - "tests/test_zakamulin_indrot_fulltext.py"
       - "tests/test_zak_state_similarity.py"
+      - "research/sandbox/zakamulin_regime_optimal_fulltext.py"
+      - "tests/test_zakamulin_regime_optimal_fulltext.py"
       - ".github/workflows/zakamulin-strategy-ci.yml"
 
 permissions:
