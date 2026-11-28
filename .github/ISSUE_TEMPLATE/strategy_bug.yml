@@ -1,0 +1,46 @@
+name: Strategy bug report
+description: A strategy crashes, produces wrong results, or drifts from its baseline.
+title: "[strategy] "
+labels: ["strategy-bug"]
+body:
+  - type: input
+    id: file
+    attributes:
+      label: Strategy file
+      placeholder: strategy_earnrev.py
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: Observed behavior
+      description: "What the strategy does now. Include numbers: CAGR, Sharpe, start date, error messages."
+      placeholder: "CAGR 14.2% -> 6.9% after the month-end change; start date unchanged."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What it should do, and why (baseline, paper claim, prior run).
+    validations:
+      required: true
+  - type: dropdown
+    id: vintage
+    attributes:
+      label: Data-vintage check
+      description: Rerun the strategy on the frozen snapshot with the pre-change code. If the gap reproduces, it is data vintage, not a code bug.
+      options:
+        - Not checked yet
+        - Reproduces on old code + same data (data vintage, not a bug)
+        - Does not reproduce (real code bug)
+  - type: textarea
+    id: paper
+    attributes:
+      label: Paper-vs-code (if disputed)
+      description: Source paper, section/page, and what the paper says vs what the code does. Disputes are resolved against the paper.
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction
+      description: Exact command, e.g. python3 run_all_strategies.py --strategy strategy_earnrev

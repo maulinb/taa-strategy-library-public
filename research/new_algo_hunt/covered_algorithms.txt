@@ -1,0 +1,147 @@
+Static 30/60/10 risk-parity-inspired
+Volatility-Managed Portfolios (Journal of Finance)
+Static lazy allocation (PortfolioDB Simple category)
+The Trend is Our Friend: Risk Parity, Momentum and Trend Following in Global Asset Allocation (SSRN 2126478)
+VIX Adaptive Momentum (Alpha Architect)
+Static lazy allocation (PortfolioDB Simple category)
+Predicting Bond Returns: 70 Years of International Evidence (ETF implementation 2020)
+Ben Felix Model Portfolio (factor framework); timing overlay via PortfolioDB
+TQQQ/UPRO Trend SMA (BestFolio card)
+HAA Leveraged 2x Gold (BestFolio card)
+HAA-Simple Leveraged 2x (BestFolio card)
+HAA Gold (BestFolio card)
+Triplet SmartLeverage 1.5x (BestFolio card)
+VIX Shield (BestFolio card)
+Momentum-Correlation Triplet (BestFolio card)
+Composite Momentum (BestFolio card)
+Equity + Managed Futures (BestFolio card)
+Century Momentum (BestFolio card)
+Defensive Rotation (BestFolio card)
+Static lazy allocation (PortfolioDB Simple category)
+Dynamic Macro Allocation (BestFolio card — rules NOT public)
+Static lazy allocation (PortfolioDB Simple category)
+Static lazy allocation (PortfolioDB Simple category)
+Mama Bear Portfolio
+Muscular Portfolios (BenBella Books)
+Adaptive Asset Allocation: A Primer
+Adaptive Asset Allocation: A Primer
+Permanent Portfolio (Gave) (BestFolio card)
+KISS Momentum (BestFolio card)
+Cross-Asset Price-Based Regimes for Gold
+Static lazy allocation (PortfolioDB Simple category)
+The Inflation Compass Model
+Survival of the Fittest for Investors (book)
+GPMv
+The Russell (DMS fact sheet)
+Static lazy allocation (PortfolioDB Simple category)
+Risk Premia Harvesting Through Dual Momentum
+Risk Premia Harvesting Through Dual Momentum
+Dual Momentum Investing (book)
+Dual Momentum Investing; PortfolioDB variant splits EM out
+Global Growth Cycle Enhanced Momentum
+Defensive Adaptive Asset Allocation
+Generalized Protective Momentum
+Static lazy allocation (PortfolioDB Simple category)
+A Century of Generalized Momentum: From FAA to EAA
+Generalized Momentum and Flexible Asset Allocation
+Flexible Asset Allocation (BestFolio 7-ETF variant)
+Momentum and Markowitz: A Golden Combination
+Reweighted Price Relative Tracking System (IEEE TSMC)
+SSRN switching-strategy paper (quint switching with unanimity filter)
+SSRN switching-strategy paper (paired switching)
+Five-Asset Momentum Rotation (BestFolio card)
+Momentum Based Balancing (NAAIM Wagner Award)
+A Quantitative Approach to Tactical Asset Allocation (sector rotation)
+A Quantitative Approach to Tactical Asset Allocation
+The Ivy Portfolio (book)
+Faber's 12-Month High Switch (BestFolio card)
+A Quantitative Approach to Tactical Asset Allocation (SSRN); The Ivy Portfolio (2009)
+Trinity Portfolio (BestFolio card)
+A Quantitative Approach to Tactical Asset Allocation
+Ned Davis three-way model (via Faber)
+Permanent Portfolio (Lequeux) (BestFolio card)
+Dividend & Growth Allocation
+Static lazy allocation (PortfolioDB Simple category)
+Tactical bond strategy (investingforaliving.us); rules per AllocateSmartly
+Growth-Trend Timing (blog)
+Static lazy allocation (PortfolioDB Simple category)
+Volatility-Weighted Global Momentum Portfolio
+Risk-parity retail implementation (via Robbins Money: Master the Game; Faber Global Asset Allocation)
+Adaptive Asset Allocation primer
+Static lazy allocation (PortfolioDB Simple category)
+Lifetime Portfolio Selection under Uncertainty
+RP Gold+SCV (BestFolio card)
+Risk Parity Momentum (BestFolio card)
+Accelerating Dual Momentum
+Stoken's ACA Daily (BestFolio card)
+ACA Gold Sleeve (BestFolio card)
+ACA REIT Sleeve (BestFolio card)
+ACA Stocks Sleeve (BestFolio card)
+Defense First
+Tactical Allocation for Vanguard Investors
+Adaptive 60/40 Portfolio
+TQQQ/TLT Dual-Gate (BestFolio card)
+AWEA — All Weather Experimental Adventure (BestFolio card)
+TQQQ Quadrant Stack (BestFolio card)
+Chimeric Asset Allocation (BestFolio card)
+A-RVol Shifter (BestFolio card)
+Static lazy allocation (PortfolioDB Simple category)
+The Robust Asset Allocation (RAA) Index
+Growth-Trend Timing and 60-40 Variations: Lethargic Asset Allocation
+Resilient Asset Allocation
+Relative and Absolute Momentum in Times of Rising/Low Yields
+Protective Asset Allocation
+Breadth Momentum and Vigilant Asset Allocation
+Breadth Momentum and the Canary Universe: Defensive Asset Allocation
+Dual and Canary Momentum with Rising Yields/Inflation: Hybrid Asset Allocation
+TQQQ/QQQ 200MA Band (BestFolio card)
+Lazy-portfolio engine / Cover (1991) Universal Portfolios
+Decomposing Momentum: The Forgotten Component (Journal of Banking & Finance 168, 2024)
+Credit Spreads and Business Cycle Fluctuations (American Economic Review 102(4), 1692–1720)
+Recession Risk and the Excess Bond Premium (FEDS Notes)
+Adaptive Portfolio by Solving Multi-armed Bandit via Thompson Sampling (arXiv:1911.05309)
+FinRL: A Deep Reinforcement Learning Library for Automated Stock Trading (arXiv:2011.09607)
+Yield Spread Selection in Predicting Recession Probabilities: A Machine Learning Approach (arXiv:2101.09394)
+Learning Multiple Stock Trading Patterns with Temporal Routing Adaptor and Optimal Transport (arXiv:2106.12950)
+MetaTrader: A Reinforcement Learning Approach Integrating Diverse Policies for Portfolio Optimization (arXiv:2210.01774)
+Online Ensemble Learning for Sector Rotation: A Gradient-Free Framework (arXiv:2304.09947)
+Downside Risk Reduction Using Regime-Switching Signals: A Statistical Jump Model Approach (arXiv:2402.05272)
+Improving Portfolio Optimization Results with Bandit Networks (arXiv:2410.04217)
+Refining and Robust Backtesting of A Century of Profitable Industry Trends (arXiv:2412.14361)
+TrendFolios: A Portfolio Construction Framework for Utilizing Momentum and Trend-Following (arXiv:2506.09330)
+Regime-Based Portfolio Allocation Using Hidden Markov Models and Reinforcement Learning (arXiv:2605.27848)
+Quality Minus Junk (Review of Accounting Studies 24:34–112)
+Carry Trades and Currency Crashes (NBER Macro Annual 2008; NBER w14473)
+Conditional Volatility Targeting (Financial Analysts Journal)
+Credit Spreads and Business Cycle Fluctuations (American Economic Review 102(4), 1692–1720)
+Sector Rotation Strategy (City Research Online)
+The Best Strategies for Inflationary Times
+Outperforming the Tutor: Expert-Infused Deep Reinforcement Learning for Dynamic Portfolio Selection (Knowledge-Based Systems 294, 111739)
+Asset Allocation with Conditional Value-at-Risk Budgets (SSRN 1885293)
+Kernel-Based Aggregating Learning System for Online Portfolio Optimization (Mathematical Problems in Engineering, vol. 2020, 6595329)
+Performance Participation Strategies: OBPP versus CPPP (Nov 2021 version, author's site)
+Split-Lookback Momentum Pair (BestFolio Research 2026; 50/50 slow-12m vs fast-1/3/6m clocks)
+Rethinking Trend Following: Optimal Regime-Dependent Allocation (Valeriy Zakamulin 2026, SSRN 6376479)
+Industry Rotation Using Market-State Similarity (Valeriy Zakamulin 2026)
+I-XTSM: Improved Cross-Asset Time-Series Momentum with OVX gate (Xu, Li, Singh & Park 2025, Accounting & Finance; SSRN 4424602)
+Faber near-high gate: hold asset only within 5% of all-time/12m high (Meb Faber 2024, "What is the Safest Investment Asset?", SSRN 5271323)
+Simple Dynamic Stock/Bond/Gold Portfolios: vol-controlled 60/40 & 50/30/20 + simple Markowitz (Devanathan, Tzikas & Boyd 2026, arXiv:2609.07946)
+Sy Harding's Seasonal Timing Strategy (Oct-16/Apr-20 windows + daily MACD gate; Street Smart Report newsletter)
+Toby Crabel NR7 breakout (narrowest range of 7 days, OCO bracket; Day Trading with Short Term Price Patterns 1990 — daily-bar SPY adaptation)
+Tom DeMark TD Sequential (Setup 9 / Countdown 13; The New Science of Technical Analysis 1994 — core counts, long-only SPY adaptation)
+Active Dual Momentum GTAA Strategy (Quantpedia, Sona Beluska, Apr 2026)
+Capitalmind Chase — 10/60d MA Nifty trend, passive+active, conditional 2x (Capitalmind, India)
+Saltydog Investor tiered weekly momentum (Richard Webb, UK)
+Neely, Rapach, Tu & Zhou (2010/2014) technical-indicator equity-premium timing (12 binary MA/momentum/OBV-volume rules, recursive OLS + Campbell-Thompson, POOL-TECH, gamma=5 MV)
+Lemperiere, Deremble, Seager, Potters & Bouchaud (2014) Two Centuries of Trend Following (EMA-distance signal, 1/vol risk-managed sizing, n=5/10)
+French (1980) weekend effect (daily: avoid/hold weekend drift)
+Huatai Global Synchronized Timing Allocation (Lin Xiaoming/Liu Zhicheng, Huatai Securities 2017) — YoY-breadth: A_n=ln(P_n/P_{n-12}) bullish iff A_n>mean(A_{n-1..n-3}); >=5/11 bullish -> equal-weight all, else cash; unified signal single-index timing
+Chen-Jiang-Tu downside-risk market timing (2014) — recursive OLS on 95% EVT-VaR (5y daily) or 5y realized vol; w=(1/5)R^/sigma^2 in [0,1.5]; US SPY/BIL geography transfer
+Jiang-Qi-Tang-Huang fundamental timing "It Takes Two to Tango" (SSRN 3252887, 2018) — MA(20) on each fundamental-decile leg's own index level (BM/EP/GP/ROA, D10 long/D1 short, value-weighted); inactive legs -> T-bills
+Trend factor: multi-horizon MA/price signals + rolling cross-sectional regression (Han, Zhou & Zhu 2016, RFS)
+Same-calendar-month cross-sectional seasonality (Heston & Sadka 2008, JFE)
+Quantpedia EM-vs-US Spread Momentum (2026) — strategy_emus_spread.py (5 modes)
+Dual Thrust intraday range-breakout (Chalek; Chinese TB/文华 community staple, Ding Peng《量化投资—策略与技术》) — Range=max(HHV(H,4)-LLV(C,4),HHV(C,4)-LLV(L,4)); BuyLine=Open+0.5*Range / SellLine=Open-0.5*Range; daily-bar adaptation (close trigger, next-open execution, reversal-system hold). Honest negative on ETFs: LS -6.48%, LF +4.30%
+R-Breaker six-level trend+reversal (Chinese futures-community staple: 文华财经/海通期货) — pivot=(H+L+C)/3; Bbreak/Ssetup/Senter/Benter/Bsetup/Sbreak; daily-bar adaptation with reversal overlay. Honest negative: full -5.84%, trend-only -2.99%
+Boundaries of Time Series Momentum: valuation-boundary-gated 12m TSM (Suominen & Hjalmarsson 2026, SSRN 6867878) — strategy_tsmboundaries.py
+Continuous Cash-Overlay Filters for a Static Growth-Defensive Risk Sleeve: slow-tail + V-shape max-cash (arXiv:2606.09025, 2026) — strategy_cashoverlay.py

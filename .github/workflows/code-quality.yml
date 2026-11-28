@@ -1,0 +1,124 @@
+name: Code quality
+
+# Ruff lint + prices_daily scan. Secrets (Gitleaks) and pip-audit live in ci.yml.
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+jobs:
+  ruff-changed:
+    name: Ruff (strict, changed files only)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - name: Lint changed Python files
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BASE_SHA" 2>/dev/null; then
+            BASE_SHA=$(git merge-base origin/main HEAD 2>/dev/null || git rev-parse HEAD~1)
+          fi
+          echo "Diff base: $BASE_SHA"
+          FILES=$(git diff --name-only --diff-filter=ACMR "$BASE_SHA" HEAD -- '*.py')
+          if [ -z "$FILES" ]; then echo "No changed Python files."; exit 0; fi
+          echo "$FILES"
+          ruff check --output-format=github $FILES
+      - name: Format check changed Python files
+        # Blocking since the Oct 29, 2026 repo-wide reformat merge (91deb242):
+        # every changed .py file must already be ruff-formatted. Run
+        # `ruff format <file>` and re-stage if this step fails.
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BASE_SHA" 2>/dev/null; then
+            BASE_SHA=$(git merge-base origin/main HEAD 2>/dev/null || git rev-parse HEAD~1)
+          fi
+          FILES=$(git diff --name-only --diff-filter=ACMR "$BASE_SHA" HEAD -- '*.py')
+          if [ -z "$FILES" ]; then echo "No changed Python files."; exit 0; fi
+          echo "$FILES"
+          ruff format --check $FILES
+
+  ruff-report:
+    name: Ruff (full report, non-blocking)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - name: Counts by rule
+        run: ruff check --statistics --exit-zero .
+      - name: Format check (report only)
+        run: ruff format --check . || echo "::warning::ruff format would reformat files (non-blocking)"
+
+  prices-daily-scan:
+    name: prices_daily scan (non-blocking)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python tools/scan_prices_daily.py
+
+  # ci.yml runs these gates on main pushes and PRs to main; this job covers
+  # pushes to every other branch (no duplication on main or PRs).
+  tests:
+    name: Test gates + coverage (feature branches)
+    if: github.event_name == 'push' && github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - name: Unit tests (pytest, with coverage)
+        run: python -m pytest tests/test_indicators.py -v --cov=. --cov-report=
+      - name: Smoke gate
+        run: python -m coverage run -a tests/test_smoke.py
+      - name: Import gate
+        run: python -m coverage run -a tests/test_import_gate.py
+      - name: Tier-2 gate
+        run: python -m coverage run -a tests/test_tier2_smoke.py
+      - name: Registry gate
+        run: python -m coverage run -a tests/test_registry.py
+      - name: Docstring gate
+        run: python -m coverage run -a tests/test_docs.py
+      - name: Coverage report (no threshold)
+        if: always()
+        run: |
+          python -m coverage report --skip-empty | tail -n 1
+          python -m coverage report --skip-empty > coverage.txt || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage
+          path: coverage.txt
+
+  regression:
+    name: Regression test (non-blocking until H1 fixed)
+    if: github.event_name == 'push' && github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - run: python -m pytest tests/test_regression.py -v
