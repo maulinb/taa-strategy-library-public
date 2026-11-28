@@ -333,9 +333,25 @@ def select_top_parameters(
             weights=np.nan_to_num(earned, nan=0.0),
             minlength=len(unique_periods),
         )
-        r = monthly_earned[train_month_mask]
+        valid_days = np.bincount(
+            period_codes,
+            weights=np.isfinite(earned).astype(np.float64),
+            minlength=len(unique_periods),
+        )
+        total_days = np.bincount(period_codes, minlength=len(unique_periods))
+        complete_months = valid_days == total_days
+        selected_months = train_month_mask & complete_months
+        if not selected_months[train_month_mask].all():
+            missing = unique_periods[train_month_mask & ~complete_months]
+            raise ValueError(
+                "Training window contains months without a complete signal history: "
+                + ", ".join(str(period) for period in missing)
+            )
+        r = monthly_earned[selected_months]
         score = (
-            float(r.mean() / r.std(ddof=1) * np.sqrt(12.0)) if len(r) >= 12 and r.std(ddof=1) > 0.0 else float("-inf")
+            float(r.mean() / r.std(ddof=1) * np.sqrt(12.0))
+            if len(r) >= 12 and r.std(ddof=1) > 0.0
+            else float("-inf")
         )
         scored.append((score, float(a), float(b), float(c)))
     scored.sort(key=lambda row: (-row[0], row[1], row[2], row[3]))
@@ -348,13 +364,17 @@ def walk_forward_weights(
     train_years: int = 5,
     test_years: int = 5,
     grid: list[tuple[float, float, float]] | None = None,
+    first_test_year: int | None = None,
 ) -> tuple[pd.DataFrame, list[dict]]:
     """Five-year rolling training / five-year test, averaging the top three sets."""
     data = _validate_daily_panel(panel)
     idx = data.index
     output = pd.DataFrame(np.nan, index=idx, columns=["SP500", "CASH"])
     audit = []
-    first_oos_year = int(idx[0].year) + train_years
+    first_oos_year = (
+        int(first_test_year) if first_test_year is not None
+        else int(idx[0].year) + train_years
+    )
     last_year = int(idx[-1].year)
 
     for test_year in range(first_oos_year, last_year + 1, test_years):
@@ -370,6 +390,13 @@ def walk_forward_weights(
             continue
         test_end = idx[test_end_pos]
         train_start_calendar = test_start_calendar - pd.DateOffset(years=train_years)
+        if test_year == first_oos_year:
+            required_history_month = train_start_calendar.to_period("M") - 12
+            if idx[0].to_period("M") > required_history_month:
+                raise ValueError(
+                    f"Need at least 12 months of pre-training history through "
+                    f"{required_history_month}; panel begins {idx[0].date()}."
+                )
         train_start_pos = int(idx.searchsorted(train_start_calendar))
         train_start = idx[train_start_pos]
         train_end = prev_date
@@ -462,7 +489,11 @@ class SharpeRatioStopReentry(Algo):
 
     def run_daily_direct(self, daily_panel: pd.DataFrame):
         data = _validate_daily_panel(daily_panel)
-        weights, self.walk_forward_audit = walk_forward_weights(data, kind=self.params["kind"])
+        weights, self.walk_forward_audit = walk_forward_weights(
+            data,
+            kind=self.params["kind"],
+            first_test_year=self.params.get("first_test_year"),
+        )
         cash_index = (1.0 + data["RF"]).cumprod()
         prices = pd.DataFrame({"SP500": data["SP500"], "CASH": cash_index}, index=data.index)
         relatives = prices / prices.shift(1)
@@ -476,7 +507,8 @@ def download_daily_panel(path: str) -> pd.DataFrame:
     import yfinance as yf
     from pandas_datareader import data as web
 
-    start, end = "1966-01-01", "2024-01-01"
+    # 1965 is lookback-only warmup; the paper's return sample starts in 1966.
+    start, end = "1965-01-01", "2024-01-01"
     ff_daily = web.DataReader(
         "F-F_Research_Data_Factors_daily",
         "famafrench",
@@ -510,9 +542,9 @@ def download_daily_panel(path: str) -> pd.DataFrame:
     close = pd.to_numeric(close, errors="coerce").rename("SP500")
 
     panel = pd.concat([close, rf], axis=1, join="inner").dropna()
-    panel = panel.loc["1966-01-01":"2023-12-31"]
-    if panel.empty or panel.index[0] > pd.Timestamp("1966-02-01"):
-        raise RuntimeError("Downloaded ^GSPC/French RF panel does not cover the 1966 start.")
+    panel = panel.loc["1965-01-01":"2023-12-31"]
+    if panel.empty or panel.index[0].to_period("M") > pd.Period("1965-01", freq="M"):
+        raise RuntimeError("Downloaded ^GSPC/French RF panel lacks January 1965 lookback history.")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     panel.to_csv(path, index_label="Date")
     return panel
@@ -537,6 +569,11 @@ def main():
         if os.path.exists(cache)
         else download_daily_panel(cache)
     )
+    if panel.index[0].to_period("M") > pd.Period("1965-01", freq="M"):
+        raise RuntimeError(
+            "The 1966 training window needs January 1965 daily history for the "
+            "first 12-month Sharpe signal."
+        )
     oos_start, oos_end = "1971-01-01", "2023-12-31"
     market_daily = daily_excess_log_returns(panel)
     market_monthly = market_daily.groupby(market_daily.index.to_period("M")).sum()
@@ -547,15 +584,38 @@ def main():
         f"Sharpe={market_stats['sharpe']:.3f} MaxDD={market_stats['maxdd']:.2%}"
     )
     for mode in ("monthly", "stop", "stop_reentry"):
-        weights, audit = walk_forward_weights(panel, kind=MODE_REGISTRY[mode]["kind"])
-        strategy_daily = weights["SP500"].shift(1) * daily_excess_log_returns(panel)
-        strategy_monthly = strategy_daily.groupby(strategy_daily.index.to_period("M")).sum()
-        window = strategy_monthly.loc["1971-01-01":"2023-12-31"]
-        stats = performance(window, strategy_daily.loc["1971-01-01":"2023-12-31"])
+        algo = SharpeRatioStopReentry(mode=mode, first_test_year=1971)
+        result = algo.run(panel, log_progress=False)
+        weights = result.B
+        audit = algo.walk_forward_audit
+        # Paper equations score the same day's return after the close-of-day
+        # stop/reentry test. This is a replication convention, not executable
+        # at that same close; the base Algo runner supplies the causal version.
+        paper_exact_daily = weights["SP500"] * market_daily
+        causal_daily = weights["SP500"].shift(1) * market_daily
+        paper_monthly = paper_exact_daily.groupby(
+            paper_exact_daily.index.to_period("M")
+        ).sum()
+        causal_monthly = causal_daily.groupby(
+            causal_daily.index.to_period("M")
+        ).sum()
+        paper_window = paper_monthly.loc[oos_start:oos_end]
+        causal_window = causal_monthly.loc[oos_start:oos_end]
+        paper_stats = performance(
+            paper_window, paper_exact_daily.loc[oos_start:oos_end]
+        )
+        causal_stats = performance(
+            causal_window, causal_daily.loc[oos_start:oos_end]
+        )
         print(
-            f"{mode:14s} mean={stats['mean_ann']:.2%} vol={stats['vol_ann']:.2%} "
-            f"Sharpe={stats['sharpe']:.3f} MaxDD={stats['maxdd']:.2%} "
-            f"walk_forward_folds={len(audit)}"
+            f"{mode:14s} PAPER_EXACT mean={paper_stats['mean_ann']:.2%} "
+            f"vol={paper_stats['vol_ann']:.2%} Sharpe={paper_stats['sharpe']:.3f} "
+            f"MaxDD={paper_stats['maxdd']:.2%}"
+        )
+        print(
+            f"{'':14s} CAUSAL_NEXT mean={causal_stats['mean_ann']:.2%} "
+            f"vol={causal_stats['vol_ann']:.2%} Sharpe={causal_stats['sharpe']:.3f} "
+            f"MaxDD={causal_stats['maxdd']:.2%} walk_forward_folds={len(audit)}"
         )
         for fold in audit:
             print(f"  {fold['test_start']}..{fold['test_end']} top={fold['top_parameters']}")
@@ -563,9 +623,9 @@ def main():
         if selected:
             medians = np.median(np.asarray(selected, dtype=float)[:, 0:3], axis=0)
             print(f"  threshold medians: a={medians[0]:.3f}, b={medians[1]:.3f}, c={medians[2]:.3f}")
-        held = weights["SP500"].shift(1).loc["1971-01-01":"2023-12-31"]
+        held = weights["SP500"].shift(1).loc[oos_start:oos_end]
         active_months = held.groupby(held.index.to_period("M")).max()
-        print(f"  months with any market exposure: {(active_months > 0).sum()}/{len(active_months)}")
+        print(f"  months with any market exposure (causal): {(active_months > 0).sum()}/{len(active_months)}")
 
 
 if __name__ == "__main__":
