@@ -105,15 +105,31 @@ def parse_value_weighted_daily_archive(
     header = [column.strip() for column in lines[marker + 1].split(",")[1:]]
     while header and not header[-1]:
         header.pop()
+
+    # The French Data Library's univariate archives can publish several
+    # portfolio partitions in one table (e.g. 3-, 5-, and 10-way sorts).
+    # For the paper's ten-decile universe, select the exact decile columns
+    # rather than rejecting the expanded 19-column schema or mixing sorts.
+    decile_columns = [
+        "Lo 10", "Dec 2", "Dec 3", "Dec 4", "Dec 5",
+        "Dec 6", "Dec 7", "Dec 8", "Dec 9", "Hi 10",
+    ]
+    if expected_portfolios == 10 and all(name in header for name in decile_columns):
+        selected_positions = [header.index(name) for name in decile_columns]
+        header = decile_columns
+    else:
+        selected_positions = list(range(len(header)))
+
     rows = []
     for line in lines[marker + 2:]:
         date_text = line[:8].strip()
         if date_text.isdigit():
             parts = line.split(",")
             date = pd.to_datetime(date_text, format="%Y%m%d")
-            raw_values = parts[1:1 + len(header)]
-            if len(raw_values) != len(header):
+            all_values = parts[1:1 + max(selected_positions, default=-1) + 1]
+            if len(all_values) <= max(selected_positions, default=-1):
                 raise ValueError(f"Malformed daily row for {date.date()}: {line!r}")
+            raw_values = [all_values[position] for position in selected_positions]
             values = [
                 float(value) if value.strip() else np.nan
                 for value in raw_values
