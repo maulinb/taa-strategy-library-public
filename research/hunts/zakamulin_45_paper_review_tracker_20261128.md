@@ -95,9 +95,9 @@ All 45 unique PDF files are present in `docs/literature/zakamulin/`. The followi
 
 ## First-pass decision
 
-Do not code the Industry Rotation strategy yet. Its SSRN abstract explicitly describes a three-variable market-state vector (current excess return, 12-month momentum, and change in momentum). A secondary summary previously described a one-variable implementation. The full paper must resolve this discrepancy and specify the distance metric, standardization, neighbour selection, forward-return horizon, portfolio weights, and costs.
+A sandbox prototype now exists, but it must not be treated as a paper replication or promoted to the production registry. The current SSRN abstract explicitly describes a three-variable market-state vector (current excess return, 12-month momentum, and change in momentum), while the June 2026 CXO technical summary and an independent strategy summary describe a one-variable standardized market-excess-return implementation. The current 34-page PDF must resolve this discrepancy and specify the distance metric, standardization, neighbour selection, forward-return horizon, portfolio weights, and costs.
 
-The next implementation candidate after full-text extraction should be selected from:
+After full-text extraction and validation of the current prototype, the next implementation candidate should be selected from:
 1. Industry Rotation Using Market-State Similarity;
 2. Rethinking Trend Following: Optimal Regime-Dependent Allocation;
 3. Rethinking Time-Series Momentum in Equity Portfolios;
