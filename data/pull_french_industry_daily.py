@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Download Kenneth French daily 48-industry portfolios + daily risk-free rate.
+"""Download Kenneth French daily 30/48-industry portfolios + daily risk-free rate.
 
 Outputs (next to this script):
+  - french_30_industry_vw_daily.parquet  (daily % returns, value-weighted)
+  - french_30_industry_ew_daily.parquet  (daily % returns, equal-weighted)
   - french_48_industry_vw_daily.parquet  (daily % returns, value-weighted)
   - french_48_industry_ew_daily.parquet  (daily % returns, equal-weighted)
   - french_rf_daily.parquet              (daily RF % from FF daily factors)
-  - french_mkt_rf_daily.parquet          (daily Mkt-RF % from FF daily factors)
+  - french_mkt_rf_daily.parquet           (daily Mkt-RF % from FF daily factors)
 
 Sources:
   https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/30_Industry_Portfolios_daily_CSV.zip
