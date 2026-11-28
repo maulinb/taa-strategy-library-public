@@ -536,13 +536,11 @@ def build_paper_variants(
 
 
 def main() -> None:
-    """Spyder-friendly theoretical reproduction; does not require market data."""
+    """Run theoretical variants and the frozen-weight U.S. empirical OOS test."""
     output = build_paper_variants()
-    destination = (
-        Path(__file__).resolve().parent / "results" / "zakamulin_4217513_theoretical_weights.csv"
-    )
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    output.to_csv(destination, index=False)
+    results_dir = Path(__file__).resolve().parent / "results"
+    results_dir.mkdir(parents=True, exist_ok=True)
+    output.to_csv(results_dir / "zakamulin_4217513_theoretical_weights.csv", index=False)
     summary = output.groupby(["q", "objective"]).agg(
         sharpe=("sharpe", "first"),
         alpha=("alpha", "first"),
@@ -550,9 +548,16 @@ def main() -> None:
     )
     print("SSRN 4217513 theoretical MSM/ESMSM weight optimization")
     print(summary.to_string(float_format=lambda value: f"{value:.6f}"))
+
+    us_scores, us_weights = run_us_empirical_oos()
+    us_scores.to_csv(results_dir / "zakamulin_4217513_us_oos.csv", index=False)
+    us_weights.to_csv(results_dir / "zakamulin_4217513_us_oos_weights.csv", index=False)
+    print("U.S. empirical replication: weights trained 1875-1974, frozen OOS 1975-2020")
+    print(us_scores.to_string(index=False, float_format=lambda value: f"{value:.6f}"))
     print(
-        "Empirical OOS replication remains blocked until the Schwert 1875-1925 "
-        "U.S. monthly returns and historical RF series are sourced."
+        "Data note: Schwert's 1875-1925 return cache is local-only and git-ignored; "
+        "the public French factor file begins in July 1926, so Jan-Jun 1926 are "
+        "preserved as a missing gap rather than imputed."
     )
 
 
