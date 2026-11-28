@@ -335,10 +335,18 @@ def main():
         result = algo.run(pd.DataFrame(), log_progress=False)
         equity = result.equity.loc[OOS_START:OOS_END]
         stats = monthly_stats_v2(equity)
+        _, _, rf = algo.load_monthly_inputs()
+        total_returns = result.r.loc[OOS_START:OOS_END]
+        rf_oos = rf.reindex(total_returns.index)
+        excess_returns = total_returns - rf_oos
+        mean_excess = float(excess_returns.mean() * ANNUALIZATION)
+        vol_excess = float(excess_returns.std(ddof=1) * np.sqrt(ANNUALIZATION))
+        sharpe_excess = mean_excess / vol_excess if vol_excess > 0.0 else np.nan
         print(
             f"{label:34s} {stats['Start']} -> {stats['End']} "
-            f"CAGR={stats['CAGR']:.2%} Vol={stats['Vol']:.2%} "
-            f"Sharpe={stats['Sharpe']:.3f} MaxDD={stats['MaxDD']:.2%}"
+            f"CAGR={stats['CAGR']:.2%} MeanExcess={mean_excess:.2%} "
+            f"VolExcess={vol_excess:.2%} SharpeExcess={sharpe_excess:.3f} "
+            f"MaxDD={stats['MaxDD']:.2%}"
         )
 
 
