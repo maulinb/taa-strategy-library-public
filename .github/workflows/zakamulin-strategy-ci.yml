@@ -10,6 +10,8 @@ on:
       - "tests/test_zak_state_similarity.py"
       - "research/sandbox/zakamulin_regime_optimal_fulltext.py"
       - "tests/test_zakamulin_regime_optimal_fulltext.py"
+      - "research/sandbox/zakamulin_momentum_risk_timing.py"
+      - "tests/test_zakamulin_momentum_risk_timing.py"
       - ".github/workflows/zakamulin-strategy-ci.yml"
   pull_request:
     branches: [main]
@@ -20,6 +22,8 @@ on:
       - "tests/test_zak_state_similarity.py"
       - "research/sandbox/zakamulin_regime_optimal_fulltext.py"
       - "tests/test_zakamulin_regime_optimal_fulltext.py"
+      - "research/sandbox/zakamulin_momentum_risk_timing.py"
+      - "tests/test_zakamulin_momentum_risk_timing.py"
       - ".github/workflows/zakamulin-strategy-ci.yml"
 
 permissions:
@@ -42,9 +46,11 @@ jobs:
           python -m py_compile research/sandbox/zakamulin_indrot_fulltext.py
           python -m py_compile research/sandbox/sandbox_strategy_zak_state_similarity.py
           python -m py_compile research/sandbox/zakamulin_regime_optimal_fulltext.py
+          python -m py_compile research/sandbox/zakamulin_momentum_risk_timing.py
       - name: Run Zakamulin strategy unit tests
         run: |
           python -m pytest -q \
             tests/test_zakamulin_indrot_fulltext.py \
             tests/test_zak_state_similarity.py \
-            tests/test_zakamulin_regime_optimal_fulltext.py
+            tests/test_zakamulin_regime_optimal_fulltext.py \
+            tests/test_zakamulin_momentum_risk_timing.py
