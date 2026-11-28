@@ -19,13 +19,24 @@ from regime_allocation.hmm_regime import (
     forward_filter as ref_forward_filter,
     smoothed_probs as ref_smoothed_probs,
 )
-from regime_models import smoothed_probs as shared_smoothed_probs
+from regime_models import _forward_backward, _log_gaussian
 from research.sandbox.sandbox_strategy_yeh_hmm import (
     YehHMMTactical,
     _fit_and_signal,
     _monthly_inputs,
     _yeh_smoothed_probs,
 )
+
+
+def _shared_smoothed_probs(X, pi, transition, means, covs):
+    """Recreate the shared library smoother for the numerical comparison."""
+    log_emissions = _log_gaussian(X, means, covs, reg=1e-6)
+    log_transition = np.log(np.maximum(transition, 1e-300))
+    log_initial = np.log(np.maximum(pi, 1e-300))
+    _, probabilities, _ = _forward_backward(
+        log_emissions, log_transition, log_initial
+    )
+    return probabilities
 
 
 def main():
@@ -70,7 +81,7 @@ def main():
             z, port_hmm["pi"], port_hmm["A"],
             port_hmm["means"], port_hmm["covs"],
         )
-        shared_sm = shared_smoothed_probs(
+        shared_sm = _shared_smoothed_probs(
             z, port_hmm["pi"], port_hmm["A"],
             port_hmm["means"], port_hmm["covs"],
         )
