@@ -13,9 +13,10 @@ strategy in Sections 4.1-4.2. The full paper was extracted and read. The
 exact S&P 500 daily index and Fama-French daily RF panel used by the paper
 is not bundled in this repository. Until that panel is supplied and the
 published table is matched, this implementation is not labeled a numerical
-replication. The close-of-day / next-session execution convention follows
-this repository and is conservative relative to any same-day fill implicit
-in a daily stop calculation.
+replication. The paper's equations attribute returns using the same-day
+close-of-day stop/reentry state; main() reports that paper-exact convention
+separately from the repository's causal next-session implementation. The
+paper-exact series is a replication convention, not a live-executable fill.
 
 ALGORITHM INTUITION
 -------------------
@@ -55,9 +56,10 @@ PAPER-UNIQUE ITEMS
 - Grid: a=0.03..0.57 step 0.03 (19 values); b=0..0.95 step 0.05 (20);
   c=0.02..0.38 step 0.02 (19), total 7,220 combinations.
 - Every five years, estimate the thresholds on the preceding five-year
-  training window using monthly aggregated strategy log-excess returns;
-  select the three highest-Sharpe parameter sets and average their strategy
-  returns over the following five-year test window.
+  training window using monthly aggregated strategy log-excess returns under
+  the paper's same-day return convention; select the three highest-Sharpe
+  parameter sets and average their strategy returns over the following
+  five-year test window.
 - Stop and re-entry decisions remain daily. For Table 2 validation, daily
   strategy log-excess returns are aggregated to monthly totals before
   annualizing mean, volatility, Sharpe, and maximum drawdown.
@@ -78,8 +80,10 @@ WHERE TO FIND RESULTS
 - Default cache: research/sandbox/data/ssrn_5511318_daily.csv. If absent,
   main() downloads Yahoo Finance ^GSPC daily closes and the Kenneth French
   daily RF series, aligns them, and caches the panel locally (git-ignored).
-  An existing data/ssrn_5511318_daily.csv takes precedence as a supplied
-  snapshot. Columns are Date, SP500, RF; RF is a decimal simple return.
+  The panel includes January 1965 as lookback-only history for the first
+  January 1966 training signal. An existing data/ssrn_5511318_daily.csv takes
+  precedence as a supplied snapshot and must include that January 1965
+  warmup. Columns are Date, SP500, RF; RF is a decimal simple return.
 - Yahoo ^GSPC is a price-index source proxy, not the paper's original index
   vendor snapshot. Compare the paper's tables before calling this a
   numerical replication. main() is hard-coded and has no CLI prompts.
@@ -88,10 +92,12 @@ WHERE TO FIND RESULTS
 MAINTENANCE NOTE
 ----------------
 All B rows are close-of-day decision weights. The base runner applies the
-single next-session lag; do not shift returned weights inside this module.
-If the paper's exact intraday attribution is adopted instead, document and
-test that execution change separately. Keep the source status as a
-reconstruction until the paper's Table 2 is matched on the original data.
+single next-session lag; do not shift returned weights inside the Algo class.
+main() also computes a separate paper-exact diagnostic by multiplying the
+same-day B weight by the same-day log excess return, as implied by equations
+(37)-(40). Keep that diagnostic clearly labeled: it is not a causal execution
+series. Keep the source status as a reconstruction until Table 2 is matched
+on the original data.
 """
 
 from __future__ import annotations
