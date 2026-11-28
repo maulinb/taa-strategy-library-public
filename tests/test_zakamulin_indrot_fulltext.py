@@ -15,9 +15,11 @@ def test_market_state_features_match_paper_definitions():
     expected_mom = r.rolling(12, min_periods=12).mean()
     expected_delta = expected_mom - expected_mom.shift(1)
     assert np.allclose(state["momentum_12m"].dropna().index.isin(expected_mom.index), True)
-    assert np.allclose(state.loc[state.index[140], "momentum_12m"], (
-        expected_mom.iloc[140] - expected_mom.rolling(120).mean().iloc[140]
-    ) / expected_mom.rolling(120).std(ddof=1).iloc[140])
+    assert np.allclose(
+        state.loc[state.index[140], "momentum_12m"],
+        (expected_mom.iloc[140] - expected_mom.rolling(120).mean().iloc[140])
+        / expected_mom.rolling(120).std(ddof=1).iloc[140],
+    )
     assert np.isclose(
         state.loc[state.index[140], "momentum_change"],
         np.clip(
@@ -97,9 +99,7 @@ def test_long_only_extension_keeps_cash_residual_and_is_not_paper_baseline():
         {"A": 0.01, "B": -0.02, "C": 0.005, "D": -0.001},
         index=idx,
     )
-    weights = build_decision_weights(
-        returns, states, mode="zakamulin_indrot_longonly_extension"
-    ).dropna()
+    weights = build_decision_weights(returns, states, mode="zakamulin_indrot_longonly_extension").dropna()
     row = weights.iloc[0]
     assert row[["A", "C"]].sum() == 1.0
     assert row[["B", "D"]].abs().sum() == 0.0
