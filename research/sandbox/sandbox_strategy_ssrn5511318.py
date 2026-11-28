@@ -503,7 +503,7 @@ class SharpeRatioStopReentry(Algo):
 
 
 def download_daily_panel(path: str) -> pd.DataFrame:
-    """Download S&P 500 index closes and French daily RF for the paper window."""
+    """Download S&P 500 closes and French RF, including 1965 signal warmup."""
     import yfinance as yf
     from pandas_datareader import data as web
 
@@ -562,13 +562,14 @@ def load_daily_panel(path: str) -> pd.DataFrame:
 def main():
     supplied = os.path.join(ROOT, "data", "ssrn_5511318_daily.csv")
     cache = os.path.join(os.path.dirname(__file__), "data", "ssrn_5511318_daily.csv")
-    panel = (
-        load_daily_panel(supplied)
-        if os.path.exists(supplied)
-        else load_daily_panel(cache)
-        if os.path.exists(cache)
-        else download_daily_panel(cache)
-    )
+    if os.path.exists(supplied):
+        panel = load_daily_panel(supplied)
+    elif os.path.exists(cache):
+        panel = load_daily_panel(cache)
+        if panel.index[0].to_period("M") > pd.Period("1965-01", freq="M"):
+            panel = download_daily_panel(cache)
+    else:
+        panel = download_daily_panel(cache)
     if panel.index[0].to_period("M") > pd.Period("1965-01", freq="M"):
         raise RuntimeError(
             "The 1966 training window needs January 1965 daily history for the "
