@@ -258,6 +258,251 @@ def optimize_trend_weights(
     return weights, trend_following_performance(weights, phi, autocorrelations, parameters)
 
 
+def sample_autocorrelations(returns: pd.Series, n_lags: int = 100) -> np.ndarray:
+    """Biased sample ACF with calendar-contiguous lag pairs and missing months skipped."""
+    values = pd.to_numeric(returns, errors="coerce").astype(float)
+    if n_lags < 1 or values.notna().sum() <= n_lags:
+        raise ValueError("Need more observed returns than requested autocorrelation lags.")
+    mean = float(values.mean())
+    demeaned = values - mean
+    denominator = float((demeaned**2).sum())
+    if denominator <= 0.0:
+        raise ValueError("Returns must have positive variance.")
+    correlations = np.empty(n_lags + 1, dtype=float)
+    correlations[0] = 1.0
+    for lag in range(1, n_lags + 1):
+        paired = pd.concat(
+            [demeaned.rename("current"), demeaned.shift(lag).rename("lagged")],
+            axis=1,
+        ).dropna()
+        correlations[lag] = float(
+            (paired["current"] * paired["lagged"]).sum() / denominator
+        )
+    return correlations
+
+
+def empirical_trend_performance(
+    weights: np.ndarray,
+    ar_coefficients: np.ndarray,
+    autocorrelations: np.ndarray,
+    mean_return: float,
+    return_sd: float,
+    risk_free: float,
+) -> dict[str, float]:
+    """Paper equations (41)-(49) using sample unconditional market moments."""
+    correlation, _, d = _indicator_moments(
+        np.asarray(weights, dtype=float),
+        np.asarray(ar_coefficients, dtype=float),
+        np.asarray(autocorrelations, dtype=float),
+        mean_return,
+        return_sd**2,
+    )
+    if not np.isfinite(correlation) or not np.isfinite(d) or return_sd <= 0.0:
+        return {"sharpe": np.nan, "alpha": np.nan, "mean_return": np.nan, "variance": np.nan}
+    g = return_sd * correlation * norm.pdf(d)
+    mean = (mean_return - risk_free) * norm.cdf(-d) + risk_free + g
+    variance = (
+        (mean_return**2 + return_sd**2) * norm.cdf(-d)
+        + g * (2.0 * mean_return + return_sd * correlation * d)
+        + risk_free**2 * norm.cdf(d)
+        - mean**2
+    )
+    alpha = g * (
+        1.0
+        - (
+            (mean_return - risk_free)
+            * (mean_return - risk_free + return_sd * correlation * d)
+            / return_sd**2
+        )
+    )
+    sharpe = (mean - risk_free) / np.sqrt(variance) if variance > 0.0 else np.nan
+    return {
+        "sharpe": float(sharpe),
+        "alpha": float(alpha),
+        "mean_return": float(mean),
+        "variance": float(variance),
+        "indicator_correlation": float(correlation),
+    }
+
+
+def optimize_empirical_trend_weights(
+    train_returns: pd.Series,
+    train_rf: pd.Series,
+    n_lags: int = 100,
+    objective: str = "sharpe",
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict[str, float]]:
+    """Estimate 100-lag US AR weights on the paper's fixed training sample."""
+    if objective not in {"sharpe", "alpha"}:
+        raise ValueError("objective must be 'sharpe' or 'alpha'.")
+    paired = pd.concat(
+        [
+            pd.to_numeric(train_returns, errors="coerce").rename("market"),
+            pd.to_numeric(train_rf, errors="coerce").rename("rf"),
+        ],
+        axis=1,
+    ).dropna()
+    if len(paired) < 12 * 40:
+        raise ValueError("The 1875-1974 training window has too few monthly observations.")
+    mu = float(paired["market"].mean())
+    sigma = float(paired["market"].std(ddof=1))
+    rf = float(paired["rf"].mean())
+    rho = sample_autocorrelations(train_returns, n_lags=n_lags)
+    phi = yule_walker_ar_coefficients(rho, order=n_lags)
+    initial = phi.copy()
+    if not np.isfinite(initial).all() or abs(initial.sum()) < 1e-12:
+        initial = np.full(n_lags, 1.0 / n_lags)
+    else:
+        initial /= initial.sum()
+
+    def loss(theta: np.ndarray) -> float:
+        score = empirical_trend_performance(theta, phi, rho, mu, sigma, rf)[objective]
+        return -score if np.isfinite(score) else 1e6
+
+    fit = minimize(
+        loss,
+        initial,
+        method="SLSQP",
+        constraints=[{"type": "eq", "fun": lambda theta: float(theta.sum() - 1.0)}],
+        options={"maxiter": 1500, "ftol": 1e-12},
+    )
+    if not fit.success:
+        raise RuntimeError(f"Empirical {objective} optimization failed: {fit.message}")
+    weights = np.asarray(fit.x, dtype=float)
+    stats = empirical_trend_performance(weights, phi, rho, mu, sigma, rf)
+    return weights, phi, rho, stats
+
+
+def load_us_monthly_market_history() -> pd.DataFrame:
+    """Combine local Schwert 1875-1925 and French CRSP-based monthly market/RF data."""
+    from data.ensure_cache import ensure_cache
+
+    ensure_cache("schwert_monthly_private.parquet")
+    ensure_cache("historical_us_rf_monthly.parquet")
+    ensure_cache("french_ff5_monthly.parquet")
+    schwert = pd.read_parquet(
+        Path(__file__).resolve().parents[2] / "data" / "schwert_monthly_private.parquet"
+    )
+    historical_rf = pd.read_parquet(
+        Path(__file__).resolve().parents[2] / "data" / "historical_us_rf_monthly.parquet"
+    )
+    french = pd.read_parquet(
+        Path(__file__).resolve().parents[2] / "data" / "french_ff5_monthly.parquet"
+    )
+    french.index = pd.to_datetime(french.index).to_period("M").to_timestamp("M")
+    french = french.sort_index()
+    pre = pd.DataFrame(
+        {
+            "market_return": schwert["market_return"],
+            "risk_free_return": historical_rf["risk_free_return"].reindex(schwert.index),
+        }
+    )
+    post = pd.DataFrame(
+        {
+            "market_return": (french["Mkt-RF"] + french["RF"]) / 100.0,
+            "risk_free_return": french["RF"] / 100.0,
+        }
+    )
+    panel = pd.concat([pre, post]).sort_index()
+    panel = panel.loc["1875-01-31":"2020-12-31"]
+    if panel.index.has_duplicates:
+        raise ValueError("Historical U.S. market panel contains duplicate months.")
+    # Ken French's public factor file starts in July 1926; retain the six-month
+    # gap as missing instead of treating December 1925 and July 1926 as adjacent.
+    return panel
+
+
+def apply_monthly_weight_rule(
+    market_returns: pd.Series, risk_free_returns: pd.Series, weights: np.ndarray
+) -> pd.Series:
+    """Apply a weighted-return indicator at t to the risky return at t+1."""
+    r = pd.to_numeric(market_returns, errors="coerce").astype(float)
+    rf = pd.to_numeric(risk_free_returns, errors="coerce").reindex(r.index)
+    indicator = pd.Series(0.0, index=r.index)
+    for lag, weight in enumerate(np.asarray(weights, dtype=float)):
+        indicator = indicator.add(r.shift(lag) * weight, fill_value=0.0)
+    indicator = indicator.where(r.notna())
+    position = (indicator > 0.0).astype(float).where(indicator.notna()).shift(1)
+    return (position * r + (1.0 - position) * rf).rename("optimal_trend_following")
+
+
+def monthly_performance_stats(returns: pd.Series, rf: pd.Series) -> dict[str, float]:
+    """Monthly CAGR, annualized volatility, excess Sharpe and maximum drawdown."""
+    paired = pd.concat(
+        [
+            pd.to_numeric(returns, errors="coerce").rename("strategy"),
+            pd.to_numeric(rf, errors="coerce").rename("rf"),
+        ],
+        axis=1,
+    ).dropna()
+    r = paired["strategy"]
+    wealth = (1.0 + r).cumprod()
+    years = len(r) / 12.0
+    cagr = float(wealth.iloc[-1] ** (1.0 / years) - 1.0)
+    excess = r - paired["rf"]
+    vol = float(r.std(ddof=1) * np.sqrt(12.0))
+    excess_vol = float(excess.std(ddof=1) * np.sqrt(12.0))
+    sharpe = float(excess.mean() * 12.0 / excess_vol) if excess_vol > 0.0 else np.nan
+    maxdd = float((wealth / wealth.cummax() - 1.0).min())
+    return {
+        "observations": int(len(r)),
+        "cagr": cagr,
+        "annualized_volatility": vol,
+        "excess_sharpe": sharpe,
+        "max_drawdown": maxdd,
+    }
+
+
+def run_us_empirical_oos() -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Train on U.S. 1875-1974 and compare frozen weights with 10M SMA / 12M MOM."""
+    panel = load_us_monthly_market_history()
+    train = panel.loc["1875-01-31":"1974-12-31"]
+    oos = panel.loc["1975-01-31":"2020-12-31"]
+    weights_by_objective = {}
+    weight_rows = []
+    for objective in ("sharpe", "alpha"):
+        weights, phi, rho, fit_stats = optimize_empirical_trend_weights(
+            train["market_return"], train["risk_free_return"], 100, objective
+        )
+        weights_by_objective[objective] = weights[:30]
+        for lag, weight in enumerate(weights[:30]):
+            weight_rows.append(
+                {
+                    "objective": objective,
+                    "lag": lag,
+                    "optimal_weight": float(weight),
+                    "ar_coefficient": float(phi[lag]),
+                    "training_sharpe": fit_stats["sharpe"],
+                    "training_alpha": fit_stats["alpha"],
+                }
+            )
+
+    market = oos["market_return"]
+    rf = oos["risk_free_return"]
+    price = (1.0 + panel["market_return"].fillna(0.0)).cumprod()
+    sma_signal = (price > price.rolling(10, min_periods=10).mean()).astype(float)
+    mom_signal = (price / price.shift(12) - 1.0 > 0.0).astype(float)
+    strategies = {
+        "buy_hold": market,
+        "10_month_SMA": (
+            sma_signal.shift(1).reindex(oos.index) * market
+            + (1.0 - sma_signal.shift(1).reindex(oos.index)) * rf
+        ),
+        "12_month_momentum": (
+            mom_signal.shift(1).reindex(oos.index) * market
+            + (1.0 - mom_signal.shift(1).reindex(oos.index)) * rf
+        ),
+    }
+    for objective, weights in weights_by_objective.items():
+        strategies[f"optimal_{objective}"] = apply_monthly_weight_rule(
+            panel["market_return"], panel["risk_free_return"], weights
+        ).reindex(oos.index)
+    rows = [
+        {"strategy": name, **monthly_performance_stats(values, rf)}
+        for name, values in strategies.items()
+    ]
+    return pd.DataFrame(rows), pd.DataFrame(weight_rows)
+
+
 def build_paper_variants(
     parameters: RegimeParameters = RegimeParameters(),
     ar_order: int = 100,
