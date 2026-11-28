@@ -11,8 +11,8 @@ YEH REGIME-SWITCHING TACTICAL ASSET ALLOCATION (2026)
    Paper: https://github.com/cookfishbro/regime-switching-allocation/blob/master/paper/paper.tex
    Dataset: authors' committed data/prices.csv and data/macro.csv
    Replication status: implementation port based on the authors' published
-   source code and paper. Uses the library's shared regime_models.py HMM
-   implementation instead of hmmlearn. All source differences are explicit.
+   source code and paper. Uses the authors' hmmlearn GaussianHMM fit and the
+   library's causal inference recursions. All source differences are explicit.
    Paper headline configuration: K=3, 36-month initial window, annual
    expanding-window refits, mean-variance gamma=6, asset cap=.70,
    10% annual volatility target, 3-month EW smoothing, 10bp turnover cost.
@@ -82,14 +82,14 @@ YEH REGIME-SWITCHING TACTICAL ASSET ALLOCATION (2026)
 import sys
 from pathlib import Path
 
-import numpy as np
-import pandas as pd
-from scipy.optimize import minimize
-
 # Allow direct execution from the repository root or from another working directory.
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
+
+import numpy as np
+import pandas as pd
+from scipy.optimize import minimize
 
 from algo import Algo
 from regime_models import forward_filter, smoothed_probs
