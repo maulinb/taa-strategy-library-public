@@ -341,6 +341,10 @@ def build_panel(
     close = pd.to_numeric(sp500_close, errors="coerce").dropna().sort_index()
     close.index = pd.to_datetime(close.index).tz_localize(None)
     close = close[~close.index.duplicated(keep="last")]
+    # Bound the reconstruction to the paper's sample. The shared S&P cache
+    # may extend years beyond SAMPLE_END, which must not create dividend-data
+    # requirements for dates outside the study period.
+    close = close.loc[close.index <= sample_end]
     overlap = close.index.intersection(pd.DatetimeIndex([SCHWERT_END]))
     if len(overlap) == 0:
         prior = close.index[close.index <= SCHWERT_END]
