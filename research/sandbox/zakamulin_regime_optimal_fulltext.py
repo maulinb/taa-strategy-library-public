@@ -304,6 +304,8 @@ def main():
     """Spyder-friendly entry point with fixed paper training dates."""
     from taa_common.metrics import monthly_stats_v2
 
+    benchmark_industries, _, _ = ZakamulinRegimeOptimalFullText.load_monthly_inputs()
+    benchmark_returns = benchmark_industries.mean(axis=1)
     for n_regimes in (2, 4):
         for train_end in TRAIN_ENDS:
             algo = ZakamulinRegimeOptimalFullText(n_regimes=n_regimes, train_end=train_end)
@@ -314,11 +316,20 @@ def main():
                 f"CAGR={stats['CAGR']:.2%} Vol={stats['Vol']:.2%} "
                 f"Sharpe={stats['Sharpe']:.2f} MaxDD={stats['MaxDD']:.2%}"
             )
+            benchmark = (1.0 + benchmark_returns.reindex(result.equity.index)).cumprod()
+            benchmark_stats = monthly_stats_v2(benchmark)
+            print(
+                f"Passive equal-weight industry benchmark: "
+                f"CAGR={benchmark_stats['CAGR']:.2%} "
+                f"Vol={benchmark_stats['Vol']:.2%} "
+                f"Sharpe={benchmark_stats['Sharpe']:.2f} "
+                f"MaxDD={benchmark_stats['MaxDD']:.2%}"
+            )
             print(
                 f"Eligible industries: {len(result.regime_exposures)}; "
                 f"excluded at training cutoff: {len(algo.excluded_assets)}"
             )
-            print("Training regime exposures (rows=industries, columns=regimes):")
+            print("Training regime exposures (rows=industries, columns=regimes):"
             print(result.regime_exposures.round(3).to_string())
 
 
