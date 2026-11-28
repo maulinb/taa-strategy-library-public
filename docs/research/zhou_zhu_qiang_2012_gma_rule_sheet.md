@@ -65,4 +65,8 @@ The causal adaptation should estimate m1, m2, v1, v2, and v12 using only complet
 
 ## Implementation status
 
-**Research extracted; implementation queued.** This is the next GMA implementation target after the two earlier Zhou sandbox rules. Tests should cover the closed-form coefficients, constant-volatility simplification, causal moment estimation, no-lookahead, [0,1] exposure bounds, and single next-session execution lag.
+**Causal constant-volatility adaptation implemented** in research/sandbox/sandbox_strategy_zhou_zhu_qiang_2012.py. It estimates the simplified closed-form moments from expanding, completed return / prior-signal pairs, uses the close-t arithmetic-MA signal for the next session, and applies the paper's [0,1] equity constraint by default.
+
+This is **not an exact empirical replication**: the paper's reported application uses GARCH(1,1) conditional volatility and full-sample moment estimates. The sandbox intentionally avoids full-sample look-ahead and labels the constant-volatility estimator as an adaptation. A GARCH-based causal variant and historical performance comparison remain future work.
+
+Dedicated tests are in tests/test_zhou_zhu_qiang_2012_sandbox.py; they cover the closed-form coefficients, lagged signal pairing, future-data invariance, warm-up, bounds, and unshifted decision weights.
