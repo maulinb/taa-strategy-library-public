@@ -131,8 +131,8 @@ def build_market_state(market_excess: pd.Series) -> pd.DataFrame:
 
 
 def _candidate_indices(index: pd.Index, current_pos: int) -> np.ndarray:
-    """Historical analogue positions, excluding the latest 36 months."""
-    end = current_pos - EXCLUDE_RECENT
+    """Historical analogue positions, excluding the latest 36 months (the month exactly 36 months back remains eligible)."""
+    end = current_pos - EXCLUDE_RECENT + 1
     start = max(0, current_pos - ANALOGUE_LOOKBACK)
     if end <= start:
         return np.array([], dtype=int)
