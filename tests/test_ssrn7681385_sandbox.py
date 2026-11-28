@@ -10,11 +10,11 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
 from research.sandbox.sandbox_strategy_ssrn7681385 import (  # noqa: E402
+    MomentumCrashTiming,
     expanding_forecast,
+    performance,
     prepare_state_panel,
     strategy_weights,
-    performance,
-    MomentumCrashTiming,
 )
 
 
