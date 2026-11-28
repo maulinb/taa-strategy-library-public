@@ -67,7 +67,7 @@ def test_oos_weights_start_on_training_end_decision_date_and_keep_cash_residual(
     idx = idx.to_list()
     idx[12] = pd.Timestamp("1961-01-30")
     idx = pd.DatetimeIndex(idx)
-    regimes = pd.Series([np.nan] * 11 + [0.0, 1.0] * 6 + [0.0], index=idx)
+    regimes = pd.Series([np.nan] * 12 + [0.0, 1.0] * 6, index=idx)
     exposures = pd.DataFrame([[1.0, -1.0], [0.5, 0.0]], index=["A", "B"], columns=[0, 1])
     weights = build_oos_decision_weights(regimes, exposures, train_end="1961-01-31")
     assert weights.iloc[:12].isna().all().all()
