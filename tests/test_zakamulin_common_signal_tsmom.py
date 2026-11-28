@@ -82,6 +82,15 @@ def test_own_and_market_signals_and_long_only_inactive_cash_are_distinct():
     assert np.isclose(market_longonly.loc[date, "CASH"], 0.0)
 
 
+def test_common_signal_does_not_allocate_on_incomplete_industry_return_rows():
+    idx, own, market, vol = _synthetic_monthly_inputs()
+    own.loc[idx[-1], "B"] = np.nan
+    weights, _ = build_decision_weights(
+        own, market, vol, "zakamulin_7318318_market_longonly"
+    )
+    assert weights.loc[idx[-1]].isna().all()
+
+
 def test_long_short_sign_and_volatility_scaling_have_no_hidden_leverage_cap():
     idx, own, market, vol = _synthetic_monthly_inputs()
     own_longshort, _ = build_decision_weights(
