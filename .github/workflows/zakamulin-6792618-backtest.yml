@@ -17,6 +17,7 @@ on:
       - "data/pull_french_30_industry_monthly.py"
       - "data/pull_french_ff3_monthly.py"
       - "data/pull_french_panels.py"
+      - "data/pull_french_mom.py"
       - "data/pull_french_industry_daily.py"
       - "data/ensure_cache.py"
       - ".github/workflows/zakamulin-6792618-backtest.yml"
