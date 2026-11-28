@@ -117,3 +117,8 @@ A detailed second-candidate specification is now recorded in `research/hunts/zak
 - **Still not paper-faithful:** three-variable state scaling, Euclidean distance, neighbour selection details, 1-month forward industry-return aggregation, and 50/50 gross long/short sizing remain provisional until verified against the current full text. No transaction costs are included. Warm-up dates without usable forecasts now remain NaN rather than zero-filled.
 - Added tests for actual last-trading-day monthly labels, unavailable warm-up rows, and use of the inherited `Algo.run()` delegation through `run_daily_direct`. The strategy does not override the base `run()` method. Tests have **not** been executed in this session.
 - No tests have been executed in a local Python environment in this session. The code, cache-builder update, and tests are committed to the research branch only; no production strategy registry or paper map changes were made.
+
+
+## Cross-branch audit update (2026-11-28)
+
+A separate audit records that SSRN 6792618 and 6376479 already have production-path reconstructions in the repository. It identifies the one-variable vs three-variable 6792618 discrepancy, execution-lag/accounting mismatches in both existing strategies, and the next distinct candidate (SSRN 7318318). See [Zakamulin existing-implementation audit](zakamulin_existing_implementation_audit_20261128.md). These existing implementations remain labeled reconstructions; no claim of paper-faithful replication is made.
