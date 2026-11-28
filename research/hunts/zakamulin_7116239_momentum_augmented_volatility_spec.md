@@ -72,7 +72,7 @@ Only after the forecast model reproduces the paper's OOS comparisons should a se
 - Source: Kenneth French Data Library daily U.S. market, risk-free, size, book-to-market, and industry returns.
 - Paper sample: January 1927–December 2025. To retain the pre-sample history needed for a full 12-month momentum window, the loader now retains July–December 1926 as lookback-only data; the first usable target is July 1927. This reconciles the 1,182 usable observations reported in the paper, but remains an explicit warm-up interpretation to verify against the downloaded data vintage.
 - 21 series: market; five size quintiles (Lo20, Qnt2, Qnt3, Qnt4, Hi20); five book-to-market quintiles; ten industries (NoDur, Durbl, Manuf, Enrgy, HiTec, Telcm, Shops, Hlth, Utils, Other).
-- Portfolio daily returns are total returns. Daily excess return is portfolio daily total return minus daily RF.
+- Portfolio daily returns are total returns. Daily excess return is portfolio daily total return minus daily RF. French percentage returns are converted to decimals before regression so coefficients use the paper's units.
 - Aggregate market daily return is the French Mkt-RF series.
 - Monthly portfolio excess returns: compound daily total portfolio returns and daily RF separately within each calendar month, then subtract the compounded monthly RF.
 - Monthly market excess return: compound daily Mkt-RF observations within each calendar month.
@@ -109,3 +109,8 @@ The expected U-shaped momentum effect is eta1 < 0, eta2 > 0; its turning point i
 - The daily French portfolio archives contain multiple portfolio partitions; select the five named quintile columns (Lo 20, Qnt 2, Qnt 3, Qnt 4, Hi 20) rather than deriving quintiles by averaging deciles.
 - Use the ten-industry daily archive, not the existing 12-, 30-, or 48-industry panel.
 - Keep the forecast engine distinct from any future risk-sizing experiment. No stop-loss, inverse-volatility exposure, or asset allocation rule is claimed by this paper.
+
+
+### Main-branch implementation status
+
+The engine and French daily quintile/industry data builder are implemented at `research/sandbox/zakamulin_momentum_augmented_volatility.py` and `data/pull_french_7116239_daily.py`. The first 21-series Actions run completed 942 recursive OOS origins per series and reproduced the paper's 16/5 MSFE model-selection split. A follow-up run is being made after normalizing the French percentage inputs to decimal units, so the downside and momentum coefficients are directly comparable with the paper's published coefficient scale. The MAFE selection split in the first run was 17/4 rather than the paper's 16/5; the extra D-MARV win was the Value Hi20 portfolio, where the implementation's margin was only 0.0000407. This small ranking difference is retained as a replication discrepancy, not hidden by rounding.
