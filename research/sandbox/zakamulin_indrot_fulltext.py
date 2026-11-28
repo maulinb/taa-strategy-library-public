@@ -182,9 +182,7 @@ def build_decision_weights(
             # Missing industry forecasts are excluded and N is adjusted only
             # when the source panel itself has missing forecasts.
             n_valid = int(valid.sum())
-            row[np.flatnonzero(valid)] = np.where(
-                forecasts[valid] > 0.0, 1.0 / n_valid, -1.0 / n_valid
-            )
+            row[np.flatnonzero(valid)] = np.where(forecasts[valid] > 0.0, 1.0 / n_valid, -1.0 / n_valid)
         row[-1] = 1.0 - row[:-1].sum()
         weights.iloc[t] = row
 
