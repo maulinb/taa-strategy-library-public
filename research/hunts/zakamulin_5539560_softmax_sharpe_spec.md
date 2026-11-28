@@ -1,0 +1,46 @@
+# Zakamulin (2025) — Softmax Sharpe Allocation (SSRN 5539560)
+
+Source: docs/literature/zakamulin/zakamulin_ssrn_5539560.pdf (27 pages).
+
+## Paper rule
+
+The KL-regularized objective is to maximize weighted individual Sharpe ratios less (1/theta) times the KL divergence from a prior portfolio. Its closed-form solution is:
+
+w_i = w0_i * exp(theta * SR_i) / sum_j(w0_j * exp(theta * SR_j)).
+
+The empirical specification uses an equal-weight prior, annualized individual Sharpe ratios, a 120-month rolling estimation window, monthly re-estimation/rebalancing, and theta=25. The initial estimation window is July 1963-June 1973; the common OOS period is July 1973-December 2024. Theta is calibrated separately over January 1931-June 1963 using datasets 1-6.
+
+## Twelve French value-weighted datasets
+
+1. Size (10 portfolios), July 1926 start.
+2. Book-to-market (10), July 1926.
+3. Size x book-to-market (25), July 1926.
+4. Size x short-term reversal (25), February 1926.
+5. Size x long-term reversal (25), January 1931.
+6. Dividend-to-price (10), July 1927.
+7. Earnings-to-price (10), July 1951.
+8. Cashflow-to-price (10), July 1951.
+9. Net share issues (10), July 1963.
+10. Variance (10), July 1963.
+11. Book-to-market x operating profitability (25), July 1963.
+12. Book-to-market x investment (25), July 1963.
+
+The paper also uses the 90-day U.S. Treasury bill rate as risk-free rate and the French market return as market proxy. OOS ends December 2024.
+
+## Implementation boundary
+
+The sandbox module implements the allocation math and causal rolling weight construction on one dataset at a time. Inputs are monthly decimal excess returns. Weights at t use information through t and apply to t+1; do not shift a second time if the backtest engine already applies one execution lag. A complete 120-month history is required; missing data are not imputed.
+
+The module uses sample standard deviation (ddof=1) for rolling Sharpe. Confirm the exact convention and data vintage during final source-to-code parity review.
+
+## Status
+
+- Full text reviewed: yes.
+- Allocator and decision-weight builder added: yes.
+- Focused tests authored: yes; execution pending.
+- Full 12-dataset French data pipeline: pending.
+- Paper OOS table reproduction: pending.
+- Costs: report turnover and a separate cost sensitivity; do not silently deduct costs absent a clearly specified baseline cost assumption.
+- Production registry: unchanged.
+
+This is a cross-sectional allocator within each French characteristic-sorted universe, not a single-asset SPY timing rule. Report all 12 datasets separately and summarize across datasets exactly as the paper does; do not pool the universes.
