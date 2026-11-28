@@ -147,6 +147,11 @@ class TestZhouZhuQiang2012(unittest.TestCase):
         self.assertTrue((weights.loc[panel.index[250:330], "SPY"] == 0.0).all())
         self.assertTrue((weights["SPY"] >= 0.0).all())
         self.assertTrue((weights["SPY"] <= 1.0).all())
+        result = ZhouZhuQiang2012GMA(
+            asset_col="SPY", price_col="PRICE", lookback=50,
+            min_observations=100, gamma=4.0,
+        ).run(panel, log_progress=False)
+        self.assertEqual(list(result.B.columns), ["SPY", "RF"])
 
     def test_degenerate_signal_uses_fixed_allocation_fallback(self):
         r = pd.Series(np.linspace(-0.01, 0.02, 30))
