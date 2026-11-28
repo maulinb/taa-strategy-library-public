@@ -94,7 +94,7 @@ class TestZhouZhuQiang2012(unittest.TestCase):
         )
         result = algo.run(panel, log_progress=False)
         expected = daily_strategy_returns(
-            panel, asset_col="SPY", lookback=50, gamma=4.0
+            panel, asset_col="SPY", lookback=50, min_observations=100, gamma=4.0
         )
         actual = (result.r - 1.0).reindex(expected.index)
         valid = expected.notna() & actual.notna()
