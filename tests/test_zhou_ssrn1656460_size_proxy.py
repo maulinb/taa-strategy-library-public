@@ -11,7 +11,7 @@ def test_french_size_proxy_maps_largest_to_rank_one_and_smallest_to_rank_ten():
     idx = pd.bdate_range("1963-07-01", "2009-12-31")
     french_columns = list(PAPER_SIZE_RANK_TO_FRENCH_COLUMN.values())
     size = pd.DataFrame(
-        {column: np.full(len(idx), (i + 1) / 1000.0) for i, column in enumerate(french_columns)},
+        {column: np.full(len(idx), (len(french_columns) - i) / 1000.0) for i, column in enumerate(french_columns)},
         index=idx,
     )
     ff5 = pd.DataFrame(
