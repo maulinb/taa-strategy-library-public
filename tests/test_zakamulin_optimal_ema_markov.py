@@ -51,13 +51,14 @@ def test_estimator_uses_state_transition_labels_and_monthly_moments():
 
 
 def test_transition_estimator_does_not_bridge_missing_months():
-    idx = pd.date_range("2000-01-31", periods=6, freq="ME")
-    returns = pd.Series([.01, .02, np.nan, -.01, -.02, .01], index=idx)
-    states = pd.Series(["bull", "bull", "bear", "bull", "bear", "bull"], index=idx)
+    idx = pd.date_range("2000-01-31", periods=8, freq="ME")
+    returns = pd.Series([.01, .02, np.nan, -.01, -.02, .01, -.02, -.01], index=idx)
+    states = pd.Series(["bull", "bull", "bear", "bull", "bear", "bull", "bear", "bear"], index=idx)
     got = estimate_parameters_from_states(returns, states)
-    # Jan->Feb is bull->bull; Apr->May is bull->bear; May->Jun is bear->bull.
-    assert np.isclose(got["alpha"], 1 / 2)
-    assert np.isclose(got["beta"], 1.0)
+    # Jan->Feb bull->bull; Apr->May bull->bear; May->Jun bear->bull;
+    # Jun->Jul bull->bear; Jul->Aug bear->bear. No Feb->Apr bridge.
+    assert np.isclose(got["alpha"], 2 / 3)
+    assert np.isclose(got["beta"], 1 / 2)
 
 
 def test_ema_is_causal_and_resets_after_missing_observation():
