@@ -340,7 +340,8 @@ def main():
         stats = monthly_stats_v2(equity)
         oos_start = equity.index[1] if len(equity) > 1 else equity.index[0]
         _, _, rf = algo.load_monthly_inputs()
-        total_returns = result.r.loc[OOS_START:OOS_END]
+        total_return_relatives = result.r.loc[OOS_START:OOS_END]
+        total_returns = total_return_relatives - 1.0
         rf_oos = rf.reindex(total_returns.index)
         excess_returns = total_returns - rf_oos
         mean_excess = float(excess_returns.mean() * ANNUALIZATION)
