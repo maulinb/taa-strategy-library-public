@@ -16,6 +16,10 @@ on:
       - "data/ensure_cache.py"
       - ".github/workflows/zakamulin-6792618-backtest.yml"
 
+concurrency:
+  group: zakamulin-french-backtests-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
