@@ -44,7 +44,7 @@ def test_estimator_uses_state_transition_labels_and_monthly_moments():
     returns = pd.Series([.02, .01, -.01, -.02, .01, .02, -.03, -.01], index=idx)
     states = pd.Series(["bull", "bull", "bull", "bear", "bear", "bull", "bull", "bear"], index=idx)
     got = estimate_parameters_from_states(returns, states)
-    assert np.isclose(got["alpha"], 1 / 3)
+    assert np.isclose(got["alpha"], 2 / 5)
     assert np.isclose(got["beta"], 1 / 2)
     assert got["n_bull"] == 5
     assert got["n_bear"] == 3
