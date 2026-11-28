@@ -98,6 +98,20 @@ class TestZhouSSRN1656460(unittest.TestCase):
         self.assertAlmostEqual(out["alpha_ann"], 0.126, delta=0.04)
         self.assertGreater(out["nobs"], 1100)
 
+    def test_factor_sensitivity_reports_capm_ff3_and_momentum_hac(self):
+        p = panel(500)
+        rng = np.random.default_rng(2013)
+        p["Mkt-RF"] = rng.normal(0.0002, 0.01, len(p))
+        p["SMB"] = rng.normal(0.0, 0.005, len(p))
+        p["HML"] = rng.normal(0.0, 0.005, len(p))
+        p["Mom"] = rng.normal(0.0, 0.007, len(p))
+        out = run_factor_sensitivity(p, "DECILE_10", one_way_cost=0.0001)
+        self.assertEqual(len(out), len(PAPER_LOOKBACKS))
+        self.assertIn("capm_alpha_ann", out.columns)
+        self.assertIn("ff3_alpha_t", out.columns)
+        self.assertIn("ff4_umd_alpha_ann", out.columns)
+        self.assertTrue(np.isfinite(out["break_even_cost_bps_simple"]).all())
+
     def test_metrics_include_initial_wealth_in_drawdown(self):
         stats = performance(pd.Series([-0.10, 0.10]))
         self.assertAlmostEqual(stats["maxdd"], -0.10)
