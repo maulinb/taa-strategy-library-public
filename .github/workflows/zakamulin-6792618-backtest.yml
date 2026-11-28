@@ -86,6 +86,8 @@ jobs:
             data/french_30_industry_vw_daily.parquet
             data/french_48_industry_vw.parquet
             data/french_ff3_monthly.parquet
+            data/french_ff5_monthly.parquet
+            data/french_mom_monthly.parquet
             data/french_48_industry_vw_daily.parquet
             data/french_rf_daily.parquet
             data/french_mkt_rf_daily.parquet
