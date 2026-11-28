@@ -80,8 +80,8 @@ WHERE TO FIND RESULTS
 - Default cache: research/sandbox/data/ssrn_5511318_daily.csv. If absent,
   main() downloads Yahoo Finance ^GSPC daily closes and the Kenneth French
   daily RF series, aligns them, and caches the panel locally (git-ignored).
-  The panel includes January 1965 as lookback-only history for the first
-  January 1966 training signal. An existing data/ssrn_5511318_daily.csv takes
+  The panel includes the December 31, 1964 anchor close and full January-
+  December 1965 lookback history for the first January 1966 training signal. An existing data/ssrn_5511318_daily.csv takes
   precedence as a supplied snapshot and must include that January 1965
   warmup. Columns are Date, SP500, RF; RF is a decimal simple return.
 - Yahoo ^GSPC is a price-index source proxy, not the paper's original index
