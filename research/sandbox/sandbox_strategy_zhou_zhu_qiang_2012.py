@@ -285,11 +285,15 @@ def daily_strategy_returns(
     min_observations: int = 252,
     gamma: float = 4.0,
     constrain: bool = True,
+    volatility_method: str = "constant",
+    garch_window: int = 1260,
+    garch_refit_every: int = 21,
 ) -> pd.Series:
     """Daily returns with prior-close weights applied to the next session."""
     data = validate_panel(panel, asset_col)
     held = gma_weights(
-        data, asset_col, lookback, min_observations, gamma, constrain
+        data, asset_col, lookback, min_observations, gamma, constrain,
+        volatility_method, garch_window, garch_refit_every,
     ).shift(1)
     returns = data.pct_change()
     return (returns.mul(held).sum(axis=1, min_count=2)).rename("gma_return")
