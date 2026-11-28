@@ -9,6 +9,7 @@ from research.sandbox.sandbox_strategy_yeh_hmm import (
     _blend_regime_moments,
     _mean_variance_weights,
     _monthly_inputs,
+    _build_daily_execution,
 )
 from regime_models import smoothed_probs
 
@@ -89,3 +90,27 @@ def test_smoothed_probabilities_are_recomputed_and_normalized():
     assert probs.shape == (4, 2)
     assert np.all(probs >= 0.0)
     assert np.allclose(probs.sum(axis=1), 1.0)
+
+
+
+def test_daily_weights_drift_and_fees_only_follow_monthly_rebalances():
+    dates = pd.to_datetime(["2024-01-02", "2024-01-03", "2024-01-04", "2024-01-05"])
+    prices = pd.DataFrame({
+        "SPY": [100.0, 110.0, 110.0, 121.0],
+        "TLT": [100.0, 100.0, 100.0, 100.0],
+        "GLD": [100.0, 100.0, 100.0, 100.0],
+    }, index=dates)
+    macro = pd.DataFrame({"^IRX": 0.0}, index=dates)
+    targets = pd.DataFrame(
+        [[0.5, 0.3, 0.2, 0.0], [0.4, 0.4, 0.2, 0.0]],
+        index=pd.to_datetime(["2024-01-02", "2024-01-04"]),
+        columns=["SPY", "TLT", "GLD", "_CASH"],
+    )
+    X, B, fees = _build_daily_execution(prices, macro, targets, cost_bps=10.0)
+
+    assert B.loc["2024-01-03", "SPY"] > 0.5  # SPY outperformed; no daily reset
+    assert np.allclose(B.loc["2024-01-04"].to_numpy(), targets.iloc[1].to_numpy())
+    assert fees.loc["2024-01-03"].sum() == pytest.approx(0.001)  # initial entry
+    assert fees.loc["2024-01-04"].sum() == pytest.approx(0.0)  # no trade today
+    assert fees.loc["2024-01-05"].sum() > 0.0  # monthly rebalance cost
+    assert np.allclose(B.sum(axis=1).to_numpy(), 1.0)
