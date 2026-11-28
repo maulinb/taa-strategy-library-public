@@ -53,6 +53,10 @@ jobs:
         run: |
           set -o pipefail
           PYTHONPATH=. python research/sandbox/zakamulin_momentum_risk_timing.py | tee zakamulin_6910478_backtest.txt
+      - name: Run full-text Zakamulin 6910478 volatility-timing validation
+        run: |
+          set -o pipefail
+          PYTHONPATH=. python research/sandbox/zakamulin_momentum_risk_timing.py | tee zakamulin_6910478_backtest.txt
       - name: Upload backtest report and regenerated caches
         uses: actions/upload-artifact@v4
         with:
