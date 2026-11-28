@@ -69,7 +69,7 @@ Before coding, inspect the existing root strategy files for TSMOM, trend, and re
 
 ## Status
 
-High-priority second candidate. Full-text formulas and timing are verified. A sandbox implementation now exists at `research/sandbox/zakamulin_regime_optimal_fulltext.py`, with focused tests at `tests/test_zakamulin_regime_optimal_fulltext.py`. It uses the French daily 48-industry VW panel, daily Mkt-RF, and RF; compounds to actual last-trading-day monthly labels; estimates the paper's m/q score from lagged regime/return pairs; and supports the paper's U.S. five-year training cutoffs from 1968 through 2003. The 48-industry equal-weighted composite is explicitly an investable extension, not the paper's total-market or 18-characteristic-portfolio experiment. Backtest and data-vintage validation remain pending.
+High-priority second candidate. Full-text formulas and timing are verified. A sandbox implementation now exists at `research/sandbox/zakamulin_regime_optimal_fulltext.py`, with focused tests at `tests/test_zakamulin_regime_optimal_fulltext.py`. It uses the French daily 48-industry VW panel, daily Mkt-RF, and RF; compounds to actual last-trading-day monthly labels; estimates the paper's m/q score from lagged regime/return pairs; and supports the paper's U.S. five-year training cutoffs from 1968 through 2003. At each cutoff, industries without a complete estimate across all regimes are excluded using training data only. The 48-industry equal-weighted composite is explicitly an investable extension, not the paper's total-market or 18-characteristic-portfolio experiment. Backtest and data-vintage validation remain pending.
 
 ## Full-text correction (2026-11-28)
 

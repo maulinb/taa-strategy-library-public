@@ -5,9 +5,19 @@ from data.pull_french_ff3_monthly import parse_monthly_factors
 from research.sandbox.zakamulin_indrot_fulltext import (
     ZakamulinIndustryRotationFullText,
     build_decision_weights,
+    compound_daily_returns,
     market_state_features,
     nearest_state_indices,
 )
+
+
+def test_month_period_index_accepts_datetime_and_period_indexes():
+    from research.sandbox.zakamulin_indrot_fulltext import month_period_index
+
+    dates = pd.to_datetime(["2020-01-31", "2020-02-28"])
+    expected = pd.PeriodIndex(["2020-01", "2020-02"], freq="M")
+    pd.testing.assert_index_equal(month_period_index(dates), expected)
+    pd.testing.assert_index_equal(month_period_index(expected), expected)
 
 
 def test_market_state_features_match_paper_definitions():
@@ -134,7 +144,7 @@ def test_strategy_uses_base_algo_run_and_monthly_execution_lag(monkeypatch):
     monkeypatch.setattr(
         ZakamulinIndustryRotationFullText,
         "load_inputs",
-        staticmethod(lambda: (industries, market_excess, rf)),
+        staticmethod(lambda universe: (industries, market_excess, rf)),
     )
     algo = ZakamulinIndustryRotationFullText()
     assert "run" not in type(algo).__dict__
@@ -164,3 +174,17 @@ def test_paper_weights_do_not_renormalize_when_an_industry_forecast_is_missing()
     returns["C"] = np.nan
     weights = build_decision_weights(returns, states)
     assert weights.dropna().empty
+
+
+def test_daily_industry_compounding_uses_last_trading_day_and_requires_complete_months():
+    idx = pd.to_datetime(["2020-01-30", "2020-01-31", "2020-02-27", "2020-02-28"])
+    daily = pd.DataFrame({"A": [0.01, 0.02, -0.01, 0.03], "B": [0.02, 0.01, 0.01, 0.02]}, index=idx)
+    monthly = compound_daily_returns(daily)
+    assert list(monthly.index) == [pd.Timestamp("2020-01-31"), pd.Timestamp("2020-02-28")]
+    assert np.isclose(monthly.loc[idx[1], "A"], 1.01 * 1.02 - 1.0)
+    assert np.isclose(monthly.loc[idx[-1], "B"], 1.01 * 1.02 - 1.0)
+
+    incomplete = daily.copy()
+    incomplete.loc[idx[0], "A"] = np.nan
+    monthly_incomplete = compound_daily_returns(incomplete)
+    assert np.isnan(monthly_incomplete.loc[idx[1], "A"])

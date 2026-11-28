@@ -184,13 +184,18 @@ def estimate_regime_exposures(
         row = scores.loc[asset]
         finite = row.dropna()
         if len(finite) != n_regimes:
-            missing = sorted(set(range(n_regimes)) - set(finite.index))
-            raise ValueError(f"{asset}: no training observations for regimes {missing}.")
+            continue
         positive = finite[finite > 0.0]
         if positive.empty:
-            raise ValueError(f"{asset}: no positive regime score; paper normalization is undefined.")
+            continue
         max_positive_score = float(positive.max())
         exposures.loc[asset, finite.index] = (finite / max_positive_score).clip(lower=-1.0, upper=1.0)
+    # An industry is eligible only if its full regime vector can be estimated
+    # from the training window. Eligibility is determined at the cutoff, never
+    # from OOS returns; counts retain the excluded assets for auditability.
+    exposures = exposures.loc[exposures.notna().all(axis=1)]
+    if exposures.empty:
+        raise ValueError("No industries have complete regime estimates in this training window.")
     return exposures, counts
 
 
@@ -277,6 +282,7 @@ class ZakamulinRegimeOptimalFullText(Algo):
             excess, regimes, TRAIN_START, self.train_end, self.n_regimes
         )
         self.regime_exposures = exposures
+        self.excluded_assets = sorted(set(excess.columns) - set(exposures.index))
         weights = build_oos_decision_weights(regimes, exposures, self.train_end, scale_by_universe=True)
         relatives = 1.0 + industries
         relatives["CASH"] = 1.0 + rf
@@ -305,6 +311,10 @@ def main():
                 f"{algo.mode:72s} {stats['Start']} -> {stats['End']} "
                 f"CAGR={stats['CAGR']:.2%} Vol={stats['Vol']:.2%} "
                 f"Sharpe={stats['Sharpe']:.2f} MaxDD={stats['MaxDD']:.2%}"
+            )
+            print(
+                f"Eligible industries: {len(result.regime_exposures)}; "
+                f"excluded at training cutoff: {len(algo.excluded_assets)}"
             )
             print("Training regime exposures (rows=industries, columns=regimes):")
             print(result.regime_exposures.round(3).to_string())
