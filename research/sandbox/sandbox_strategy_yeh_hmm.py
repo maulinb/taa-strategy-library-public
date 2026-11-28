@@ -90,7 +90,7 @@ import pandas as pd
 from scipy.optimize import minimize
 
 from algo import Algo
-from regime_models import fit_gaussian_hmm, forward_filter
+from regime_models import fit_gaussian_hmm, forward_filter, smoothed_probs
 from result import AlgoResult
 
 
@@ -234,7 +234,10 @@ def _fit_and_signal(train_features, train_returns, params):
     trans = fit["A"][np.ix_(order, order)]
     hmm_means = fit["means"][order]
     hmm_covs = fit["covs"][order]
-    smoothed = fit["gamma"][:, order]
+    # Recompute the smoothed posterior from the FINAL fitted parameters.
+    # fit["gamma"] is produced by the E-step immediately before the final
+    # M-step in our shared EM routine; using it directly is one EM update stale.
+    smoothed = smoothed_probs(z, pi, trans, hmm_means, hmm_covs)
     hmm_params = {"pi": pi, "A": trans, "means": hmm_means, "covs": hmm_covs}
 
     regime_means, regime_covs = _weighted_regime_moments(
@@ -285,13 +288,15 @@ class YehHMMTactical(Algo):
         panel = panel[~panel.index.duplicated(keep="last")]
         if not isinstance(panel.index, pd.DatetimeIndex):
             raise TypeError("Yeh HMM requires a DatetimeIndex.")
-        panel = panel.apply(pd.to_numeric, errors="coerce").dropna(how="any")
-        if len(panel) < 252:
-            raise ValueError(f"Yeh HMM needs at least 252 complete daily rows; got {len(panel)}.")
-        if (panel[self.assets] <= 0).any().any():
-            raise ValueError("Asset prices must be strictly positive.")
+        panel = panel.apply(pd.to_numeric, errors="coerce")
 
-        prices = panel[self.assets].rename(columns={
+        # Keep the price and macro panels separate. The author's snapshot has
+        # six missing ^TNX/^IRX observations; dropping complete rows would
+        # incorrectly delete otherwise valid SPY observations and alter
+        # within-month realised volatility. Monthly macro aggregation uses
+        # the last available observation in each month (as pandas last()
+        # does in the reference implementation).
+        prices = panel[self.assets].dropna(how="any").rename(columns={
             self.tickers["spy"]: "SPY",
             self.tickers["tlt"]: "TLT",
             self.tickers["gld"]: "GLD",
@@ -301,6 +306,10 @@ class YehHMMTactical(Algo):
             self.tickers["tnx"]: "^TNX",
             self.tickers["irx"]: "^IRX",
         })
+        if len(prices) < 252:
+            raise ValueError(f"Yeh HMM needs at least 252 complete asset-price rows; got {len(prices)}.")
+        if (prices <= 0).any().any():
+            raise ValueError("Asset prices must be strictly positive.")
 
         monthly_returns, features, _ = _monthly_inputs(prices, macro)
         n_states = int(self.params["n_states"])
@@ -353,7 +362,7 @@ class YehHMMTactical(Algo):
             target = target.ewm(span=span, adjust=True).mean()
             target = target.div(target.sum(axis=1), axis=0)
 
-        daily_index = panel.index[panel.index >= target.index[0]]
+        daily_index = prices.index[prices.index >= target.index[0]]
         B = target.reindex(daily_index).ffill()
         B = B.reindex(columns=["SPY", "TLT", "GLD", "_CASH"])
         if B.isna().any().any():
@@ -362,9 +371,12 @@ class YehHMMTactical(Algo):
         # Price relatives: the framework applies the single B.shift(1) lag.
         asset_x = prices.pct_change(fill_method=None).add(1.0)
         # Cash yield known at the prior close earns the following daily interval.
-        annual_cash_yield = macro["^IRX"].shift(1) / 100.0
+        annual_cash_yield = (
+            macro["^IRX"].reindex(prices.index).ffill().shift(1) / 100.0
+        )
         cash_x = (1.0 + annual_cash_yield).clip(lower=0.0) ** (1.0 / 252.0)
         cash_x.iloc[0] = 1.0
+        cash_x = cash_x.fillna(1.0)
         X = asset_x.rename(columns={"SPY": "SPY", "TLT": "TLT", "GLD": "GLD"})
         X["_CASH"] = cash_x
         X = X.reindex(B.index).replace([np.inf, -np.inf], np.nan)
