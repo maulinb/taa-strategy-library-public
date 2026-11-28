@@ -37,7 +37,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install focused dependencies
-        run: python -m pip install --disable-pip-version-check numpy pandas pyarrow pytest statsmodels scipy
+        run: python -m pip install --disable-pip-version-check numpy pandas pyarrow pytest statsmodels scipy tqdm
       - name: Run Zhou SSRN 1656460 tests
         run: python -m pytest tests/test_zhou_ssrn1656460_sandbox.py tests/test_zhou_ssrn1656460_size_proxy.py -q
 
@@ -49,7 +49,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install data dependencies
-        run: python -m pip install --disable-pip-version-check numpy pandas pyarrow requests
+        run: python -m pip install --disable-pip-version-check numpy pandas pyarrow requests tqdm
       - name: Build French size-decile robustness proxy
         env:
           TAA_OFFLINE: "0"
