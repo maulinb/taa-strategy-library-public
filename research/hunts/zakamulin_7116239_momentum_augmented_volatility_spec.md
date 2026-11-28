@@ -60,7 +60,7 @@ Only after the forecast model reproduces the paper's OOS comparisons should a se
 
 ## Status
 
-**Research intake only; no strategy code written yet.** The SSRN abstract is sufficient to identify the nonlinear momentum-volatility hypothesis, but not enough to write a paper-faithful estimator. The 51-page PDF is committed in the literature folder. A focused GitHub Actions workflow extracts it to a downloadable text artifact so equations and tables can be audited without running or waiting for the general CI suite.
+**Implementation in progress.** The 51-page PDF has been extracted and audited. The four-model forecast engine, French daily-data builder, and focused unit/no-look-ahead tests are in `research/sandbox/` and `tests/`. Full 21-series validation is queued on `main`; do not treat it as reproduced until its artifact reports the forecast tables and diagnostics.
 
 
 ## Full-text audit (51-page PDF, extracted 2026-11-28)
@@ -70,7 +70,7 @@ Only after the forecast model reproduces the paper's OOS comparisons should a se
 ### Exact data and variable construction
 
 - Source: Kenneth French Data Library daily U.S. market, risk-free, size, book-to-market, and industry returns.
-- Sample: January 1927–December 2025.
+- Paper sample: January 1927–December 2025. To retain the pre-sample history needed for a full 12-month momentum window, the loader now retains July–December 1926 as lookback-only data; the first usable target is July 1927. This reconciles the 1,182 usable observations reported in the paper, but remains an explicit warm-up interpretation to verify against the downloaded data vintage.
 - 21 series: market; five size quintiles (Lo20, Qnt2, Qnt3, Qnt4, Hi20); five book-to-market quintiles; ten industries (NoDur, Durbl, Manuf, Enrgy, HiTec, Telcm, Shops, Hlth, Utils, Other).
 - Portfolio daily returns are total returns. Daily excess return is portfolio daily total return minus daily RF.
 - Aggregate market daily return is the French Mkt-RF series.
@@ -78,7 +78,7 @@ Only after the forecast model reproduces the paper's OOS comparisons should a se
 - Monthly market excess return: compound daily Mkt-RF observations within each calendar month.
 - Monthly realized variance for series i: RV2(i,t) = sum_d(r_excess(i,d)^2) across trading days in month t; realized volatility is its square root.
 - Portfolio momentum: M(i,t) = mean(r_excess(i,t), ..., r_excess(i,t-11)). Market momentum uses the same construction on market excess returns. The current month is included and the signal predicts month t+1.
-- Return innovation: epsilon(i,t) = r(i,t) - mu(i), with unconditional mean in the in-sample analysis. A small positive numerical floor is imposed before log(epsilon^2); the paper does not specify the exact floor in the text.
+- Return innovation: epsilon(i,t) = r(i,t) - mu(i), with unconditional mean in the in-sample analysis. A small positive floor is applied to epsilon^2 before the logarithm; the paper does not specify its numeric value.
 - Downside indicator: Iminus(i,t) = 1{epsilon(i,t) < 0}.
 
 ### Exact model equations
