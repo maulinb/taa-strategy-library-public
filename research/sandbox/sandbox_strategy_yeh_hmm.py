@@ -58,11 +58,12 @@ YEH REGIME-SWITCHING TACTICAL ASSET ALLOCATION (2026)
    prior-close IRX; the library applies one execution lag to decision-date B.
 
 5. DRAWDOWN ANATOMY
-   Not yet independently reproduced in this library. Authors report OOS
-   max drawdown -18.6% versus -27.7% for 60/40, -23.1% risk parity and
-   -48.2% SPY, with a non-significant Sharpe advantage. These are reference
-   figures only, not claims about this port. Record our measured results
-   and crisis attribution here after a local backtest.
+   On the 223-month author snapshot, the port's monthly diagnostic returned
+   8.42% annual return, 9.84% volatility, 0.736 Sharpe, 1.245 Sortino,
+   -17.00% max drawdown and 0.495 Calmar. The original pipeline returned
+   8.14%, 9.92%, 0.704, 1.190, -18.62% and 0.437 respectively. This is
+   close replication, not independent validation; daily execution/cash
+   representation still differs slightly from the reference monthly engine.
 
 6. WHERE TO FIND RESULTS
    Sandbox implementation: research/sandbox/sandbox_strategy_yeh_hmm.py
