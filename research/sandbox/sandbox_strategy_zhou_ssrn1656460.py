@@ -62,7 +62,9 @@ def moving_average_signal(prices: pd.Series, lookback: int = 10) -> pd.Series:
 
 def timing_weights(panel: pd.DataFrame, asset_col: str, lookback: int = 10) -> pd.DataFrame:
     data = validate_price_panel(panel, asset_col)
-    signal = moving_average_signal(data[asset_col], lookback)
+    signal = moving_average_signal(data[asset_col], lookback).fillna(0.0)
+    # Until the MA is defined, remain in the T-bill asset rather than emitting
+    # NaN weights; this also keeps AlgoResult fully invested through warm-up.
     return pd.DataFrame({asset_col: signal, RF_COLUMN: 1.0 - signal}, index=data.index)
 
 
@@ -121,14 +123,14 @@ def run_sensitivity(panel: pd.DataFrame, asset_col: str = "DECILE_10") -> pd.Dat
         timing = daily_strategy_returns(data, asset_col, lookback)
         idx = timing.dropna().index
         map_returns = timing.loc[idx] - bh.loc[idx]
-        t, m = performance(timing), performance(map_returns)
+        t = performance(timing)
         rows.append({
             "asset": asset_col, "lookback": lookback,
             "timing_cagr": t["cagr"], "timing_maxdd": t["maxdd"],
             "timing_sharpe": t["sharpe"],
             "map_mean_ann": float(map_returns.mean() * 252.0),
             "map_vol_ann": float(map_returns.std(ddof=1) * np.sqrt(252.0)),
-            "map_cagr": m["cagr"], "map_maxdd": m["maxdd"],
+            "map_sharpe": float(map_returns.mean() * 252.0 / (map_returns.std(ddof=1) * np.sqrt(252.0))) if map_returns.std(ddof=1) > 0 else np.nan,
         })
     return pd.DataFrame(rows).set_index(["asset", "lookback"])
 
