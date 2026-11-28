@@ -120,5 +120,5 @@ def test_monthly_weight_rule_applies_signal_to_following_month():
     result = apply_monthly_weight_rule(returns, rf, weights)
     assert np.isnan(result.iloc[0])
     assert np.isclose(result.iloc[1], 0.1)
-    assert np.isclose(result.iloc[2], 0.1)
+    assert np.isclose(result.iloc[2], -0.1)
     assert np.isclose(result.iloc[3], 0.0)
