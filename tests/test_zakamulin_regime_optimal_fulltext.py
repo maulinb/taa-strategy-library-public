@@ -18,6 +18,14 @@ def test_monthly_compounding_uses_actual_last_trading_day_labels():
     assert np.isclose(monthly.iloc[1, 0], 0.99 * 1.03 - 1.0)
 
 
+def test_monthly_compounding_rejects_incomplete_months():
+    idx = pd.to_datetime(["2020-01-30", "2020-01-31", "2020-02-27", "2020-02-28"])
+    daily = pd.DataFrame({"A": [np.nan, 0.02, -0.01, 0.03]}, index=idx)
+    monthly = monthly_compound_daily(daily)
+    assert np.isnan(monthly.loc[pd.Timestamp("2020-01-31"), "A"])
+    assert np.isclose(monthly.loc[pd.Timestamp("2020-02-28"), "A"], 0.99 * 1.03 - 1.0)
+
+
 def test_two_and_four_state_regimes_use_only_trailing_market_data():
     idx = pd.date_range("2000-01-31", periods=16, freq="ME")
     r = pd.Series([0.01] * 12 + [-0.02, 0.01, -0.01, 0.02], index=idx)
