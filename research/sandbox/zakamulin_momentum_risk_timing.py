@@ -333,8 +333,12 @@ def main():
     for mode, label in MODE_REGISTRY.items():
         algo = ZakamulinMomentumRiskTiming(mode=mode)
         result = algo.run(pd.DataFrame(), log_progress=False)
-        equity = result.equity.loc[OOS_START:OOS_END]
+        # Include the prior-month decision row as an anchor so Jan-1995's
+        # return is included by monthly_stats_v2's pct_change calculation.
+        anchor_month = pd.Timestamp(OOS_START).to_period("M") - 1
+        equity = result.equity.loc[result.equity.index.to_period("M") >= anchor_month]
         stats = monthly_stats_v2(equity)
+        oos_start = equity.index[1] if len(equity) > 1 else equity.index[0]
         _, _, rf = algo.load_monthly_inputs()
         total_returns = result.r.loc[OOS_START:OOS_END]
         rf_oos = rf.reindex(total_returns.index)
@@ -343,7 +347,7 @@ def main():
         vol_excess = float(excess_returns.std(ddof=1) * np.sqrt(ANNUALIZATION))
         sharpe_excess = mean_excess / vol_excess if vol_excess > 0.0 else np.nan
         print(
-            f"{label:34s} {stats['Start']} -> {stats['End']} "
+            f"{label:34s} OOS {oos_start.date()} -> {stats['End']} "
             f"CAGR={stats['CAGR']:.2%} MeanExcess={mean_excess:.2%} "
             f"VolExcess={vol_excess:.2%} SharpeExcess={sharpe_excess:.3f} "
             f"MaxDD={stats['MaxDD']:.2%}"
