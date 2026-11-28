@@ -326,8 +326,9 @@ def select_top_parameters(
             kind != "monthly",
             kind == "stop_reentry",
         )
-        earned = np.full(len(excess_values), np.nan)
-        earned[1:] = w_market[:-1] * excess_values[1:]
+        # The paper's equations (37)-(40) score the same day's return
+        # after applying the close-of-day stop/reentry condition.
+        earned = w_market * excess_values
         monthly_earned = np.bincount(
             period_codes,
             weights=np.nan_to_num(earned, nan=0.0),
