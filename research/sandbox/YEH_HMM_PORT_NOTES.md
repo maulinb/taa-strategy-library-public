@@ -2,7 +2,7 @@
 
 ## Status
 
-**Sandbox implementation created; standalone entry point added, but not yet locally executed or validated.**  
+**Reproducibility corrections staged on `research/yeh-hmm-reproducibility`; not yet executed.** The standalone entry point now defaults to the author's pinned CSV snapshot and reports monthly-frequency metrics alongside the published reference figures.  
 Code: [sandbox_strategy_yeh_hmm.py](./sandbox_strategy_yeh_hmm.py)
 
 The implementation is committed on `main` under `research/sandbox/`. It is not registered with the production runner. It now has a `main()` and can be launched directly from the repository root.
@@ -48,20 +48,21 @@ Metadata: 5,434 daily rows, 2004-11-18 through 2026-06-26; Yahoo Finance/yfinanc
 
 1. Monthly observations are labeled with the **actual last trading day**, not the calendar month-end timestamp emitted by bare `resample("ME")`. A signal computed at the prior month-end is written to B on that decision date; the framework's single `B.shift(1)` then executes it on the next trading day.
 2. HMM parameters and regime-conditional asset moments are refit on the expanding window every 12 months. Between refits, the current posterior is recomputed causally using the existing parameters and all observations through the decision month.
-3. Training regime moments use the HMM fit's posterior `gamma` (forward-backward smoothed probabilities); live decisions use only `regime_models.forward_filter`.
+3. Training regime moments use forward-backward smoothed probabilities recomputed from the final fitted HMM parameters; the EM helper's returned `gamma` is from the E-step immediately before its final M-step and is therefore not reused. Live decisions use only `regime_models.forward_filter`.
 4. Shared `regime_models.py` is reused. Its EM implementation can converge to different local optima from the authors' hmmlearn fit; results must therefore be treated as a port, not presumed bit-for-bit replication.
 5. The optimizer now raises on failure or infeasible weights rather than silently using a failed solution.
-6. Cash is represented as synthetic `_CASH`, avoiding an external ticker role. Its daily gross return uses the previous close's annualized ^IRX yield converted to a daily effective rate.
+6. Cash is represented as synthetic `_CASH`, avoiding an external ticker role. Its daily gross return uses the previous close's annualized ^IRX yield converted to a daily effective rate. Missing daily ^IRX values are forward-filled only after the observation date, preserving causality.
 7. The AlgoResult fee is set to 10 bps, so the library's drift-aware turnover accounting applies transaction costs. This still needs reconciliation against the authors' first-entry and drift-adjustment conventions in a local run.
 
 ## Important reproduction caveats
 
 - The authors' data are a Yahoo snapshot, not point-in-time macro vintages.
-- ^TNX and ^IRX are Yahoo index series, not direct FRED observations; the source's precise vintage/revision behavior is not established.
+- ^TNX and ^IRX are Yahoo index series, not direct FRED observations; the source's precise vintage/revision behavior is not established. The committed macro CSV contains six missing yield observations; the port now preserves asset-price rows and handles macro data separately rather than dropping all six dates.
 - The shared HMM implementation uses a different EM implementation and initialization strategy from hmmlearn. State labels are sorted by the SPY-return feature, but local optima may differ.
 - The source reports 223 OOS months (Dec 2007–Jun 2026). The library's exact first/last signal and execution dates must be checked after running.
 - The authors' README reports the regime strategy's lower drawdown, but no statistically significant Sharpe improvement. The port must be compared on the exact common OOS dates against the supplied baseline definitions.
-- The sandbox implementation has not yet been run in the user's local Spyder/Anaconda environment. No performance claim is made for this port.
+- The sandbox implementation and new tests have not yet been executed in a Python runtime. No performance claim is made for this port.
+- The standalone default loads the upstream data files from the exact source commit `eef9180c96705df65bfc1bf2dcef255eeb577317`, not current Yahoo data. It compounds our daily framework returns to monthly frequency and uses the author's monthly IRX/1200 risk-free convention. This normalizes frequency and sample, but it does not make the custom HMM fit or framework fee accounting identical to the upstream `hmmlearn` monthly backtest.
 
 ## Next validation steps
 
@@ -72,17 +73,18 @@ Metadata: 5,434 daily rows, 2004-11-18 through 2026-06-26; Yahoo Finance/yfinanc
 5. Compare the port against existing `strategy_verma_hmm.py`, `strategy_breadth_hmm.py`, and `strategy_shu_jump.py` only on identical dates, assets, and execution assumptions.
 
 
-## Direct execution
+## Direct execution and comparison
 
-From the repository root, install the strategy's dependencies (including `yfinance`) and run:
+Run directly from Spyder (Run button) or from the repository root:
 
 ```bash
-python research/sandbox/sandbox_strategy_yeh_hmm.py --start 2004-11-18
+python research/sandbox/sandbox_strategy_yeh_hmm.py
 ```
 
-Optional arguments:
+There are no command-line arguments or interactive prompts. Edit the constants at the top of `main()`:
 
-- `--end YYYY-MM-DD`: exclusive Yahoo Finance end date.
-- `--output results/yeh_hmm_standalone.csv`: save daily equity, returns, and target weights.
+- `DATA_SOURCE = "author_snapshot"` (default): loads the authors' exact committed `prices.csv` and `macro.csv` from pinned commit `eef9180c96705df65bfc1bf2dcef255eeb577317`.
+- `DATA_SOURCE = "yahoo"`: downloads refreshed adjusted Yahoo data from `START_DATE` through the latest available date (or `END_DATE`).
+- `OUTPUT_CSV`: optionally saves daily equity, returns, and target weights.
 
-The standalone entry point downloads adjusted Yahoo prices for SPY, TLT, GLD, ^VIX, ^TNX, and ^IRX, calls the same `YehHMMTactical.run()` used by the library, and prints CAGR, annualized volatility, Sharpe, maximum drawdown, final wealth, and weight-change frequency. It does not apply a second signal shift; `AlgoResult` handles the one-day execution lag. The standalone output is a convenience harness, not a substitute for validating against the authors' committed CSV snapshots and exact benchmark conventions.
+The script prints daily statistics and monthly-frequency statistics on the same sample/risk-free convention as the paper, followed by the author's published OOS reference table. This is a diagnostic comparison, not a claim of exact replication: our HMM EM engine and daily framework fee accounting differ from the author's original `hmmlearn` monthly implementation. The first run must confirm the actual monthly observation count and dates before comparing headline metrics.
