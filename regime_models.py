@@ -197,6 +197,21 @@ def fit_gaussian_hmm(X, n_states, n_restarts=5, max_iter=200, tol=1e-4, seed=0, 
     return best
 
 
+
+def smoothed_probs(X, pi, A, means, covs, reg=1e-6):
+    """Forward-backward posterior P(s_t | x_1..T) for fixed HMM parameters.
+
+    Unlike forward_filter, this is non-causal and must only be used for
+    in-sample regime-conditional estimation. The parameters are assumed to
+    have already been fitted; this recomputes gamma after the final M-step.
+    """
+    logE = _log_gaussian(X, means, covs, reg)
+    logA = np.log(np.maximum(A, 1e-300))
+    logpi = np.log(np.maximum(pi, 1e-300))
+    _, gamma, _ = _forward_backward(logE, logA, logpi)
+    return gamma
+
+
 def forward_filter(X, pi, A, means, covs, reg=1e-6):
     """Hamilton (forward) filter: P(s_t | x_1..t), causal. Returns (T, K)."""
     import math
