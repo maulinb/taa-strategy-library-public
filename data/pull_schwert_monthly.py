@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""Download Schwert's historical monthly U.S. stock return file for local research.
+
+IMPORTANT: Schwert's page requests that users do not pass the data to others
+and prohibits commercial use without permission. This script stores only a
+local, git-ignored cache; it does not upload or commit the source data.
+Source: https://www.billschwert.com/mstock.htm
+"""
+
+from __future__ import annotations
+
+import io
+import zipfile
+from pathlib import Path
+
+import pandas as pd
+import requests
+
+ROOT = Path(__file__).resolve().parents[1]
+OUTPUT = ROOT / "data" / "schwert_monthly_private.parquet"
+SOURCE_URL = "https://www.billschwert.com/stkdatm.zip"
+
+
+def parse_schwert_monthly_archive(payload: bytes) -> pd.DataFrame:
+    """Parse STKDATM.ZIP's fixed-width I6,4F12.8 monthly observations."""
+    with zipfile.ZipFile(io.BytesIO(payload)) as archive:
+        members = [
+            name for name in archive.namelist()
+            if not name.endswith("/") and name.lower().endswith((".dat", ".txt", ".prn"))
+        ]
+        if len(members) != 1:
+            members = [name for name in archive.namelist() if not name.endswith("/")]
+        if len(members) != 1:
+            raise ValueError(f"Expected one Schwert data member, found {members!r}")
+        raw = archive.read(members[0]).decode("ascii", errors="replace")
+
+    frame = pd.read_fwf(
+        io.StringIO(raw),
+        widths=[6, 12, 12, 12, 12],
+        names=["yyyymm", "market_return", "capital_gain_adjusted", "dividend_yield", "capital_return"],
+        header=None,
+    )
+    frame = frame.dropna(subset=["yyyymm"]).copy()
+    frame["yyyymm"] = pd.to_numeric(frame["yyyymm"], errors="coerce")
+    frame = frame.dropna(subset=["yyyymm"])
+    frame["yyyymm"] = frame["yyyymm"].astype(int).astype(str).str.zfill(6)
+    frame.index = pd.PeriodIndex(frame["yyyymm"], freq="M").to_timestamp("M")
+    frame.index.name = "date"
+    frame = frame.drop(columns=["yyyymm"])
+    frame = frame.apply(pd.to_numeric, errors="coerce")
+    frame = frame.loc["1875-01-31":"1925-12-31"]
+    if len(frame) != 612:
+        raise ValueError(
+            f"Expected 612 monthly observations from 1875-01 to 1925-12; got {len(frame)}"
+        )
+    if frame.index.has_duplicates or not frame.index.is_monotonic_increasing:
+        raise ValueError("Schwert monthly dates are duplicated or unsorted.")
+    if frame["market_return"].isna().any():
+        raise ValueError("Schwert total-return series contains missing observations.")
+    if frame["market_return"].abs().max() > 2.0:
+        raise ValueError("Schwert returns do not appear to be decimal returns.")
+    return frame
+
+
+def main() -> None:
+    response = requests.get(SOURCE_URL, timeout=120)
+    response.raise_for_status()
+    frame = parse_schwert_monthly_archive(response.content)
+    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
+    frame.to_parquet(OUTPUT)
+    print(
+        f"Wrote local Schwert research cache: {OUTPUT.name}, {frame.shape}, "
+        f"{frame.index[0].date()} -> {frame.index[-1].date()}"
+    )
+    print("Source data are git-ignored and must not be redistributed.")
+
+
+if __name__ == "__main__":
+    main()
