@@ -82,6 +82,7 @@ BUILDERS = {
     "french_48_industry_vw.parquet": "pull_french_panels.py",
     "french_48_industry_ew.parquet": "pull_french_panels.py",
     "french_ff5_monthly.parquet": "pull_french_panels.py",
+    "french_ff3_monthly.parquet": "pull_french_ff3_monthly.py",
     "french_mom_monthly.parquet": "pull_french_mom.py",
     "cashoverlay_inputs.csv": "pull_cashoverlay.py",
     # --- CNN Fear & Greed daily index (2011->present) + SPY/SSO/SHY
