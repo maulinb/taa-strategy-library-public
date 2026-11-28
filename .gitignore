@@ -25,3 +25,6 @@ research/sandbox/data/stkdatd.zip
 research/sandbox/data/F-F_Research_Data_Factors_daily_CSV.zip
 research/sandbox/data/shiller_ie_data.xls
 research/sandbox/data/zhou_zhu_qiang_2012_daily.csv
+
+# Restricted Schwert historical data: cache locally only; never commit or redistribute.
+data/schwert_monthly_private.parquet
