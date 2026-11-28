@@ -30,10 +30,25 @@ def make_archive(columns, values):
 
 def test_french_parser_selects_five_exact_quintiles_from_expanded_archive():
     columns = [
-        "<= 0", "Lo 30", "Med 40", "Hi 30",
-        "Lo 20", "Qnt 2", "Qnt 3", "Qnt 4", "Hi 20",
-        "Lo 10", "Dec 2", "Dec 3", "Dec 4", "Dec 5",
-        "Dec 6", "Dec 7", "Dec 8", "Dec 9", "Hi 10",
+        "<= 0",
+        "Lo 30",
+        "Med 40",
+        "Hi 30",
+        "Lo 20",
+        "Qnt 2",
+        "Qnt 3",
+        "Qnt 4",
+        "Hi 20",
+        "Lo 10",
+        "Dec 2",
+        "Dec 3",
+        "Dec 4",
+        "Dec 5",
+        "Dec 6",
+        "Dec 7",
+        "Dec 8",
+        "Dec 9",
+        "Hi 10",
     ]
     frame = parse_value_weighted_daily_archive(
         make_archive(columns, list(range(1, 20))),
@@ -46,9 +61,7 @@ def test_french_parser_selects_five_exact_quintiles_from_expanded_archive():
 
 def test_french_parser_keeps_all_ten_industry_columns():
     columns = ["NoDur", "Durbl", "Manuf", "Enrgy", "HiTec", "Telcm", "Shops", "Hlth", "Utils", "Other"]
-    frame = parse_value_weighted_daily_archive(
-        make_archive(columns, list(range(1, 11)))
-    )
+    frame = parse_value_weighted_daily_archive(make_archive(columns, list(range(1, 11))))
     assert list(frame.columns) == columns
     assert frame.shape == (2, 10)
 
@@ -60,7 +73,7 @@ def test_monthly_series_uses_daily_excess_squared_sum_for_realized_variance():
     market = pd.Series([0.5, -0.2, 0.1], index=idx)
     panel = build_monthly_series(total, market, rf)
     jan_daily_excess = np.array([0.9, -0.6])
-    assert np.isclose(panel.loc[pd.Timestamp("2020-01-31"), "realized_variance"], np.sum(jan_daily_excess ** 2))
+    assert np.isclose(panel.loc[pd.Timestamp("2020-01-31"), "realized_variance"], np.sum(jan_daily_excess**2))
     monthly_total = (1.01 * 0.995 - 1.0) * 100.0
     monthly_rf = (1.001 * 1.001 - 1.0) * 100.0
     assert np.isclose(panel.loc[pd.Timestamp("2020-01-31"), "excess_return"], monthly_total - monthly_rf)
@@ -73,7 +86,7 @@ def test_market_monthly_series_uses_mkt_rf_not_total_minus_rf():
     panel = build_monthly_series(None, mkt_rf, rf, is_market=True)
     expected = ((1.005 * 0.998) - 1.0) * 100.0
     assert np.isclose(panel.iloc[0]["excess_return"], expected)
-    assert np.isclose(panel.iloc[0]["realized_variance"], 0.5 ** 2 + (-0.2) ** 2)
+    assert np.isclose(panel.iloc[0]["realized_variance"], 0.5**2 + (-0.2) ** 2)
 
 
 def test_next_month_target_does_not_skip_missing_calendar_months():
@@ -131,8 +144,12 @@ def test_recursive_oos_forecasts_use_only_information_through_origin():
     # The realized target after the cutoff is intentionally different; only
     # forecasts and origin-time information must remain invariant.
     invariant_columns = [
-        "origin", "target_date", "model", "forecast",
-        "mean_return_at_origin", "training_observations",
+        "origin",
+        "target_date",
+        "model",
+        "forecast",
+        "mean_return_at_origin",
+        "training_observations",
     ]
     pd.testing.assert_frame_equal(left[invariant_columns], right[invariant_columns])
 
