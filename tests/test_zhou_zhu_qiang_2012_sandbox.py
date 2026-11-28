@@ -16,6 +16,7 @@ from research.sandbox.sandbox_strategy_zhou_zhu_qiang_2012 import (
     gma_weights,
     estimate_garch11_variance,
     estimate_garch_gma_coefficients,
+    performance,
     validate_panel,
 )
 
@@ -152,6 +153,20 @@ class TestZhouZhuQiang2012(unittest.TestCase):
             min_observations=100, gamma=4.0,
         ).run(panel, log_progress=False)
         self.assertEqual(list(result.B.columns), ["SPY", "RF"])
+
+
+    def test_performance_sharpe_uses_excess_returns(self):
+        idx = pd.bdate_range("2020-01-02", periods=8)
+        total = pd.Series(
+            [0.010, -0.004, 0.012, 0.006, -0.003, 0.009, 0.004, 0.011],
+            index=idx,
+        )
+        rf = pd.Series(0.0002, index=idx)
+        stats = performance(total, risk_free_returns=rf)
+        excess = total - rf
+        expected = excess.mean() * 252.0 / (excess.std(ddof=1) * np.sqrt(252.0))
+        self.assertAlmostEqual(stats["sharpe"], expected)
+        self.assertIn("vol_excess_ann", stats)
 
     def test_degenerate_signal_uses_fixed_allocation_fallback(self):
         r = pd.Series(np.linspace(-0.01, 0.02, 30))
