@@ -225,7 +225,7 @@ def forecasts_to_weights(forecasts: pd.DataFrame) -> pd.DataFrame:
         valid = row.dropna()
         if valid.empty:
             continue
-        weights.loc[date, valid.index] = 0.0
+        weights.loc[date, :] = 0.0
         longs = valid[valid > 0].index
         shorts = valid[valid < 0].index
         if len(longs) and len(shorts):
