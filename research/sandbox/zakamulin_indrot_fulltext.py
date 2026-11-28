@@ -204,6 +204,13 @@ def compound_daily_returns(daily_returns: pd.DataFrame) -> pd.DataFrame:
 
 
 
+def month_period_index(index: pd.Index) -> pd.PeriodIndex:
+    """Normalize DatetimeIndex or PeriodIndex to monthly PeriodIndex."""
+    if isinstance(index, pd.PeriodIndex):
+        return index.asfreq("M")
+    return pd.DatetimeIndex(index).to_period("M")
+
+
 class ZakamulinIndustryRotationFullText(Algo):
     """Research-sandbox full-text implementation of SSRN 6792618."""
 
@@ -252,11 +259,7 @@ class ZakamulinIndustryRotationFullText(Algo):
 
         factors.index = factors.index.to_period("M")
         month_end = pd.Series(daily_rf.index, index=daily_rf.index.to_period("M")).groupby(level=0).last()
-        industry_periods = (
-            industries.index
-            if isinstance(industries.index, pd.PeriodIndex)
-            else industries.index.to_period("M")
-        )
+        industry_periods = month_period_index(industries.index)
         common = industry_periods.intersection(factors.index).intersection(month_end.index)
         if common.empty:
             raise ValueError("French industry, FF3, and daily RF panels have no common months.")
