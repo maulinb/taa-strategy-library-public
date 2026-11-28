@@ -1,0 +1,34 @@
+name: Extract Zakamulin 7116239 full text
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/extract-zakamulin-7116239.yml"
+      - "docs/literature/zakamulin/zakamulin_2026_beyond_current_news_momentum_augmented_volatility_ssrn7116239.pdf"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  extract-paper:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract searchable PDF text
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils
+          mkdir -p /tmp/zakamulin-7116239
+          pdftotext -layout "docs/literature/zakamulin/zakamulin_2026_beyond_current_news_momentum_augmented_volatility_ssrn7116239.pdf" /tmp/zakamulin-7116239/ssrn-7116239.txt
+          test -s /tmp/zakamulin-7116239/ssrn-7116239.txt
+          echo "Pages: $(pdfinfo "docs/literature/zakamulin/zakamulin_2026_beyond_current_news_momentum_augmented_volatility_ssrn7116239.pdf" | awk '/^Pages:/ {print $2}')"
+          echo "Extracted characters: $(wc -m < /tmp/zakamulin-7116239/ssrn-7116239.txt)"
+      - name: Upload full-text artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: zakamulin-ssrn-7116239-fulltext
+          path: /tmp/zakamulin-7116239/ssrn-7116239.txt
+          if-no-files-found: error
