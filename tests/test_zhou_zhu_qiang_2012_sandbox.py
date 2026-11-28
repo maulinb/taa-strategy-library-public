@@ -202,9 +202,9 @@ class TestZhouZhuQiang2012(unittest.TestCase):
         paired_r = r.iloc[1:].to_numpy()
         paired_eta = eta.iloc[:-1].to_numpy()
         paired_h = h.iloc[1:].to_numpy()
-        m1 = paired_r.mean()
+        m1 = r.mean()
         m2 = np.mean(paired_eta * paired_r)
-        v1 = paired_h.mean()
+        v1 = h.mean()
         v2 = np.mean(paired_eta * paired_h)
         determinant = v1 * v2 - v2 ** 2
         self.assertAlmostEqual(out["xi_fix_unit_gamma"], (m1 * v2 - m2 * v2) / determinant)
