@@ -87,3 +87,15 @@ def test_monthly_compounded_market_excess_is_not_industry_proxy():
     daily_mkt_rf = pd.Series([0.01, -0.005], index=pd.to_datetime(["2020-01-30", "2020-01-31"]))
     monthly = (1.0 + daily_mkt_rf).groupby(daily_mkt_rf.index.to_period("M")).prod() - 1.0
     assert np.isclose(monthly.iloc[0], 1.01 * 0.995 - 1.0)
+
+
+def test_missing_forecast_rows_remain_nan_instead_of_zero_filled():
+    f = pd.DataFrame(
+        {"A": [np.nan, 0.02], "B": [np.nan, -0.01]},
+        index=pd.to_datetime(["2020-01-31", "2020-02-28"]),
+    )
+    w = forecasts_to_weights(f)
+    assert w.iloc[0].isna().all()
+    assert np.isclose(w.iloc[1].abs().sum(), 1.0)
+    assert np.isclose(w.iloc[1]["A"], 0.5)
+    assert np.isclose(w.iloc[1]["B"], -0.5)
