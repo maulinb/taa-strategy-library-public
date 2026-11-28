@@ -172,3 +172,13 @@ A separate audit records that SSRN 6792618 and 6376479 already have production-p
 - Added sandbox allocator research/sandbox/zakamulin_softmax_sharpe.py, focused tests tests/test_zakamulin_softmax_sharpe.py, and exact-method specification research/hunts/zakamulin_5539560_softmax_sharpe_spec.md.
 - Focused tests are authored but have not yet been executed. Full 12-dataset data preparation and paper-table reproduction remain pending. No production registry changes.
 - Implementation note: module accepts monthly decimal excess-return panels and outputs decision-date weights. Each t weight applies to t+1; the execution lag must be applied exactly once. Sample standard deviation (ddof=1) is explicit in code and remains a source-parity item to confirm.
+
+
+### SSRN 5539560 data acquisition/reuse work — 2026-11-28
+
+- Added `data/pull_french_softmax_monthly.py` with exact monthly archive mapping for all 12 paper universes. It reuses any existing valid matching monthly output and downloads only missing/invalid panels.
+- Added `tests/test_french_softmax_monthly.py` for monthly VW parsing, 10-decile column selection, 25-portfolio parsing, sentinels, and expected-start validation.
+- Added focused data workflow `.github/workflows/zakamulin-5539560-data.yml` and coverage manifest `research/hunts/zakamulin_5539560_data_coverage_manifest.md`.
+- Existing daily panels for five overlapping universes are **not** treated as monthly equivalents; daily portfolios are formed/reconstituted on a different schedule. Existing 6-portfolio size/BM is not the 25-portfolio paper universe. Existing FF3/FF5 monthly caches are candidates for RF reuse after unit/date/vintage parity checks.
+- Exact binary cache presence cannot be proven from the tracked GitHub tree because these Parquet caches are ignored/local. The workflow will report actual `REUSE` vs `FETCH/WRITE` outcomes and upload the 12 resulting panels as a workflow artifact.
+- Data workflow run currently queued: `46198340387`. Focused parser tests run before downloads. No broad CI required.
