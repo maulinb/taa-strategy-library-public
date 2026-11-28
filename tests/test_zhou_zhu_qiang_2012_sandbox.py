@@ -164,7 +164,7 @@ class TestZhouZhuQiang2012(unittest.TestCase):
         rf = pd.Series(0.0002, index=idx)
         stats = performance(total, risk_free_returns=rf)
         excess = total - rf
-        expected = excess.mean() * 252.0 / (excess.std(ddof=1) * np.sqrt(252.0))
+        expected = excess.mean() * 252.0 / (total.std(ddof=1) * np.sqrt(252.0))
         self.assertAlmostEqual(stats["sharpe"], expected)
         self.assertIn("vol_excess_ann", stats)
 
