@@ -176,15 +176,26 @@ def trend_following_performance(
     parameters: RegimeParameters = RegimeParameters(),
 ) -> dict[str, float]:
     """Paper's normal-innovation closed forms for strategy Sharpe and CAPM alpha."""
-    mu = (parameters.annual_bull_mean / 12.0) * 0.5 + (parameters.annual_bear_mean / 12.0) * 0.5
-    sigma = parameters.annual_state_volatility / np.sqrt(12.0)
+    pi_a = parameters.mean_bull_duration_months / (
+        parameters.mean_bull_duration_months + parameters.mean_bear_duration_months
+    )
+    pi_b = 1.0 - pi_a
+    mu_a = parameters.annual_bull_mean / 12.0
+    mu_b = parameters.annual_bear_mean / 12.0
+    state_variance = (parameters.annual_state_volatility / np.sqrt(12.0)) ** 2
+    mu = pi_a * mu_a + pi_b * mu_b
+    variance = (
+        state_variance
+        + pi_a * pi_b * (mu_a - mu_b) ** 2
+    )
+    sigma = np.sqrt(variance)
     rf = parameters.annual_risk_free / 12.0
     correlation, _, d = _indicator_moments(
         np.asarray(weights, dtype=float),
         np.asarray(ar_coefficients, dtype=float),
         np.asarray(autocorrelations, dtype=float),
         mu,
-        sigma**2,
+        variance,
     )
     if not np.isfinite(correlation) or not np.isfinite(d):
         return {"sharpe": np.nan, "alpha": np.nan, "mean_return": np.nan, "variance": np.nan}
