@@ -26,6 +26,10 @@ on:
       - "tests/test_zakamulin_momentum_risk_timing.py"
       - ".github/workflows/zakamulin-strategy-ci.yml"
 
+concurrency:
+  group: zakamulin-strategy-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
