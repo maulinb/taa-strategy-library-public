@@ -206,7 +206,9 @@ def run_factor_sensitivity(
         stats = performance(
             frame["net_return"], risk_free_returns=frame["rf_return"]
         )
-        diag = holding_diagnostics(frame["signal"])
+        # Diagnostics must use the executed prior-close position, not the close-t signal.
+        # This also counts the initial cash warm-up in the holding-period denominator.
+        diag = holding_diagnostics(frame["position"])
         row = {
             "asset": asset_col,
             "lookback": lookback,
