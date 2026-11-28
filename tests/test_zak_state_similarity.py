@@ -67,6 +67,7 @@ def test_registry_constructs_without_loading_data():
         MODE_REGISTRY,
         ZakStateSimilarity,
     )
+
     assert "state_similarity_ls" in MODE_REGISTRY
     algo = ZakStateSimilarity.from_registry("state_similarity_ls")
     assert algo.mode == "state_similarity_ls"
