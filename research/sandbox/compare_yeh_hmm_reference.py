@@ -5,24 +5,25 @@ source archive, with this repository on PYTHONPATH.
 """
 import numpy as np
 import pandas as pd
-
 from sklearn.preprocessing import StandardScaler
 
+from regime_allocation.allocation import (
+    blend_moments as ref_blend_moments,
+    mean_variance_weights as ref_mv_weights,
+    regime_conditional_moments as ref_regime_moments,
+)
+from regime_allocation.backtest import run_backtest, walk_forward_regime_weights
 from regime_allocation.features import build_monthly
-from regime_allocation.backtest import walk_forward_regime_weights, run_backtest
 from regime_allocation.hmm_regime import (
     fit_gaussian_hmm as ref_fit_hmm,
     forward_filter as ref_forward_filter,
     smoothed_probs as ref_smoothed_probs,
 )
-from regime_allocation.allocation import (
-    regime_conditional_moments as ref_regime_moments,
-    blend_moments as ref_blend_moments,
-    mean_variance_weights as ref_mv_weights,
-)
-from regime_models import forward_filter, smoothed_probs
+from regime_models import smoothed_probs
 from research.sandbox.sandbox_strategy_yeh_hmm import (
-    YehHMMTactical, _fit_and_signal, _monthly_inputs,
+    YehHMMTactical,
+    _fit_and_signal,
+    _monthly_inputs,
 )
 
 
