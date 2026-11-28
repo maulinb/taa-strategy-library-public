@@ -427,18 +427,61 @@ def _download_yahoo_panel(start="2004-11-18", end=None):
     return panel[tickers].sort_index().dropna(how="any")
 
 
+
+def _load_author_snapshot():
+    """Load the exact upstream CSV snapshots pinned to the author's commit."""
+    base = (
+        "https://raw.githubusercontent.com/cookfishbro/"
+        "regime-switching-allocation/eef9180c96705df65bfc1bf2dcef255eeb577317/data"
+    )
+    prices = pd.read_csv(f"{base}/prices.csv", parse_dates=["Date"], index_col="Date")
+    macro = pd.read_csv(f"{base}/macro.csv", parse_dates=["Date"], index_col="Date")
+    return prices, macro
+
+
+def _monthly_performance(daily_returns, monthly_rf):
+    """Paper-style monthly statistics from compounded daily strategy returns."""
+    monthly = (1.0 + daily_returns).resample("ME").prod() - 1.0
+    idx = monthly.index.intersection(monthly_rf.dropna().index)
+    monthly, rf = monthly.loc[idx], monthly_rf.loc[idx]
+    excess = monthly - rf
+    wealth = (1.0 + monthly).cumprod()
+    dd = wealth / wealth.cummax() - 1.0
+    downside = excess[excess < 0.0]
+    ann_return = float((1.0 + monthly).prod() ** (12.0 / len(monthly)) - 1.0)
+    return {
+        "months": int(len(monthly)),
+        "annual_return": ann_return,
+        "annual_vol": float(monthly.std(ddof=1) * np.sqrt(12.0)),
+        "sharpe": float(np.sqrt(12.0) * excess.mean() / excess.std(ddof=1)),
+        "sortino": float(np.sqrt(12.0) * excess.mean() / downside.std(ddof=1)),
+        "max_drawdown": float(dd.min()),
+        "calmar": float(ann_return / abs(dd.min())),
+    }
+
+
 def main():
     """Run a standalone backtest; edit the constants below to change settings.
 
     No command-line arguments or interactive prompts are required.
     """
-    # Standalone run settings. Leave END_DATE or OUTPUT_CSV as None to use
-    # the latest available Yahoo data and skip CSV export, respectively.
+    # Reproducibility settings. Default to the author's exact committed
+    # snapshot, not refreshed Yahoo data. Set DATA_SOURCE="yahoo" only when
+    # intentionally testing refreshed prices and macro series.
+    DATA_SOURCE = "author_snapshot"  # "author_snapshot" or "yahoo"
     START_DATE = "2004-11-18"
     END_DATE = None
-    OUTPUT_CSV = None  # e.g. "results/yeh_hmm_standalone.csv"
+    OUTPUT_CSV = None  # e.g. "results/yeh_hmm_author_snapshot.csv"
 
-    panel = _download_yahoo_panel(start=START_DATE, end=END_DATE)
+    if DATA_SOURCE == "author_snapshot":
+        prices, macro = _load_author_snapshot()
+        panel = prices.join(macro, how="outer").sort_index()
+    elif DATA_SOURCE == "yahoo":
+        panel = _download_yahoo_panel(start=START_DATE, end=END_DATE)
+        macro = panel[["^VIX", "^TNX", "^IRX"]]
+    else:
+        raise ValueError("DATA_SOURCE must be 'author_snapshot' or 'yahoo'.")
+
     strategy = YehHMMTactical.from_registry("yeh_hmm_mv")
     result = strategy.run(panel)
 
@@ -466,6 +509,24 @@ def main():
     print(f"Sharpe:        {sharpe:.3f}")
     print(f"Max drawdown:  {drawdown.min():.2%}")
     print(f"Turnover days: {result.count_weight_change_days():.2f}%")
+
+    # Same monthly frequency and risk-free convention as the paper. This
+    # compounds our framework's daily returns; its HMM engine and fee timing
+    # still differ from the author's original monthly/hmmlearn implementation.
+    monthly_rf = macro["^IRX"].resample("ME").last() / 100.0 / 12.0
+    paper_style = _monthly_performance(daily_returns, monthly_rf)
+    print("\\nMonthly-frequency comparison (our daily run aggregated to months):")
+    for key, value in paper_style.items():
+        print(f"  {key:16s} {value:.4f}" if isinstance(value, float)
+              else f"  {key:16s} {value}")
+
+    print("\\nAuthor's published monthly OOS reference (Dec 2007-Jun 2026, 223 months):")
+    print("  Regime-HMM: 7.9% return | 10.0% vol | 0.68 Sharpe | "
+          "1.11 Sortino | -18.6% MDD | 0.42 Calmar")
+    print("  60/40: 8.2% | 10.6% | 0.66 | 0.84 | -27.7% | 0.29")
+    print("  Equal-weight: 8.2% | 10.0% | 0.71 | 1.04 | -21.2% | 0.39")
+    print("  Risk parity: 8.9% | 9.8% | 0.78 | 1.22 | -23.1% | 0.39")
+    print("  SPY buy/hold: 11.0% | 15.7% | 0.66 | 0.91 | -48.2% | 0.23")
 
     if OUTPUT_CSV:
         output = pd.DataFrame({
