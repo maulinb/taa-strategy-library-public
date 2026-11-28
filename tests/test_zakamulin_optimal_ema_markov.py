@@ -50,6 +50,16 @@ def test_estimator_uses_state_transition_labels_and_monthly_moments():
     assert got["n_bear"] == 3
 
 
+def test_transition_estimator_does_not_bridge_missing_months():
+    idx = pd.date_range("2000-01-31", periods=6, freq="ME")
+    returns = pd.Series([.01, .02, np.nan, -.01, -.02, .01], index=idx)
+    states = pd.Series(["bull", "bull", "bear", "bull", "bear", "bull"], index=idx)
+    got = estimate_parameters_from_states(returns, states)
+    # Jan->Feb is bull->bull; Apr->May is bull->bear; May->Jun is bear->bull.
+    assert np.isclose(got["alpha"], 1 / 2)
+    assert np.isclose(got["beta"], 1.0)
+
+
 def test_ema_is_causal_and_resets_after_missing_observation():
     idx = pd.date_range("2020-01-31", periods=6, freq="ME")
     r = pd.Series([.01, .02, -.01, .03, np.nan, -.02], index=idx)
@@ -69,11 +79,11 @@ def test_signal_is_positive_vs_negative_and_executes_next_period():
     assert list(signal.iloc[:3]) == [1.0, -1.0, -1.0]
     risky = pd.Series([.10, .20, -.10, .05], index=idx)
     rf = pd.Series([.01] * 4, index=idx)
-    result = apply_signal_next_period(signal, risky, rf)
+    result = apply_signal_next_period(signal, risky)
     assert np.isnan(result.iloc[0])
     assert np.isclose(result.iloc[1], .20)
-    assert np.isclose(result.iloc[2], .01 + (-1.0) * (-.10 - .01))
-    assert np.isnan(result.iloc[3])
+    assert np.isclose(result.iloc[2], .10)
+    assert np.isclose(result.iloc[3], -.05)
 
 
 @pytest.mark.parametrize("args", [
