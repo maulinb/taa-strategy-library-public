@@ -36,6 +36,12 @@ jobs:
           unzip -q /tmp/yeh-reference.zip -d /tmp/yeh-reference
           cd /tmp/yeh-reference/regime-switching-allocation-eef9180c96705df65bfc1bf2dcef255eeb577317
           MPLBACKEND=Agg python demo/run_pipeline.py 2>&1 | tee "$GITHUB_WORKSPACE/yeh_upstream_reference.log"
+      - name: Compare source and port monthly weights and returns
+        shell: bash
+        run: |
+          set -o pipefail
+          cd /tmp/yeh-reference/regime-switching-allocation-eef9180c96705df65bfc1bf2dcef255eeb577317
+          PYTHONPATH="$GITHUB_WORKSPACE:$PWD" python "$GITHUB_WORKSPACE/research/sandbox/compare_yeh_hmm_reference.py" 2>&1 | tee "$GITHUB_WORKSPACE/yeh_parity_diagnostic.log"
       - name: Run our full author-snapshot backtest
         shell: bash
         run: |
