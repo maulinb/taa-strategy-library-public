@@ -79,7 +79,19 @@ MARKET_PATH = ROOT / "data" / "french_mkt_rf_daily.parquet"
 RF_PATH = ROOT / "data" / "french_rf_daily.parquet"
 
 TRAIN_START = "1926-07-01"
-TRAIN_END = "1968-12-31"
+TRAIN_ENDS = tuple(f"{year}-12-31" for year in range(1968, 2004, 5))
+OOS_END = "2025-12-31"
+DATA_SOURCES = {
+    "yahoo": [],
+    "fmp": [],
+    "fred": [],
+    "parquet": [
+        "french_48_industry_vw_daily.parquet",
+        "french_mkt_rf_daily.parquet",
+        "french_rf_daily.parquet",
+    ],
+    "csv": [],
+}
 REGIME_NAMES = {
     2: ("Bull", "Bear"),
     4: ("Bull", "Correction", "Bear", "Rebound"),
@@ -217,12 +229,15 @@ class ZakamulinRegimeOptimalFullText(Algo):
     SELF_LOADING = True
     PRICE_TYPE = "absolute"
 
-    def __init__(self, n_regimes: int = 2, **kwargs):
+    def __init__(self, n_regimes: int = 2, train_end: str = "1968-12-31", **kwargs):
         super().__init__(**kwargs)
         if n_regimes not in REGIME_NAMES:
             raise ValueError("n_regimes must be 2 or 4")
+        if pd.Timestamp(train_end) not in [pd.Timestamp(x) for x in TRAIN_ENDS]:
+            raise ValueError(f"train_end must be one of {TRAIN_ENDS}")
         self.n_regimes = n_regimes
-        self.mode = f"zakamulin_regime_optimal_{n_regimes}state_48industry_extension"
+        self.train_end = train_end
+        self.mode = f"zakamulin_regime_optimal_{n_regimes}state_48industry_extension_train{train_end[:4]}"
 
     @staticmethod
     def load_monthly_inputs() -> tuple[pd.DataFrame, pd.Series, pd.Series]:
@@ -247,13 +262,18 @@ class ZakamulinRegimeOptimalFullText(Algo):
         industries = industries.loc[common]
         market_excess = market_excess.loc[common]
         rf = rf.loc[common]
+        end = pd.Timestamp(OOS_END)
+        keep = common <= end
+        industries = industries.loc[keep]
+        market_excess = market_excess.loc[keep]
+        rf = rf.loc[keep]
         excess = industries.sub(rf, axis=0)
         regimes = market_regimes(market_excess, self.n_regimes)
         exposures, self.training_counts = estimate_regime_exposures(
-            excess, regimes, TRAIN_START, TRAIN_END, self.n_regimes
+            excess, regimes, TRAIN_START, self.train_end, self.n_regimes
         )
         self.regime_exposures = exposures
-        weights = build_oos_decision_weights(regimes, exposures, TRAIN_END, scale_by_universe=True)
+        weights = build_oos_decision_weights(regimes, exposures, self.train_end, scale_by_universe=True)
         relatives = 1.0 + industries
         relatives["CASH"] = 1.0 + rf
         relatives = relatives.reindex(columns=weights.columns)
@@ -273,16 +293,17 @@ def main():
     from taa_common.metrics import monthly_stats_v2
 
     for n_regimes in (2, 4):
-        algo = ZakamulinRegimeOptimalFullText(n_regimes=n_regimes)
-        result = algo.run(pd.DataFrame(), log_progress=False)
-        stats = monthly_stats_v2(result.equity)
-        print(
-            f"{algo.mode:54s} {stats['Start']} -> {stats['End']} "
-            f"CAGR={stats['CAGR']:.2%} Vol={stats['Vol']:.2%} "
-            f"Sharpe={stats['Sharpe']:.2f} MaxDD={stats['MaxDD']:.2%}"
-        )
-        print("Training regime exposures (rows=industries, columns=regimes):")
-        print(result.regime_exposures.round(3).to_string())
+        for train_end in TRAIN_ENDS:
+            algo = ZakamulinRegimeOptimalFullText(n_regimes=n_regimes, train_end=train_end)
+            result = algo.run(pd.DataFrame(), log_progress=False)
+            stats = monthly_stats_v2(result.equity)
+            print(
+                f"{algo.mode:72s} {stats['Start']} -> {stats['End']} "
+                f"CAGR={stats['CAGR']:.2%} Vol={stats['Vol']:.2%} "
+                f"Sharpe={stats['Sharpe']:.2f} MaxDD={stats['MaxDD']:.2%}"
+            )
+            print("Training regime exposures (rows=industries, columns=regimes):")
+            print(result.regime_exposures.round(3).to_string())
 
 
 if __name__ == "__main__":
