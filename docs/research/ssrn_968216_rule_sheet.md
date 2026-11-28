@@ -54,7 +54,7 @@ The paper uses S&P 500 monthly data from December 1926 to December 2004 and thre
 
 ## Status and next implementation
 
-**Research extracted; implementation not yet committed.** This is the next candidate after SSRN 1656460. Implement a dedicated sandbox class with:
+**Rule reconstruction implemented in the sandbox; not a numerical replication.** Module: `research/sandbox/sandbox_strategy_zhou_ssrn968216.py`. Tests: `tests/test_zhou_ssrn968216_sandbox.py`. The implementation uses expanding moments, pairs each completed return with the prior close's MA signal, remains in RF during warm-up, and leaves the theoretical allocation unconstrained by default. Implemented features include:
 1. Geometric MA signal and configurable L.
 2. Expanding or rolling moment estimates b0, b1, b2, sigma2 using only prior completed returns/signals.
 3. GMA target weight and an optional, clearly separate exposure-cap overlay.
