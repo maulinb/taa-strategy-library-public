@@ -213,7 +213,7 @@ def build_decision_weights(
 
         momentum = common
 
-    signal_valid = momentum.notna().all(axis=1)
+    signal_valid = momentum.notna().all(axis=1) & industry_excess.notna().all(axis=1)
     positive = momentum > 0.0
     if config["long_only"]:
         base = positive.astype(float)
