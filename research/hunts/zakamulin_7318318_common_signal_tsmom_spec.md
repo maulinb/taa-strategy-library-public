@@ -84,3 +84,7 @@ Only implement modes that are actually specified and evaluated in the paper. Kee
 ## Status
 
 **Specification only; no code started.** The abstract establishes a strong and distinct investable hypothesis, but the exact trading and risk-scaling formulas must be extracted from the 34-page PDF before a paper-faithful implementation. Keep all work in `research/sandbox/` until full-text review, tests, and benchmark comparisons are complete.
+
+## Full-text verification (2026-11-28)
+
+The 34-page PDF is now extracted and read. Exact rules: own and market Momentum are arithmetic averages of current plus preceding 11 monthly excess returns; Market Momentum is common to all portfolios. Signals at month t apply to month t+1. Long-short is +1 if signal >0 else -1; long-only is +1 if >0 else 0, with inactive allocations left in risk-free and not redistributed. Portfolio dataset return is equal-weighted across constituent portfolios. EWMA daily variance uses decay `delta=60/61`, annualization factor 261, and only daily returns through the end of signal month; inverse-vol target is 10%, with no leverage cap in the baseline. See [four-paper full-text audit](zakamulin_four_papers_fulltext_audit_20261128.md).
