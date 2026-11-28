@@ -52,7 +52,8 @@ PAPER-UNIQUE ITEMS
 
 DRAWDOWN ANATOMY
   CAGR and maximum drawdown are additional diagnostics; the paper's primary
-  comparisons are annualized mean excess return, volatility, and Sharpe. The
+  comparisons include annualized mean excess return, volatility, Sharpe, and
+  six-factor alpha. The
   result report preserves per-dataset statistics and the arithmetic average
   across the ten datasets, rather than pooling all portfolios into one series.
 
@@ -172,11 +173,17 @@ DATA_SOURCES = {
     "fred": [],
     "parquet": [
         spec["file"] for spec in DATASET_SPECS.values()
-    ] + ["french_mkt_rf_daily.parquet", "french_rf_daily.parquet"],
+    ] + [
+        "french_mkt_rf_daily.parquet",
+        "french_rf_daily.parquet",
+        "french_ff5_monthly.parquet",
+        "french_mom_monthly.parquet",
+    ],
     "csv": [],
 }
 
 _DATASET_INPUT_CACHE: dict[str, tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series, pd.DataFrame]] = {}
+_FF6_FACTOR_CACHE: pd.DataFrame | None = None
 
 
 def build_monthly_dataset_inputs(
@@ -248,6 +255,55 @@ def load_dataset_inputs(
     inputs = build_monthly_dataset_inputs(daily_total, daily_market, daily_rf)
     _DATASET_INPUT_CACHE[dataset_key] = tuple(x.copy() for x in inputs)
     return tuple(x.copy() for x in inputs)
+
+
+def load_ff6_factors() -> pd.DataFrame:
+    """Load monthly Fama-French six factors (Mkt-RF, SMB, HML, RMW, CMA, UMD)."""
+    global _FF6_FACTOR_CACHE
+    if _FF6_FACTOR_CACHE is not None:
+        return _FF6_FACTOR_CACHE.copy()
+    ensure_cache("french_ff5_monthly.parquet")
+    ensure_cache("french_mom_monthly.parquet")
+    ff5 = pd.read_parquet(DATA_DIR / "french_ff5_monthly.parquet")
+    momentum = pd.read_parquet(DATA_DIR / "french_mom_monthly.parquet")
+    ff5 = ff5.replace([-99.99, -999.0, -99.9], np.nan) / 100.0
+    momentum = momentum.replace([-99.99, -999.0, -99.9], np.nan) / 100.0
+    ff5.index = pd.DatetimeIndex(ff5.index).to_period("M")
+    momentum.index = pd.DatetimeIndex(momentum.index).to_period("M")
+    momentum_column = "Mom" if "Mom" in momentum.columns else "UMD"
+    factors = ff5[["Mkt-RF", "SMB", "HML", "RMW", "CMA"]].join(
+        momentum[[momentum_column]].rename(columns={momentum_column: "UMD"}),
+        how="inner",
+    )
+    _FF6_FACTOR_CACHE = factors.sort_index()
+    return _FF6_FACTOR_CACHE.copy()
+
+
+def estimate_six_factor_alpha(
+    strategy_excess: pd.Series,
+    ff6_factors: pd.DataFrame,
+) -> float:
+    """Estimate annualized FF6 alpha as 12 times the monthly OLS intercept."""
+    factor_columns = ["Mkt-RF", "SMB", "HML", "RMW", "CMA", "UMD"]
+    missing = [column for column in factor_columns if column not in ff6_factors.columns]
+    if missing:
+        raise ValueError(f"FF6 factor panel is missing columns: {missing}")
+    y = strategy_excess.copy()
+    y.index = pd.DatetimeIndex(y.index).to_period("M")
+    factors = ff6_factors.copy()
+    factors.index = pd.PeriodIndex(factors.index, freq="M")
+    regression = pd.concat(
+        [y.rename("strategy_excess"), factors[factor_columns]], axis=1
+    ).dropna()
+    if len(regression) <= len(factor_columns) + 1:
+        return np.nan
+    design = np.column_stack(
+        [np.ones(len(regression)), regression[factor_columns].to_numpy(dtype=float)]
+    )
+    coefficients, *_ = np.linalg.lstsq(
+        design, regression["strategy_excess"].to_numpy(dtype=float), rcond=None
+    )
+    return float(coefficients[0] * ANNUALIZATION)
 
 
 def build_decision_weights(
@@ -368,6 +424,7 @@ class ZakamulinTenDatasetTSMOM(Algo):
 def _sample_metrics(
     result: AlgoResult,
     industry_excess: pd.DataFrame,
+    ff6_factors: pd.DataFrame,
     sample_start: str,
 ) -> dict[str, float | str]:
     from taa_common.metrics import monthly_stats_v2
@@ -404,6 +461,7 @@ def _sample_metrics(
     mean_excess = float(excess_returns.mean() * ANNUALIZATION)
     vol_excess = float(excess_returns.std(ddof=1) * np.sqrt(ANNUALIZATION))
     sharpe_excess = mean_excess / vol_excess if vol_excess > 0.0 else np.nan
+    alpha_6f = estimate_six_factor_alpha(excess_returns, ff6_factors)
     return {
         "RequestedStart": sample_start,
         "Start": actual_start.strftime("%Y-%m-%d"),
@@ -412,6 +470,7 @@ def _sample_metrics(
         "MeanExcess": mean_excess,
         "VolExcess": vol_excess,
         "SharpeExcess": float(sharpe_excess),
+        "Alpha6F": float(alpha_6f),
         "MaxDD": float(stats["MaxDD"]),
         "SignalCoverage": coverage,
         "MeanGrossExposure": float(gross_exposure.mean()),
@@ -420,6 +479,7 @@ def _sample_metrics(
 def main() -> None:
     """Spyder-friendly full paper run; no CLI arguments or prompts."""
     rows = []
+    ff6_factors = load_ff6_factors()
     sample_windows = {
         "main_oos_1990_2025": MAIN_START,
         "full_sample_1963_2025": FULL_SAMPLE_START,
@@ -432,7 +492,9 @@ def main() -> None:
             algo = ZakamulinTenDatasetTSMOM(dataset=dataset_key, mode=mode)
             result = algo.run(pd.DataFrame(), log_progress=False)
             for sample_name, sample_start in sample_windows.items():
-                metrics = _sample_metrics(result, industry_excess, sample_start)
+                metrics = _sample_metrics(
+                    result, industry_excess, ff6_factors, sample_start
+                )
                 rows.append(
                     {
                         "sample": sample_name,
@@ -449,6 +511,7 @@ def main() -> None:
                     f"CAGR={metrics['CAGR']:.2%} MeanExcess={metrics['MeanExcess']:.2%} "
                     f"VolExcess={metrics['VolExcess']:.2%} "
                     f"SharpeExcess={metrics['SharpeExcess']:.3f} "
+                    f"Alpha6F={metrics['Alpha6F']:.2%} "
                     f"MaxDD={metrics['MaxDD']:.2%} "
                     f"Coverage={metrics['SignalCoverage']:.1%} "
                     f"Gross={metrics['MeanGrossExposure']:.2f}"
@@ -466,6 +529,7 @@ def main() -> None:
             MeanExcess=("MeanExcess", "mean"),
             VolExcess=("VolExcess", "mean"),
             SharpeExcess=("SharpeExcess", "mean"),
+            Alpha6F=("Alpha6F", "mean"),
             MaxDD=("MaxDD", "mean"),
             SignalCoverage=("SignalCoverage", "mean"),
             MeanGrossExposure=("MeanGrossExposure", "mean"),
@@ -477,6 +541,7 @@ def main() -> None:
         "MeanExcess": "{:.2%}".format,
         "VolExcess": "{:.2%}".format,
         "SharpeExcess": "{:.3f}".format,
+        "Alpha6F": "{:.2%}".format,
         "MaxDD": "{:.2%}".format,
         "SignalCoverage": "{:.1%}".format,
         "MeanGrossExposure": "{:.2f}".format,
