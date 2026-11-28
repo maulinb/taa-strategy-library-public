@@ -26,11 +26,9 @@ Candidate code stays in `research/sandbox/`. Do not modify the production regist
 | 8 | [3997837](https://ssrn.com/abstract=3997837) | A Regime-Switching Model of Stock Returns with Momentum and Mean Reversion | Medium-high; regime/duration-dependent momentum and mean reversion. | Compare with `strategy_regimeswitch.py`, `strategy_regimes.py`, `strategy_regimev2.py`, and existing mean-reversion strategies. |
 | 9 | [5602050](https://ssrn.com/abstract=5602050) | Expected Utility Loss in Mean-Variance Portfolios with Transaction Costs | Medium; may inform turnover-aware portfolio optimization rather than standalone timing. | Compare with `strategy_maxsharpe.py` and other optimizer/transaction-cost work. |
 | 10 | [531362](https://ssrn.com/abstract=531362) | A Unified Approach to Portfolio Optimization with Linear Transaction Costs | Methodology / optimizer candidate; continuous-time utility maximization with piecewise-linear trading costs. | Likely not a plug-in TAA signal. Consider only if a concrete tractable discrete-time allocation rule can be extracted. |
-| 11 | [5519958](https://ssrn.com/abstract=5519958) | Mean-Variance Strikes Back: Reassessing the Superiority of 1/N Diversification | Medium; portfolio construction and estimation-risk comparison. | Compare with equal-weight and max-Sharpe baselines; likely research/evaluation method, not a standalone timing strategy. |
-| 12 | [6125726](https://ssrn.com/abstract=6125726) | The Fragility of Optimization: How Estimation Risk Undermines Active Investing with Autoregressive Forecasts | Medium; important robustness test for forecast-driven allocation. | Compare with existing optimizer/regime strategies; determine whether a reproducible allocation rule is disclosed. |
-| 13 | [5539560](https://ssrn.com/abstract=5539560) | Entropy-Regularized Portfolio Selection via Softmax Sharpe Allocation | Medium-high; potentially implementable robust allocation rule. | Compare with `strategy_maxsharpe.py` and other portfolio optimizers; extract exact objective, temperature/regularization, constraints, and estimation windows. |
-| 14 | [6376479](https://ssrn.com/abstract=6376479) | Rethinking Trend Following: Optimal Regime-Dependent Allocation | Track one SSRN version only; do not count alternate file/version copies as separate strategies. | Already ranked #2. |
-| 15 | [6792618](https://ssrn.com/abstract=6792618) | Industry Rotation Using Market-State Similarity | Track one SSRN version only; do not count alternate file/version copies as separate strategies. | Already ranked #1. |
+| 11 | ID not yet matched | Mean-Variance Strikes Back: Reassessing the Superiority of 1/N Diversification | Medium; portfolio construction and estimation-risk comparison. | Compare with equal-weight and max-Sharpe baselines; likely research/evaluation method, not a standalone timing strategy. |
+| 12 | ID not yet matched | The Fragility of Optimization: How Estimation Risk Undermines Active Investing with Autoregressive Forecasts | Medium; important robustness test for forecast-driven allocation. | Compare with existing optimizer/regime strategies; determine whether a reproducible allocation rule is disclosed. |
+| 13 | ID not yet matched | Entropy-Regularized Portfolio Selection via Softmax Sharpe Allocation | Medium-high; potentially implementable robust allocation rule. | Compare with `strategy_maxsharpe.py` and other portfolio optimizers; extract exact objective, temperature/regularization, constraints, and estimation windows. |
 
 ## Initial overlap inventory
 
@@ -42,6 +40,8 @@ The repository already contains:
 This inventory is a first-pass filename/code-doc scan, not a full equivalence audit. Each candidate must be compared at the level of signal, estimation, allocation, and execution rules.
 
 ## Complete uploaded SSRN-ID inventory
+
+**Important correction:** the titles of the 2025–2026 portfolio-construction papers are visible on the author page, but their SSRN IDs have not yet been matched reliably to the remaining uploaded filenames. They are therefore listed as candidates above without attaching guessed IDs. Likewise, an SSRN ID is not marked title-verified until its own record is matched.
 
 All 45 unique PDF files are present in `docs/literature/zakamulin/`. The following IDs are tracked; title/author verification is still required unless noted above.
 
@@ -86,11 +86,11 @@ All 45 unique PDF files are present in `docs/literature/zakamulin/`. The followi
 | 4092437 | Metadata not yet verified | Pending |
 | 4418018 | Metadata not yet verified | Pending |
 | 4471421 | Metadata not yet verified | Pending |
-| 5519958 | Mean-Variance Strikes Back: Reassessing the Superiority of 1/N Diversification | Title verified from author page; full text pending |
+| 5519958 | Metadata not yet verified | Pending |
 | 5527080 | Metadata not yet verified | Pending |
-| 5539560 | Entropy-Regularized Portfolio Selection via Softmax Sharpe Allocation | Title verified from author page; full text pending |
+| 5539560 | Metadata not yet verified | Pending |
 | 5618712 | Metadata not yet verified | Pending |
-| 6125726 | The Fragility of Optimization: How Estimation Risk Undermines Active Investing with Autoregressive Forecasts | Title verified from author page; full text pending |
+| 6125726 | Metadata not yet verified | Pending |
 | 6513421 | Metadata not yet verified | Pending |
 
 ## First-pass decision
