@@ -58,10 +58,10 @@ def test_french_parser_selects_exact_deciles_from_expanded_univariate_archive():
     ]
     values = list(range(1, len(columns) + 1))
     csv_text = (
-        "French daily test file\\n"
-        "Average Value Weighted Returns -- Daily\\n"
-        + "," + ",".join(columns) + "\\n"
-        + "20200102," + ",".join(str(value) for value in values) + "\\n"
+        "French daily test file\n"
+        "Average Value Weighted Returns -- Daily\n"
+        + "," + ",".join(columns) + "\n"
+        + "20200102," + ",".join(str(value) for value in values) + "\n"
     )
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
