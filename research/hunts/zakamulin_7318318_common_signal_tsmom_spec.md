@@ -48,7 +48,7 @@ Exact portfolio rules:
 8. Volatility scaling multiplies each sleeve by 10% divided by its EWMA annualized volatility. The baseline has no leverage cap.
 9. Dataset returns are equal-weighted across their 10 or 25 constituent portfolios.
 10. Main evaluation sample is January 1990-December 2025. Full-sample robustness is July 1963-December 2025.
-11. The paper reports mean excess return, volatility, Sharpe, and six-factor alpha. CAGR and drawdown are useful additional library diagnostics, not the paper's primary reported metrics.
+11. The paper reports mean excess return, total-return volatility, Sharpe, and six-factor alpha. Its Sharpe is annualized mean excess return divided by annualized total-return volatility (not excess-return volatility). CAGR and drawdown are useful additional library diagnostics, not the paper's primary reported metrics.
 
 The current French Data Library daily files cover the sample. Note its documented CRSP FIZ-to-CIZ methodology change beginning with the January 2025 release; preserve the downloaded vintage when comparing results.
 
