@@ -74,8 +74,18 @@ def build_size_decile_proxy(
     ff5 = ff5.loc[:, required_factors].replace([-99.99, -999.0, -99.9], np.nan)
     mom = mom.loc[:, ["Mom"]].replace([-99.99, -999.0, -99.9], np.nan)
 
-    common = size.index.intersection(ff5.index).intersection(mom.index)
-    common = common[(common >= sample_start) & (common <= sample_end)]
+    expected_dates = ff5.index[
+        (ff5.index >= sample_start) & (ff5.index <= sample_end)
+    ]
+    missing_size_dates = expected_dates.difference(size.index)
+    missing_momentum_dates = expected_dates.difference(mom.index)
+    if len(missing_size_dates) or len(missing_momentum_dates):
+        raise ValueError(
+            "French daily source calendars do not align: "
+            f"missing size dates={missing_size_dates[:5].tolist()}, "
+            f"missing momentum dates={missing_momentum_dates[:5].tolist()}"
+        )
+    common = expected_dates
     if common.empty:
         raise ValueError("No overlap between French size, FF5, and momentum daily panels.")
     returns = size.reindex(common)
