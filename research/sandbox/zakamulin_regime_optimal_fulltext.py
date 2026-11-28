@@ -146,7 +146,7 @@ def estimate_regime_exposures(
     asset_excess_returns: pd.DataFrame,
     decision_regimes: pd.Series,
     train_start: str | pd.Timestamp = TRAIN_START,
-    train_end: str | pd.Timestamp = TRAIN_END,
+    train_end: str | pd.Timestamp = "1968-12-31",
     n_regimes: int = 2,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Estimate fixed per-asset regime weights from lagged regime/return pairs.
@@ -194,7 +194,7 @@ def estimate_regime_exposures(
 def build_oos_decision_weights(
     decision_regimes: pd.Series,
     regime_exposures: pd.DataFrame,
-    train_end: str | pd.Timestamp = TRAIN_END,
+    train_end: str | pd.Timestamp = "1968-12-31",
     scale_by_universe: bool = True,
 ) -> pd.DataFrame:
     """Create decision-date weights; AlgoResult applies the single execution lag."""
