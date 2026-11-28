@@ -1,0 +1,62 @@
+import numpy as np
+import pandas as pd
+
+from research.sandbox.zakamulin_transaction_cost_trend import (
+    apply_position_and_costs,
+    build_price_index,
+    run_backtest_grid,
+    sma_crossover_position,
+    sma_position,
+)
+
+
+def test_sma_crossover_matches_fast_minus_slow_price_averages():
+    idx = pd.date_range("2020-01-01", periods=40, freq="B")
+    price = pd.Series(np.linspace(100.0, 120.0, len(idx)), index=idx)
+    signal = sma_crossover_position(price, fast=5, slow=25)
+    expected = price.rolling(5).mean() > price.rolling(25).mean()
+    pd.testing.assert_series_equal(signal.dropna(), expected.loc[signal.notna()].astype(float).rename("position_signal"))
+
+
+def test_sma_25_is_close_price_above_trailing_average():
+    idx = pd.date_range("2020-01-01", periods=35, freq="B")
+    price = pd.Series(np.linspace(100.0, 110.0, len(idx)), index=idx)
+    signal = sma_position(price, 25)
+    assert signal.iloc[:24].isna().all()
+    assert signal.iloc[24:].eq(1.0).all()
+
+
+def test_execution_uses_prior_close_signal_and_charges_only_position_changes():
+    idx = pd.date_range("2020-01-01", periods=5, freq="B")
+    risky = pd.Series([0.01, 0.02, -0.01, 0.03, 0.01], index=idx)
+    rf = pd.Series(0.001, index=idx)
+    signal = pd.Series([1.0, 1.0, 0.0, 0.0, 1.0], index=idx)
+    result = apply_position_and_costs(risky, rf, signal, one_way_cost=0.01)
+    assert result["position"].tolist()[1:] == [1.0, 1.0, 0.0, 0.0]
+    assert result["turnover"].tolist() == [0.0, 0.0, 1.0, 0.0, 0.0]
+    expected = (1.0 + rf.iloc[3]) * (1.0 - 0.01) - 1.0
+    assert np.isclose(result["net_return"].iloc[3], expected)
+
+
+def test_price_index_compounds_total_returns_without_lookahead():
+    idx = pd.date_range("2020-01-01", periods=3, freq="B")
+    r = pd.Series([0.10, -0.05, 0.02], index=idx)
+    price = build_price_index(r)
+    assert np.isclose(price.iloc[0], 1.10)
+    assert np.isclose(price.iloc[1], 1.10 * 0.95)
+    changed = r.copy()
+    changed.iloc[2] += 0.5
+    assert np.allclose(price.iloc[:2], build_price_index(changed).iloc[:2])
+
+
+def test_backtest_grid_selects_only_allowed_fast_windows_and_reports_holdout():
+    idx = pd.date_range("1980-01-01", "1990-12-31", freq="B")
+    t = np.arange(len(idx), dtype=float)
+    risky = pd.Series(0.0002 + 0.01 * np.sin(t / 17.0) + 0.004 * np.cos(t / 41.0), index=idx)
+    rf = pd.Series(0.00005, index=idx)
+    full, holdout = run_backtest_grid(risky, rf, costs=(0.0, 0.0025))
+    assert len(full) == 6
+    assert len(holdout) == 2
+    selected = full.loc[full["strategy"].str.startswith("sma_crossover"), "selected_fast_window"]
+    assert selected.isin(range(1, 14)).all()
+    assert holdout["training_selected_fast_window"].isin(range(1, 14)).all()
