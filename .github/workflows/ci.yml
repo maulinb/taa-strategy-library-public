@@ -37,6 +37,8 @@ jobs:
         run: pip install -r requirements.txt
       - name: Import every strategy, validate runner-discoverability
         run: python3 tests/test_smoke.py
+      - name: Run Zhou paper sandbox unit tests
+        run: python3 -m pytest tests/test_zhou_ssrn1656460_sandbox.py tests/test_zhou_ssrn968216_sandbox.py -v
       - name: 7-section docstring check
         run: python3 tests/test_docs.py
       - name: ensure_cache registry check
