@@ -432,6 +432,7 @@ class ZakamulinTenDatasetTSMOM(Algo):
 def _sample_metrics(
     result: AlgoResult,
     industry_excess: pd.DataFrame,
+    rf: pd.Series,
     ff6_factors: pd.DataFrame,
     sample_start: str,
 ) -> dict[str, float | str]:
@@ -471,9 +472,11 @@ def _sample_metrics(
     stats = monthly_stats_v2(equity_window)
     gross_exposure = held_weights.abs().sum(axis=1)
     excess_returns = (held_weights * sample_industry_excess).sum(axis=1)
+    total_returns = excess_returns.add(rf.loc[actual_start:SAMPLE_END], fill_value=np.nan)
     mean_excess = float(excess_returns.mean() * ANNUALIZATION)
+    volatility = float(total_returns.std(ddof=1) * np.sqrt(ANNUALIZATION))
     vol_excess = float(excess_returns.std(ddof=1) * np.sqrt(ANNUALIZATION))
-    sharpe_excess = mean_excess / vol_excess if vol_excess > 0.0 else np.nan
+    sharpe = mean_excess / volatility if volatility > 0.0 else np.nan
     alpha_6f = estimate_six_factor_alpha(excess_returns, ff6_factors)
     return {
         "RequestedStart": sample_start,
@@ -481,8 +484,9 @@ def _sample_metrics(
         "End": str(stats["End"]),
         "CAGR": float(stats["CAGR"]),
         "MeanExcess": mean_excess,
+        "Volatility": volatility,
         "VolExcess": vol_excess,
-        "SharpeExcess": float(sharpe_excess),
+        "Sharpe": float(sharpe),
         "Alpha6F": float(alpha_6f),
         "MaxDD": float(stats["MaxDD"]),
         "SignalCoverage": coverage,
@@ -506,7 +510,7 @@ def main() -> None:
             result = algo.run(pd.DataFrame(), log_progress=False)
             for sample_name, sample_start in sample_windows.items():
                 metrics = _sample_metrics(
-                    result, industry_excess, ff6_factors, sample_start
+                    result, industry_excess, rf, ff6_factors, sample_start
                 )
                 rows.append(
                     {
@@ -522,8 +526,9 @@ def main() -> None:
                 print(
                     f"{sample_name:24s} {dataset_key:38s} {mode:32s} "
                     f"CAGR={metrics['CAGR']:.2%} MeanExcess={metrics['MeanExcess']:.2%} "
+                    f"Volatility={metrics['Volatility']:.2%} "
+                    f"Sharpe={metrics['Sharpe']:.3f} "
                     f"VolExcess={metrics['VolExcess']:.2%} "
-                    f"SharpeExcess={metrics['SharpeExcess']:.3f} "
                     f"Alpha6F={metrics['Alpha6F']:.2%} "
                     f"MaxDD={metrics['MaxDD']:.2%} "
                     f"Coverage={metrics['SignalCoverage']:.1%} "
@@ -540,8 +545,9 @@ def main() -> None:
             datasets=("dataset", "nunique"),
             CAGR=("CAGR", "mean"),
             MeanExcess=("MeanExcess", "mean"),
+            Volatility=("Volatility", "mean"),
             VolExcess=("VolExcess", "mean"),
-            SharpeExcess=("SharpeExcess", "mean"),
+            Sharpe=("Sharpe", "mean"),
             Alpha6F=("Alpha6F", "mean"),
             MaxDD=("MaxDD", "mean"),
             SignalCoverage=("SignalCoverage", "mean"),
@@ -552,8 +558,9 @@ def main() -> None:
     print(summary.to_string(index=False, formatters={
         "CAGR": "{:.2%}".format,
         "MeanExcess": "{:.2%}".format,
+        "Volatility": "{:.2%}".format,
         "VolExcess": "{:.2%}".format,
-        "SharpeExcess": "{:.3f}".format,
+        "Sharpe": "{:.3f}".format,
         "Alpha6F": "{:.2%}".format,
         "MaxDD": "{:.2%}".format,
         "SignalCoverage": "{:.1%}".format,
