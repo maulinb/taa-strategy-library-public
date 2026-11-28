@@ -117,6 +117,17 @@ BUILDERS = {
     "french_30_industry_vw_daily.parquet": "pull_french_industry_daily.py",
     "french_30_industry_ew_daily.parquet": "pull_french_industry_daily.py",
     "french_48_industry_vw_daily.parquet": "pull_french_industry_daily.py",
+    # --- SSRN 7318318: ten daily U.S. value-weighted characteristic datasets ---
+    "french_tsmom_size_vw_daily.parquet": "pull_french_tsmom_daily.py",
+    "french_tsmom_beme_vw_daily.parquet": "pull_french_tsmom_daily.py",
+    "french_tsmom_op_vw_daily.parquet": "pull_french_tsmom_daily.py",
+    "french_tsmom_inv_vw_daily.parquet": "pull_french_tsmom_daily.py",
+    "french_tsmom_size_beme_vw_daily.parquet": "pull_french_tsmom_daily.py",
+    "french_tsmom_size_op_vw_daily.parquet": "pull_french_tsmom_daily.py",
+    "french_tsmom_size_inv_vw_daily.parquet": "pull_french_tsmom_daily.py",
+    "french_tsmom_beme_op_vw_daily.parquet": "pull_french_tsmom_daily.py",
+    "french_tsmom_beme_inv_vw_daily.parquet": "pull_french_tsmom_daily.py",
+    "french_tsmom_op_inv_vw_daily.parquet": "pull_french_tsmom_daily.py",
     # --- PIT TTM fundamentals panel (monthly, month-end x ticker x field) ---
     "fundamentals_ttm_pit.parquet": "build_fundamentals_ttm_pit.py",
     # --- FCF Aristocrats PIT fiscal-year FCF panel (S&P Quality FCF
