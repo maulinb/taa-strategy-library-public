@@ -2,12 +2,12 @@ import numpy as np
 import pandas as pd
 
 from research.sandbox.sandbox_strategy_zak_state_similarity import (
+    _monthly_compound,
+    _rolling_zscore,
+    STATE_LOOKBACK,
     build_market_state,
     estimate_industry_forecasts,
     forecasts_to_weights,
-    _rolling_zscore,
-    _monthly_compound,
-    STATE_LOOKBACK,
 )
 
 
