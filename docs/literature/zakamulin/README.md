@@ -1,8 +1,17 @@
-# Valeriy Zakamulin — research papers
+# Valeriy Zakamulin — collected research papers
 
-Source: [SSRN author page](https://papers.ssrn.com/sol3/cf_dev/AbsByAuth.cfm?per_id=356177).
+This folder consolidates the complete batch uploaded for the Valeriy Zakamulin author-page research.
 
-PDFs are stored here to keep author-specific source material separate from the general literature archive. SSRN identifiers are retained in each filename for traceability.
+- **62 uploaded PDF paths**
+- **45 unique SSRN paper IDs**
+- **17 duplicate upload paths** (same SSRN IDs with an additional `(1)` suffix) were deduplicated.
+- Original SSRN IDs are preserved in filenames. Seven papers with known titles have descriptive filenames; the remaining papers retain their SSRN identifiers pending title/author metadata verification.
+
+## Source catalog
+
+[Valeriy Zakamulin — SSRN author page](https://papers.ssrn.com/sol3/cf_dev/AbsByAuth.cfm?per_id=356177)
+
+## Papers with identified titles
 
 | Paper | SSRN |
 |---|---:|
@@ -14,4 +23,45 @@ PDFs are stored here to keep author-specific source material separate from the g
 | Does Momentum Time Risk Rather Than Returns? | [6910478](https://ssrn.com/abstract=6910478) |
 | Beyond Current News: A Momentum-Augmented Model of Future Volatility | [7116239](https://ssrn.com/abstract=7116239) |
 
-These are source documents, not confirmation that each paper has been fully reviewed or implemented. Strategy specifications and code belong in their separate research/specification and sandbox locations.
+## Remaining collected SSRN IDs
+
+- [SSRN 471701](https://ssrn.com/abstract=471701)
+- [SSRN 473681](https://ssrn.com/abstract=473681)
+- [SSRN 531362](https://ssrn.com/abstract=531362)
+- [SSRN 839106](https://ssrn.com/abstract=839106)
+- [SSRN 860205](https://ssrn.com/abstract=860205)
+- [SSRN 889563](https://ssrn.com/abstract=889563)
+- [SSRN 938933](https://ssrn.com/abstract=938933)
+- [SSRN 1114771](https://ssrn.com/abstract=1114771)
+- [SSRN 1138632](https://ssrn.com/abstract=1138632)
+- [SSRN 1403246](https://ssrn.com/abstract=1403246)
+- [SSRN 1479495](https://ssrn.com/abstract=1479495)
+- [SSRN 1531094](https://ssrn.com/abstract=1531094)
+- [SSRN 1806447](https://ssrn.com/abstract=1806447)
+- [SSRN 1951931](https://ssrn.com/abstract=1951931)
+- [SSRN 2080404](https://ssrn.com/abstract=2080404)
+- [SSRN 2209048](https://ssrn.com/abstract=2209048)
+- [SSRN 2773134](https://ssrn.com/abstract=2773134)
+- [SSRN 2786291](https://ssrn.com/abstract=2786291)
+- [SSRN 2847059](https://ssrn.com/abstract=2847059)
+- [SSRN 2854180](https://ssrn.com/abstract=2854180)
+- [SSRN 3126321](https://ssrn.com/abstract=3126321)
+- [SSRN 3237746](https://ssrn.com/abstract=3237746)
+- [SSRN 3350362](https://ssrn.com/abstract=3350362)
+- [SSRN 3370828](https://ssrn.com/abstract=3370828)
+- [SSRN 3585714](https://ssrn.com/abstract=3585714)
+- [SSRN 3601611](https://ssrn.com/abstract=3601611)
+- [SSRN 3678004](https://ssrn.com/abstract=3678004)
+- [SSRN 4092437](https://ssrn.com/abstract=4092437)
+- [SSRN 4418018](https://ssrn.com/abstract=4418018)
+- [SSRN 4471421](https://ssrn.com/abstract=4471421)
+- [SSRN 5519958](https://ssrn.com/abstract=5519958)
+- [SSRN 5527080](https://ssrn.com/abstract=5527080)
+- [SSRN 5539560](https://ssrn.com/abstract=5539560)
+- [SSRN 5602050](https://ssrn.com/abstract=5602050)
+- [SSRN 5618712](https://ssrn.com/abstract=5618712)
+- [SSRN 6125726](https://ssrn.com/abstract=6125726)
+- [SSRN 6513421](https://ssrn.com/abstract=6513421)
+- [SSRN 7318318](https://ssrn.com/abstract=7318318)
+
+The files are source material only. Paper-specific title/author metadata, strategy extraction, overlap screening, and implementation status should be recorded separately as the papers are reviewed.
