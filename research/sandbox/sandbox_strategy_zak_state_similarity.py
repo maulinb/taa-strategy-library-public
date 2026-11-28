@@ -213,14 +213,19 @@ def forecasts_to_weights(forecasts: pd.DataFrame) -> pd.DataFrame:
     """
     Convert forecasts into a transparent equal-weight long/short portfolio.
 
+    Rows with no usable forecasts remain NaN (no decision), not zero weights.
+
     Prototype sizing: allocate 50% gross to positive-forecast industries and
     50% gross to negative-forecast industries when both sides exist. If only
     one side exists, allocate 100% gross to that side. This is an explicit
     placeholder pending confirmation of the paper's portfolio rule.
     """
-    weights = pd.DataFrame(0.0, index=forecasts.index, columns=forecasts.columns)
+    weights = pd.DataFrame(np.nan, index=forecasts.index, columns=forecasts.columns)
     for date, row in forecasts.iterrows():
         valid = row.dropna()
+        if valid.empty:
+            continue
+        weights.loc[date, valid.index] = 0.0
         longs = valid[valid > 0].index
         shorts = valid[valid < 0].index
         if len(longs) and len(shorts):
@@ -249,7 +254,6 @@ def _load_monthly_inputs() -> Tuple[pd.DataFrame, pd.Series]:
     # Ken French Mkt-RF is already the daily market excess return. Compound
     # it directly; do not subtract a separately compounded RF series.
     monthly_market_excess = (1.0 + daily_mkt_rf).groupby(daily_mkt_rf.index.to_period("M")).prod(min_count=1) - 1.0
-    month_ends = _month_end_rows(daily_ind).index
     monthly_market_excess.index = _month_end_rows(daily_mkt_rf.to_frame()).index
     monthly_market_excess = monthly_market_excess.reindex(monthly_ind.index)
     return monthly_ind, monthly_market_excess
@@ -273,7 +277,7 @@ class ZakStateSimilarity(Algo):
     def run(self, price_df: pd.DataFrame = None):
         monthly_ind, market_excess = _load_monthly_inputs()
         forecasts, counts = estimate_industry_forecasts(market_excess, monthly_ind)
-        weights = forecasts_to_weights(forecasts).fillna(0.0)
+        weights = forecasts_to_weights(forecasts)
         # AlgoResult expects price relatives and decision-date weights. The
         # runner applies the sole execution lag; do not shift weights here.
         relatives = (1.0 + monthly_ind).reindex(weights.index).fillna(1.0)
@@ -311,7 +315,7 @@ def _stats(returns: pd.Series) -> Tuple[float, float, float, float]:
 
 def main():
     """Direct Spyder/terminal entry point; no command-line arguments."""
-    monthly_ind, market_proxy = _load_monthly_inputs()
+    monthly_ind, market_excess = _load_monthly_inputs()
     forecasts, counts = estimate_industry_forecasts(market_excess, monthly_ind)
     weights = forecasts_to_weights(forecasts)
     next_returns = monthly_ind.shift(-1)
