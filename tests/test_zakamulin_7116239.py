@@ -76,6 +76,17 @@ def test_market_monthly_series_uses_mkt_rf_not_total_minus_rf():
     assert np.isclose(panel.iloc[0]["realized_variance"], 0.5 ** 2 + (-0.2) ** 2)
 
 
+def test_next_month_target_does_not_skip_missing_calendar_months():
+    from research.sandbox.zakamulin_momentum_augmented_volatility import next_month_target
+
+    idx = pd.date_range("2000-01-31", periods=5, freq="ME").delete(2)
+    values = pd.Series([1.0, 2.0, 4.0, 5.0], index=idx)
+    target = next_month_target(values)
+    assert target.loc[idx[0]] == 2.0
+    assert np.isnan(target.loc[idx[1]])
+    assert target.loc[idx[2]] == 5.0
+
+
 def test_momentum_includes_current_and_prior_eleven_months():
     idx = pd.date_range("2000-01-31", periods=15, freq="ME")
     returns = pd.Series(np.arange(1.0, 16.0), index=idx)
