@@ -29,9 +29,7 @@ from algo import Algo  # noqa: E402
 from result import AlgoResult  # noqa: E402
 
 
-def validate_panel(
-    panel: pd.DataFrame, asset_col: str = "SPY", price_col: str | None = None
-) -> pd.DataFrame:
+def validate_panel(panel: pd.DataFrame, asset_col: str = "SPY", price_col: str | None = None) -> pd.DataFrame:
     """Validate return indices while allowing gaps in the separate price signal."""
     required = [asset_col, "RF"]
     if price_col and price_col not in required:
@@ -85,36 +83,39 @@ def estimate_constant_vol_coefficients(
     eta = pd.to_numeric(signal, errors="coerce").shift(1)
     pair = pd.concat({"excess": r, "lagged_signal": eta}, axis=1).dropna()
     m1 = pair["excess"].expanding(min_periods=min_observations).mean()
-    m2 = (pair["excess"] * pair["lagged_signal"]).expanding(
-        min_periods=min_observations
-    ).mean()
+    m2 = (pair["excess"] * pair["lagged_signal"]).expanding(min_periods=min_observations).mean()
     p = pair["lagged_signal"].expanding(min_periods=min_observations).mean()
     sigma2 = pair["excess"].expanding(min_periods=min_observations).var(ddof=1)
 
     valid = (
-        m1.notna() & m2.notna() & p.notna() & sigma2.notna()
+        m1.notna()
+        & m2.notna()
+        & p.notna()
+        & sigma2.notna()
         & (sigma2 > 0.0)
         & (p > degeneracy_tolerance)
         & (p < 1.0 - degeneracy_tolerance)
     )
     xi_fix = pd.Series(np.nan, index=pair.index, dtype=float)
     xi_mv = pd.Series(np.nan, index=pair.index, dtype=float)
-    xi_fix.loc[valid] = (
-        (m1.loc[valid] - m2.loc[valid])
-        / (sigma2.loc[valid] * (1.0 - p.loc[valid]))
-    )
-    xi_mv.loc[valid] = (
-        (m2.loc[valid] - p.loc[valid] * m1.loc[valid])
-        / (sigma2.loc[valid] * p.loc[valid] * (1.0 - p.loc[valid]))
+    xi_fix.loc[valid] = (m1.loc[valid] - m2.loc[valid]) / (sigma2.loc[valid] * (1.0 - p.loc[valid]))
+    xi_mv.loc[valid] = (m2.loc[valid] - p.loc[valid] * m1.loc[valid]) / (
+        sigma2.loc[valid] * p.loc[valid] * (1.0 - p.loc[valid])
     )
 
     fixed_only = m1.notna() & sigma2.notna() & (sigma2 > 0.0) & ~valid
     xi_fix.loc[fixed_only] = m1.loc[fixed_only] / sigma2.loc[fixed_only]
     xi_mv.loc[fixed_only] = 0.0
-    return pd.DataFrame({
-        "xi_fix": xi_fix, "xi_mv": xi_mv, "m1": m1, "m2": m2,
-        "p": p, "variance": sigma2,
-    })
+    return pd.DataFrame(
+        {
+            "xi_fix": xi_fix,
+            "xi_mv": xi_mv,
+            "m1": m1,
+            "m2": m2,
+            "p": p,
+            "variance": sigma2,
+        }
+    )
 
 
 
@@ -149,7 +150,7 @@ def estimate_garch11_variance(
         if t < min_observations or not np.isfinite(values[t]):
             continue
         if params is None or (t - min_observations) % refit_every == 0:
-            sample = values[max(0, t - window):t]
+            sample = values[max(0, t - window) : t]
             sample = sample[np.isfinite(sample)]
             if len(sample) < min_observations:
                 continue
@@ -164,11 +165,13 @@ def estimate_garch11_variance(
                 for j in range(1, len(eps)):
                     h[j] = omega + alpha * eps[j - 1] ** 2 + beta * h[j - 1]
                 h = np.maximum(h, 1e-10)
-                return float(0.5 * np.sum(np.log(h) + eps ** 2 / h))
+                return float(0.5 * np.sum(np.log(h) + eps**2 / h))
 
             start = [max(var * 0.05, 1e-8), 0.05, 0.90]
             fit = minimize(
-                objective, start, method="SLSQP",
+                objective,
+                start,
+                method="SLSQP",
                 bounds=[(1e-10, None), (1e-8, 0.999), (1e-8, 0.999)],
                 constraints=[{"type": "ineq", "fun": lambda x: 0.999 - x[1] - x[2]}],
                 options={"maxiter": 250, "ftol": 1e-9},
@@ -187,7 +190,7 @@ def estimate_garch11_variance(
             eps_prev = float(eps[-1])
         else:
             omega, alpha, beta = params
-        h_t = omega + alpha * eps_prev ** 2 + beta * h_prev
+        h_t = omega + alpha * eps_prev**2 + beta * h_prev
         out.iloc[t] = max(h_t, 1e-10) / 10000.0
         h_prev = h_t
         eps_prev = (values[t] - mu) * 100.0
@@ -210,11 +213,14 @@ def estimate_garch_gma_coefficients(
     """
     if min_observations < 2:
         raise ValueError("min_observations must be >= 2.")
-    paired = pd.concat({
-        "r": pd.to_numeric(excess_returns, errors="coerce"),
-        "eta": pd.to_numeric(signal, errors="coerce").shift(1),
-        "h": pd.to_numeric(conditional_variance, errors="coerce"),
-    }, axis=1).dropna()
+    paired = pd.concat(
+        {
+            "r": pd.to_numeric(excess_returns, errors="coerce"),
+            "eta": pd.to_numeric(signal, errors="coerce").shift(1),
+            "h": pd.to_numeric(conditional_variance, errors="coerce"),
+        },
+        axis=1,
+    ).dropna()
     paired = paired.loc[np.isfinite(paired).all(axis=1)]
     r, eta, h = paired["r"], paired["eta"], paired["h"]
     m1 = r.expanding(min_periods=min_observations).mean()
@@ -222,19 +228,30 @@ def estimate_garch_gma_coefficients(
     v1 = h.expanding(min_periods=min_observations).mean()
     v2 = (eta * h).expanding(min_periods=min_observations).mean()
     v12 = v2
-    det = v1 * v2 - v12 ** 2
+    det = v1 * v2 - v12**2
     valid = (
-        m1.notna() & m2.notna() & v1.notna() & v2.notna()
-        & (v1 > 0) & (det > degeneracy_tolerance * np.maximum(v1 * v2, 1e-16))
+        m1.notna()
+        & m2.notna()
+        & v1.notna()
+        & v2.notna()
+        & (v1 > 0)
+        & (det > degeneracy_tolerance * np.maximum(v1 * v2, 1e-16))
     )
     xi_fix = pd.Series(np.nan, index=paired.index, dtype=float)
     xi_mv = pd.Series(np.nan, index=paired.index, dtype=float)
     xi_fix.loc[valid] = (m1[valid] * v2[valid] - m2[valid] * v12[valid]) / det[valid]
     xi_mv.loc[valid] = (m2[valid] * v1[valid] - m1[valid] * v12[valid]) / det[valid]
-    return pd.DataFrame({
-        "xi_fix": xi_fix, "xi_mv": xi_mv, "m1": m1, "m2": m2,
-        "v1": v1, "v2": v2, "v12": v12,
-    })
+    return pd.DataFrame(
+        {
+            "xi_fix": xi_fix,
+            "xi_mv": xi_mv,
+            "m1": m1,
+            "m2": m2,
+            "v1": v1,
+            "v2": v2,
+            "v12": v12,
+        }
+    )
 
 
 
@@ -265,17 +282,19 @@ def gma_weights(
     rf_ret = data["RF"].pct_change()
     excess = (asset_ret - rf_ret).rename("excess")
     if volatility_method == "constant":
-        coeff = estimate_constant_vol_coefficients(
-            excess, signal, min_observations=min_observations
-        ).reindex(data.index)
+        coeff = estimate_constant_vol_coefficients(excess, signal, min_observations=min_observations).reindex(
+            data.index
+        )
     elif volatility_method == "garch11":
         variance = estimate_garch11_variance(
-            excess, min_observations=min_observations,
-            window=garch_window, refit_every=garch_refit_every,
+            excess,
+            min_observations=min_observations,
+            window=garch_window,
+            refit_every=garch_refit_every,
         )
-        coeff = estimate_garch_gma_coefficients(
-            excess, signal, variance, min_observations=min_observations
-        ).reindex(data.index)
+        coeff = estimate_garch_gma_coefficients(excess, signal, variance, min_observations=min_observations).reindex(
+            data.index
+        )
     else:
         raise ValueError("volatility_method must be 'constant' or 'garch11'.")
     risky = (coeff["xi_fix"] + coeff["xi_mv"] * signal) / gamma
@@ -301,8 +320,15 @@ def daily_strategy_returns(
     """Daily returns with prior-close weights applied to the next session."""
     data = validate_panel(panel, asset_col, price_col)
     held = gma_weights(
-        data, asset_col, lookback, min_observations, gamma, constrain,
-        volatility_method, garch_window, garch_refit_every,
+        data,
+        asset_col,
+        lookback,
+        min_observations,
+        gamma,
+        constrain,
+        volatility_method,
+        garch_window,
+        garch_refit_every,
         price_col=price_col,
     ).shift(1)
     returns = data[[asset_col, "RF"]].pct_change()
@@ -325,25 +351,25 @@ def performance(
     r = paired["total"]
     if r.empty:
         return {
-            "cagr": np.nan, "vol_ann": np.nan, "vol_excess_ann": np.nan,
-            "sharpe": np.nan, "maxdd": np.nan,
+            "cagr": np.nan,
+            "vol_ann": np.nan,
+            "vol_excess_ann": np.nan,
+            "sharpe": np.nan,
+            "maxdd": np.nan,
         }
     wealth = (1.0 + r).cumprod()
     years = len(r) / 252.0
     cagr = float(wealth.iloc[-1] ** (1.0 / years) - 1.0) if wealth.iloc[-1] > 0 else np.nan
     vol = float(r.std(ddof=1) * np.sqrt(252.0)) if len(r) > 1 else np.nan
-    vol_excess = (
-        float(excess.std(ddof=1) * np.sqrt(252.0)) if len(excess) > 1 else np.nan
-    )
-    sharpe = (
-        float(excess.mean() * 252.0 / vol)
-        if np.isfinite(vol) and vol > 0
-        else np.nan
-    )
+    vol_excess = float(excess.std(ddof=1) * np.sqrt(252.0)) if len(excess) > 1 else np.nan
+    sharpe = float(excess.mean() * 252.0 / vol) if np.isfinite(vol) and vol > 0 else np.nan
     dd = wealth / wealth.cummax().clip(lower=1.0) - 1.0
     return {
-        "cagr": cagr, "vol_ann": vol, "vol_excess_ann": vol_excess,
-        "sharpe": sharpe, "maxdd": float(dd.min()),
+        "cagr": cagr,
+        "vol_ann": vol,
+        "vol_excess_ann": vol_excess,
+        "sharpe": sharpe,
+        "maxdd": float(dd.min()),
     }
 
 
@@ -354,10 +380,15 @@ class ZhouZhuQiang2012GMA(Algo):
     REPLACE_MISSING = False
 
     def __init__(
-        self, asset_col: str = "SPY", lookback: int = 200,
-        min_observations: int = 252, gamma: float = 4.0,
-        constrain: bool = True, volatility_method: str = "constant",
-        garch_window: int = 1260, garch_refit_every: int = 21,
+        self,
+        asset_col: str = "SPY",
+        lookback: int = 200,
+        min_observations: int = 252,
+        gamma: float = 4.0,
+        constrain: bool = True,
+        volatility_method: str = "constant",
+        garch_window: int = 1260,
+        garch_refit_every: int = 21,
         price_col: str | None = None,
     ):
         super().__init__()
@@ -381,14 +412,18 @@ class ZhouZhuQiang2012GMA(Algo):
     def run_daily_direct(self, prices: pd.DataFrame) -> AlgoResult:
         data = validate_panel(prices, self.asset_col, self.price_col)
         weights = gma_weights(
-            data, self.asset_col, self.lookback, self.min_observations,
-            self.gamma, self.constrain, self.volatility_method,
-            self.garch_window, self.garch_refit_every,
+            data,
+            self.asset_col,
+            self.lookback,
+            self.min_observations,
+            self.gamma,
+            self.constrain,
+            self.volatility_method,
+            self.garch_window,
+            self.garch_refit_every,
             price_col=self.price_col,
         )
-        result = AlgoResult(
-            self._convert_prices(data[[self.asset_col, "RF"]], "ratio"), weights
-        )
+        result = AlgoResult(self._convert_prices(data[[self.asset_col, "RF"]], "ratio"), weights)
         self._last_result = result
         return result
 
@@ -404,9 +439,7 @@ def main() -> None:
         print("Run research/sandbox/prepare_zhou_zhu_qiang_2012_data.py first.")
         return
     panel = pd.read_csv(path, parse_dates=["Date"]).set_index("Date")
-    result = ZhouZhuQiang2012GMA(
-        asset_col="ASSET_TR", price_col="PRICE"
-    ).run(panel, log_progress=False)
+    result = ZhouZhuQiang2012GMA(asset_col="ASSET_TR", price_col="PRICE").run(panel, log_progress=False)
     total_returns = (result.r - 1.0).rename("gma_return")
     garch_result = ZhouZhuQiang2012GMA(
         asset_col="ASSET_TR",
