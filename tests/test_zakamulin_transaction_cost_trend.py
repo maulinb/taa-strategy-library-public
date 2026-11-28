@@ -4,6 +4,7 @@ import pandas as pd
 from research.sandbox.zakamulin_transaction_cost_trend import (
     apply_position_and_costs,
     build_price_index,
+    performance_stats,
     run_backtest_grid,
     sma_crossover_position,
     sma_position,
@@ -60,3 +61,28 @@ def test_backtest_grid_selects_only_allowed_fast_windows_and_reports_holdout():
     selected = full.loc[full["strategy"].str.startswith("sma_crossover"), "selected_fast_window"]
     assert selected.isin(range(1, 14)).all()
     assert holdout["training_selected_fast_window"].isin(range(1, 14)).all()
+
+    price = build_price_index(risky)
+    for tau in (0.0, 0.0025):
+        full_scores = {}
+        training_scores = {}
+        for fast in range(1, 14):
+            result = apply_position_and_costs(
+                risky, rf, sma_crossover_position(price, fast, 25), tau
+            )
+            full_scores[fast] = performance_stats(result["net_return"], rf)["excess_sharpe"]
+            training = result.loc[:"1986-12-31", "net_return"]
+            training_scores[fast] = performance_stats(
+                training, rf.reindex(training.index)
+            )["excess_sharpe"]
+        expected_full = max(full_scores, key=full_scores.get)
+        expected_training = max(training_scores, key=training_scores.get)
+        actual_full = full.loc[
+            (full["cost"] == tau) & full["strategy"].str.startswith("sma_crossover"),
+            "selected_fast_window",
+        ].iloc[0]
+        actual_training = holdout.loc[
+            holdout["cost"] == tau, "training_selected_fast_window"
+        ].iloc[0]
+        assert actual_full == expected_full
+        assert actual_training == expected_training
