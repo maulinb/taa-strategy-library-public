@@ -203,7 +203,9 @@ def run_factor_sensitivity(
         frame = timing_strategy_frame(
             panel, asset_col, lookback, one_way_cost, price_col=price_col
         )
-        stats = performance(frame["net_return"])
+        stats = performance(
+            frame["net_return"], risk_free_returns=frame["rf_return"]
+        )
         diag = holding_diagnostics(frame["signal"])
         row = {
             "asset": asset_col,
@@ -305,7 +307,7 @@ def run_sensitivity(
         timing = daily_strategy_returns(data, asset_col, lookback, price_col=price_col)
         idx = timing.dropna().index
         map_returns = timing.loc[idx] - bh.loc[idx]
-        t = performance(timing)
+        t = performance(timing, risk_free_returns=data[RF_COLUMN].pct_change())
         rows.append({
             "asset": asset_col, "lookback": lookback,
             "timing_cagr": t["cagr"], "timing_maxdd": t["maxdd"],
