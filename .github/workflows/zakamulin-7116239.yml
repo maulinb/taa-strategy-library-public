@@ -52,6 +52,7 @@ jobs:
           path: |
             research/sandbox/results/zakamulin_7116239_insample.csv
             research/sandbox/results/zakamulin_7116239_coefficients.csv
+            research/sandbox/results/zakamulin_7116239_floor_sensitivity.csv
             research/sandbox/results/zakamulin_7116239_oos_scores.csv
             research/sandbox/results/zakamulin_7116239_oos_forecasts.csv
             data/french_7116239_*_vw_daily.parquet
