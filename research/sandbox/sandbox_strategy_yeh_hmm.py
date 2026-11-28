@@ -224,20 +224,35 @@ def _fit_and_signal(train_features, train_returns, params):
         raise RuntimeError("Invalid feature scale in HMM training window.")
     z = (train_features - mean) / std
 
-    fit = fit_gaussian_hmm(
-        z, n_states,
-        n_restarts=3, max_iter=200, tol=1e-4,
-        seed=int(params["seed"]),
+    # The reference implementation fits hmmlearn.GaussianHMM directly:
+    # one full-covariance EM fit, n_iter=300, tol=1e-4, random_state=seed.
+    # The shared library EM uses different initialization/restarts and update
+    # details; on this paper's data that changes the inferred regimes materially.
+    # Keep this dependency local to the research sandbox rather than changing
+    # the production HMM engine used by other strategies.
+    try:
+        from hmmlearn.hmm import GaussianHMM
+    except ImportError as exc:
+        raise ImportError(
+            "Exact Yeh-paper reproduction requires hmmlearn; install it with "
+            "'pip install hmmlearn'. The shared regime_models engine is not "
+            "numerically equivalent to the authors' hmmlearn fit."
+        ) from exc
+
+    model = GaussianHMM(
+        n_components=n_states,
+        covariance_type="full",
+        n_iter=300,
+        tol=1e-4,
+        random_state=int(params["seed"]),
     )
-    # Stable labels: state 0 has the lowest fitted SPY-return feature mean.
-    order = np.argsort(fit["means"][:, 0])
-    pi = fit["pi"][order]
-    trans = fit["A"][np.ix_(order, order)]
-    hmm_means = fit["means"][order]
-    hmm_covs = fit["covs"][order]
-    # Recompute the smoothed posterior from the FINAL fitted parameters.
-    # fit["gamma"] is produced by the E-step immediately before the final
-    # M-step in our shared EM routine; using it directly is one EM update stale.
+    model.fit(z)
+    # Match the author's stable state ordering exactly.
+    order = np.argsort(model.means_[:, 0])
+    pi = model.startprob_[order].copy()
+    trans = model.transmat_[np.ix_(order, order)].copy()
+    hmm_means = model.means_[order].copy()
+    hmm_covs = model.covars_[order].copy()
     smoothed = smoothed_probs(z, pi, trans, hmm_means, hmm_covs)
     hmm_params = {"pi": pi, "A": trans, "means": hmm_means, "covs": hmm_covs}
 
