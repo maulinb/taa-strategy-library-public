@@ -77,7 +77,7 @@ class TestSSRN5511318(unittest.TestCase):
 
 
     def test_walk_forward_uses_1965_warmup_for_1971_oos(self):
-        dates = pd.bdate_range("1965-01-04", "1975-12-31")
+        dates = pd.bdate_range("1964-12-31", "1975-12-31")
         rng = np.random.default_rng(5511318)
         daily = 0.0003 + rng.normal(0.0, 0.004, len(dates))
         prices = 100.0 * np.exp(np.cumsum(daily))
@@ -102,7 +102,7 @@ class TestSSRN5511318(unittest.TestCase):
             {"SP500": 100.0 * np.exp(np.cumsum(daily)), "RF": 0.00005},
             index=dates,
         )
-        with self.assertRaisesRegex(ValueError, "12 months of pre-training history"):
+        with self.assertRaisesRegex(ValueError, "prior-month close"):
             walk_forward_weights(
                 panel,
                 kind="monthly",
