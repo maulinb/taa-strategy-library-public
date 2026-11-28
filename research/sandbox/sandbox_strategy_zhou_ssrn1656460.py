@@ -195,7 +195,7 @@ def run_factor_sensitivity(
                 (
                     ((frame["position"] == 1.0) & (frame["asset_return"] > frame["rf_return"]))
                     | ((frame["position"] == 0.0) & (frame["asset_return"] < frame["rf_return"]))
-                ).mean()
+                ).loc[frame["asset_return"].notna() & frame["rf_return"].notna()].mean()
             ),
             "average_holding_days": diag["average_holding_days"],
             "trading_frequency": diag["trading_frequency"],
