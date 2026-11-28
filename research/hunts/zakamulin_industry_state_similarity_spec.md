@@ -1,0 +1,86 @@
+# Zakamulin Paper 1 — Industry Rotation Using Market-State Similarity
+
+Source: Valeriy Zakamulin (2026), “Industry Rotation Using Market-State Similarity”
+- SSRN: https://ssrn.com/abstract=6792618
+- Current SSRN revision: 26 Aug 2026, 34 pages
+- Author page: https://papers.ssrn.com/sol3/cf_dev/AbsByAuth.cfm?per_id=356177
+
+## Why this is the first candidate
+
+It is not a conventional sector momentum or fixed-regime strategy. It uses historical analogues of the current market state to estimate which industries tend to do well or poorly after similar states. The paper abstract says the market state contains current market excess return, 12-month market momentum, and change in momentum. The secondary technical review describes the strategy's state matching as standardized market excess return; that apparent distinction must be reconciled against the full paper before coding.
+
+The paper reports out-of-sample improvements in risk-adjusted returns versus passive industry investment and conventional timing/volatility-managed/momentum benchmarks, with lower volatility and smaller drawdowns. Treat these as author-reported claims, not reproduced results.
+
+## Recovered implementation details (provisional; secondary review, not a substitute for the paper)
+
+CXO Advisory's June 29, 2026 review reports:
+- Data: monthly Kenneth French U.S. market/industry portfolio returns and risk-free rate.
+- Sample: July 1926–December 2025.
+- 30-industry base classification; robustness classifications with 10, 12, 17, 38, and 48 industries.
+- Standardize market excess return with a rolling 120-month window.
+- Find the 20% most similar historical market states within a 480-month rolling history, excluding the latest 36 months.
+- Estimate each industry's subsequent return after those similar market states.
+- Each month, long industries with positive estimated expected returns and short industries with negative estimated expected returns.
+- Robustness to alternative industry classifications and similarity parameters is reported.
+
+Secondary source: https://www.cxoadvisory.com/equity-premium/picking-industries-according-to-market-state/
+
+A separate abstract-level description from SSRN says the market-state vector includes:
+1. Current market excess return.
+2. 12-month market momentum.
+3. Change in momentum.
+
+**Do not assume the 1D summary above is the complete 3D model.** Read the current 34-page PDF and determine whether the three-variable vector applies to the main strategy, a separate analysis, or an alternative specification. Also establish exact standardization, distance metric, neighbor selection, forward return horizon, industry weighting, and execution lag.
+
+## Existing repository overlap
+
+Main branch already has:
+- `strategy_industrytrend.py`
+- `strategy_industry_trends.py`
+
+Sandbox also has:
+- `research/sandbox/sandbox_strategy_industrytrend.py`
+
+These must be read and compared. The candidate is only novel if it uses the paper's historical market-state analogue method, rather than merely reusing existing industry momentum/trend ranks.
+
+## Data feasibility
+
+The paper uses Kenneth French monthly industry portfolios and market/risk-free series, not ETF histories. Repository data audit found daily French 48-industry value-weighted returns and the French daily factor download. The builder now also persists daily `Mkt-RF` as `french_mkt_rf_daily.parquet`; the prototype compounds that factor directly to monthly excess returns. This removes the earlier equal-weighted-industry market proxy. The factor cache is sourced from the Ken French daily Fama-French Factors file; preserve the CRSP vintage caveat when comparing to the paper.
+
+## Proposed sandbox module (not created until full paper read)
+
+`research/sandbox/sandbox_strategy_zak_state_similarity.py` (prototype started; not paper replication)
+
+Expected requirements:
+- Implement exact monthly signal timing; use only information available at formation.
+- Respect the 36-month exclusion gap from the recent history if confirmed by the paper.
+- Recompute rolling standardization using past data only.
+- Keep 1D and 3D state variants separate if both are actually in the paper.
+- Make the number of analogues / quantile and history length explicit registry modes only when paper-supported.
+- Long and short legs separately reported; include long-only variant only as a labeled adaptation.
+- Include transaction costs and turnover; match paper's baseline cost assumptions first.
+- Compare to equal-weight industry, market, 12-1 industry momentum, and existing library industry strategies.
+- Walk-forward and no-lookahead tests, including future-data perturbation tests.
+- Direct `main()`, hard-coded defaults, no CLI prompts.
+- Remain in `research/sandbox/`; do not add to production registry until reviewed.
+
+## Exact information still required from full text
+
+1. Reconcile 3-variable market state from abstract with 1-variable standardized return described in secondary review.
+2. Formula for momentum and change-in-momentum.
+3. Distance function / variable scaling / weighting.
+4. Similarity cutoff and historical sample construction (including overlap control).
+5. Forward industry return horizon and any overlapping observation treatment.
+6. Portfolio weight formula (equal-weight? signal strength? gross/net exposure?).
+7. Execution lag, turnover, shorting assumptions, and transaction-cost levels.
+8. Exact reported table/figure benchmarks and out-of-sample split.
+
+## Status
+
+Candidate selected and prototype implemented in `research/sandbox/`; the full 34-page current revision is still not verified from PDF text, so this is not a faithful replication. The data input has been upgraded from an equal-weighted industry proxy to the actual Ken French daily `Mkt-RF` factor, compounded to monthly frequency. The cache builder and `ensure_cache` registry now produce `french_mkt_rf_daily.parquet`. Warm-up rows with no valid forecast remain NaN rather than becoming implicit all-zero portfolios. Pure-logic tests have been added, but have not been executed in this session. Remaining blockers: resolve 1D-vs-3D specification from the full text, verify distance/neighbor/forward-return/portfolio/cost rules, and obtain reproducible execution plus backtest results.
+
+## Full-text correction (2026-11-28)
+
+The actual 34-page PDF has now been extracted and read. It confirms the three-variable state: current Mkt-RF, arithmetic mean of current plus prior 11 monthly Mkt-RF returns, and change in that 12-month mean `(Mkt-RF_t - Mkt-RF_{t-12})/12`. Each variable is independently standardized over 120 months and winsorized to ±3. Similarity is 3D Euclidean distance. Candidate indices are exactly `I_t={t-L+1,...,t-B-1}` with L=480 and B=36; select `ceil(0.20*|I_t|)` nearest. Forecasts are means of subsequent industry **excess** returns. The paper's signal is +1 for strictly positive forecast and -1 otherwise; each of N industries gets signed weight `1/N`, so this is not 100% long plus 100% short. Baseline is 30 French value-weighted industries; 48 is a robustness universe. The 1990-2025 baseline paper result is mean 9.85%, vol 12.17%, Sharpe 0.81, max drawdown 20.92%. See [four-paper full-text audit](zakamulin_four_papers_fulltext_audit_20261128.md).
+
+The prior one-variable prototype and existing main-path reconstruction are not full-paper faithful. The main-path code additionally needs correction for one-period double lag and current use of raw industry returns, separate long/short side normalization, no winsorization, and floor neighbour count. Long-only is an extension, not the paper's baseline.

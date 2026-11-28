@@ -1,0 +1,76 @@
+# Zakamulin Paper 2 — Rethinking Trend Following: Optimal Regime-Dependent Allocation
+
+Source: Valeriy Zakamulin (2026), “Rethinking Trend Following: Optimal Regime-Dependent Allocation”
+- SSRN: https://ssrn.com/abstract=6376479
+- SSRN PDF landing/download: https://papers.ssrn.com/sol3/Delivery.cfm/6376479.pdf?abstractid=6376479&mirid=1
+- Author page: https://papers.ssrn.com/sol3/cf_dev/AbsByAuth.cfm?per_id=356177
+- Posted: 31 March 2026; 33 pages; date written 9 March 2026.
+
+## Why this is a strong second candidate
+
+This paper addresses a different question from conventional time-series momentum: after a trend regime is detected, how much capital should be allocated in that regime? Its central contribution is regime-specific exposure derived from a Sharpe-ratio maximization problem, rather than imposing a fixed +100% / -100% exposure.
+
+The abstract claims the rule is tractable for an arbitrary number of regimes, nests standard trend-following strategies as special cases, and improves out-of-sample risk-adjusted performance versus Moskowitz, Ooi & Pedersen (2012) time-series momentum and Goulding, Harvey & Mazzoleni (2023) dynamic-speed momentum.
+
+## What is currently supported by accessible sources
+
+The April 22, 2026 CXO technical summary reports:
+- Regime detection variants: 2 regimes (Bull/Bear) or 4 regimes (Bull/Correction/Bear/Rebound).
+- For each regime, estimate historical gross Sharpe and choose exposure from those regime-specific estimates.
+- The regime with the highest estimated Sharpe receives 100% long exposure.
+- Other regimes' exposures are scaled down according to relative signal-to-noise ratios.
+- Sufficiently negative estimates can imply up to 100% short exposure; weak/noisy estimates imply exposure near zero.
+- U.S. value-weighted equity portfolios begin July 1926; 14 developed-market country indices begin January 1975 (Canada 1977); 18 U.S. factor/characteristic portfolios begin July 1963.
+- Expanding-window Sharpe estimation: initial U.S. training sample ends December 1968; international training sample ends December 2003; factor/characteristic portfolio training sample ends December 1997.
+- Data are evaluated through December 2025.
+
+Sources:
+- CXO Advisory, “Regime-Optimal Trend Following” (22 April 2026): https://www.cxoadvisory.com/technical-trading/regime-optimal-trend-following/
+- SSRN abstract: https://papers.ssrn.com/sol3/papers.cfm?abstract_id=6376479
+
+## Important implementation warning
+
+Do not copy an independent website's proxy implementation and call it the paper. A public strategy guide offers a two-state price-vs-10-month-SMA approximation, a clipped Sharpe/exposure mapping, and a zero floor in bear states, but explicitly labels these choices as its own assumptions because the paper's exact regime detector and exposure equation are not specified in that guide. The paper itself supports two- and four-state variants and expanding-window training; the proxy's 10M-SMA rule is not verified as the author's rule.
+
+A public independent backtest reports its own 2003–2026 results, but those results are not the author's backtest and should not be used as a paper replication or benchmark.
+
+## Novelty / repository overlap to audit
+
+This paper's novelty is the **exposure optimizer conditional on a detected trend regime**. It should not be conflated with:
+- existing moving-average / trend-timing strategies that only switch long/cash or long/short;
+- the 2022 Zakamulin & Giner paper on optimal trend-following rule/detection in two-state regime-switching models (SSRN 4217513);
+- existing HAA/BAA or generic regime-allocation strategies that use unrelated signals or fixed exposures.
+
+Before coding, inspect the existing root strategy files for TSMOM, trend, and regime exposure, and compare the actual formula rather than names alone.
+
+## Exact full-text items required before implementation
+
+1. Formal definition of the regime process and how 2-state vs 4-state labels are detected.
+2. Exact regime-specific Sharpe estimator and whether it uses gross arithmetic returns, excess returns, or another convention.
+3. Derivation of the optimal exposure formula and all constraints (long-only, shorting, leverage, normalization).
+4. Expanding-window training schedule, initial sample dates, and any re-estimation frequency.
+5. Whether the regime used for month t is known at the close of t or requires a lag; precise execution timing.
+6. Portfolio universes and the exact return series for each experiment.
+7. Author-reported table/figure values for Sharpe, volatility, drawdown, turnover, and robustness.
+8. Transaction-cost assumptions and whether the results are net or gross.
+9. Treatment of estimation error, small regime sample counts, and any regularization / shrinkage.
+
+## Proposed implementation plan
+
+- Keep any code in `research/sandbox/` until paper equations and data parity are verified.
+- Implement 2-state and 4-state variants as separate modes only if the paper defines both fully.
+- Start with the U.S. market series because it has the longest history and the clearest training/evaluation split.
+- Preserve expanding-window estimation; do not estimate regime Sharpe using the full sample or a rolling window unless the paper says so.
+- Compare against buy-and-hold, conventional TSMOM, the relevant existing library trend strategies, and fixed long/cash or long/short baselines.
+- Report CAGR, volatility, Sharpe, max drawdown, turnover, exposure by regime, and walk-forward results.
+- Add future-perturbation tests for regime labels, Sharpe estimates, and exposure weights.
+- Provide a direct `main()` with hard-coded defaults for Spyder; no CLI prompts.
+- Use the inherited `Algo.run()` path and implement `run_daily_direct()`; do not override the base runner.
+
+## Status
+
+High-priority second candidate. The abstract and independent technical summary establish a clear investable concept and useful training windows, but the exact allocation equation and regime detector have not yet been verified from the 33-page PDF. No implementation has been started. Do not invent the missing formula or promote an independent proxy as paper-faithful.
+
+## Full-text correction (2026-11-28)
+
+The actual 33-page PDF has now been extracted and read. The paper's exact Sharpe-optimal regime score is `m_s/q_s`, where `m_s=E[r|s]` and `q_s=E[r^2|s]` is the conditional second moment (not standard deviation or variance). Normalize scores by the largest positive score and lower-clip the normalized result at -1: `w_s=max((mhat_s/qhat_s)/max_j(mhat_j/qhat_j), -1)`. The 2-state detector is the sign of trailing 12-month cumulative excess return. The 4-state detector combines trailing 12-month sign (slow) and trailing 1-month sign (fast). Reported experiments estimate weights in fixed training windows and hold them fixed OOS; e.g. U.S. market training 1926-07 through 1968-12, OOS from 1969-01. The existing library's `abs(mean)/std` score and monthly expanding update are not the paper's reported estimator/protocol. See [four-paper full-text audit](zakamulin_four_papers_fulltext_audit_20261128.md).
