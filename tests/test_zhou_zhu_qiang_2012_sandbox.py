@@ -19,6 +19,8 @@ from research.sandbox.sandbox_strategy_zhou_zhu_qiang_2012 import (
     daily_strategy_returns,
     performance,
     validate_panel,
+    estimate_full_sample_gma_coefficients,
+    full_sample_gma_weights,
 )
 
 
@@ -182,6 +184,38 @@ class TestZhouZhuQiang2012(unittest.TestCase):
         expected = excess.mean() * 252.0 / (total.std(ddof=1) * np.sqrt(252.0))
         self.assertAlmostEqual(stats["sharpe"], expected)
         self.assertIn("vol_excess_ann", stats)
+
+    def test_full_sample_coefficients_match_paper_equations(self):
+        idx = pd.RangeIndex(8)
+        r = pd.Series([.01, -.02, .03, .01, -.01, .02, .04, .01], index=idx)
+        eta = pd.Series([1., 0., 1., 1., 0., 1., 0., 1.], index=idx)
+        h = pd.Series([.001, .002, .0015, .0025, .0012, .0018, .0022, .0014], index=idx)
+        out = estimate_full_sample_gma_coefficients(r, eta, h)
+        paired_r = r.iloc[1:].to_numpy()
+        paired_eta = eta.iloc[:-1].to_numpy()
+        paired_h = h.iloc[1:].to_numpy()
+        m1 = paired_r.mean()
+        m2 = np.mean(paired_eta * paired_r)
+        v1 = paired_h.mean()
+        v2 = np.mean(paired_eta * paired_h)
+        determinant = v1 * v2 - v2 ** 2
+        self.assertAlmostEqual(out["xi_fix_unit_gamma"], (m1 * v2 - m2 * v2) / determinant)
+        self.assertAlmostEqual(out["xi_mv_unit_gamma"], (m2 * v1 - m1 * v2) / determinant)
+        self.assertAlmostEqual(out["fixed_weight_unit_gamma"], m1 / v1)
+        self.assertEqual(out["observations"], 7.0)
+
+    def test_full_sample_gma_is_distinctly_retrospective_and_bounded(self):
+        panel = sample_panel(700)
+        panel["PRICE"] = panel["SPY"]
+        h = pd.Series(0.0001, index=panel.index)
+        weights, coeff = full_sample_gma_weights(
+            panel, asset_col="SPY", lookback=50, gamma=4.0,
+            conditional_variance=h, price_col="PRICE",
+        )
+        self.assertGreater(coeff["observations"], 500)
+        self.assertTrue(weights["SPY"].between(0.0, 1.0).all())
+        np.testing.assert_allclose(weights.sum(axis=1), 1.0)
+        self.assertTrue((weights.iloc[:49]["SPY"] == 0.0).all())
 
     def test_degenerate_signal_uses_fixed_allocation_fallback(self):
         r = pd.Series(np.linspace(-0.01, 0.02, 30))
