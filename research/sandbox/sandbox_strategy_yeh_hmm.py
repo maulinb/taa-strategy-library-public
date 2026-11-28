@@ -49,8 +49,9 @@ YEH REGIME-SWITCHING TACTICAL ASSET ALLOCATION (2026)
    dispersion. Mean-variance weights satisfy sum=1, 0<=w<=.70; risky
    allocation is scaled to 10% annual vol, remainder cash. Monthly targets
    are smoothed with span 3. Costs are 10bp on turnover.
-   Deviations: shared library HMM EM replaces hmmlearn (different local
-   optima are possible); source code's resample("ME") calendar labels are
+   Deviations: hmmlearn is used for fitting as in the reference; shared
+   library inference recursions are used after fitting. Source code's
+   resample("ME") calendar labels are
    replaced by true last-trading-day labels; missing daily macro rows are
    preserved separately from prices; smoothed probabilities are recomputed
    from final HMM parameters; synthetic daily cash returns are derived from
@@ -91,7 +92,7 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from algo import Algo
-from regime_models import fit_gaussian_hmm, forward_filter, smoothed_probs
+from regime_models import forward_filter, smoothed_probs
 from result import AlgoResult
 
 
