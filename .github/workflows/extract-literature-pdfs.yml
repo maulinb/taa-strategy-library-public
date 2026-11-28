@@ -1,0 +1,40 @@
+name: Extract literature PDFs
+
+on:
+  push:
+    branches:
+      - research/new-paper-algorithms-2026-11-28
+    paths:
+      - ".github/workflows/extract-literature-pdfs.yml"
+      - "docs/literature/ssrn-5511318.pdf"
+      - "docs/literature/ssrn-7681385.pdf"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out research branch
+        uses: actions/checkout@v4
+      - name: Install PDF text extractor
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils
+      - name: Extract both papers
+        run: |
+          mkdir -p extracted
+          pdftotext -layout "docs/literature/ssrn-5511318.pdf" "extracted/ssrn-5511318.txt"
+          pdftotext -layout "docs/literature/ssrn-7681385.pdf" "extracted/ssrn-7681385.txt"
+          test -s "extracted/ssrn-5511318.txt"
+          test -s "extracted/ssrn-7681385.txt"
+          wc -l extracted/*.txt
+      - name: Upload extracted paper text
+        uses: actions/upload-artifact@v4
+        with:
+          name: extracted-literature-text
+          path: extracted/*.txt
+          if-no-files-found: error
+          retention-days: 7

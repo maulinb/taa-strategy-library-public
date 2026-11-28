@@ -15,3 +15,7 @@ data/equity_curves*.parquet
 data/data_report*.csv
 data/all_strategies_omitted*.csv
 data/final_summary_report*
+
+# Paper replication input caches (downloaded by sandbox main() functions)
+research/sandbox/data/ssrn_5511318_daily.csv
+research/sandbox/data/ssrn_7681385_monthly.csv
