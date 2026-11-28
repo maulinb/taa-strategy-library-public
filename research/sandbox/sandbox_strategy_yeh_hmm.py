@@ -77,7 +77,6 @@ YEH REGIME-SWITCHING TACTICAL ASSET ALLOCATION (2026)
    methodological deviation or validation result.
 """
 
-import argparse
 import sys
 from pathlib import Path
 
@@ -416,28 +415,22 @@ def _download_yahoo_panel(start="2004-11-18", end=None):
     return panel[tickers].sort_index().dropna(how="any")
 
 
-def main(argv=None):
-    """Run the Yeh HMM strategy directly, outside the library runner.
+def main():
+    """Run a standalone backtest; edit the constants below to change settings.
 
-    Example:
-        python research/sandbox/sandbox_strategy_yeh_hmm.py --start 2004-11-18
+    No command-line arguments or interactive prompts are required.
     """
-    parser = argparse.ArgumentParser(
-        description="Standalone backtest for Yeh (2026) HMM tactical allocation."
-    )
-    parser.add_argument("--start", default="2004-11-18",
-                        help="Yahoo data start date (YYYY-MM-DD).")
-    parser.add_argument("--end", default=None,
-                        help="Yahoo data end date, exclusive (YYYY-MM-DD).")
-    parser.add_argument("--output", default=None,
-                        help="Optional CSV path for daily weights and equity.")
-    args = parser.parse_args(argv)
+    # Standalone run settings. Leave END_DATE or OUTPUT_CSV as None to use
+    # the latest available Yahoo data and skip CSV export, respectively.
+    START_DATE = "2004-11-18"
+    END_DATE = None
+    OUTPUT_CSV = None  # e.g. "results/yeh_hmm_standalone.csv"
 
-    panel = _download_yahoo_panel(start=args.start, end=args.end)
+    panel = _download_yahoo_panel(start=START_DATE, end=END_DATE)
     strategy = YehHMMTactical.from_registry("yeh_hmm_mv")
     result = strategy.run(panel)
 
-    daily_returns = result.r.dropna() - 1.0  # convert gross wealth relatives to net simple returns
+    daily_returns = result.r.dropna() - 1.0  # gross wealth relatives -> simple returns
     if daily_returns.empty:
         raise RuntimeError("Backtest produced no daily returns.")
 
@@ -452,7 +445,7 @@ def main(argv=None):
     )
     drawdown = equity / equity.cummax() - 1.0
 
-    print("\nYeh HMM Tactical Allocation — standalone run")
+    print("\\nYeh HMM Tactical Allocation — standalone run")
     print(f"Data:          {panel.index[0].date()} to {panel.index[-1].date()}")
     print(f"Observations:  {len(panel):,} daily rows")
     print(f"Final wealth:  {equity.iloc[-1]:.4f}x")
@@ -462,16 +455,15 @@ def main(argv=None):
     print(f"Max drawdown:  {drawdown.min():.2%}")
     print(f"Turnover days: {result.count_weight_change_days():.2f}%")
 
-    if args.output:
+    if OUTPUT_CSV:
         output = pd.DataFrame({
             "equity": equity,
             "daily_return": result.r.reindex(equity.index) - 1.0,
         }).join(result.B.add_prefix("weight_"))
-        output.to_csv(args.output, index_label="Date")
-        print(f"Saved daily equity/weights to: {args.output}")
+        output.to_csv(OUTPUT_CSV, index_label="Date")
+        print(f"Saved daily equity/weights to: {OUTPUT_CSV}")
 
     return result
-
 
 if __name__ == "__main__":
     main()
