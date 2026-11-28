@@ -23,7 +23,7 @@ def test_two_and_four_state_regimes_use_only_trailing_market_data():
     r = pd.Series([0.01] * 12 + [-0.02, 0.01, -0.01, 0.02], index=idx)
     two = market_regimes(r, 2)
     four = market_regimes(r, 4)
-    assert two.iloc[10:].notna().all()
+    assert two.iloc[11:].notna().all()
     assert two.iloc[11] == 0  # positive trailing 12-month cumulative return
     assert four.iloc[12] == 1  # slow bull, fast negative: correction
     changed = r.copy()
@@ -68,7 +68,7 @@ def test_oos_weights_start_on_training_end_decision_date_and_keep_cash_residual(
     idx[12] = pd.Timestamp("1961-01-30")
     idx = pd.DatetimeIndex(idx)
     regimes = pd.Series([np.nan] * 11 + [0.0, 1.0] * 6 + [0.0], index=idx)
-    exposures = pd.DataFrame({"A": [1.0, -1.0], "B": [0.5, 0.0]}, index=["A", "B"])
+    exposures = pd.DataFrame([[1.0, -1.0], [0.5, 0.0]], index=["A", "B"], columns=[0, 1])
     weights = build_oos_decision_weights(regimes, exposures, train_end="1961-01-31")
     assert weights.iloc[:12].isna().all().all()
     assert weights.loc[idx[12], "A"] == 0.5
