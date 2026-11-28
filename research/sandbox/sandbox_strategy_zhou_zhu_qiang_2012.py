@@ -439,7 +439,9 @@ def main() -> None:
         print("Run research/sandbox/prepare_zhou_zhu_qiang_2012_data.py first.")
         return
     panel = pd.read_csv(path, parse_dates=["Date"]).set_index("Date")
-    result = ZhouZhuQiang2012GMA(asset_col="ASSET_TR", price_col="PRICE").run(panel, log_progress=False)
+    result = ZhouZhuQiang2012GMA(
+        asset_col="ASSET_TR", price_col="PRICE"
+    ).run(panel, log_progress=False)
     total_returns = (result.r - 1.0).rename("gma_return")
     garch_result = ZhouZhuQiang2012GMA(
         asset_col="ASSET_TR",
@@ -452,7 +454,9 @@ def main() -> None:
     rf_returns = panel["RF"].pct_change()
     asset_returns = panel["ASSET_TR"].pct_change()
     ma_signal = arithmetic_ma_signal(panel["PRICE"], lookback=200).shift(1).fillna(0.0)
-    ma_returns = (ma_signal * asset_returns + (1.0 - ma_signal) * rf_returns).rename("ma200_return")
+    ma_returns = (
+        ma_signal * asset_returns + (1.0 - ma_signal) * rf_returns
+    ).rename("ma200_return")
     comparisons = {
         "GMA constant-vol": performance(total_returns, risk_free_returns=rf_returns),
         "GMA GARCH(1,1)": performance(garch_returns, risk_free_returns=rf_returns),
@@ -461,12 +465,18 @@ def main() -> None:
         "Risk-free": performance(rf_returns, risk_free_returns=rf_returns),
     }
     print("Loaded %s (%s rows)" % (path, len(panel)))
-    print("Proxy-data comparators; GARCH uses a 5-year window and 21-session refits as explicit adaptation settings.")
+    print(
+        "Proxy-data comparators; GARCH uses a 5-year window and 21-session refits as explicit adaptation settings."
+    )
     print("Strategy,CAGR,Sharpe,MaxDD,Volatility")
     for name, stats in comparisons.items():
         print(
             "{},{:.2%},{:.3f},{:.2%},{:.2%}".format(
-                name, stats["cagr"], stats["sharpe"], stats["maxdd"], stats["vol_ann"]
+                name,
+                stats["cagr"],
+                stats["sharpe"],
+                stats["maxdd"],
+                stats["vol_ann"],
             )
         )
 
