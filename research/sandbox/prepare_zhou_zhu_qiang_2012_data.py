@@ -10,7 +10,10 @@ not a CRSP-identical replication:
 - Yahoo Finance ^GSPC close supplies the S&P price index from 1962-07-03 onward.
 - Shiller monthly dividends are accrued evenly across each month's trading days
   to estimate daily S&P total returns after 1962-07-02.
-- Kenneth French daily RF supplies the daily Treasury-bill proxy from 1926-07-01.
+- Existing repository caches data/french_mkt_rf_daily.parquet and
+  data/french_rf_daily.parquet supply Mkt-RF and Treasury-bill returns from 1926.
+  Market total return is reconstructed as Mkt-RF + RF. No duplicate factor
+  download is performed.
 
 Schwert's source explicitly requests academic citation, no redistribution, and
 no commercial use without permission. Yahoo data are not redistributed either.
@@ -18,6 +21,7 @@ no commercial use without permission. Yahoo data are not redistributed either.
 
 from __future__ import annotations
 
+import argparse
 import csv
 import io
 import os
@@ -33,14 +37,9 @@ DATA_DIR = ROOT / "research" / "sandbox" / "data"
 OUTPUT = DATA_DIR / "zhou_zhu_qiang_2012_daily.csv"
 
 SCHWERT_URL = "https://www.billschwert.com/stkdatd.zip"
-FRENCH_URL = (
-    "https://mba.tuck.dartmouth.edu/pages/Faculty/ken.french/ftp/"
-    "F-F_Research_Data_Factors_daily_CSV.zip"
-)
 SHILLER_URL = "https://www.econ.yale.edu/~shiller/data/ie_data.xls"
 
 SCHWERT_CACHE = DATA_DIR / "stkdatd.zip"
-FRENCH_CACHE = DATA_DIR / "F-F_Research_Data_Factors_daily_CSV.zip"
 SHILLER_CACHE = DATA_DIR / "shiller_ie_data.xls"
 
 SAMPLE_END = pd.Timestamp("2011-03-31")
@@ -107,6 +106,39 @@ def parse_schwert_text(source: str) -> pd.DataFrame:
 
 def parse_schwert_file(path: Path) -> pd.DataFrame:
     return parse_schwert_text(_zip_text(path))
+
+
+
+def load_cached_french_factors(data_dir: Path) -> pd.DataFrame:
+    """Reuse the repository's daily French Mkt-RF and RF parquet caches.
+
+    Existing cache values are in percent. Convert to decimal returns and
+    reconstruct market total return as Mkt-RF + RF.
+    """
+    cache_dir = ROOT / "data"
+    mkt_path = cache_dir / "french_mkt_rf_daily.parquet"
+    rf_path = cache_dir / "french_rf_daily.parquet"
+    missing = [str(path) for path in (mkt_path, rf_path) if not path.exists()]
+    if missing:
+        raise FileNotFoundError(
+            "Missing French factor cache(s): %s. Build with "
+            "python data/pull_french_industry_daily.py." % ", ".join(missing)
+        )
+    mkt = pd.read_parquet(mkt_path)
+    rf = pd.read_parquet(rf_path)
+    if "Mkt-RF" not in mkt.columns or "RF" not in rf.columns:
+        raise ValueError("French cache schema mismatch: expected Mkt-RF and RF.")
+    mkt.index = pd.to_datetime(mkt.index).tz_localize(None)
+    rf.index = pd.to_datetime(rf.index).tz_localize(None)
+    joined = pd.concat(
+        [pd.to_numeric(mkt["Mkt-RF"], errors="coerce"),
+         pd.to_numeric(rf["RF"], errors="coerce")],
+        axis=1, join="inner",
+    ).dropna()
+    joined.columns = ["Mkt-RF_pct", "RF_pct"]
+    joined["market_return"] = (joined["Mkt-RF_pct"] + joined["RF_pct"]) / 100.0
+    joined["rf_return"] = joined["RF_pct"] / 100.0
+    return joined[["market_return", "rf_return"]].sort_index()
 
 
 def parse_french_text(source: str) -> pd.DataFrame:
@@ -338,14 +370,26 @@ def build_panel(
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--refresh-shiller", action="store_true",
+        help="redownload Shiller monthly dividend workbook",
+    )
+    args = parser.parse_args()
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    print("Downloading/reading source data (raw files remain local and gitignored)...")
+    print("Reusing existing daily Kenneth French factor caches...")
+    french = load_cached_french_factors(DATA_DIR)
+    print(
+        "French cache: %s -> %s (%d aligned daily rows)"
+        % (french.index.min().date(), french.index.max().date(), len(french))
+    )
+    print("Downloading/reading only the missing historical price/dividend inputs...")
     schwert_path = download_if_missing(SCHWERT_URL, SCHWERT_CACHE)
-    french_path = download_if_missing(FRENCH_URL, FRENCH_CACHE)
+    if args.refresh_shiller and SHILLER_CACHE.exists():
+        SHILLER_CACHE.unlink()
     shiller_path = download_if_missing(SHILLER_URL, SHILLER_CACHE)
 
     schwert = parse_schwert_file(schwert_path)
-    french = parse_french_file(french_path)
     dividends = parse_shiller_file(shiller_path)
     close = download_sp500_close("1962-06-29", "2011-04-01")
     panel = build_panel(schwert, french, dividends, close)
