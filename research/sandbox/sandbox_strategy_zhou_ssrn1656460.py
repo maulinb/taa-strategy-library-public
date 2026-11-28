@@ -301,7 +301,7 @@ def main() -> None:
     panel = pd.read_csv(path, parse_dates=["Date"]).set_index("Date")
     print("Loaded %s (%s rows)" % (path, len(panel)))
     print("SOURCE CLASSIFICATION: %s" % source_label)
-    for decile in ("DECILE_8", "DECILE_9", "DECILE_10"):
+    for decile in PAPER_DECILES:
         print("\n%s\n%s" % (decile, run_sensitivity(panel, decile).round(4).to_string()))
         if all(column in panel.columns for column in ["Mkt-RF", "SMB", "HML", "Mom"]):
             print("\nFACTOR / HAC / COST DIAGNOSTICS: %s" % decile)
