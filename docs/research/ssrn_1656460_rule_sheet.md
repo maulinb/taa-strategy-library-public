@@ -29,7 +29,7 @@ The paper studies NYSE/Amex volatility deciles from July 1963 to December 2009 a
 
 The sandbox module consumes a prepared daily price-index panel with DECILE_1 through DECILE_10 and RF. It does not fabricate CRSP data. Status is **rule implementation / data-dependent reconstruction, not numerical replication**. Module: research/sandbox/sandbox_strategy_zhou_ssrn1656460.py. Tests: tests/test_zhou_ssrn1656460_sandbox.py.
 
-The module reports investable timing CAGR, Sharpe, and maximum drawdown, plus MAP arithmetic annualized mean/volatility. MAP CAGR and MAP drawdown are diagnostics on a zero-cost difference series, not the paper's factor-model alpha.
+The module reports investable timing CAGR, Sharpe, and maximum drawdown, plus MAP arithmetic annualized mean, volatility, and Sharpe. MAP is a zero-cost difference series, so its statistics are not the investable portfolio's CAGR or drawdown.
 
 ## Execution convention
 
