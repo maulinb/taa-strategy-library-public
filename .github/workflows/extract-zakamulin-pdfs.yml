@@ -36,18 +36,18 @@ jobs:
           pdfs = sorted(root.glob("*.pdf"))
           for pdf in pdfs:
               doc = fitz.open(pdf)
-              text = "\\n\\n".join(page.get_text("text") for page in doc)
+              text = "\n\n".join(page.get_text("text") for page in doc)
               metadata = doc.metadata or {}
               target = out / (pdf.stem + ".txt")
               target.write_text(
-                  f"FILE: {pdf.name}\\nPAGES: {len(doc)}\\n"
-                  f"TITLE: {metadata.get('title', '')}\\n"
-                  f"AUTHOR: {metadata.get('author', '')}\\n\\n{text}",
+                  f"FILE: {pdf.name}\nPAGES: {len(doc)}\n"
+                  f"TITLE: {metadata.get('title', '')}\n"
+                  f"AUTHOR: {metadata.get('author', '')}\n\n{text}",
                   encoding="utf-8",
               )
               index.append(f"- {pdf.name}: {len(doc)} pages, {len(text)} characters")
               print(f"Extracted {pdf.name}: {len(doc)} pages, {len(text)} chars")
-          (out / "INDEX.md").write_text("\\n".join(index) + "\\n", encoding="utf-8")
+          (out / "INDEX.md").write_text("\n".join(index) + "\n", encoding="utf-8")
           print(f"TOTAL_PDFS={len(pdfs)}")
           PY
       - name: Upload extracted paper text
