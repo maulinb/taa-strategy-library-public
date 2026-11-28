@@ -81,3 +81,7 @@ Do not use a generic inverse-volatility target as a substitute for the paper's f
 ## Status
 
 **Specification only; no code started.** The accessible abstract establishes a clear and testable risk-timing hypothesis, but the exact forecast horizon, realized-volatility estimator, exposure mapping, and recursive estimation rules require full-text extraction. Keep any implementation in `research/sandbox/` until those details are verified.
+
+## Full-text verification (2026-11-28)
+
+The 48-page PDF is now extracted and read. Momentum is the sum of the current and prior 11 monthly market excess returns; realized monthly volatility is the square root of summed squared daily market excess returns within the calendar month. The trading volatility model is realized log-GARCH-X: `log RV²_(t+1)=c+rho log RV²_t+alpha log z²_t+beta_M M_t+beta_r r_t`, with `z_t=(r_t-mu_hat)/RV_t`. OOS is Jan 1995-Dec 2025 after initial training Jan 1927-Dec 1994; model is re-estimated annually using an expanding window. Long-only Momentum has weight 1{M_t>0}; long-short has sign(M_t). Model-implied volatility weight is inverse forecast variance, scaled to target average exposure, clipped to [0,1.5]. Paper-reported OOS Sharpe: volatility timing 0.757; long-only Momentum 0.735; long-short Momentum 0.551; buy-and-hold 0.610. See [four-paper full-text audit](zakamulin_four_papers_fulltext_audit_20261128.md).
