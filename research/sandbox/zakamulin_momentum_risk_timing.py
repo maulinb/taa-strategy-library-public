@@ -158,6 +158,7 @@ def _ols_fit_with_training_scale(
     predictors: pd.DataFrame,
     log_rv2: pd.Series,
     cutoff: pd.Timestamp,
+    train_start: str | pd.Timestamp = TRAIN_START,
     target_average_exposure: float = TARGET_AVERAGE_EXPOSURE,
 ) -> tuple[np.ndarray, float, int]:
     """Fit OLS for y_(t+1) and calibrate inverse-variance scale in-sample."""
