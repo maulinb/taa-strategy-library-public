@@ -149,3 +149,33 @@ The most useful first library implementation is a factorial research suite on th
 - SSRN 6910478 now has a full-text sandbox implementation and completed January 1995–December 2025 OOS backtest. Volatility timing reproduces the paper's mean excess return/volatility/Sharpe at 7.20%/9.48%/0.759 versus 7.18%/9.48%/0.757; the three directional benchmarks also match closely. Focused tests passed. Repository-only extra diagnostics: volatility timing CAGR 9.54%, MaxDD -17.33%; long-only momentum CAGR 11.22%, MaxDD -20.06%; buy-and-hold MaxDD -50.14%.
 - SSRN 7318318 now has a paper-faithful ten-dataset sandbox implementation, daily French data builder, ten strategy variants, six-factor alpha calculation, focused tests, and a French-data backtest workflow. The backtest is pending; no ten-dataset performance result is claimed yet. The separate 30-industry implementation is only a single-universe extension, not a paper dataset.
 - Existing production strategies and original historical results remain untouched. New implementations stay in `research/sandbox/` until parity, robustness, and review are complete.
+
+
+## Ten-dataset replication run completed (2026-11-28)
+
+GitHub Actions run [46193066358](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46193066358) completed successfully on `main`. It rebuilt the French factor/industry caches, reran the 6792618, 6376479, and 6910478 validations, and completed the paper-faithful ten-dataset SSRN 7318318 experiment. The 25-file report/cache artifact is [zakamulin-6792618-backtest-and-french-caches](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46193066358/artifacts/15282587525).
+
+### SSRN 7318318 — main OOS 1990-01 through 2025-12
+
+Arithmetic averages across the ten Kenneth French datasets (not a pooled portfolio):
+
+| Variant | CAGR | Mean excess | Volatility | Sharpe | Six-factor alpha | Max drawdown |
+|---|---:|---:|---:|---:|---:|---:|
+| Buy and hold | 11.33% | 9.48% | 16.46% | 0.578 | 0.08% | -53.10% |
+| Buy and hold + volatility timing | 8.07% | 5.54% | 9.21% | 0.606 | -0.00% | -19.80% |
+| Own momentum long-only | 9.44% | 7.00% | 11.19% | 0.630 | 0.27% | -21.98% |
+| Own momentum long-only + volatility timing | 7.21% | 4.57% | 7.34% | 0.626 | 0.27% | -14.53% |
+| Market momentum long-only | 11.05% | 8.72% | 13.13% | 0.669 | 0.90% | -31.40% |
+| Market momentum long-only + volatility timing | 7.99% | 5.37% | 8.23% | 0.657 | 0.50% | -19.95% |
+| Market momentum long-short | 9.66% | 7.96% | 16.57% | 0.484 | 1.72% | -48.74% |
+| Market momentum long-short + volatility timing | 7.71% | 5.20% | 9.27% | 0.565 | 1.00% | -26.50% |
+
+The market-momentum long-only variant has the highest mean Sharpe among the tested directional strategies (0.669), while market-momentum long-short has the highest mean six-factor alpha (1.72%). Volatility timing materially lowers drawdowns and volatility, but also lowers CAGR; it does not improve the already-strong market-momentum long-only Sharpe in this run (0.657 vs 0.669). This is a useful trade-off, not an unconditional improvement.
+
+Full-sample 1963-2025 averages and per-dataset results are retained in the CSV/TXT artifact. These figures are the implementation's independent backtest results, not a claim that every paper table has been exactly replicated. The study's daily EWMA estimate, signal lag, ten-universe construction, and factor regressions remain subject to a final source-to-code parity review.
+
+### Zhou, Zhu & Qiang (2012) data builder
+
+The proxy-data rebuild passed in [run 46193111959](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46193111959). It produced 22,441 daily rows from 1926-07-01 through 2011-03-31 and 22,242 valid ex-dividend signal-price observations. The source panel is explicitly a Dow/S&P + Schwert + Shiller + French RF proxy, **not** a CRSP-exact replication. The fix bounds post-1962 dividend reconstruction to the requested paper sample so the shared S&P cache's later dates do not demand out-of-sample dividend observations.
+
+The focused GMA/data tests passed in that run. Strict Ruff separately found two unused imports in the data builder; they were removed in commit `3c1d081`, and its follow-up code-quality run is pending.
