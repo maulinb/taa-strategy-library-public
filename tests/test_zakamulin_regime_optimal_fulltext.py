@@ -33,11 +33,11 @@ def test_two_and_four_state_regimes_use_only_trailing_market_data():
 
 
 def test_optimal_exposure_uses_mean_over_second_moment_and_clips_short_at_minus_one():
-    idx = pd.date_range("1960-01-31", periods=9, freq="ME")
+    idx = pd.date_range("1960-01-31", periods=8, freq="ME")
     # Regime labels are observed at each date; return at t is conditioned on t-1.
-    regimes = pd.Series([0, 0, 0, 0, 1, 1, 1, 1, 1], index=idx, dtype=float)
+    regimes = pd.Series([0, 0, 0, 1, 1, 1, 1, 1], index=idx, dtype=float)
     returns = pd.DataFrame(
-        {"A": [0.0, 0.10, 0.20, 0.10, -0.10, -0.20, -0.10, -0.20, 0.0]},
+        {"A": [0.0, 0.10, 0.20, 0.10, -0.10, -0.20, -0.10, -0.20]},
         index=idx,
     )
     exposure, counts = estimate_regime_exposures(
