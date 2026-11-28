@@ -162,6 +162,8 @@ def _ols_fit_with_training_scale(
     target_average_exposure: float = TARGET_AVERAGE_EXPOSURE,
 ) -> tuple[np.ndarray, float, int]:
     """Fit OLS for y_(t+1) and calibrate inverse-variance scale in-sample."""
+    if not np.isfinite(target_average_exposure) or target_average_exposure <= 0.0:
+        raise ValueError("target_average_exposure must be finite and positive.")
     y_next = log_rv2.shift(-1).reindex(predictors.index)
     train_mask = (predictors.index < cutoff) & (predictors.index >= pd.Timestamp(train_start))
     train_mask &= predictors.notna().all(axis=1) & y_next.notna()
@@ -201,7 +203,7 @@ def build_decision_weights(
     if mode not in MODE_REGISTRY:
         raise ValueError(f"Unknown mode: {mode}")
     r = monthly_excess.astype(float).sort_index()
-    rv = realized_vol.reindex(r.index).astype(float)
+    rv = realized_vol.astype(float).sort_index()
     if not r.index.equals(rv.index):
         raise ValueError("Monthly market excess and realized-volatility indexes must match.")
     log_rv2 = np.log(rv.pow(2).where(rv > 0.0))
