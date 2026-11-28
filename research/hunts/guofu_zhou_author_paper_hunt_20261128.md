@@ -9,11 +9,11 @@ This is not Valeriy Zakamulin. Do not attribute Zakamulin's moving-average paper
 ## Existing implementations / avoid duplication
 - Han, Liu, Xu & Zhou, **“Sharpe Ratio Timing with Stop Loss and Reentry”**, SSRN 5511318: already implemented in `research/sandbox/sandbox_strategy_ssrn5511318.py`. It remains a reconstruction pending a matched original data vintage.
 - Han, Zhou & Zhu (2016), **“A Trend Factor: Any Economic Gains from Using Information over Investment Horizons?”**: already implemented as `strategy_trendfactor.py`.
-- `research/sandbox/sandbox_strategy_stoplossmom.py` implements a related but distinct cross-sectional stop-loss momentum strategy; do not treat it as a replication of Han, Zhou & Zhu's momentum crash paper.
+- `research/sandbox/sandbox_strategy_slmom.py` and `research/sandbox/sandbox_strategy_stoplossmom.py` implement the Han, Zhou & Zhu (2016) 15% stop-loss rule as part of a later Sadaqat et al. (2026) US-PIT adaptation, with alternative stop execution assumptions. They are not a full CRSP 1926–2013 replication of the original Han-Zhou-Zhu study; do not duplicate the rule without a clear reason.
 - `strategy_maxsharpe.py` is an AllocateSmartly tangency-portfolio reconstruction, not Sharpe-ratio market timing.
 
 ## Candidate paper queue
-1. **Han, Zhou & Zhu — “Taming Momentum Crashes: A Simple Stop-Loss Strategy”**, SSRN 2407199. Potential cross-sectional stock momentum implementation. Paper reports reductions in worst momentum losses; not a direct ETF TAA algorithm. Inspect exact rules, universe, portfolio construction, and costs before coding.
+1. **Han, Zhou & Zhu — “Taming Momentum Crashes: A Simple Stop-Loss Strategy”**, SSRN 2407199. The 15% stop mechanism is already represented in `sandbox_strategy_slmom.py` / `sandbox_strategy_stoplossmom.py`; a separate original-sample CRSP replication would only be worthwhile if CRSP data and original portfolio construction can be matched. Not a direct ETF TAA algorithm.
    https://ssrn.com/abstract=2407199
 2. **Han, Yang & Zhou — “A New Anomaly: The Cross-Sectional Profitability of Technical Analysis”**, SSRN 1656460. Moving-average timing applied to volatility-sorted portfolios; a distinct candidate with potential portfolio-level timing application.
    https://ssrn.com/abstract=1656460
