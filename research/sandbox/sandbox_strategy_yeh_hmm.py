@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# ruff: noqa: I001  # sys.path bootstrap intentionally separates local imports
 # -*- coding: utf-8 -*-
 """
 YEH REGIME-SWITCHING TACTICAL ASSET ALLOCATION (2026)
