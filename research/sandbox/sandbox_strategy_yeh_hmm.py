@@ -493,6 +493,9 @@ def _load_author_snapshot():
 
 def _monthly_performance(daily_returns, monthly_rf):
     """Paper-style monthly statistics from compounded daily strategy returns."""
+    # AlgoResult keeps a synthetic flat row on the first signal date; the
+    # first investable return is the following trading day (the next month).
+    daily_returns = daily_returns.iloc[1:]
     monthly = (1.0 + daily_returns).resample("ME").prod() - 1.0
     idx = monthly.index.intersection(monthly_rf.dropna().index)
     monthly, rf = monthly.loc[idx], monthly_rf.loc[idx]
