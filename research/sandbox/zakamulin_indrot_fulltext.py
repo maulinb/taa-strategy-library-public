@@ -309,22 +309,35 @@ def main():
         for mode in MODE_REGISTRY:
             algo = ZakamulinIndustryRotationFullText(mode=mode, universe=universe)
             result = algo.run(None, log_progress=False)
-            oos_equity = result.equity.loc[OOS_START:OOS_END]
-            stats = monthly_stats_v2(oos_equity)
+            industries, _, rf = algo.load_inputs(universe)
+            oos_returns = result.r.loc[OOS_START:OOS_END] - 1.0
+            oos_rf = rf.reindex(oos_returns.index)
+            excess_returns = oos_returns - oos_rf
+            stats = monthly_stats_v2(result.equity.loc[OOS_START:OOS_END])
+            annualized_mean_excess = float(excess_returns.mean() * 12.0)
+            annualized_vol = float(oos_returns.std(ddof=1) * np.sqrt(12.0))
+            excess_sharpe = annualized_mean_excess / annualized_vol if annualized_vol > 0 else np.nan
             print(
                 f"{result.mode:52s} {stats['Start']} -> {stats['End']} "
-                f"CAGR={stats['CAGR']:.2%} Vol={stats['Vol']:.2%} "
-                f"Sharpe={stats['Sharpe']:.2f} MaxDD={stats['MaxDD']:.2%}"
+                f"CAGR={stats['CAGR']:.2%} MeanExcess={annualized_mean_excess:.2%} "
+                f"Vol={annualized_vol:.2%} SharpeExcess={excess_sharpe:.2f} "
+                f"MaxDD={stats['MaxDD']:.2%}"
             )
 
-        industries, _, _ = ZakamulinIndustryRotationFullText.load_inputs(universe)
+        industries, _, rf = ZakamulinIndustryRotationFullText.load_inputs(universe)
+        passive_returns = industries.mean(axis=1).loc[OOS_START:OOS_END]
+        passive_excess = passive_returns - rf.reindex(passive_returns.index)
         passive_equity = (1.0 + industries.mean(axis=1)).cumprod().loc[OOS_START:OOS_END]
         passive = monthly_stats_v2(passive_equity)
+        passive_mean_excess = float(passive_excess.mean() * 12.0)
+        passive_vol = float(passive_returns.std(ddof=1) * np.sqrt(12.0))
+        passive_sharpe = passive_mean_excess / passive_vol if passive_vol > 0 else np.nan
         print(
             f"{'passive_equal_weight_' + universe + 'industries':52s} "
             f"{passive['Start']} -> {passive['End']} "
-            f"CAGR={passive['CAGR']:.2%} Vol={passive['Vol']:.2%} "
-            f"Sharpe={passive['Sharpe']:.2f} MaxDD={passive['MaxDD']:.2%}"
+            f"CAGR={passive['CAGR']:.2%} MeanExcess={passive_mean_excess:.2%} "
+            f"Vol={passive_vol:.2%} SharpeExcess={passive_sharpe:.2f} "
+            f"MaxDD={passive['MaxDD']:.2%}"
         )
 
 
