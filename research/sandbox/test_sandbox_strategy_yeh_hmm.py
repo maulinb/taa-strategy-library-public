@@ -80,14 +80,22 @@ def test_monthly_features_use_last_trading_day_index():
 def test_monthly_features_survive_missing_macro_daily_rows():
     dates = pd.bdate_range("2023-01-02", "2023-04-28")
     n = len(dates)
-    prices = pd.DataFrame({
-        "SPY": 100 * np.exp(np.arange(n) * 0.0002),
-        "TLT": 100 * np.exp(np.arange(n) * 0.0001),
-        "GLD": 100 * np.exp(np.arange(n) * 0.00015),
-    }, index=dates)
-    macro = pd.DataFrame({
-        "^VIX": 20.0, "^TNX": 4.0, "^IRX": 3.0,
-    }, index=dates)
+    prices = pd.DataFrame(
+        {
+            "SPY": 100 * np.exp(np.arange(n) * 0.0002),
+            "TLT": 100 * np.exp(np.arange(n) * 0.0001),
+            "GLD": 100 * np.exp(np.arange(n) * 0.00015),
+        },
+        index=dates,
+    )
+    macro = pd.DataFrame(
+        {
+            "^VIX": 20.0,
+            "^TNX": 4.0,
+            "^IRX": 3.0,
+        },
+        index=dates,
+    )
     macro.loc[dates[:6], ["^TNX", "^IRX"]] = np.nan
     returns, features, _ = _monthly_inputs(prices, macro)
     assert len(returns) == 3
