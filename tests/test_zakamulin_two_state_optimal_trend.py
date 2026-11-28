@@ -70,3 +70,55 @@ def test_paper_closed_form_performance_uses_finite_weighted_moments():
     assert np.isfinite(result["sharpe"])
     assert np.isfinite(result["alpha"])
     assert -1.0 <= result["indicator_correlation"] <= 1.0
+
+
+
+def test_sample_autocorrelation_does_not_bridge_missing_calendar_months():
+    import pandas as pd
+
+    from research.sandbox.zakamulin_two_state_optimal_trend import sample_autocorrelations
+
+    idx = pd.date_range("2000-01-31", periods=8, freq="ME")
+    values = pd.Series([1.0, 2.0, 3.0, np.nan, 100.0, 101.0, 102.0, 103.0], index=idx)
+    rho = sample_autocorrelations(values, n_lags=2)
+    without_gap = values.dropna()
+    naive_lag1 = np.corrcoef(without_gap.iloc[1:], without_gap.iloc[:-1])[0, 1]
+    assert np.isfinite(rho[1])
+    assert not np.isclose(rho[1], naive_lag1)
+
+
+def test_empirical_optimizer_respects_sum_to_one_constraint():
+    import pandas as pd
+
+    from research.sandbox.zakamulin_two_state_optimal_trend import (
+        optimize_empirical_trend_weights,
+    )
+
+    idx = pd.date_range("1880-01-31", periods=600, freq="ME")
+    t = np.arange(len(idx), dtype=float)
+    returns = pd.Series(0.006 + 0.025 * np.sin(t / 9.0) + 0.008 * np.cos(t / 23.0), index=idx)
+    rf = pd.Series(0.002, index=idx)
+    weights, phi, rho, stats = optimize_empirical_trend_weights(
+        returns, rf, n_lags=10, objective="sharpe"
+    )
+    assert len(weights) == 10
+    assert len(phi) == 10
+    assert len(rho) == 11
+    assert np.isclose(weights.sum(), 1.0, atol=1e-6)
+    assert np.isfinite(stats["sharpe"])
+
+
+def test_monthly_weight_rule_applies_signal_to_following_month():
+    import pandas as pd
+
+    from research.sandbox.zakamulin_two_state_optimal_trend import apply_monthly_weight_rule
+
+    idx = pd.date_range("2000-01-31", periods=5, freq="ME")
+    returns = pd.Series([0.1, 0.1, -0.1, 0.1, -0.1], index=idx)
+    rf = pd.Series(0.0, index=idx)
+    weights = np.array([1.0])
+    result = apply_monthly_weight_rule(returns, rf, weights)
+    assert np.isnan(result.iloc[0])
+    assert np.isclose(result.iloc[1], 0.1)
+    assert np.isclose(result.iloc[2], 0.1)
+    assert np.isclose(result.iloc[3], 0.0)
