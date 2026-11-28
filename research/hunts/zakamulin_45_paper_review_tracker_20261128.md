@@ -122,3 +122,11 @@ A detailed second-candidate specification is now recorded in `research/hunts/zak
 ## Cross-branch audit update (2026-11-28)
 
 A separate audit records that SSRN 6792618 and 6376479 already have production-path reconstructions in the repository. It identifies the one-variable vs three-variable 6792618 discrepancy, execution-lag/accounting mismatches in both existing strategies, and the next distinct candidate (SSRN 7318318). See [Zakamulin existing-implementation audit](zakamulin_existing_implementation_audit_20261128.md). These existing implementations remain labeled reconstructions; no claim of paper-faithful replication is made.
+
+
+## Cross-branch audit and next candidate (2026-11-28)
+
+- Existing main-path implementations for SSRN 6792618 and SSRN 6376479 were found and compared with their specs/tests. Both are labeled reconstructions, not verified replications. Their specs already flag monthly execution-lag/accounting mismatches; 6792618 additionally has a one-variable-vs-three-variable specification discrepancy and an 89-vs-96 neighbour-count discrepancy. Details: [existing-implementation audit](zakamulin_existing_implementation_audit_20261128.md).
+- The 6792618 sandbox three-variable prototype is retained only as a research comparator. Do not duplicate or promote it until the full paper resolves the market-state definition.
+- SSRN 7318318 is now the next distinct candidate. A detailed extraction/implementation specification is recorded in [the common-signal TSMOM spec](zakamulin_7318318_common_signal_tsmom_spec.md). It is specification-only; no formulas have been invented and no code has been started.
+- Current research branch HEAD after these documentation commits: `12c95f0eb69615df4462625e2696ebdc9d328928`.
