@@ -105,3 +105,13 @@ def test_class_uses_base_algo_run_and_monthly_single_execution_lag(monkeypatch):
     w = result.B.loc[decision, "MARKET"]
     expected = rf.loc[execution] + w * r.loc[execution]
     assert np.isclose(result.r.loc[execution], expected, atol=1e-10)
+
+def test_momentum_benchmarks_do_not_depend_on_realized_volatility_availability():
+    r, rv = _synthetic_monthly_inputs()
+    rv.loc[rv.index >= pd.Timestamp("1994-12-31")] = np.nan
+    weights, _ = build_decision_weights(
+        r, rv, "zakamulin_6910478_momentum_longonly"
+    )
+    assert weights.loc[pd.Timestamp("1994-12-31"):,"MARKET"].notna().any()
+    assert weights.loc[pd.Timestamp("1994-12-31"):,"CASH"].notna().any()
+
