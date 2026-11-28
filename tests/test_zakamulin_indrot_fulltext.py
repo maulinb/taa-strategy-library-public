@@ -1,7 +1,9 @@
 import numpy as np
 import pandas as pd
 
+from data.pull_french_ff3_monthly import parse_monthly_factors
 from research.sandbox.zakamulin_indrot_fulltext import (
+    ZakamulinIndustryRotationFullText,
     build_decision_weights,
     market_state_features,
     nearest_state_indices,
@@ -105,3 +107,43 @@ def test_long_only_extension_keeps_cash_residual_and_is_not_paper_baseline():
     assert row[["B", "D"]].abs().sum() == 0.0
     assert row["CASH"] == 0.0
     assert np.isclose(row.sum(), 1.0)
+
+
+def test_ff3_monthly_parser_preserves_1926_start_and_skips_annual_rows():
+    source = """French Data Library
+,Mkt-RF,SMB,HML,RF
+192607,2.96,-2.56,-2.43,0.22
+192608,2.64,-1.17,3.82,0.25
+
+Annual Factors:
+1926,10.12,3.45,-1.25,2.90
+"""
+    factors = parse_monthly_factors(source)
+    assert list(factors.columns) == ["Mkt-RF", "SMB", "HML", "RF"]
+    assert factors.index[0] == pd.Timestamp("1926-07-01")
+    assert factors.shape == (2, 4)
+
+
+def test_strategy_uses_base_algo_run_and_monthly_execution_lag(monkeypatch):
+    idx = pd.date_range("1980-01-31", periods=620, freq="ME")
+    rng = np.random.default_rng(31)
+    industries = pd.DataFrame(rng.normal(0.01, 0.04, (len(idx), 4)), index=idx)
+    market_excess = pd.Series(rng.normal(0.005, 0.03, len(idx)), index=idx)
+    rf = pd.Series(0.001, index=idx)
+
+    monkeypatch.setattr(
+        ZakamulinIndustryRotationFullText,
+        "load_inputs",
+        staticmethod(lambda: (industries, market_excess, rf)),
+    )
+    algo = ZakamulinIndustryRotationFullText()
+    assert "run" not in type(algo).__dict__
+    assert "run_daily_direct" in type(algo).__dict__
+
+    result = algo.run(None, log_progress=False)
+    assert algo._last_result is result
+    assert result.B.dropna().index[0] == idx[479]
+    assert result.B.dropna().index[-1] == idx[-1]
+    # AlgoResult applies the one and only execution lag internally.
+    expected = ((result.X.iloc[480] - 1.0) * result.B.iloc[479]).sum() + 1.0
+    assert np.isclose(result.r.iloc[480], expected - result.fees.iloc[480].sum())
