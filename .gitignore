@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+plots/
+*.png
+*.lock
+*.log
+.env
+*.env
+data/checkpoint/
+data/archives/
+*.tar.gz
+data/equity_curves*.parquet
+data/data_report*.csv
+data/all_strategies_omitted*.csv
+data/final_summary_report*
