@@ -49,7 +49,7 @@ class TestZhou2012DataSources(unittest.TestCase):
     def test_cached_sp500_close_loader(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "GSPC_daily.csv"
-            path.write_text("Date,GSPC\\n1950-01-03,16.66\\n1950-01-04,16.85\\n")
+            path.write_text("Date,GSPC\n1950-01-03,16.66\n1950-01-04,16.85\n")
             close = load_cached_sp500_close(Path(tmp))
             self.assertEqual(len(close), 2)
             self.assertAlmostEqual(close.iloc[0], 16.66)
@@ -57,7 +57,7 @@ class TestZhou2012DataSources(unittest.TestCase):
     def test_cached_shiller_dividend_loader(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "kumarmargin_shiller.csv"
-            path.write_text("date,P,D\\n1926-07-31,15.0,0.42\\n1926-08-31,15.1,0.43\\n")
+            path.write_text("date,P,D\n1926-07-31,15.0,0.42\n1926-08-31,15.1,0.43\n")
             dividends = load_cached_shiller_dividends(Path(tmp))
             self.assertEqual(dividends.index.tolist(), ["1926-07", "1926-08"])
             self.assertAlmostEqual(dividends.loc["1926-07"], 0.42)
