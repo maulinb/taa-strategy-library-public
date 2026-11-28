@@ -253,6 +253,172 @@ def estimate_garch_gma_coefficients(
     )
 
 
+
+def estimate_full_sample_gma_coefficients(
+    excess_returns: pd.Series,
+    signal: pd.Series,
+    conditional_variance: pd.Series | None = None,
+) -> dict[str, float]:
+    """Estimate the paper's *full-sample* unconditional GMA moments.
+
+    Zhou, Zhu & Qiang (2012) explicitly estimate long-term moments using the
+    full 1926-2011 sample and use GARCH(1,1) for conditional variances. This
+    retrospective estimator reproduces that research design; it is not
+    point-in-time tradable. Each realized return r[t] is paired with the
+    signal eta[t-1] known before that return.
+
+    If conditional_variance is supplied, v1=E[h[t]], v2=v12=E[eta[t-1]h[t]]
+    for a binary signal. Otherwise the constant-volatility simplification
+    v1=Var(r), v2=v12=E[eta]*v1 is used.
+    """
+    r = pd.to_numeric(excess_returns, errors="coerce").astype(float)
+    eta = pd.to_numeric(signal, errors="coerce").shift(1).astype(float)
+    values = {"r": r, "eta": eta}
+    if conditional_variance is not None:
+        values["h"] = pd.to_numeric(conditional_variance, errors="coerce").astype(float)
+    paired = pd.DataFrame(values).replace([np.inf, -np.inf], np.nan).dropna()
+    if paired.empty:
+        raise ValueError("No complete full-sample return/signal observations.")
+    if not paired["eta"].isin([0.0, 1.0]).all():
+        raise ValueError("The paper's GMA signal must be binary (0 or 1).")
+    m1 = float(paired["r"].mean())
+    m2 = float((paired["eta"] * paired["r"]).mean())
+    p = float(paired["eta"].mean())
+    if conditional_variance is None:
+        v1 = float(paired["r"].var(ddof=1))
+        v2 = p * v1
+    else:
+        if (paired["h"] <= 0.0).any():
+            raise ValueError("Conditional variances must be positive.")
+        v1 = float(paired["h"].mean())
+        v2 = float((paired["eta"] * paired["h"]).mean())
+    v12 = v2
+    determinant = v1 * v2 - v12**2
+    if not np.isfinite(determinant) or determinant <= 1e-14:
+        raise ValueError("GMA moment matrix is singular; inspect signal and variance data.")
+    return {
+        "m1": m1,
+        "m2": m2,
+        "p": p,
+        "v1": v1,
+        "v2": v2,
+        "v12": v12,
+        "determinant": determinant,
+        "xi_fix_unit_gamma": (m1 * v2 - m2 * v12) / determinant,
+        "xi_mv_unit_gamma": (m2 * v1 - m1 * v12) / determinant,
+        "fixed_weight_unit_gamma": m1 / v1,
+        "observations": float(len(paired)),
+    }
+
+
+def full_sample_gma_weights(
+    panel: pd.DataFrame,
+    asset_col: str = "SPY",
+    lookback: int = 200,
+    gamma: float = 4.0,
+    constrain: bool = True,
+    conditional_variance: pd.Series | None = None,
+    price_col: str | None = None,
+) -> tuple[pd.DataFrame, dict[str, float]]:
+    """Build the paper's retrospective fixed-coefficient GMA weight series.
+
+    The full sample is used to estimate the coefficients, exactly as described
+    in Section 3 of the paper. Do not use this function for live signals or
+    out-of-sample performance claims; use gma_weights() for the causal variant.
+    """
+    if not np.isfinite(gamma) or gamma <= 0.0:
+        raise ValueError("gamma must be positive and finite.")
+    data = validate_panel(panel, asset_col, price_col)
+    signal_prices = data[price_col] if price_col else data[asset_col]
+    signal = arithmetic_ma_signal(signal_prices, lookback)
+    excess = data[asset_col].pct_change() - data["RF"].pct_change()
+    coeff = estimate_full_sample_gma_coefficients(
+        excess, signal, conditional_variance=conditional_variance
+    )
+    risky = (
+        coeff["xi_fix_unit_gamma"] + coeff["xi_mv_unit_gamma"] * signal
+    ) / gamma
+    risky = risky.where(signal.notna(), 0.0)
+    if constrain:
+        risky = risky.clip(0.0, 1.0)
+    weights = pd.DataFrame(
+        {asset_col: risky, "RF": 1.0 - risky}, index=data.index
+    )
+    return weights, coeff
+
+
+def full_sample_paper_backtest(
+    panel: pd.DataFrame,
+    lookbacks: tuple[int, ...] = (20, 200, 250),
+    gammas: tuple[float, ...] = (4.0, 7.0, 10.0),
+    garch_window: int = 1260,
+    garch_refit_every: int = 21,
+) -> pd.DataFrame:
+    """Reproduce Table 1's full-sample GMA / pure-MA / fixed-rule comparison.
+
+    This is a retrospective paper-style replication, not an OOS test. GARCH
+    uses a five-year rolling estimation window and 21-session refits because
+    the paper specifies rolling GARCH(1,1) estimates but not these settings.
+    """
+    data = validate_panel(panel, "ASSET_TR", "PRICE")
+    asset_ret = data["ASSET_TR"].pct_change()
+    rf_ret = data["RF"].pct_change()
+    excess = asset_ret - rf_ret
+    h = estimate_garch11_variance(
+        excess,
+        min_observations=252,
+        window=garch_window,
+        refit_every=garch_refit_every,
+    )
+    rows: list[dict[str, float | str]] = []
+    for lookback in lookbacks:
+        signal = arithmetic_ma_signal(data["PRICE"], lookback)
+        coeff = estimate_full_sample_gma_coefficients(
+            excess, signal, conditional_variance=h
+        )
+        for gamma in gammas:
+            fixed_weight = float(np.clip(coeff["fixed_weight_unit_gamma"] / gamma, 0.0, 1.0))
+            fixed_returns = fixed_weight * asset_ret + (1.0 - fixed_weight) * rf_ret
+            pure_ma_weight = signal.shift(1).fillna(0.0)
+            pure_ma_returns = pure_ma_weight * asset_ret + (1.0 - pure_ma_weight) * rf_ret
+            gma_weight = (
+                coeff["xi_fix_unit_gamma"] + coeff["xi_mv_unit_gamma"] * signal
+            ) / gamma
+            gma_weight = gma_weight.where(signal.notna(), 0.0).clip(0.0, 1.0).shift(1)
+            gma_returns = gma_weight * asset_ret + (1.0 - gma_weight) * rf_ret
+            for strategy, returns in (
+                ("GMA", gma_returns),
+                ("Pure MA", pure_ma_returns),
+                ("Fixed", fixed_returns),
+            ):
+                stats = performance(returns, risk_free_returns=rf_ret)
+                valid = pd.concat([returns, rf_ret], axis=1).dropna()
+                mean_ann = float(valid.iloc[:, 0].mean() * 252.0)
+                variance_ann = float(valid.iloc[:, 0].var(ddof=1) * 252.0)
+                ce_ann = mean_ann - 0.5 * gamma * variance_ann
+                rows.append(
+                    {
+                        "lookback": float(lookback),
+                        "gamma": float(gamma),
+                        "strategy": strategy,
+                        "mean_ann": mean_ann,
+                        "std_ann": stats["vol_ann"],
+                        "ce_ann": ce_ann,
+                        "sharpe": stats["sharpe"],
+                        "maxdd": stats["maxdd"],
+                        "average_equity_weight": float(
+                            (gma_weight if strategy == "GMA" else
+                             pure_ma_weight if strategy == "Pure MA" else
+                             pd.Series(fixed_weight, index=data.index)).mean()
+                        ),
+                        "xi_fix": coeff["xi_fix_unit_gamma"] / gamma,
+                        "xi_mv": coeff["xi_mv_unit_gamma"] / gamma,
+                        "fixed_weight": fixed_weight,
+                        "moment_observations": coeff["observations"],
+                    }
+                )
+    return pd.DataFrame(rows)
+
 def gma_weights(
     panel: pd.DataFrame,
     asset_col: str = "SPY",
@@ -459,7 +625,7 @@ def main() -> None:
         "Risk-free": performance(rf_returns, risk_free_returns=rf_returns),
     }
     print("Loaded %s (%s rows)" % (path, len(panel)))
-    print("Proxy-data comparators; GARCH uses a 5-year window and 21-session refits as explicit adaptation settings.")
+    print("CAUSAL POINT-IN-TIME ADAPTATION (not the paper's full-sample estimator)")
     print("Strategy,CAGR,Sharpe,MaxDD,Volatility")
     for name, stats in comparisons.items():
         print(
@@ -471,6 +637,14 @@ def main() -> None:
                 stats["vol_ann"],
             )
         )
+
+    print("\\nPAPER-STYLE FULL-SAMPLE TABLE 1 RECONSTRUCTION")
+    print("WARNING: coefficients use the full 1926-2011 sample, as in the paper; this is retrospective, not OOS.")
+    paper_table = full_sample_paper_backtest(panel)
+    print(paper_table.to_string(index=False, float_format=lambda value: f"{value:.4f}"))
+    output = os.path.join(ROOT, "research", "sandbox", "results")
+    os.makedirs(output, exist_ok=True)
+    paper_table.to_csv(os.path.join(output, "zhou_2012_table1_full_sample.csv"), index=False)
 
 
 if __name__ == "__main__":
