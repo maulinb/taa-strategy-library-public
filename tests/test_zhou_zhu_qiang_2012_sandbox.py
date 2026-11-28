@@ -1,0 +1,92 @@
+import os
+import sys
+import unittest
+
+import numpy as np
+import pandas as pd
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+from research.sandbox.sandbox_strategy_zhou_zhu_qiang_2012 import (
+    ZhouZhuQiang2012GMA,
+    arithmetic_ma_signal,
+    estimate_constant_vol_coefficients,
+    gma_weights,
+)
+
+
+def sample_panel(n=900):
+    idx = pd.bdate_range("2000-01-03", periods=n)
+    rng = np.random.default_rng(2012)
+    asset_returns = rng.normal(0.00035, 0.012, n)
+    rf_returns = np.full(n, 0.00002)
+    asset = 100.0 * np.cumprod(1.0 + asset_returns)
+    rf = 100.0 * np.cumprod(1.0 + rf_returns)
+    return pd.DataFrame({"SPY": asset, "RF": rf}, index=idx)
+
+
+class TestZhouZhuQiang2012(unittest.TestCase):
+    def test_arithmetic_ma_signal_and_warmup(self):
+        prices = pd.Series([10.0, 11.0, 12.0, 10.0, 14.0])
+        signal = arithmetic_ma_signal(prices, lookback=3)
+        self.assertTrue(signal.iloc[:2].isna().all())
+        self.assertEqual(signal.iloc[2], 1.0)
+        self.assertEqual(signal.iloc[3], 0.0)
+        self.assertEqual(signal.iloc[4], 1.0)
+
+    def test_constant_variance_coefficients_match_closed_form(self):
+        r = pd.Series([0.01, -0.02, 0.03, 0.02, -0.01, 0.04, 0.01])
+        eta = pd.Series([0.0, 1.0, 1.0, 0.0, 1.0, 0.0, 1.0])
+        out = estimate_constant_vol_coefficients(r, eta, min_observations=4)
+        # At t=5, returns 1..5 pair with signals 0..4.
+        paired_r = r.iloc[1:6].to_numpy()
+        paired_eta = eta.iloc[:5].to_numpy()
+        m1 = paired_r.mean()
+        m2 = np.mean(paired_r * paired_eta)
+        p = paired_eta.mean()
+        variance = paired_r.var(ddof=1)
+        expected_fix = (m1 - m2) / (variance * (1.0 - p))
+        expected_mv = (m2 - p * m1) / (variance * p * (1.0 - p))
+        self.assertAlmostEqual(out.loc[5, "xi_fix"], expected_fix)
+        self.assertAlmostEqual(out.loc[5, "xi_mv"], expected_mv)
+
+    def test_estimator_pairs_completed_return_with_prior_signal(self):
+        r = pd.Series([0.01, 0.02, 0.03, 0.04, 0.05, 0.06], index=pd.RangeIndex(6))
+        eta = pd.Series([1.0, 0.0, 1.0, 0.0, 1.0, 0.0], index=pd.RangeIndex(6))
+        out = estimate_constant_vol_coefficients(r, eta, min_observations=3)
+        self.assertAlmostEqual(out.loc[3, "p"], np.mean([1.0, 0.0, 1.0]))
+        self.assertAlmostEqual(out.loc[3, "m2"], np.mean([0.02, 0.03, 0.04] * np.array([1.0, 0.0, 1.0])))
+
+    def test_future_prices_do_not_change_prior_decisions(self):
+        panel = sample_panel()
+        base = gma_weights(panel, "SPY", 50, 100, gamma=4.0)
+        cutoff = panel.index[650]
+        changed = panel.copy()
+        changed.loc[changed.index > cutoff, "SPY"] *= 1.7
+        revised = gma_weights(changed, "SPY", 50, 100, gamma=4.0)
+        pd.testing.assert_frame_equal(base.loc[:cutoff], revised.loc[:cutoff])
+
+    def test_weights_are_bounded_and_unshifted_in_algo_runner(self):
+        panel = sample_panel()
+        weights = gma_weights(panel, "SPY", 50, 100, gamma=4.0)
+        self.assertTrue((weights["SPY"] >= 0.0).all())
+        self.assertTrue((weights["SPY"] <= 1.0).all())
+        np.testing.assert_allclose(weights.sum(axis=1), 1.0)
+        self.assertTrue((weights.iloc[:49]["SPY"] == 0.0).all())
+        result = ZhouZhuQiang2012GMA(
+            "SPY", lookback=50, min_observations=100, gamma=4.0
+        ).run(panel, log_progress=False)
+        pd.testing.assert_frame_equal(result.B, weights)
+
+    def test_degenerate_signal_uses_fixed_allocation_fallback(self):
+        r = pd.Series(np.linspace(-0.01, 0.02, 30))
+        eta = pd.Series(1.0, index=r.index)
+        out = estimate_constant_vol_coefficients(r, eta, min_observations=5)
+        self.assertTrue((out.loc[5:, "xi_mv"] == 0.0).all())
+        self.assertTrue(out.loc[5:, "xi_fix"].notna().all())
+
+
+if __name__ == "__main__":
+    unittest.main()
