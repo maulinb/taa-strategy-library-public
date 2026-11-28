@@ -85,3 +85,18 @@ The French-data workflow also uploads the regenerated monthly/daily Parquet cach
 - **SSRN 7116239 — Beyond Current News: A Momentum-Augmented Model of Future Volatility.** Full-text equation/data audit: [specification](../../../research/hunts/zakamulin_7116239_momentum_augmented_volatility_spec.md). A separate forecast engine now implements BRV, D-BRV, MARV, and D-MARV, including recursive 240-observation OOS estimation, HAC(12) in-sample fits, and 21 French return series. Focused unit/no-lookahead tests pass. The full data-backed replication is running; do not treat it as validated until the Actions report and source-to-paper metrics have been reviewed.
 - **SSRN 7318318 — Common-signal TSMOM.** Ten-dataset daily French replication completed in Actions run [46193066358](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46193066358). The report records mean OOS results and the volatility-timing versus CAGR/drawdown trade-off in the full-text audit.
 - **Zhou, Zhu & Qiang (2012) GMA.** The reconstructed 1926–2011 proxy data builder and focused tests pass. A new benchmark report job compares the paper-rule GMA with a 200-day MA, buy-and-hold, and risk-free cash. The input remains a documented historical proxy, not a CRSP-exact reproduction.
+
+
+#### Zhou 2012 GMA proxy backtest (completed 2026-11-28)
+
+Run [46195484630](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46195484630) rebuilt the 22,441-row 1926-07–2011-03 proxy panel, passed the focused tests, and ran both constant-volatility and point-in-time GARCH(1,1) GMA variants:
+
+| Variant | CAGR | Sharpe | Max drawdown | Annualized vol |
+|---|---:|---:|---:|---:|
+| GMA constant-vol | 7.61% | 0.561 | -28.85% | 7.80% |
+| GMA GARCH(1,1), 5-year window / 21-session refit | 8.45% | 0.589 | -29.32% | 8.91% |
+| 200-day MA | 9.99% | 0.607 | -42.02% | 11.37% |
+| Buy and hold | 9.20% | 0.395 | -84.10% | 18.22% |
+| Risk-free | 3.31% | 0.000 | 0.00% | 0.20% |
+
+Both GMA variants materially reduce drawdown against buy-and-hold on this proxy, but neither beats the 200-day MA on CAGR or Sharpe. GARCH improves the constant-vol GMA's CAGR/Sharpe modestly with a similar drawdown. The GARCH estimation window/refit cadence are explicit implementation choices, not parameters fully fixed by the paper. Do not call these results a CRSP-exact replication.
