@@ -3,7 +3,16 @@ name: Extract Zakamulin research PDFs
 on:
   push:
     branches:
-      - research/zakamulin-paper-strategies
+      - main
+    paths:
+      - "docs/literature/zakamulin/**"
+      - ".github/workflows/extract-zakamulin-pdfs.yml"
+      - "research/sandbox/zakamulin_indrot_fulltext.py"
+      - "tests/test_zakamulin_indrot_fulltext.py"
+
+  pull_request:
+    branches:
+      - main
     paths:
       - "docs/literature/zakamulin/**"
       - ".github/workflows/extract-zakamulin-pdfs.yml"
@@ -18,8 +27,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: research/zakamulin-paper-strategies
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
