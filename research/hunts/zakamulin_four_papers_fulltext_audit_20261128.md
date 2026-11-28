@@ -139,9 +139,12 @@ The current `strategy_zakamulin_opt.py` uses `abs(mean)/std` to rank regimes and
 
 The most useful first library implementation is a factorial research suite on the French portfolio datasets, not a single SPY-only strategy. It should use the actual daily French portfolio return data for the EWMA volatility overlay and preserve the paper's no-redistribution long-only aggregation. The existing library's single-asset momentum and volatility-managed strategies are not substitutes for this cross-sectional common-signal experiment.
 
-## Work status
+## Work status (updated 2026-11-28)
 
 - PDF text extraction succeeded for all 45 PDFs.
-- Four priority papers are now read from full text.
-- No claim of a completed new backtest or test execution is made in this note.
-- The immediate next code work is to build a paper-faithful 6792618 sandbox implementation / tests and correct the 6376479 optimization score in a separate paper-faithful research mode. Keep production modes and original historical results intact until validated.
+- Four priority papers (6792618, 6376479, 6910478, 7318318) have been reviewed from full text.
+- SSRN 6792618 now has a sandbox implementation using the exact 30-industry monthly baseline and 48-industry robustness universe. The 30-industry 1990-2025 backtest reports 9.99% annualized mean excess, 12.16% volatility, 0.82 excess Sharpe, and -23.75% max drawdown, versus paper values 9.85%, 12.17%, 0.81, and -20.92%. The passive benchmark reproduces the paper's mean excess return (8.87%), Sharpe (0.56), and max drawdown (-52.96%) closely.
+- The 6792618 focused tests passed (26 tests in the combined Zakamulin strategy-only workflow). The French-data backtest workflow completed and uploaded the generated data caches and reports.
+- SSRN 6376479 has a separate fixed-training-window implementation and validation workflow. The current run uses a 48-industry extension, not the paper's principal market/characteristic-portfolio samples; its metrics are exploratory and must not be described as a direct replication.
+- SSRN 6910478 and 7318318 remain full-text-audited specifications; their full strategy implementations/backtests are still pending.
+- Existing production strategies and original historical results remain untouched. New implementations stay in `research/sandbox/` until parity, robustness, and review are complete.
