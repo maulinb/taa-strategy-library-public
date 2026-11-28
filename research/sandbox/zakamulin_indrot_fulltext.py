@@ -212,6 +212,34 @@ def month_period_index(index: pd.Index) -> pd.PeriodIndex:
     return pd.DatetimeIndex(index).to_period("M")
 
 
+def align_factor_history_preserve_industries(
+    industries: pd.DataFrame,
+    factors: pd.DataFrame,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Trim only unavailable factor warm-up; preserve industry-specific history.
+
+    French's finer industry classifications can have early missing returns in
+    individual portfolios. Requiring every industry to be nonmissing in the
+    same month discards decades of otherwise valid market-state history and
+    delays the 40-year analogue search. The paper's per-industry analogue
+    means can use each industry's available successor observations.
+    """
+    if not industries.index.equals(factors.index):
+        raise ValueError("Industry and factor indexes must match exactly.")
+    required = factors[["Mkt-RF", "RF"]]
+    factor_valid = required.notna().all(axis=1)
+    valid_positions = np.flatnonzero(factor_valid.to_numpy())
+    if len(valid_positions) == 0:
+        raise ValueError("No complete market-factor month exists.")
+    first_valid = int(valid_positions[0])
+    if not factor_valid.iloc[first_valid:].all():
+        bad_date = factor_valid.index[first_valid:][
+            ~factor_valid.iloc[first_valid:].to_numpy()
+        ][0]
+        raise ValueError(f"Market factors have a missing month after warm-up: {bad_date}.")
+    return industries.iloc[first_valid:], factors.iloc[first_valid:]
+
+
 class ZakamulinIndustryRotationFullText(Algo):
     """Research-sandbox full-text implementation of SSRN 6792618."""
 
@@ -268,16 +296,12 @@ class ZakamulinIndustryRotationFullText(Algo):
         industries.index = trading_dates
         factors.index = trading_dates
 
-        valid = industries.notna().all(axis=1) & factors[["Mkt-RF", "RF"]].notna().all(axis=1)
-        valid_positions = np.flatnonzero(valid.to_numpy())
-        if len(valid_positions) == 0:
-            raise ValueError(f"No complete month exists across French {universe}-industry and FF3 inputs.")
-        first_valid = int(valid_positions[0])
-        if not valid.iloc[first_valid:].all():
-            bad_date = valid.index[first_valid:][~valid.iloc[first_valid:].to_numpy()][0]
-            raise ValueError(f"French {universe}-industry input has a missing month after warm-up: {bad_date}.")
-        industries = industries.iloc[first_valid:]
-        factors = factors.iloc[first_valid:]
+        # Keep industry-specific missing history. The 48-industry universe
+        # otherwise loses early decades until every single portfolio has a
+        # return in the same month, leaving too little lookback for the paper.
+        industries, factors = align_factor_history_preserve_industries(
+            industries, factors
+        )
 
         market_excess = factors["Mkt-RF"].astype(float)
         rf = factors["RF"].astype(float)
