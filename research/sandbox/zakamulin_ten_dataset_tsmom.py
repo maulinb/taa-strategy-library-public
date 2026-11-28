@@ -457,15 +457,20 @@ def _sample_metrics(
         )
 
     held_weights = requested_weights.loc[actual_start:]
+    sample_industry_excess = industry_excess.loc[actual_start:SAMPLE_END]
+    valid_return_rows = sample_industry_excess.notna().all(axis=1)
+    if not valid_return_rows.all():
+        first_gap = valid_return_rows[~valid_return_rows].index[0]
+        raise ValueError(
+            f"Missing constituent returns inside evaluation sample at {first_gap.date()}."
+        )
     actual_anchor_month = actual_start.to_period("M") - 1
     equity_window = result.equity.loc[
         result.equity.index.to_period("M") >= actual_anchor_month
     ]
     stats = monthly_stats_v2(equity_window)
     gross_exposure = held_weights.abs().sum(axis=1)
-    excess_returns = (
-        held_weights * industry_excess.loc[actual_start:SAMPLE_END]
-    ).sum(axis=1)
+    excess_returns = (held_weights * sample_industry_excess).sum(axis=1)
     mean_excess = float(excess_returns.mean() * ANNUALIZATION)
     vol_excess = float(excess_returns.std(ddof=1) * np.sqrt(ANNUALIZATION))
     sharpe_excess = mean_excess / vol_excess if vol_excess > 0.0 else np.nan
