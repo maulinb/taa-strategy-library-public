@@ -1,0 +1,107 @@
+import numpy as np
+import pandas as pd
+
+from research.sandbox.zakamulin_indrot_fulltext import (
+    build_decision_weights,
+    market_state_features,
+    nearest_state_indices,
+)
+
+
+def test_market_state_features_match_paper_definitions():
+    idx = pd.date_range("2000-01-31", periods=150, freq="ME")
+    r = pd.Series(np.linspace(-0.03, 0.04, len(idx)), index=idx)
+    state = market_state_features(r)
+    expected_mom = r.rolling(12, min_periods=12).mean()
+    expected_delta = expected_mom - expected_mom.shift(1)
+    assert np.allclose(state["momentum_12m"].dropna().index.isin(expected_mom.index), True)
+    assert np.allclose(state.loc[state.index[140], "momentum_12m"], (
+        expected_mom.iloc[140] - expected_mom.rolling(120).mean().iloc[140]
+    ) / expected_mom.rolling(120).std(ddof=1).iloc[140])
+    assert np.isclose(
+        state.loc[state.index[140], "momentum_change"],
+        np.clip(
+            (expected_delta.iloc[140] - expected_delta.rolling(120).mean().iloc[140])
+            / expected_delta.rolling(120).std(ddof=1).iloc[140],
+            -3,
+            3,
+        ),
+    )
+    assert state.abs().max().max() <= 3.0
+
+
+def test_neighbour_boundary_and_ceil_count():
+    idx = pd.date_range("1980-01-31", periods=600, freq="ME")
+    states = pd.DataFrame(
+        {"a": np.arange(600, dtype=float), "b": np.zeros(600), "c": np.zeros(600)},
+        index=idx,
+    )
+    t = 550
+    selected = nearest_state_indices(states, t, sim_window=480, exclude_recent=36)
+    lo, hi = t - 480 + 1, t - 36 - 1
+    eligible = hi - lo + 1
+    assert len(selected) == int(np.ceil(0.20 * eligible))
+    assert selected.min() >= lo
+    assert selected.max() <= hi
+    assert np.all(selected + 1 <= t)
+
+
+def test_paper_weights_are_signed_equal_absolute_1_over_n():
+    idx = pd.date_range("1980-01-31", periods=620, freq="ME")
+    rng = np.random.default_rng(7)
+    states = pd.DataFrame(rng.normal(size=(len(idx), 3)), index=idx)
+    # Make every state valid; forecasts will be determined by successor rows.
+    returns = pd.DataFrame(
+        {
+            "A": np.full(len(idx), 0.01),
+            "B": np.full(len(idx), -0.02),
+            "C": np.full(len(idx), 0.005),
+            "D": np.full(len(idx), -0.001),
+        },
+        index=idx,
+    )
+    weights = build_decision_weights(returns, states)
+    valid = weights.dropna()
+    assert len(valid) > 0
+    row = valid.iloc[0]
+    assert np.allclose(row[["A", "C"]].to_numpy(), [0.25, 0.25])
+    assert np.allclose(row[["B", "D"]].to_numpy(), [-0.25, -0.25])
+    assert np.isclose(row.sum(), 1.0)
+    assert np.isclose(row[["A", "B", "C", "D"]].abs().sum(), 1.0)
+    # Decisions are stored on their formation date, not shifted to t+1.
+    assert valid.index[0] == idx[479]
+
+
+def test_future_perturbation_does_not_change_past_weights():
+    idx = pd.date_range("1980-01-31", periods=650, freq="ME")
+    rng = np.random.default_rng(11)
+    states = pd.DataFrame(rng.normal(size=(len(idx), 3)), index=idx)
+    returns = pd.DataFrame(rng.normal(0, 0.02, (len(idx), 5)), index=idx)
+    original = build_decision_weights(returns, states)
+    cutoff = 560
+    changed = returns.copy()
+    changed.iloc[cutoff + 1 :] = rng.normal(0, 0.5, changed.iloc[cutoff + 1 :].shape)
+    altered = build_decision_weights(changed, states)
+    pd.testing.assert_frame_equal(
+        original.loc[: idx[cutoff]],
+        altered.loc[: idx[cutoff]],
+        check_exact=True,
+    )
+
+
+def test_long_only_extension_keeps_cash_residual_and_is_not_paper_baseline():
+    idx = pd.date_range("1980-01-31", periods=620, freq="ME")
+    rng = np.random.default_rng(21)
+    states = pd.DataFrame(rng.normal(size=(len(idx), 3)), index=idx)
+    returns = pd.DataFrame(
+        {"A": 0.01, "B": -0.02, "C": 0.005, "D": -0.001},
+        index=idx,
+    )
+    weights = build_decision_weights(
+        returns, states, mode="zakamulin_indrot_longonly_extension"
+    ).dropna()
+    row = weights.iloc[0]
+    assert row[["A", "C"]].sum() == 1.0
+    assert row[["B", "D"]].abs().sum() == 0.0
+    assert row["CASH"] == 0.0
+    assert np.isclose(row.sum(), 1.0)

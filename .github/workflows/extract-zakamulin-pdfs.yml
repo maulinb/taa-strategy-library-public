@@ -1,0 +1,65 @@
+name: Extract Zakamulin research PDFs
+
+on:
+  push:
+    branches:
+      - research/zakamulin-paper-strategies
+    paths:
+      - "docs/literature/zakamulin/**"
+      - ".github/workflows/extract-zakamulin-pdfs.yml"
+      - "research/sandbox/zakamulin_indrot_fulltext.py"
+      - "tests/test_zakamulin_indrot_fulltext.py"
+
+permissions:
+  contents: read
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: research/zakamulin-paper-strategies
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install PDF extractor
+        run: python -m pip install --disable-pip-version-check pymupdf
+      - name: Extract all paper text and metadata
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import fitz
+
+          root = Path("docs/literature/zakamulin")
+          out = Path("zakamulin_pdf_text")
+          out.mkdir(exist_ok=True)
+          index = ["# Zakamulin PDF text extraction", ""]
+          pdfs = sorted(root.glob("*.pdf"))
+          for pdf in pdfs:
+              doc = fitz.open(pdf)
+              text = "\n\n".join(page.get_text("text") for page in doc)
+              metadata = doc.metadata or {}
+              target = out / (pdf.stem + ".txt")
+              target.write_text(
+                  f"FILE: {pdf.name}\nPAGES: {len(doc)}\n"
+                  f"TITLE: {metadata.get('title', '')}\n"
+                  f"AUTHOR: {metadata.get('author', '')}\n\n{text}",
+                  encoding="utf-8",
+              )
+              index.append(f"- {pdf.name}: {len(doc)} pages, {len(text)} characters")
+              print(f"Extracted {pdf.name}: {len(doc)} pages, {len(text)} chars")
+          (out / "INDEX.md").write_text("\n".join(index) + "\n", encoding="utf-8")
+          print(f"TOTAL_PDFS={len(pdfs)}")
+          PY
+      - name: Install strategy test dependencies
+        run: python -m pip install --disable-pip-version-check numpy pandas scipy cvxopt pandas-datareader statsmodels tqdm pytest
+      - name: Run full-text industry-rotation unit tests
+        run: python -m pytest tests/test_zakamulin_indrot_fulltext.py -q
+      - name: Upload extracted paper text
+        uses: actions/upload-artifact@v4
+        with:
+          name: zakamulin-pdf-text
+          path: zakamulin_pdf_text/
+          if-no-files-found: error
+          retention-days: 90

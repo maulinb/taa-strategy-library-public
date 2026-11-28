@@ -1,0 +1,147 @@
+# Zakamulin Full-Text Audit — Four 2026 Papers
+
+Date: 2026-11-28
+Source files: the 45 PDFs committed under `docs/literature/zakamulin/`, extracted by the dedicated GitHub Actions workflow `Extract Zakamulin research PDFs`. This note records findings from the actual PDFs, not abstracts or third-party summaries.
+
+## PDF extraction
+
+- 45 PDF files processed successfully.
+- 45 text files generated; 3.3 MB uncompressed text.
+- Artifact: GitHub Actions run 46179806811, artifact `zakamulin-pdf-text`.
+- The PDFs were already in the repository; the earlier blocker was binary decoding through the GitHub connector, not missing files.
+- The extraction workflow is committed at `.github/workflows/extract-zakamulin-pdfs.yml`. It is being corrected to emit real line breaks in extracted text.
+
+## 1. SSRN 6792618 — Industry Rotation Using Market-State Similarity
+
+**Full-text verdict:** the abstract's three-variable market state is correct. The one-variable CXO summary is incomplete; it describes the rolling candidate search and parameters but omits two state variables and some implementation details.
+
+### Exact state and similarity method
+
+At month-end t, using monthly market excess return r(m,t):
+
+- Current market excess return: q(R,t) = r(m,t).
+- 12-month market Momentum: M(m,t) = (1/12) * sum(j=0..11) r(m,t-j). This is an arithmetic average including month t.
+- Change in Momentum: delta M(m,t) = M(m,t) - M(m,t-1) = (r(m,t) - r(m,t-12))/12.
+- Standardize each of these three series separately using a rolling 120-month mean and standard deviation.
+- Winsorize each standardized value to [-3,+3].
+- Current state is the 3-vector of winsorized standardized values.
+- Similarity distance is ordinary 3-dimensional Euclidean distance; each standardized variable has equal weight.
+- Candidate set is I(t) = {t-L+1, ..., t-B-1}, with L=480 months and B=36 months in the baseline.
+- Select K(t)=ceil(f*|I(t)|), f=0.20, with the K smallest distances.
+- For each industry i, forecast next-month excess return as the arithmetic mean of industry i's excess returns in month s+1 across selected historical states s.
+- Signal x(i,t)=+1 if that forecast is strictly positive, and -1 otherwise (including exactly zero).
+- Baseline portfolio return is (1/N)*sum_i x(i,t)*r(i,t+1): equal absolute weight 1/N across **all** industries, not 100% long plus 100% short separately. Gross risky exposure is 100%; net exposure varies with the number of positive/negative forecasts.
+- Signal formed at t is applied to returns in t+1.
+
+### Data and benchmark facts
+
+- Main universe: 30 value-weighted Kenneth French industry portfolios; robustness universes: 10, 12, 17, 38, and 48 industries.
+- Monthly market excess return, industry returns, risk-free rate, and factors are from Kenneth French data library, July 1926–December 2025.
+- Baseline main OOS period: January 1990–December 2025. Also reports 1970, 1980, and 2000 starts.
+- 1990–2025 baseline results: Similarity strategy mean return 9.85%, standard deviation 12.17%, Sharpe 0.81, max drawdown 20.92%; passive equal-weight industry benchmark 8.87%, 15.90%, 0.56, and 52.96%, respectively.
+- 2000–2025: Similarity 9.90%, 12.79%, 0.77, -20.92%; passive 8.76%, 16.72%, 0.52, -52.96%.
+- The main strategy is long-short with signed equal weights. A positive-only/long-only portfolio is not the paper's main strategy.
+- Paper examines transaction costs, factor-adjusted performance, alternative universes and parameter sensitivity; extract those tables before making any headline claim beyond the baseline.
+
+### Existing library implementation corrections required
+
+The current `strategy_zakamulin_indrot.py` is not a faithful implementation:
+1. It uses only Mkt-RF z-score; must use all three state variables.
+2. It does not winsorize standardized state variables at ±3.
+3. It uses absolute one-dimensional distance, not 3D Euclidean distance.
+4. It floors the neighbour count rather than taking the paper's ceiling.
+5. It currently assigns equal weights within the positive and negative groups separately (100% gross on each side); the paper assigns ±1/N to every industry.
+6. It currently forecasts on raw industry returns, not industry excess returns.
+7. It places signal weights at row t+1 even though AlgoResult itself holds B[t] over t→t+1 via B.shift(1). This creates an extra period of lag. Weights must be stored at decision date t; the result engine applies the single lag.
+8. The 48-industry universe is a robustness universe, not the baseline 30-industry universe.
+9. Existing long-only mode should remain clearly labeled as a library extension, not attributed to the paper.
+
+Do not promote changes until tests verify state-vector construction, rolling standardization, winsorization, candidate boundaries, ceil neighbour count, signed 1/N weights, excess-return forecasts, and single-lag execution.
+
+## 2. SSRN 6376479 — Rethinking Trend Following: Optimal Regime-Dependent Allocation
+
+**Full-text verdict:** the current library's reconstruction uses the wrong optimization score. The paper's closed-form solution is not regime Sharpe (mean / standard deviation).
+
+### Exact theory and allocation rule
+
+For regime s, define:
+- p(s) = probability of observing regime s.
+- m(s) = E[r(t) | s(t-1)=s], conditional mean excess return.
+- q(s) = E[r(t)^2 | s(t-1)=s], conditional **second moment**, not variance.
+- a(s) = p(s)*m(s), and b(s)=p(s)*q(s), B=diag(b(s)).
+
+The unconstrained Sharpe-maximizing regime weights satisfy:
+
+`w*(s) ∝ m(s)/q(s)`.
+
+Practical estimated scores are `score(s)=m_hat(s)/q_hat(s)`. Normalize by the largest positive score `c=max_s score(s)`; then project to the long-short box:
+
+`w*(s)=max(score(s)/c, -1)`.
+
+The maximum-score regime receives +100%; negative scores can be clipped at -100%; weak scores approach zero. The derivation follows a generalized Rayleigh quotient and is exact under the paper's model.
+
+### Regime definitions and training design
+
+- 2-state: Bull if trailing 12-month cumulative excess return is positive; Bear if nonpositive.
+- 4-state: SLOW sign is trailing 12-month cumulative excess return; FAST sign is the most recent 1-month excess return. Bull=(+,+), Correction=(+,-), Bear=(-,-), Rebound=(-,+).
+- U.S. total-market tests use expanding **training samples** beginning July 1926, extended in five-year increments through December 2003; weights are estimated in-sample and then held fixed through the subsequent OOS period ending December 2025.
+- For 18 U.S. characteristic-portfolio datasets, common sample starts July 1963 and training ends December 1997; OOS is January 1998–December 2025.
+- International country-index training starts January 1975 (Canada 1977), with training through December 2003 and subsequent OOS.
+- The 2-state U.S. example trained through Dec 1968 gives OPT weights (Bull=1.00, Bear=0.05), OOS Sharpe 0.559 vs TSM 0.413.
+- The 4-state U.S. example trained through Dec 1968 gives OPT weights (Bull=1.00, Correction=0.61, Bear=0.01, Rebound=0.09), OOS Sharpe 0.625 vs DSM 0.504.
+
+### Existing library implementation corrections required
+
+The current `strategy_zakamulin_opt.py` uses `abs(mean)/std` to rank regimes and signs it. The paper requires `mean / second_moment`, normalized by the largest positive score and lower-clipped at -1. The existing 60-month burn-in and rolling expanding re-estimation at every month do not match the paper's fixed in-sample training / fixed OOS weights in the reported experiment. The 2-/4-state signal definitions are close, but need exact cumulative excess-return semantics and the stated training cutoffs. Existing multi-asset TAA and long-only variants are extensions, not the paper's canonical reported rule.
+
+## 3. SSRN 6910478 — Does Momentum Time Risk Rather Than Returns?
+
+**Full-text verdict:** the paper supplies a fully specified risk-timing test and a model-implied volatility-timing strategy.
+
+### Exact variables and models
+
+- Monthly market excess return r(t) is formed by compounding daily market excess returns within calendar months.
+- 12-month Momentum M(t) = sum(j=0..11) r(t-j), including month t.
+- Monthly realized volatility RV(t) = sqrt(sum of squared daily market excess returns within month t).
+- Predictive tests regress future monthly returns and realized volatility at horizons 1–4 on current 12-month Momentum and current monthly return, with Newey-West HAC inference.
+- Reduced-form volatility model: `log RV(t+1)^2 = c + bM*M(t) + br*r(t) + error`.
+- Persistence-controlled model adds `rho*log RV(t)^2`.
+- Trading model is realized log-GARCH-X:
+  `log RV(t+1)^2 = c + rho*log RV(t)^2 + alpha*log(z(t)^2) + betaM*M(t) + betar*r(t) + error`,
+  where `z(t)=(r(t)-mu_hat)/RV(t)`.
+- Long-short Momentum weight is sign(M(t)); long-only weight is 1{M(t)>0}.
+- Model-implied volatility-timing raw weight is `exp(-forecast(log RV(t+1)^2))`. It is rescaled to target average exposure using the estimation window and clipped to [0,1.5] in the baseline.
+- Initial estimation window: Jan 1927–Dec 1994. OOS: Jan 1995–Dec 2025. The log-GARCH-X model is re-estimated annually with an expanding estimation window.
+- Table 5 OOS annualized results: volatility timing mean 7.18%, vol 9.48%, Sharpe 0.757; long-only Momentum 9.04%, 12.31%, 0.735; long-short Momentum 8.60%, 15.59%, 0.551; buy-and-hold 9.49%, 15.55%, 0.610.
+- This supports risk reduction rather than return prediction as the main long-only mechanism. Do not use a simple inverse-volatility heuristic as a substitute for the specified log-GARCH-X forecast if claiming paper replication.
+
+## 4. SSRN 7318318 — Rethinking Time-Series Momentum in Equity Portfolios
+
+**Full-text verdict:** exact signal, timing and volatility estimator are available; the prior specification can now be advanced to implementation design.
+
+### Exact directional strategy
+
+- Own Momentum for portfolio i: arithmetic average of its current and preceding 11 monthly excess returns.
+- Market Momentum: arithmetic average of current and preceding 11 monthly market excess returns; the same signal is applied to every portfolio in a given month.
+- Signals observed through month t determine position for month t+1.
+- Long-short: +1 if Momentum > 0, else -1.
+- Long-only: +1 if Momentum > 0, else 0; the inactive allocation stays in the risk-free asset and is not redistributed to other portfolios.
+- Equally weighted portfolio-dataset return: (1/N)*sum_i z(i,t)*r(i,t+1). In long-only modes the aggregate risky exposure can be below 100%.
+- Volatility timing uses daily portfolio excess returns and an EWMA variance forecast:
+  `sigma_hat(i,tau)^2 = 261 * sum(j>=0) (1-delta)*delta^j*(rd(i,tau-1-j)-mu_hat(i,tau))^2`,
+  where `mu_hat` is the corresponding EWMA daily mean and `delta=60/61`. The forecast uses daily returns only through the final trading day of month t.
+- Inverse-volatility multiplier is `sigma_target/sigma_hat(i,t)`, with common annualized target `sigma_target=10%`. Baseline has no leverage cap.
+- Compare all combinations: Own vs Market signal, Long-Short vs Long-Only, with vs without volatility scaling.
+- Data: 18 Kenneth French U.S. characteristic-sorted portfolio datasets; common sample July 1963–December 2025. Univariate datasets use 10 portfolios, bivariate 25, industry dataset 30, and trivariate datasets 32.
+- Main conclusion: Market-Momentum Long-Only has the highest average Sharpe; Market-Momentum Long-Short has best six-factor alpha. Inverse-volatility timing helps weaker long-short strategies but adds little to the best Market-Momentum Long-Only specification.
+
+### Implementation implication
+
+The most useful first library implementation is a factorial research suite on the French portfolio datasets, not a single SPY-only strategy. It should use the actual daily French portfolio return data for the EWMA volatility overlay and preserve the paper's no-redistribution long-only aggregation. The existing library's single-asset momentum and volatility-managed strategies are not substitutes for this cross-sectional common-signal experiment.
+
+## Work status
+
+- PDF text extraction succeeded for all 45 PDFs.
+- Four priority papers are now read from full text.
+- No claim of a completed new backtest or test execution is made in this note.
+- The immediate next code work is to build a paper-faithful 6792618 sandbox implementation / tests and correct the 6376479 optimization score in a separate paper-faithful research mode. Keep production modes and original historical results intact until validated.
