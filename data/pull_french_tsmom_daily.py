@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+"""Download the ten daily French value-weighted portfolio datasets used by SSRN 7318318.
+
+The source files are the U.S. Research Returns daily files in the Kenneth French
+Data Library. Four univariate files contain ten decile portfolios; six bivariate
+files contain twenty-five 5x5 portfolios. The parser is shared with the existing
+French daily industry builder so section/date handling remains consistent.
+"""
+
+from __future__ import annotations
+
+import io
+import os
+import zipfile
+from pathlib import Path
+
+import numpy as np
+
+from atomic_io import atomic_write_parquet
+from pull_french_industry_daily import _fetch, _parse_industry_sections
+
+BASE_URL = "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/"
+DATA_DIR = Path(__file__).resolve().parent
+FORCE_REFRESH = os.environ.get("FRENCH_TSMOM_FORCE_REFRESH", "0") == "1"
+
+# Dataset identifiers and exact French Data Library daily archive names.
+DATASET_SPECS = {
+    "size": {
+        "file": "french_tsmom_size_vw_daily.parquet",
+        "archive": "Portfolios_Formed_on_ME_Daily_CSV.zip",
+        "n_portfolios": 10,
+    },
+    "book_to_market": {
+        "file": "french_tsmom_beme_vw_daily.parquet",
+        "archive": "Portfolios_Formed_on_BE-ME_Daily_CSV.zip",
+        "n_portfolios": 10,
+    },
+    "operating_profitability": {
+        "file": "french_tsmom_op_vw_daily.parquet",
+        "archive": "Portfolios_Formed_on_OP_Daily_CSV.zip",
+        "n_portfolios": 10,
+    },
+    "investment": {
+        "file": "french_tsmom_inv_vw_daily.parquet",
+        "archive": "Portfolios_Formed_on_INV_Daily_CSV.zip",
+        "n_portfolios": 10,
+    },
+    "size_book_to_market": {
+        "file": "french_tsmom_size_beme_vw_daily.parquet",
+        "archive": "25_Portfolios_5x5_Daily_CSV.zip",
+        "n_portfolios": 25,
+    },
+    "size_operating_profitability": {
+        "file": "french_tsmom_size_op_vw_daily.parquet",
+        "archive": "25_Portfolios_ME_OP_5x5_daily_CSV.zip",
+        "n_portfolios": 25,
+    },
+    "size_investment": {
+        "file": "french_tsmom_size_inv_vw_daily.parquet",
+        "archive": "25_Portfolios_ME_INV_5x5_daily_CSV.zip",
+        "n_portfolios": 25,
+    },
+    "book_to_market_operating_profitability": {
+        "file": "french_tsmom_beme_op_vw_daily.parquet",
+        "archive": "25_Portfolios_BEME_OP_5x5_daily_CSV.zip",
+        "n_portfolios": 25,
+    },
+    "book_to_market_investment": {
+        "file": "french_tsmom_beme_inv_vw_daily.parquet",
+        "archive": "25_Portfolios_BEME_INV_5x5_daily_CSV.zip",
+        "n_portfolios": 25,
+    },
+    "operating_profitability_investment": {
+        "file": "french_tsmom_op_inv_vw_daily.parquet",
+        "archive": "25_Portfolios_OP_INV_5x5_daily_CSV.zip",
+        "n_portfolios": 25,
+    },
+}
+
+
+def parse_value_weighted_daily_archive(
+    archive_bytes: bytes,
+    expected_portfolios: int,
+) -> "pd.DataFrame":
+    """Extract and validate the Average Value Weighted Returns -- Daily panel."""
+    import pandas as pd
+
+    with zipfile.ZipFile(io.BytesIO(archive_bytes)) as archive:
+        csv_names = [name for name in archive.namelist() if name.lower().endswith(".csv")]
+        if len(csv_names) != 1:
+            raise ValueError(f"Expected one CSV in French archive, found {csv_names!r}")
+        raw_text = archive.read(csv_names[0]).decode("utf-8", errors="replace")
+    value_weighted, _ = _parse_industry_sections(raw_text)
+    if value_weighted.empty:
+        raise ValueError("French daily value-weighted section parsed as empty.")
+    if value_weighted.shape[1] != expected_portfolios:
+        raise ValueError(
+            f"Expected {expected_portfolios} portfolios, parsed {value_weighted.shape[1]} "
+            f"columns: {list(value_weighted.columns)!r}"
+        )
+    value_weighted = value_weighted.replace([-99.99, -999.0, -99.9], np.nan)
+    value_weighted.index.name = "date"
+    return value_weighted
+
+
+def main() -> None:
+    written = 0
+    for dataset, spec in DATASET_SPECS.items():
+        output_path = DATA_DIR / spec["file"]
+        if output_path.exists() and output_path.stat().st_size > 0 and not FORCE_REFRESH:
+            print(f"cache exists: {output_path.name}")
+            continue
+        url = BASE_URL + spec["archive"]
+        print(f"downloading {dataset}: {url}")
+        panel = parse_value_weighted_daily_archive(
+            _fetch(url), expected_portfolios=spec["n_portfolios"]
+        )
+        if panel.index.has_duplicates or not panel.index.is_monotonic_increasing:
+            raise ValueError(f"{dataset}: daily dates are duplicated or unsorted.")
+        atomic_write_parquet(panel, output_path)
+        print(
+            f"wrote {output_path.name}: {panel.shape}, "
+            f"{panel.index[0].date()} -> {panel.index[-1].date()}"
+        )
+        written += 1
+    print(f"French SSRN 7318318 daily panels ready; newly written={written}.")
+
+
+if __name__ == "__main__":
+    main()
