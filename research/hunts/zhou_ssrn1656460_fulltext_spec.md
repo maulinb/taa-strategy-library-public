@@ -1,0 +1,67 @@
+# Han, Yang & Zhou (2013) — SSRN 1656460 Full-Text Specification
+
+Paper: Yufeng Han, Ke Yang and Guofu Zhou, “A New Anomaly: The Cross-Sectional Profitability of Technical Analysis.” SSRN 1656460, August 2011; published in Journal of Financial and Quantitative Analysis 48(5), 1433–1461 (2013).
+
+Full text located at:
+- https://assets.super.so/e46b77e7-ee08-445e-b43f-4ffd88ae0a0e/files/fdd40098-28ad-4ab1-a1f6-8002d2bca86a.pdf
+- https://papers.ssrn.com/sol3/papers.cfm?abstract_id=1656460
+
+## Primary volatility-decile experiment
+
+- Ten portfolios formed from NYSE/Amex stocks sorted into deciles by annual standard deviation of daily returns, estimated using the prior calendar year's daily returns.
+- Stocks are assigned at the end of each year and the deciles rebalanced annually.
+- Decile portfolio prices/index levels and daily returns are equal-weighted.
+- Decile rank is reversed relative to the raw CRSP volatility sort: Decile 1 is the lowest volatility; Decile 10 is the highest volatility.
+- Sample: July 1, 1963–December 31, 2009, aligned with daily Fama–French factors.
+- Primary MA length: 10 trading days; robustness lengths: 20, 50, 100 and 200 days.
+- At close t-1, signal is 1 if P[t-1] is strictly above its trailing L-day arithmetic moving average, otherwise 0. That signal determines the holding for day t.
+- When in the market, earn the decile's daily return; otherwise earn the 30-day Treasury-bill return.
+- Define MAP[t] = MA-timing portfolio return[t] − buy-and-hold decile return[t]. This is a zero-cost long timing / short underlying decile spread, not the NAV of the timing strategy.
+
+## Reported research
+
+The paper's main results are:
+- Average MAP returns rise from 8.42% to 18.70% annualized across volatility deciles, except the highest decile is slightly below the ninth.
+- CAPM alphas range from about 9.31% to 21.76% annualized; Fama–French three-factor alphas from about 9.83% to 23.72%.
+- MAP market betas are negative, consistent with the timing strategy avoiding some market declines.
+- MAP/UMD correlations are very low (reported approximately -0.01 to 0.07).
+- The authors also test TM/HM market-timing regressions, conditional FF3 models with sentiment/default/liquidity variables, business-cycle interactions, subperiods, average holding duration, trading frequency and transaction costs.
+- Reported break-even costs are positive across deciles and MA windows; the lowest cited case is approximately 28.80 bps (MA10, decile 8), while MA50 reaches approximately 111.52 bps for the lowest-volatility decile.
+
+## Transaction-cost convention
+
+Equation (6) charges a cost tau when the risky decile position changes:
+- remain invested: risky return, no cost;
+- enter the risky portfolio: risky return minus tau;
+- remain in T-bills: risk-free return, no cost;
+- exit the risky portfolio: risk-free return minus tau.
+
+There are no T-bill transaction costs in the paper. The implementation must detect a state transition from the prior close's signal to the preceding day's signal and charge one tau per entry or exit. Do not charge a cost on every day spent invested.
+
+## Separate size-decile robustness experiment
+
+The paper also uses ten value-weighted size decile portfolios formed from NYSE/Amex/Nasdaq stocks, ranked by market capitalization and rebalanced annually. Smaller size deciles are more volatile, so these are used as an approximate proxy for volatility deciles. They are not the paper's primary equal-weighted NYSE/Amex volatility portfolios.
+
+The repository's Ken French daily value-weighted size-decile cache can support this robustness experiment. A cumulative index built from the French daily total returns is only a proxy for the paper's portfolio price signal; it is not an exact ex-dividend price-index reconstruction. Label it clearly.
+
+## Existing repository implementation and gap
+
+Existing code:
+- research/sandbox/sandbox_strategy_zhou_ssrn1656460.py
+- tests/test_zhou_ssrn1656460_sandbox.py
+
+The existing module implements the binary MA timing rule, five horizons, prior-close execution, and MAP return differences. It does not yet provide the source-data builder, CRSP volatility-decile portfolios, factor regressions, Newey–West inference, transaction-cost accounting, holding/trading diagnostics, or paper table reconciliation.
+
+## Implementation sequence
+
+1. Keep the exact CRSP volatility-decile implementation as a separate input contract (DECILE_1–DECILE_10, price index, daily total returns, RF). Do not fabricate the equal-weighted deciles from unrelated public ETF data.
+2. Build a clearly labeled public-data size-decile robustness panel from the Ken French daily value-weighted size portfolios and RF; map largest size to paper size rank 1 and smallest size to rank 10.
+3. Preserve separate price-signal and total-return series when exact CRSP price indexes are available. For the French proxy, explicitly label the total-return-index signal approximation.
+4. Implement daily MAPs and CAPM, FF3 and FF3+UMD OLS regressions with Newey–West HAC standard errors. The paper's exact HAC lag truncation is not pinned down in the extracted text; document the chosen lag.
+5. Add the paper's transition-only transaction-cost formula, holding-day/trading-frequency statistics, and break-even cost calculation. Reconcile the latter directly against Table VI before claiming exact reproduction.
+6. Add TM/HM timing regressions and split-sample outputs after the core tables are stable.
+7. Keep all code in research/sandbox/; no production registry changes until the full paper's primary equal-weighted volatility-decile experiment is reproduced or the remaining data limitation is explicit.
+
+## Acceptance gate
+
+A French size-decile proxy result is a robustness check, not a replication of the primary CRSP volatility-decile result. Promote the paper only after data provenance, annual portfolio reconstitution, price/return separation, signal lag, factor alignment, HAC inference, and transaction costs have been tested and the paper's tables reconciled.
