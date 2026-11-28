@@ -310,7 +310,7 @@ def main():
         for mode in MODE_REGISTRY:
             algo = ZakamulinIndustryRotationFullText(mode=mode, universe=universe)
             result = algo.run(None, log_progress=False)
-            _, _, rf = algo.load_inputs(universe)
+            industries, _, rf = algo.load_inputs(universe)
             oos_returns = result.r.loc[OOS_START:OOS_END] - 1.0
             oos_rf = rf.reindex(oos_returns.index)
             excess_returns = oos_returns - oos_rf
@@ -324,6 +324,18 @@ def main():
                 f"Vol={annualized_vol:.2%} SharpeExcess={excess_sharpe:.2f} "
                 f"MaxDD={stats['MaxDD']:.2%}"
             )
+            if mode == "zakamulin_indrot_paper_longshort":
+                executed_weights = (
+                    result.B.loc[:OOS_END, industries.columns].shift(1).loc[OOS_START:OOS_END]
+                )
+                net_exposure = executed_weights.sum(axis=1)
+                gross_exposure = executed_weights.abs().sum(axis=1)
+                positive_share = (executed_weights > 0.0).mean(axis=1)
+                print(
+                    f"  signal diagnostics: mean_net={net_exposure.mean():.3f}, "
+                    f"mean_gross={gross_exposure.mean():.3f}, "
+                    f"mean_positive_industry_share={positive_share.mean():.3f}"
+                )
 
         industries, _, rf = ZakamulinIndustryRotationFullText.load_inputs(universe)
         passive_returns = industries.mean(axis=1).loc[OOS_START:OOS_END]
