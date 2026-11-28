@@ -264,6 +264,7 @@ def main():
     """Direct Spyder/script entry point; no command-line arguments required."""
     from taa_common.metrics import monthly_stats_v2
 
+    print("Zakamulin SSRN 6792618 — 48-industry robustness universe; OOS from 1990-01.")
     for mode in MODE_REGISTRY:
         algo = ZakamulinIndustryRotationFullText(mode=mode)
         result = algo.run(None, log_progress=False)
@@ -274,6 +275,15 @@ def main():
             f"CAGR={stats['CAGR']:.2%} Vol={stats['Vol']:.2%} "
             f"Sharpe={stats['Sharpe']:.2f} MaxDD={stats['MaxDD']:.2%}"
         )
+
+    industries, _, _ = ZakamulinIndustryRotationFullText.load_inputs()
+    passive_equity = (1.0 + industries.mean(axis=1)).cumprod().loc[OOS_START:]
+    passive = monthly_stats_v2(passive_equity)
+    print(
+        f"{'passive_equal_weight_industries':42s} {passive['Start']} -> {passive['End']} "
+        f"CAGR={passive['CAGR']:.2%} Vol={passive['Vol']:.2%} "
+        f"Sharpe={passive['Sharpe']:.2f} MaxDD={passive['MaxDD']:.2%}"
+    )
 
 
 if __name__ == "__main__":
