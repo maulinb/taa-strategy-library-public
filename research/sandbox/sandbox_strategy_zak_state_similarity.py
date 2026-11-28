@@ -274,7 +274,8 @@ class ZakStateSimilarity(Algo):
             raise ValueError(f"Unknown Zakamulin state-similarity mode: {mode}")
         return cls(mode=mode, **kwargs)
 
-    def run(self, price_df: pd.DataFrame = None):
+    def run_daily_direct(self, price_df: pd.DataFrame):
+        """Load the French research panels and return decision-date monthly weights."""
         monthly_ind, market_excess = _load_monthly_inputs()
         forecasts, counts = estimate_industry_forecasts(market_excess, monthly_ind)
         weights = forecasts_to_weights(forecasts)
