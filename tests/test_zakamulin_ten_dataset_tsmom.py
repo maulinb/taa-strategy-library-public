@@ -160,3 +160,18 @@ def test_base_algo_runner_applies_exactly_one_monthly_execution_lag(monkeypatch)
         (held * industry_excess.loc[execution]).sum()
     )
     assert np.isclose(result.r.loc[execution], expected_relative, atol=1e-10)
+
+def test_six_factor_alpha_is_annualized_monthly_ols_intercept():
+    index = pd.period_range("1990-01", periods=120, freq="M")
+    rng = np.random.default_rng(7318318)
+    columns = ["Mkt-RF", "SMB", "HML", "RMW", "CMA", "UMD"]
+    factors = pd.DataFrame(rng.normal(0.0, 0.03, (len(index), 6)), index=index, columns=columns)
+    beta = np.array([0.4, 0.2, -0.1, 0.3, 0.15, 0.25])
+    monthly_alpha = 0.0015
+    y = pd.Series(
+        monthly_alpha + factors.to_numpy() @ beta,
+        index=index.to_timestamp(how="end").normalize(),
+    )
+    alpha = ten.estimate_six_factor_alpha(y, factors)
+    assert np.isclose(alpha, monthly_alpha * 12.0, atol=1e-10)
+
