@@ -72,6 +72,26 @@ Two causal variants are available in research/sandbox/sandbox_strategy_zhou_zhu_
 
 For the GARCH path, the current defaults are a 1,260-session rolling estimation window and parameter refit every 21 sessions. These are transparent engineering choices, not parameters established by the paper; change them only as a documented sensitivity test. Parameters for a forecast dated t are fitted using observations strictly before t. The current signal at close t is then used to set the next-session allocation; the base Algo runner applies the execution lag.
 
-This remains a **causal live-trading adaptation**, not an exact replication of the paper's full-sample empirical tables. The paper's reported full-sample moment estimates and its historical data construction need a separate descriptive reconstruction. In particular, SPY does not provide the 1926–2011 history required by the paper; an appropriate long-run ex-dividend price, total-return, and Treasury-bill dataset is still needed.
+This remains a **causal live-trading adaptation**, not an exact replication of the paper's full-sample empirical tables. The historical-data acquisition path is now implemented in `research/sandbox/prepare_zhou_zhu_qiang_2012_data.py`.
 
-Dedicated tests cover the constant-volatility closed form, the GARCH conditional-moment coefficients, positive point-in-time variance forecasts, future-data invariance, lagged signal pairing, warm-up, bounds, and unshifted decision weights. Focused GitHub Actions tests are configured separately from full repository CI.
+### Historical data acquisition and proxy reconstruction
+
+The builder downloads source files directly to `research/sandbox/data/` (gitignored) and writes `zhou_zhu_qiang_2012_daily.csv`. It requires `yfinance` and `xlrd` in addition to the repository's normal NumPy/Pandas stack:
+
+    pip install yfinance xlrd
+    python research/sandbox/prepare_zhou_zhu_qiang_2012_data.py
+
+Sources and construction:
+
+- **Schwert daily stock returns** (https://www.billschwert.com/dstock.htm): daily total return, capital-gain return, and estimated dividend yield. It covers the Dow Jones composite through 1928-01-03 and the S&P composite from 1928-01-04 through 1962-07-02. The source author requests citation to Schwert (1990), no redistribution, and no commercial use without permission.
+- **Kenneth French daily factors** (https://mba.tuck.dartmouth.edu/pages/Faculty/ken.french/data_library.html): daily RF from 1926-07-01 onward. The dataset's Mkt-RF and RF fields are parsed, although the S&P proxy return series is used for the paper-style equity leg.
+- **Robert Shiller monthly data** (https://www.econ.yale.edu/~shiller/data/ie_data.xls): monthly annualized dividend points, used to accrue dividends across each month's observed trading sessions after 1962.
+- **Yahoo Finance `^GSPC`**: daily S&P price-index closes after 1962-07-02. Raw Yahoo data remain local and are not committed.
+
+The builder creates three distinct fields: `ASSET_TR` (dividend-inclusive portfolio total-return index), `PRICE` (ex-dividend signal index), and `RF` (risk-free total-return index). The strategy code now accepts a separate `price_col`, so dividends do not leak into the MA signal. It also permits gaps in the signal-price series without dropping otherwise valid portfolio-return observations.
+
+**Important limitations:** this is a best-available public-data proxy, not a CRSP-identical reproduction. The pre-1928 signal and equity-return history uses the Dow composite because that is the early portion of Schwert's daily series; the series switches to the S&P composite in 1928. A 200-session signal warm-up is imposed after that index-family switch. From July 1962 onward, daily dividends are reconstructed from Shiller's monthly dividend series and spread across that month's trading sessions. The daily RF series starts 1926-07-01, so the generated sample starts July 1926 rather than January 1926. These choices are explicit and must remain visible in every result table. The paper's exact S&P500/CRSP historical data source still requires licensed source verification if exact replication is the objective.
+
+The builder does not upload or commit the raw source files or the derived panel. The Schwert file's author explicitly says not to pass the data to others; users must download it directly from the source for their own permitted academic research.
+
+Dedicated tests cover the constant-volatility closed form, the GARCH conditional-moment coefficients, positive point-in-time variance forecasts, future-data invariance, lagged signal pairing, separate ex-dividend signal prices, parser behavior, warm-up, bounds, and unshifted decision weights. Focused GitHub Actions tests are configured separately from full repository CI.
