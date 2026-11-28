@@ -152,6 +152,10 @@ BUILDERS = {
     "french_48_industry_ew_daily.parquet": "pull_french_industry_daily.py",
     "french_rf_daily.parquet": "pull_french_industry_daily.py",
     "french_mkt_rf_daily.parquet": "pull_french_industry_daily.py",
+    # --- SSRN 7116239: daily size/B-M quintiles and ten value-weighted industries ---
+    "french_7116239_size_vw_daily.parquet": "pull_french_7116239_daily.py",
+    "french_7116239_beme_vw_daily.parquet": "pull_french_7116239_daily.py",
+    "french_7116239_industry_vw_daily.parquet": "pull_french_7116239_daily.py",
     # --- French monthly 6-portfolio (2x3 size/B-M) panel (El Khatib &
     # --- Mukhamedova 2026 inverse-risk objective; sandbox qlambda) ---
     "french_6port_2x3_monthly.parquet": "pull_french_2x3_monthly.py",
