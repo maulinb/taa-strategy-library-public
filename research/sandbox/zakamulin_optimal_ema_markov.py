@@ -128,9 +128,19 @@ def estimate_parameters_from_states(
     if not s.isin([bull_label, bear_label]).all():
         raise ValueError("States must use only the configured bull/bear labels.")
 
-    transitions = pd.crosstab(s.iloc[:-1].to_numpy(), s.iloc[1:].to_numpy())
-    bull_exits = int((s.iloc[:-1] == bull_label).sum())
-    bear_exits = int((s.iloc[:-1] == bear_label).sum())
+    # Count only adjacent valid observations; never bridge missing months.
+    pair_mask = valid.iloc[:-1].to_numpy() & valid.iloc[1:].to_numpy()
+    if isinstance(r.index, pd.DatetimeIndex):
+        periods = r.index.to_period("M")
+        consecutive = np.diff(periods.asi8) == 1
+        pair_mask &= consecutive
+    prior_states = s.iloc[:-1].to_numpy()[pair_mask]
+    next_states = s.iloc[1:].to_numpy()[pair_mask]
+    if len(prior_states) == 0:
+        raise ValueError("No adjacent valid state observations for transition estimation.")
+    transitions = pd.crosstab(prior_states, next_states)
+    bull_exits = int(np.sum(prior_states == bull_label))
+    bear_exits = int(np.sum(prior_states == bear_label))
     alpha = float(transitions.loc[bull_label, bear_label] / bull_exits) if bull_exits else np.nan
     beta = float(transitions.loc[bear_label, bull_label] / bear_exits) if bear_exits else np.nan
 
@@ -193,13 +203,11 @@ def ema_direction_signal(indicator: pd.Series) -> pd.Series:
 def apply_signal_next_period(
     signal: pd.Series,
     risky_returns: pd.Series,
-    risk_free_returns: pd.Series,
 ) -> pd.Series:
-    """Apply the close-t direction signal to t+1, with RF when the signal is absent."""
+    """Apply the close-t long/short direction to the next period's asset return."""
     risky = pd.to_numeric(risky_returns, errors="coerce").astype(float)
-    rf = pd.to_numeric(risk_free_returns, errors="coerce").reindex(risky.index).astype(float)
     held = pd.to_numeric(signal, errors="coerce").reindex(risky.index).shift(1)
-    return (held * risky + (1.0 - held) * rf).rename("strategy_return")
+    return (held * risky).rename("strategy_return")
 
 
 def annualized_to_monthly(
