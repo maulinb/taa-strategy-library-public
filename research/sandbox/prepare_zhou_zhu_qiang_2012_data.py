@@ -427,6 +427,8 @@ def main() -> None:
     schwert = parse_schwert_file(schwert_path)
 
     try:
+        if args.refresh_shiller:
+            raise FileNotFoundError("--refresh-shiller requested workbook refresh")
         dividends = load_cached_shiller_dividends(ROOT / "data")
         required_last_month = SAMPLE_END.to_period("M").strftime("%Y-%m")
         if dividends.index.max() < required_last_month:
