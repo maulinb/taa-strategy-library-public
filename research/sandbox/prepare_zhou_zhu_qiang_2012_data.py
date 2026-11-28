@@ -124,7 +124,7 @@ def parse_french_text(source: str) -> pd.DataFrame:
             if rows:
                 break
             continue
-        if len(row) < 4:
+        if len(row) < 5:
             continue
         try:
             date = pd.to_datetime(row[0].strip(), format="%Y%m%d")
@@ -294,17 +294,22 @@ def build_panel(
     later_dates = dates[dates > SCHWERT_END]
     if len(later_dates):
         close_daily = close.reindex(close.index.union(later_dates)).sort_index()
-        price_return = close_daily.pct_change()
+        price_return = close_daily.pct_change(fill_method=None)
         month_keys = pd.Series(
             close_daily.index.to_period("M").astype(str), index=close_daily.index
         )
-        trading_days = month_keys.value_counts()
         daily_dividend_yield = pd.Series(0.0, index=close_daily.index)
-        for month, month_dates in month_keys.groupby(month_keys).groups.items():
+        for month, grouped_dates in month_keys.groupby(month_keys).groups.items():
             annualized_dividend = shiller_dividends.get(month, np.nan)
             if not np.isfinite(annualized_dividend):
+                raise ValueError("Missing Shiller dividend observation for %s." % month)
+            month_dates = pd.DatetimeIndex(grouped_dates)
+            month_dates = month_dates[
+                close_daily.reindex(month_dates).notna().to_numpy()
+            ]
+            month_count = len(month_dates)
+            if month_count == 0:
                 continue
-            month_count = int(trading_days.loc[month])
             previous_close = close_daily.shift(1).reindex(month_dates)
             daily_dividend_yield.loc[month_dates] = (
                 (float(annualized_dividend) / 12.0 / month_count)
