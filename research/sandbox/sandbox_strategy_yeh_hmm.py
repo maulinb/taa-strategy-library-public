@@ -12,8 +12,9 @@ YEH REGIME-SWITCHING TACTICAL ASSET ALLOCATION (2026)
    Paper: https://github.com/cookfishbro/regime-switching-allocation/blob/master/paper/paper.tex
    Dataset: authors' committed data/prices.csv and data/macro.csv
    Replication status: implementation port based on the authors' published
-   source code and paper. Uses the authors' hmmlearn GaussianHMM fit and numerically equivalent
-   forward/backward inference routines. All source differences are explicit.
+   source code and paper. Uses the authors' hmmlearn GaussianHMM fit and
+   numerically equivalent forward/backward inference routines. All source
+   differences are explicit.
    Paper headline configuration: K=3, 36-month initial window, annual
    expanding-window refits, mean-variance gamma=6, asset cap=.70,
    10% annual volatility target, 3-month EW smoothing, 10bp turnover cost.
@@ -50,13 +51,11 @@ YEH REGIME-SWITCHING TACTICAL ASSET ALLOCATION (2026)
    dispersion. Mean-variance weights satisfy sum=1, 0<=w<=.70; risky
    allocation is scaled to 10% annual vol, remainder cash. Monthly targets
    are smoothed with span 3. Costs are 10bp on turnover.
-   Deviations: hmmlearn fitting and Gaussian inference match the reference;
-   source code's
-   resample("ME") calendar labels are
-   replaced by true last-trading-day labels; missing daily macro rows are
-   preserved separately from prices; smoothed probabilities are recomputed
-   from final HMM parameters; synthetic daily cash returns are derived from
-   prior-close IRX; the library applies one execution lag to decision-date B.
+   Port-specific details: source resample("ME") calendar labels are replaced
+   by true last-trading-day labels; missing daily macro rows are preserved
+   separately from prices; smoothed probabilities use the final HMM
+   parameters; synthetic daily cash returns use prior-close IRX; the library
+   applies one execution lag to decision-date B.
 
 5. DRAWDOWN ANATOMY
    On the 223-month author snapshot, the final port's monthly diagnostic
@@ -170,7 +169,7 @@ def _monthly_inputs(prices, macro):
 _LOG_FLOOR = 1e-300
 
 
-def _yeh_log_emissions(X, pi, transition, means, covs):
+def _yeh_log_emissions(X, means, covs):
     """Exact Gaussian log-emissions used by the authors' reference code."""
     log_emissions = np.empty((len(X), len(pi)))
     for state in range(len(pi)):
@@ -186,7 +185,7 @@ def _yeh_log_emissions(X, pi, transition, means, covs):
 def _yeh_forward_filter(X, pi, transition, means, covs):
     """Reference-equivalent causal P(state_t | observations through t)."""
     log_a = np.log(transition + _LOG_FLOOR)
-    log_b = _yeh_log_emissions(X, pi, transition, means, covs)
+    log_b = _yeh_log_emissions(X, means, covs)
     log_alpha = np.empty_like(log_b)
     log_alpha[0] = np.log(pi + _LOG_FLOOR) + log_b[0]
     for t in range(1, len(X)):
