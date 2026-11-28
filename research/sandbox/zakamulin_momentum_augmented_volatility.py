@@ -357,12 +357,27 @@ def main() -> None:
     """Run the full 21-series replication and write transparent CSV outputs."""
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     in_sample_rows = []
+    coefficient_rows = []
     oos_score_rows = []
     oos_forecast_rows = []
     for name, panel in load_all_series().items():
-        in_sample, _ = fit_in_sample_models(panel["excess_return"], panel["log_rv2"])
+        in_sample, fitted_models = fit_in_sample_models(
+            panel["excess_return"], panel["log_rv2"]
+        )
         in_sample.insert(0, "series", name)
         in_sample_rows.append(in_sample)
+        for model_name, fitted in fitted_models.items():
+            for term, coefficient in fitted.params.items():
+                coefficient_rows.append(
+                    {
+                        "series": name,
+                        "model": model_name,
+                        "term": term,
+                        "coefficient": float(coefficient),
+                        "hac_standard_error": float(fitted.bse[term]),
+                        "pvalue": float(fitted.pvalues[term]),
+                    }
+                )
 
         forecasts = recursive_oos_forecasts(panel["excess_return"], panel["log_rv2"])
         if forecasts.empty:
@@ -378,6 +393,9 @@ def main() -> None:
     oos_scores_all = pd.concat(oos_score_rows, ignore_index=True)
     oos_forecasts_all = pd.concat(oos_forecast_rows, ignore_index=True)
     in_sample_all.to_csv(RESULTS_DIR / "zakamulin_7116239_insample.csv", index=False)
+    pd.DataFrame(coefficient_rows).to_csv(
+        RESULTS_DIR / "zakamulin_7116239_coefficients.csv", index=False
+    )
     oos_scores_all.to_csv(RESULTS_DIR / "zakamulin_7116239_oos_scores.csv", index=False)
     oos_forecasts_all.to_csv(RESULTS_DIR / "zakamulin_7116239_oos_forecasts.csv", index=False)
 
