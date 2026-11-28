@@ -313,7 +313,7 @@ def performance(
     returns: pd.Series,
     risk_free_returns: pd.Series | None = None,
 ) -> dict[str, float]:
-    """Total-return CAGR/drawdown and Sharpe based on excess returns."""
+    """Total-return CAGR/drawdown; paper Sharpe is excess mean / total volatility."""
     total = pd.to_numeric(returns, errors="coerce").rename("total")
     if risk_free_returns is None:
         paired = pd.DataFrame({"total": total}).dropna()
@@ -336,8 +336,8 @@ def performance(
         float(excess.std(ddof=1) * np.sqrt(252.0)) if len(excess) > 1 else np.nan
     )
     sharpe = (
-        float(excess.mean() * 252.0 / vol_excess)
-        if np.isfinite(vol_excess) and vol_excess > 0
+        float(excess.mean() * 252.0 / vol)
+        if np.isfinite(vol) and vol > 0
         else np.nan
     )
     dd = wealth / wealth.cummax().clip(lower=1.0) - 1.0
