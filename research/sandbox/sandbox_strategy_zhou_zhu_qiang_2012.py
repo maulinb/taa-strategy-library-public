@@ -62,6 +62,15 @@ def arithmetic_ma_signal(prices: pd.Series, lookback: int = 200) -> pd.Series:
     return (p > ma).astype(float).where(ma.notna()).rename("ma_signal")
 
 
+
+def log_excess_returns(asset_total_return_index: pd.Series, risk_free_total_return_index: pd.Series) -> pd.Series:
+    """Paper convention: log risky total return less log risk-free return."""
+    asset = pd.to_numeric(asset_total_return_index, errors="coerce").astype(float)
+    rf = pd.to_numeric(risk_free_total_return_index, errors="coerce").reindex(asset.index).astype(float)
+    if (asset.dropna() <= 0.0).any() or (rf.dropna() <= 0.0).any():
+        raise ValueError("Total-return indices must be positive for log returns.")
+    return (np.log(asset).diff() - np.log(rf).diff()).rename("log_excess_return")
+
 def estimate_constant_vol_coefficients(
     excess_returns: pd.Series,
     signal: pd.Series,
@@ -363,7 +372,7 @@ def full_sample_paper_backtest(
     data = validate_panel(panel, "ASSET_TR", "PRICE")
     asset_ret = data["ASSET_TR"].pct_change()
     rf_ret = data["RF"].pct_change()
-    excess = asset_ret - rf_ret
+    excess = log_excess_returns(data["ASSET_TR"], data["RF"])
     h = estimate_garch11_variance(
         excess,
         min_observations=252,
@@ -442,9 +451,7 @@ def gma_weights(
     data = validate_panel(panel, asset_col, price_col)
     signal_prices = data[price_col] if price_col else data[asset_col]
     signal = arithmetic_ma_signal(signal_prices, lookback)
-    asset_ret = data[asset_col].pct_change()
-    rf_ret = data["RF"].pct_change()
-    excess = (asset_ret - rf_ret).rename("excess")
+    excess = log_excess_returns(data[asset_col], data["RF"])
     if volatility_method == "constant":
         coeff = estimate_constant_vol_coefficients(excess, signal, min_observations=min_observations).reindex(
             data.index
