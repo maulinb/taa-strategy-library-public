@@ -21,8 +21,8 @@ This is not Valeriy Zakamulin. Do not attribute Zakamulin's moving-average paper
    https://ssrn.com/abstract=968216
 4. **Zhou & Zhu — “A Theory of Technical Trading Using Moving Averages”**, SSRN 2326650. Primarily theoretical; review for a distinct implementable rule, but do not invent one from the model.
    https://ssrn.com/abstract=2326650
-5. **Gao, Han, Li & Zhou — “Market Intraday Momentum”**. Requires intraday data; defer until an accessible source dataset and exact strategy rules are established.
-6. **Li, Yuan & Zhou — “Systematic Momentum: A New Class of Price Patterns”**. Potential cross-sectional/intraday research strategy; review data requirements and exact signal construction before prioritizing.
+6. **Gao, Han, Li & Zhou — “Market Intraday Momentum”**. Requires intraday data; defer until an accessible source dataset and exact strategy rules are established.
+7. **Li, Yuan & Zhou — “Systematic Momentum: A New Class of Price Patterns”**. Potential cross-sectional/intraday research strategy; review data requirements and exact signal construction before prioritizing.
 
 ## Implementation rules for this project
 - Work directly on `main` in `research/sandbox/`; do not create research branches for this author project unless the user explicitly asks.
