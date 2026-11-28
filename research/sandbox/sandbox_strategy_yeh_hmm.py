@@ -1,0 +1,370 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+YEH REGIME-SWITCHING TACTICAL ASSET ALLOCATION (2026)
+=====================================================
+
+1. SOURCE
+   Paper: Chia-Jui Yeh, "Regime-Switching Tactical Asset Allocation with
+   Hidden Markov Models: A Look-Ahead-Free Out-of-Sample Study" (June 2026).
+   Code/data: https://github.com/cookfishbro/regime-switching-allocation
+   Paper: https://github.com/cookfishbro/regime-switching-allocation/blob/master/paper/paper.tex
+   Dataset: authors' committed data/prices.csv and data/macro.csv
+   Replication status: implementation port based on the authors' published
+   source code and paper. Uses the library's shared regime_models.py HMM
+   implementation instead of hmmlearn. All source differences are explicit.
+   Paper headline configuration: K=3, 36-month initial window, annual
+   expanding-window refits, mean-variance gamma=6, asset cap=.70,
+   10% annual volatility target, 3-month EW smoothing, 10bp turnover cost.
+   Inputs: SPY/TLT/GLD adjusted prices and Yahoo ^VIX/^TNX/^IRX.
+   This strategy expects those six series in S. The normal runner obtains
+   them through DATA_SOURCES (Yahoo Finance); no network access occurs here.
+
+2. ALGORITHM INTUITION
+   Four monthly observations describe the market: SPY log return, SPY
+   annualised realised volatility, month-end VIX, and the 10y-3m term
+   spread. A three-state Gaussian HMM learns recurring regimes. The live
+   state distribution is the causal forward-filtered posterior, never a
+   full-sample smoothed or Viterbi label. Each state has a soft-assignment
+   mean/covariance for SPY, TLT and GLD. Filtered probabilities blend those
+   moments; a long-only mean-variance optimizer selects risky weights,
+   then scales exposure to a 10% volatility target and holds the balance
+   in synthetic cash.
+
+3. WHEN IT WORKS / WHEN IT DOESN'T
+   Expected to help when volatility, equity returns and the yield curve
+   jointly identify persistent risk regimes and bonds/gold diversify
+   equity stress. It can fail when regimes change abruptly between monthly
+   observations, the HMM fit lands in a different local optimum, or
+   SPY/TLT/GLD correlations shift (notably inflationary bond selloffs).
+   Three assets and a short post-2007 OOS sample limit statistical power.
+
+4. PAPER-UNIQUE ITEMS
+   Feature vector: monthly SPY log return; within-month daily SPY log-return
+   standard deviation times sqrt(252); month-end VIX; month-end TNX minus
+   IRX. K=3 full-covariance Gaussian HMM. State ordering is ascending mean
+   SPY-return feature. Smoothed training probabilities estimate regime
+   asset moments; forward-filtered probabilities blend moments at each
+   decision. Gaussian-mixture covariance includes between-regime mean
+   dispersion. Mean-variance weights satisfy sum=1, 0<=w<=.70; risky
+   allocation is scaled to 10% annual vol, remainder cash. Monthly targets
+   are smoothed with span 3. Costs are 10bp on turnover.
+   Deviations: shared library HMM EM replaces hmmlearn (different local
+   optima are possible); source code's resample("ME") calendar labels are
+   replaced by true last-trading-day labels; synthetic daily cash returns
+   are derived from prior-close IRX; strategy is delivered in the library's
+   decision-date B convention, with one execution lag applied by framework.
+
+5. DRAWDOWN ANATOMY
+   Not yet independently reproduced in this library. Authors report OOS
+   max drawdown -18.6% versus -27.7% for 60/40, -23.1% risk parity and
+   -48.2% SPY, with a non-significant Sharpe advantage. These are reference
+   figures only, not claims about this port. Record our measured results
+   and crisis attribution here after a local backtest.
+
+6. WHERE TO FIND RESULTS
+   Sandbox implementation: research/sandbox/sandbox_strategy_yeh_hmm.py
+   Paper-to-code audit: research/sandbox/YEH_HMM_PORT_NOTES.md
+   The sandbox is intentionally excluded from the production registry,
+   runner and dashboard until reviewed and promoted.
+
+7. MAINTENANCE NOTE FOR AI AGENTS
+   Keep all live inference causal. Never replace forward_filter with
+   smoothed probabilities or Viterbi for decisions. Do not add a shift to B:
+   AlgoResult/framework applies the one-day execution lag. Use actual
+   last-trading-day month ends. Do not silently fall back when the HMM or
+   optimizer fails. Update this docstring and port notes for every
+   methodological deviation or validation result.
+"""
+
+import numpy as np
+import pandas as pd
+from scipy.optimize import minimize
+
+from algo import Algo
+from regime_models import fit_gaussian_hmm, forward_filter
+from result import AlgoResult
+
+
+DATA_SOURCES = {
+    "yahoo": ["SPY", "TLT", "GLD", "^VIX", "^TNX", "^IRX"],
+    "fmp": [],
+    "fred": [],
+    "parquet": [],
+    "csv": [],
+}
+
+MODE_REGISTRY = {
+    "yeh_hmm_mv": {
+        "tickers": {
+            "spy": "SPY", "tlt": "TLT", "gld": "GLD",
+            "vix": "^VIX", "tnx": "^TNX", "irx": "^IRX",
+        },
+        "params": {
+            "n_states": 3, "init_window": 36, "refit_freq": 12,
+            "risk_aversion": 6.0, "w_cap": 0.70,
+            "target_vol": 0.10, "smooth_span": 3,
+            "cov_shrink": 0.15, "cost_bps": 10.0, "seed": 0,
+        },
+    },
+}
+
+
+def _last_trading_month_ends(index):
+    """Return actual last observed trading date in each calendar month."""
+    idx = pd.DatetimeIndex(index)
+    periods = idx.to_period("M")
+    return idx[np.r_[periods[1:] != periods[:-1], True]]
+
+
+def _monthly_inputs(prices, macro):
+    """Create last-trading-day monthly returns/features/cash yields.
+
+    All returned indices are actual observed trading dates, not calendar
+    month-end labels. First monthly return is dropped because it has no
+    preceding month-end price.
+    """
+    month_ends = _last_trading_month_ends(prices.index)
+    px = prices.reindex(month_ends)
+    monthly_returns = px.pct_change(fill_method=None).dropna(how="any")
+
+    spy_logret = np.log(prices["SPY"]).diff()
+    period = prices.index.to_period("M")
+    grouped = spy_logret.groupby(period)
+    monthly_logret = grouped.sum(min_count=1)
+    monthly_rvol = grouped.std() * np.sqrt(252.0)
+
+    macro_period = macro.index.to_period("M")
+    vix = macro["^VIX"].groupby(macro_period).last()
+    tnx = macro["^TNX"].groupby(macro_period).last()
+    irx = macro["^IRX"].groupby(macro_period).last()
+
+    # Map period aggregates onto the actual last trading date of each month.
+    month_periods = month_ends.to_period("M")
+    features = pd.DataFrame({
+        "ret": monthly_logret.reindex(month_periods).to_numpy(),
+        "rvol": monthly_rvol.reindex(month_periods).to_numpy(),
+        "vix": vix.reindex(month_periods).to_numpy(),
+        "term": (tnx - irx).reindex(month_periods).to_numpy(),
+    }, index=month_ends).dropna()
+
+    common = monthly_returns.index.intersection(features.index)
+    return monthly_returns.loc[common], features.loc[common], month_ends
+
+
+def _weighted_regime_moments(asset_returns, probs, shrink=0.15):
+    """Soft-assignment regime means and diagonally shrunk covariances."""
+    n_states = probs.shape[1]
+    n_assets = asset_returns.shape[1]
+    means = np.empty((n_states, n_assets))
+    covs = np.empty((n_states, n_assets, n_assets))
+    for k in range(n_states):
+        wk = probs[:, k]
+        mass = float(wk.sum())
+        if not np.isfinite(mass) or mass < 1e-8:
+            raise RuntimeError(f"HMM regime {k} has insufficient posterior mass.")
+        mu = (asset_returns * wk[:, None]).sum(axis=0) / mass
+        diff = asset_returns - mu
+        cov = (diff * wk[:, None]).T @ diff / mass
+        cov = (1.0 - shrink) * cov + shrink * np.diag(np.diag(cov))
+        means[k] = mu
+        covs[k] = cov
+    return means, covs
+
+
+def _blend_regime_moments(means, covs, probabilities):
+    """First two moments of the Gaussian mixture over latent regimes."""
+    mu = np.einsum("k,kn->n", probabilities, means)
+    second = np.einsum("k,kij->ij", probabilities,
+                       covs + means[:, :, None] * means[:, None, :])
+    cov = second - np.outer(mu, mu)
+    cov = 0.5 * (cov + cov.T)
+    return mu, cov
+
+
+def _mean_variance_weights(mu, cov, risk_aversion=6.0, w_cap=0.70):
+    """Solve the paper's long-only, fully-invested, capped MV problem."""
+    n = len(mu)
+    if n * w_cap < 1.0 - 1e-12:
+        raise ValueError("w_cap is infeasible for the number of risky assets.")
+    cov = 0.5 * (cov + cov.T) + 1e-8 * np.eye(n)
+
+    def objective(w):
+        return -(float(w @ mu) - 0.5 * risk_aversion * float(w @ cov @ w))
+
+    result = minimize(
+        objective, np.full(n, 1.0 / n), method="SLSQP",
+        bounds=[(0.0, w_cap)] * n,
+        constraints=[{"type": "eq", "fun": lambda w: float(w.sum() - 1.0)}],
+        options={"maxiter": 300, "ftol": 1e-11},
+    )
+    if not result.success or not np.all(np.isfinite(result.x)):
+        raise RuntimeError(f"Mean-variance optimizer failed: {result.message}")
+    w = np.asarray(result.x, dtype=float)
+    if abs(w.sum() - 1.0) > 1e-6 or w.min() < -1e-7 or w.max() > w_cap + 1e-6:
+        raise RuntimeError("Mean-variance optimizer returned infeasible weights.")
+    return np.clip(w, 0.0, w_cap)
+
+
+def _fit_and_signal(train_features, train_returns, params):
+    """Fit one HMM on training data and return causal current-state moments."""
+    n_states = params["n_states"]
+    mean = train_features.mean(axis=0)
+    std = train_features.std(axis=0, ddof=0)
+    if not np.all(np.isfinite(std)) or np.any(std <= 1e-12):
+        raise RuntimeError("Invalid feature scale in HMM training window.")
+    z = (train_features - mean) / std
+
+    fit = fit_gaussian_hmm(
+        z, n_states,
+        n_restarts=3, max_iter=200, tol=1e-4,
+        seed=int(params["seed"]),
+    )
+    # Stable labels: state 0 has the lowest fitted SPY-return feature mean.
+    order = np.argsort(fit["means"][:, 0])
+    pi = fit["pi"][order]
+    trans = fit["A"][np.ix_(order, order)]
+    hmm_means = fit["means"][order]
+    hmm_covs = fit["covs"][order]
+    smoothed = fit["gamma"][:, order]
+    hmm_params = {"pi": pi, "A": trans, "means": hmm_means, "covs": hmm_covs}
+
+    regime_means, regime_covs = _weighted_regime_moments(
+        train_returns, smoothed, shrink=params["cov_shrink"]
+    )
+    filtered = forward_filter(z, pi, trans, hmm_means, hmm_covs)
+    current_p = filtered[-1]
+    mu, cov = _blend_regime_moments(regime_means, regime_covs, current_p)
+    return mu, cov, current_p, hmm_params, (mean, std), regime_means, regime_covs
+
+
+class YehHMMTactical(Algo):
+    """Monthly HMM-regime conditional mean-variance allocation (Yeh 2026)."""
+
+    PRICE_TYPE = "absolute"
+
+    @classmethod
+    def from_registry(cls, mode="yeh_hmm_mv", **kwargs):
+        if mode not in MODE_REGISTRY:
+            raise ValueError(f"Unknown YehHMMTactical mode: {mode}")
+        cfg = MODE_REGISTRY[mode].copy()
+        cfg["tickers"] = cfg["tickers"].copy()
+        cfg["params"] = cfg["params"].copy()
+        cfg.update(kwargs)
+        if "params" in kwargs:
+            cfg["params"] = {**MODE_REGISTRY[mode]["params"], **kwargs["params"]}
+        return cls(mode=mode, config=cfg, **cfg)
+
+    def __init__(self, mode="yeh_hmm_mv", tickers=None, params=None,
+                 config=None, **kwargs):
+        super().__init__(**kwargs)
+        cfg = dict(config or {})
+        self.mode = mode
+        self.tickers = dict(tickers or cfg.get("tickers", {}))
+        self.params = dict(params or cfg.get("params", {}))
+        if not self.tickers or not self.params:
+            raise ValueError("YehHMMTactical requires registry tickers and params.")
+        self.assets = [self.tickers[k] for k in ("spy", "tlt", "gld")]
+        self.macro = [self.tickers[k] for k in ("vix", "tnx", "irx")]
+
+    def run(self, S, n_jobs=1, **kwargs):
+        required = self.assets + self.macro
+        missing = [c for c in required if c not in S.columns]
+        if missing:
+            raise ValueError(f"Yeh HMM input panel is missing columns: {missing}")
+
+        panel = S[required].copy().sort_index()
+        panel = panel[~panel.index.duplicated(keep="last")]
+        if not isinstance(panel.index, pd.DatetimeIndex):
+            raise TypeError("Yeh HMM requires a DatetimeIndex.")
+        panel = panel.apply(pd.to_numeric, errors="coerce").dropna(how="any")
+        if len(panel) < 252:
+            raise ValueError(f"Yeh HMM needs at least 252 complete daily rows; got {len(panel)}.")
+        if (panel[self.assets] <= 0).any().any():
+            raise ValueError("Asset prices must be strictly positive.")
+
+        prices = panel[self.assets].rename(columns={
+            self.tickers["spy"]: "SPY",
+            self.tickers["tlt"]: "TLT",
+            self.tickers["gld"]: "GLD",
+        })
+        macro = panel[self.macro].rename(columns={
+            self.tickers["vix"]: "^VIX",
+            self.tickers["tnx"]: "^TNX",
+            self.tickers["irx"]: "^IRX",
+        })
+
+        monthly_returns, features, _ = _monthly_inputs(prices, macro)
+        n_states = int(self.params["n_states"])
+        init_window = int(self.params["init_window"])
+        refit_freq = int(self.params["refit_freq"])
+        if len(features) <= init_window:
+            raise ValueError(
+                f"Yeh HMM needs more than {init_window} monthly observations; got {len(features)}."
+            )
+
+        monthly_targets = []
+        signal_dates = []
+        fit_cache = None
+        for h in range(init_window, len(features)):
+            if fit_cache is None or (h - init_window) % refit_freq == 0:
+                mu, cov, p, hmm_params, scaler, regime_means, regime_covs = _fit_and_signal(
+                    features.iloc[:h].to_numpy(dtype=float),
+                    monthly_returns.iloc[:h].to_numpy(dtype=float),
+                    self.params,
+                )
+                fit_cache = (hmm_params, scaler, regime_means, regime_covs)
+            else:
+                hmm_params, (fmean, fstd), regime_means, regime_covs = fit_cache
+                z_train = (features.iloc[:h].to_numpy(dtype=float) - fmean) / fstd
+                p = forward_filter(
+                    z_train, hmm_params["pi"], hmm_params["A"],
+                    hmm_params["means"], hmm_params["covs"],
+                )[-1]
+                mu, cov = _blend_regime_moments(regime_means, regime_covs, p)
+            risky = _mean_variance_weights(
+                mu, cov,
+                risk_aversion=float(self.params["risk_aversion"]),
+                w_cap=float(self.params["w_cap"]),
+            )
+            port_var = max(float(risky @ cov @ risky), 0.0)
+            port_vol = np.sqrt(12.0 * port_var)
+            scale = 1.0 if port_vol <= 1e-12 else min(
+                1.0, float(self.params["target_vol"]) / port_vol
+            )
+            weights = np.r_[scale * risky, 1.0 - scale]
+            monthly_targets.append(weights)
+            signal_dates.append(features.index[h - 1])
+
+        target = pd.DataFrame(
+            monthly_targets, index=pd.DatetimeIndex(signal_dates),
+            columns=["SPY", "TLT", "GLD", "_CASH"],
+        )
+        span = int(self.params["smooth_span"])
+        if span > 1:
+            target = target.ewm(span=span, adjust=True).mean()
+            target = target.div(target.sum(axis=1), axis=0)
+
+        daily_index = panel.index[panel.index >= target.index[0]]
+        B = target.reindex(daily_index).ffill()
+        B = B.reindex(columns=["SPY", "TLT", "GLD", "_CASH"])
+        if B.isna().any().any():
+            raise RuntimeError("Unexpected NaN in post-warmup daily target weights.")
+
+        # Price relatives: the framework applies the single B.shift(1) lag.
+        asset_x = prices.pct_change(fill_method=None).add(1.0)
+        # Cash yield known at the prior close earns the following daily interval.
+        annual_cash_yield = macro["^IRX"].shift(1) / 100.0
+        cash_x = (1.0 + annual_cash_yield).clip(lower=0.0) ** (1.0 / 252.0)
+        cash_x.iloc[0] = 1.0
+        X = asset_x.rename(columns={"SPY": "SPY", "TLT": "TLT", "GLD": "GLD"})
+        X["_CASH"] = cash_x
+        X = X.reindex(B.index).replace([np.inf, -np.inf], np.nan)
+        X.iloc[0] = 1.0
+        if X.isna().any().any():
+            raise RuntimeError("Non-finite price relatives in Yeh HMM output.")
+
+        result = AlgoResult(X, B, initial_wealth=1.0)
+        result.fee = float(self.params["cost_bps"]) / 10000.0
+        self._last_result = result
+        return result
