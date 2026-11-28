@@ -16,8 +16,12 @@ from pathlib import Path
 
 import numpy as np
 
-from atomic_io import atomic_write_parquet
-from pull_french_industry_daily import _fetch
+try:
+    from .atomic_io import atomic_write_parquet
+    from .pull_french_industry_daily import _fetch
+except ImportError:  # executed directly as python data/pull_french_tsmom_daily.py
+    from atomic_io import atomic_write_parquet
+    from pull_french_industry_daily import _fetch
 
 BASE_URL = "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/"
 DATA_DIR = Path(__file__).resolve().parent
