@@ -197,29 +197,66 @@ class ZakamulinIndustryRotationFullText(Algo):
 
     @staticmethod
     def load_inputs():
-        industries = pd.read_parquet(INDUSTRY_PATH).sort_index()
-        industries = industries.replace(-99.99, np.nan) / 100.0
-        factors = pd.read_parquet(FACTOR_PATH).sort_index()
-        market_excess = factors["Mkt-RF"].astype(float) / 100.0
-        rf = factors["RF"].astype(float) / 100.0
-        common = industries.index.intersection(market_excess.index).intersection(rf.index)
-        industries = industries.loc[common]
-        market_excess = market_excess.loc[common]
-        rf = rf.loc[common]
+        """Load the 1926-start French monthly panels through the cache registry.
+
+        Monthly French files carry month-start labels. Convert them to the
+        actual final trading date in each month using the daily French RF
+        calendar, so signals and returns follow the repository's month-end
+        convention without inventing calendar-month-end dates.
+        """
+        from data.ensure_cache import ensure_cache
+
+        industry_path = ensure_cache("french_48_industry_vw.parquet")
+        factor_path = ensure_cache("french_ff3_monthly.parquet")
+        rf_daily_path = ensure_cache("french_rf_daily.parquet")
+
+        industries = pd.read_parquet(industry_path).sort_index()
+        factors = pd.read_parquet(factor_path).sort_index()
+        daily_rf = pd.read_parquet(rf_daily_path)
+        if daily_rf.empty:
+            raise ValueError("french_rf_daily.parquet is empty; cannot map month-end trading dates.")
+
+        industries.index = industries.index.to_period("M")
+        factors.index = factors.index.to_period("M")
+        month_end = pd.Series(daily_rf.index, index=daily_rf.index.to_period("M")).groupby(level=0).last()
+        common = industries.index.intersection(factors.index).intersection(month_end.index)
+        if common.empty:
+            raise ValueError("French industry, FF3, and daily RF panels have no common months.")
+
+        industries = industries.loc[common].replace([-99.99, -999.0, -99.9], np.nan) / 100.0
+        factors = factors.loc[common].replace([-99.99, -999.0, -99.9], np.nan) / 100.0
+        trading_dates = pd.DatetimeIndex(month_end.loc[common].to_numpy())
+        industries.index = trading_dates
+        factors.index = trading_dates
+
+        valid = industries.notna().all(axis=1) & factors[["Mkt-RF", "RF"]].notna().all(axis=1)
+        valid_positions = np.flatnonzero(valid.to_numpy())
+        if len(valid_positions) == 0:
+            raise ValueError("No complete month exists across French industry and FF3 inputs.")
+        first_valid = int(valid_positions[0])
+        if not valid.iloc[first_valid:].all():
+            bad_date = valid.index[first_valid:][~valid.iloc[first_valid:].to_numpy()][0]
+            raise ValueError(f"French input panel has a missing month after warm-up: {bad_date}.")
+        industries = industries.iloc[first_valid:]
+        factors = factors.iloc[first_valid:]
+
+        market_excess = factors["Mkt-RF"].astype(float)
+        rf = factors["RF"].astype(float)
         return industries, market_excess, rf
 
-    def run_monthly_direct(self, initial_wealth=1.0):
+    def run_daily_direct(self, prices_daily=None):
+        """Base-runner hook; this paper forms and executes signals monthly."""
         industries, market_excess, rf = self.load_inputs()
         states = market_state_features(market_excess)
         industry_excess = industries.sub(rf, axis=0)
         weights = build_decision_weights(industry_excess, states, self.mode)
 
         # X carries total returns. CASH is the French risk-free return. Decision
-        # weights remain at date t; AlgoResult holds B[t] over t -> t+1.
+        # weights remain at date t; AlgoResult applies exactly one B.shift(1).
         relatives = 1.0 + industries
         relatives["CASH"] = 1.0 + rf
         relatives = relatives.reindex(columns=weights.columns)
-        result = AlgoResult(relatives, weights, initial_wealth=initial_wealth)
+        result = AlgoResult(relatives, weights)
         result.fee = COST_BPS
         result.mode = self.mode
         return result
@@ -231,7 +268,7 @@ def main():
 
     for mode in MODE_REGISTRY:
         algo = ZakamulinIndustryRotationFullText(mode=mode)
-        result = algo.run_monthly_direct(initial_wealth=1.0)
+        result = algo.run(None, log_progress=False)
         stats = monthly_stats_v2(result.equity)
         print(
             f"{mode:42s} {stats['Start']} -> {stats['End']} "
