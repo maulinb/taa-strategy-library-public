@@ -5,6 +5,7 @@ Outputs (next to this script):
   - french_48_industry_vw_daily.parquet  (daily % returns, value-weighted)
   - french_48_industry_ew_daily.parquet  (daily % returns, equal-weighted)
   - french_rf_daily.parquet              (daily RF % from FF daily factors)
+  - french_mkt_rf_daily.parquet          (daily Mkt-RF % from FF daily factors)
 
 Sources:
   https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/48_Industry_Portfolios_daily_CSV.zip
@@ -77,7 +78,7 @@ def _parse_ff_rf(text):
     df = pd.DataFrame([r[1] for r in rows], index=idx, columns=cols)
     df.index.name = "date"
     df.sort_index(inplace=True)
-    return df[["RF"]]
+    return df[["Mkt-RF", "RF"]]
 
 
 def main():
@@ -91,11 +92,14 @@ def main():
     with zipfile.ZipFile(io.BytesIO(ff_zip)) as z:
         name = [n for n in z.namelist() if n.lower().endswith(".csv")][0]
         ff_text = z.read(name).decode("utf-8", errors="replace")
-    rf = _parse_ff_rf(ff_text)
+    ff = _parse_ff_rf(ff_text)
+    mkt_rf = ff[["Mkt-RF"]]
+    rf = ff[["RF"]]
 
     out_vw = os.path.join(HERE, "french_48_industry_vw_daily.parquet")
     out_ew = os.path.join(HERE, "french_48_industry_ew_daily.parquet")
     out_rf = os.path.join(HERE, "french_rf_daily.parquet")
+    out_mkt_rf = os.path.join(HERE, "french_mkt_rf_daily.parquet")
     if vw.empty or ew.empty or rf.empty:
         raise SystemExit("[pull_french_industry_daily] empty panel(s); not writing cache.")
     from atomic_io import atomic_write_parquet
@@ -103,9 +107,11 @@ def main():
     atomic_write_parquet(vw, out_vw)
     atomic_write_parquet(ew, out_ew)
     atomic_write_parquet(rf, out_rf)
+    atomic_write_parquet(mkt_rf, out_mkt_rf)
     print(f"wrote {out_vw} {vw.shape} {vw.index[0].date()}->{vw.index[-1].date()}")
     print(f"wrote {out_ew} {ew.shape} {ew.index[0].date()}->{ew.index[-1].date()}")
     print(f"wrote {out_rf} {rf.shape} {rf.index[0].date()}->{rf.index[-1].date()}")
+    print(f"wrote {out_mkt_rf} {mkt_rf.shape} {mkt_rf.index[0].date()}->{mkt_rf.index[-1].date()}")
 
 
 if __name__ == "__main__":
