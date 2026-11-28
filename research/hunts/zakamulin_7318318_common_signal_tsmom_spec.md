@@ -31,22 +31,26 @@ This is a promising candidate for a controlled multi-portfolio TAA experiment be
 
 Primary source: SSRN abstract, https://papers.ssrn.com/sol3/papers.cfm?abstract_id=7318318
 
-## Exact full-text extraction required before coding
+## Full-text rules verified (2026-11-28)
 
-Do not infer these details from the abstract:
+The 34-page PDF has been extracted and read. The paper's ten datasets are:
+- Four univariate value-weighted decile datasets: Size, Book-to-Market, Operating Profitability, and Investment (10 portfolios each).
+- Six bivariate value-weighted 5x5 datasets: Size×B/M, Size×OP, Size×Investment, B/M×OP, B/M×Investment, and OP×Investment (25 portfolios each).
 
-1. Exact market momentum definition: lookback, cumulative vs average return, excess vs raw return, and whether the current month is included.
-2. Exact portfolio-specific momentum definition and whether it is calculated on the same horizon and basis.
-3. Whether the common market signal is the CRSP value-weighted market, an equal-weighted market, or another market proxy.
-4. Exact characteristic-sorted portfolios, number of portfolios, weighting scheme, and sample start/end dates.
-5. Exact long-only mapping in nonpositive-momentum states: cash, T-bills, zero equity exposure, or another residual asset.
-6. Exact long-short mapping and whether gross exposure is 100%, 200%, or otherwise normalized.
-7. Volatility estimator, lookback, scaling target, leverage cap, and timing convention.
-8. Six-factor alpha model, factor set, and whether the reported alpha uses monthly or another frequency.
-9. In-sample / out-of-sample split, initial training period, recursive or rolling estimation, and rebalancing schedule.
-10. Transaction costs, turnover treatment, implementation lags, and robustness tests.
-11. Author-reported tables/figures for CAGR, volatility, Sharpe, alpha, drawdown, and turnover.
-12. Whether the result is robust across portfolio definitions and sample periods, including post-2000 and post-2008 subperiods.
+Exact portfolio rules:
+1. Own Momentum and Market Momentum are arithmetic averages of current and preceding eleven monthly excess returns.
+2. Market Momentum is the CRSP value-weighted market excess return and is common to every portfolio in a dataset.
+3. Signal at month t is applied to month t+1.
+4. Long-short exposure is +1 when the signal is positive and -1 otherwise.
+5. Long-only exposure is +1 when the signal is positive and 0 otherwise; inactive capital remains in RF and is not redistributed.
+6. The paper compares five base strategies—buy-and-hold, Own Momentum long-short, Own Momentum long-only, Market Momentum long-short, and Market Momentum long-only—with and without volatility scaling (ten variants).
+7. Daily volatility is estimated from daily portfolio excess returns using EWMA decay delta=60/61 and annualization factor 261. Daily observations through the final trading day of signal month t are available to the t decision.
+8. Volatility scaling multiplies each sleeve by 10% divided by its EWMA annualized volatility. The baseline has no leverage cap.
+9. Dataset returns are equal-weighted across their 10 or 25 constituent portfolios.
+10. Main evaluation sample is January 1990-December 2025. Full-sample robustness is July 1963-December 2025.
+11. The paper reports mean excess return, volatility, Sharpe, and six-factor alpha. CAGR and drawdown are useful additional library diagnostics, not the paper's primary reported metrics.
+
+The current French Data Library daily files cover the sample. Note its documented CRSP FIZ-to-CIZ methodology change beginning with the January 2025 release; preserve the downloaded vintage when comparing results.
 
 ## Repository overlap and implementation plan
 
@@ -59,15 +63,15 @@ Existing library candidates to compare at signal / sizing / execution level:
 
 Do not create another generic TSMOM strategy. The paper's unique contribution is the common market signal applied across multiple equity portfolios, with a clean factorial comparison of long-only / long-short and volatility scaling / no scaling.
 
-Proposed sandbox modes after full-text review:
-- portfolio-specific signal, long-short, unscaled;
-- common market signal, long-short, unscaled;
-- common market signal, long-only, unscaled;
-- common market signal, long-short, inverse-volatility scaled;
-- common market signal, long-only, inverse-volatility scaled;
-- matching portfolio-specific signal variants where the paper reports them.
+Required ten sandbox modes:
+- buy-and-hold;
+- buy-and-hold with volatility timing;
+- Own Momentum long-short, unscaled and volatility-scaled;
+- Own Momentum long-only, unscaled and volatility-scaled;
+- Market Momentum long-short, unscaled and volatility-scaled;
+- Market Momentum long-only, unscaled and volatility-scaled.
 
-Only implement modes that are actually specified and evaluated in the paper. Keep the paper's benchmark design separate from any additional SPY/ETF extensions.
+Keep the ten-dataset paper implementation separate from the 30-industry single-universe extension and from any additional SPY/ETF experiments.
 
 ## No-lookahead and test requirements
 
@@ -83,8 +87,10 @@ Only implement modes that are actually specified and evaluated in the paper. Kee
 
 ## Status
 
-A full-text research sandbox now exists at `research/sandbox/zakamulin_common_signal_tsmom.py`, with unit tests at `tests/test_zakamulin_common_signal_tsmom.py`. It implements the eight-way Own/Market × Long-Short/Long-Only × Vol-Scaled/Unscaled factorial on the French daily 30-industry dataset. The daily EWMA uses delta=60/61, annualization=261, a 10-year truncation, and the paper's uncapped 10% target-vol multiplier. The 30-industry run is one of the paper's 18 datasets, not a reproduction of the full 18-dataset average. Strategy-only CI and the French-data backtest workflow now include this sandbox; results are pending.
+The initial 30-industry implementation at `research/sandbox/zakamulin_common_signal_tsmom.py` is explicitly a single-universe extension; the 30-industry universe is not one of the paper's ten datasets. Its focused tests are in `tests/test_zakamulin_common_signal_tsmom.py`.
+
+The paper-faithful ten-dataset implementation is now being built at `research/sandbox/zakamulin_ten_dataset_tsmom.py`. Its ten daily French value-weighted source files are built by `data/pull_french_tsmom_daily.py` and registered in `data/ensure_cache.py`. The implementation includes all ten strategy variants, the main 1990-2025 sample, and the July 1963-2025 full-sample robustness window. Focused tests and the full French-data backtest workflow are being added; no ten-dataset performance results are claimed yet.
 
 ## Full-text verification (2026-11-28)
 
-The 34-page PDF is now extracted and read. Exact rules: own and market Momentum are arithmetic averages of current plus preceding 11 monthly excess returns; Market Momentum is common to all portfolios. Signals at month t apply to month t+1. Long-short is +1 if signal >0 else -1; long-only is +1 if >0 else 0, with inactive allocations left in risk-free and not redistributed. Portfolio dataset return is equal-weighted across constituent portfolios. EWMA daily variance uses decay `delta=60/61`, annualization factor 261, and only daily returns through the end of signal month; inverse-vol target is 10%, with no leverage cap in the baseline. See [four-paper full-text audit](zakamulin_four_papers_fulltext_audit_20261128.md).
+The ten dataset definitions and exact trading rules are listed above. The full text also specifies daily EWMA volatility based on daily excess portfolio returns, not raw total returns. The paper's main sample is January 1990-December 2025; July 1963-December 2025 is the full-sample robustness window. See [four-paper full-text audit](zakamulin_four_papers_fulltext_audit_20261128.md).
