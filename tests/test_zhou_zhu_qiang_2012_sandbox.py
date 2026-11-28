@@ -155,7 +155,7 @@ class TestZhouZhuQiang2012(unittest.TestCase):
         self.assertEqual(list(result.B.columns), ["SPY", "RF"])
 
 
-    def test_performance_sharpe_uses_excess_returns(self):
+    def test_performance_sharpe_uses_excess_mean_over_total_volatility(self):
         idx = pd.bdate_range("2020-01-02", periods=8)
         total = pd.Series(
             [0.010, -0.004, 0.012, 0.006, -0.003, 0.009, 0.004, 0.011],
