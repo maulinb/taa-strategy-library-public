@@ -126,7 +126,10 @@ def holding_diagnostics(signal: pd.Series) -> dict[str, float]:
         return {"average_holding_days": np.nan, "trading_frequency": np.nan, "switches": 0.0}
     groups = state.ne(state.shift()).cumsum()
     in_market_lengths = state.loc[state.eq(1)].groupby(groups.loc[state.eq(1)]).size()
-    switches = float(state.ne(state.shift()).sum() - 1) if len(state) else 0.0
+    switches = (
+        float(state.ne(state.shift()).sum() - 1 + state.iloc[0])
+        if len(state) else 0.0
+    )
     return {
         "average_holding_days": float(in_market_lengths.mean()) if not in_market_lengths.empty else np.nan,
         "trading_frequency": switches / len(state),
