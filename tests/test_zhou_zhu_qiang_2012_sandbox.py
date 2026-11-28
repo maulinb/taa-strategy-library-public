@@ -14,6 +14,8 @@ from research.sandbox.sandbox_strategy_zhou_zhu_qiang_2012 import (
     arithmetic_ma_signal,
     estimate_constant_vol_coefficients,
     gma_weights,
+    estimate_garch11_variance,
+    estimate_garch_gma_coefficients,
 )
 
 
@@ -79,6 +81,39 @@ class TestZhouZhuQiang2012(unittest.TestCase):
             "SPY", lookback=50, min_observations=100, gamma=4.0
         ).run(panel, log_progress=False)
         pd.testing.assert_frame_equal(result.B, weights)
+
+
+    def test_garch_variance_forecasts_are_positive_and_causal(self):
+        panel = sample_panel(700)
+        excess = panel["SPY"].pct_change() - panel["RF"].pct_change()
+        h = estimate_garch11_variance(
+            excess, min_observations=100, window=250, refit_every=21
+        )
+        self.assertTrue((h.dropna() > 0).all())
+        self.assertTrue(h.notna().any())
+        cutoff = excess.index[500]
+        altered = excess.copy()
+        altered.loc[altered.index > cutoff] *= 3.0
+        h2 = estimate_garch11_variance(
+            altered, min_observations=100, window=250, refit_every=21
+        )
+        pd.testing.assert_series_equal(h.loc[:cutoff], h2.loc[:cutoff])
+
+    def test_garch_conditional_moment_coefficients(self):
+        idx = pd.RangeIndex(8)
+        r = pd.Series([.01, -.02, .03, .01, -.01, .02, .04, .01], index=idx)
+        eta = pd.Series([1., 0., 1., 1., 0., 1., 0., 1.], index=idx)
+        h = pd.Series([.001, .002, .0015, .0025, .0012, .0018, .0022, .0014], index=idx)
+        out = estimate_garch_gma_coefficients(r, eta, h, min_observations=4)
+        # At t=5, paired rows 1..5 use signals 0..4.
+        rr = r.iloc[1:6].to_numpy()
+        ee = eta.iloc[:5].to_numpy()
+        hh = h.iloc[1:6].to_numpy()
+        m1, m2 = rr.mean(), np.mean(rr * ee)
+        v1, v2 = hh.mean(), np.mean(hh * ee)
+        det = v1 * v2 - v2 ** 2
+        self.assertAlmostEqual(out.loc[5, "xi_fix"], (m1 * v2 - m2 * v2) / det)
+        self.assertAlmostEqual(out.loc[5, "xi_mv"], (m2 * v1 - m1 * v2) / det)
 
     def test_degenerate_signal_uses_fixed_allocation_fallback(self):
         r = pd.Series(np.linspace(-0.01, 0.02, 30))
