@@ -33,7 +33,7 @@ def test_execution_uses_prior_close_signal_and_charges_only_position_changes():
     signal = pd.Series([1.0, 1.0, 0.0, 0.0, 1.0], index=idx)
     result = apply_position_and_costs(risky, rf, signal, one_way_cost=0.01)
     assert result["position"].tolist()[1:] == [1.0, 1.0, 0.0, 0.0]
-    assert result["turnover"].tolist() == [0.0, 0.0, 1.0, 0.0, 0.0]
+    assert result["turnover"].tolist() == [0.0, 0.0, 0.0, 1.0, 0.0]
     expected = (1.0 + rf.iloc[3]) * (1.0 - 0.01) - 1.0
     assert np.isclose(result["net_return"].iloc[3], expected)
 
