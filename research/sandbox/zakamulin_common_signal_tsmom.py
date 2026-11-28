@@ -10,9 +10,9 @@ SOURCE
   docs/literature/zakamulin/zakamulin_ssrn_7318318.pdf
   Full-text audit: research/hunts/zakamulin_four_papers_fulltext_audit_20261128.md.
   Data: Kenneth French daily 30 value-weighted industry returns, daily Mkt-RF,
-  and daily RF. The 30-industry sample is one of the paper's 18 datasets; this
-  implementation is an investable single-dataset extension, not the complete
-  18-dataset average.
+  and daily RF. The paper uses ten characteristic-portfolio datasets (four
+  univariate and six bivariate); the 30-industry universe is not one of them.
+  This file is a single-universe extension, not the paper's ten-dataset run.
 
 ALGORITHM INTUITION
   Compare own-portfolio momentum with a common market-momentum signal.
@@ -64,7 +64,7 @@ MAINTENANCE NOTE
   The paper's baseline has no leverage cap, so do not silently clip the
   volatility multiplier. Weights are decision-date weights and AlgoResult
   applies the single execution lag. Keep this file in research/sandbox until
-  the complete 18-dataset comparison and transaction-cost sensitivity are
+  the complete ten-dataset comparison and transaction-cost sensitivity are
   implemented. Do not edit algo.py or result.py.
 """
 
@@ -84,7 +84,7 @@ INDUSTRY_PATH = ROOT / "data" / "french_30_industry_vw_daily.parquet"
 MARKET_PATH = ROOT / "data" / "french_mkt_rf_daily.parquet"
 RF_PATH = ROOT / "data" / "french_rf_daily.parquet"
 
-OOS_START = "1963-07-01"
+OOS_START = "1990-01-01"
 OOS_END = "2025-12-31"
 EWMA_DELTA = 60.0 / 61.0
 EWMA_ANNUALIZATION = 261.0
@@ -292,7 +292,10 @@ class ZakamulinCommonSignalTSMOM(Algo):
         market_excess = market_excess.loc[common]
         rf = rf.loc[common]
         industry_excess = industry_total.sub(rf, axis=0)
-        volatility = ewma_annualized_volatility(daily_industries, common)
+        daily_industry_excess = daily_industries.sub(
+            daily_rf.reindex(daily_industries.index), axis=0
+        )
+        volatility = ewma_annualized_volatility(daily_industry_excess, common)
         keep = (common >= pd.Timestamp("1927-01-01")) & (common <= pd.Timestamp(OOS_END))
         _MONTHLY_INPUT_CACHE = (
             industry_total.loc[keep],
