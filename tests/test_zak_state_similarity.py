@@ -59,3 +59,14 @@ def test_forecasts_only_use_following_returns_already_observed_at_decision_date(
     # A perturbation to the current month's realized industry return cannot
     # change the forecast made at that same month's close.
     pd.testing.assert_series_equal(forecasts1.iloc[-1], forecasts2.iloc[-1])
+
+
+def test_registry_constructs_without_loading_data():
+    from research.sandbox.sandbox_strategy_zak_state_similarity import (
+        MODE_REGISTRY,
+        ZakStateSimilarity,
+    )
+    assert "state_similarity_ls" in MODE_REGISTRY
+    algo = ZakStateSimilarity.from_registry("state_similarity_ls")
+    assert algo.mode == "state_similarity_ls"
+    assert algo.SELF_LOADING is True
