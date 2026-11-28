@@ -21,7 +21,7 @@ permissions:
 
 jobs:
   french-data-backtest:
-    name: Build French caches and run Zakamulin 6792618 + 6376479
+    name: Build French caches and run Zakamulin 6792618 + 6376479 + 6910478
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -50,10 +50,6 @@ jobs:
           set -o pipefail
           PYTHONPATH=. python research/sandbox/zakamulin_regime_optimal_fulltext.py | tee zakamulin_6376479_backtest.txt
       - name: Run full-text Zakamulin 6910478 momentum-risk validation
-        run: |
-          set -o pipefail
-          PYTHONPATH=. python research/sandbox/zakamulin_momentum_risk_timing.py | tee zakamulin_6910478_backtest.txt
-      - name: Run full-text Zakamulin 6910478 volatility-timing validation
         run: |
           set -o pipefail
           PYTHONPATH=. python research/sandbox/zakamulin_momentum_risk_timing.py | tee zakamulin_6910478_backtest.txt
