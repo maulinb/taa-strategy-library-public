@@ -309,17 +309,42 @@ def daily_strategy_returns(
     return (returns.mul(held).sum(axis=1, min_count=2)).rename("gma_return")
 
 
-def performance(returns: pd.Series) -> dict[str, float]:
-    r = pd.to_numeric(returns, errors="coerce").dropna()
+def performance(
+    returns: pd.Series,
+    risk_free_returns: pd.Series | None = None,
+) -> dict[str, float]:
+    """Total-return CAGR/drawdown and Sharpe based on excess returns."""
+    total = pd.to_numeric(returns, errors="coerce").rename("total")
+    if risk_free_returns is None:
+        paired = pd.DataFrame({"total": total}).dropna()
+        excess = paired["total"]
+    else:
+        rf = pd.to_numeric(risk_free_returns, errors="coerce").rename("rf")
+        paired = pd.concat([total, rf], axis=1).dropna()
+        excess = paired["total"] - paired["rf"]
+    r = paired["total"]
     if r.empty:
-        return {"cagr": np.nan, "vol_ann": np.nan, "sharpe": np.nan, "maxdd": np.nan}
+        return {
+            "cagr": np.nan, "vol_ann": np.nan, "vol_excess_ann": np.nan,
+            "sharpe": np.nan, "maxdd": np.nan,
+        }
     wealth = (1.0 + r).cumprod()
     years = len(r) / 252.0
     cagr = float(wealth.iloc[-1] ** (1.0 / years) - 1.0) if wealth.iloc[-1] > 0 else np.nan
     vol = float(r.std(ddof=1) * np.sqrt(252.0)) if len(r) > 1 else np.nan
-    sharpe = float(r.mean() * 252.0 / vol) if np.isfinite(vol) and vol > 0 else np.nan
+    vol_excess = (
+        float(excess.std(ddof=1) * np.sqrt(252.0)) if len(excess) > 1 else np.nan
+    )
+    sharpe = (
+        float(excess.mean() * 252.0 / vol_excess)
+        if np.isfinite(vol_excess) and vol_excess > 0
+        else np.nan
+    )
     dd = wealth / wealth.cummax().clip(lower=1.0) - 1.0
-    return {"cagr": cagr, "vol_ann": vol, "sharpe": sharpe, "maxdd": float(dd.min())}
+    return {
+        "cagr": cagr, "vol_ann": vol, "vol_excess_ann": vol_excess,
+        "sharpe": sharpe, "maxdd": float(dd.min()),
+    }
 
 
 class ZhouZhuQiang2012GMA(Algo):
@@ -379,12 +404,12 @@ def main() -> None:
         print("Run research/sandbox/prepare_zhou_zhu_qiang_2012_data.py first.")
         return
     panel = pd.read_csv(path, parse_dates=["Date"]).set_index("Date")
-    ZhouZhuQiang2012GMA(
+    result = ZhouZhuQiang2012GMA(
         asset_col="ASSET_TR", price_col="PRICE"
     ).run(panel, log_progress=False)
-    stats = performance(daily_strategy_returns(
-        panel, asset_col="ASSET_TR", price_col="PRICE"
-    ))
+    total_returns = (result.r - 1.0).rename("gma_return")
+    rf_returns = panel["RF"].pct_change()
+    stats = performance(total_returns, risk_free_returns=rf_returns)
     print("Loaded %s (%s rows)" % (path, len(panel)))
     print("CAGR={cagr:.2%} Sharpe={sharpe:.3f} MaxDD={maxdd:.2%} Vol={vol_ann:.2%}".format(**stats))
 
