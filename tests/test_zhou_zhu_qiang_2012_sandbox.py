@@ -21,6 +21,7 @@ from research.sandbox.sandbox_strategy_zhou_zhu_qiang_2012 import (
     validate_panel,
     estimate_full_sample_gma_coefficients,
     full_sample_gma_weights,
+    log_excess_returns,
 )
 
 
@@ -42,6 +43,13 @@ class TestZhouZhuQiang2012(unittest.TestCase):
         self.assertEqual(signal.iloc[2], 1.0)
         self.assertEqual(signal.iloc[3], 0.0)
         self.assertEqual(signal.iloc[4], 1.0)
+
+    def test_log_excess_returns_follow_paper_definition(self):
+        asset = pd.Series([100.0, 101.0, 102.01])
+        rf = pd.Series([100.0, 100.01, 100.02])
+        result = log_excess_returns(asset, rf)
+        expected = np.log(asset).diff() - np.log(rf).diff()
+        pd.testing.assert_series_equal(result, expected.rename("log_excess_return"))
 
     def test_constant_variance_coefficients_match_closed_form(self):
         r = pd.Series([0.01, -0.02, 0.03, 0.02, -0.01, 0.04, 0.01])
