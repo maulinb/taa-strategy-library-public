@@ -72,6 +72,26 @@ class TestZhouSSRN1656460(unittest.TestCase):
         self.assertTrue((frame.loc[frame["switch"] == 0, "cost"] == 0.0).all())
         self.assertTrue((frame["cost"] <= 0.001).all())
 
+    def test_ex_dividend_signal_price_is_separate_from_total_return_stream(self):
+        idx = pd.bdate_range("2020-01-01", periods=80)
+        panel_data = pd.DataFrame(
+            {
+                "DECILE_10": 100.0 * np.cumprod(np.full(len(idx), 1.002)),
+                "PRICE_DECILE_10": np.linspace(200.0, 100.0, len(idx)),
+                "RF": 100.0 * np.cumprod(np.full(len(idx), 1.00001)),
+            },
+            index=idx,
+        )
+        frame = timing_strategy_frame(
+            panel_data, "DECILE_10", lookback=10, price_col="PRICE_DECILE_10"
+        )
+        self.assertTrue((frame["signal"].dropna() == 0.0).all())
+        self.assertTrue((frame["position"] == 0.0).all())
+        self.assertTrue((frame["asset_return"].dropna() > 0.0).all())
+        np.testing.assert_allclose(
+            frame["net_return"].dropna(), frame["rf_return"].dropna()
+        )
+
     def test_position_uses_prior_close_signal(self):
         p = panel(40)
         frame = timing_strategy_frame(p, "DECILE_10", lookback=5)
