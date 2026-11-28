@@ -309,28 +309,52 @@ def main():
     """Spyder-friendly entry point with fixed paper training dates."""
     from taa_common.metrics import monthly_stats_v2
 
-    benchmark_industries, _, _ = ZakamulinRegimeOptimalFullText.load_monthly_inputs()
+    benchmark_industries, _, benchmark_rf = ZakamulinRegimeOptimalFullText.load_monthly_inputs()
     benchmark_returns = benchmark_industries.mean(axis=1)
     for n_regimes in (2, 4):
         for train_end in TRAIN_ENDS:
             algo = ZakamulinRegimeOptimalFullText(n_regimes=n_regimes, train_end=train_end)
             result = algo.run(pd.DataFrame(), log_progress=False)
-            stats = monthly_stats_v2(result.equity)
-            oos_start = result.equity.index[1] if len(result.equity) > 1 else result.equity.index[0]
+            train_end_period = pd.Timestamp(train_end).to_period("M")
+            equity_periods = result.equity.index.to_period("M")
+            baseline_mask = equity_periods >= train_end_period
+            oos_equity = result.equity.loc[baseline_mask]
+            oos_periods = result.r.index.to_period("M") > train_end_period
+            oos_total = result.r.loc[oos_periods] - 1.0
+            oos_rf = benchmark_rf.reindex(oos_total.index)
+            oos_excess = oos_total - oos_rf
+            stats = monthly_stats_v2(oos_equity)
+            annualized_mean_excess = float(oos_excess.mean() * 12.0)
+            annualized_vol = float(oos_total.std(ddof=1) * np.sqrt(12.0))
+            excess_sharpe = annualized_mean_excess / annualized_vol if annualized_vol > 0 else np.nan
+            oos_dates = oos_equity.index[oos_equity.index.to_period("M") > train_end_period]
+            oos_start = oos_dates[0] if len(oos_dates) else oos_equity.index[-1]
             print(
                 f"{algo.mode:72s} OOS {oos_start.date()} -> {stats['End']} "
-                f"CAGR={stats['CAGR']:.2%} Vol={stats['Vol']:.2%} "
-                f"Sharpe={stats['Sharpe']:.2f} MaxDD={stats['MaxDD']:.2%}"
+                f"CAGR={stats['CAGR']:.2%} MeanExcess={annualized_mean_excess:.2%} "
+                f"Vol={annualized_vol:.2%} SharpeExcess={excess_sharpe:.2f} "
+                f"MaxDD={stats['MaxDD']:.2%}"
             )
-            benchmark_window = benchmark_returns.reindex(result.equity.index).copy()
-            benchmark_window.iloc[0] = 0.0
-            benchmark = (1.0 + benchmark_window).cumprod()
-            benchmark_stats = monthly_stats_v2(benchmark)
+
+            benchmark_oos = benchmark_returns.loc[benchmark_returns.index.to_period("M") > train_end_period]
+            benchmark_excess = benchmark_oos - benchmark_rf.reindex(benchmark_oos.index)
+            baseline_date = oos_equity.index[oos_equity.index.to_period("M") == train_end_period][-1]
+            benchmark_equity = pd.concat(
+                [
+                    pd.Series([1.0], index=[baseline_date]),
+                    (1.0 + benchmark_oos).cumprod(),
+                ]
+            )
+            benchmark_stats = monthly_stats_v2(benchmark_equity)
+            benchmark_mean_excess = float(benchmark_excess.mean() * 12.0)
+            benchmark_vol = float(benchmark_oos.std(ddof=1) * np.sqrt(12.0))
+            benchmark_sharpe = benchmark_mean_excess / benchmark_vol if benchmark_vol > 0 else np.nan
             print(
                 f"Passive equal-weight industry benchmark: "
                 f"CAGR={benchmark_stats['CAGR']:.2%} "
-                f"Vol={benchmark_stats['Vol']:.2%} "
-                f"Sharpe={benchmark_stats['Sharpe']:.2f} "
+                f"MeanExcess={benchmark_mean_excess:.2%} "
+                f"Vol={benchmark_vol:.2%} "
+                f"SharpeExcess={benchmark_sharpe:.2f} "
                 f"MaxDD={benchmark_stats['MaxDD']:.2%}"
             )
             print(
