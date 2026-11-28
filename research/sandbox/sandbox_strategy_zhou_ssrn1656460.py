@@ -68,12 +68,156 @@ def timing_weights(panel: pd.DataFrame, asset_col: str, lookback: int = 10) -> p
     return pd.DataFrame({asset_col: signal, RF_COLUMN: 1.0 - signal}, index=data.index)
 
 
-def daily_strategy_returns(panel: pd.DataFrame, asset_col: str, lookback: int = 10) -> pd.Series:
-    """Daily returns using prior-close decisions (B[t-1] held over return t)."""
+def timing_strategy_frame(
+    panel: pd.DataFrame,
+    asset_col: str,
+    lookback: int = 10,
+    one_way_cost: float = 0.0,
+) -> pd.DataFrame:
+    """Return prior-close MA timing, switch costs, and MAP spread components.
+
+    The paper charges tau only when entering or exiting the risky decile;
+    there are no Treasury-bill transaction costs.
+    """
+    if not np.isfinite(one_way_cost) or one_way_cost < 0.0 or one_way_cost >= 1.0:
+        raise ValueError("one_way_cost must be in [0, 1).")
     data = validate_price_panel(panel, asset_col)
-    relatives = data.pct_change().add(1.0)
-    held = timing_weights(data, asset_col, lookback).shift(1)
-    return (((relatives - 1.0) * held).sum(axis=1, min_count=2)).rename("timing_return")
+    signal = moving_average_signal(data[asset_col], lookback)
+    position = signal.shift(1).fillna(0.0)
+    asset_returns = data[asset_col].pct_change()
+    rf_returns = data[RF_COLUMN].pct_change()
+    gross = position * asset_returns + (1.0 - position) * rf_returns
+    switch = position.diff().abs().fillna(0.0)
+    cost = one_way_cost * switch
+    net = gross - cost
+    return pd.DataFrame(
+        {
+            "signal": signal,
+            "position": position,
+            "asset_return": asset_returns,
+            "rf_return": rf_returns,
+            "gross_return": gross,
+            "switch": switch,
+            "cost": cost,
+            "net_return": net,
+            "map_gross": gross - asset_returns,
+            "map_net": net - asset_returns,
+        },
+        index=data.index,
+    )
+
+
+def daily_strategy_returns(
+    panel: pd.DataFrame,
+    asset_col: str,
+    lookback: int = 10,
+    one_way_cost: float = 0.0,
+) -> pd.Series:
+    """Daily returns using prior-close decisions and transition-only costs."""
+    return timing_strategy_frame(
+        panel, asset_col, lookback, one_way_cost=one_way_cost
+    )["net_return"].rename("timing_return")
+
+
+def holding_diagnostics(signal: pd.Series) -> dict[str, float]:
+    """Average in-market spell length and daily fraction of entry/exit switches."""
+    state = pd.to_numeric(signal, errors="coerce").dropna().astype(int)
+    if state.empty:
+        return {"average_holding_days": np.nan, "trading_frequency": np.nan, "switches": 0.0}
+    groups = state.ne(state.shift()).cumsum()
+    in_market_lengths = state.loc[state.eq(1)].groupby(groups.loc[state.eq(1)]).size()
+    switches = float(state.ne(state.shift()).sum() - 1) if len(state) else 0.0
+    return {
+        "average_holding_days": float(in_market_lengths.mean()) if not in_market_lengths.empty else np.nan,
+        "trading_frequency": switches / len(state),
+        "switches": switches,
+    }
+
+
+def hac_alpha(
+    dependent: pd.Series,
+    factors: pd.DataFrame,
+    maxlags: int = 5,
+) -> dict[str, float]:
+    """Daily OLS alpha with Newey-West HAC standard errors."""
+    import statsmodels.api as sm
+
+    if not isinstance(maxlags, int) or maxlags < 0:
+        raise ValueError("maxlags must be a nonnegative integer.")
+    aligned = pd.concat(
+        [pd.to_numeric(dependent, errors="coerce").rename("y"), factors],
+        axis=1,
+    ).replace([np.inf, -np.inf], np.nan).dropna()
+    if len(aligned) <= len(factors.columns) + 5:
+        raise ValueError("Insufficient observations for factor regression.")
+    x = sm.add_constant(aligned.loc[:, factors.columns], has_constant="add")
+    fit = sm.OLS(aligned["y"], x).fit(
+        cov_type="HAC", cov_kwds={"maxlags": maxlags}
+    )
+    return {
+        "alpha_ann": float(fit.params["const"] * 252.0),
+        "alpha_t": float(fit.tvalues["const"]),
+        "nobs": float(fit.nobs),
+        "adj_r2": float(fit.rsquared_adj),
+    }
+
+
+def run_factor_sensitivity(
+    panel: pd.DataFrame,
+    asset_col: str = "DECILE_10",
+    one_way_cost: float = 0.0,
+    hac_maxlags: int = 5,
+) -> pd.DataFrame:
+    """Paper-style MAP, CAPM, FF3 and FF3+UMD results for all five horizons."""
+    factor_sets = {
+        "capm": ["Mkt-RF"],
+        "ff3": ["Mkt-RF", "SMB", "HML"],
+        "ff4_umd": ["Mkt-RF", "SMB", "HML", "Mom"],
+    }
+    missing = sorted({name for cols in factor_sets.values() for name in cols if name not in panel.columns})
+    if missing:
+        raise ValueError(f"Panel missing factor columns required for MAP regressions: {missing}")
+    rows = []
+    for lookback in PAPER_LOOKBACKS:
+        frame = timing_strategy_frame(panel, asset_col, lookback, one_way_cost)
+        stats = performance(frame["net_return"])
+        diag = holding_diagnostics(frame["signal"])
+        row = {
+            "asset": asset_col,
+            "lookback": lookback,
+            "timing_cagr": stats["cagr"],
+            "timing_vol_ann": stats["vol_ann"],
+            "timing_sharpe": stats["sharpe"],
+            "map_mean_ann": float(frame["map_net"].mean() * 252.0),
+            "map_vol_ann": float(frame["map_net"].std(ddof=1) * np.sqrt(252.0)),
+            "map_skew": float(frame["map_net"].skew()),
+            "success_rate": float(
+                (
+                    ((frame["position"] == 1.0) & (frame["asset_return"] > frame["rf_return"]))
+                    | ((frame["position"] == 0.0) & (frame["asset_return"] < frame["rf_return"]))
+                ).mean()
+            ),
+            "average_holding_days": diag["average_holding_days"],
+            "trading_frequency": diag["trading_frequency"],
+            "switches": diag["switches"],
+            "cost_per_switch_bps": one_way_cost * 10000.0,
+            "break_even_cost_bps_simple": (
+                float(frame["map_gross"].mean() / frame["switch"].mean() * 10000.0)
+                if frame["switch"].mean() > 0.0 else np.nan
+            ),
+        }
+        for label, columns in factor_sets.items():
+            alpha = hac_alpha(
+                frame["map_net"],
+                panel.loc[:, columns],
+                maxlags=hac_maxlags,
+            )
+            row[f"{label}_alpha_ann"] = alpha["alpha_ann"]
+            row[f"{label}_alpha_t"] = alpha["alpha_t"]
+            row[f"{label}_adj_r2"] = alpha["adj_r2"]
+            row[f"{label}_nobs"] = alpha["nobs"]
+        rows.append(row)
+    return pd.DataFrame(rows).set_index(["asset", "lookback"])
 
 
 def performance(returns: pd.Series) -> dict[str, float]:
@@ -136,19 +280,29 @@ def run_sensitivity(panel: pd.DataFrame, asset_col: str = "DECILE_10") -> pd.Dat
 
 
 def main() -> None:
-    candidates = [
+    exact_candidates = [
         os.path.join(ROOT, "research", "sandbox", "data", "ssrn_1656460_daily.csv"),
         os.path.join(ROOT, "data", "ssrn_1656460_daily.csv"),
     ]
-    path = next((p for p in candidates if os.path.exists(p)), None)
-    if path is None:
-        print("Missing input: CSV with Date, DECILE_1..DECILE_10, RF.")
-        print("See docs/research/ssrn_1656460_rule_sheet.md.")
-        return
+    exact_path = next((p for p in exact_candidates if os.path.exists(p)), None)
+    proxy_path = os.path.join(ROOT, "research", "sandbox", "data", "ssrn_1656460_size_proxy.csv")
+    if exact_path is not None:
+        path = exact_path
+        source_label = "CRSP volatility-decile input supplied by user"
+    else:
+        if not os.path.exists(proxy_path):
+            from research.sandbox.prepare_zhou_ssrn1656460_size_proxy import main as build_proxy
+            build_proxy()
+        path = proxy_path
+        source_label = "Ken French value-weighted size-decile robustness proxy (not primary volatility deciles)"
     panel = pd.read_csv(path, parse_dates=["Date"]).set_index("Date")
     print("Loaded %s (%s rows)" % (path, len(panel)))
+    print("SOURCE CLASSIFICATION: %s" % source_label)
     for decile in ("DECILE_8", "DECILE_9", "DECILE_10"):
         print("\n%s\n%s" % (decile, run_sensitivity(panel, decile).round(4).to_string()))
+        if all(column in panel.columns for column in ["Mkt-RF", "SMB", "HML", "Mom"]):
+            print("\nFACTOR / HAC / COST DIAGNOSTICS: %s" % decile)
+            print(run_factor_sensitivity(panel, decile).round(4).to_string())
 
 
 if __name__ == "__main__":
