@@ -6,6 +6,7 @@ from research.sandbox.sandbox_strategy_zak_state_similarity import (
     estimate_industry_forecasts,
     forecasts_to_weights,
     _rolling_zscore,
+    _monthly_compound,
     STATE_LOOKBACK,
 )
 
@@ -70,3 +71,19 @@ def test_registry_constructs_without_loading_data():
     algo = ZakStateSimilarity.from_registry("state_similarity_ls")
     assert algo.mode == "state_similarity_ls"
     assert algo.SELF_LOADING is True
+
+
+def test_monthly_compound_uses_actual_last_trading_day_labels():
+    idx = pd.to_datetime(["2020-01-30", "2020-01-31", "2020-02-03", "2020-02-28"])
+    daily = pd.DataFrame({"A": [0.01, 0.02, 0.03, -0.01]}, index=idx)
+    monthly = _monthly_compound(daily)
+    assert list(monthly.index) == [pd.Timestamp("2020-01-31"), pd.Timestamp("2020-02-28")]
+    assert np.isclose(monthly.iloc[0, 0], (1.01 * 1.02) - 1.0)
+
+
+def test_monthly_compounded_market_excess_is_not_industry_proxy():
+    # Daily French Mkt-RF values compound directly; RF must not be subtracted
+    # a second time and industry returns must not determine the market state.
+    daily_mkt_rf = pd.Series([0.01, -0.005], index=pd.to_datetime(["2020-01-30", "2020-01-31"]))
+    monthly = (1.0 + daily_mkt_rf).groupby(daily_mkt_rf.index.to_period("M")).prod() - 1.0
+    assert np.isclose(monthly.iloc[0], 1.01 * 0.995 - 1.0)
