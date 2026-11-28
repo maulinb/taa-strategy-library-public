@@ -408,18 +408,27 @@ def main() -> None:
         asset_col="ASSET_TR", price_col="PRICE"
     ).run(panel, log_progress=False)
     total_returns = (result.r - 1.0).rename("gma_return")
+    garch_result = ZhouZhuQiang2012GMA(
+        asset_col="ASSET_TR",
+        price_col="PRICE",
+        volatility_method="garch11",
+        garch_window=1260,
+        garch_refit_every=21,
+    ).run(panel, log_progress=False)
+    garch_returns = (garch_result.r - 1.0).rename("gma_garch_return")
     rf_returns = panel["RF"].pct_change()
     asset_returns = panel["ASSET_TR"].pct_change()
     ma_signal = arithmetic_ma_signal(panel["PRICE"], lookback=200).shift(1).fillna(0.0)
     ma_returns = (ma_signal * asset_returns + (1.0 - ma_signal) * rf_returns).rename("ma200_return")
     comparisons = {
         "GMA constant-vol": performance(total_returns, risk_free_returns=rf_returns),
+        "GMA GARCH(1,1)": performance(garch_returns, risk_free_returns=rf_returns),
         "200-day MA": performance(ma_returns, risk_free_returns=rf_returns),
         "Buy and hold": performance(asset_returns, risk_free_returns=rf_returns),
         "Risk-free": performance(rf_returns, risk_free_returns=rf_returns),
     }
     print("Loaded %s (%s rows)" % (path, len(panel)))
-    print("Proxy-data comparators; GMA is the implemented 2012 rule, MA/BH/RF are reference baselines.")
+    print("Proxy-data comparators; GARCH uses a 5-year window and 21-session refits as explicit adaptation settings.")
     print("Strategy,CAGR,Sharpe,MaxDD,Volatility")
     for name, stats in comparisons.items():
         print(
