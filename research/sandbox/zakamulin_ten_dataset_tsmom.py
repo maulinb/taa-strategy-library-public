@@ -372,28 +372,41 @@ def _sample_metrics(
 ) -> dict[str, float | str]:
     from taa_common.metrics import monthly_stats_v2
 
-    anchor_month = pd.Timestamp(sample_start).to_period("M") - 1
-    equity_window = result.equity.loc[
-        result.equity.index.to_period("M") >= anchor_month
-    ]
-    stats = monthly_stats_v2(equity_window)
     assets = [c for c in result.B.columns if c != "CASH"]
-    held_weights = (
+    requested_weights = (
         result.B.loc[:SAMPLE_END, assets]
         .shift(1)
         .loc[sample_start:SAMPLE_END]
     )
-    valid_weight_rows = held_weights.notna().all(axis=1)
+    valid_weight_rows = requested_weights.notna().all(axis=1)
     coverage = float(valid_weight_rows.mean()) if len(valid_weight_rows) else np.nan
-    gross_exposure = held_weights.abs().sum(axis=1).loc[valid_weight_rows]
+    if not valid_weight_rows.any():
+        raise ValueError(f"No valid executed weights in sample starting {sample_start}.")
+    actual_start = valid_weight_rows[valid_weight_rows].index[0]
+    if not valid_weight_rows.loc[actual_start:].all():
+        first_gap = valid_weight_rows.loc[actual_start:][
+            ~valid_weight_rows.loc[actual_start:]
+        ].index[0]
+        raise ValueError(
+            f"Internal missing-weight gap after {actual_start.date()}: {first_gap.date()}."
+        )
+
+    held_weights = requested_weights.loc[actual_start:]
+    actual_anchor_month = actual_start.to_period("M") - 1
+    equity_window = result.equity.loc[
+        result.equity.index.to_period("M") >= actual_anchor_month
+    ]
+    stats = monthly_stats_v2(equity_window)
+    gross_exposure = held_weights.abs().sum(axis=1)
     excess_returns = (
-        held_weights * industry_excess.loc[sample_start:SAMPLE_END]
+        held_weights * industry_excess.loc[actual_start:SAMPLE_END]
     ).sum(axis=1)
     mean_excess = float(excess_returns.mean() * ANNUALIZATION)
     vol_excess = float(excess_returns.std(ddof=1) * np.sqrt(ANNUALIZATION))
     sharpe_excess = mean_excess / vol_excess if vol_excess > 0.0 else np.nan
     return {
-        "Start": sample_start,
+        "RequestedStart": sample_start,
+        "Start": actual_start.strftime("%Y-%m-%d"),
         "End": str(stats["End"]),
         "CAGR": float(stats["CAGR"]),
         "MeanExcess": mean_excess,
@@ -401,9 +414,8 @@ def _sample_metrics(
         "SharpeExcess": float(sharpe_excess),
         "MaxDD": float(stats["MaxDD"]),
         "SignalCoverage": coverage,
-        "MeanGrossExposure": float(gross_exposure.mean()) if len(gross_exposure) else np.nan,
+        "MeanGrossExposure": float(gross_exposure.mean()),
     }
-
 
 def main() -> None:
     """Spyder-friendly full paper run; no CLI arguments or prompts."""
