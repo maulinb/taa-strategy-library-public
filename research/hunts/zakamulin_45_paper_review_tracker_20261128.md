@@ -132,3 +132,16 @@ A separate audit records that SSRN 6792618 and 6376479 already have production-p
 - Current research branch HEAD after these documentation commits: `12c95f0eb69615df4462625e2696ebdc9d328928`.
 
 - SSRN 6910478 now also has a focused extraction specification: [Momentum as volatility / risk timing](zakamulin_6910478_momentum_risk_timing_spec.md). It remains specification-only pending full-text formula extraction.
+
+
+## Full-text retrieval breakthrough and implementation progress (2026-11-28)
+
+- All 45 repository PDFs were extracted successfully using GitHub Actions + PyMuPDF. Artifact workflow: `Extract Zakamulin research PDFs`, run 46179981599; artifact `zakamulin-pdf-text`. The workflow was corrected to emit normal line breaks and is now configured to run targeted unit tests on future sandbox commits.
+- Four full papers have been reviewed: SSRN 6792618, 6376479, 6910478, and 7318318. The verified formulas and implementation corrections are recorded in [the four-paper full-text audit](zakamulin_four_papers_fulltext_audit_20261128.md).
+- Critical corrections confirmed from the PDFs:
+  - 6792618 is unequivocally three-dimensional; it standardizes/winsorizes all three state variables, uses 3D Euclidean distance, forecasts subsequent **excess** industry returns, and assigns signed 1/N weights across all industries. The existing one-dimensional 100%-long/100%-short reconstruction is not the paper's rule.
+  - 6376479's exact regime score is conditional mean divided by conditional second moment, not mean divided by standard deviation. The paper's reported OOS protocol estimates weights in fixed training windows and holds them fixed.
+  - 6910478 specifies a realized log-GARCH-X volatility forecast; simple inverse-vol scaling is not a paper-faithful substitute.
+  - 7318318 specifies common market momentum across all constituent portfolios and a daily EWMA volatility forecast with delta=60/61 and 10% target volatility.
+- Added `research/sandbox/zakamulin_indrot_fulltext.py`, an isolated full-text implementation for SSRN 6792618 using the repository's 48-industry robustness universe, plus `tests/test_zakamulin_indrot_fulltext.py` with state, boundary, exposure, warm-up, and future-perturbation tests.
+- No main-branch files were changed. No strategy performance figures have yet been generated from this new implementation. Targeted GitHub Actions validation is queued/in progress; results must be checked before treating tests as passed.
