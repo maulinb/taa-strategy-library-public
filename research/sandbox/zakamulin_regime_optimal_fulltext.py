@@ -204,8 +204,9 @@ def build_oos_decision_weights(
     n_assets = len(assets)
     columns = assets + ["CASH"]
     weights = pd.DataFrame(np.nan, index=decision_regimes.index, columns=columns)
-    start = pd.Timestamp(train_end)
-    for date, regime in decision_regimes.loc[decision_regimes.index >= start].items():
+    start_month = pd.Timestamp(train_end).to_period("M")
+    eligible = decision_regimes.index.to_period("M") >= start_month
+    for date, regime in decision_regimes.loc[eligible].items():
         if pd.isna(regime):
             continue
         state = int(regime)
