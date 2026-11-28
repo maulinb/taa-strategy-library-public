@@ -101,7 +101,7 @@ The CRSP out-of-sample period is January 1931–December 2024. All quantities be
 | Sharpe timing + stop | 1.98% | 4.25% | 0.47 | -12% | 6.59% | 8.09% | 0.81 | -15% |
 | Sharpe timing + stop + reentry | 3.62% | 3.91% | 0.93 | -9% | 8.94% | 6.67% | 1.34 | -10% |
 
-The paper also reports the largest annualized monthly loss for VW as -100% for stop-and-reentry versus -414% for the market, and for EW as -119% versus -380%. These are additional robustness targets, not results reproduced by the current Yahoo `^GSPC` implementation.
+The paper also reports the minimum annualized monthly return for VW as -1.00% for stop-and-reentry versus -4.14% for the market, and for EW as -1.19% versus -3.80%. These are additional robustness targets, not results reproduced by the current Yahoo `^GSPC` implementation.
 
 ## Implementation in this repository
 
