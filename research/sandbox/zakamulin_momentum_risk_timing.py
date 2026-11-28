@@ -162,7 +162,7 @@ def _ols_fit_with_training_scale(
 ) -> tuple[np.ndarray, float, int]:
     """Fit OLS for y_(t+1) and calibrate inverse-variance scale in-sample."""
     y_next = log_rv2.shift(-1).reindex(predictors.index)
-    train_mask = (predictors.index < cutoff) & (predictors.index >= pd.Timestamp(TRAIN_START))
+    train_mask = (predictors.index < cutoff) & (predictors.index >= pd.Timestamp(train_start))
     train_mask &= predictors.notna().all(axis=1) & y_next.notna()
     x_train = predictors.loc[train_mask].to_numpy(dtype=float)
     y_train = y_next.loc[train_mask].to_numpy(dtype=float)
@@ -225,9 +225,12 @@ def build_decision_weights(
     for pos, cutoff in enumerate(cutoffs):
         mu_hat = float(r.loc[pd.Timestamp(train_start) : cutoff].mean())
         predictors = build_predictors(r, rv, mu_hat)
-        beta, log_scale, training_n = _ols_fit_with_training_scale(
-            predictors, log_rv2, cutoff, target_average_exposure
-        )
+        if mode == "zakamulin_6910478_volatility_timing":
+            beta, log_scale, training_n = _ols_fit_with_training_scale(
+                predictors, log_rv2, cutoff, train_start, target_average_exposure
+            )
+        else:
+            beta, log_scale, training_n = None, None, 0
         next_cutoff = cutoffs[pos + 1] if pos + 1 < len(cutoffs) else None
         decision_mask = r.index >= cutoff
         if next_cutoff is not None:
@@ -238,9 +241,13 @@ def build_decision_weights(
         decision_dates = r.index[decision_mask]
         if len(decision_dates) == 0:
             continue
-        x_oos = predictors.loc[decision_dates].to_numpy(dtype=float)
-        forecast = np.column_stack([np.ones(len(x_oos)), x_oos]) @ beta
-        raw_scaled = np.exp(np.clip(log_scale - forecast, -700.0, 700.0))
+        if beta is not None:
+            x_oos = predictors.loc[decision_dates].to_numpy(dtype=float)
+            forecast = np.column_stack([np.ones(len(x_oos)), x_oos]) @ beta
+            raw_scaled = np.exp(np.clip(log_scale - forecast, -700.0, 700.0))
+        else:
+            forecast = np.full(len(decision_dates), np.nan, dtype=float)
+            raw_scaled = np.full(len(decision_dates), np.nan, dtype=float)
         if mode == "zakamulin_6910478_buy_hold":
             market_weight = np.ones(len(decision_dates), dtype=float)
         elif mode == "zakamulin_6910478_momentum_longshort":
@@ -256,8 +263,9 @@ def build_decision_weights(
         diagnostics.loc[decision_dates, "momentum_12m"] = predictors.loc[decision_dates, "momentum_12m"]
         diagnostics.loc[decision_dates, "forecast_log_rv2"] = forecast
         diagnostics.loc[decision_dates, "market_excess"] = predictors.loc[decision_dates, "market_excess"]
-        diagnostics.loc[decision_dates, "model_train_end"] = cutoff
-        diagnostics.loc[decision_dates, "training_n"] = training_n
+        if beta is not None:
+            diagnostics.loc[decision_dates, "model_train_end"] = cutoff
+            diagnostics.loc[decision_dates, "training_n"] = training_n
 
     return weights, diagnostics
 
@@ -297,7 +305,7 @@ class ZakamulinMomentumRiskTiming(Algo):
         )
         # Mkt-RF is the paper's monthly excess return; adding monthly RF
         # creates the total market return for AlgoResult accounting.
-        market_total = market_excess.add(rf, fill_value=np.nan)
+        market_total = market_excess.add(rf)
         relatives = pd.DataFrame(
             {"MARKET": 1.0 + market_total, "CASH": 1.0 + rf},
             index=market_excess.index,
