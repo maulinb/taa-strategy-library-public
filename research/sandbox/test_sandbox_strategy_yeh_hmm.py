@@ -4,13 +4,14 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from regime_models import smoothed_probs
 from research.sandbox.sandbox_strategy_yeh_hmm import (
     _blend_regime_moments,
     _build_daily_execution,
     _last_trading_month_ends,
     _mean_variance_weights,
     _monthly_inputs,
+    _yeh_forward_filter,
+    _yeh_smoothed_probs,
 )
 
 
@@ -79,16 +80,24 @@ def test_monthly_features_survive_missing_macro_daily_rows():
     assert np.isfinite(features.to_numpy()).all()
 
 
-def test_smoothed_probabilities_are_recomputed_and_normalized():
+def test_reference_filtered_and_smoothed_probabilities_are_normalized():
     x = np.array([[-0.8], [-0.4], [0.5], [0.9]], dtype=float)
     pi = np.array([0.5, 0.5])
     transition = np.array([[0.9, 0.1], [0.1, 0.9]])
     means = np.array([[-0.5], [0.5]])
     covs = np.array([[[0.4]], [[0.4]]])
-    probs = smoothed_probs(x, pi, transition, means, covs)
-    assert probs.shape == (4, 2)
-    assert np.all(probs >= 0.0)
-    assert np.allclose(probs.sum(axis=1), 1.0)
+    filtered = _yeh_forward_filter(x, pi, transition, means, covs)
+    smoothed = _yeh_smoothed_probs(x, pi, transition, means, covs)
+    assert filtered.shape == (4, 2)
+    assert smoothed.shape == (4, 2)
+    assert np.all(filtered >= 0.0)
+    assert np.all(smoothed >= 0.0)
+    assert np.allclose(filtered.sum(axis=1), 1.0)
+    assert np.allclose(smoothed.sum(axis=1), 1.0)
+    # Filtering must be causal: appending future observations cannot change
+    # the posterior already assigned to the final observation in this prefix.
+    prefix = _yeh_forward_filter(x[:3], pi, transition, means, covs)
+    assert np.allclose(prefix[-1], filtered[2], atol=1e-12)
 
 
 def test_daily_weights_drift_and_fees_only_follow_monthly_rebalances():
