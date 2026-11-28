@@ -26,7 +26,7 @@ The local implementation is close to the paper across mean return, volatility, S
 
 | Strategy | Mean | Vol | Sharpe | Max DD | Mean exposure |
 |---|---:|---:|---:|---:|---:|
-| Static MOM 1.6x | 3.44% | 24.21% | 0.142 | -78.32% | 1.600 |
+| Static MOM 1.6x | 3.44% | 24.21% | 0.142 | -78.41% | 1.600 |
 | Volatility scale, cap 1x | 2.83% | 14.04% | 0.202 | -46.59% | 0.975 |
 | Volatility scale, cap 2x | 7.28% | 21.15% | 0.344 | -46.70% | 1.631 |
 | DM long-only, cap 1x | 3.85% | 13.38% | 0.287 | -41.58% | 0.888 |
