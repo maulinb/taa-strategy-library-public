@@ -14,8 +14,10 @@ not a CRSP-identical replication:
   are absent or do not cover the requested sample.
 - Existing repository caches data/french_mkt_rf_daily.parquet and
   data/french_rf_daily.parquet supply Mkt-RF and Treasury-bill returns from 1926.
-  Market total return is reconstructed as Mkt-RF + RF. No duplicate factor
-  download is performed.
+  French RF supplies the risk-free leg; Mkt-RF + RF is retained as a diagnostic
+  market-return series. The paper-style S&P proxy equity leg is reconstructed
+  from Schwert/Yahoo price changes plus Shiller dividend accrual. No duplicate
+  factor download is performed.
 
 Schwert's source explicitly requests academic citation, no redistribution, and
 no commercial use without permission. Yahoo data are not redistributed either.
