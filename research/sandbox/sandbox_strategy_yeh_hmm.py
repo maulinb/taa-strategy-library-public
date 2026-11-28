@@ -171,8 +171,8 @@ _LOG_FLOOR = 1e-300
 
 def _yeh_log_emissions(X, means, covs):
     """Exact Gaussian log-emissions used by the authors' reference code."""
-    log_emissions = np.empty((len(X), len(pi)))
-    for state in range(len(pi)):
+    log_emissions = np.empty((len(X), len(means)))
+    for state in range(len(means)):
         log_emissions[:, state] = multivariate_normal.logpdf(
             X,
             mean=means[state],
