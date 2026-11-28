@@ -339,11 +339,10 @@ def main():
         equity = result.equity.loc[result.equity.index.to_period("M") >= anchor_month]
         stats = monthly_stats_v2(equity)
         oos_start = equity.index[1] if len(equity) > 1 else equity.index[0]
-        _, _, rf = algo.load_monthly_inputs()
-        total_return_relatives = result.r.loc[OOS_START:OOS_END]
-        total_returns = total_return_relatives - 1.0
-        rf_oos = rf.reindex(total_returns.index)
-        excess_returns = total_returns - rf_oos
+        market_excess, _, _ = algo.load_monthly_inputs()
+        oos_market_excess = market_excess.loc[OOS_START:OOS_END]
+        held_market_weight = result.B["MARKET"].shift(1).reindex(oos_market_excess.index)
+        excess_returns = held_market_weight * oos_market_excess
         mean_excess = float(excess_returns.mean() * ANNUALIZATION)
         vol_excess = float(excess_returns.std(ddof=1) * np.sqrt(ANNUALIZATION))
         sharpe_excess = mean_excess / vol_excess if vol_excess > 0.0 else np.nan
