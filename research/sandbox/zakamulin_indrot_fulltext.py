@@ -66,6 +66,7 @@ EXCLUDE_RECENT = 36
 SIMILAR_FRACTION = 0.20
 COST_BPS = 0.0  # Paper baseline is gross; apply costs only in a separate sensitivity run.
 OOS_START = "1990-01-31"
+OOS_END = "2025-12-31"
 
 MODE_REGISTRY = {
     "zakamulin_indrot_paper_longshort": {
@@ -264,11 +265,11 @@ def main():
     """Direct Spyder/script entry point; no command-line arguments required."""
     from taa_common.metrics import monthly_stats_v2
 
-    print("Zakamulin SSRN 6792618 — 48-industry robustness universe; OOS from 1990-01.")
+    print("Zakamulin SSRN 6792618 — 48-industry robustness universe; OOS 1990-01 through 2025-12.")
     for mode in MODE_REGISTRY:
         algo = ZakamulinIndustryRotationFullText(mode=mode)
         result = algo.run(None, log_progress=False)
-        oos_equity = result.equity.loc[OOS_START:]
+        oos_equity = result.equity.loc[OOS_START:OOS_END]
         stats = monthly_stats_v2(oos_equity)
         print(
             f"{mode:42s} {stats['Start']} -> {stats['End']} "
@@ -277,7 +278,7 @@ def main():
         )
 
     industries, _, _ = ZakamulinIndustryRotationFullText.load_inputs()
-    passive_equity = (1.0 + industries.mean(axis=1)).cumprod().loc[OOS_START:]
+    passive_equity = (1.0 + industries.mean(axis=1)).cumprod().loc[OOS_START:OOS_END]
     passive = monthly_stats_v2(passive_equity)
     print(
         f"{'passive_equal_weight_industries':42s} {passive['Start']} -> {passive['End']} "
