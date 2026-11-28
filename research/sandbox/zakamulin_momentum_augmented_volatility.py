@@ -88,7 +88,7 @@ def build_monthly_series(
     daily_rf: pd.Series,
     is_market: bool = False,
 ) -> pd.DataFrame:
-    """Build monthly excess returns and daily realized variance in percent units."""
+    """Build monthly excess returns and daily realized variance in decimal units."""
     market = pd.to_numeric(daily_market_excess, errors="coerce").sort_index()
     rf = pd.to_numeric(daily_rf, errors="coerce").sort_index()
     common = market.index.intersection(rf.index)
@@ -111,8 +111,10 @@ def build_monthly_series(
     realized_variance = daily_excess.pow(2).groupby(periods).sum(min_count=1)
     realized_variance.index = realized_variance.index.to_timestamp("M")
     realized_variance.index.name = "Date"
-    monthly_excess = monthly_excess.rename("excess_return")
-    realized_variance = realized_variance.rename("realized_variance")
+    # French files store percentages; the paper's regression variables use
+    # decimal returns. Convert excess returns and squared daily returns once.
+    monthly_excess = (monthly_excess / 100.0).rename("excess_return")
+    realized_variance = (realized_variance / 10000.0).rename("realized_variance")
     panel = pd.concat([monthly_excess, realized_variance], axis=1)
     panel = panel.loc[SAMPLE_START:SAMPLE_END]
     panel["log_rv2"] = np.log(panel["realized_variance"].where(panel["realized_variance"] > 0.0))
@@ -301,8 +303,8 @@ def load_all_series() -> dict[str, pd.DataFrame]:
     market = pd.read_parquet(DATA_DIR / required[3])["Mkt-RF"].replace([-99.99, -999.0, -99.9], np.nan)
     rf = pd.read_parquet(DATA_DIR / required[4])["RF"].replace([-99.99, -999.0, -99.9], np.nan)
 
-    # The builder stores French returns in percent. Preserve percent units,
-    # which match the paper's published coefficient and forecast-error scale.
+    # French caches store percentage returns. build_monthly_series converts
+    # them to decimals, matching the paper's regression coefficient units.
     series: dict[str, pd.DataFrame] = {}
     series["Market"] = build_monthly_series(None, market, rf, is_market=True)
     for label, column in zip(
@@ -410,7 +412,7 @@ def main() -> None:
                 "log_epsilon2_coefficient": float(fitted.params["log_epsilon2"]),
                 "momentum_coefficient": eta1,
                 "momentum2_coefficient": eta2,
-                "momentum_turning_point_pct": -eta1 / (2.0 * eta2) if eta2 != 0.0 else np.nan,
+                "momentum_turning_point_pct": -eta1 / (2.0 * eta2) * 100.0 if eta2 != 0.0 else np.nan,
             }
         )
     oos_scores_all = pd.concat(oos_score_rows, ignore_index=True)
