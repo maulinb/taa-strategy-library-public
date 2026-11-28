@@ -383,6 +383,9 @@ def _sample_metrics(
         .shift(1)
         .loc[sample_start:SAMPLE_END]
     )
+    valid_weight_rows = held_weights.notna().all(axis=1)
+    coverage = float(valid_weight_rows.mean()) if len(valid_weight_rows) else np.nan
+    gross_exposure = held_weights.abs().sum(axis=1).loc[valid_weight_rows]
     excess_returns = (
         held_weights * industry_excess.loc[sample_start:SAMPLE_END]
     ).sum(axis=1)
@@ -397,6 +400,8 @@ def _sample_metrics(
         "VolExcess": vol_excess,
         "SharpeExcess": float(sharpe_excess),
         "MaxDD": float(stats["MaxDD"]),
+        "SignalCoverage": coverage,
+        "MeanGrossExposure": float(gross_exposure.mean()) if len(gross_exposure) else np.nan,
     }
 
 
@@ -432,7 +437,9 @@ def main() -> None:
                     f"CAGR={metrics['CAGR']:.2%} MeanExcess={metrics['MeanExcess']:.2%} "
                     f"VolExcess={metrics['VolExcess']:.2%} "
                     f"SharpeExcess={metrics['SharpeExcess']:.3f} "
-                    f"MaxDD={metrics['MaxDD']:.2%}"
+                    f"MaxDD={metrics['MaxDD']:.2%} "
+                    f"Coverage={metrics['SignalCoverage']:.1%} "
+                    f"Gross={metrics['MeanGrossExposure']:.2f}"
                 )
 
     results = pd.DataFrame(rows)
@@ -448,6 +455,8 @@ def main() -> None:
             VolExcess=("VolExcess", "mean"),
             SharpeExcess=("SharpeExcess", "mean"),
             MaxDD=("MaxDD", "mean"),
+            SignalCoverage=("SignalCoverage", "mean"),
+            MeanGrossExposure=("MeanGrossExposure", "mean"),
         )
     )
     print("\nTEN-DATASET ARITHMETIC AVERAGES")
@@ -457,6 +466,8 @@ def main() -> None:
         "VolExcess": "{:.2%}".format,
         "SharpeExcess": "{:.3f}".format,
         "MaxDD": "{:.2%}".format,
+        "SignalCoverage": "{:.1%}".format,
+        "MeanGrossExposure": "{:.2f}".format,
     }))
     print(f"Saved per-dataset results: {output_path}")
 
