@@ -97,6 +97,9 @@ BUILDERS = {
     # --- with the 48 panel — see data/pull_french_49_monthly.py. ---
     "french_49_industry_vw_monthly.parquet": "pull_french_49_monthly.py",
     "french_mom_monthly.parquet": "pull_french_mom.py",
+    # --- French 10 prior-12-2 momentum deciles (EW and VW). Not the
+    # --- Han-Zhou-Zhu six-month decile; see pull_french_mom_deciles.py. ---
+    "french_mom_deciles_monthly.parquet": "pull_french_mom_deciles.py",
     "cashoverlay_inputs.csv": "pull_cashoverlay.py",
     # --- CNN Fear & Greed daily index (2011->present) + SPY/SSO/SHY
     # --- total-return closes for the Fear & Greed momentum/contrarian
