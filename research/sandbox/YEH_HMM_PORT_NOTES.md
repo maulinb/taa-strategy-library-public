@@ -2,7 +2,7 @@
 
 ## Status
 
-**Reproducibility run completed on `research/yeh-hmm-reproducibility` (GitHub Actions run 46163545500).** Seven sandbox tests passed; the original upstream pipeline and our full snapshot backtest both ran successfully. The port does **not** reproduce the paper's strategy metrics, so this remains research-only and is not registered with the production runner.  
+**Reproducibility run completed on `research/yeh-hmm-reproducibility` (GitHub Actions run 46164693843; documentation/import cleanup rerun 46164780451).** Seven sandbox tests passed; the original upstream pipeline and our full snapshot backtest both ran successfully. After switching to the authors' exact hmmlearn GaussianHMM fit procedure, the port's monthly metrics are close to the reference. It remains research-only pending final CI and review; it is not registered with the production runner.  
 Code: [sandbox_strategy_yeh_hmm.py](./sandbox_strategy_yeh_hmm.py)
 
 The implementation remains under `research/sandbox/` and is not registered with the production runner. It has a `main()` and can be launched directly from the repository root.
@@ -48,8 +48,8 @@ Metadata: 5,434 daily rows, 2004-11-18 through 2026-06-26; Yahoo Finance/yfinanc
 
 1. Monthly observations are labeled with the **actual last trading day**, not the calendar month-end timestamp emitted by bare `resample("ME")`. A signal computed at the prior month-end is written to B on that decision date; the framework's single `B.shift(1)` then executes it on the next trading day.
 2. HMM parameters and regime-conditional asset moments are refit on the expanding window every 12 months. Between refits, the current posterior is recomputed causally using the existing parameters and all observations through the decision month.
-3. Training regime moments use forward-backward smoothed probabilities recomputed from the final fitted HMM parameters; the EM helper's returned `gamma` is from the E-step immediately before its final M-step and is therefore not reused. Live decisions use only `regime_models.forward_filter`.
-4. Shared `regime_models.py` is reused. Its EM implementation can converge to different local optima from the authors' hmmlearn fit; results must therefore be treated as a port, not presumed bit-for-bit replication.
+3. HMM fitting matches the upstream hmmlearn.GaussianHMM configuration: full covariance, n_iter=300, tol=1e-4, random_state=0, one fit per scheduled refit. The shared library's smoothed_probs and forward_filter routines are used with the fitted parameters; training moments use smoothed probabilities and live decisions use only causal filtered probabilities.
+4. The shared library's EM fitter is deliberately not used here: its initialization/restart and update details produced materially different states and poor replication metrics. hmmlearn is imported locally by the sandbox strategy, leaving production HMM implementations untouched.
 5. The optimizer now raises on failure or infeasible weights rather than silently using a failed solution.
 6. Cash is represented as synthetic `_CASH`, avoiding an external ticker role. Its daily gross return uses the previous close's annualized ^IRX yield converted to a daily effective rate. Missing daily ^IRX values are forward-filled only after the observation date, preserving causality.
 7. Daily B is built as a buy-and-hold drift path between monthly targets. The framework's generic scalar fee would otherwise charge turnover on every daily weight reset, so it is disabled and 10bp costs are applied explicitly only on initial deployment and monthly target changes. Fees are deducted on the first return interval after each trade, matching the author's monthly backtest convention.
@@ -58,20 +58,22 @@ Metadata: 5,434 daily rows, 2004-11-18 through 2026-06-26; Yahoo Finance/yfinanc
 
 - The authors' data are a Yahoo snapshot, not point-in-time macro vintages.
 - ^TNX and ^IRX are Yahoo index series, not direct FRED observations; the source's precise vintage/revision behavior is not established. The committed macro CSV contains six missing yield observations; the port now preserves asset-price rows and handles macro data separately rather than dropping all six dates.
-- The shared HMM implementation uses a different EM implementation and initialization strategy from hmmlearn. State labels are sorted by the SPY-return feature, but local optima may differ.
+- HMM fitting now uses the exact upstream hmmlearn estimator and settings. The shared library is retained only for inference recursions; this distinction is important because the previous shared-EM fit materially changed the strategy results.
 - The source reports 223 OOS months (Dec 2007–Jun 2026). The monthly diagnostic excludes AlgoResult's synthetic flat first signal-date row so the comparison starts on the first actual holding month.
 - The authors' README reports the regime strategy's lower drawdown, but no statistically significant Sharpe improvement. The port must be compared on the exact common OOS dates against the supplied baseline definitions.
-- GitHub Actions executed the sandbox tests and the full author-snapshot backtest successfully. Seven tests passed; the reproducibility workflow also ran the original upstream pipeline.
-- The standalone default loads the upstream data files from exact source commit `eef9180c96705df65bfc1bf2dcef255eeb577317`. The original upstream `hmmlearn` pipeline reproduced its reported results closely: 223 OOS months; 8.14% annual return, 9.92% vol, 0.704 Sharpe, 1.190 Sortino, -18.62% max drawdown, 0.437 Calmar. The port's same-sample monthly diagnostic returned 5.23% annual return, 10.46% vol, 0.4125 Sharpe, 0.5152 Sortino, -30.71% max drawdown, 0.1702 Calmar. The large gap means the port is **not validated as a faithful implementation**. Differences likely remain in HMM fitting/local optimum, features, optimizer inputs, or execution/fee semantics; these need to be isolated before production promotion.
+- GitHub Actions executed the sandbox tests and both the upstream reference pipeline and our full author-snapshot backtest successfully. Seven tests passed.
+- The original upstream pipeline on pinned commit `eef9180c96705df65bfc1bf2dcef255eeb577317` produced 223 OOS months and 8.14% annual return, 9.92% volatility, 0.704 Sharpe, 1.190 Sortino, -18.62% max drawdown, and 0.437 Calmar. This closely matches the paper's reported headline table.
+- **Before correcting the HMM estimator**, our monthly diagnostic was 5.23% return, 10.46% vol, 0.4125 Sharpe, 0.5152 Sortino, -30.71% MDD, 0.1702 Calmar.
+- **After matching the author's hmmlearn fit**, our monthly diagnostic on the same 223 OOS months improved to **8.42% return, 9.84% vol, 0.7361 Sharpe, 1.2451 Sortino, -17.00% MDD, 0.4951 Calmar**. This is now close to, and on several metrics slightly better than, the original reference (8.14%, 9.92%, 0.7044, 1.1898, -18.62%, 0.4371). This is not independent economic validation: monthly holdings, cash, and fees are represented through the library's daily engine.
+- The standalone daily-path statistics are 8.42% CAGR, 10.17% annual volatility, 0.847 daily Sharpe, and -18.88% daily max drawdown. Use the **monthly-frequency diagnostic** for paper comparisons; daily-frequency volatility and Sharpe are not directly comparable to the paper's monthly figures.
+- The major gap was traced to using the library's custom EM fit rather than the authors' hmmlearn.GaussianHMM fit. Replacing only the estimator with the source's exact full-covariance, 300-iteration, tolerance, and seed settings closed nearly all of the gap.
 
 ## Next validation steps
 
-1. Run import/compile and synthetic unit tests.
-2. Load the authors' two CSV snapshots locally and compare monthly features against the source `build_monthly`.
-3. Compare shared-HMM outputs with the original hmmlearn implementation, documenting local-optimum differences.
-4. Reproduce the paper's OOS window and benchmark results with identical 10 bp costs.
-5. Diagnose the material gap between the upstream reference and this port before any production promotion. Compare fitted HMM states/posteriors, monthly features, conditional moments, target weights, and turnover/costs step-by-step.
-6. Only after the port matches the upstream monthly targets and OOS performance should it be considered for production registration. Until then, retain it in `research/sandbox/`.
+1. Confirm the latest reproduction workflow and repository-wide code-quality/CI checks are green.
+2. Add a direct monthly-weight/turnover equivalence diagnostic against the upstream reference to isolate the remaining small return and drawdown differences.
+3. Verify that the optional hmmlearn dependency is documented for this sandbox-only strategy and that no production dependency is changed unintentionally.
+4. Only after review and a final clean workflow should the sandbox implementation be considered for production registration. Until then, retain it in `research/sandbox/`.
 
 
 ## Direct execution and comparison
