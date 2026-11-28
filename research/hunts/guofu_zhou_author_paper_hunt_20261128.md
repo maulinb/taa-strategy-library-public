@@ -46,7 +46,7 @@ This is not Valeriy Zakamulin. Do not attribute Zakamulin's moving-average paper
 - The S&P 500 sandbox implementation and tests are already on `main`: `research/sandbox/sandbox_strategy_ssrn5511318.py` and `tests/test_ssrn5511318_sandbox.py`.
 - An equation-referenced rule sheet is now at `docs/research/han_liu_xu_zhou_2026_sharpe_ratio_timing_rule_sheet.md`.
 - The backtest workflow now runs from `main`, not the stale research branch.
-- The implementation now includes January 1965 lookback data for the first January 1966 training signal, filters incomplete training months, and reports both the paper's same-day equation convention and the repository's causal next-session convention.
+- The implementation now includes the December 31, 1964 anchor close plus full January–December 1965 lookback history for the first January 1966 training signal, filters incomplete training months, and reports both the paper's same-day equation convention and the repository's causal next-session convention.
 - Remaining validation: original S&P return-series match, maximum-drawdown definition, volatility-timing benchmark threshold, and CRSP/French portfolio robustness. No new performance results are claimed until the main-branch backtest completes.
 
 The current S&P implementation is a **rule reconstruction using Yahoo/French public data**, not yet a verified paper replication. Continue auditing it before moving to the next candidate paper.
