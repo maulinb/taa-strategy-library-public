@@ -38,7 +38,15 @@ def main():
     print("MONTHLY INPUT PARITY")
     print(f"reference months={len(ref_feat)} port months={len(port_feat)}")
     print(f"return max_abs_diff={np.max(np.abs(ref_ret.to_numpy() - port_ret.to_numpy())):.12g}")
-    print(f"feature max_abs_diff={np.max(np.abs(ref_feat.to_numpy() - port_feat.to_numpy())):.12g}")
+    feature_diff = float(
+        np.max(np.abs(ref_feat.to_numpy() - port_feat.to_numpy()))
+    )
+    return_diff = float(
+        np.max(np.abs(ref_ret.to_numpy() - port_ret.to_numpy()))
+    )
+    print(f"feature max_abs_diff={feature_diff:.12g}")
+    assert feature_diff < 1e-12
+    assert return_diff < 1e-12
 
     cfg = dict(n_states=3, init_window=36, refit_freq=12,
                method="mean_variance", risk_aversion=6.0,
@@ -91,6 +99,10 @@ def main():
             "h=%d params=%.3g filtered=%.3g exact_smoothed=%.3g "
             "shared_smoothed=%.3g risky_w=%.3g" % row
         )
+    assert max(row[1] for row in refit_diffs) < 1e-12
+    assert max(row[2] for row in refit_diffs) < 1e-10
+    assert max(row[3] for row in refit_diffs) < 1e-10
+    assert max(row[5] for row in refit_diffs) < 1e-6
 
     ref_w, _ = walk_forward_regime_weights(ref_ret, ref_feat, **cfg)
     ref_bt = run_backtest(ref_w, ref_ret, ref_rf, cost_bps=10.0)
@@ -103,7 +115,10 @@ def main():
     print("\nTARGET WEIGHT PARITY (same walk-forward month, positional alignment)")
     print(f"reference targets={len(ref_w)} port targets={len(port_w)}")
     print(f"max_abs_weight_diff={np.max(np.abs(ref_values - port_values)):.12g}")
-    print(f"mean_abs_weight_diff={np.mean(np.abs(ref_values - port_values)):.12g}")
+    mean_weight_diff = float(np.mean(np.abs(ref_values - port_values)))
+    max_weight_diff = float(np.max(np.abs(ref_values - port_values)))
+    print(f"mean_abs_weight_diff={mean_weight_diff:.12g}")
+    assert max_weight_diff < 5e-5
 
     daily = result.r.dropna() - 1.0
     daily = daily.iloc[1:]
@@ -114,7 +129,10 @@ def main():
     print(f"months reference={len(ref_bt)} port={port_monthly.notna().sum()}")
     print(f"max_abs_return_diff={diff.abs().max():.12g}")
     print(f"mean_abs_return_diff={diff.abs().mean():.12g}")
-    print(f"correlation={port_monthly.corr(ref_bt['net']):.12g}")
+    correlation = float(port_monthly.corr(ref_bt["net"]))
+    print(f"correlation={correlation:.12g}")
+    assert float(diff.abs().max()) < 3e-4
+    assert correlation > 0.99999
     worst = diff.abs().nlargest(10).index
     print("largest monthly differences:")
     for dt in worst:
