@@ -164,7 +164,15 @@ def build_decision_weights(
         # The exclusion boundary guarantees next_month <= t-EXCLUDE_RECENT.
         if np.any(next_month > t):
             raise AssertionError("Analogue successor return is not yet observable.")
-        forecasts = np.nanmean(values[next_month, :], axis=0)
+        selected_returns = values[next_month, :]
+        valid_counts = np.isfinite(selected_returns).sum(axis=0)
+        valid_sums = np.nansum(selected_returns, axis=0)
+        forecasts = np.divide(
+            valid_sums,
+            valid_counts,
+            out=np.full(n_assets, np.nan, dtype=float),
+            where=valid_counts > 0,
+        )
         # The paper fixes N across the selected industry universe. Do not
         # silently renormalize around a missing industry forecast.
         if not np.isfinite(forecasts).all():
