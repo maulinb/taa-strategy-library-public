@@ -16,6 +16,7 @@ from research.sandbox.sandbox_strategy_zhou_zhu_qiang_2012 import (
     gma_weights,
     estimate_garch11_variance,
     estimate_garch_gma_coefficients,
+    daily_strategy_returns,
     performance,
     validate_panel,
 )
@@ -84,6 +85,20 @@ class TestZhouZhuQiang2012(unittest.TestCase):
         ).run(panel, log_progress=False)
         pd.testing.assert_frame_equal(result.B, weights)
 
+
+
+    def test_base_runner_returns_match_single_lag_direct_calculation(self):
+        panel = sample_panel(700)
+        algo = ZhouZhuQiang2012GMA(
+            "SPY", lookback=50, min_observations=100, gamma=4.0
+        )
+        result = algo.run(panel, log_progress=False)
+        expected = daily_strategy_returns(
+            panel, asset_col="SPY", lookback=50, gamma=4.0
+        )
+        actual = (result.r - 1.0).reindex(expected.index)
+        valid = expected.notna() & actual.notna()
+        np.testing.assert_allclose(actual.loc[valid], expected.loc[valid], atol=1e-12)
 
     def test_garch_variance_forecasts_are_positive_and_causal(self):
         panel = sample_panel(700)
