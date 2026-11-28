@@ -7,6 +7,8 @@ on:
     paths:
       - "docs/literature/zakamulin/**"
       - ".github/workflows/extract-zakamulin-pdfs.yml"
+      - "research/sandbox/zakamulin_indrot_fulltext.py"
+      - "tests/test_zakamulin_indrot_fulltext.py"
 
 permissions:
   contents: read
@@ -50,6 +52,10 @@ jobs:
           (out / "INDEX.md").write_text("\n".join(index) + "\n", encoding="utf-8")
           print(f"TOTAL_PDFS={len(pdfs)}")
           PY
+      - name: Install strategy test dependencies
+        run: python -m pip install --disable-pip-version-check numpy pandas scipy cvxopt pandas-datareader statsmodels tqdm pytest
+      - name: Run full-text industry-rotation unit tests
+        run: python -m pytest tests/test_zakamulin_indrot_fulltext.py -q
       - name: Upload extracted paper text
         uses: actions/upload-artifact@v4
         with:
