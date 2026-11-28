@@ -12,6 +12,10 @@ on:
       - tests/test_ssrn5511318_sandbox.py
   workflow_dispatch:
 
+concurrency:
+  group: ssrn5511318-backtest-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -33,11 +37,12 @@ jobs:
       - name: Build daily index/RF panel and run rolling five-year backtest
         run: |
           set -o pipefail
-          python research/sandbox/sandbox_strategy_ssrn5511318.py | tee /tmp/ssrn5511318-results.txt
+          python research/sandbox/sandbox_strategy_ssrn5511318.py 2>&1 | tee /tmp/ssrn5511318-results.txt
       - name: Upload backtest report
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ssrn5511318-backtest-report
           path: /tmp/ssrn5511318-results.txt
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 90
