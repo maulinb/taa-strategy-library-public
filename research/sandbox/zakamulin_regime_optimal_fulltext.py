@@ -183,9 +183,12 @@ def estimate_regime_exposures(
     for asset in scores.index:
         row = scores.loc[asset]
         finite = row.dropna()
+        if len(finite) != n_regimes:
+            missing = sorted(set(range(n_regimes)) - set(finite.index))
+            raise ValueError(f"{asset}: no training observations for regimes {missing}.")
         positive = finite[finite > 0.0]
         if positive.empty:
-            continue
+            raise ValueError(f"{asset}: no positive regime score; paper normalization is undefined.")
         max_positive_score = float(positive.max())
         exposures.loc[asset, finite.index] = (finite / max_positive_score).clip(lower=-1.0, upper=1.0)
     return exposures, counts
@@ -214,7 +217,7 @@ def build_oos_decision_weights(
             raise ValueError(f"Missing exposure estimates for regime {state}.")
         exposure = regime_exposures[state].reindex(assets)
         if exposure.isna().any():
-            continue
+            raise ValueError(f"Missing OOS regime exposure for state {state}.")
         scale = 1.0 / n_assets if scale_by_universe else 1.0
         row = exposure.to_numpy(dtype=float) * scale
         out = np.empty(n_assets + 1, dtype=float)
