@@ -102,7 +102,7 @@ jobs:
         run: |
           python -m coverage report --skip-empty | tail -n 1
           python -m coverage report --skip-empty > coverage.txt || true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: coverage
