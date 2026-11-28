@@ -281,7 +281,8 @@ class ZakStateSimilarity(Algo):
         weights = forecasts_to_weights(forecasts)
         # AlgoResult expects price relatives and decision-date weights. The
         # runner applies the sole execution lag; do not shift weights here.
-        relatives = (1.0 + monthly_ind).reindex(weights.index).fillna(1.0)
+        # Preserve missing source returns; do not manufacture flat returns.
+        relatives = (1.0 + monthly_ind).reindex(weights.index)
         result = AlgoResult(relatives, weights)
         result._diag = {
             "neighbour_count": counts,
