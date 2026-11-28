@@ -19,3 +19,9 @@ data/final_summary_report*
 # Paper replication input caches (downloaded by sandbox main() functions)
 research/sandbox/data/ssrn_5511318_daily.csv
 research/sandbox/data/ssrn_7681385_monthly.csv
+
+# Zhou, Zhu & Qiang (2012) local research data (source-restricted inputs)
+research/sandbox/data/stkdatd.zip
+research/sandbox/data/F-F_Research_Data_Factors_daily_CSV.zip
+research/sandbox/data/shiller_ie_data.xls
+research/sandbox/data/zhou_zhu_qiang_2012_daily.csv
