@@ -569,7 +569,9 @@ def _ensure_cache_locked(name, path, builders, fatal):
             f"Data cache not found: {path} (offline test-data mode; rebuild the snapshot with tools/build_testdata.py)"
         )
     if name in BUNDLED_ONLY and builders is None:
-        raise FileNotFoundError(f"Data cache not found: {path}. It ships with the repository; restore data/{name} from a fresh clone.")
+        raise FileNotFoundError(
+            f"Data cache not found: {path}. It ships with the repository; restore data/{name} from a fresh clone."
+        )
     registry = builders if builders is not None else BUILDERS
     script = registry.get(name)
     if script is None:
