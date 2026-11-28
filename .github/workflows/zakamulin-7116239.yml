@@ -1,0 +1,56 @@
+name: Zakamulin 7116239 volatility forecast validation
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "data/pull_french_7116239_daily.py"
+      - "research/sandbox/zakamulin_momentum_augmented_volatility.py"
+      - "tests/test_zakamulin_7116239.py"
+      - "research/hunts/zakamulin_7116239_momentum_augmented_volatility_spec.md"
+      - ".github/workflows/zakamulin-7116239.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  focused-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install focused dependencies
+        run: python -m pip install --disable-pip-version-check numpy pandas pyarrow statsmodels requests pytest
+      - name: Run 7116239 unit and no-lookahead tests
+        run: python -m pytest tests/test_zakamulin_7116239.py -q
+
+  full-validation:
+    runs-on: ubuntu-latest
+    env:
+      TAA_OFFLINE: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install forecast and data dependencies
+        run: python -m pip install --disable-pip-version-check numpy pandas pyarrow statsmodels requests
+      - name: Build 21 French daily return series
+        run: python research/sandbox/zakamulin_momentum_augmented_volatility.py
+      - name: Upload forecast results and source caches
+        uses: actions/upload-artifact@v4
+        with:
+          name: zakamulin-7116239-volatility-forecast-results
+          path: |
+            research/sandbox/results/zakamulin_7116239_insample.csv
+            research/sandbox/results/zakamulin_7116239_oos_scores.csv
+            research/sandbox/results/zakamulin_7116239_oos_forecasts.csv
+            data/french_7116239_*_vw_daily.parquet
+            data/french_mkt_rf_daily.parquet
+            data/french_rf_daily.parquet
+          if-no-files-found: error
+          retention-days: 90
