@@ -127,6 +127,32 @@ def gma_weights(
     return pd.DataFrame({asset_col: risky, "RF": 1.0 - risky}, index=data.index)
 
 
+
+def daily_strategy_returns(
+    panel: pd.DataFrame, asset_col: str = "SPY", lookback: int = 200,
+    min_observations: int = 252,
+) -> pd.Series:
+    """Daily portfolio returns using prior-close GMA weights."""
+    data = validate_panel(panel, asset_col)
+    held = gma_weights(data, asset_col, lookback, min_observations).shift(1)
+    relatives = data.pct_change().add(1.0)
+    return (((relatives - 1.0) * held).sum(axis=1, min_count=2)).rename("gma_return")
+
+
+def performance(returns: pd.Series) -> dict[str, float]:
+    """CAGR, annualized volatility/Sharpe, and initial-wealth maximum drawdown."""
+    r = pd.to_numeric(returns, errors="coerce").dropna()
+    if r.empty:
+        return {"cagr": np.nan, "vol_ann": np.nan, "sharpe": np.nan, "maxdd": np.nan}
+    wealth = (1.0 + r).cumprod()
+    years = len(r) / 252.0
+    cagr = float(wealth.iloc[-1] ** (1.0 / years) - 1.0) if years > 0 and wealth.iloc[-1] > 0 else np.nan
+    vol = float(r.std(ddof=1) * np.sqrt(252.0)) if len(r) > 1 else np.nan
+    sharpe = float(r.mean() * 252.0 / vol) if vol and np.isfinite(vol) and vol > 0 else np.nan
+    drawdown = wealth / wealth.cummax().clip(lower=1.0) - 1.0
+    return {"cagr": cagr, "vol_ann": vol, "sharpe": sharpe, "maxdd": float(drawdown.min())}
+
+
 class EstimatedGeneralizedMATiming(Algo):
     """Rolling estimated GMA from Zhu & Zhou (2009), Section 6."""
 
@@ -164,7 +190,7 @@ def main() -> None:
         print("See docs/research/ssrn_968216_rule_sheet.md.")
         return
     panel = pd.read_csv(path, parse_dates=["Date"]).set_index("Date")
-    result = EstimatedGeneralizedMATiming().run(panel, log_progress=False)
+    EstimatedGeneralizedMATiming().run(panel, log_progress=False)
     stats = performance(daily_strategy_returns(panel))
     print("Loaded %s (%s rows)" % (path, len(panel)))
     print("CAGR={cagr:.2%} Sharpe={sharpe:.3f} MaxDD={maxdd:.2%} Vol={vol_ann:.2%}".format(**stats))
