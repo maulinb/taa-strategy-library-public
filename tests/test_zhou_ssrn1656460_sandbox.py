@@ -12,6 +12,7 @@ if ROOT not in sys.path:
 from research.sandbox.sandbox_strategy_zhou_ssrn1656460 import (
     PAPER_LOOKBACKS, VolatilityDecileMATiming, daily_strategy_returns,
     moving_average_signal, performance, run_sensitivity, timing_weights,
+    timing_strategy_frame, holding_diagnostics, hac_alpha, run_factor_sensitivity,
 )
 
 
@@ -59,6 +60,43 @@ class TestZhouSSRN1656460(unittest.TestCase):
         rel = p.pct_change().add(1.0)
         expected = ((rel - 1.0) * held).sum(axis=1, min_count=2).rename("timing_return")
         pd.testing.assert_series_equal(daily_strategy_returns(p, "DECILE_10", 10), expected)
+
+    def test_timing_strategy_charges_only_entry_and_exit_costs(self):
+        p = panel(80)
+        p["DECILE_10"] = 100.0 * np.cumprod(
+            1.0 + 0.015 * np.sin(np.arange(len(p)) / 4.0) + 0.0002
+        )
+        frame = timing_strategy_frame(p, "DECILE_10", lookback=5, one_way_cost=0.001)
+        np.testing.assert_allclose(frame["cost"], 0.001 * frame["switch"])
+        self.assertEqual(int((frame["cost"] > 0).sum()), int(frame["switch"].sum()))
+        self.assertTrue((frame.loc[frame["switch"] == 0, "cost"] == 0.0).all())
+        self.assertTrue((frame["cost"] <= 0.001).all())
+
+    def test_position_uses_prior_close_signal(self):
+        p = panel(40)
+        frame = timing_strategy_frame(p, "DECILE_10", lookback=5)
+        signal = moving_average_signal(p["DECILE_10"], 5)
+        pd.testing.assert_series_equal(
+            frame["position"].iloc[1:],
+            signal.shift(1).fillna(0.0).iloc[1:],
+            check_names=False,
+        )
+
+    def test_holding_diagnostics_count_switches_and_in_market_runs(self):
+        signal = pd.Series([0, 1, 1, 0, 0, 1, 1, 1, 0], dtype=float)
+        out = holding_diagnostics(signal)
+        self.assertAlmostEqual(out["average_holding_days"], 2.5)
+        self.assertEqual(out["switches"], 3.0)
+        self.assertAlmostEqual(out["trading_frequency"], 3.0 / 9.0)
+
+    def test_hac_alpha_recovers_synthetic_intercept(self):
+        rng = np.random.default_rng(1656460)
+        idx = pd.bdate_range("2000-01-03", periods=1200)
+        x = pd.DataFrame({"Mkt-RF": rng.normal(0.0, 0.01, len(idx))}, index=idx)
+        y = pd.Series(0.0005 + 0.4 * x["Mkt-RF"] + rng.normal(0.0, 0.002, len(idx)), index=idx)
+        out = hac_alpha(y, x, maxlags=5)
+        self.assertAlmostEqual(out["alpha_ann"], 0.126, delta=0.04)
+        self.assertGreater(out["nobs"], 1100)
 
     def test_metrics_include_initial_wealth_in_drawdown(self):
         stats = performance(pd.Series([-0.10, 0.10]))
