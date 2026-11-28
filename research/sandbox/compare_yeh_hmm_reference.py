@@ -19,11 +19,12 @@ from regime_allocation.hmm_regime import (
     forward_filter as ref_forward_filter,
     smoothed_probs as ref_smoothed_probs,
 )
-from regime_models import smoothed_probs
+from regime_models import smoothed_probs as shared_smoothed_probs
 from research.sandbox.sandbox_strategy_yeh_hmm import (
     YehHMMTactical,
     _fit_and_signal,
     _monthly_inputs,
+    _yeh_smoothed_probs,
 )
 
 
@@ -57,7 +58,11 @@ def main():
         )
         ref_p = ref_forward_filter(z, ref_params)[-1]
         ref_sm = ref_smoothed_probs(z, ref_params)
-        port_sm = smoothed_probs(
+        port_sm = _yeh_smoothed_probs(
+            z, port_hmm["pi"], port_hmm["A"],
+            port_hmm["means"], port_hmm["covs"],
+        )
+        shared_sm = shared_smoothed_probs(
             z, port_hmm["pi"], port_hmm["A"],
             port_hmm["means"], port_hmm["covs"],
         )
@@ -78,10 +83,14 @@ def main():
         wdiff = float(np.max(np.abs(ref_w - port_w_fit)))
         refit_diffs.append((
             h, pdiff, float(np.max(np.abs(ref_p - port_p))),
-            float(np.max(np.abs(ref_sm - port_sm))), wdiff
+            float(np.max(np.abs(ref_sm - port_sm))),
+            float(np.max(np.abs(ref_sm - shared_sm))), wdiff
         ))
     for row in refit_diffs:
-        print("h=%d params=%.3g filtered=%.3g smoothed=%.3g risky_w=%.3g" % row)
+        print(
+            "h=%d params=%.3g filtered=%.3g exact_smoothed=%.3g "
+            "shared_smoothed=%.3g risky_w=%.3g" % row
+        )
 
     ref_w, _ = walk_forward_regime_weights(ref_ret, ref_feat, **cfg)
     ref_bt = run_backtest(ref_w, ref_ret, ref_rf, cost_bps=10.0)
