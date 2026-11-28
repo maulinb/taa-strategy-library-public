@@ -1,0 +1,51 @@
+name: Zakamulin 6792618 French-data backtest
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "research/sandbox/zakamulin_indrot_fulltext.py"
+      - "data/pull_french_ff3_monthly.py"
+      - "data/pull_french_panels.py"
+      - "data/pull_french_industry_daily.py"
+      - "data/ensure_cache.py"
+      - ".github/workflows/zakamulin-6792618-backtest.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  french-data-backtest:
+    name: Build French caches and run 6792618
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      TAA_OFFLINE: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install runtime dependencies
+        run: python -m pip install numpy pandas scipy pyarrow requests tqdm matplotlib pandas-datareader statsmodels cvxopt
+      - name: Build monthly French industry and FF5 panels
+        run: python data/pull_french_panels.py
+      - name: Build daily French industry, RF, and market-excess panels
+        run: python data/pull_french_industry_daily.py
+      - name: Build 1926-start monthly French FF3 factors
+        run: python data/pull_french_ff3_monthly.py
+      - name: Run full-text Zakamulin 6792618 validation
+        run: python research/sandbox/zakamulin_indrot_fulltext.py | tee zakamulin_6792618_backtest.txt
+      - name: Upload backtest report and regenerated caches
+        uses: actions/upload-artifact@v4
+        with:
+          name: zakamulin-6792618-backtest-and-french-caches
+          path: |
+            zakamulin_6792618_backtest.txt
+            data/french_48_industry_vw.parquet
+            data/french_ff3_monthly.parquet
+            data/french_48_industry_vw_daily.parquet
+            data/french_rf_daily.parquet
+            data/french_mkt_rf_daily.parquet
+          if-no-files-found: error
+          retention-days: 90
