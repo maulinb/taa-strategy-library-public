@@ -149,3 +149,26 @@ A separate audit records that SSRN 6792618 and 6376479 already have production-p
 - Focused Zakamulin tests passed (26 passed). The French-data backtest workflow completed successfully for SSRN 6792618 and the separate 6376479 fixed-training research extension.
 - 6792618 30-industry 1990-2025 baseline: CAGR 12.82%, annualized mean excess 9.99%, volatility 12.16%, excess Sharpe 0.82, max drawdown -23.75%; paper reports mean excess 9.85%, volatility 12.17%, Sharpe 0.81, max drawdown -20.92%. Passive benchmark closely matches the paper (8.87% mean excess, 15.88% volatility, 0.56 Sharpe, -52.96% MDD).
 - The 48-industry robustness and long-only extension are separately reported; neither should be confused with the paper's 30-industry signed long-short baseline. The 6792618 MDD difference remains under audit.
+
+
+## Additional full-text screening — 2026-11-28
+
+### SSRN 3997837 — A Regime-Switching Model of Stock Returns with Momentum and Mean Reversion
+
+- Full 45-page paper text extracted and reviewed.
+- Classification: **theoretical/econometric model, not a standalone trading strategy**.
+- Contribution: expanded-state Markov representation of a semi-Markov two-regime bull/bear process. Each macro-state comprises q Markov sub-states, producing negative-binomial state durations and positive duration dependence. The two-substate-per-regime case yields a closed-form return autocorrelation function with short-horizon momentum and subsequent medium-horizon reversal.
+- Empirical work calibrates the model to monthly S&P Composite and DJIA returns; the S&P Composite history combines historical index series and CRSP from January 1926 through December 2020.
+- No prescribed investable signal, position-sizing rule, portfolio, rebalance schedule, or transaction-cost model is supplied. A trading implementation would require inventing an additional forecasting/allocation layer.
+- Decision: do not create a strategy module. Retain as model research that may later inform a separately specified duration-dependent regime forecast. This is not counted as an implemented algorithm.
+
+### SSRN 5539560 — Entropy-Regularized Portfolio Selection via Softmax Sharpe Allocation
+
+- Full 27-page paper text extracted and reviewed.
+- Classification: **directly implementable cross-sectional portfolio allocator**.
+- Exact closed form: w_i = w0_i * exp(theta * SR_i) / sum_j(w0_j * exp(theta * SR_j)), derived from maximizing weighted individual Sharpe ratios minus (1/theta) * KL(w || w0).
+- Paper empirical design: equal-weight prior; annualized individual Sharpe ratios estimated on a rolling 120-month window; monthly rebalance; theta=25 selected using a separate January 1931-June 1963 calibration sample on datasets 1-6; common OOS July 1973-December 2024.
+- Twelve separate Kenneth French value-weighted datasets, each containing 10 or 25 portfolios. The study reports results by dataset and cross-dataset summaries; these universes must not be pooled.
+- Added sandbox allocator research/sandbox/zakamulin_softmax_sharpe.py, focused tests tests/test_zakamulin_softmax_sharpe.py, and exact-method specification research/hunts/zakamulin_5539560_softmax_sharpe_spec.md.
+- Focused tests are authored but have not yet been executed. Full 12-dataset data preparation and paper-table reproduction remain pending. No production registry changes.
+- Implementation note: module accepts monthly decimal excess-return panels and outputs decision-date weights. Each t weight applies to t+1; the execution lag must be applied exactly once. Sample standard deviation (ddof=1) is explicit in code and remains a source-parity item to confirm.
