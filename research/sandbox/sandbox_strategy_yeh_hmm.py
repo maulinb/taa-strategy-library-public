@@ -437,7 +437,7 @@ def main(argv=None):
     strategy = YehHMMTactical.from_registry("yeh_hmm_mv")
     result = strategy.run(panel)
 
-    daily_returns = result.r.dropna()
+    daily_returns = result.r.dropna() - 1.0  # convert gross wealth relatives to net simple returns
     if daily_returns.empty:
         raise RuntimeError("Backtest produced no daily returns.")
 
@@ -465,7 +465,7 @@ def main(argv=None):
     if args.output:
         output = pd.DataFrame({
             "equity": equity,
-            "daily_return": result.r.reindex(equity.index),
+            "daily_return": result.r.reindex(equity.index) - 1.0,
         }).join(result.B.add_prefix("weight_"))
         output.to_csv(args.output, index_label="Date")
         print(f"Saved daily equity/weights to: {args.output}")
