@@ -78,3 +78,10 @@ The 45-paper collection has been consolidated on `main`. Full-text reviews and i
 SSRN 6792618 is implemented in the research sandbox with the 30-industry paper baseline and a 48-industry robustness run. The focused tests passed (26 tests). The 30-industry 1990-2025 backtest produced 9.99% annualized mean excess return, 12.16% volatility, 0.82 excess Sharpe, and -23.75% max drawdown; paper-reported values are 9.85%, 12.17%, 0.81, and -20.92%. The passive equal-weight benchmark closely reproduces the paper's reported results.
 
 The French-data workflow also uploads the regenerated monthly/daily Parquet caches and backtest reports as a 90-day Actions artifact. Generated caches remain rebuildable and are not committed as source files.
+
+
+### New full-text work on main (2026-11-28)
+
+- **SSRN 7116239 — Beyond Current News: A Momentum-Augmented Model of Future Volatility.** Full-text equation/data audit: [specification](../../../research/hunts/zakamulin_7116239_momentum_augmented_volatility_spec.md). A separate forecast engine now implements BRV, D-BRV, MARV, and D-MARV, including recursive 240-observation OOS estimation, HAC(12) in-sample fits, and 21 French return series. Focused unit/no-lookahead tests pass. The full data-backed replication is running; do not treat it as validated until the Actions report and source-to-paper metrics have been reviewed.
+- **SSRN 7318318 — Common-signal TSMOM.** Ten-dataset daily French replication completed in Actions run [46193066358](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46193066358). The report records mean OOS results and the volatility-timing versus CAGR/drawdown trade-off in the full-text audit.
+- **Zhou, Zhu & Qiang (2012) GMA.** The reconstructed 1926–2011 proxy data builder and focused tests pass. A new benchmark report job compares the paper-rule GMA with a 200-day MA, buy-and-hold, and risk-free cash. The input remains a documented historical proxy, not a CRSP-exact reproduction.
