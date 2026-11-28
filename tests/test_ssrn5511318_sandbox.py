@@ -16,6 +16,7 @@ from research.sandbox.sandbox_strategy_ssrn5511318 import (  # noqa: E402
     _parameter_grid,
     daily_excess_log_returns,
     performance,
+    walk_forward_weights,
     weights_for_thresholds,
 )
 
@@ -37,6 +38,8 @@ class TestSSRN5511318(unittest.TestCase):
         self.assertEqual(len(A_GRID), 19)
         self.assertEqual(len(B_GRID), 20)
         self.assertEqual(len(C_GRID), 19)
+        self.assertEqual(len(_parameter_grid("monthly")), 19)
+        self.assertEqual(len(_parameter_grid("stop")), 380)
         self.assertEqual(len(_parameter_grid("stop_reentry")), 7220)
 
     def test_stop_and_reentry_are_daily_close_decisions(self):
@@ -61,6 +64,51 @@ class TestSSRN5511318(unittest.TestCase):
         self.assertEqual(held.loc[recovery_day], 0.0)
         self.assertEqual(held.loc[reentry_day], 0.0)
         self.assertEqual(held.loc[held_day], 1.0)
+
+        # Paper equations (37)-(40) count the same-day close decision;
+        # the causal version applies that decision on the next session.
+        market_excess = daily_excess_log_returns(panel)
+        paper_exact = weights["SP500"] * market_excess
+        causal_next = weights["SP500"].shift(1) * market_excess
+        self.assertAlmostEqual(paper_exact.loc[month_start], 0.0)
+        self.assertAlmostEqual(causal_next.loc[month_start], -0.02, places=10)
+        self.assertAlmostEqual(paper_exact.loc[reentry_day], market_excess.loc[reentry_day])
+        self.assertAlmostEqual(causal_next.loc[reentry_day], 0.0)
+
+
+    def test_walk_forward_uses_1965_warmup_for_1971_oos(self):
+        dates = pd.bdate_range("1965-01-04", "1975-12-31")
+        rng = np.random.default_rng(5511318)
+        daily = 0.0003 + rng.normal(0.0, 0.004, len(dates))
+        prices = 100.0 * np.exp(np.cumsum(daily))
+        panel = pd.DataFrame({"SP500": prices, "RF": 0.00005}, index=dates)
+        weights, audit = walk_forward_weights(
+            panel,
+            kind="monthly",
+            train_years=5,
+            test_years=5,
+            grid=[(0.03, 0.0, 0.0)],
+            first_test_year=1971,
+        )
+        self.assertEqual(len(audit), 1)
+        self.assertTrue(audit[0]["train_start"].startswith("1966-"))
+        self.assertTrue(audit[0]["test_start"].startswith("1971-"))
+        self.assertFalse(weights.loc["1970-12-31"].isna().all())
+
+    def test_walk_forward_rejects_missing_1965_signal_warmup(self):
+        dates = pd.bdate_range("1966-01-03", "1975-12-31")
+        daily = np.full(len(dates), 0.0003)
+        panel = pd.DataFrame(
+            {"SP500": 100.0 * np.exp(np.cumsum(daily)), "RF": 0.00005},
+            index=dates,
+        )
+        with self.assertRaisesRegex(ValueError, "12 months of pre-training history"):
+            walk_forward_weights(
+                panel,
+                kind="monthly",
+                grid=[(0.03, 0.0, 0.0)],
+                first_test_year=1971,
+            )
 
     def test_valid_decision_rows_are_fully_invested(self):
         panel = _daily_panel()
