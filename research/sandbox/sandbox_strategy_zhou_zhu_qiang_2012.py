@@ -262,7 +262,6 @@ def estimate_garch_gma_coefficients(
     )
 
 
-
 def estimate_full_sample_gma_coefficients(
     excess_returns: pd.Series,
     signal: pd.Series,
@@ -341,18 +340,12 @@ def full_sample_gma_weights(
     signal_prices = data[price_col] if price_col else data[asset_col]
     signal = arithmetic_ma_signal(signal_prices, lookback)
     excess = data[asset_col].pct_change() - data["RF"].pct_change()
-    coeff = estimate_full_sample_gma_coefficients(
-        excess, signal, conditional_variance=conditional_variance
-    )
-    risky = (
-        coeff["xi_fix_unit_gamma"] + coeff["xi_mv_unit_gamma"] * signal
-    ) / gamma
+    coeff = estimate_full_sample_gma_coefficients(excess, signal, conditional_variance=conditional_variance)
+    risky = (coeff["xi_fix_unit_gamma"] + coeff["xi_mv_unit_gamma"] * signal) / gamma
     risky = risky.where(signal.notna(), 0.0)
     if constrain:
         risky = risky.clip(0.0, 1.0)
-    weights = pd.DataFrame(
-        {asset_col: risky, "RF": 1.0 - risky}, index=data.index
-    )
+    weights = pd.DataFrame({asset_col: risky, "RF": 1.0 - risky}, index=data.index)
     return weights, coeff
 
 
@@ -382,17 +375,13 @@ def full_sample_paper_backtest(
     rows: list[dict[str, float | str]] = []
     for lookback in lookbacks:
         signal = arithmetic_ma_signal(data["PRICE"], lookback)
-        coeff = estimate_full_sample_gma_coefficients(
-            excess, signal, conditional_variance=h
-        )
+        coeff = estimate_full_sample_gma_coefficients(excess, signal, conditional_variance=h)
         for gamma in gammas:
             fixed_weight = float(np.clip(coeff["fixed_weight_unit_gamma"] / gamma, 0.0, 1.0))
             fixed_returns = fixed_weight * asset_ret + (1.0 - fixed_weight) * rf_ret
             pure_ma_weight = signal.shift(1).fillna(0.0)
             pure_ma_returns = pure_ma_weight * asset_ret + (1.0 - pure_ma_weight) * rf_ret
-            gma_weight = (
-                coeff["xi_fix_unit_gamma"] + coeff["xi_mv_unit_gamma"] * signal
-            ) / gamma
+            gma_weight = (coeff["xi_fix_unit_gamma"] + coeff["xi_mv_unit_gamma"] * signal) / gamma
             gma_weight = gma_weight.where(signal.notna(), 0.0).clip(0.0, 1.0).shift(1)
             gma_returns = gma_weight * asset_ret + (1.0 - gma_weight) * rf_ret
             for strategy, returns in (
@@ -416,9 +405,13 @@ def full_sample_paper_backtest(
                         "sharpe": stats["sharpe"],
                         "maxdd": stats["maxdd"],
                         "average_equity_weight": float(
-                            (gma_weight if strategy == "GMA" else
-                             pure_ma_weight if strategy == "Pure MA" else
-                             pd.Series(fixed_weight, index=data.index)).mean()
+                            (
+                                gma_weight
+                                if strategy == "GMA"
+                                else pure_ma_weight
+                                if strategy == "Pure MA"
+                                else pd.Series(fixed_weight, index=data.index)
+                            ).mean()
                         ),
                         "xi_fix": coeff["xi_fix_unit_gamma"] / gamma,
                         "xi_mv": coeff["xi_mv_unit_gamma"] / gamma,
