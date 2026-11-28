@@ -77,7 +77,20 @@ Expected requirements:
 
 ## Status
 
-Candidate selected and prototype implemented in `research/sandbox/`; the full 34-page current revision is still not verified from PDF text, so this is not a faithful replication. The data input has been upgraded from an equal-weighted industry proxy to the actual Ken French daily `Mkt-RF` factor, compounded to monthly frequency. The cache builder and `ensure_cache` registry now produce `french_mkt_rf_daily.parquet`. Warm-up rows with no valid forecast remain NaN rather than becoming implicit all-zero portfolios. Pure-logic tests have been added, but have not been executed in this session. Remaining blockers: resolve 1D-vs-3D specification from the full text, verify distance/neighbor/forward-return/portfolio/cost rules, and obtain reproducible execution plus backtest results.
+Full text reviewed and a paper-faithful 30-industry baseline implementation is in `research/sandbox/zakamulin_indrot_fulltext.py`. A 48-industry robustness run and a separately labeled long-only extension are also included. The production reconstruction remains untouched; this sandbox is not promoted to the runner registry.
+
+### Validation (2026-11-28)
+
+- Focused Zakamulin test workflow: **26 passed**.
+- French-data backtest workflow: succeeded; regenerated the 30-industry monthly, 48-industry monthly, daily industry, daily RF/Mkt-RF, and monthly FF3 caches and uploaded them with the report as a 90-day artifact.
+- Evaluation period: 1990-01-31 through 2025-12-31; paper baseline is gross of transaction costs.
+- 30-industry signed long-short baseline: CAGR **12.82%**, annualized mean excess **9.99%**, volatility **12.16%**, excess Sharpe **0.82**, max drawdown **-23.75%**.
+- Paper-reported 30-industry baseline: mean excess **9.85%**, volatility **12.17%**, Sharpe **0.81**, max drawdown **-20.92%**.
+- 30-industry passive equal-weight benchmark: mean excess **8.87%**, volatility **15.88%**, Sharpe **0.56**, max drawdown **-52.96%**; paper reports 8.87%, 15.90%, 0.56, and -52.96%, respectively.
+- 48-industry robustness long-short: CAGR **5.45%**, mean excess **2.95%**, volatility **8.16%**, excess Sharpe **0.36**, max drawdown **-18.71%**.
+- Long-only 30-industry extension: CAGR **12.19%**, mean excess **9.79%**, volatility **15.09%**, excess Sharpe **0.65**, max drawdown **-46.58%**. This is not the paper's baseline.
+
+The 30-industry mean, volatility, and Sharpe closely reproduce the paper; the max-drawdown estimate is 2.83 percentage points deeper and needs a convention/data-vintage audit. The 48-industry result is materially weaker and must not be presented as the paper's baseline.
 
 ## Full-text correction (2026-11-28)
 
