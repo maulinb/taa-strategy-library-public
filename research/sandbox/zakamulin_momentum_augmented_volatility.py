@@ -19,7 +19,9 @@ DATA_DIR = ROOT / "data"
 RESULTS_DIR = ROOT / "research" / "sandbox" / "results"
 sys.path.insert(0, str(ROOT))
 
-SAMPLE_START = "1927-01-01"
+# Preserve six months of pre-sample history for the first full 12-month momentum observation.
+# This yields 1,182 usable target months beginning July 1927.
+SAMPLE_START = "1926-07-01"
 SAMPLE_END = "2025-12-31"
 INITIAL_OOS_OBSERVATIONS = 240
 HAC_LAGS = 12
