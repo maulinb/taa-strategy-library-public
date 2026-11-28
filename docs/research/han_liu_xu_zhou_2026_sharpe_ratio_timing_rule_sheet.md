@@ -95,7 +95,7 @@ The paper describes the volatility-timing benchmark only as investing when the p
 - Tests: `tests/test_ssrn5511318_sandbox.py`
 - Backtest workflow: `.github/workflows/ssrn5511318-backtest.yml`
 - Data source currently used: Yahoo Finance `^GSPC` close plus Fama-French daily RF. This is a public-data S&P proxy, not a verified match to the paper's original S&P 500 return series or its CRSP robustness datasets.
-- The code downloads January 1965 as lookback-only history so the first January 1966 training signal has its full 12-month formation window. The scored paper sample still begins January 1966; the first OOS test begins January 1971.
+- The code downloads the December 31, 1964 anchor close plus the full January–December 1965 lookback history so the first January 1966 training signal has 12 complete monthly returns. The scored paper sample still begins January 1966. The scored paper sample still begins January 1966; the first OOS test begins January 1971.
 - The paper's equations (37)–(40) define same-day daily strategy returns after the close-of-day stop/reentry test. This convention is used for the paper-exact replication series. It is not executable at that same close without intraday information.
 - The `Algo` implementation separately follows the repository's causal convention: close-of-day decisions are applied on the next session. The backtest reports both `PAPER_EXACT` and `CAUSAL_NEXT`; do not conflate them.
 - The training selector uses the same-day paper return convention and rejects training windows containing incomplete signal-history months.
