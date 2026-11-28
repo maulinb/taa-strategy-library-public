@@ -1,0 +1,14 @@
+# Ruff config -- see docs/CODE_QUALITY.md.
+# Lenient start: full-repo report is non-blocking in CI; only files changed
+# in a PR/push are checked strictly. Tighten over time (see docs).
+target-version = "py311"
+line-length = 120
+extend-exclude = ["data/archives", "research", "literature"]
+
+[lint]
+select = ["E", "F", "W", "I", "B"]
+# Style-only rules ignored for now (would flag most legacy files).
+ignore = ["E501", "E402", "E731", "E741"]
+
+[format]
+quote-style = "preserve"
