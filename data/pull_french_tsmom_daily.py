@@ -3,8 +3,8 @@
 
 The source files are the U.S. Research Returns daily files in the Kenneth French
 Data Library. Four univariate files contain ten decile portfolios; six bivariate
-files contain twenty-five 5x5 portfolios. The parser is shared with the existing
-French daily industry builder so section/date handling remains consistent.
+files contain twenty-five 5x5 portfolios. The downloader reuses the fetch helper from the existing French daily industry
+builder; this module parses only the value-weighted daily section.
 """
 
 from __future__ import annotations
