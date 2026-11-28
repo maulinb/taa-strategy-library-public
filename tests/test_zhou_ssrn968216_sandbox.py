@@ -10,7 +10,7 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
 from research.sandbox.sandbox_strategy_zhou_ssrn968216 import (
-    EstimatedGeneralizedMATiming, estimate_gma_coefficients,
+    EstimatedGeneralizedMATiming, daily_strategy_returns, estimate_gma_coefficients,
     geometric_ma_signal, gma_weights,
 )
 
@@ -36,8 +36,8 @@ class TestZhouSSRN968216(unittest.TestCase):
         eta = pd.Series([0., 1., 0., 1., 0., 1., 0., 1.], index=idx)
         out = estimate_gma_coefficients(r, eta, min_observations=3)
         # At t=3, the pair for return 3 uses signal 2, not signal 3.
-        self.assertAlmostEqual(out.loc[3, "b2"], np.mean([0., 1.]))
-        self.assertAlmostEqual(out.loc[3, "b1"], np.mean([.02 * 0., .03 * 1.]))
+        self.assertAlmostEqual(out.loc[3, "b2"], np.mean([0., 1., 0.]))
+        self.assertAlmostEqual(out.loc[3, "b1"], np.mean([.02 * 0., .03 * 1., .04 * 0.]))
 
     def test_future_data_does_not_change_prior_weights(self):
         p = panel()
@@ -51,10 +51,11 @@ class TestZhouSSRN968216(unittest.TestCase):
     def test_weights_are_unshifted_decisions_and_sum_to_one(self):
         p = panel()
         w = gma_weights(p, "SPY", 50, 100)
-        valid = w.dropna()
-        np.testing.assert_allclose(valid.sum(axis=1), 1.0)
+        np.testing.assert_allclose(w.sum(axis=1), 1.0)
+        self.assertTrue((w.iloc[:99]["RF"] == 1.0).all())
         result = EstimatedGeneralizedMATiming("SPY", 50, 100).run(p, log_progress=False)
         pd.testing.assert_frame_equal(result.B, w)
+        self.assertTrue(np.isfinite(daily_strategy_returns(p, "SPY", 50, 100).dropna()).all())
 
     def test_degenerate_signal_falls_back_to_fixed_rule(self):
         idx = pd.RangeIndex(20)
