@@ -12,8 +12,8 @@ YEH REGIME-SWITCHING TACTICAL ASSET ALLOCATION (2026)
    Paper: https://github.com/cookfishbro/regime-switching-allocation/blob/master/paper/paper.tex
    Dataset: authors' committed data/prices.csv and data/macro.csv
    Replication status: implementation port based on the authors' published
-   source code and paper. Uses the authors' hmmlearn GaussianHMM fit and the
-   library's causal inference recursions. All source differences are explicit.
+   source code and paper. Uses the authors' hmmlearn GaussianHMM fit and numerically equivalent
+   forward/backward inference routines. All source differences are explicit.
    Paper headline configuration: K=3, 36-month initial window, annual
    expanding-window refits, mean-variance gamma=6, asset cap=.70,
    10% annual volatility target, 3-month EW smoothing, 10bp turnover cost.
@@ -50,8 +50,8 @@ YEH REGIME-SWITCHING TACTICAL ASSET ALLOCATION (2026)
    dispersion. Mean-variance weights satisfy sum=1, 0<=w<=.70; risky
    allocation is scaled to 10% annual vol, remainder cash. Monthly targets
    are smoothed with span 3. Costs are 10bp on turnover.
-   Deviations: hmmlearn is used for fitting as in the reference; shared
-   library inference recursions are used after fitting. Source code's
+   Deviations: hmmlearn fitting and Gaussian inference match the reference;
+   source code's
    resample("ME") calendar labels are
    replaced by true last-trading-day labels; missing daily macro rows are
    preserved separately from prices; smoothed probabilities are recomputed
@@ -59,12 +59,13 @@ YEH REGIME-SWITCHING TACTICAL ASSET ALLOCATION (2026)
    prior-close IRX; the library applies one execution lag to decision-date B.
 
 5. DRAWDOWN ANATOMY
-   On the 223-month author snapshot, the port's monthly diagnostic returned
-   8.42% annual return, 9.84% volatility, 0.736 Sharpe, 1.245 Sortino,
-   -17.00% max drawdown and 0.495 Calmar. The original pipeline returned
-   8.14%, 9.92%, 0.704, 1.190, -18.62% and 0.437 respectively. This is
-   close replication, not independent validation; daily execution/cash
-   representation still differs slightly from the reference monthly engine.
+   On the 223-month author snapshot, the final port's monthly diagnostic
+   returned 8.13% annual return, 9.92% volatility, 0.704 Sharpe, 1.189
+   Sortino, -18.61% max drawdown and 0.437 Calmar. The original pipeline
+   returned 8.14%, 9.92%, 0.704, 1.190, -18.62% and 0.437. Target weights
+   match within 2.1e-5 and monthly returns within 2.0e-4. Daily max drawdown
+   is deeper (-20.55%) because it includes intra-month lows; compare the
+   monthly statistic with the paper.
 
 6. WHERE TO FIND RESULTS
    Sandbox implementation: research/sandbox/sandbox_strategy_yeh_hmm.py
@@ -73,7 +74,7 @@ YEH REGIME-SWITCHING TACTICAL ASSET ALLOCATION (2026)
    runner and dashboard until reviewed and promoted.
 
 7. MAINTENANCE NOTE FOR AI AGENTS
-   Keep all live inference causal. Never replace forward_filter with
+   Keep all live inference causal. Never replace _yeh_forward_filter with
    smoothed probabilities or Viterbi for decisions. Do not add a shift to B:
    AlgoResult/framework applies the one-day execution lag. Use actual
    last-trading-day month ends. Do not silently fall back when the HMM or
@@ -295,8 +296,8 @@ def _fit_and_signal(train_features, train_returns, params):
     except ImportError as exc:
         raise ImportError(
             "Exact Yeh-paper reproduction requires hmmlearn; install it with "
-            "'pip install hmmlearn'. The shared regime_models engine is not "
-            "numerically equivalent to the authors' hmmlearn fit."
+            "'pip install hmmlearn'. This sandbox intentionally uses the "
+            "authors' estimator rather than the shared EM fitter."
         ) from exc
 
     model = GaussianHMM(
