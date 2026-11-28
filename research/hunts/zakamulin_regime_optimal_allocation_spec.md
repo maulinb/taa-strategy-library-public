@@ -70,3 +70,7 @@ Before coding, inspect the existing root strategy files for TSMOM, trend, and re
 ## Status
 
 High-priority second candidate. The abstract and independent technical summary establish a clear investable concept and useful training windows, but the exact allocation equation and regime detector have not yet been verified from the 33-page PDF. No implementation has been started. Do not invent the missing formula or promote an independent proxy as paper-faithful.
+
+## Full-text correction (2026-11-28)
+
+The actual 33-page PDF has now been extracted and read. The paper's exact Sharpe-optimal regime score is `m_s/q_s`, where `m_s=E[r|s]` and `q_s=E[r^2|s]` is the conditional second moment (not standard deviation or variance). Normalize scores by the largest positive score and lower-clip the normalized result at -1: `w_s=max((mhat_s/qhat_s)/max_j(mhat_j/qhat_j), -1)`. The 2-state detector is the sign of trailing 12-month cumulative excess return. The 4-state detector combines trailing 12-month sign (slow) and trailing 1-month sign (fast). Reported experiments estimate weights in fixed training windows and hold them fixed OOS; e.g. U.S. market training 1926-07 through 1968-12, OOS from 1969-01. The existing library's `abs(mean)/std` score and monthly expanding update are not the paper's reported estimator/protocol. See [four-paper full-text audit](zakamulin_four_papers_fulltext_audit_20261128.md).
