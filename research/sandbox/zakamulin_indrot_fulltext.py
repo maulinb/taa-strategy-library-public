@@ -64,7 +64,8 @@ Z_WINDOW = 120
 SIM_WINDOW = 480
 EXCLUDE_RECENT = 36
 SIMILAR_FRACTION = 0.20
-COST_BPS = 0.0002
+COST_BPS = 0.0  # Paper baseline is gross; apply costs only in a separate sensitivity run.
+OOS_START = "1990-01-31"
 
 MODE_REGISTRY = {
     "zakamulin_indrot_paper_longshort": {
@@ -162,21 +163,18 @@ def build_decision_weights(
         if np.any(next_month > t):
             raise AssertionError("Analogue successor return is not yet observable.")
         forecasts = np.nanmean(values[next_month, :], axis=0)
-        valid = np.isfinite(forecasts)
-        if not valid.any():
+        # The paper fixes N across the selected industry universe. Do not
+        # silently renormalize around a missing industry forecast.
+        if not np.isfinite(forecasts).all():
             continue
 
         row = np.zeros(n_assets + 1, dtype=float)
         if long_only:
-            positive = valid & (forecasts > 0.0)
+            positive = forecasts > 0.0
             if positive.any():
                 row[np.flatnonzero(positive)] = 1.0 / int(positive.sum())
         else:
-            # Paper rule: every industry receives equal absolute 1/N exposure.
-            # Missing industry forecasts are excluded and N is adjusted only
-            # when the source panel itself has missing forecasts.
-            n_valid = int(valid.sum())
-            row[np.flatnonzero(valid)] = np.where(forecasts[valid] > 0.0, 1.0 / n_valid, -1.0 / n_valid)
+            row[:-1] = np.where(forecasts > 0.0, 1.0 / n_assets, -1.0 / n_assets)
         row[-1] = 1.0 - row[:-1].sum()
         weights.iloc[t] = row
 
@@ -269,7 +267,8 @@ def main():
     for mode in MODE_REGISTRY:
         algo = ZakamulinIndustryRotationFullText(mode=mode)
         result = algo.run(None, log_progress=False)
-        stats = monthly_stats_v2(result.equity)
+        oos_equity = result.equity.loc[OOS_START:]
+        stats = monthly_stats_v2(oos_equity)
         print(
             f"{mode:42s} {stats['Start']} -> {stats['End']} "
             f"CAGR={stats['CAGR']:.2%} Vol={stats['Vol']:.2%} "
