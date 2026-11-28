@@ -115,6 +115,8 @@ DATA_SOURCES = {
     "csv": [],
 }
 
+_MONTHLY_INPUT_CACHE = None
+
 
 def monthly_compound_daily(daily_returns: pd.DataFrame | pd.Series) -> pd.DataFrame | pd.Series:
     """Compound complete daily-return months and label by actual last trading day."""
@@ -269,6 +271,9 @@ class ZakamulinCommonSignalTSMOM(Algo):
 
     @staticmethod
     def load_monthly_inputs():
+        global _MONTHLY_INPUT_CACHE
+        if _MONTHLY_INPUT_CACHE is not None:
+            return tuple(frame.copy() for frame in _MONTHLY_INPUT_CACHE)
         for name in (
             "french_30_industry_vw_daily.parquet",
             "french_mkt_rf_daily.parquet",
@@ -289,13 +294,14 @@ class ZakamulinCommonSignalTSMOM(Algo):
         industry_excess = industry_total.sub(rf, axis=0)
         volatility = ewma_annualized_volatility(daily_industries, common)
         keep = (common >= pd.Timestamp("1927-01-01")) & (common <= pd.Timestamp(OOS_END))
-        return (
+        _MONTHLY_INPUT_CACHE = (
             industry_total.loc[keep],
             industry_excess.loc[keep],
             market_excess.loc[keep],
             rf.loc[keep],
             volatility.loc[keep],
         )
+        return tuple(frame.copy() for frame in _MONTHLY_INPUT_CACHE)
 
     def run_daily_direct(self, prices_daily=None):
         industry_total, industry_excess, market_excess, rf, volatility = self.load_monthly_inputs()
@@ -330,8 +336,12 @@ def main():
         annualized_mean = float(oos_excess.mean() * 12.0)
         annualized_vol = float(oos_excess.std(ddof=1) * np.sqrt(12.0))
         sharpe = annualized_mean / annualized_vol if annualized_vol > 0 else np.nan
-        bench_oos = benchmark_returns.loc[OOS_START:OOS_END]
-        bench_equity = (1.0 + bench_oos).cumprod()
+        anchor_month = pd.Timestamp(OOS_START).to_period("M") - 1
+        benchmark_window = benchmark_returns.loc[
+            benchmark_returns.index.to_period("M") >= anchor_month
+        ].copy()
+        benchmark_window.iloc[0] = 0.0
+        bench_equity = (1.0 + benchmark_window).cumprod()
         bench_excess = industry_excess.mean(axis=1).loc[OOS_START:OOS_END]
         bench_mean = float(bench_excess.mean() * 12.0)
         bench_vol = float(bench_excess.std(ddof=1) * np.sqrt(12.0))
