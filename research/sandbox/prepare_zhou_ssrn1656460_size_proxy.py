@@ -83,9 +83,16 @@ def build_size_decile_proxy(
         [ff5.reindex(common), mom.reindex(common)],
         axis=1,
     )
-    aligned = pd.concat([returns, factors], axis=1).dropna()
+    aligned = pd.concat([returns, factors], axis=1)
     if aligned.empty:
         raise ValueError("Aligned French size/factor panel is empty.")
+    missing_counts = aligned.isna().sum()
+    if missing_counts.any():
+        missing = missing_counts.loc[missing_counts.gt(0)].to_dict()
+        raise ValueError(
+            "French size/factor proxy contains missing daily observations; "
+            f"refusing to silently skip dates: {missing}"
+        )
     if aligned.index[0] > sample_start:
         raise ValueError(
             f"French size proxy starts {aligned.index[0].date()}, after required "
