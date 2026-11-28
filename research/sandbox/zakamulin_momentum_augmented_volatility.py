@@ -8,8 +8,8 @@ of log realized variance. Any later position-sizing overlay must be separate.
 """
 from __future__ import annotations
 
-from pathlib import Path
 import sys
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
