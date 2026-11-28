@@ -1,19 +1,16 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Zhou, Zhu & Qiang (2012): causal constant-volatility GMA allocation.
+"""Zhou, Zhu & Qiang (2012): causal GMA allocation and replication sandbox.
 
-Source: "Asset allocation: can technical analysis add value?",
-International Journal of Portfolio Analysis and Management 1(1), 43-58.
-DOI: 10.1504/IJPAM.2012.046908.
+The portfolio return index, ex-dividend signal-price index, and RF total-return
+index are separate inputs. This prevents dividends from contaminating the MA
+signal. The point-in-time GARCH variant is a tradable adaptation; the local
+historical data builder creates a documented proxy reconstruction, not a
+CRSP-identical replication.
 
-This is a point-in-time adaptation of the paper's constant-conditional-
-variance closed form, not a replication of its GARCH(1,1) empirical tables.
-At close t, expanding estimates use completed returns through t paired with
-the MA signal known at t-1. The current close-t arithmetic-MA signal then
-sets the unshifted decision weight for the next session. Algo.run applies
-the library's single execution lag.
-
-The paper's empirical equity constraint [0,1] is applied by default.
+At close t, estimates use completed return/signal observations. The close-t
+signal sets the unshifted next-session decision weight; Algo.run applies the
+single execution lag. The empirical equity constraint [0,1] is the default.
 """
 
 from __future__ import annotations
@@ -364,7 +361,9 @@ class ZhouZhuQiang2012GMA(Algo):
             self.garch_window, self.garch_refit_every,
             price_col=self.price_col,
         )
-        result = AlgoResult(self._convert_prices(data, "ratio"), weights)
+        result = AlgoResult(
+            self._convert_prices(data[[self.asset_col, "RF"]], "ratio"), weights
+        )
         self._last_result = result
         return result
 
