@@ -239,16 +239,12 @@ class ZakamulinIndustryRotationFullText(Algo):
         if universe not in ("30", "48"):
             raise ValueError("universe must be '30' or '48'")
         if universe == "30":
-            industry_path = ensure_cache("french_30_industry_vw_daily.parquet")
-            daily_industries = pd.read_parquet(industry_path)
-            industries = compound_daily_returns(
-                daily_industries.replace([-99.99, -999.0, -99.9], np.nan) / 100.0
-            )
+            industry_path = ensure_cache("french_30_industry_vw_monthly.parquet")
         else:
             industry_path = ensure_cache("french_48_industry_vw.parquet")
-            industries = pd.read_parquet(industry_path).sort_index()
-            industries = industries.replace([-99.99, -999.0, -99.9], np.nan) / 100.0
-            industries.index = industries.index.to_period("M")
+        industries = pd.read_parquet(industry_path).sort_index()
+        industries = industries.replace([-99.99, -999.0, -99.9], np.nan) / 100.0
+        industries.index = industries.index.to_period("M")
 
         factor_path = ensure_cache("french_ff3_monthly.parquet")
         rf_daily_path = ensure_cache("french_rf_daily.parquet")
