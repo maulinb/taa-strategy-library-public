@@ -167,11 +167,14 @@ def fit_in_sample_models(
     monthly_excess: pd.Series,
     log_rv2: pd.Series,
     hac_lags: int = HAC_LAGS,
+    epsilon_squared_floor: float = EPSILON_SQUARED_FLOOR,
 ) -> tuple[pd.DataFrame, dict[str, object]]:
     """Fit the four in-sample OLS specifications with Newey-West HAC errors."""
     import statsmodels.api as sm
 
-    predictors = build_predictors(monthly_excess, log_rv2)
+    predictors = build_predictors(
+        monthly_excess, log_rv2, epsilon_squared_floor=epsilon_squared_floor
+    )
     target = next_month_target(log_rv2)
     sample = predictors.join(target).dropna()
     results: dict[str, object] = {}
@@ -325,7 +328,8 @@ def run_full_validation() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Run in-sample HAC fits and recursive OOS forecasts for all 21 series."""
     in_sample_rows = []
     oos_rows = []
-    for name, panel in load_all_series().items():
+    all_series = load_all_series()
+    for name, panel in all_series.items():
         insample, _ = fit_in_sample_models(panel["excess_return"], panel["log_rv2"])
         insample.insert(0, "series", name)
         in_sample_rows.append(insample)
@@ -385,9 +389,35 @@ def main() -> None:
         print(f"{name}: {len(forecasts) // 4} OOS origins")
 
     in_sample_all = pd.concat(in_sample_rows, ignore_index=True)
+    floor_sensitivity_rows = []
+    market_panel = all_series["Market"]
+    for floor in (1e-10, 1e-8, 1e-6):
+        _, market_fits = fit_in_sample_models(
+            market_panel["excess_return"],
+            market_panel["log_rv2"],
+            epsilon_squared_floor=floor,
+        )
+        fitted = market_fits["D-MARV"]
+        eta1 = float(fitted.params["momentum"])
+        eta2 = float(fitted.params["momentum2"])
+        floor_sensitivity_rows.append(
+            {
+                "epsilon_squared_floor": floor,
+                "observations": int(fitted.nobs),
+                "adjusted_r2": float(fitted.rsquared_adj),
+                "rmse": float(np.sqrt(np.mean(np.square(fitted.resid)))),
+                "log_epsilon2_coefficient": float(fitted.params["log_epsilon2"]),
+                "momentum_coefficient": eta1,
+                "momentum2_coefficient": eta2,
+                "momentum_turning_point_pct": -eta1 / (2.0 * eta2) if eta2 != 0.0 else np.nan,
+            }
+        )
     oos_scores_all = pd.concat(oos_score_rows, ignore_index=True)
     oos_forecasts_all = pd.concat(oos_forecast_rows, ignore_index=True)
     in_sample_all.to_csv(RESULTS_DIR / "zakamulin_7116239_insample.csv", index=False)
+    pd.DataFrame(floor_sensitivity_rows).to_csv(
+        RESULTS_DIR / "zakamulin_7116239_floor_sensitivity.csv", index=False
+    )
     pd.DataFrame(coefficient_rows).to_csv(RESULTS_DIR / "zakamulin_7116239_coefficients.csv", index=False)
     oos_scores_all.to_csv(RESULTS_DIR / "zakamulin_7116239_oos_scores.csv", index=False)
     oos_forecasts_all.to_csv(RESULTS_DIR / "zakamulin_7116239_oos_forecasts.csv", index=False)
