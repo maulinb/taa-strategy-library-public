@@ -329,7 +329,7 @@ def main():
                 f"Eligible industries: {len(result.regime_exposures)}; "
                 f"excluded at training cutoff: {len(algo.excluded_assets)}"
             )
-            print("Training regime exposures (rows=industries, columns=regimes):"
+            print("Training regime exposures (rows=industries, columns=regimes):")
             print(result.regime_exposures.round(3).to_string())
 
 
