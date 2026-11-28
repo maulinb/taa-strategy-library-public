@@ -329,9 +329,7 @@ def build_panel(
         sp_levels = pd.Series(index=sp_dates, dtype=float)
         sp_levels.iloc[0] = 100.0
         if len(sp_dates) > 1:
-            sp_levels.iloc[1:] = 100.0 * (
-                1.0 + sp_returns.iloc[1:]
-            ).cumprod().to_numpy()
+            sp_levels.iloc[1:] = 100.0 * (1.0 + sp_returns.iloc[1:]).cumprod().to_numpy()
         price_schwert.loc[sp_dates] = sp_levels
         # The first 199 sessions after the Dow/S&P source change are warm-up.
         price_schwert.loc[sp_dates[: min(199, len(sp_dates))]] = np.nan
@@ -370,26 +368,19 @@ def build_panel(
     if len(later_dates):
         close_daily = close.reindex(close.index.union(later_dates)).sort_index()
         price_return = close_daily.pct_change(fill_method=None)
-        month_keys = pd.Series(
-            close_daily.index.to_period("M").astype(str), index=close_daily.index
-        )
+        month_keys = pd.Series(close_daily.index.to_period("M").astype(str), index=close_daily.index)
         daily_dividend_yield = pd.Series(0.0, index=close_daily.index)
         for month, grouped_dates in month_keys.groupby(month_keys).groups.items():
             annualized_dividend = shiller_dividends.get(month, np.nan)
             if not np.isfinite(annualized_dividend):
                 raise ValueError("Missing Shiller dividend observation for %s." % month)
             month_dates = pd.DatetimeIndex(grouped_dates)
-            month_dates = month_dates[
-                close_daily.reindex(month_dates).notna().to_numpy()
-            ]
+            month_dates = month_dates[close_daily.reindex(month_dates).notna().to_numpy()]
             month_count = len(month_dates)
             if month_count == 0:
                 continue
             previous_close = close_daily.shift(1).reindex(month_dates)
-            daily_dividend_yield.loc[month_dates] = (
-                (float(annualized_dividend) / 12.0 / month_count)
-                / previous_close
-            )
+            daily_dividend_yield.loc[month_dates] = (float(annualized_dividend) / 12.0 / month_count) / previous_close
         total_return_later = price_return + daily_dividend_yield
         asset_returns.loc[later_dates] = total_return_later.reindex(later_dates)
 
@@ -398,15 +389,10 @@ def build_panel(
     valid = asset_returns.notna() & rf_returns.notna()
     if not valid.all():
         missing = int((~valid).sum())
-        raise ValueError(
-            "Missing aligned market/RF returns on %d sessions; inspect source coverage."
-            % missing
-        )
+        raise ValueError("Missing aligned market/RF returns on %d sessions; inspect source coverage." % missing)
     asset_tr = 100.0 * (1.0 + asset_returns).cumprod()
     rf_index = 100.0 * (1.0 + rf_returns).cumprod()
-    panel = pd.DataFrame(
-        {"ASSET_TR": asset_tr, "PRICE": price, "RF": rf_index}, index=dates
-    )
+    panel = pd.DataFrame({"ASSET_TR": asset_tr, "PRICE": price, "RF": rf_index}, index=dates)
     if panel["PRICE"].notna().sum() < 1000:
         raise ValueError("Insufficient daily ex-dividend price history after splicing.")
     return panel
@@ -415,7 +401,8 @@ def build_panel(
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
-        "--refresh-shiller", action="store_true",
+        "--refresh-shiller",
+        action="store_true",
         help="redownload Shiller monthly dividend workbook",
     )
     args = parser.parse_args()
@@ -436,8 +423,12 @@ def main() -> None:
         dividends = load_cached_shiller_dividends(ROOT / "data")
         required_last_month = SAMPLE_END.to_period("M").strftime("%Y-%m")
         if dividends.index.max() < required_last_month:
-            raise ValueError("Cached Shiller dividends end at %s, before required %s." % (dividends.index.max(), required_last_month))
-        print("Shiller cache: %s -> %s (%d monthly rows)" % (dividends.index.min(), dividends.index.max(), len(dividends)))
+            raise ValueError(
+                "Cached Shiller dividends end at %s, before required %s." % (dividends.index.max(), required_last_month)
+            )
+        print(
+            "Shiller cache: %s -> %s (%d monthly rows)" % (dividends.index.min(), dividends.index.max(), len(dividends))
+        )
     except (FileNotFoundError, ValueError) as exc:
         print("Cached Shiller data unavailable (%s); using workbook fallback." % exc)
         if args.refresh_shiller and SHILLER_CACHE.exists():
@@ -449,7 +440,10 @@ def main() -> None:
         close = load_cached_sp500_close(ROOT / "data")
         required_start = SCHWERT_END + pd.Timedelta(days=1)
         if close.index.min() > required_start or close.index.max() < SAMPLE_END:
-            raise ValueError("Cached GSPC coverage %s -> %s does not span %s -> %s." % (close.index.min().date(), close.index.max().date(), required_start.date(), SAMPLE_END.date()))
+            raise ValueError(
+                "Cached GSPC coverage %s -> %s does not span %s -> %s."
+                % (close.index.min().date(), close.index.max().date(), required_start.date(), SAMPLE_END.date())
+            )
         print("S&P cache: %s -> %s (%d daily rows)" % (close.index.min().date(), close.index.max().date(), len(close)))
     except (FileNotFoundError, ValueError) as exc:
         print("Cached S&P prices unavailable (%s); using Yahoo fallback." % exc)
@@ -458,9 +452,7 @@ def main() -> None:
     panel.to_csv(OUTPUT, index_label="Date", float_format="%.12g")
 
     print("Wrote %s" % OUTPUT)
-    print("Rows: %d | start: %s | end: %s" % (
-        len(panel), panel.index.min().date(), panel.index.max().date()
-    ))
+    print("Rows: %d | start: %s | end: %s" % (len(panel), panel.index.min().date(), panel.index.max().date()))
     print("Price-signal observations: %d" % panel["PRICE"].notna().sum())
     print(
         "IMPORTANT: this is a proxy reconstruction. The early daily index changes "
