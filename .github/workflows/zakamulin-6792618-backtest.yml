@@ -35,7 +35,9 @@ jobs:
       - name: Build 1926-start monthly French FF3 factors
         run: python data/pull_french_ff3_monthly.py
       - name: Run full-text Zakamulin 6792618 validation
-        run: python research/sandbox/zakamulin_indrot_fulltext.py | tee zakamulin_6792618_backtest.txt
+        run: |
+          set -o pipefail
+          PYTHONPATH=. python research/sandbox/zakamulin_indrot_fulltext.py | tee zakamulin_6792618_backtest.txt
       - name: Upload backtest report and regenerated caches
         uses: actions/upload-artifact@v4
         with:
