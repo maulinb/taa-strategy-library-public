@@ -93,9 +93,10 @@ if str(_REPO_ROOT) not in sys.path:
 import numpy as np
 import pandas as pd
 from scipy.optimize import minimize
+from scipy.special import logsumexp
+from scipy.stats import multivariate_normal
 
 from algo import Algo
-from regime_models import forward_filter, smoothed_probs
 from result import AlgoResult
 
 
@@ -163,6 +164,61 @@ def _monthly_inputs(prices, macro):
 
     common = monthly_returns.index.intersection(features.index)
     return monthly_returns.loc[common], features.loc[common], month_ends
+
+
+_LOG_FLOOR = 1e-300
+
+
+def _yeh_log_emissions(X, pi, transition, means, covs):
+    """Exact Gaussian log-emissions used by the authors' reference code."""
+    log_emissions = np.empty((len(X), len(pi)))
+    for state in range(len(pi)):
+        log_emissions[:, state] = multivariate_normal.logpdf(
+            X,
+            mean=means[state],
+            cov=covs[state],
+            allow_singular=True,
+        )
+    return log_emissions
+
+
+def _yeh_forward_filter(X, pi, transition, means, covs):
+    """Reference-equivalent causal P(state_t | observations through t)."""
+    log_a = np.log(transition + _LOG_FLOOR)
+    log_b = _yeh_log_emissions(X, pi, transition, means, covs)
+    log_alpha = np.empty_like(log_b)
+    log_alpha[0] = np.log(pi + _LOG_FLOOR) + log_b[0]
+    for t in range(1, len(X)):
+        for state in range(len(pi)):
+            log_alpha[t, state] = (
+                logsumexp(log_alpha[t - 1] + log_a[:, state])
+                + log_b[t, state]
+            )
+    return np.exp(log_alpha - logsumexp(log_alpha, axis=1, keepdims=True))
+
+
+def _yeh_smoothed_probs(X, pi, transition, means, covs):
+    """Exact reference forward-backward posterior for in-sample moments."""
+    log_a = np.log(transition + _LOG_FLOOR)
+    log_b = _yeh_log_emissions(X, pi, transition, means, covs)
+    log_alpha = np.empty_like(log_b)
+    log_alpha[0] = np.log(pi + _LOG_FLOOR) + log_b[0]
+    for t in range(1, len(X)):
+        for state in range(len(pi)):
+            log_alpha[t, state] = (
+                logsumexp(log_alpha[t - 1] + log_a[:, state])
+                + log_b[t, state]
+            )
+    log_beta = np.zeros_like(log_b)
+    for t in range(len(X) - 2, -1, -1):
+        for state in range(len(pi)):
+            log_beta[t, state] = logsumexp(
+                log_a[state, :] + log_b[t + 1] + log_beta[t + 1]
+            )
+    log_gamma = log_alpha + log_beta
+    return np.exp(
+        log_gamma - logsumexp(log_gamma, axis=1, keepdims=True)
+    )
 
 
 def _weighted_regime_moments(asset_returns, probs, shrink=0.15):
@@ -257,13 +313,13 @@ def _fit_and_signal(train_features, train_returns, params):
     trans = model.transmat_[np.ix_(order, order)].copy()
     hmm_means = model.means_[order].copy()
     hmm_covs = model.covars_[order].copy()
-    smoothed = smoothed_probs(z, pi, trans, hmm_means, hmm_covs)
+    smoothed = _yeh_smoothed_probs(z, pi, trans, hmm_means, hmm_covs)
     hmm_params = {"pi": pi, "A": trans, "means": hmm_means, "covs": hmm_covs}
 
     regime_means, regime_covs = _weighted_regime_moments(
         train_returns, smoothed, shrink=params["cov_shrink"]
     )
-    filtered = forward_filter(z, pi, trans, hmm_means, hmm_covs)
+    filtered = _yeh_forward_filter(z, pi, trans, hmm_means, hmm_covs)
     current_p = filtered[-1]
     mu, cov = _blend_regime_moments(regime_means, regime_covs, current_p)
     return mu, cov, current_p, hmm_params, (mean, std), regime_means, regime_covs
@@ -415,7 +471,7 @@ class YehHMMTactical(Algo):
             else:
                 hmm_params, (fmean, fstd), regime_means, regime_covs = fit_cache
                 z_train = (features.iloc[:h].to_numpy(dtype=float) - fmean) / fstd
-                p = forward_filter(
+                p = _yeh_forward_filter(
                     z_train, hmm_params["pi"], hmm_params["A"],
                     hmm_params["means"], hmm_params["covs"],
                 )[-1]
