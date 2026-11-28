@@ -16,6 +16,7 @@ from research.sandbox.sandbox_strategy_zhou_zhu_qiang_2012 import (
     gma_weights,
     estimate_garch11_variance,
     estimate_garch_gma_coefficients,
+    validate_panel,
 )
 
 
@@ -127,6 +128,25 @@ class TestZhouZhuQiang2012(unittest.TestCase):
         self.assertTrue((weights["SPY"] >= 0.0).all())
         self.assertTrue((weights["SPY"] <= 1.0).all())
         np.testing.assert_allclose(weights.sum(axis=1), 1.0)
+
+
+    def test_separate_price_signal_preserves_returns_when_price_has_gaps(self):
+        panel = sample_panel(700)
+        panel["PRICE"] = np.linspace(80.0, 180.0, len(panel))
+        panel.loc[panel.index[250:330], "PRICE"] = np.nan
+
+        validated = validate_panel(panel, "SPY", "PRICE")
+        self.assertEqual(len(validated), len(panel))
+        self.assertTrue(validated["PRICE"].isna().any())
+
+        weights = gma_weights(
+            panel, "SPY", lookback=50, min_observations=100,
+            gamma=4.0, price_col="PRICE",
+        )
+        self.assertEqual(len(weights), len(panel))
+        self.assertTrue((weights.loc[panel.index[250:330], "SPY"] == 0.0).all())
+        self.assertTrue((weights["SPY"] >= 0.0).all())
+        self.assertTrue((weights["SPY"] <= 1.0).all())
 
     def test_degenerate_signal_uses_fixed_allocation_fallback(self):
         r = pd.Series(np.linspace(-0.01, 0.02, 30))
