@@ -221,3 +221,28 @@ def test_six_factor_alpha_is_annualized_monthly_ols_intercept():
     alpha = ten.estimate_six_factor_alpha(y, factors)
     assert np.isclose(alpha, monthly_alpha * 12.0, atol=1e-10)
 
+
+def test_twelve_month_signal_includes_current_month_excess_return():
+    index = pd.date_range("2000-01-31", periods=13, freq="ME")
+    columns = [f"P{i:02d}" for i in range(10)]
+    values = np.full((13, 10), 0.01)
+    values[11, :] = -0.30
+    values[12, :] = 0.02
+    industry = pd.DataFrame(values, index=index, columns=columns)
+    market = pd.Series(0.01, index=index, name="Mkt-RF")
+    market.iloc[11] = -0.30
+    market.iloc[12] = 0.02
+    volatility = pd.DataFrame(0.05, index=index, columns=columns)
+
+    weights, _ = ten.build_decision_weights(
+        industry, market, volatility, "market_longonly"
+    )
+    # At month 12, the 12-month average includes the -30% current month.
+    # Omitting it would leave the signal positive and allocate 100% long.
+    assert np.allclose(weights.loc[index[11], columns], 0.0)
+    assert np.isclose(weights.loc[index[11], "CASH"], 1.0)
+    # The next signal now contains eleven +1% months and the +2% current
+    # month, so it should return to full long exposure.
+    assert np.allclose(weights.loc[index[12], columns], 0.1)
+    assert np.isclose(weights.loc[index[12], "CASH"], 0.0)
+
