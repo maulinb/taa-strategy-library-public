@@ -15,6 +15,7 @@ The paper's empirical application uses Pagan-Sossounov bull/bear dates.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -216,3 +217,163 @@ def annualized_to_monthly(
     if not np.isfinite([annual_mean, annual_volatility]).all() or annual_volatility <= 0:
         raise ValueError("Annual mean must be finite and annual volatility positive.")
     return float(annual_mean / 12.0), float(annual_volatility / np.sqrt(12.0))
+
+def states_from_turning_points(
+    returns: pd.Series,
+    turning_points: pd.DataFrame,
+) -> pd.Series:
+    """Label return months by the completed bull/bear phase between P&S turns."""
+    result = pd.Series(np.nan, index=returns.index, name="market_state", dtype=object)
+    records = turning_points.to_dict("records")
+    for left, right in zip(records[:-1], records[1:], strict=True):
+        state = "bear" if left["turn"] == "peak" else "bull"
+        start = int(left["position"]) + 1
+        stop = int(right["position"]) + 1
+        result.iloc[start:stop] = state
+    return result
+
+
+def _performance_row(returns: pd.Series, name: str) -> dict[str, float | int | str]:
+    values = pd.to_numeric(returns, errors="coerce").dropna().astype(float)
+    if len(values) < 2:
+        raise ValueError(f"Insufficient observations for {name}.")
+    wealth = (1.0 + values).cumprod()
+    years = len(values) / 12.0
+    drawdown = wealth / wealth.cummax() - 1.0
+    volatility = float(values.std(ddof=1) * np.sqrt(12.0))
+    mean = float(values.mean() * 12.0)
+    return {
+        "strategy": name,
+        "observations": int(len(values)),
+        "sample_start": str(values.index[0].date()),
+        "sample_end": str(values.index[-1].date()),
+        "annualized_mean_return": mean,
+        "annualized_volatility": volatility,
+        "annualized_sharpe_zero_rf": mean / volatility if volatility > 0 else float("nan"),
+        "cagr": float(wealth.iloc[-1] ** (1.0 / years) - 1.0),
+        "max_drawdown": float(drawdown.min()),
+    }
+
+
+def run_shiller_empirical_replication(
+    start: str = "1926-01-31",
+    end: str = "2020-12-31",
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Re-estimate the paper's S&P capital-gain MSM on a Shiller price proxy.
+
+    The paper uses CRSP monthly capital-gain returns. Shiller's monthly P
+    series is a public price-only proxy; it is not CRSP month-end data.
+    """
+    from data.ensure_cache import ensure_cache
+    from research.sandbox.zakamulin_two_state_optimal_trend import (
+        pagan_sossounov_turning_points,
+    )
+
+    cache_path = ensure_cache("shiller_sp500_price_monthly.csv")
+    frame = pd.read_csv(cache_path, parse_dates=["Date"]).set_index("Date").sort_index()
+    price = pd.to_numeric(frame["P"], errors="coerce").loc[start:end].dropna()
+    if len(price) < 100:
+        raise ValueError("Shiller S&P price proxy has insufficient 1926-2020 history.")
+    capital_gain_returns = price.pct_change(fill_method=None).rename("capital_gain_return")
+    turns = pagan_sossounov_turning_points(price)
+    states = states_from_turning_points(capital_gain_returns, turns)
+    estimated = estimate_parameters_from_states(capital_gain_returns, states)
+    parameters = optimal_ema_parameters(
+        alpha=estimated["alpha"],
+        beta=estimated["beta"],
+        mu_bull=estimated["mu_bull"],
+        mu_bear=estimated["mu_bear"],
+        sigma_bull=estimated["sigma_bull"],
+        sigma_bear=estimated["sigma_bear"],
+    )
+
+    durations = []
+    turn_records = turns.to_dict("records")
+    for left, right in zip(turn_records[:-1], turn_records[1:], strict=True):
+        durations.append(
+            {
+                "state": "bear" if left["turn"] == "peak" else "bull",
+                "start": left["date"],
+                "end": right["date"],
+                "duration_months": int(right["position"] - left["position"]),
+            }
+        )
+    duration_frame = pd.DataFrame(durations)
+    summary = {
+        "source": "Shiller monthly S&P price index P (capital-gain proxy; not CRSP)",
+        "sample_start": str(price.index[0].date()),
+        "sample_end": str(price.index[-1].date()),
+        "bull_states": int((duration_frame["state"] == "bull").sum()),
+        "bear_states": int((duration_frame["state"] == "bear").sum()),
+        "average_bull_duration": float(
+            duration_frame.loc[duration_frame["state"].eq("bull"), "duration_months"].mean()
+        ),
+        "average_bear_duration": float(
+            duration_frame.loc[duration_frame["state"].eq("bear"), "duration_months"].mean()
+        ),
+        "alpha_bull_to_bear": estimated["alpha"],
+        "beta_bear_to_bull": estimated["beta"],
+        "stationary_bull_probability": parameters.stationary_bull_probability,
+        "stationary_bear_probability": parameters.stationary_bear_probability,
+        "annualized_bull_mean": estimated["mu_bull"] * 12.0,
+        "annualized_bear_mean": estimated["mu_bear"] * 12.0,
+        "annualized_bull_volatility": estimated["sigma_bull"] * np.sqrt(12.0),
+        "annualized_bear_volatility": estimated["sigma_bear"] * np.sqrt(12.0),
+        "optimal_ema_decay": parameters.decay,
+        "equivalent_ema_window": parameters.equivalent_ema_window,
+        "paper_bull_states": 26,
+        "paper_bear_states": 25,
+        "paper_average_bull_duration": 28.54,
+        "paper_average_bear_duration": 13.48,
+        "paper_alpha": 0.0350,
+        "paper_beta": 0.0742,
+        "paper_annualized_bull_mean": 0.2379,
+        "paper_annualized_bear_mean": -0.2869,
+        "paper_annualized_bull_volatility": 0.1619,
+        "paper_annualized_bear_volatility": 0.1970,
+        "paper_optimal_ema_decay": 0.797,
+        "paper_equivalent_ema_window": 8.85,
+    }
+    audit = pd.DataFrame([summary])
+
+    # Auxiliary directional backtest only. The paper's main empirical result
+    # is the model-implied lambda, not a claim of excess trading performance.
+    optimal_indicator = ema_return_indicator(capital_gain_returns, parameters.decay)
+    optimal_signal = ema_direction_signal(optimal_indicator)
+    nine_month_decay = (9.0 - 1.0) / (9.0 + 1.0)
+    nine_indicator = ema_return_indicator(capital_gain_returns, nine_month_decay)
+    nine_signal = ema_direction_signal(nine_indicator)
+    strategy_returns = pd.concat(
+        [
+            capital_gain_returns.rename("buy_hold"),
+            apply_signal_next_period(optimal_signal, capital_gain_returns).rename("optimal_ema"),
+            apply_signal_next_period(nine_signal, capital_gain_returns).rename("ema_9"),
+        ],
+        axis=1,
+    ).loc[start:end]
+    metrics = pd.DataFrame(
+        [
+            _performance_row(strategy_returns[column], column)
+            for column in strategy_returns.columns
+        ]
+    )
+    return audit, metrics, duration_frame, strategy_returns
+
+
+def main() -> None:
+    results_dir = Path(__file__).resolve().parent / "results"
+    results_dir.mkdir(parents=True, exist_ok=True)
+    audit, metrics, durations, strategy_returns = run_shiller_empirical_replication()
+    audit.to_csv(results_dir / "zakamulin_4092437_shiller_parameter_audit.csv", index=False)
+    metrics.to_csv(results_dir / "zakamulin_4092437_shiller_backtest_metrics.csv", index=False)
+    durations.to_csv(results_dir / "zakamulin_4092437_shiller_state_durations.csv", index=False)
+    strategy_returns.to_csv(results_dir / "zakamulin_4092437_shiller_strategy_returns.csv")
+    print("4092437 Shiller price-index proxy parameter audit")
+    print(audit.to_string(index=False, float_format=lambda value: f"{value:.4f}"))
+    print("Auxiliary directional backtest (not a paper-reported performance table)")
+    print(metrics.to_string(index=False, float_format=lambda value: f"{value:.4f}"))
+
+
+if __name__ == "__main__":
+    main()
+
