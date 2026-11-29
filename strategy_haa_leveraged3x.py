@@ -134,6 +134,11 @@ class HAALeveraged3x(HybridAssetAllocation):
         # Keep the full underlying HAA signal history. Use 1x assets until a
         # mapped 3x ETF has an actual price at the month-end decision.
         required = sorted(set(self.base_offensive + self.base_defensive + ["TIP"]))
+        S = S.copy()
+        optional_execution = sorted(set(self.investable) - set(required))
+        for ticker in optional_execution:
+            if ticker not in S.columns:
+                S[ticker] = float("nan")
         missing = [ticker for ticker in required if ticker not in S.columns]
         if missing:
             raise ValueError(f"Missing HAA signal prices: {missing}")
