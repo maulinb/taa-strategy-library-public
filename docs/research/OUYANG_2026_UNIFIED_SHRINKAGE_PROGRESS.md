@@ -33,11 +33,17 @@
 2. Confirm both official French archive URLs and panel date/column contracts.
 3. Run rolling Unified-Cov backtests for both 100-asset panels at T=60/120/180/240 and costs 0/10/20 bps.
 4. Run full Unified as a comparison at selected windows, and compare covariance-only / naive / sample tangency baselines.
-5. Reconcile the paper's Table 4 Sharpe ratios and Table 5 maximum-short statistics. The paper reports OOS July 1963–December 2025, but the current public French Size/Investment 100-portfolio panel begins July 1963, so it cannot supply a 240-month pre-sample training window for a July 1963 OOS start. This sample-start inconsistency must be resolved rather than hidden.
+5. Reconcile the paper's Table 4 Sharpe ratios and Table 5 maximum-short statistics. The current public French Size/Investment 100-portfolio panel begins July 1963; the paper's common 240-month warm-up means the first OOS return occurs after that initial window, so the start date is consistent.
 6. Record current CRSP/French data-vintage differences and numerical search-bound sensitivity.
 7. Do not promote to production until the paper's empirical tables and implementation conventions are reconciled.
 
 ## Current validation status
 
-- Dedicated workflow run 46283995118: in progress at last check (the previous run failed at Ruff format check before tests ran).
-- No empirical performance claim is made yet.
+- Early dedicated workflow attempts failed before tests due Ruff formatting and then a data-builder import-path error; both issues have been corrected in later commits. Newest focused workflow runs are queued; no passing test or empirical performance claim is confirmed yet.
+
+## 2026-11-29 — Primary equations and high-dimensional domain corrections
+
+- Added the paper's closed-form mean-shrinkage and weight-shrinkage estimators (Eqs. 23 and 25); they are available only when T>N, as in the paper.
+- Corrected the empirical timing convention: the paper uses a common Tmax=240-month warm-up for every T in {60,120,180,240}. The Algo now begins all four OOS streams after the 240th observation and applies weights to the following month.
+- Enforced a positive compact lambda_1 lower bound when N>=T, as required by Theorem 5.3. The current numeric bound max(1% of average sample variance, 0.001) is an explicit search convention, not a value stated by the paper; sensitivity testing remains required.
+- Added regression tests for the Eq. 23/25 closed-form lambdas, common OOS warm-up, and N>T regularization/leverage.
