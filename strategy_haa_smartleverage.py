@@ -220,10 +220,36 @@ class HAASmartLeverage(HybridAssetAllocation):
         base = super()._compute_monthly_weights_haa(prices_daily)
         out = pd.DataFrame(0.0, index=base.index, columns=self.investable)
         for date, row in base.iterrows():
-            weights, _ = _capital_weights(row, self.leverage)
+            if date in prices_daily.index:
+                pxrow = prices_daily.loc[date]
+                available_2x = {
+                    asset: ticker for asset, ticker in TWO_X.items()
+                    if ticker in prices_daily.columns and pd.notna(pxrow[ticker])
+                }
+                available_3x = {
+                    asset: ticker for asset, ticker in THREE_X.items()
+                    if ticker in prices_daily.columns and pd.notna(pxrow[ticker])
+                }
+            else:
+                available_2x, available_3x = {}, {}
+            weights, _ = _capital_weights(
+                row, self.leverage, two_x=available_2x, three_x=available_3x
+            )
             for ticker, weight in weights.items():
                 out.loc[date, ticker] = weight
         return out
+
+    def run(self, S, n_jobs=1, log_progress=True):
+        # Warm up on underlying HAA signals only. Mapped ETFs are optional
+        # execution instruments and are used only after their real inception.
+        required = sorted(set(self.base_offensive + self.base_defensive + ["TIP"]))
+        missing = [ticker for ticker in required if ticker not in S.columns]
+        if missing:
+            raise ValueError(f"Missing HAA signal prices: {missing}")
+        mask = S[required].notna().all(axis=1)
+        if not mask.any():
+            raise ValueError("No date has a complete HAA signal panel.")
+        return self.run_daily_direct(S.loc[mask.idxmax():].copy())
 
 
 if __name__ == "__main__":
