@@ -100,6 +100,8 @@ Initial source inspection confirms:
 - The wrapper overrides `run()` and directly uses `apply_next_period_weights`; it does not call the base runner, so there is no hidden second runner shift in this path.
 - The weights are unconstrained. A sum of weights equal to one does not constrain gross exposure or short exposure, so it is not sufficient evidence that leverage is modest.
 
+A turnover drift bug was found and corrected during this audit: the earlier implementation drifted prior holdings using **excess** returns. Drifted portfolio weights must use the risky assets' **total** returns; the risk-free rate is not an asset-level return for the risky holdings. The Algo wrapper now passes the total French decile returns to Eq. 60 turnover, and a regression test verifies that using excess returns gives a different result when RF is nonzero. Consequently, the earlier reported Eq. 60 turnover values and transaction-cost sensitivity outputs are superseded and must be regenerated. This correction affects turnover/cost calculations, not the gross portfolio return stream.
+
 The focused workflow now prints mean/median/maximum gross leverage, mean long and short exposure, and maximum absolute constituent weight for each of the five estimation windows. These diagnostics are intended to determine whether the large CAGR and drawdowns are a genuine consequence of the paper's unconstrained risky-only portfolio rather than a units/timing error. Awaiting the new workflow run before drawing that conclusion.
 
 ## Next
