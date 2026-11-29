@@ -124,3 +124,19 @@ The expected U-shaped momentum effect is eta1 < 0, eta2 > 0; its turning point i
 ### Main-branch implementation status
 
 The full 21-series validation passed in workflow run `46206542036` (commit `dd8212c`). It produced 942 recursive OOS forecast origins per series. The MSFE selection split is 16/5 (D-MARV/MARV), matching the paper; MAFE is 17/4, with the extra D-MARV win on Value Hi20 and a very narrow margin. Market D-MARV results are close to the paper: adjusted R2 0.5511, RMSE 0.6936, OOS MSFE 0.4756, OOS MAFE 0.5223. The market coefficients also closely match the published values. The floor sensitivity check from 1e-10 to 1e-6 is stable. The exact workflow artifact is `zakamulin-7116239-volatility-forecast-results`.
+
+
+## Latest 21-series recursive OOS validation — 2026-11-29
+
+Workflow [46267537903](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46267537903) completed successfully. All 21 French daily value-weighted series produced 942 recursive one-month-ahead OOS origins each; the forecast result artifact is `zakamulin-7116239-volatility-forecast-results`.
+
+Arithmetic averages across the 21 series:
+
+| Model | Mean MSFE | Mean MAFE | MSFE wins | MAFE wins |
+|---|---:|---:|---:|---:|
+| BRV | 0.508463 | 0.545425 | 0 | 0 |
+| D-BRV | 0.504416 | 0.541769 | 0 | 0 |
+| MARV | 0.495540 | 0.536916 | 5 | 4 |
+| D-MARV | 0.493913 | 0.535174 | 16 | 17 |
+
+The nonlinear D-MARV is best on average and wins most series. MSFE selection matches the paper's 16/5 split; MAFE differs by one series (17/4), with a narrow margin on Value Hi20. All series have full OOS coverage. This is a forecasting result, not a standalone trading strategy; it does not justify a position-sizing rule without a separate economic-value test. The epsilon-squared floor remains a numerical convention and the French FIZ/CIZ data-vintage transition is disclosed.
