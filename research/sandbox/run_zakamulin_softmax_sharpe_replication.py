@@ -26,6 +26,10 @@ FF3_PATH = DATA_DIR / "french_ff3_monthly.parquet"
 
 ROLLING_WINDOW = 120
 THETA = 25.0
+CALIBRATION_THETAS = (1.0, 10.0, 20.0, 25.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0, 90.0, 100.0, 110.0)
+CALIBRATION_DATASETS = ("size", "book_to_market", "size_book_to_market", "size_short_reversal", "size_long_reversal", "dividend_price")
+CALIBRATION_START = "1931-01-31"
+CALIBRATION_END = "1963-06-30"
 MEAN_VARIANCE_LAMBDA = 1.0  # Paper does not report this benchmark's scalar.
 VT_RRT_ETA = 2.0  # Paper cites 2-4; use the lower end without tuning to results.
 OOS_START = pd.Timestamp("1973-07-31")
@@ -94,6 +98,7 @@ def _weights_for_window(
     mean_variance_lambda: float = MEAN_VARIANCE_LAMBDA,
     eta: float = VT_RRT_ETA,
     initial_weights: dict[str, np.ndarray] | None = None,
+    theta: float = THETA,
 ) -> dict[str, np.ndarray]:
     """All eight paper strategies using only the supplied trailing window."""
     x = window.to_numpy(dtype=float)
@@ -162,7 +167,7 @@ def _weights_for_window(
     individual_sharpes = pd.Series(
         mean / volatility * np.sqrt(12.0), index=window.columns, dtype=float
     )
-    softmax = softmax_sharpe_weights(individual_sharpes, theta=THETA).to_numpy()
+    softmax = softmax_sharpe_weights(individual_sharpes, theta=theta).to_numpy()
     naive = np.full(n_assets, 1.0 / n_assets)
     return {
         "Softmax": softmax,
@@ -180,6 +185,7 @@ def build_all_decision_weights(
     excess_returns: pd.DataFrame,
     market_excess: pd.Series,
     window: int = ROLLING_WINDOW,
+    theta: float = THETA,
 ) -> dict[str, pd.DataFrame]:
     """Create point-in-time weights; each date uses exactly its trailing window."""
     returns = excess_returns.astype(float).sort_index()
@@ -198,7 +204,7 @@ def build_all_decision_weights(
         if not sample.notna().all().all() or not market_sample.notna().all():
             continue
         weights = _weights_for_window(
-            sample, market_sample, initial_weights=previous_weights
+            sample, market_sample, initial_weights=previous_weights, theta=theta
         )
         date = returns.index[end]
         for name, vector in weights.items():
@@ -265,15 +271,18 @@ def backtest_dataset(
     market_excess: pd.Series,
     dataset_key: str,
     window: int = ROLLING_WINDOW,
+    theta: float = THETA,
+    evaluation_start: str = OOS_START,
+    evaluation_end: str = OOS_END,
 ) -> tuple[pd.DataFrame, dict[str, pd.DataFrame]]:
     """Run all eight allocation rules on one monthly French universe."""
     panel = total_returns.astype(float).sort_index()
     rf = risk_free.reindex(panel.index).astype(float)
     market = market_excess.reindex(panel.index).astype(float)
     excess = panel.sub(rf, axis=0)
-    decisions = build_all_decision_weights(excess, market, window=window)
+    decisions = build_all_decision_weights(excess, market, window=window, theta=theta)
     rows = []
-    oos_mask = (panel.index >= OOS_START) & (panel.index <= OOS_END)
+    oos_mask = (panel.index >= evaluation_start) & (panel.index <= evaluation_end)
     for name in STRATEGIES:
         decision_weights = decisions[name]
         held = decision_weights.shift(1)
@@ -288,7 +297,7 @@ def backtest_dataset(
             {
                 "dataset": dataset_key,
                 "strategy": name,
-                "theta": THETA if name == "Softmax" else np.nan,
+                "theta": theta if name == "Softmax" else np.nan,
                 "lambda": MEAN_VARIANCE_LAMBDA if name == "MeanVar" else np.nan,
                 "eta": VT_RRT_ETA if name in ("VT", "RRT") else np.nan,
                 **metrics,
@@ -322,6 +331,79 @@ def load_monthly_inputs() -> tuple[dict[str, pd.DataFrame], pd.Series, pd.Series
     return panels, risk_free, market_excess
 
 
+def build_softmax_decision_weights(
+    excess_returns: pd.DataFrame,
+    window: int = ROLLING_WINDOW,
+    theta: float = THETA,
+) -> pd.DataFrame:
+    """Point-in-time softmax weights from each trailing 120-month window."""
+    from research.sandbox.zakamulin_softmax_sharpe import softmax_sharpe_weights
+
+    returns = excess_returns.astype(float).sort_index()
+    result = pd.DataFrame(np.nan, index=returns.index, columns=returns.columns)
+    for end in range(window - 1, len(returns)):
+        sample = returns.iloc[end - window + 1 : end + 1]
+        if not sample.notna().all().all():
+            continue
+        means = sample.mean(axis=0)
+        volatilities = sample.std(axis=0, ddof=1).clip(lower=1e-12)
+        annualized_sharpes = means / volatilities * np.sqrt(12.0)
+        result.iloc[end] = softmax_sharpe_weights(
+            annualized_sharpes, theta=theta
+        ).to_numpy()
+    return result
+
+
+def backtest_softmax_calibration(
+    total_returns: pd.DataFrame,
+    risk_free: pd.Series,
+    theta: float,
+    window: int = ROLLING_WINDOW,
+    evaluation_start: str = CALIBRATION_START,
+    evaluation_end: str = CALIBRATION_END,
+) -> dict[str, float | int]:
+    """Backtest one calibration universe using only the pre-1963 sample."""
+    panel = total_returns.astype(float).sort_index()
+    rf = risk_free.reindex(panel.index).astype(float)
+    excess = panel.sub(rf, axis=0)
+    decisions = build_softmax_decision_weights(excess, window=window, theta=theta)
+    held = decisions.shift(1)
+    portfolio_excess = (held * excess).sum(axis=1, min_count=panel.shape[1])
+    turnover = one_way_turnover_for_next_month(decisions, panel)
+    mask = (panel.index >= evaluation_start) & (panel.index <= evaluation_end)
+    return _performance_metrics(
+        portfolio_excess.loc[mask], rf.loc[mask], turnover.loc[mask]
+    )
+
+
+def run_theta_calibration() -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Recreate the paper's separate Jan-1931--Jun-1963 theta calibration."""
+    panels, risk_free, _ = load_monthly_inputs()
+    results = []
+    for theta in CALIBRATION_THETAS:
+        for key in CALIBRATION_DATASETS:
+            metrics = backtest_softmax_calibration(
+                panels[key], risk_free, theta=theta
+            )
+            results.append({"theta": theta, "dataset": key, **metrics})
+    detailed = pd.DataFrame(results)
+    summary = (
+        detailed.groupby("theta")
+        .agg(
+            average_annualized_sharpe=("annualized_sharpe", "mean"),
+            median_annualized_sharpe=("annualized_sharpe", "median"),
+            average_monthly_one_way_turnover_pct=(
+                "average_monthly_one_way_turnover_pct",
+                "mean",
+            ),
+            average_cagr=("cagr", "mean"),
+        )
+        .reset_index()
+    )
+    summary["paper_selected_theta"] = summary["theta"].eq(25.0)
+    return detailed, summary
+
+
 def run_all_datasets() -> tuple[pd.DataFrame, pd.DataFrame]:
     panels, risk_free, market_excess = load_monthly_inputs()
     all_rows = []
@@ -347,6 +429,15 @@ def run_all_datasets() -> tuple[pd.DataFrame, pd.DataFrame]:
 
 def main() -> None:
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    calibration, calibration_summary = run_theta_calibration()
+    calibration.to_csv(
+        RESULTS_DIR / "zakamulin_5539560_theta_calibration.csv", index=False
+    )
+    calibration_summary.to_csv(
+        RESULTS_DIR / "zakamulin_5539560_theta_calibration_summary.csv", index=False
+    )
+    print("Separate Jan 1931-Jun 1963 theta calibration on datasets 1-6")
+    print(calibration_summary.to_string(index=False, float_format=lambda value: f"{value:.4f}"))
     results, summary = run_all_datasets()
     results.to_csv(RESULTS_DIR / "zakamulin_5539560_dataset_results.csv", index=False)
     summary.to_csv(RESULTS_DIR / "zakamulin_5539560_strategy_summary.csv", index=False)
