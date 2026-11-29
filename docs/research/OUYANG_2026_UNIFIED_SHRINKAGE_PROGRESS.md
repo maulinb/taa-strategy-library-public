@@ -130,7 +130,7 @@ Expanded the backtest beyond the initial four-strategy subset to include all sev
 
 ## 2026-11-29 — International 128-asset execution path added
 
-- Added a dedicated international runner for both 128-portfolio constructions. It concatenates four 32-portfolio regional panels, aligns the sample to the French monthly RF series, applies the same rolling estimator, 4% volatility target, drift-aware turnover and next-month transaction-cost treatment as the U.S. runner, and writes a 180-row CSV.
+- Added a dedicated international runner for both 128-portfolio constructions. It concatenates four 32-portfolio regional panels, aligns the sample to the French monthly RF series, applies the same rolling estimator, 4% volatility target, drift-aware turnover and next-month transaction-cost treatment as the U.S. runner, and writes a 168-row CSV.
 - Registered all eight regional parquet caches with `data/ensure_cache.py`.
 - Added the international runner and output artifact to the focused GitHub Actions workflow, plus a regression test for the 180-case international grid.
 - This is implementation only. The regional downloader's live archive discovery, parser compatibility, exact 1990-07 start and end-of-2025 coverage, and the resulting performance metrics still require CI execution. GitHub Actions has continued to queue jobs without runners in this session.
