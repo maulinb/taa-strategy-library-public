@@ -1,0 +1,98 @@
+import numpy as np
+import pandas as pd
+import pytest
+
+from research.sandbox.sandbox_strategy_ouyang_2026_unified_shrinkage import (
+    _lambda_components,
+    rolling_unified_shrinkage_weights,
+    unified_shrinkage_weights,
+)
+
+
+def _returns(seed=17, t=100, n=6):
+    rng = np.random.default_rng(seed)
+    factor = rng.normal(0.002, 0.025, size=(t, 1))
+    noise = rng.normal(0.0, 0.035, size=(t, n))
+    beta = np.linspace(0.5, 1.2, n)[None, :]
+    values = factor @ beta + noise + np.linspace(0.0005, 0.003, n)
+    return pd.DataFrame(
+        values,
+        index=pd.date_range("2000-01-31", periods=t, freq="ME"),
+        columns=[f"A{i}" for i in range(n)],
+    )
+
+
+def test_unified_component_moments_are_finite_and_symmetric():
+    x = _returns(t=120, n=8)
+    mu = x.mean().to_numpy()
+    sigma = x.cov().to_numpy()
+    m, k, zeta = _lambda_components(mu, sigma, 0.002, len(x))
+    assert m.shape == (3,)
+    assert k.shape == (3, 3)
+    np.testing.assert_allclose(k, k.T, atol=1e-12)
+    assert np.isfinite(m).all() and np.isfinite(k).all()
+    assert 0 <= zeta < 1
+
+
+@pytest.mark.parametrize("method", ["covariance", "unified_cov", "unified_cov_raw"])
+def test_feasible_rules_return_finite_weights_at_target_vol(method):
+    x = _returns(t=120, n=8)
+    weights, diagnostics = unified_shrinkage_weights(
+        x, method=method, target_volatility=0.04, return_diagnostics=True
+    )
+    assert list(weights.index) == list(x.columns)
+    assert np.isfinite(weights.to_numpy()).all()
+    assert diagnostics["lambda_1"] > 0
+    assert diagnostics["estimated_volatility"] == pytest.approx(0.04, rel=1e-8)
+
+
+def test_projected_unified_cov_has_nonnegative_mean_and_weight_shrinkage():
+    x = _returns(t=120, n=8)
+    _, diagnostics = unified_shrinkage_weights(
+        x, method="unified_cov", target_volatility=None, return_diagnostics=True
+    )
+    assert diagnostics["lambda_2"] >= 0
+    assert diagnostics["lambda_3"] >= 0
+
+
+def test_raw_unified_cov_preserves_unrestricted_parameters():
+    x = _returns(t=120, n=8)
+    _, diagnostics = unified_shrinkage_weights(
+        x, method="unified_cov_raw", target_volatility=None, return_diagnostics=True
+    )
+    assert np.isfinite([diagnostics["lambda_2"], diagnostics["lambda_3"]]).all()
+
+
+def test_covariance_and_unified_cov_work_when_assets_exceed_observations():
+    x = _returns(t=24, n=32)
+    weights, diagnostics = unified_shrinkage_weights(
+        x, method="unified_cov", target_volatility=0.04, return_diagnostics=True
+    )
+    assert diagnostics["n_over_t"] > 1
+    assert np.isfinite(weights.to_numpy()).all()
+    assert diagnostics["estimated_volatility"] == pytest.approx(0.04, rel=1e-8)
+
+
+def test_rolling_weights_use_only_trailing_window_and_are_decision_date_weights():
+    x = _returns(t=70, n=5)
+    weights = rolling_unified_shrinkage_weights(
+        x, window=40, method="covariance", target_volatility=0.04
+    )
+    assert len(weights) == 31
+    assert weights.index[0] == x.index[39]
+    changed_future = x.copy()
+    changed_future.iloc[50:] += 0.5
+    weights_changed = rolling_unified_shrinkage_weights(
+        changed_future, window=40, method="covariance", target_volatility=0.04
+    )
+    pd.testing.assert_frame_equal(weights.iloc[:11], weights_changed.iloc[:11])
+
+
+def test_rejects_invalid_data_and_method():
+    x = _returns(t=30, n=4)
+    with pytest.raises(ValueError, match="finite"):
+        unified_shrinkage_weights(x.assign(A0=np.nan), method="covariance")
+    with pytest.raises(ValueError, match="method"):
+        unified_shrinkage_weights(x, method="invented")
+    with pytest.raises(ValueError, match="window"):
+        rolling_unified_shrinkage_weights(x, window=31)
