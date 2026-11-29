@@ -46,3 +46,8 @@
 - This is a substantive strategy correction; all prior I-XTSM CI passes apply to the earlier timing implementation only. New CI is required before the corrected version can be considered unit-tested.
 - The publisher's data availability statement says the data are available from the corresponding author on reasonable request. Paper tables report 1990–2023 and SPY bid/ask analysis from Feb 1996–Dec 2023; exact replication therefore requires obtaining the authors' data or a licensed DataStream/Bloomberg-equivalent source, not merely substituting DBB/BIL.
 - Paper text and footnote reviewed from the publisher's full text (DOI 10.1111/acfi.70001).
+
+
+- Corrected timing regression result: focused run `46274377743` on commit `0cdcfe1` passed **13 tests in 2.94s**, including the corrected skip-month fixture and asymmetric signal-lag tests. The subsequent strict Ruff run caught formatting-only issues in the test file; these were corrected in `e5ec59c`. The formatting fix did not change test logic. New CI and Ruff runs are queued for `e5ec59c`.
+- Attempted an independent full local checkout/test run from the execution container, but outbound DNS to GitHub is unavailable there (`Could not resolve host: github.com`). I therefore do not claim a local pytest run; the successful focused pytest result above ran on GitHub's hosted runner.
+- The paper's publisher text confirms the authors use DataStream for S&P 500 and GSCI-IND data, Refinitiv bid/ask SPY data for Feb 1996–Dec 2023, and exclude SPY dividends in the ETF experiment. The full 1990–2023 replication and exact Table 11 replication are separate data tasks; our Yahoo adjusted-close SPY/BIL implementation is a tradable approximation, not a reproduction of those exact vendor datasets.
