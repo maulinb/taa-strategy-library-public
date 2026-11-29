@@ -22,7 +22,6 @@ def _returns(seed=17, t=100, n=6):
     )
 
 
-
 def test_m_and_k_match_paper_equations_26_to_31():
     x = _returns(t=120, n=8)
     mu = x.mean().to_numpy()
@@ -71,10 +70,15 @@ def test_unified_component_moments_are_finite_and_symmetric():
     assert 0 <= zeta < 1
 
 
-@pytest.mark.parametrize("method", ["mean", "weight", "covariance", "unified", "unified_raw", "unified_cov", "unified_cov_raw"])
+@pytest.mark.parametrize(
+    "method",
+    ["mean", "weight", "covariance", "unified", "unified_raw", "unified_cov", "unified_cov_raw"],
+)
 def test_feasible_rules_return_finite_weights_at_target_vol(method):
     x = _returns(t=120, n=8)
-    weights, diagnostics = unified_shrinkage_weights(x, method=method, target_volatility=0.04, return_diagnostics=True)
+    weights, diagnostics = unified_shrinkage_weights(
+        x, method=method, target_volatility=0.04, return_diagnostics=True
+    )
     assert list(weights.index) == list(x.columns)
     assert np.isfinite(weights.to_numpy()).all()
     assert diagnostics["lambda_1"] > 0
@@ -83,7 +87,9 @@ def test_feasible_rules_return_finite_weights_at_target_vol(method):
 
 def test_projected_unified_cov_has_nonnegative_mean_and_weight_shrinkage():
     x = _returns(t=120, n=8)
-    _, diagnostics = unified_shrinkage_weights(x, method="unified_cov", target_volatility=None, return_diagnostics=True)
+    _, diagnostics = unified_shrinkage_weights(
+        x, method="unified_cov", target_volatility=None, return_diagnostics=True
+    )
     assert diagnostics["lambda_2"] >= 0
     assert diagnostics["lambda_3"] >= 0
 
@@ -102,6 +108,7 @@ def test_covariance_and_unified_cov_work_when_assets_exceed_observations():
         x, method="unified_cov", target_volatility=0.04, return_diagnostics=True
     )
     assert diagnostics["n_over_t"] > 1
+    assert diagnostics["lambda_1_lower_bound_ratio"] == pytest.approx(1e-2)
     assert np.isfinite(weights.to_numpy()).all()
     assert diagnostics["estimated_volatility"] == pytest.approx(0.04, rel=1e-8)
 
@@ -117,8 +124,6 @@ def test_rolling_weights_use_only_trailing_window_and_are_decision_date_weights(
         changed_future, window=40, method="covariance", target_volatility=0.04
     )
     pd.testing.assert_frame_equal(weights.iloc[:11], weights_changed.iloc[:11])
-
-
 
 
 def test_mean_and_weight_shrinkage_lambdas_match_equations_23_and_25():
@@ -151,6 +156,16 @@ def test_one_channel_mean_and_weight_rules_require_n_less_than_t(method):
     x = _returns(t=24, n=32)
     with pytest.raises(ValueError, match="requires N < T"):
         unified_shrinkage_weights(x, method=method, target_volatility=None)
+
+
+
+def test_common_min_history_starts_each_window_at_same_oos_date():
+    x = _returns(t=70, n=5)
+    weights = rolling_unified_shrinkage_weights(
+        x, window=40, min_history=60, method="covariance", target_volatility=0.04
+    )
+    assert len(weights) == 11
+    assert weights.index[0] == x.index[59]
 
 
 def test_rejects_invalid_data_and_method():
