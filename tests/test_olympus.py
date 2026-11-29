@@ -59,8 +59,10 @@ class TestOlympus(unittest.TestCase):
             data[(ticker, "open")] = data[(ticker, "close")] * 0.99
         algo = Olympus()
         res = algo.run_daily_direct(data)
-        expected = data[("TQQQ", "open")].shift(-1).div(data[("TQQQ", "open")]).iloc[:-1]
+        expected = data[("TQQQ", "open")].shift(-1).div(data[("TQQQ", "open")])
+        expected = expected.reindex(res.gross_X.index)
         pd.testing.assert_series_equal(res.gross_X["TQQQ"], expected, check_names=False)
+        self.assertEqual(res.B.index[0], idx[199])  # first full SMA200 signal
         self.assertEqual(res.execution, "signal_close_to_next_session_open; open_to_open_returns")
         self.assertTrue(np.allclose(res.B.sum(axis=1), 1.0))
         # With no signal flip, holdings drift rather than being rebalanced
