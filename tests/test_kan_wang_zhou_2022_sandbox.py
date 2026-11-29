@@ -109,7 +109,7 @@ def test_adjusted_psi_rejects_invalid_inputs():
 
 def test_rolling_weights_are_causal_and_use_full_window():
     rng = np.random.default_rng(19)
-    idx = pd.period_range("2000-01", periods=150, freq="M")
+    idx = pd.period_range("2000-01", periods=150, freq="ME")
     r = pd.DataFrame(rng.normal(0.005, 0.04, (150, 4)), index=idx, columns=list("ABCD"))
     w = rolling_ro2f_weights(r, window=24, risk_aversion=3)
     assert w.iloc[:23].isna().all().all()
