@@ -110,6 +110,7 @@ def test_covariance_and_unified_cov_work_when_assets_exceed_observations():
     assert diagnostics["lambda_1_lower_bound"] == pytest.approx(expected_lower)
     assert np.isfinite(weights.to_numpy()).all()
     assert diagnostics["estimated_volatility"] == pytest.approx(0.04, rel=1e-8)
+    assert diagnostics["gross_exposure"] < 50
 
 def test_rolling_weights_use_only_trailing_window_and_are_decision_date_weights():
     x = _returns(t=70, n=5)
