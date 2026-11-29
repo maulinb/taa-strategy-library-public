@@ -256,7 +256,7 @@ if __name__ == "__main__":
     stock_path = "data/crsp_daily_stock_file.csv"
     factor_path = "data/french_daily_factors.csv"
     stock_frame = pd.read_csv(stock_path)
-    factor_frame = pd.read_csv(factor_path, parse_dates=["date"])
+    factor_frame = pd.read_csv(factor_path)
     panel, membership = build_crsp_volatility_decile_panel(
         stock_frame, factor_frame
     )
