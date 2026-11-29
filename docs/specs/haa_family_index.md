@@ -36,6 +36,7 @@ history window and compare only on matched dates.
 |---|---|---|
 | `strategy_haa_gated_triplet.py` | HAA Gated Triplet | BestFolio-inspired top-five then least-correlated-three selection; ETF-era proxy reconstruction |
 | `strategy_haa_rsst.py` | HAA + RSST / UCITS return stack | Promoted live-ETF implementation; does not recreate synthetic 1987 history |
+| `strategy_haa_quartet.py` | HAA Quartet | BestFolio TIP-canary switch over 20/20/30/30 NTSX/GDE/RSST/ZROZ; actual ETF history only |
 | `strategy_haa_top5.py` | HAA Top 5 of 10 | Research-only; tested/not shipped source variant |
 | `strategy_haa_top3of6.py` | HAA Top 3 of 6, 1x and partial 2x | Research-only; tested/not shipped source variant |
 | `strategy_haavrp.py` | HAA volatility/risk-premium overlay | Separate research overlay; consult its own specification |
