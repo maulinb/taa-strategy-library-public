@@ -131,3 +131,20 @@ The paper also reports the minimum annualized monthly return for VW as -1.00% fo
 ## Status
 
 Full 64-page November 2026 text is present in the repository and the S&P sandbox implementation/tests are on `main`. The production Algo, three registry modes, dedicated 1964+ S&P cache builder, builder-grade spec, and focused production tests have been added. The implementation uses a Yahoo/French public-data proxy and remains a **rule reconstruction, not a verified numerical replication**; the focused GitHub Actions run and Table 2 comparison are pending. A regression fix now preserves month-to-date cumulative returns across cash days during stop/re-entry.
+
+## 2026-11-29 implementation audit — monthly boundary convention
+
+A boundary-timing issue was found in the shared daily state machine. In the causal execution convention, the next month's Sharpe gate must be set at the prior month's final close so the base runner applies it on the first session of the new month. That is correct for close-to-next-session weights. It is not correct to reuse that same weight series for the paper's same-day scoring convention: it would apply the next month's gate to the prior month's final return.
+
+The state machine now has two explicit modes:
+- **Causal next-session mode** (default): activate the next month's gate at the prior month's final close; the base runner's single lag applies it on the first session of the new month.
+- **Paper-exact same-day mode**: activate the new gate at the first session of the new month, before that session's same-day stop/reentry test; retain the prior month's gate for the prior month's final return.
+
+The walk-forward parameter selector now uses paper-exact month-gate timing when scoring the paper's same-day daily log-excess returns. Tradable weights retain causal next-session timing. A regression test verifies that the last trading day of month t uses month t's gate in the paper-exact series, while the causal close decision already carries month t+1's gate for next-session execution.
+
+Commits on `main`:
+- `36e6cc99f47a55b97a31464f3a34b72c597155bd` — separate paper-exact month-gate timing from causal execution.
+- `31cabb7de82603a93bdb32dac09cf8d0b1f186d5` — add monthly-boundary regression test.
+- `804ed8884becfb7838b0e8d078d7473796ce6941` — format the test to repository Ruff rules.
+
+This corrects a timing mismatch in the paper-scoring path; it does not change the causal strategy's execution convention or claim Table 2 numerical replication. Await the focused Actions result before marking the fix validated.
