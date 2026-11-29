@@ -36,7 +36,7 @@ The existing Kan–Wang–Zhou (2022) risky-only optimal-combining implementatio
 
 ## Explicit numerical/data conventions
 
-The paper prescribes a positive one-dimensional `lambda_1` maximization but does not specify finite numerical endpoints. The implementation uses a broad logarithmic grid relative to average sample variance and refines around the best grid point. For N>=T, its lower bound is max(0.01 times average variance, 0.001) to respect Theorem 5.3's compact-domain condition that lambda_1 stay bounded away from zero; this numeric bound is an explicit implementation convention, not a paper-specified parameter. The source data builder uses the current French Data Library return vintage; the authors' precise CRSP vintage and the full international/anomaly panels still need reconciliation. No production registry entry is added.
+The paper prescribes a positive one-dimensional `lambda_1` maximization but does not specify finite numerical endpoints. The implementation uses a logarithmic grid from max(0.01 times average variance, 0.001) when N>=T, or max(1e-7 times average variance, 1e-6) when N<T, up to 0.01 (expanded if needed), followed by local refinement. The positive lower bound for N>=T respects Theorem 5.3's compact-domain condition; these numerical endpoints are explicit conventions, not paper-specified parameters. The source data builder uses the current French Data Library return vintage; the authors' precise CRSP vintage and the full international/anomaly panels still need reconciliation. No production registry entry is added.
 
 ## Validation gate
 
