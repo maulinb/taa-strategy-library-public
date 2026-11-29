@@ -8,7 +8,7 @@ breakpoints and include NYSE/AMEX/NASDAQ stocks. The current data-library
 vintage is reconstructed from the current CRSP files; it is not frozen at
 the paper's original 2020 data vintage.
 
-Output: percent monthly returns, month-start index, columns Lo 10 .. Hi 10.
+Output: percent monthly returns, month-start index, columns Lo PRIOR .. Hi PRIOR.
 The companion RF series is in french_ff3_monthly.parquet; subtract RF when
 constructing excess returns for the paper's risky-only portfolio rule.
 """
@@ -33,8 +33,12 @@ def main():
 
     sys.path.insert(0, HERE)
     from pull_french_panels import (
-        atomic_write_parquet, build_frame, fetch_zip, parse_monthly_section,
-        read_zip_member, vintage_note,
+        atomic_write_parquet,
+        build_frame,
+        fetch_zip,
+        parse_monthly_section,
+        read_zip_member,
+        vintage_note,
     )
 
     print(f"[pull_french_mom_deciles] downloading {URL}")
