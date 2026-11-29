@@ -16,6 +16,8 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from scipy.optimize import minimize
+from scipy.stats import norm
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
@@ -28,6 +30,8 @@ SAMPLE_END = "2021-12-31"
 SLOW_WINDOW = 25
 FAST_WINDOWS = tuple(range(0, 14))
 COST_GRID = tuple(sorted(set(np.round(np.arange(0.0, 0.01001, 0.001), 6).tolist()) | {0.0025, 0.0065, 0.0095}))
+TRADING_DAYS_PER_YEAR = 250
+THEORETICAL_COST_GRID = (0.0, 0.0025, 0.01))
 
 
 def sma_position(price: pd.Series, window: int) -> pd.Series:
@@ -114,13 +118,13 @@ def performance_stats(returns: pd.Series, rf: pd.Series) -> dict[str, float]:
     if r.empty:
         raise ValueError("No valid returns to score.")
     wealth = (1.0 + r).cumprod()
-    years = len(r) / 252.0
+    years = len(r) / TRADING_DAYS_PER_YEAR
     cagr = float(wealth.iloc[-1] ** (1.0 / years) - 1.0) if years > 0 else np.nan
     excess = r - risk_free
-    mean_return = float(r.mean() * 252.0)
-    mean_excess = float(excess.mean() * 252.0)
-    vol = float(r.std(ddof=1) * np.sqrt(252.0))
-    excess_vol = float(excess.std(ddof=1) * np.sqrt(252.0))
+    mean_return = float(r.mean() * TRADING_DAYS_PER_YEAR)
+    mean_excess = float(excess.mean() * TRADING_DAYS_PER_YEAR)
+    vol = float(r.std(ddof=1) * np.sqrt(TRADING_DAYS_PER_YEAR))
+    excess_vol = float(excess.std(ddof=1) * np.sqrt(TRADING_DAYS_PER_YEAR))
     # Conventional Sharpe uses excess mean divided by total portfolio volatility.
     sharpe = float(mean_excess / vol) if vol > 0 else np.nan
     drawdown = wealth / wealth.cummax() - 1.0
@@ -170,8 +174,8 @@ def _daily_return_moments_from_daily(returns: pd.Series) -> dict[str, float | in
         "frequency": "daily",
         "sample_start": str(values.index[0].date()),
         "sample_end": str(values.index[-1].date()),
-        "annualized_mean_return": float(values.mean() * 252.0),
-        "annualized_volatility": float(values.std(ddof=1) * np.sqrt(252.0)),
+        "annualized_mean_return": float(values.mean() * TRADING_DAYS_PER_YEAR),
+        "annualized_volatility": float(values.std(ddof=1) * np.sqrt(TRADING_DAYS_PER_YEAR)),
         "skewness": float(values.skew()),
         "excess_kurtosis": float(values.kurt()),
     }
@@ -225,6 +229,200 @@ def build_input_data_audit(
             )
         rows.append(row)
     return pd.DataFrame(rows)
+
+
+def ar25_model(kappa: float = 0.35, order: int = 25) -> tuple[np.ndarray, np.ndarray]:
+    """Paper AR(p) model with linearly declining coefficients (Eqs. 17-18)."""
+    if order < 1 or not np.isfinite(kappa) or kappa <= 0.0:
+        raise ValueError("order and trend strength must be positive.")
+    scale = 2.0 * kappa / (order * (order + 1.0))
+    phi = scale * np.arange(order, 0, -1, dtype=float)
+    from statsmodels.tsa.arima_process import arma_acf
+
+    acf = np.asarray(
+        arma_acf(ar=np.r_[1.0, -phi], ma=np.array([1.0]), lags=order + 1),
+        dtype=float,
+    )
+    return phi, acf
+
+
+def _indicator_covariance_matrices(
+    acf: np.ndarray, n: int, p: int
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Construct P(n,n), Q(n,n), and P(n,p) from paper Eqs. 16, 25 and 37."""
+    rho = np.asarray(acf, dtype=float)
+    if n < 1 or p < 1 or len(rho) < max(n, p) + 1:
+        raise ValueError("ACF does not cover the requested indicator and AR orders.")
+    p_nn = np.fromfunction(
+        lambda i, j: rho[np.abs(i - j).astype(int)], (n, n), dtype=int
+    )
+    q_nn = np.fromfunction(
+        lambda i, j: rho[np.abs(i - j - 1).astype(int)], (n, n), dtype=int
+    )
+    p_np = np.fromfunction(
+        lambda i, j: rho[np.abs(i - j).astype(int)], (n, p), dtype=int
+    )
+    return p_nn, q_nn, p_np
+
+
+def theoretical_trend_metrics(
+    weights: np.ndarray,
+    phi: np.ndarray,
+    acf: np.ndarray,
+    tau: float,
+    annual_mean: float = 0.155,
+    annual_volatility: float = 0.27,
+    annual_risk_free: float = 0.04,
+) -> dict[str, float]:
+    """Paper Eqs. 13-16, 21-26 and 36-45 (Cov(R,TC) approximated as zero)."""
+    theta = np.asarray(weights, dtype=float)
+    ar = np.asarray(phi, dtype=float)
+    n, p = len(theta), len(ar)
+    if not np.isfinite(theta).all() or not np.isclose(theta.sum(), 1.0, atol=1e-7):
+        raise ValueError("Theoretical weights must be finite and sum to one.")
+    if not 0.0 <= tau < 1.0:
+        raise ValueError("tau must be in [0, 1).")
+    p_nn, q_nn, p_np = _indicator_covariance_matrices(acf, n, p)
+    mu = annual_mean / TRADING_DAYS_PER_YEAR
+    sigma = annual_volatility / np.sqrt(TRADING_DAYS_PER_YEAR)
+    rf = annual_risk_free / TRADING_DAYS_PER_YEAR
+    p_var = float(theta @ p_nn @ theta)
+    if p_var <= 0.0:
+        raise ValueError("Indicator variance must be positive.")
+    m = mu * float(theta.sum())
+    v = sigma * np.sqrt(p_var)
+    gamma1 = float(theta @ q_nn @ theta / p_var)
+    gamma1 = float(np.clip(gamma1, -1.0, 1.0))
+    correlation = float(theta @ p_np @ ar / np.sqrt(p_var))
+    d = -m / v
+    g = sigma * correlation * float(norm.pdf(d))
+    cdf_down = float(norm.cdf(-d))
+    cdf_up = float(norm.cdf(d))
+    mean_no_cost = (mu - rf) * cdf_down + rf + g
+    variance_no_cost = (
+        (mu**2 + sigma**2) * cdf_down
+        + g * (2.0 * mu + sigma * correlation * d)
+        + rf**2 * cdf_up
+        - mean_no_cost**2
+    )
+    p_reversal = float(0.5 - np.arcsin(gamma1) / np.pi)
+    expected_cost = tau * p_reversal
+    variance_cost = tau**2 * p_reversal * (1.0 - p_reversal)
+    mean_with_cost = mean_no_cost - expected_cost
+    variance_with_cost = variance_no_cost + variance_cost
+    sharpe = (
+        (mean_with_cost - rf) / np.sqrt(variance_with_cost)
+        if variance_with_cost > 0.0
+        else float("nan")
+    )
+    return {
+        "expected_return_no_cost": float(mean_no_cost * TRADING_DAYS_PER_YEAR),
+        "variance_no_cost_annualized": float(variance_no_cost * TRADING_DAYS_PER_YEAR),
+        "indicator_autocorrelation": gamma1,
+        "return_indicator_correlation": correlation,
+        "reversal_probability": p_reversal,
+        "expected_cost_annualized": float(expected_cost * TRADING_DAYS_PER_YEAR),
+        "variance_cost_annualized": float(variance_cost * TRADING_DAYS_PER_YEAR),
+        "expected_return_after_cost_annualized": float(mean_with_cost * TRADING_DAYS_PER_YEAR),
+        "sharpe_after_cost": float(sharpe * np.sqrt(TRADING_DAYS_PER_YEAR)),
+    }
+
+
+def smac_return_weights(fast: int, slow: int = 25) -> np.ndarray:
+    """Paper Eq. (6) return weights for SMAC(s,l); s=0 is SMA(l)."""
+    if not 0 <= fast < slow:
+        raise ValueError("Require 0 <= fast < slow.")
+    lags = np.arange(slow, dtype=float)
+    weights = (slow - lags) / (slow + 1.0)
+    if fast > 0:
+        weights[:fast] -= (fast - lags[:fast]) / (fast + 1.0)
+    return weights / weights.sum()
+
+
+def theoretical_smac_grid(
+    costs: tuple[float, ...] = THEORETICAL_COST_GRID,
+) -> pd.DataFrame:
+    """Fast paper optimization: choose s=0..13 by theoretical Sharpe."""
+    phi, acf = ar25_model()
+    rows = []
+    for tau in costs:
+        candidates = []
+        for fast in range(14):
+            metrics = theoretical_trend_metrics(
+                smac_return_weights(fast, 25), phi, acf, tau
+            )
+            candidates.append((metrics["sharpe_after_cost"], fast, metrics))
+        _, selected, _ = max(candidates, key=lambda item: item[0])
+        for _, fast, metrics in candidates:
+            rows.append(
+                {
+                    "cost": tau,
+                    "fast_return_window": fast,
+                    "is_optimal": fast == selected,
+                    **metrics,
+                }
+            )
+    return pd.DataFrame(rows)
+
+
+def optimize_theoretical_weights(
+    tau: float,
+    objective: str = "sharpe",
+    order: int = 25,
+) -> tuple[np.ndarray, dict[str, float]]:
+    """Direct constrained optimizer for paper Eqs. (46)-(47)."""
+    if objective not in {"sharpe", "expected_return"}:
+        raise ValueError("objective must be 'sharpe' or 'expected_return'.")
+    phi, acf = ar25_model(order=order)
+    starts = [
+        phi / phi.sum(),
+        np.sin(np.pi * np.arange(1, order + 1) / (order + 1)),
+        smac_return_weights(order // 2, order),
+        smac_return_weights(0, order),
+    ]
+    starts = [np.asarray(x, dtype=float) / np.sum(x) for x in starts]
+    best = None
+    for initial in starts:
+        def loss(theta: np.ndarray) -> float:
+            try:
+                metrics = theoretical_trend_metrics(theta, phi, acf, tau)
+            except (ValueError, FloatingPointError):
+                return 1e6
+            score = (
+                metrics["sharpe_after_cost"]
+                if objective == "sharpe"
+                else metrics["expected_return_after_cost_annualized"]
+            )
+            return -score if np.isfinite(score) else 1e6
+
+        fit = minimize(
+            loss,
+            initial,
+            method="SLSQP",
+            constraints=[{"type": "eq", "fun": lambda theta: float(theta.sum() - 1.0)}],
+            options={"maxiter": 3000, "ftol": 1e-12},
+        )
+        if fit.success and (best is None or fit.fun < best.fun):
+            best = fit
+    if best is None:
+        raise RuntimeError("Paper's direct AR(25) weight optimization did not converge.")
+    weights = np.asarray(best.x, dtype=float)
+    return weights, theoretical_trend_metrics(weights, phi, acf, tau)
+
+
+def theoretical_direct_optimization_grid() -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Return direct-optimum weights and metrics for paper costs 0%, 0.25%, 1%."""
+    weight_rows = []
+    metric_rows = []
+    for tau in THEORETICAL_COST_GRID:
+        for objective in ("expected_return", "sharpe"):
+            weights, metrics = optimize_theoretical_weights(tau, objective)
+            metric_rows.append({"cost": tau, "objective": objective, **metrics})
+            for lag, weight in enumerate(weights):
+                weight_rows.append(
+                    {"cost": tau, "objective": objective, "lag": lag, "weight": float(weight)}
+                )
+    return pd.DataFrame(metric_rows), pd.DataFrame(weight_rows)
 
 
 def run_backtest_grid(
@@ -321,6 +519,11 @@ def main() -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     full.to_csv(out_dir / "zakamulin_4282126_full_sample.csv", index=False)
     holdout.to_csv(out_dir / "zakamulin_4282126_holdout.csv", index=False)
+    theory_smac = theoretical_smac_grid()
+    theory_smac.to_csv(out_dir / "zakamulin_4282126_theoretical_smac_grid.csv", index=False)
+    theory_metrics, theory_weights = theoretical_direct_optimization_grid()
+    theory_metrics.to_csv(out_dir / "zakamulin_4282126_theoretical_direct_metrics.csv", index=False)
+    theory_weights.to_csv(out_dir / "zakamulin_4282126_theoretical_direct_weights.csv", index=False)
     input_audit = build_input_data_audit(risky, rf)
     input_audit.to_csv(out_dir / "zakamulin_4282126_input_data_audit.csv", index=False)
     print(f"Lo 20 / RF: {risky.index[0].date()} -> {risky.index[-1].date()}, {len(risky)} daily observations")
