@@ -97,6 +97,7 @@ BUILDERS = {
     # --- with the 48 panel — see data/pull_french_49_monthly.py. ---
     "french_49_industry_vw_monthly.parquet": "pull_french_49_monthly.py",
     "french_mom_monthly.parquet": "pull_french_mom.py",
+    "french_10_mom_monthly.parquet": "pull_french_mom_deciles.py",
     "cashoverlay_inputs.csv": "pull_cashoverlay.py",
     # --- CNN Fear & Greed daily index (2011->present) + SPY/SSO/SHY
     # --- total-return closes for the Fear & Greed momentum/contrarian
