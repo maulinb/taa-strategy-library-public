@@ -105,8 +105,11 @@ def _lambda_search_bounds(
     n: int,
     t: int,
     override: tuple[float, float] | None = None,
+    multipliers: tuple[float, float] | None = None,
 ) -> tuple[float, float]:
-    """Return the compact domain, optionally overridden for sensitivity tests."""
+    """Return the compact domain, with absolute or scale-relative sensitivity."""
+    if override is not None and multipliers is not None:
+        raise ValueError("use lambda1_bounds or lambda1_bound_multipliers, not both")
     if override is not None:
         if len(override) != 2:
             raise ValueError("lambda1_bounds must contain exactly (lower, upper)")
@@ -118,10 +121,26 @@ def _lambda_search_bounds(
     upper = 1e-2
     if lower >= upper:
         upper = lower * 10.0
+    if multipliers is not None:
+        if len(multipliers) != 2:
+            raise ValueError("lambda1_bound_multipliers must contain exactly two values")
+        low_mult, high_mult = map(float, multipliers)
+        if (
+            not np.isfinite([low_mult, high_mult]).all()
+            or low_mult <= 0
+            or high_mult <= low_mult
+        ):
+            raise ValueError(
+                "lambda1_bound_multipliers must be finite, positive, and increasing"
+            )
+        lower *= low_mult
+        upper *= high_mult
     return lower, upper
 
 
-def _select_covariance_lambda(mu, sigma, t, grid_size=121, lambda1_bounds=None):
+def _select_covariance_lambda(
+    mu, sigma, t, grid_size=121, lambda1_bounds=None, lambda1_bound_multipliers=None
+):
     """Maximize Eq. (28); diagonalize Sigma once for a fast scalar search."""
     scale = float(np.trace(sigma) / len(mu))
     if not np.isfinite(scale) or scale <= 0:
@@ -146,7 +165,9 @@ def _select_covariance_lambda(mu, sigma, t, grid_size=121, lambda1_bounds=None):
             return -np.inf
         return numerator / np.sqrt(variance)
 
-    lower, upper = _lambda_search_bounds(scale, len(mu), t, lambda1_bounds)
+    lower, upper = _lambda_search_bounds(
+        scale, len(mu), t, lambda1_bounds, lambda1_bound_multipliers
+    )
     log_grid = np.linspace(np.log(lower), np.log(upper), grid_size)
     values = np.array([objective(value) for value in log_grid])
     if not np.isfinite(values).any():
@@ -175,6 +196,7 @@ def unified_shrinkage_weights(
     target_volatility: float | None = 0.04,
     covariance_grid_size: int = 121,
     lambda1_bounds: tuple[float, float] | None = None,
+    lambda1_bound_multipliers: tuple[float, float] | None = None,
     return_diagnostics: bool = False,
 ):
     """Estimate paper portfolio weights from a trailing window of excess returns.
@@ -200,7 +222,9 @@ def unified_shrinkage_weights(
     eta = n / t
     scale = float(np.trace(sigma) / n)
     resolved_lambda_bounds = (
-        _lambda_search_bounds(scale, n, t, lambda1_bounds)
+        _lambda_search_bounds(
+            scale, n, t, lambda1_bounds, lambda1_bound_multipliers
+        )
         if method not in {"mean", "weight"}
         else (0.0, 0.0)
     )
@@ -258,6 +282,7 @@ def unified_shrinkage_weights(
                 t,
                 grid_size=covariance_grid_size,
                 lambda1_bounds=lambda1_bounds,
+                lambda1_bound_multipliers=lambda1_bound_multipliers,
             )
         if method == "covariance":
             zeta = _lambda_components(mu, sigma, lam1, t)[2]
@@ -411,6 +436,7 @@ def rolling_unified_shrinkage_weights(
                 method=method,
                 target_volatility=target_volatility,
                 lambda1_bounds=lambda1_bounds,
+                lambda1_bound_multipliers=lambda1_bound_multipliers,
             )
         )
     out = pd.DataFrame(
