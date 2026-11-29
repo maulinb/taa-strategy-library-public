@@ -39,7 +39,7 @@
 
 ## Current validation status
 
-- Early dedicated workflow attempts failed before tests due Ruff formatting and then a data-builder import-path error; both issues have been corrected in later commits. The latest focused workflow (run `46285328164`, commit `d56cefdb`) and Code Quality run are queued. The GitHub Actions queue is not advancing; no passing pytest/CI result or empirical performance claim is confirmed yet.
+- Early dedicated workflow attempts failed before tests due Ruff formatting and then a data-builder import-path error; both issues have been corrected in later commits. The latest focused workflow (run `46285389827`, commit `a78f9a63`) and subsequent Code Quality runs are queued. The GitHub Actions queue is not advancing; no passing pytest/CI result or empirical performance claim is confirmed yet.
 
 ## 2026-11-29 — Primary equations and high-dimensional domain corrections
 
