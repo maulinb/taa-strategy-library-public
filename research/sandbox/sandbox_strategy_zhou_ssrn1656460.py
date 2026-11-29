@@ -222,6 +222,80 @@ def conditional_ff3_hac(
     return result
 
 
+def lagged_up_market_dummy(
+    market_returns: pd.Series,
+    lookback: int = 252,
+) -> pd.Series:
+    """Paper Table X up-market state: prior-year market total return > 0."""
+    if not isinstance(lookback, int) or lookback < 1:
+        raise ValueError("lookback must be a positive integer.")
+    market = pd.to_numeric(market_returns, errors="coerce")
+    prior_window = market.shift(1).rolling(lookback, min_periods=lookback)
+    prior_year_return = prior_window.apply(
+        lambda values: float(np.prod(1.0 + values) - 1.0), raw=True
+    )
+    return prior_year_return.gt(0.0).astype(float).where(prior_year_return.notna())
+
+
+def state_dependent_ff3_hac(
+    dependent: pd.Series,
+    ff3_factors: pd.DataFrame,
+    state_dummy: pd.Series,
+    maxlags: int = 5,
+) -> dict[str, float]:
+    """Estimate FF3 plus a supplied state dummy as in paper Table X.
+
+    For the NBER recession regression, supply the retrospective NBER state
+    series (this is an explanatory regime label, not a real-time trading
+    signal). For the up-market regression, use lagged_up_market_dummy().
+    """
+    required = ["Mkt-RF", "SMB", "HML"]
+    missing = [name for name in required if name not in ff3_factors]
+    if missing:
+        raise ValueError(f"State FF3 missing factors: {missing}")
+    state = pd.to_numeric(state_dummy, errors="coerce").rename("StateDummy")
+    design = ff3_factors.loc[:, required].copy()
+    design["StateDummy"] = state
+    return hac_alpha(dependent, design, maxlags=maxlags)
+
+
+def run_state_factor_sensitivity(
+    panel: pd.DataFrame,
+    state_columns: list[str],
+    asset_col: str = "DECILE_10",
+    one_way_cost: float = 0.0,
+    hac_maxlags: int = 5,
+    price_col: str | None = None,
+) -> pd.DataFrame:
+    """Run FF3 plus supplied recession/up-market states for all MA horizons."""
+    if not state_columns:
+        raise ValueError("At least one state column is required.")
+    missing = [
+        name for name in ["Mkt-RF", "SMB", "HML", *state_columns]
+        if name not in panel.columns
+    ]
+    if missing:
+        raise ValueError(f"Panel missing state-regression inputs: {missing}")
+    rows = []
+    for lookback in PAPER_LOOKBACKS:
+        frame = timing_strategy_frame(
+            panel, asset_col, lookback, one_way_cost, price_col=price_col
+        )
+        row = {"asset": asset_col, "lookback": lookback}
+        for name in state_columns:
+            result = state_dependent_ff3_hac(
+                frame["map_net"], panel.loc[:, ["Mkt-RF", "SMB", "HML"]],
+                panel[name], maxlags=hac_maxlags
+            )
+            row[f"{name}_alpha_ann"] = result["alpha_ann"]
+            row[f"{name}_alpha_t"] = result["alpha_t"]
+            row[f"{name}_state_beta"] = result["StateDummy_beta"]
+            row[f"{name}_state_t"] = result["StateDummy_t"]
+            row[f"{name}_adj_r2"] = result["adj_r2"]
+        rows.append(row)
+    return pd.DataFrame(rows).set_index(["asset", "lookback"])
+
+
 def run_conditional_factor_sensitivity(
     panel: pd.DataFrame,
     conditioning_columns: list[str],
