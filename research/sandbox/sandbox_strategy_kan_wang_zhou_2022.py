@@ -559,6 +559,42 @@ def paper_rebalance_turnover(total_returns, weights):
         return turnover.iloc[0:0].rename("turnover")
     return turnover.iloc[:-1].rename("turnover")
 
+def volatility_timing_weights(conditional_variance, eta=1.0):
+    """Kirby-Ostdiek KOVT weights, KWZ Eq. (55)-(56)."""
+    variance = _as_vector(conditional_variance, "conditional_variance")
+    power = float(eta)
+    if not np.isfinite(power) or power < 0.0:
+        raise ValueError("eta must be finite and non-negative")
+    if np.any(variance <= 0.0):
+        raise ValueError("conditional variances must be positive")
+    inverse_variance = 1.0 / variance
+    scores = np.ones_like(inverse_variance) if power == 0.0 else inverse_variance**power
+    total = float(scores.sum())
+    if not np.isfinite(total) or total <= 0.0:
+        raise ValueError("KOVT scores must have a positive finite sum")
+    weights = scores / total
+    return pd.Series(weights) if isinstance(conditional_variance, pd.Series) else weights
+
+
+def panel_volatility_timing_weights(conditional_variance, eta=1.0):
+    """Vectorized KOVT weights for aligned monthly conditional-variance panels."""
+    if not isinstance(conditional_variance, pd.DataFrame) or conditional_variance.empty:
+        raise TypeError("conditional_variance must be a non-empty DataFrame")
+    if not conditional_variance.index.is_unique or not conditional_variance.columns.is_unique:
+        raise ValueError("conditional-variance axes must be unique")
+    values = conditional_variance.to_numpy(dtype=float)
+    if not np.isfinite(values).all():
+        raise ValueError("conditional variances must be finite")
+    weights = np.vstack(
+        [volatility_timing_weights(row, eta=eta) for row in values]
+    )
+    return pd.DataFrame(
+        weights,
+        index=conditional_variance.index,
+        columns=conditional_variance.columns,
+    )
+
+
 def reward_to_risk_timing_weights(conditional_mean, conditional_variance, eta=1.0):
     """Kirby-Ostdiek KORT weights, KWZ Eq. (57)-(58).
 
