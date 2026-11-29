@@ -79,7 +79,6 @@ def paper_turnover(total_returns, excess_returns, weights, rf):
     turnover.iloc[0] = float(aligned.iloc[0].abs().sum())
     for i in range(1, len(aligned)):
         date = aligned.index[i]
-        prior_date = aligned.index[i - 1]
         prior = aligned.iloc[i - 1].to_numpy(dtype=float)
         asset_total = total_returns.loc[date].to_numpy(dtype=float)
         prior_excess = excess_returns.loc[date].to_numpy(dtype=float)
