@@ -390,3 +390,7 @@ def test_rolling_carhart_betas_recover_known_factor_loadings_and_are_causal():
         assert changed.iloc[119].to_numpy() == pytest.approx(
             original.iloc[119].to_numpy(), abs=1e-12
         )
+    _, variance = rolling_conditional_moments(returns, window=120)
+    weights = factor_reward_to_risk_timing_weights(list(betas), variance, eta=1)
+    assert weights.iloc[:119].isna().all().all()
+    assert weights.iloc[119].sum() == pytest.approx(1.0)
