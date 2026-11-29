@@ -100,9 +100,11 @@ def _covariance_objective(mu: np.ndarray, sigma: np.ndarray, lam: float, t: int)
     return numerator / np.sqrt(variance)
 
 
-def _lambda_lower_ratio(n: int, t: int) -> float:
-    """Keep lambda bounded away from zero in the N/T>1 regime (Theorem 5.3)."""
-    return 1e-2 if n >= t else 1e-7
+def _lambda_lower_bound(scale: float, n: int, t: int) -> float:
+    """Compact-domain lower bound; eta>1 requires lambda_1 bounded away from zero."""
+    if n >= t:
+        return max(scale * 1e-2, 1e-3)
+    return scale * 1e-7
 
 
 def _select_covariance_lambda(mu, sigma, t, grid_size=121):
@@ -127,7 +129,7 @@ def _select_covariance_lambda(mu, sigma, t, grid_size=121):
             return -np.inf
         return numerator / np.sqrt(variance)
 
-    lower = scale * _lambda_lower_ratio(len(mu), t)
+    lower = _lambda_lower_bound(scale, len(mu), t)
     upper = scale * 1e4
     log_grid = np.linspace(np.log(lower), np.log(upper), grid_size)
     values = np.array([objective(value) for value in log_grid])
@@ -223,7 +225,7 @@ def unified_shrinkage_weights(
             if method in {"unified", "unified_raw"}:
                 # Eq. (29): choose lambda_1 by maximizing m' K^{-1} m.
                 scale = float(np.trace(sigma) / n)
-                lower = scale * _lambda_lower_ratio(n, t)
+                lower = _lambda_lower_bound(scale, n, t)
                 upper = scale * 1e4
                 log_grid = np.linspace(np.log(lower), np.log(upper), covariance_grid_size)
                 scores = []
@@ -275,9 +277,9 @@ def unified_shrinkage_weights(
     diagnostics = {
         "method": method,
         "lambda_1": lam1,
-        "lambda_1_lower_bound_ratio": _lambda_lower_ratio(n, t),
+        "lambda_1_lower_bound": _lambda_lower_bound(float(np.trace(sigma) / n), n, t),
         "lambda_1_at_lower_bound": bool(
-            lam1 <= (float(np.trace(sigma) / n) * _lambda_lower_ratio(n, t)) * 1.01
+            lam1 <= _lambda_lower_bound(float(np.trace(sigma) / n), n, t) * 1.01
         ),
         "lambda_2": lam2,
         "lambda_3": lam3,
