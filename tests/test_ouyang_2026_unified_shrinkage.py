@@ -262,13 +262,14 @@ def test_unified_covariance_objective_diagnostic_uses_selected_lambda(method):
         x, method=method, target_volatility=None, return_diagnostics=True
     )
     expected = _covariance_objective(
-        x.mean().to_numpy(), x.cov().to_numpy(),
-        diagnostics["lambda_1"], len(x)
+        x.mean().to_numpy(),
+        x.cov().to_numpy(),
+        diagnostics["lambda_1"],
+        len(x),
     )
     assert diagnostics["covariance_objective"] == pytest.approx(
         expected, rel=1e-10, abs=1e-12
     )
-
 
 
 
