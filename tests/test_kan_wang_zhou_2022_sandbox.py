@@ -4,7 +4,8 @@ import pytest
 from scipy.special import betainc, betaln
 
 from research.sandbox.sandbox_strategy_kan_wang_zhou_2022 import (
-    adjusted_psi_squared, apply_next_period_weights, optimal_combining_coefficient,
+    adjusted_psi_squared, apply_next_period_weights, apply_transaction_costs,
+    optimal_combining_coefficient,
     paper_rebalance_turnover,
     risky_only_two_fund_weights, rolling_ro2f_weights, sample_psi_squared,
 )
@@ -123,3 +124,22 @@ def test_paper_turnover_accounts_for_return_drift_and_omits_final_rebalance():
     assert len(got) == 2
     assert got.iloc[0] == pytest.approx(2.0 * (0.55 / 1.05 - 0.5))
     assert got.iloc[1] == pytest.approx(0.2)
+
+
+def test_transaction_cost_is_l1_turnover_times_bps_and_lagged_one_month():
+    idx = pd.period_range("2000-01", periods=4, freq="M")
+    gross = pd.Series([.01, .02, .03, .04], index=idx, name="gross")
+    turnover = pd.Series([.5, .2, .1], index=idx[:3])
+    net = apply_transaction_costs(gross, turnover, 10)
+    assert net.iloc[0] == pytest.approx(.01)
+    assert net.iloc[1] == pytest.approx(.02 - .5 * .001)
+    assert net.iloc[2] == pytest.approx(.03 - .2 * .001)
+    assert net.iloc[3] == pytest.approx(.04 - .1 * .001)
+
+
+def test_transaction_cost_rejects_negative_bps():
+    idx = pd.period_range("2000-01", periods=2, freq="M")
+    gross = pd.Series([.01, .02], index=idx)
+    turnover = pd.Series([.5], index=idx[:1])
+    with pytest.raises(ValueError, match="cost_bps"):
+        apply_transaction_costs(gross, turnover, -1)
