@@ -1,0 +1,299 @@
+#!/usr/bin/env python3
+"""Full 12-universe empirical runner for Zakamulin (2025), SSRN 5539560.
+
+Paper strategy: 120-month rolling annualized individual Sharpe ratios,
+equal-weight prior, theta=25, monthly rebalancing, July 1973-Dec 2024 OOS.
+Benchmarks are implemented from the paper's stated formulas. Where the paper
+does not specify a scalar, explicit defaults are exposed and documented:
+mean-variance lambda=1 and VT/RRT eta=2 (lower end of its cited 2-4 range).
+All baseline returns are gross of transaction costs.
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from scipy.optimize import minimize
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+
+DATA_DIR = ROOT / "data"
+RESULTS_DIR = ROOT / "research" / "sandbox" / "results"
+FF3_PATH = DATA_DIR / "french_ff3_monthly.parquet"
+
+ROLLING_WINDOW = 120
+THETA = 25.0
+MEAN_VARIANCE_LAMBDA = 1.0  # Paper does not report this benchmark's scalar.
+VT_RRT_ETA = 2.0  # Paper cites 2-4; use the lower end without tuning to results.
+OOS_START = pd.Timestamp("1973-07-31")
+OOS_END = pd.Timestamp("2024-12-31")
+
+STRATEGIES = ("Softmax", "Naive", "GMV", "VT", "RRT", "RP", "MeanVar", "MaxDiv")
+PAPER_MEDIAN_SHARPE = {
+    "Softmax": 0.61,
+    "Naive": 0.54,
+    "GMV": 0.57,
+    "VT": 0.58,
+    "RRT": 0.56,
+    "RP": 0.55,
+    "MeanVar": 0.60,
+    "MaxDiv": 0.52,
+}
+PAPER_AVERAGE_TURNOVER_PCT = {
+    "Softmax": 3.65,
+    "Naive": 0.81,
+    "GMV": 3.24,
+    "VT": 1.46,
+    "RRT": 1.01,
+    "RP": 0.82,
+    "MeanVar": 8.85,
+    "MaxDiv": 2.70,
+}
+
+
+def _simplex_weights(raw: np.ndarray) -> np.ndarray:
+    values = np.asarray(raw, dtype=float)
+    values = np.where(np.isfinite(values), np.maximum(values, 0.0), 0.0)
+    total = float(values.sum())
+    if total <= 0.0:
+        raise ValueError("Long-only benchmark has no positive allocation mass.")
+    return values / total
+
+
+def _solve_simplex(objective, n_assets: int) -> np.ndarray:
+    initial = np.full(n_assets, 1.0 / n_assets)
+    fit = minimize(
+        objective,
+        initial,
+        method="SLSQP",
+        bounds=[(0.0, 1.0)] * n_assets,
+        constraints=[{"type": "eq", "fun": lambda weights: float(weights.sum() - 1.0)}],
+        options={"maxiter": 2000, "ftol": 1e-11},
+    )
+    if not fit.success or not np.isfinite(fit.x).all():
+        raise RuntimeError(f"Long-only simplex optimization failed: {fit.message}")
+    return _simplex_weights(fit.x)
+
+
+def _weights_for_window(
+    window: pd.DataFrame,
+    market_window: pd.Series,
+    mean_variance_lambda: float = MEAN_VARIANCE_LAMBDA,
+    eta: float = VT_RRT_ETA,
+) -> dict[str, np.ndarray]:
+    """All eight paper strategies using only the supplied trailing window."""
+    x = window.to_numpy(dtype=float)
+    n_assets = x.shape[1]
+    mean = x.mean(axis=0)
+    covariance = np.cov(x, rowvar=False, ddof=1)
+    covariance = np.atleast_2d(covariance)
+    covariance = (covariance + covariance.T) / 2.0
+    variance = np.diag(covariance).clip(min=1e-14)
+    volatility = np.sqrt(variance)
+    inverse_vol = _simplex_weights(1.0 / volatility)
+    inverse_variance = 1.0 / variance
+
+    market = market_window.to_numpy(dtype=float)
+    market_variance = float(np.var(market, ddof=1))
+    if market_variance <= 0.0:
+        raise ValueError("Market excess-return variance is zero in a training window.")
+    beta = np.asarray(
+        [np.cov(x[:, j], market, ddof=1)[0, 1] / market_variance for j in range(n_assets)]
+    )
+    reward_risk = np.maximum(beta, 0.0) * inverse_variance
+    if float(reward_risk.sum()) <= 0.0:
+        raise ValueError("All estimated asset market betas are nonpositive.")
+    vt = _simplex_weights(inverse_variance**eta)
+    rrt = _simplex_weights(reward_risk**eta)
+
+    gmv = _solve_simplex(
+        lambda weights: 0.5 * float(weights @ covariance @ weights), n_assets
+    )
+    meanvar = _solve_simplex(
+        lambda weights: (
+            0.5 * float(weights @ covariance @ weights)
+            - mean_variance_lambda * float(weights @ mean)
+        ),
+        n_assets,
+    )
+    max_div = _solve_simplex(
+        lambda weights: -float(weights @ volatility)
+        / np.sqrt(max(float(weights @ covariance @ weights), 1e-16)),
+        n_assets,
+    )
+
+    # Import locally so this runner remains directly executable from the repo.
+    from research.sandbox.zakamulin_softmax_sharpe import softmax_sharpe_weights
+
+    individual_sharpes = pd.Series(
+        mean / volatility * np.sqrt(12.0), index=window.columns, dtype=float
+    )
+    softmax = softmax_sharpe_weights(individual_sharpes, theta=THETA).to_numpy()
+    naive = np.full(n_assets, 1.0 / n_assets)
+    return {
+        "Softmax": softmax,
+        "Naive": naive,
+        "GMV": gmv,
+        "VT": vt,
+        "RRT": rrt,
+        "RP": inverse_vol,
+        "MeanVar": meanvar,
+        "MaxDiv": max_div,
+    }
+
+
+def build_all_decision_weights(
+    excess_returns: pd.DataFrame,
+    market_excess: pd.Series,
+    window: int = ROLLING_WINDOW,
+) -> dict[str, pd.DataFrame]:
+    """Create point-in-time weights; each date uses exactly its trailing window."""
+    returns = excess_returns.astype(float).sort_index()
+    market = market_excess.reindex(returns.index).astype(float)
+    if not returns.index.equals(market.index):
+        raise ValueError("Asset and market excess-return indexes must match.")
+    result = {
+        name: pd.DataFrame(np.nan, index=returns.index, columns=returns.columns)
+        for name in STRATEGIES
+    }
+    for end in range(window - 1, len(returns)):
+        start = end - window + 1
+        sample = returns.iloc[start : end + 1]
+        market_sample = market.iloc[start : end + 1]
+        if not sample.notna().all().all() or not market_sample.notna().all():
+            continue
+        weights = _weights_for_window(sample, market_sample)
+        date = returns.index[end]
+        for name, vector in weights.items():
+            result[name].loc[date] = vector
+    return result
+
+
+def _performance_metrics(
+    strategy_excess: pd.Series,
+    risk_free: pd.Series,
+    held_weights: pd.DataFrame,
+) -> dict[str, float | int]:
+    paired = pd.concat(
+        [strategy_excess.rename("excess"), risk_free.rename("rf")], axis=1
+    ).dropna()
+    if len(paired) < 2:
+        raise ValueError("Insufficient OOS portfolio returns.")
+    total = paired["excess"] + paired["rf"]
+    wealth = (1.0 + total).cumprod()
+    drawdown = wealth / wealth.cummax() - 1.0
+    volatility = float(paired["excess"].std(ddof=1) * np.sqrt(12.0))
+    sharpe = (
+        float(paired["excess"].mean() * np.sqrt(12.0) / paired["excess"].std(ddof=1))
+        if paired["excess"].std(ddof=1) > 0
+        else float("nan")
+    )
+    one_way_turnover = held_weights.diff().abs().sum(axis=1) / 2.0
+    turnover = float(one_way_turnover.reindex(paired.index).mean() * 100.0)
+    cagr = float(wealth.iloc[-1] ** (12.0 / len(wealth)) - 1.0)
+    return {
+        "observations": int(len(paired)),
+        "annualized_mean_excess": float(paired["excess"].mean() * 12.0),
+        "annualized_volatility": volatility,
+        "annualized_sharpe": sharpe,
+        "cagr": cagr,
+        "max_drawdown": float(drawdown.min()),
+        "average_monthly_one_way_turnover_pct": turnover,
+    }
+
+
+def backtest_dataset(
+    total_returns: pd.DataFrame,
+    risk_free: pd.Series,
+    market_excess: pd.Series,
+    dataset_key: str,
+) -> tuple[pd.DataFrame, dict[str, pd.DataFrame]]:
+    """Run all eight allocation rules on one monthly French universe."""
+    panel = total_returns.astype(float).sort_index()
+    rf = risk_free.reindex(panel.index).astype(float)
+    market = market_excess.reindex(panel.index).astype(float)
+    excess = panel.sub(rf, axis=0)
+    decisions = build_all_decision_weights(excess, market)
+    rows = []
+    oos_mask = (panel.index >= OOS_START) & (panel.index <= OOS_END)
+    for name in STRATEGIES:
+        decision_weights = decisions[name]
+        held = decision_weights.shift(1)
+        portfolio_excess = (held * excess).sum(axis=1, min_count=panel.shape[1])
+        metrics = _performance_metrics(
+            portfolio_excess.loc[oos_mask],
+            rf.loc[oos_mask],
+            held.loc[oos_mask],
+        )
+        rows.append(
+            {
+                "dataset": dataset_key,
+                "strategy": name,
+                "theta": THETA if name == "Softmax" else np.nan,
+                "lambda": MEAN_VARIANCE_LAMBDA if name == "MeanVar" else np.nan,
+                "eta": VT_RRT_ETA if name in ("VT", "RRT") else np.nan,
+                **metrics,
+            }
+        )
+    return pd.DataFrame(rows), decisions
+
+
+def load_monthly_inputs() -> tuple[dict[str, pd.DataFrame], pd.Series, pd.Series]:
+    """Load all 12 exact monthly French universes and the FF3 RF/market series."""
+    from data.ensure_cache import ensure_cache
+    from data.pull_french_softmax_monthly import DATASETS
+
+    ensure_cache("french_ff3_monthly.parquet")
+    factors = pd.read_parquet(FF3_PATH).copy()
+    factors.index = pd.to_datetime(factors.index).to_period("M").to_timestamp("M")
+    factors = factors.sort_index()
+    risk_free = pd.to_numeric(factors["RF"], errors="coerce") / 100.0
+    market_excess = pd.to_numeric(factors["Mkt-RF"], errors="coerce") / 100.0
+
+    panels = {}
+    for key, (filename, _, n_assets, start_month) in DATASETS.items():
+        frame = pd.read_parquet(DATA_DIR / filename).sort_index()
+        if frame.shape[1] != n_assets:
+            raise ValueError(f"{key}: expected {n_assets} assets, found {frame.shape[1]}")
+        if frame.index[0].strftime("%Y%m") != start_month:
+            raise ValueError(f"{key}: expected first month {start_month}, got {frame.index[0]}")
+        panels[key] = frame
+    return panels, risk_free, market_excess
+
+
+def run_all_datasets() -> tuple[pd.DataFrame, pd.DataFrame]:
+    panels, risk_free, market_excess = load_monthly_inputs()
+    all_rows = []
+    for key, panel in panels.items():
+        rows, _ = backtest_dataset(panel, risk_free, market_excess, key)
+        all_rows.append(rows)
+        print(f"completed {key}: {panel.shape}", flush=True)
+    results = pd.concat(all_rows, ignore_index=True)
+    summary = (
+        results.groupby("strategy")
+        .agg(
+            median_sharpe=("annualized_sharpe", "median"),
+            average_monthly_turnover_pct=("average_monthly_one_way_turnover_pct", "mean"),
+            median_cagr=("cagr", "median"),
+            median_max_drawdown=("max_drawdown", "median"),
+        )
+        .reset_index()
+    )
+    summary["paper_median_sharpe"] = summary["strategy"].map(PAPER_MEDIAN_SHARPE)
+    summary["paper_average_turnover_pct"] = summary["strategy"].map(PAPER_AVERAGE_TURNOVER_PCT)
+    return results, summary
+
+
+def main() -> None:
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    results, summary = run_all_datasets()
+    results.to_csv(RESULTS_DIR / "zakamulin_5539560_dataset_results.csv", index=False)
+    summary.to_csv(RESULTS_DIR / "zakamulin_5539560_strategy_summary.csv", index=False)
+    print(summary.to_string(index=False, float_format=lambda value: f"{value:.4f}"))
+
+
+if __name__ == "__main__":
+    main()
