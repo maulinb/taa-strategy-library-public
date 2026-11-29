@@ -282,6 +282,15 @@ def _formation_signal(me, f):
     return me.iloc[f - 1] / me.iloc[f - 12] - 1
 
 
+def stop_market_fill(stop_price, open_price, is_sell):
+    """Daily OHLC stop-market fill: gap-through fills at the open, otherwise at stop."""
+    if not np.isfinite(stop_price) or stop_price <= 0:
+        raise ValueError("stop_price must be finite and positive")
+    if not np.isfinite(open_price) or open_price <= 0:
+        return float(stop_price)
+    return float(min(stop_price, open_price) if is_sell else max(stop_price, open_price))
+
+
 def _leg_realised(open_px, high_px, low_px, close, me, f, tickers, theta, is_winner, fill_model="threshold"):
     """Realised holding-month return per ticker in a leg.
 
@@ -322,7 +331,7 @@ def _leg_realised(open_px, high_px, low_px, close, me, f, tickers, theta, is_win
                 if len(hit_dates):
                     day = hit_dates[0]
                     op = opens.get(day, np.nan)
-                    fill = min(stop, op) if pd.notna(op) else stop
+                    fill = stop_market_fill(stop, op, is_sell=True)
                     out[tk] = float(fill / px0[tk] - 1.0)
                     n_trig += 1
                 else:
@@ -334,7 +343,7 @@ def _leg_realised(open_px, high_px, low_px, close, me, f, tickers, theta, is_win
                 if len(hit_dates):
                     day = hit_dates[0]
                     op = opens.get(day, np.nan)
-                    fill = max(stop, op) if pd.notna(op) else stop
+                    fill = stop_market_fill(stop, op, is_sell=False)
                     out[tk] = float(fill / px0[tk] - 1.0)
                     n_trig += 1
                 else:
