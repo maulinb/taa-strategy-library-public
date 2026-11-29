@@ -82,7 +82,7 @@ This validates the implementation mechanics, source-data builder, and Algo integ
 
 ## Next
 
-- Confirm the French decile builder succeeds in GitHub Actions and validate its first/last dates and columns.
-- Inspect the focused tests and five-window Algo smoke-test results.
-- Compare the 10 momentum-decile results against the paper's reported table for the same window and sample; diagnose data-vintage, covariance, RF, and CER convention differences rather than tuning the rule.
-- Only after the paper's intent and key empirical results are checked, consider production registration or broader CI.
+- Record CAGR, volatility, Sharpe, and drawdown for all five windows and compare the matching 10-momentum-portfolio results with the paper's table.
+- Verify the paper's turnover and transaction-cost convention, then add the stated 10/20/50 bps sensitivity without changing the gross strategy rule.
+- After the 10-portfolio baseline is reconciled, expand the same implementation to the remaining paper datasets and the stated MVN, t(5), and block-bootstrap simulation designs.
+- Keep the strategy in sandbox until the paper-period comparison and cost conventions are reconciled; do not tune away data-vintage differences.
