@@ -16,10 +16,16 @@ SOURCE:
   UCITS ETF (ISIN LU2951555585; LSE listing 2025-04-22). XS2D.L is the USD-traded
   London listing of the Xtrackers 2x S&P 500 UCITS ETF (ISIN LU0411078552), the
   same fund as the Xetra EUR listing DBPG.DE.
-  BestFolio reports reconstructed 1987-2026 results of ~16% CAGR / -19% MaxDD /
-  1.1 Sharpe for US RSST and ~13% / -17% / 1.1 for UCITS; these are source
-  claims, not results from this code. Its "live since 2019" window is not fully
-  live RSST/UCITS ETF history. No synthetic pre-inception history is fabricated.
+  BestFolio's updated reconstruction uses KMLM (2020) -> US DBMF (May 2019)
+  -> monthly Barclay BTOP50 (1987; earlier history reconstructed); it uses
+  DBMF UCITS from March 2025 for the UCITS build. This sandbox intentionally
+  uses only the actual tradable ETF histories and does not recreate that
+  synthetic proxy chain.
+  BestFolio reports reconstructed 1987-2026 results of ~14% CAGR / -19%
+  month-end MaxDD / 1.0 Sharpe for US RSST and ~13% / -18% / 1.1 for UCITS;
+  these are source claims, not results from this code. Its "live since 2019"
+  window is not fully live RSST/UCITS ETF history. No synthetic pre-inception
+  history is fabricated.
   Source article reports 10 bps per side turnover cost; applied here as
   AlgoResult fee=0.001. Validation: synthetic tests only; no performance claim.
 
