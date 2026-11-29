@@ -64,14 +64,19 @@ class TestZhou2012DataSources(unittest.TestCase):
             self.assertEqual(dividends.index.tolist(), ["1926-07", "1926-08"])
             self.assertAlmostEqual(dividends.loc["1926-07"], 0.42)
 
-    def test_live_spy_panel_separates_adjusted_total_return_and_raw_signal_price(self):
+    def test_live_spy_panel_reconstructs_total_return_from_cash_dividends(self):
         dates = pd.bdate_range("2025-01-02", periods=4)
-        adjusted = pd.Series([100.0, 101.0, 102.0, 103.0], index=dates)
         raw = pd.Series([50.0, 49.0, 51.0, 52.0], index=dates)
+        dividends = pd.Series([0.0, 0.5, 0.0, 0.5], index=dates)
         rf = pd.Series([0.0001, 0.0002, 0.0001, 0.0002], index=dates)
-        panel = build_live_spy_panel(adjusted, raw, rf)
+        panel = build_live_spy_panel(raw, rf, dividends)
 
-        np.testing.assert_allclose(panel["ASSET_TR"], [100.0, 101.0, 102.0, 103.0])
+        daily_total_returns = np.array(
+            [0.0, (49.0 + 0.5) / 50.0 - 1.0, 51.0 / 49.0 - 1.0, (52.0 + 0.5) / 51.0 - 1.0]
+        )
+        np.testing.assert_allclose(
+            panel["ASSET_TR"], 100.0 * np.cumprod(1.0 + daily_total_returns)
+        )
         np.testing.assert_allclose(panel["PRICE"], [100.0, 98.0, 102.0, 104.0])
         np.testing.assert_allclose(
             panel["RF"],
@@ -79,12 +84,12 @@ class TestZhou2012DataSources(unittest.TestCase):
         )
         self.assertEqual(list(panel.columns), ["ASSET_TR", "PRICE", "RF"])
 
-    def test_live_spy_panel_aligns_only_common_dates(self):
+    def test_live_spy_panel_aligns_only_common_price_and_rf_dates(self):
         dates = pd.bdate_range("2025-01-02", periods=4)
-        adjusted = pd.Series([100.0, 101.0, 102.0, 103.0], index=dates)
         raw = pd.Series([50.0, 51.0, 52.0], index=dates[1:])
+        dividends = pd.Series([0.5, 0.0, 0.5], index=dates[1:])
         rf = pd.Series([0.0001, 0.0002, 0.0001, 0.0002], index=dates)
-        panel = build_live_spy_panel(adjusted, raw, rf)
+        panel = build_live_spy_panel(raw, rf, dividends)
         self.assertEqual(panel.index[0], dates[1])
         self.assertEqual(panel.index[-1], dates[3])
         self.assertEqual(len(panel), 3)
