@@ -29,7 +29,6 @@ HISTORY:
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 import numpy as np
@@ -52,7 +51,6 @@ OLYMPUS_MODE_REGISTRY = {
         "tickers": ["TQQQ", "AVUV", "AVDV", "KMLM", "GLD", "IEF", "QQQ"],
         "ohlc_path": "data/olympus_ohlc.parquet",
         "fee": 0.001,
-        "stress_fee_multiplier": 3.0,
     }
 }
 MODE_REGISTRY = OLYMPUS_MODE_REGISTRY
@@ -89,7 +87,7 @@ class Olympus(Algo):
         return cls(mode=key, config=OLYMPUS_MODE_REGISTRY[key], **kwargs)
 
     def __init__(self, mode="olympus_live_etf_next_open", config=None,
-                 fee=None, stress_fee_multiplier=None, **kwargs):
+                 fee=None, **kwargs):
         super().__init__(min_history_days=205, **kwargs)
         if config is None:
             config = OLYMPUS_MODE_REGISTRY.get(mode)
@@ -98,10 +96,6 @@ class Olympus(Algo):
         self.mode = mode
         self.config = dict(config)
         self.fee = float(self.config.get("fee", self.TURNOVER_FEE) if fee is None else fee)
-        self.stress_fee_multiplier = float(
-            self.config.get("stress_fee_multiplier", 3.0)
-            if stress_fee_multiplier is None else stress_fee_multiplier
-        )
         self.investable = list(self.ALL_ASSETS)
         self.ohlc_path = Path(self.config.get("ohlc_path", "data/olympus_ohlc.parquet"))
 
@@ -163,17 +157,15 @@ class Olympus(Algo):
         return pd.Series(out, index=rv.index, dtype=bool)
 
     @staticmethod
-    def _core_base(trimmed=False):
-        if trimmed:
-            return {"TQQQ": 0.20, "AVUV": 0.25, "AVDV": 0.25, "KMLM": 0.25, "GLD": 0.25}
+    def _core_base():
         return {a: 0.20 for a in Olympus.CORE_ASSETS}
 
     @staticmethod
-    def _core_target(trimmed: bool, high_vol: bool) -> dict:
-        w = Olympus._core_base(trimmed)
+    def _core_target(high_vol: bool) -> dict:
+        w = Olympus._core_base()
         if high_vol:
-            # Assumption A1: the public page says the TQQQ sleeve moves to
-            # managed futures and gold, but does not publish their split.
+            # Assumption A1: BestFolio says the TQQQ weight moves to managed
+            # futures and gold, but does not publish their exact split.
             w["TQQQ"] = 0.0
             w["KMLM"] += 0.10
             w["GLD"] += 0.10
@@ -189,54 +181,83 @@ class Olympus(Algo):
             return {"TQQQ": 0.50, "KMLM": 0.25, "GLD": 0.25, "IEF": 0.0}
         return {"TQQQ": 1/3, "KMLM": 1/3, "GLD": 1/3, "IEF": 0.0}
 
-    def _daily_targets(self, close: pd.DataFrame) -> pd.DataFrame:
-        qqq = close["QQQ"]
-        qret = qqq.pct_change(fill_method=None)
-        rv = qret.rolling(20, min_periods=20).std(ddof=1) * np.sqrt(252)
+    def _daily_weights(self, opens: pd.DataFrame, closes: pd.DataFrame) -> pd.DataFrame:
+        """Actual portfolio weights at each next session's open.
+
+        If no signal flips, weights drift through the open-to-open return.
+        A signal computed at close t changes holdings at open t+1.
+        """
+        qqq = closes["QQQ"]
+        rv = qqq.pct_change(fill_method=None).rolling(20, min_periods=20).std(ddof=1) * np.sqrt(252)
         high_vol = self._volatility_state(rv)
         rsi = self._rsi(qqq, 14)
         sma200 = qqq.rolling(200, min_periods=200).mean()
         dip = (rsi < 30.0) & (qqq > sma200)
+        month_ends = set(closes.groupby(closes.index.to_period("M")).tail(1).index)
 
-        out = pd.DataFrame(0.0, index=close.index, columns=self.ALL_ASSETS)
-        trimmed = False
-        core_actual = pd.Series(self._core_base(), dtype=float)
-        prev_close = close.loc[close.index[0], list(self.CORE_ASSETS)].astype(float)
+        dates = closes.index[:-1]  # final date has no next open
+        out = pd.DataFrame(0.0, index=dates, columns=self.ALL_ASSETS)
+        core_actual = pd.Series(self._core_base(), dtype=float)  # weights at Open[0]
+        core_target = self._core_target(False)
+        core_vol_state = False
+        r4_state = "normal"
+        r4_target = self._r4_target(False, False)
+        prior_total = pd.Series(0.0, index=self.ALL_ASSETS, dtype=float)
 
-        for i, date in enumerate(close.index):
-            if i > 0:
-                today = close.loc[date, list(self.CORE_ASSETS)].astype(float)
-                rel = today / prev_close
-                core_actual = core_actual * rel
-                total = core_actual.sum()
-                if np.isfinite(total) and total > 0:
-                    core_actual /= total
-                prev_close = today
-
-            # Assumption A3: "every other December" is interpreted as even
-            # calendar years. This is an explicit schedule, not source-confirmed.
-            if date.month == 12 and date.day >= 1 and date.is_month_end:
-                if date.year % 2 == 0:
-                    trimmed = False
-                    core_actual = pd.Series(self._core_base(), dtype=float)
-
-            # TQQQ trim is triggered by the drifted core sleeve's own share,
-            # not its total-portfolio share. The target takes effect next open.
-            if not trimmed and core_actual.get("TQQQ", 0.0) >= 0.40:
-                trimmed = True
-                core_actual = pd.Series(self._core_base(trimmed=True), dtype=float)
-
+        for i, date in enumerate(dates):
+            next_date = closes.index[i + 1]
             hv = bool(high_vol.loc[date])
-            core = self._core_target(trimmed, hv)
-            r4 = self._r4_target(hv, bool(dip.loc[date]) if pd.notna(dip.loc[date]) else False)
+            dip_now = bool(dip.loc[date]) if pd.notna(dip.loc[date]) else False
+            next_r4_state = "high_vol" if hv else ("dip" if dip_now else "normal")
 
-            for asset, weight in core.items():
-                out.loc[date, asset] += 0.70 * weight
-            for asset, weight in r4.items():
-                out.loc[date, asset] += 0.30 * weight
+            # Track core-only drift to evaluate the 40% TQQQ/core trim using
+            # prices available at today's close.
+            if i > 0:
+                intraday = closes.loc[date, list(self.CORE_ASSETS)].div(opens.loc[date, list(self.CORE_ASSETS)])
+                core_at_close = core_actual * intraday
+                core_at_close /= core_at_close.sum()
+            else:
+                core_at_close = core_actual.copy()
+
+            # "Every other December" is anchored to even calendar years;
+            # last trading session of December, not calendar month-end day.
+            scheduled_reset = date in month_ends and date.month == 12 and date.year % 2 == 0
+            vol_flip = hv != core_vol_state
+            trim = (not hv) and core_at_close["TQQQ"] >= 0.40
+            core_event = scheduled_reset or vol_flip or trim
+            if core_event:
+                core_target = self._core_target(hv)
+                core_next_open = pd.Series(core_target, dtype=float)
+            else:
+                overnight_gap = opens.loc[next_date, list(self.CORE_ASSETS)].div(closes.loc[date, list(self.CORE_ASSETS)])
+                core_next_open = core_at_close * overnight_gap
+                core_next_open /= core_next_open.sum()
+
+            r4_event = next_r4_state != r4_state
+            if r4_event:
+                r4_target = self._r4_target(hv, dip_now)
+
+            if i == 0 or core_event or r4_event:
+                # A state flip creates a new target, executed at Open[t+1].
+                target = pd.Series(0.0, index=self.ALL_ASSETS)
+                for asset, weight in core_target.items():
+                    target[asset] += 0.70 * weight
+                for asset, weight in r4_target.items():
+                    target[asset] += 0.30 * weight
+                out.loc[date] = target
+            else:
+                # No flip: do not rebalance; carry the actual portfolio weights.
+                open_rel = opens.loc[next_date, list(self.ALL_ASSETS)].div(opens.loc[date, list(self.ALL_ASSETS)])
+                drifted = prior_total * open_rel
+                out.loc[date] = drifted / drifted.sum()
+
+            prior_total = out.loc[date].copy()
+            core_actual = core_next_open
+            core_vol_state = hv
+            r4_state = next_r4_state
 
         if not np.allclose(out.sum(axis=1).values, 1.0, atol=1e-10):
-            raise RuntimeError("Olympus target weights do not sum to 1.")
+            raise RuntimeError("Olympus drifted weights do not sum to 1.")
         if (out < -1e-12).any().any():
             raise RuntimeError("Olympus produced a short position.")
         return out
@@ -245,12 +266,10 @@ class Olympus(Algo):
         opens, closes = self.normalize_ohlc(ohlc)
         if len(opens) < 210:
             raise ValueError(f"Olympus requires at least 210 common OHLC sessions; got {len(opens)}.")
-        targets = self._daily_targets(closes)
-        # Open-to-open return on row t is Open[t+1] / Open[t].  B[t-1]
-        # was decided at Close[t-1], so AlgoResult's single shift applies it
-        # from Open[t] onward. Drop the final date (no next open to price).
+        # X[t] is Open[t+1]/Open[t]. B[t-1] applies over this interval;
+        # B[t] records the post-execution holdings at Open[t+1].
         X = opens.shift(-1).div(opens).iloc[:-1]
-        B = targets.reindex(X.index).fillna(0.0)
+        B = self._daily_weights(opens, closes).reindex(X.index).fillna(0.0)
         if not np.allclose(B.sum(axis=1).values, 1.0, atol=1e-10):
             raise RuntimeError("Olympus daily weights do not sum to 1.")
         result = AlgoResult(X, B, initial_wealth=initial_wealth)
