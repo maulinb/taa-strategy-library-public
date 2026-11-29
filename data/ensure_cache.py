@@ -157,6 +157,7 @@ BUILDERS = {
     "historical_us_rf_monthly.parquet": "pull_historical_us_rf.py",
     # --- SSRN 7116239: daily size/B-M quintiles and ten value-weighted industries ---
     "french_7116239_size_vw_daily.parquet": "pull_french_7116239_daily.py",
+    "french_7116239_size_ew_daily.parquet": "pull_french_7116239_daily.py",
     "french_7116239_beme_vw_daily.parquet": "pull_french_7116239_daily.py",
     "french_7116239_industry_vw_daily.parquet": "pull_french_7116239_daily.py",
     # --- French monthly 6-portfolio (2x3 size/B-M) panel (El Khatib &
