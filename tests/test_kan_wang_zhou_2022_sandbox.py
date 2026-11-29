@@ -42,13 +42,13 @@ def test_adjusted_psi_squared_zero_signal_is_zero():
 
 def test_sample_psi_squared_is_zero_for_equal_expected_returns():
     mu = np.array([0.01, 0.01, 0.01])
-    cov = np.array([[.04, .01, .005], [.01, .05, .008], [.005, .008, .03]])
+    cov = np.array([[0.04, 0.01, 0.005], [0.01, 0.05, 0.008], [0.005, 0.008, 0.03]])
     assert sample_psi_squared(mu, cov) == pytest.approx(0.0, abs=1e-12)
 
 
 def test_sample_psi_squared_matches_frontier_slope_definition():
-    mu = np.array([.01, .02, .015])
-    cov = np.array([[.04, .01, .005], [.01, .05, .008], [.005, .008, .03]])
+    mu = np.array([0.01, 0.02, 0.015])
+    cov = np.array([[0.04, 0.01, 0.005], [0.01, 0.05, 0.008], [0.005, 0.008, 0.03]])
     one = np.ones(3)
     inv = np.linalg.solve(cov, np.eye(3))
     mu_g = (one @ inv @ mu) / (one @ inv @ one)
@@ -66,14 +66,14 @@ def test_paper_combining_coefficient_matches_equations_20_to_23():
 
 def test_combining_weight_is_inversely_proportional_to_risk_aversion():
     args = (120, 10)
-    assert optimal_combining_coefficient(*args, 6.0, .25) == pytest.approx(
-        optimal_combining_coefficient(*args, 3.0, .25) / 2
+    assert optimal_combining_coefficient(*args, 6.0, 0.25) == pytest.approx(
+        optimal_combining_coefficient(*args, 3.0, 0.25) / 2
     )
 
 
 def test_zero_signal_strength_reduces_to_sample_gmv():
     mu = np.array([.01, .01, .01])
-    cov = np.array([[.04, .01, .005], [.01, .05, .008], [.005, .008, .03]])
+    cov = np.array([[0.04, 0.01, 0.005], [0.01, 0.05, 0.008], [0.005, 0.008, 0.03]])
     got = risky_only_two_fund_weights(mu, cov, risk_aversion=3.0, sample_size=30)
     v = np.linalg.solve(cov, np.ones(3))
     expected = v / v.sum()
@@ -82,8 +82,14 @@ def test_zero_signal_strength_reduces_to_sample_gmv():
 
 def test_risky_only_weights_fully_invested():
     mu = np.array([.01, .02, .015, .012])
-    cov = np.array([[.04, .01, .005, .002], [.01, .05, .008, .003],
-                    [.005, .008, .03, .004], [.002, .003, .004, .025]])
+    cov = np.array(
+        [
+            [0.04, 0.01, 0.005, 0.002],
+            [0.01, 0.05, 0.008, 0.003],
+            [0.005, 0.008, 0.03, 0.004],
+            [0.002, 0.003, 0.004, 0.025],
+        ]
+    )
     w = risky_only_two_fund_weights(mu, cov, risk_aversion=3.0, sample_size=40)
     assert w.sum() == pytest.approx(1.0, abs=1e-10)
 
@@ -104,7 +110,7 @@ def test_adjusted_psi_rejects_invalid_inputs():
 def test_rolling_weights_are_causal_and_use_full_window():
     rng = np.random.default_rng(19)
     idx = pd.period_range("2000-01", periods=150, freq="M")
-    r = pd.DataFrame(rng.normal(.005, .04, (150, 4)), index=idx, columns=list("ABCD"))
+    r = pd.DataFrame(rng.normal(0.005, 0.04, (150, 4)), index=idx, columns=list("ABCD"))
     w = rolling_ro2f_weights(r, window=24, risk_aversion=3)
     assert w.iloc[:23].isna().all().all()
     assert np.isfinite(w.iloc[23:].to_numpy()).all()
@@ -159,21 +165,22 @@ def test_turnover_drift_uses_total_returns_not_excess_returns():
 
 def test_transaction_cost_is_l1_turnover_times_bps_and_lagged_one_month():
     idx = pd.period_range("2000-01", periods=4, freq="M")
-    gross = pd.Series([.01, .02, .03, .04], index=idx, name="gross")
-    turnover = pd.Series([.5, .2, .1], index=idx[:3])
+    gross = pd.Series([0.01, 0.02, 0.03, 0.04], index=idx, name="gross")
+    turnover = pd.Series([0.5, 0.2, 0.1], index=idx[:3])
     net = apply_transaction_costs(gross, turnover, 10)
-    assert net.iloc[0] == pytest.approx(.01)
-    assert net.iloc[1] == pytest.approx(.02 - .5 * .001)
-    assert net.iloc[2] == pytest.approx(.03 - .2 * .001)
-    assert net.iloc[3] == pytest.approx(.04 - .1 * .001)
+    assert net.iloc[0] == pytest.approx(0.01)
+    assert net.iloc[1] == pytest.approx(0.02 - 0.5 * 0.001)
+    assert net.iloc[2] == pytest.approx(0.03 - 0.2 * 0.001)
+    assert net.iloc[3] == pytest.approx(0.04 - 0.1 * 0.001)
 
 
 def test_transaction_cost_rejects_negative_bps():
     idx = pd.period_range("2000-01", periods=2, freq="M")
-    gross = pd.Series([.01, .02], index=idx)
-    turnover = pd.Series([.5], index=idx[:1])
+    gross = pd.Series([0.01, 0.02], index=idx)
+    turnover = pd.Series([0.5], index=idx[:1])
     with pytest.raises(ValueError, match="cost_bps"):
         apply_transaction_costs(gross, turnover, -1)
+
 
 def test_ledoit_wolf_2004_shrinkage_is_symmetric_positive_definite_and_bounded():
     rng = np.random.default_rng(41)
@@ -191,7 +198,7 @@ def test_ledoit_wolf_2004_shrinkage_is_symmetric_positive_definite_and_bounded()
 
 def test_ledoit_wolf_2004_kwz_weights_remain_fully_invested():
     rng = np.random.default_rng(42)
-    sample = rng.normal(.005, .03, size=(60, 4))
+    sample = rng.normal(0.005, 0.03, size=(60, 4))
     cov = np.cov(sample, rowvar=False, ddof=0)
     shrunk, _ = ledoit_wolf_2004_covariance(sample, cov)
     weights = risky_only_two_fund_weights_with_covariance(
@@ -203,8 +210,9 @@ def test_ledoit_wolf_2004_kwz_weights_remain_fully_invested():
 def test_ledoit_wolf_2004_rolling_weights_are_causal():
     rng = np.random.default_rng(43)
     idx = pd.period_range("2000-01", periods=80, freq="M")
-    returns = pd.DataFrame(rng.normal(.004, .03, (80, 4)), index=idx,
-                           columns=list("ABCD"))
+    returns = pd.DataFrame(
+        rng.normal(0.004, 0.03, (80, 4)), index=idx, columns=list("ABCD")
+    )
     weights = rolling_ro2f_weights_lw2004(returns, window=24)
     assert weights.iloc[:23].isna().all().all()
     assert np.isfinite(weights.iloc[23:].to_numpy()).all()
@@ -244,7 +252,7 @@ def test_lw2017_rolling_weights_are_causal_and_fully_invested():
     check_date = idx[80]
     assert weights.loc[check_date].sum() == pytest.approx(1.0, abs=1e-8)
     changed = returns.copy()
-    changed.loc[idx[81]:] += 0.10
+    changed.loc[idx[81] :] += 0.10
     weights_changed = rolling_ro2f_weights_lw2017(changed, window=60)
     assert weights_changed.loc[check_date].to_numpy() == pytest.approx(
         weights.loc[check_date].to_numpy(), abs=1e-10
