@@ -217,6 +217,7 @@ def test_crsp_builder_accepts_case_insensitive_factor_headers_and_ignores_outsid
 def test_crsp_builder_defaults_to_common_share_codes():
     stocks, factors = _synthetic_crsp_inputs()
     preferred = stocks.loc[stocks["permno"] == 10000].copy()
+    preferred["permno"] = 20000
     preferred["shrcd"] = 12
     stocks = pd.concat([stocks, preferred], ignore_index=True)
     _, membership = build_crsp_volatility_decile_panel(
@@ -225,8 +226,10 @@ def test_crsp_builder_defaults_to_common_share_codes():
         start_date="1963-07-01",
         end_date="1963-12-31",
     )
-    assert 10000 not in set(membership["permno"])
-    assert set(membership["permno"]).issubset(set(stocks.loc[stocks["shrcd"].isin([10, 11]), "permno"]))
+    assert 20000 not in set(membership["permno"])
+    assert set(membership["permno"]).issubset(
+        set(stocks.loc[stocks["shrcd"].isin([10, 11]), "permno"])
+    )
 
 
 def test_crsp_builder_requires_share_code_column_for_default_common_share_filter():
