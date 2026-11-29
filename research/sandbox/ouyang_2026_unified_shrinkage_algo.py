@@ -33,7 +33,7 @@ DATASETS = {
     "size_bm": "french_ouyang_2026_size_bm_100_monthly.parquet",
     "size_investment": "french_ouyang_2026_size_investment_100_monthly.parquet",
 }
-METHODS = ("covariance", "unified", "unified_raw", "unified_cov", "unified_cov_raw")
+METHODS = ("mean", "weight", "covariance", "unified", "unified_raw", "unified_cov", "unified_cov_raw")
 
 
 def _month_end(frame: pd.DataFrame) -> pd.DataFrame:
@@ -177,6 +177,9 @@ if __name__ == "__main__":
     for dataset in DATASETS:
         for window in PAPER_WINDOWS:
             for method in METHODS:
+                # The paper leaves mean/weight entries blank when N >= T.
+                if method in {"mean", "weight"} and window <= 100:
+                    continue
                 for cost in PAPER_COSTS_BPS:
                     result = OuyangUnifiedShrinkage2026(
                         dataset=dataset,
