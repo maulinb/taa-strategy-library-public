@@ -6,6 +6,7 @@ on:
     paths:
       - "research/sandbox/sandbox_strategy_kan_wang_zhou_2022.py"
       - "research/sandbox/kan_wang_zhou_2022_algo.py"
+      - "research/sandbox/kan_wang_zhou_2022_timing_algo.py"
       - "data/pull_french_mom_deciles.py"
       - "data/ensure_cache.py"
       - "tests/test_kan_wang_zhou_2022_sandbox.py"
@@ -78,6 +79,25 @@ jobs:
                     f"long mean={long_exposure.mean():.3f}, "
                     f"short mean={short_exposure.mean():.3f}, "
                     f"max abs weight={w.abs().to_numpy().max():.3f}")
+          PY
+      - name: Smoke-test Kirby-Ostdiek timing comparator Algos
+        run: |
+          python - <<'PY'
+          from research.sandbox.kan_wang_zhou_2022_timing_algo import (
+              KirbyOstdiekTiming2022,
+              TIMING_MODES,
+          )
+          for mode in TIMING_MODES:
+              result = KirbyOstdiekTiming2022.from_registry(mode).run()
+              assert len(result.port_ret) > 0
+              assert (result.decision_weights.sum(axis=1) - 1.0).abs().max() < 1e-8
+              assert result.decision_weights.min().min() >= -1e-10
+              assert result.port_ret.index[0] > result.decision_weights.index[0]
+              print(
+                  f"{mode}: {len(result.port_ret)} OOS months, "
+                  f"mean turnover={result.mean_turnover:.4f}, "
+                  f"max weight={result.decision_weights.to_numpy().max():.4f}"
+              )
           PY
       - name: Run 10/20/50 bps cost sensitivity on the 120-month baseline
         run: |
