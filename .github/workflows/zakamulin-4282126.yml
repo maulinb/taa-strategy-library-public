@@ -8,6 +8,7 @@ on:
       - "research/sandbox/zakamulin_transaction_cost_trend.py"
       - "tests/test_zakamulin_transaction_cost_trend.py"
       - "data/ensure_cache.py"
+      - "data/pull_french_7116239_daily.py"
       - ".github/workflows/zakamulin-4282126.yml"
 
 permissions:
@@ -39,5 +40,6 @@ jobs:
           path: |
             research/sandbox/results/zakamulin_4282126_full_sample.csv
             research/sandbox/results/zakamulin_4282126_holdout.csv
+            research/sandbox/results/zakamulin_4282126_input_data_audit.csv
           if-no-files-found: error
           retention-days: 90
