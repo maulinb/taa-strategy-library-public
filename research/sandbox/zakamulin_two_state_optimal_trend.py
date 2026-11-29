@@ -960,6 +960,20 @@ def main() -> None:
     print("SSRN 4217513 theoretical MSM/ESMSM weight optimization")
     print(summary.to_string(float_format=lambda value: f"{value:.6f}"))
 
+    historical_panel = load_us_monthly_market_history()
+    calibration_summary, calibration_nb = estimate_pagan_sossounov_calibration(
+        historical_panel
+    )
+    calibration_summary.to_csv(
+        results_dir / "zakamulin_4217513_pagan_sossounov_summary.csv", index=False
+    )
+    calibration_nb.to_csv(
+        results_dir / "zakamulin_4217513_pagan_sossounov_nb_fits.csv", index=False
+    )
+    print("Pagan-Sossounov independently dated 1875-1974 state calibration")
+    print(calibration_summary.to_string(index=False, float_format=lambda value: f"{value:.6f}"))
+    print(calibration_nb.to_string(index=False, float_format=lambda value: f"{value:.6f}"))
+
     acf_scores, acf_weights = run_us_empirical_oos()
     acf_scores.to_csv(results_dir / "zakamulin_4217513_us_acf_diagnostic.csv", index=False)
     acf_weights.to_csv(results_dir / "zakamulin_4217513_us_acf_diagnostic_weights.csv", index=False)
