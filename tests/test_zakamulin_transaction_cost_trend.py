@@ -12,6 +12,7 @@ from research.sandbox.zakamulin_transaction_cost_trend import (
     smac_return_weights,
     theoretical_smac_grid,
     theoretical_trend_metrics,
+    optimize_theoretical_weights,
     _indicator_covariance_matrices,
 )
 
@@ -194,3 +195,15 @@ def test_theoretical_smac_search_reports_one_selected_fast_window_per_cost():
     assert set(grid["fast_return_window"]) == set(range(14))
     selected = grid.loc[grid["is_optimal"]].groupby("cost").size()
     assert selected.eq(1).all()
+
+
+def test_direct_optimizer_reproduces_paper_weight_shape_as_costs_rise():
+    expected_peak_lags = {0.0: 0, 0.0025: 6, 0.01: 9}
+    for tau, expected_peak in expected_peak_lags.items():
+        weights, metrics = optimize_theoretical_weights(tau, objective="sharpe")
+        assert len(weights) == 25
+        assert np.isclose(weights.sum(), 1.0, atol=1e-8)
+        assert np.isfinite(weights).all()
+        assert (weights > 0.0).all()
+        assert int(np.argmax(weights)) == expected_peak
+        assert np.isfinite(metrics["sharpe_after_cost"])
