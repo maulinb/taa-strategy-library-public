@@ -15,24 +15,30 @@ from research.sandbox.prepare_zhou_ssrn1656460_conditional_factors import (
 )
 
 
-def test_baker_wurgler_parser_computes_raw_and_orthogonalized_changes():
-    source = pd.DataFrame(
+def test_baker_wurgler_parser_requires_precomputed_change_index():
+    levels = pd.DataFrame(
         {
             "yearmo": [196501, 196502, 196503],
             "SENT": [0.10, 0.35, 0.20],
             "SENT_ORT": [0.05, 0.15, 0.10],
         }
     )
+    with pytest.raises(ValueError, match="Do not difference SENT/SENT_ORTH"):
+        parse_baker_wurgler_sentiment(levels)
+
+
+def test_baker_wurgler_parser_accepts_explicit_change_index():
+    source = pd.DataFrame(
+        {
+            "yearmo": [196501, 196502, 196503],
+            "DELTA_SENT": [0.01, -0.02, 0.03],
+            "DELTA_SENT_ORTH": [0.02, -0.01, 0.04],
+        }
+    )
     out = parse_baker_wurgler_sentiment(source)
-    assert list(out.columns) == [
-        "SentimentChange",
-        "SentimentChangeOrthogonalized",
-    ]
-    assert out.index[0] == pd.Timestamp("1965-01-01")
-    assert np.isnan(out.iloc[0, 0])
-    assert out.iloc[1, 0] == pytest.approx(0.25)
-    assert out.iloc[2, 0] == pytest.approx(-0.15)
-    assert out.iloc[1, 1] == pytest.approx(0.10)
+    assert out.iloc[0, 0] == pytest.approx(0.01)
+    assert out.iloc[1, 1] == pytest.approx(-0.01)
+
 
 
 @pytest.mark.parametrize("column", ["SENT_ORTH", "SENT⊥"])
