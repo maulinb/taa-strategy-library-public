@@ -76,7 +76,9 @@ def test_rolling_weights_use_only_trailing_window_and_are_decision_date_weights(
     assert weights.index[0] == x.index[39]
     changed_future = x.copy()
     changed_future.iloc[50:] += 0.5
-    weights_changed = rolling_unified_shrinkage_weights(changed_future, window=40, method="covariance", target_volatility=0.04)
+    weights_changed = rolling_unified_shrinkage_weights(
+        changed_future, window=40, method="covariance", target_volatility=0.04
+    )
     pd.testing.assert_frame_equal(weights.iloc[:11], weights_changed.iloc[:11])
 
 
