@@ -61,7 +61,7 @@ In code, `optimal_combining_coefficient` returns (	ilde c_t/gamma), i.e. the dir
 
 ## Validation
 
-**Latest focused workflow: passed.** The French source build succeeded with 1,197 monthly observations (January 1927–September 2026), ten columns, and zero sentinel cells. The source identifies its vintage as the 202609 CRSP database.
+**Latest focused workflow: passed (GitHub Actions run `46221528238`).** The French source build succeeded with 1,197 monthly observations (January 1927–September 2026), ten columns, and zero sentinel cells. The source identifies its vintage as the 202609 CRSP database.
 
 - 17/17 mathematical tests passed, covering Eq. 23's incomplete-beta adjustment, the sample frontier-slope statistic, the GMV limit, full-investment identity, sample-size restrictions, causal trailing window, one-month execution lag, Eq. 60 drift-adjusted turnover, and transaction-cost timing.
 - The Algo wrapper passed for all five paper windows. Every OOS weight vector summed to one within 1e-8, and each signal was applied to the following month.
@@ -106,7 +106,7 @@ This validates the core sample-covariance optimal-combining rule, source-data bu
 - Focused tests: `tests/test_kan_wang_zhou_2022_sandbox.py`
 - Workflow: `.github/workflows/test-kan-wang-zhou-2022.yml`
 
-## Return-pipeline audit (in progress)
+## Return-pipeline audit (completed for current 10-decile panel)
 
 Initial source inspection confirms:
 - French momentum decile returns are supplied in percent and divided by 100 once.
@@ -117,11 +117,18 @@ Initial source inspection confirms:
 
 A turnover drift bug was found and corrected during this audit: the earlier implementation drifted prior holdings using **excess** returns. Drifted portfolio weights must use the risky assets' **total** returns; the risk-free rate is not an asset-level return for the risky holdings. The Algo wrapper now passes the total French decile returns to Eq. 60 turnover, and a regression test verifies that using excess returns gives a different result when RF is nonzero. Consequently, the earlier reported Eq. 60 turnover values and transaction-cost sensitivity outputs are superseded and must be regenerated. This correction affects turnover/cost calculations, not the gross portfolio return stream.
 
-The focused workflow now prints mean/median/maximum gross leverage, mean long and short exposure, and maximum absolute constituent weight for each of the five estimation windows. These diagnostics are intended to determine whether the large CAGR and drawdowns are a genuine consequence of the paper's unconstrained risky-only portfolio rather than a units/timing error. Awaiting the new workflow run before drawing that conclusion.
+**Leverage diagnosis completed (run `46221528238`, 18/18 tests passed).** The extreme return path is not explained by a percent-conversion or execution-lag bug in the inspected pipeline. The risky-only optimizer itself is highly levered and short: mean gross leverage is 8.25x–11.71x across the five windows, with maxima from 12.75x to 36.15x. For h=120, average long exposure is 6.35x and average short exposure is 5.35x; the largest absolute single-decile weight reaches 8.08x. The long and short exposures differ by one because net investment remains one. These exposures explain why annualized CAGR can be 24%–35% while drawdowns are 68%–98%; they are not comparable to unlevered long-only TAA returns.
+
+Updated Eq.  60 turnover after switching the drift calculation to total asset returns is 1.9897, 1.5447, 1.3652, 1.2263, and 1.2215 for h=120 through h=600. The h=120 value is within about 1.3% of the secondary transcription's paper target 2.0157. Monthly CER and Sharpe are also close to the reported h=120 row (0.00914 vs 0.0098; 0.2446 vs 0.2521), supporting the formula/data pipeline but not proving exact replication because the current French vintage differs from the original.
+
+Transaction-cost sensitivity (monthly CER / monthly Sharpe) on the h=120 baseline: 10 bps = 0.00717 / 0.2258; 20 bps = 0.00517 / 0.2069; 50 bps = -0.00093 / 0.1495. For h=240: 10 bps = 0.00955 / 0.2493; 20 bps = 0.00796 / 0.2344; 50 bps = 0.00310 / 0.1897. At 50 bps the h=120 strategy's monthly CER turns negative. This is a material implementation-cost warning for a portfolio with very high turnover and leverage.
+
+The corrected turnover figures supersede the earlier values in this document.
 
 ## Next
 
-- Record CAGR, volatility, Sharpe, and drawdown for all five windows and compare the matching 10-momentum-portfolio results with the paper's table.
-- Verify the paper's turnover and transaction-cost convention, then add the stated 10/20/50 bps sensitivity without changing the gross strategy rule.
-- After the 10-portfolio baseline is reconciled, expand the same implementation to the remaining paper datasets and the stated MVN, t(5), and block-bootstrap simulation designs.
+- Obtain and validate the paper's remaining seven empirical datasets and reconstruct the paper's stated universes/sample windows. The current 10 French momentum deciles are only one of the eight data panels.
+- Verify all reported turnover and transaction-cost definitions directly against the primary PDF (the current table targets are independently transcribed secondary values).
+- Implement the paper's MVN, t(5), and block-bootstrap simulation designs, with seeded repeatable tests and table-level summaries.
+- Add gross/net exposure, leverage limits as optional *separate* risk-control variants (never silently change the paper-faithful baseline).
 - Keep the strategy in sandbox until the paper-period comparison and cost conventions are reconciled; do not tune away data-vintage differences.
