@@ -53,19 +53,18 @@ def _csv_text(archive_bytes: bytes) -> str:
         return archive.read(names[0]).decode("utf-8", errors="replace")
 
 
-def parse_value_weighted_daily_archive(
+def _parse_daily_block(
     archive_bytes: bytes,
-    selected_columns: list[str] | None = None,
+    selected_columns: list[str] | None,
+    section_marker: str,
+    label: str,
 ) -> pd.DataFrame:
-    """Parse the value-weighted daily block, optionally selecting exact columns."""
+    """Parse one named French daily-return block, optionally selecting columns."""
     text = _csv_text(archive_bytes).replace("\r", "")
     lines = text.splitlines()
-    marker = next(
-        (i for i, line in enumerate(lines) if "Average Value Weighted Returns -- Daily" in line),
-        None,
-    )
+    marker = next((i for i, line in enumerate(lines) if section_marker in line), None)
     if marker is None or marker + 1 >= len(lines):
-        raise ValueError("French archive has no value-weighted daily section.")
+        raise ValueError(f"French archive has no {label} daily section.")
 
     header = [item.strip() for item in lines[marker + 1].split(",")[1:]]
     while header and not header[-1]:
@@ -96,7 +95,7 @@ def parse_value_weighted_daily_archive(
         rows.append((date, values))
 
     if not rows:
-        raise ValueError("French value-weighted daily section parsed as empty.")
+        raise ValueError(f"French {label} daily section parsed as empty.")
     frame = pd.DataFrame(
         [values for _, values in rows],
         index=pd.DatetimeIndex([date for date, _ in rows], name="Date"),
@@ -106,6 +105,32 @@ def parse_value_weighted_daily_archive(
     if frame.index.has_duplicates:
         raise ValueError("French daily dates are duplicated.")
     return frame
+
+
+def parse_value_weighted_daily_archive(
+    archive_bytes: bytes,
+    selected_columns: list[str] | None = None,
+) -> pd.DataFrame:
+    """Parse the value-weighted daily block, optionally selecting exact columns."""
+    return _parse_daily_block(
+        archive_bytes,
+        selected_columns,
+        "Average Value Weighted Returns -- Daily",
+        "value-weighted",
+    )
+
+
+def parse_equal_weighted_daily_archive(
+    archive_bytes: bytes,
+    selected_columns: list[str] | None = None,
+) -> pd.DataFrame:
+    """Parse the equal-weighted daily block for source-parity diagnostics."""
+    return _parse_daily_block(
+        archive_bytes,
+        selected_columns,
+        "Average Equal Weighted Returns -- Daily",
+        "equal-weighted",
+    )
 
 
 def main() -> None:
@@ -121,6 +146,19 @@ def main() -> None:
             raise ValueError(f"{output_name}: quintile column order mismatch.")
         atomic_write_parquet(frame, output_path)
         print(f"wrote {output_name}: {frame.shape}, {frame.index[0].date()} -> {frame.index[-1].date()}")
+
+    # Diagnostic only: the 4282126 paper describes a value-weighted portfolio.
+    ew_output = DATA_DIR / "french_7116239_size_ew_daily.parquet"
+    if ew_output.exists() and ew_output.stat().st_size:
+        print("cache exists: french_7116239_size_ew_daily.parquet")
+    else:
+        archive = _fetch(BASE_URL + "Portfolios_Formed_on_ME_Daily_CSV.zip")
+        ew = parse_equal_weighted_daily_archive(archive, selected_columns=QUINTILE_COLUMNS)
+        atomic_write_parquet(ew, ew_output)
+        print(
+            "wrote french_7116239_size_ew_daily.parquet: "
+            f"{ew.shape}, {ew.index[0].date()} -> {ew.index[-1].date()}"
+        )
 
 
 if __name__ == "__main__":
