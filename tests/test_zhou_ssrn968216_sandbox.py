@@ -129,7 +129,6 @@ class TestZhouSSRN968216(unittest.TestCase):
         revised = gma_weights(changed, "SPY", 50, 100, price_col="PRICE", weight_bounds=(0.0, 1.0))
         pd.testing.assert_frame_equal(base.loc[:cutoff], revised.loc[:cutoff])
 
-
     def test_limited_liability_stops_at_total_loss(self):
         returns = pd.Series([0.02, -1.25, 0.05, -0.10])
         actual = apply_limited_liability(returns)
