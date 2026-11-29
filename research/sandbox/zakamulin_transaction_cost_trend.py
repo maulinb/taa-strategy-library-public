@@ -28,41 +28,28 @@ RF_PATH = ROOT / "data" / "french_rf_daily.parquet"
 SAMPLE_START = "1952-01-01"
 SAMPLE_END = "2021-12-31"
 SLOW_WINDOW = 25
-FAST_WINDOWS = tuple(range(0, 14))
+FAST_WINDOWS = tuple(range(1, 14))
 COST_GRID = tuple(sorted(set(np.round(np.arange(0.0, 0.01001, 0.001), 6).tolist()) | {0.0025, 0.0065, 0.0095}))
 TRADING_DAYS_PER_YEAR = 250
 THEORETICAL_COST_GRID = (0.0, 0.0025, 0.01)
 
 
 def sma_position(price: pd.Series, window: int) -> pd.Series:
-    """Close-t signal for an SMA using n return observations.
-
-    The equivalent price rule compares today's close with the average of
-    the last n+1 closes, as in the paper's return/price mapping.
-    """
-    if not isinstance(window, int) or window < 1:
-        raise ValueError("window must be an integer >= 1")
+    """Close-t signal for a price SMA of the stated window length."""
+    if not isinstance(window, int) or window < 2:
+        raise ValueError("window must be an integer >= 2")
     p = pd.to_numeric(price, errors="coerce").astype(float)
-    price_window = window + 1
-    average = p.rolling(price_window, min_periods=price_window).mean()
+    average = p.rolling(window, min_periods=window).mean()
     return (p > average).astype(float).where(average.notna()).rename("position_signal")
 
 
 def sma_crossover_position(price: pd.Series, fast: int, slow: int = SLOW_WINDOW) -> pd.Series:
-    """Close-t signal for an SMA crossover in return-window units.
-
-    A return window of n observations maps to n+1 observed prices. The
-    paper permits s=0; that special case is the single slow SMA rule.
-    """
-    if not isinstance(fast, int) or not isinstance(slow, int) or fast < 0 or slow <= fast:
-        raise ValueError("Require integer windows with 0 <= fast < slow.")
-    if fast == 0:
-        return sma_position(price, slow).rename("position_signal")
+    """Close-t signal for price SMA crossover windows (s,l), 1 <= s < l."""
+    if not isinstance(fast, int) or not isinstance(slow, int) or fast < 1 or slow <= fast:
+        raise ValueError("Require integer price windows with 1 <= fast < slow.")
     p = pd.to_numeric(price, errors="coerce").astype(float)
-    fast_window = fast + 1
-    slow_window = slow + 1
-    fast_average = p.rolling(fast_window, min_periods=fast_window).mean()
-    slow_average = p.rolling(slow_window, min_periods=slow_window).mean()
+    fast_average = p.rolling(fast, min_periods=fast).mean()
+    slow_average = p.rolling(slow, min_periods=slow).mean()
     return (fast_average > slow_average).astype(float).where(slow_average.notna()).rename("position_signal")
 
 
@@ -329,13 +316,20 @@ def theoretical_trend_metrics(
 
 
 def smac_return_weights(fast: int, slow: int = 25) -> np.ndarray:
-    """Paper Eq. (6) return weights for SMAC(s,l); s=0 is SMA(l)."""
-    if not 0 <= fast < slow:
-        raise ValueError("Require 0 <= fast < slow.")
-    lags = np.arange(slow, dtype=float)
-    weights = (slow - lags) / (slow + 1.0)
-    if fast > 0:
-        weights[:fast] -= (fast - lags[:fast]) / (fast + 1.0)
+    """Return weights for price-window SMAC(s,l), using n-1 return lags.
+
+    A standard price SMA(n), which includes today's price, corresponds to
+    the paper's I_SMA(n-1) return indicator. Hence SMAC(1,25) is exactly
+    the 25-day SMA rule and uses 24 return lags.
+    """
+    if not 1 <= fast < slow:
+        raise ValueError("Require 1 <= fast < slow.")
+    n_slow = slow - 1
+    n_fast = fast - 1
+    lags = np.arange(n_slow, dtype=float)
+    weights = (n_slow - lags) / (n_slow + 1.0)
+    if n_fast > 0:
+        weights[:n_fast] -= (n_fast - lags[:n_fast]) / (n_fast + 1.0)
     return weights / weights.sum()
 
 
@@ -347,7 +341,7 @@ def theoretical_smac_grid(
     rows = []
     for tau in costs:
         candidates = []
-        for fast in range(14):
+        for fast in range(1, 14):
             metrics = theoretical_trend_metrics(
                 smac_return_weights(fast, 25), phi, acf, tau
             )
@@ -377,8 +371,8 @@ def optimize_theoretical_weights(
     starts = [
         phi / phi.sum(),
         np.sin(np.pi * np.arange(1, order + 1) / (order + 1)),
-        smac_return_weights(order // 2, order),
-        smac_return_weights(0, order),
+        np.pad(smac_return_weights(order // 2, order), (0, 1)),
+        np.pad(smac_return_weights(1, order), (0, 1)),
     ]
     starts = [np.asarray(x, dtype=float) / np.sum(x) for x in starts]
     best = None
@@ -457,12 +451,14 @@ def run_backtest_grid(
             training_stats = performance_stats(training, rf.reindex(training.index))
             training_candidates.append((training_stats["excess_sharpe"], fast))
 
-        # Paper-style historical optimization: select s on the entire 1952-2021
-        # sample, allowing s=0 (the 25-return SMA) through s=13.
+        # Paper-style historical optimization: select s in 1..13 on the
+        # entire 1952-2021 sample, then report the full-sample result.
         selected_full_fast = max(full_candidates, key=lambda item: item[0])[1]
-        full_names = ["buy_hold", "sma_25"]
-        if selected_full_fast > 0:
-            full_names.append(f"sma_crossover_{selected_full_fast}_25")
+        full_names = [
+            "buy_hold",
+            "sma_25",
+            f"sma_crossover_{selected_full_fast}_25",
+        ]
         for name in full_names:
             result = apply_position_and_costs(risky, rf, signals[name], tau)
             stats = performance_stats(result["net_return"], rf)
@@ -471,16 +467,10 @@ def run_backtest_grid(
                     "cost": tau,
                     "strategy": name,
                     "selected_fast_window": (
-                        selected_full_fast
-                        if name == "sma_25" and selected_full_fast == 0
-                        else selected_full_fast if name.startswith("sma_crossover") else np.nan
+                        selected_full_fast if name.startswith("sma_crossover") else np.nan
                     ),
                     "selection_sample": (
-                        "full_1952_2021"
-                        if name.startswith("sma_crossover") or (
-                            name == "sma_25" and selected_full_fast == 0
-                        )
-                        else "not_applicable"
+                        "full_1952_2021" if name.startswith("sma_crossover") else "not_applicable"
                     ),
                     **stats,
                     "average_daily_turnover": float(result["turnover"].mean()),
@@ -491,12 +481,8 @@ def run_backtest_grid(
         # Separate chronological robustness: choose s on 1952-1986 only,
         # freeze it, and evaluate 1987-2021 without re-optimizing.
         selected_training_fast = max(training_candidates, key=lambda item: item[0])[1]
-        holdout_name = (
-            "sma_25" if selected_training_fast == 0
-            else f"sma_crossover_{selected_training_fast}_25"
-        )
         holdout = apply_position_and_costs(
-            risky, rf, signals[holdout_name], tau
+            risky, rf, signals[f"sma_crossover_{selected_training_fast}_25"], tau
         ).loc[test_start:]
         holdout_rows.append(
             {
