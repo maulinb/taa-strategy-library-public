@@ -61,6 +61,7 @@ The empirical tables distinguish unrestricted Raw variants from projected varian
 - Risky asset weights may be negative and net risky exposure need not equal one; the residual is the risk-free sleeve.
 - Transaction costs use drifted pre-trade risky weights, total asset returns, and the paper's L1 convention. Initial deployment is treated as a cash-to-target rebalance.
 - Data vintage is the current Ken French Data Library CRSP vintage, not necessarily the vintage available to the authors. Results are a close methodological replication only if sample, portfolio panel, and return vintage are reconciled.
+- Sample-start reconciliation is open: the public 100 Size/BM panel begins July 1926, but the public 100 Size/Investment panel begins July 1963. A 240-month rolling window therefore cannot produce an OOS start in July 1963 for the latter panel. The implementation must not claim the paper's reported OOS start until the authors' source data/sample convention is established.
 
 ## Repository implementation
 
