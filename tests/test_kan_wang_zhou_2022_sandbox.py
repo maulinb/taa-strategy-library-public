@@ -232,7 +232,7 @@ def test_lw2017_covariance_is_spd_symmetric_and_scale_equivariant():
 
 def test_lw2017_rolling_weights_are_causal_and_fully_invested():
     rng = np.random.default_rng(2022)
-    idx = pd.date_range("2000-01-31", periods=150, freq="M")
+    idx = pd.date_range("2000-01-31", periods=150, freq="ME")
     returns = pd.DataFrame(
         rng.normal(0.001, 0.02, size=(150, 4)),
         index=idx,
