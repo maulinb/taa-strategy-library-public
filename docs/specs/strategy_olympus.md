@@ -25,7 +25,7 @@ The repository uses next-session OPEN execution:
 1. Calculate signals using the close of session *t* only.
 2. Execute any resulting rebalance at the open of session *t+1*.
 3. Measure returns open-to-open. A close-*t* signal cannot earn the return before the next open.
-4. Core and R4 are tracked as separate sleeves. A sleeve drifts between its own signal flips; a flip rebalances that sleeve only.
+4. Core and R4 are tracked as separate sleeves. Each sleeve's asset weights drift between its own signal flips; the aggregate 70/30 capital split also drifts with the sleeves' relative returns. A flip rebalances that sleeve only.
 5. Turnover is calculated at the next open from prior holdings, the open-to-open price move, and the new target. The 10 bps cost is applied once, multiplicatively, to portfolio returns, including initial deployment.
 
 This differs from BestFolio's published same-day-close backtest. Its result must not be used as the expected return of this next-open implementation.
