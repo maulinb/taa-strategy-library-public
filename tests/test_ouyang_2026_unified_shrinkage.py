@@ -22,6 +22,43 @@ def _returns(seed=17, t=100, n=6):
     )
 
 
+
+def test_m_and_k_match_paper_equations_26_to_31():
+    x = _returns(t=120, n=8)
+    mu = x.mean().to_numpy()
+    sigma = x.cov().to_numpy()
+    n, t, lam = len(mu), len(x), 0.002
+    one = np.ones(n)
+    a_inv = np.linalg.inv(sigma + lam * np.eye(n))
+    zeta = np.trace(sigma @ a_inv) / t
+    correction = 1.0 - zeta
+    m_expected = np.array(
+        [mu @ a_inv @ mu - zeta / correction, one @ a_inv @ mu, one @ mu / n]
+    )
+    k_expected = np.array(
+        [
+            [
+                mu @ a_inv @ sigma @ a_inv @ mu / correction**2,
+                one @ a_inv @ sigma @ a_inv @ mu / correction**2,
+                one @ sigma @ a_inv @ mu / (n * correction),
+            ],
+            [
+                one @ a_inv @ sigma @ a_inv @ mu / correction**2,
+                one @ a_inv @ sigma @ a_inv @ one / correction**2,
+                one @ sigma @ a_inv @ one / (n * correction),
+            ],
+            [
+                one @ sigma @ a_inv @ mu / (n * correction),
+                one @ sigma @ a_inv @ one / (n * correction),
+                one @ sigma @ one / n**2,
+            ],
+        ]
+    )
+    m, k, got_zeta = _lambda_components(mu, sigma, lam, t)
+    np.testing.assert_allclose(m, m_expected, rtol=1e-10, atol=1e-12)
+    np.testing.assert_allclose(k, k_expected, rtol=1e-10, atol=1e-12)
+    assert got_zeta == pytest.approx(zeta, rel=1e-12)
+
 def test_unified_component_moments_are_finite_and_symmetric():
     x = _returns(t=120, n=8)
     mu = x.mean().to_numpy()
