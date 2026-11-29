@@ -41,25 +41,29 @@ def test_baker_wurgler_parser_accepts_explicit_change_index():
 
 
 
-@pytest.mark.parametrize("column", ["SENT_ORTH", "SENT⊥"])
-def test_baker_wurgler_parser_accepts_published_orthogonalized_aliases(column):
+@pytest.mark.parametrize(
+    "orth_column", ["DELTA_SENT_ORTH", "SENT_ORTH_CHANGE", "DSENT_ORTH"]
+)
+def test_baker_wurgler_parser_accepts_explicit_orthogonalized_change_aliases(
+    orth_column,
+):
     source = pd.DataFrame(
         {
             "YEARMO": [200001, 200002, 200003],
-            "SENT": [0.1, 0.2, 0.4],
-            column: [0.05, 0.08, 0.12],
+            "DELTA_SENT": [0.01, 0.02, 0.03],
+            orth_column: [0.05, 0.08, 0.12],
         }
     )
     out = parse_baker_wurgler_sentiment(source)
-    assert out["SentimentChangeOrthogonalized"].iloc[1] == pytest.approx(0.03)
-    assert out["SentimentChangeOrthogonalized"].iloc[2] == pytest.approx(0.04)
+    assert out["SentimentChangeOrthogonalized"].iloc[1] == pytest.approx(0.08)
+    assert out["SentimentChangeOrthogonalized"].iloc[2] == pytest.approx(0.12)
 
 
-def test_baker_wurgler_parser_rejects_missing_orthogonalized_series():
+def test_baker_wurgler_parser_rejects_incomplete_change_index():
     source = pd.DataFrame(
-        {"YEARMO": [200001, 200002], "SENT": [0.1, 0.2]}
+        {"YEARMO": [200001, 200002], "DELTA_SENT": [0.1, 0.2]}
     )
-    with pytest.raises(ValueError, match="orthogonalized sentiment series"):
+    with pytest.raises(ValueError, match="both raw and orthogonalized"):
         parse_baker_wurgler_sentiment(source)
 
 
