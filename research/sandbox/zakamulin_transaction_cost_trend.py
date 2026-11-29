@@ -112,7 +112,7 @@ def apply_position_and_costs(
 
 
 def performance_stats(returns: pd.Series, rf: pd.Series) -> dict[str, float]:
-    """Daily performance metrics with 252 trading days per year."""
+    """Daily performance metrics with the paper's 250 trading days per year."""
     r = pd.to_numeric(returns, errors="coerce").dropna()
     risk_free = pd.to_numeric(rf, errors="coerce").reindex(r.index)
     if r.empty:
