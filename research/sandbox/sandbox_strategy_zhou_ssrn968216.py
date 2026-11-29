@@ -190,9 +190,12 @@ def daily_strategy_returns(
     gross_relative = relatives.mul(held).sum(axis=1, min_count=2)
     gross = gross_relative - 1.0
     if transaction_cost_bps:
-        drifted = held.mul(relatives).div(gross_relative, axis=0)
+        positive_wealth = gross_relative.gt(0.0)
+        drifted = held.mul(relatives).div(
+            gross_relative.where(positive_wealth), axis=0
+        )
         turnover = (targets - drifted).abs().sum(axis=1) / 2.0
-        turnover = turnover.where(gross_relative.notna(), 0.0)
+        turnover = turnover.where(positive_wealth, 0.0)
         gross = gross - turnover * (transaction_cost_bps / 10000.0)
     return apply_limited_liability(gross).rename("gma_return")
 
