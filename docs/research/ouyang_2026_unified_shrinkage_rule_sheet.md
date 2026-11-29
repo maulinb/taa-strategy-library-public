@@ -116,7 +116,7 @@ These are primary-paper targets, not results from our implementation. The sample
 - Weights are applied one month after their decision date.
 - Risky asset weights may be negative and net risky exposure need not equal one; the residual is the risk-free sleeve.
 - Transaction costs use drifted pre-trade risky weights, total asset returns, and the paper's L1 convention. Initial deployment is treated as a cash-to-target rebalance.
-- The paper's Table 4 labels the U.S. OOS period July 1963–December 2025, while Section 7.1 requires a common Tmax=240-month warm-up. The public French Size/Investment panel starts in July 1963, so it cannot produce a July 1963 OOS start without pre-1963 input data. Our public-data implementation follows Section 7.1 and begins OOS after the 240-month warm-up (approximately July 1983); matching Table 4's date label requires the authors' pre-1963 Size/Investment input panel or clarification. The data vintage is the current Ken French Data Library CRSP vintage, not necessarily the vintage available to the authors.
+- The paper's Table 4 labels the U.S. OOS period July 1963–December 2025, while Section 7.1 requires a common Tmax=240-month warm-up. The public French Size/BM 100-portfolio panel becomes complete in July 1943, providing exactly 240 months through June 1963; the implementation now preserves that pre-OOS history and can start Size/BM OOS in July 1963. The public Size/Investment 100-portfolio panel begins in July 1963, so its 240-month warm-up forces OOS to begin in July 1983. Matching Table 4's July 1963 label for Size/Investment requires pre-1963 source data or clarification. The data vintage is the current Ken French Data Library CRSP vintage, not necessarily the vintage available to the authors.
 
 ## Repository implementation
 
@@ -132,3 +132,12 @@ No production registry entry is added.
 ## Target-volatility unit clarification — PDF page 42
 
 Section 7.1 uses monthly return panels and explicitly sets \(w^\top \hat{\Sigma} w = 0.04^2\). The 4% target is therefore a **per-month portfolio standard deviation**, not an annualized 4% target. The implementation's `target_volatility=0.04` is on the same monthly scale as the sample covariance; annualization is applied separately when reporting Sharpe ratios. Existing equation-level tests assert the resulting monthly estimated volatility equals 0.04.
+
+
+## U.S. OOS alignment correction — 2026-11-29
+
+The earlier U.S. runner truncated both panels to July 1963 **before** computing the common 240-month warm-up. This incorrectly discarded the 1943-07–1963-06 Size/BM training history and delayed its first OOS return to July 1983. The loader now preserves the full available panel history through December 2025; the runner applies the paper's July 1963 OOS reporting floor only after rolling weights are computed. Thus:
+- Size/BM: complete panel starts July 1943; 240-month warm-up ends June 1963; first OOS return July 1963.
+- Size/Investment: public panel starts July 1963; 240-month warm-up ends June 1983; first OOS return July 1983.
+
+Turnover, gross exposure, maximum short weight, and transaction-cost summaries are now restricted to decisions that actually govern OOS holding months. The final December 2025 decision is excluded because it would govern January 2026, outside the reported sample. Focused regression tests cover preservation of pre-OOS Size/BM data, the OOS cutoff, and decision-to-holding-month turnover alignment.
