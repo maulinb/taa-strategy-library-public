@@ -233,7 +233,12 @@ def test_nb4_transition_matrix_uses_paper_phase_self_and_advance_probabilities()
         mean_bull_duration_months=4.0 / bull_success,
         mean_bear_duration_months=4.0 / bear_success,
     )
-    transition = expanded_state_transition_matrix(q=4, s=4, parameters=parameters)
+    transition = expanded_state_transition_matrix(
+        q=4,
+        s=4,
+        mean_bull_duration=parameters.mean_bull_duration_months,
+        mean_bear_duration=parameters.mean_bear_duration_months,
+    )
     assert transition.shape == (8, 8)
     for i in range(4):
         assert np.isclose(transition[i, i], 1.0 - bull_success)
