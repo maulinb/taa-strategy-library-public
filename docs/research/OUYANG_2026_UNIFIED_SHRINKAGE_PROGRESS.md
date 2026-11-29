@@ -82,7 +82,7 @@ The executable runner iterates over 2 U.S. panels × 4 estimation windows × 3 m
 
 ## Equal-weight benchmark grid correction — 2026-11-29
 
-The runner now includes a fourth strategy, `naive_equal_weight`, in addition to Covariance, Unified, and Unified-Cov. It is volatility-targeted from the trailing sample covariance and uses the same common warm-up, next-month execution, drift-aware turnover, and transaction-cost assumptions. The resulting grid is 2 U.S. panels × 4 lookback windows × 4 strategies × 3 cost levels = **180 combinations**. The 72-combination count documented earlier referred to the pre-benchmark runner and is superseded.
+The runner added `naive_equal_weight` to the original Covariance, Unified, and Unified-Cov subset. At that stage the grid was 2 U.S. panels × 4 lookback windows × 4 strategies × 3 cost levels = **96 combinations**. This subset was subsequently expanded to the full feasible shrinkage-family grid below.
 
 
 ## Full feasible shrinkage-variant grid — 2026-11-29
