@@ -1,67 +1,108 @@
 import numpy as np
 import pandas as pd
 import pytest
+from scipy.special import betainc, betaln
 
 from research.sandbox.sandbox_strategy_kan_wang_zhou_2022 import (
-    apply_next_period_weights, optimal_combining_coefficient,
-    risky_only_two_fund_weights, rolling_ro2f_weights,
+    adjusted_psi_squared, apply_next_period_weights, optimal_combining_coefficient,
+    risky_only_two_fund_weights, rolling_ro2f_weights, sample_psi_squared,
 )
 
 
-def test_paper_combining_coefficient_matches_kappa2_h2():
-    t, n, gamma, psi = 120, 10, 3.0, 0.25
-    kappa2 = ((t-n)*(t-n-3))/(gamma*t*(t-2))
-    h2 = psi/(psi+(n-1)/t)
-    assert optimal_combining_coefficient(t,n,gamma,psi) == pytest.approx(kappa2*h2)
+def test_adjusted_psi_squared_matches_paper_equation_23():
+    t, n, psi = 120, 10, 0.25
+    a, b = (n - 1) / 2, (t - n + 1) / 2
+    x = psi / (1 + psi)
+    incomplete_beta = np.exp(betaln(a, b)) * betainc(a, b, x)
+    expected = (((t - n - 1) * psi - (n - 1)) / t
+                + 2 * psi ** ((n - 1) / 2) * (1 + psi) ** (-(t - 2) / 2)
+                / (t * incomplete_beta))
+    assert adjusted_psi_squared(psi, t, n) == pytest.approx(expected)
+
+
+def test_adjusted_psi_squared_zero_signal_is_zero():
+    assert adjusted_psi_squared(0.0, 120, 10) == pytest.approx(0.0)
+
+
+def test_sample_psi_squared_is_zero_for_equal_expected_returns():
+    mu = np.array([0.01, 0.01, 0.01])
+    cov = np.array([[.04, .01, .005], [.01, .05, .008], [.005, .008, .03]])
+    assert sample_psi_squared(mu, cov) == pytest.approx(0.0, abs=1e-12)
+
+
+def test_sample_psi_squared_matches_frontier_slope_definition():
+    mu = np.array([.01, .02, .015])
+    cov = np.array([[.04, .01, .005], [.01, .05, .008], [.005, .008, .03]])
+    one = np.ones(3)
+    inv = np.linalg.solve(cov, np.eye(3))
+    mu_g = (one @ inv @ mu) / (one @ inv @ one)
+    d = mu - mu_g * one
+    expected = d @ inv @ d
+    assert sample_psi_squared(mu, cov) == pytest.approx(expected)
+
+
+def test_paper_combining_coefficient_matches_equations_20_to_23():
+    t, n, gamma, psi_a = 120, 10, 3.0, 0.25
+    kappa = ((t - n) * (t - n - 3)) / (t * (t - 2))
+    c_tilde = kappa * psi_a / (psi_a + (n - 1) / t)
+    assert optimal_combining_coefficient(t, n, gamma, psi_a) == pytest.approx(c_tilde / gamma)
+
+
+def test_combining_weight_is_inversely_proportional_to_risk_aversion():
+    args = (120, 10)
+    assert optimal_combining_coefficient(*args, 6.0, .25) == pytest.approx(
+        optimal_combining_coefficient(*args, 3.0, .25) / 2
+    )
 
 
 def test_zero_signal_strength_reduces_to_sample_gmv():
-    mu = np.array([.01,.02,.015])
-    cov = np.array([[.04,.01,.005],[.01,.05,.008],[.005,.008,.03]])
-    got = risky_only_two_fund_weights(mu,cov,3.0,0.0,sample_size=30)
-    v = np.linalg.solve(cov,np.ones(3)); expected=v/v.sum()
-    np.testing.assert_allclose(got.to_numpy(),expected)
+    mu = np.array([.01, .01, .01])
+    cov = np.array([[.04, .01, .005], [.01, .05, .008], [.005, .008, .03]])
+    got = risky_only_two_fund_weights(mu, cov, risk_aversion=3.0, sample_size=30)
+    v = np.linalg.solve(cov, np.ones(3))
+    expected = v / v.sum()
+    np.testing.assert_allclose(got.to_numpy(), expected)
 
 
 def test_risky_only_weights_fully_invested():
-    mu=np.array([.01,.02,.015,.012])
-    cov=np.array([[.04,.01,.005,.002],[.01,.05,.008,.003],
-                  [.005,.008,.03,.004],[.002,.003,.004,.025]])
-    w=risky_only_two_fund_weights(mu,cov,3.0,.3,sample_size=40)
-    assert w.sum()==pytest.approx(1.0,abs=1e-10)
-    v=np.linalg.solve(cov,np.ones(4)); wg=v/v.sum()
-    assert (w-wg).sum()==pytest.approx(0.0,abs=1e-10)
+    mu = np.array([.01, .02, .015, .012])
+    cov = np.array([[.04, .01, .005, .002], [.01, .05, .008, .003],
+                    [.005, .008, .03, .004], [.002, .003, .004, .025]])
+    w = risky_only_two_fund_weights(mu, cov, risk_aversion=3.0, sample_size=40)
+    assert w.sum() == pytest.approx(1.0, abs=1e-10)
 
 
-@pytest.mark.parametrize("t,n",[(13,10),(20,17),(10,10)])
-def test_coefficient_rejects_invalid_small_sample(t,n):
-    with pytest.raises(ValueError,match="T > N"):
-        optimal_combining_coefficient(t,n,3.0,.2)
+@pytest.mark.parametrize("t,n", [(13, 10), (20, 17), (10, 10)])
+def test_coefficient_rejects_invalid_small_sample(t, n):
+    with pytest.raises(ValueError, match="T > N"):
+        optimal_combining_coefficient(t, n, 3.0, .2)
 
 
-def test_coefficient_rejects_invalid_inputs():
-    with pytest.raises(ValueError): optimal_combining_coefficient(120,10,0,.2)
-    with pytest.raises(ValueError): optimal_combining_coefficient(120,10,3,-.1)
+def test_adjusted_psi_rejects_invalid_inputs():
+    with pytest.raises(ValueError):
+        adjusted_psi_squared(-.1, 120, 10)
+    with pytest.raises(ValueError):
+        adjusted_psi_squared(.2, 13, 10)
 
 
-def test_rolling_weights_are_causal():
-    rng=np.random.default_rng(19)
-    idx=pd.period_range("2000-01",periods=150,freq="M")
-    r=pd.DataFrame(rng.normal(.005,.04,(150,4)),index=idx,columns=list("ABCD"))
-    psi=pd.Series(.2,index=idx)
-    w=rolling_ro2f_weights(r,psi,window=24,risk_aversion=3)
-    assert w.iloc[:24].isna().all().all()
-    assert np.isfinite(w.iloc[24:].to_numpy()).all()
-    r2=r.copy(); r2.iloc[30:]+=5
-    w2=rolling_ro2f_weights(r2,psi,window=24,risk_aversion=3)
-    pd.testing.assert_frame_equal(w.iloc[:30],w2.iloc[:30])
+def test_rolling_weights_are_causal_and_use_full_window():
+    rng = np.random.default_rng(19)
+    idx = pd.period_range("2000-01", periods=150, freq="M")
+    r = pd.DataFrame(rng.normal(.005, .04, (150, 4)), index=idx, columns=list("ABCD"))
+    w = rolling_ro2f_weights(r, window=24, risk_aversion=3)
+    assert w.iloc[:23].isna().all().all()
+    assert np.isfinite(w.iloc[23:].to_numpy()).all()
+    r2 = r.copy()
+    r2.iloc[31:] += 5
+    w2 = rolling_ro2f_weights(r2, window=24, risk_aversion=3)
+    pd.testing.assert_frame_equal(w.iloc[:31], w2.iloc[:31])
 
 
 def test_application_lags_weights_one_period():
-    idx=pd.period_range("2000-01",periods=5,freq="M")
-    r=pd.DataFrame({"A":[.1,.2,-.1,0,.05],"B":[0,.1,.1,-.1,.02]},index=idx)
-    w=pd.DataFrame({"A":[.5]*5,"B":[.5]*5},index=idx)
-    got=apply_next_period_weights(r,w)
+    idx = pd.period_range("2000-01", periods=5, freq="M")
+    r = pd.DataFrame({"A": [.1, .2, -.1, 0, .05], "B": [0, .1, .1, -.1, .02]}, index=idx)
+    w = pd.DataFrame({"A": [.5] * 5, "B": [.5] * 5}, index=idx)
+    got = apply_next_period_weights(r, w)
     assert np.isnan(got.iloc[0])
-    assert got.iloc[1]==pytest.approx(.15)
-    assert got.iloc[2]==pytest.approx(0)
+    assert got.iloc[1] == pytest.approx(.15)
+    assert got.iloc[2] == pytest.approx(0.0)
