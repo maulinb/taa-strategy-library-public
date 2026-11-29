@@ -70,3 +70,11 @@ The executable runner iterates over 2 U.S. panels × 4 estimation windows × 3 m
 - Added a regression test for both Unified and Unified-Raw to verify that the diagnostic matches the objective evaluated at the returned `lambda_1`.
 - Commits: `37a299c` (estimator correction), `bd9844d` (regression test).
 - Validation remains pending because GitHub Actions is queued; no pytest or empirical-grid pass is claimed.
+
+## 2026-11-29 — Equal-weight benchmark added to replication grid
+
+- Added a rolling 1/N risky-portfolio benchmark to the U.S. replication runner. Like the paper strategies, it uses the same 240-month common warm-up, each requested trailing estimation window, 4% ex-ante volatility scaling, next-month holding convention, drift-aware L1 turnover, and 0/10/20 bp cost grid.
+- The benchmark uses only the trailing sample covariance available at each decision date. It is not a buy-and-hold equal-weight portfolio and does not use future returns.
+- Added a test for positive/equal-weight allocations, 4% estimated volatility, common OOS start, and prefix invariance when future observations are altered.
+- Commits: `17c516b` (runner benchmark), `2e916ac` (benchmark test).
+- This is a benchmark extension, not a reported empirical result; the full data build/backtest and pytest remain unverified until the queued workflow executes.
