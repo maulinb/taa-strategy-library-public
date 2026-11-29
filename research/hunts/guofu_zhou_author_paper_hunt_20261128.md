@@ -162,6 +162,6 @@ The first focused run, [46228646462](https://github.com/maulinb/taa-strategy-lib
 - Fixed a self-dependency cycle in \`.github/workflows/test-zhou-1656460.yml\` so the conditional-predictor build now follows the size-proxy build and the backtest waits for both artifacts.
 - Restored the intended monthly predictor carry-forward until the next monthly observation; the test explicitly expects the latest released value to remain available in later months.
 - Added missing NumPy import to the public predictor builder and bounded retry/backoff for slow public source downloads.
-- The latest focused workflow is queued. The CRSP volatility-decile builder is present, but licensed CRSP data remains unavailable; French size-decile proxy is not the paper's primary sample.
+- Follow-up workflow [46236143174](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46236143174) now passes the focused tests and rebuilds the French size-decile proxy; the public conditional-predictor download/alignment job is in progress. The CRSP volatility-decile builder is present, but licensed CRSP data remains unavailable; French size-decile proxy is not the paper's primary sample.
 
 All work remains committed directly to \`main\`; no branches or PRs were created.
