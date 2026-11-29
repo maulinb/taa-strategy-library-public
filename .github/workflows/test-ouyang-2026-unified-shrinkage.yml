@@ -34,28 +34,21 @@ jobs:
       - name: Build French 100-portfolio panels
         run: |
           python -m pip install pyarrow
-          python data/pull_french_ouyang_2026.py
+          # Size/BM has a genuine -99.99 source sentinel in ME9 BM8 (July 1953).
+          # Keep the 100-asset panel intact; run the independently complete Size/Investment panel.
+          python data/pull_french_ouyang_2026.py --dataset size_investment
           python data/pull_french_ff3_monthly.py
           python - <<'PY'
           import pandas as pd
-          for name, start in (
-              ("french_ouyang_2026_size_bm_100_monthly.parquet", "1943-07-31"),
-              ("french_ouyang_2026_size_investment_100_monthly.parquet", "1963-07-31"),
-          ):
-              frame = pd.read_parquet("data/" + name)
-              assert frame.shape[1] == 100, (name, frame.shape)
-              if name == "french_ouyang_2026_size_bm_100_monthly.parquet":
-                  assert pd.Timestamp("1926-07-31") <= frame.index[0] <= pd.Timestamp(start), (
-                      name,
-                      frame.index[0],
-                  )
-              else:
-                  assert frame.index[0] == pd.Timestamp(start), (name, frame.index[0])
-              assert frame.index.is_unique and frame.index.is_monotonic_increasing
-              assert frame.index.equals(pd.date_range(frame.index[0], frame.index[-1], freq="ME"))
-              assert frame.index[-1] >= pd.Timestamp("2025-12-31")
-              assert not frame.isna().any().any()
-              print(name, frame.shape, frame.index.min(), frame.index.max())
+          name = "french_ouyang_2026_size_investment_100_monthly.parquet"
+          frame = pd.read_parquet("data/" + name)
+          assert frame.shape[1] == 100, (name, frame.shape)
+          assert frame.index[0] == pd.Timestamp("1963-07-31"), (name, frame.index[0])
+          assert frame.index.is_unique and frame.index.is_monotonic_increasing
+          assert frame.index.equals(pd.date_range(frame.index[0], frame.index[-1], freq="ME"))
+          assert frame.index[-1] >= pd.Timestamp("2025-12-31")
+          assert not frame.isna().any().any()
+          print(name, frame.shape, frame.index.min(), frame.index.max())
           ff3 = pd.read_parquet("data/french_ff3_monthly.parquet")
           assert {"Mkt-RF", "SMB", "HML", "RF"}.issubset(ff3.columns)
           assert ff3.index[0] == pd.Timestamp("1926-07-01")
@@ -88,7 +81,7 @@ jobs:
           python - <<'PY'
           from research.sandbox.ouyang_2026_unified_shrinkage_algo import OuyangUnifiedShrinkage2026
           result = OuyangUnifiedShrinkage2026(
-              dataset="size_bm", window=60, method="unified_cov", transaction_cost_bps=10
+              dataset="size_investment", window=60, method="unified_cov", transaction_cost_bps=10
           ).run()
           assert len(result.port_ret) > 0
           assert result.port_ret.index[0] > result.decision_weights.index[0]
@@ -106,8 +99,8 @@ jobs:
           PY
       - name: Run focused tests
         run: python -m pytest -q tests/test_ouyang_2026_unified_shrinkage.py
-      - name: Run U.S. 100-portfolio rolling cost grid
-        run: python research/sandbox/run_ouyang_2026_unified_shrinkage_backtest.py
+      - name: Run Size/Investment U.S. 100-portfolio rolling cost grid
+        run: python research/sandbox/run_ouyang_2026_unified_shrinkage_backtest.py --dataset size_investment
       - name: Upload Ouyang U.S. results
         uses: actions/upload-artifact@v4
         with:
@@ -122,8 +115,8 @@ jobs:
           name: ouyang-2026-unified-shrinkage-international-results
           path: research/hunts/ouyang_2026_unified_shrinkage_international_results.csv
           if-no-files-found: error
-      - name: Run Unified-Cov lambda-bound sensitivity grid
-        run: python research/sandbox/run_ouyang_2026_lambda_sensitivity.py
+      - name: Run Size/Investment Unified-Cov lambda-bound sensitivity grid
+        run: python research/sandbox/run_ouyang_2026_lambda_sensitivity.py --dataset size_investment
       - name: Upload lambda-bound sensitivity results
         uses: actions/upload-artifact@v4
         with:
@@ -136,7 +129,6 @@ jobs:
           import pandas as pd
           from research.sandbox.sandbox_strategy_ouyang_2026_unified_shrinkage import unified_shrinkage_weights
           for name in (
-              "french_ouyang_2026_size_bm_100_monthly.parquet",
               "french_ouyang_2026_size_investment_100_monthly.parquet",
           ):
               panel = pd.read_parquet("data/" + name).tail(120)
