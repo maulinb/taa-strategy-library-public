@@ -37,9 +37,11 @@ The module uses sample standard deviation (ddof=1) for rolling Sharpe. Confirm t
 
 - Full text reviewed: yes.
 - Allocator and decision-weight builder added: yes.
-- Focused tests authored: yes; execution pending.
-- Full 12-dataset French data pipeline: pending.
-- Paper OOS table reproduction: pending.
+- Focused tests authored: yes; execution pending for the latest theta-calibration revision.
+- Full 12-dataset French monthly data pipeline: implemented in `data/pull_french_softmax_monthly.py`; validation/backtest workflow is queued.
+- Paper OOS table reproduction: implemented for all 12 datasets; latest empirical results pending the workflow artifact.
+- The dedicated Jan 1931-Jun 1963 theta calibration on datasets 1-6 is now implemented with the paper's 120-month rolling window and a theta grid including 25.
+- The full July 1973-Dec 2024 theta sensitivity across all 12 datasets is also implemented to reproduce Figure 1's average Sharpe/turnover curves.
 - Costs: report turnover and a separate cost sensitivity; do not silently deduct costs absent a clearly specified baseline cost assumption.
 - Production registry: unchanged.
 
@@ -51,3 +53,12 @@ This is a cross-sectional allocator within each French characteristic-sorted uni
 The exact 12 monthly value-weighted French portfolio panels are built by `data/pull_french_softmax_monthly.py`; the coverage matrix is `research/hunts/zakamulin_5539560_data_coverage_manifest.md`. Existing exact outputs are reused if readable and dimensionally valid. Daily French panels are deliberately not aggregated as substitutes because daily-formed and monthly-formed portfolios differ in formation/reconstitution timing. Existing 6-portfolio size/BM is also not a substitute for the paper's 25-portfolio size/BM universe. Existing FF3/FF5 monthly factor caches supply the RF series, subject to unit/date/vintage parity checks.
 
 A focused parser test and a separate data-builder workflow were added. Current local ignored-cache coverage cannot be inferred from GitHub's tracked tree; the workflow reports the actual cache reuse/download decisions and uploads the resulting panels as an artifact. No full repository CI is required for this data step.
+
+## Theta calibration and Figure 1 replication — 2026-11-29
+
+The backtest runner now distinguishes two separate paper procedures:
+
+1. **Parameter calibration:** January 1931-June 1963, datasets 1-6 only, 120-month rolling estimation, grid theta = 1, 10, 20, 25, 30, 40, ..., 110. The paper selects theta=25 as a Sharpe/turnover trade-off, not as the maximum-Sharpe point.
+2. **Figure 1 sensitivity:** July 1973-December 2024, all 12 datasets, same rolling 120-month window and theta grid; reports average/median Sharpe and average one-way turnover.
+
+Both paths use only prior 120-month observations and apply decisions to the following month. The calibration runner truncates its input panel at its evaluation end date, so it does not even calculate post-June-1963 decisions during calibration. The workflow artifact now includes the two calibration CSVs and two OOS sensitivity CSVs.
