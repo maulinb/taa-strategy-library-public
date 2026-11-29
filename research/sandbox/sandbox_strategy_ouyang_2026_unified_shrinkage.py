@@ -13,6 +13,7 @@ broad log-grid relative to average sample variance and refine around the best
 grid point. This search convention is exposed in diagnostics and is not
 claimed to be a paper-specified parameter.
 """
+
 from __future__ import annotations
 
 import numpy as np
