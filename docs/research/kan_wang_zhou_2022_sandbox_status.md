@@ -107,12 +107,14 @@ The LW2017 implementation includes the semicircle-kernel density/Hilbert estimat
 
 ### Kirby–Ostdiek reward-to-risk timing rules (new formula layer)
 
-The paper's Section 3.6.3 comparator rules are also implemented as independent, pure functions:
+The paper's Section 3.6 comparator rules are also implemented as independent, pure functions:
+- KOVT, Eq. (55): normalized inverse conditional variance.
+- Generalized KOVT, Eq. (56), with eta in {1, 2, 4}.
 - KORT, Eq. (57): normalized (max(mu_i,t, 0) / sigma2_i,t)^eta.
 - Generalized KORT, Eq. (58), with eta in {1, 2, 4}.
 - KOBT, Eq. (59): uses the positive cross-factor average beta in place of the conditional mean; the paper's empirical specification uses Carhart four-factor betas.
 
-These functions accept supplied conditional-mean/variance panels or factor-beta panels. They deliberately do not fabricate the paper's conditional-moment or beta estimation procedure. A causal rolling Carhart beta estimator and the exact maximum-likelihood conditional-moment construction still need to be extracted and implemented before these formula functions can be wrapped as fully paper-faithful Algo strategies. They are formula-level sandbox components, not complete empirical replications.
+These functions accept supplied conditional-mean/variance panels or factor-beta panels. They deliberately do not fabricate the paper's conditional-moment or beta estimation procedure. The paper identifies the mean as a maximum-likelihood conditional-mean estimate and the KOBT betas as Carhart four-factor betas; the exact estimation windows and time-varying conditional-moment construction still need to be extracted and implemented before these formula functions can be wrapped as fully paper-faithful Algo strategies. They are formula-level sandbox components, not complete empirical replications.
 
 No production registration is proposed. Strict focused tests, formatting, and code quality are still being rerun after the latest estimator and timing-rule additions.
 
