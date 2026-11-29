@@ -162,3 +162,34 @@ def test_crsp_builder_combines_delisting_returns_when_available():
         ].iloc[0]
     )
     assert panel[f"DECILE_{decile}"].iloc[1] < panel[f"DECILE_{decile}_PRICE"].iloc[1]
+
+def test_crsp_builder_accepts_case_insensitive_factor_headers_and_ignores_outside_sample_gaps():
+    stocks, factors = _synthetic_crsp_inputs()
+    factors = factors.rename(
+        columns={
+            "RF": "rf",
+            "Mkt-RF": "mkt-rf",
+            "SMB": "smb",
+            "HML": "hml",
+            "Mom": "mom",
+        }
+    ).reset_index(names="Date")
+    outside = pd.DataFrame(
+        {
+            "Date": [pd.Timestamp("1962-12-31")],
+            "rf": [np.nan],
+            "mkt-rf": [np.nan],
+            "smb": [np.nan],
+            "hml": [np.nan],
+            "mom": [np.nan],
+        }
+    )
+    factors = pd.concat([outside, factors], ignore_index=True)
+    panel, _ = build_crsp_volatility_decile_panel(
+        stocks,
+        factors,
+        start_date="1963-07-01",
+        end_date="1964-12-31",
+        factor_scale=100.0,
+    )
+    assert np.isclose(panel["Mkt-RF"].iloc[0], 0.0005)
