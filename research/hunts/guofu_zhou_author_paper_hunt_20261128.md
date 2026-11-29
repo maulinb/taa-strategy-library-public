@@ -165,3 +165,6 @@ The first focused run, [46228646462](https://github.com/maulinb/taa-strategy-lib
 - Follow-up workflow [46236143174](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46236143174) now passes the focused tests and rebuilds the French size-decile proxy; the public conditional-predictor download/alignment job is in progress. The CRSP volatility-decile builder is present, but licensed CRSP data remains unavailable; French size-decile proxy is not the paper's primary sample.
 
 All work remains committed directly to \`main\`; no branches or PRs were created.
+
+### 2013 conditional-data download reliability — 2026-11-29 follow-up
+The Pastor–Stambaugh liquidity input now uses Lubos Pastor's Chicago Booth faculty mirror rather than the older Wharton URL, which was stalling in hosted CI. The Chicago Booth mirror is also referenced by the current public tidyfinance downloader. The new focused workflow will validate the revised source alongside the Baker–Wurgler and FRED inputs.
