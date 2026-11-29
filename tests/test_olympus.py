@@ -18,13 +18,14 @@ class TestOlympus(unittest.TestCase):
         self.assertEqual(got, [False, True, True, True, False, False, True])
 
     def test_core_weights_sum_and_no_short(self):
-        for trimmed in (False, True):
-            for high in (False, True):
-                w = Olympus._core_target(trimmed, high)
-                self.assertAlmostEqual(sum(w.values()), 1.0)
-                self.assertTrue(all(v >= 0 for v in w.values()))
-        self.assertAlmostEqual(Olympus._core_target(True, False)["TQQQ"], 0.20)
-        self.assertAlmostEqual(Olympus._core_target(True, False)["AVUV"], 0.25)
+        for high in (False, True):
+            w = Olympus._core_target(high)
+            self.assertAlmostEqual(sum(w.values()), 1.0)
+            self.assertTrue(all(v >= 0 for v in w.values()))
+        self.assertAlmostEqual(Olympus._core_target(False)["TQQQ"], 0.20)
+        self.assertAlmostEqual(Olympus._core_target(False)["AVUV"], 0.20)
+        self.assertAlmostEqual(Olympus._core_target(True)["TQQQ"], 0.0)
+        self.assertAlmostEqual(Olympus._core_target(True)["KMLM"], 0.30)
 
     def test_r4_states(self):
         normal = Olympus._r4_target(False, False)
@@ -42,8 +43,8 @@ class TestOlympus(unittest.TestCase):
         tickers = list(Olympus.ALL_ASSETS) + ["QQQ"]
         cols = pd.MultiIndex.from_product([tickers, ["open", "high", "low", "close", "volume"]])
         data = pd.DataFrame(index=idx, columns=cols, dtype=float)
-        for ticker in tickers:
-            base = 100.0 + np.arange(len(idx)) * 0.02
+        for j, ticker in enumerate(tickers):
+            base = 100.0 + np.arange(len(idx)) * 0.02 * (j + 1)
             for field in ["open", "high", "low", "close"]:
                 data[(ticker, field)] = base
             data[(ticker, "volume")] = 1_000_000
@@ -56,6 +57,9 @@ class TestOlympus(unittest.TestCase):
         pd.testing.assert_series_equal(res.X["TQQQ"], expected, check_names=False)
         self.assertEqual(res.execution, "signal_close_to_next_session_open; open_to_open_returns")
         self.assertTrue(np.allclose(res.B.sum(axis=1), 1.0))
+        # With no signal flip, holdings drift rather than being rebalanced
+        # back to the original fixed target every session.
+        self.assertFalse(np.allclose(res.B.iloc[0].values, res.B.iloc[1].values))
 
 
 if __name__ == "__main__":
