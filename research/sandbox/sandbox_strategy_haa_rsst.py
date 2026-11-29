@@ -32,7 +32,8 @@ WHEN IT WORKS / WHEN IT DOESN'T:
 PAPER-UNIQUE ITEMS:
   Month-end 13612U = arithmetic mean of 1, 3, 6 and 12 month total returns.
   Risk-on requires both SPY and TIP momentum > 0. Risk-off selects whichever
-  of IEF/BIL has the higher 13612U momentum. US risk-on weight is 100% RSST.
+  of IEF/BIL has the higher positive 13612U momentum; if neither is positive,
+  BIL is selected. US risk-on weight is 100% RSST.
   UCITS risk-on weights are 50% DBPG.DE and 50% DBMF.L. Monthly decisions are
   made at the last trading day and executed next trading day by the framework.
   DBMF.L listing and live-only history are explicit implementation limits.
@@ -168,11 +169,12 @@ class HAAReturnStacking(Algo):
                 for ticker, weight in self.risk_on_weights.items():
                     weights.loc[date, ticker] = weight
             else:
-                # The source says to choose the better-momentum defensive
-                # asset; unlike some HAA code variants, do not add an
-                # undocumented positive-momentum requirement here.
+                # Match the repository's established HAA-Simple engine:
+                # choose the highest-momentum defensive asset only when its
+                # momentum is positive; otherwise fall back to BIL.
                 defensive = row.loc[list(self.DEFENSIVE_ASSETS)].astype(float)
-                chosen = defensive.idxmax()
+                best_defensive = defensive.idxmax()
+                chosen = best_defensive if defensive[best_defensive] > 0.0 else "BIL"
                 weights.loc[date, chosen] = 1.0
 
         active = weights.dropna(how="all")
