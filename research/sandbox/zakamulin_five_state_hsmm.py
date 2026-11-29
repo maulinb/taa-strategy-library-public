@@ -37,7 +37,7 @@ from data.ensure_cache import ensure_cache
 from result import AlgoResult
 
 ROOT = Path(__file__).resolve().parents[2]
-DATA_PATH = ROOT / "data" / "GSPC_daily.csv"
+DATA_PATH = ROOT / "data" / "shiller_sp500_price_monthly.csv"
 TRAIN_START = "1957-01-01"
 OOS_START = "1985-01-31"
 OOS_END = "2026-12-31"
@@ -60,6 +60,7 @@ MODE_REGISTRY = {
     "zakamulin_3678004_bull_crash": "Bull states plus crash/correction dip-buy exposure",
     "zakamulin_3678004_bull_only": "Bull-state posterior exposure; cash in both bear states",
     "zakamulin_3678004_regular_bear_filter": "Cash only in regular bear state; buy crash/correction",
+    "zakamulin_3678004_two_state": "Two-state Poisson HSMM bull-probability benchmark",
     "zakamulin_3678004_buy_hold": "Buy and hold",
 }
 
@@ -341,6 +342,13 @@ def map_five_state_roles(model: dict) -> dict[str, int]:
     }
 
 
+
+def map_two_state_roles(model: dict) -> dict[str, int]:
+    """Map two latent states to bear (lower mean) and bull (higher mean)."""
+    order = np.argsort(np.asarray(model["means"]))
+    return {"regular_bear": int(order[0]), "bull": int(order[-1])}
+
+
 def state_correct_decoding_pct(returns: np.ndarray, model: dict) -> float:
     """Paper's in-sample segment-sign diagnostic; never used as a live signal."""
     x = np.asarray(returns, dtype=float)
@@ -385,21 +393,32 @@ def build_decision_weights(
         train = r.loc[pd.Timestamp(TRAIN_START) : train_end]
         if len(train) < min_train_months:
             continue
-        model = fit_poisson_hsmm(train.to_numpy(), n_states=N_STATES, seed=3678004 + year)
-        roles = map_five_state_roles(model)
+        n_states = 2 if mode == "zakamulin_3678004_two_state" else N_STATES
+        model = fit_poisson_hsmm(train.to_numpy(), n_states=n_states, seed=3678004 + year)
+        roles = map_two_state_roles(model) if n_states == 2 else map_five_state_roles(model)
         history = r.loc[pd.Timestamp(TRAIN_START) : r.index[r.index.year == year][-1]]
         probs = filter_poisson_hsmm(history.to_numpy(), model)
         current_dates = history.index[history.index.year == year]
         p = probs[-len(current_dates) :]
-        role_probs = {
-            name: p[:, state] for name, state in roles.items()
-        }
-        p_bull = role_probs["low_vol_bull"] + role_probs["high_vol_bull"]
-        p_bear = role_probs["regular_bear"]
-        p_bubble = role_probs["bubble"]
-        p_crash = role_probs["crash_correction"]
+        if n_states == 2:
+            p_bear = p[:, roles["regular_bear"]]
+            p_bull = p[:, roles["bull"]]
+            p_bubble = np.zeros(len(p))
+            p_crash = np.zeros(len(p))
+            p_low_bull = p_bull
+            p_high_bull = np.zeros(len(p))
+        else:
+            role_probs = {name: p[:, state] for name, state in roles.items()}
+            p_bull = role_probs["low_vol_bull"] + role_probs["high_vol_bull"]
+            p_bear = role_probs["regular_bear"]
+            p_bubble = role_probs["bubble"]
+            p_crash = role_probs["crash_correction"]
+            p_low_bull = role_probs["low_vol_bull"]
+            p_high_bull = role_probs["high_vol_bull"]
 
-        if mode == "zakamulin_3678004_bull_only":
+        if mode == "zakamulin_3678004_two_state":
+            exposure = p_bull
+        elif mode == "zakamulin_3678004_bull_only":
             exposure = p_bull + p_bubble
         elif mode == "zakamulin_3678004_regular_bear_filter":
             exposure = 1.0 - p_bear
@@ -410,11 +429,11 @@ def build_decision_weights(
         exposure = np.clip(exposure, 0.0, 1.0)
         weights.loc[current_dates, "MARKET"] = exposure
         weights.loc[current_dates, "CASH"] = 1.0 - exposure
-        diagnostics.loc[current_dates, "p_low_vol_bull"] = role_probs["low_vol_bull"]
+        diagnostics.loc[current_dates, "p_low_vol_bull"] = p_low_bull
         diagnostics.loc[current_dates, "p_regular_bear"] = p_bear
         diagnostics.loc[current_dates, "p_bubble"] = p_bubble
         diagnostics.loc[current_dates, "p_crash_correction"] = p_crash
-        diagnostics.loc[current_dates, "p_high_vol_bull"] = role_probs["high_vol_bull"]
+        diagnostics.loc[current_dates, "p_high_vol_bull"] = p_high_bull
         diagnostics.loc[current_dates, "selected_market_exposure"] = exposure
         diagnostics.loc[current_dates, "training_end"] = train_end
         diagnostics.loc[current_dates, "correct_decoding_pct"] = state_correct_decoding_pct(
@@ -436,22 +455,32 @@ class ZakamulinFiveStateHSMM(Algo):
         self.mode = mode
 
     @staticmethod
-    def load_monthly_returns() -> pd.Series:
-        ensure_cache("GSPC_daily.csv")
-        daily = pd.read_csv(DATA_PATH, parse_dates=["Date"]).set_index("Date").sort_index()
-        column = "GSPC" if "GSPC" in daily.columns else daily.columns[0]
-        prices = pd.to_numeric(daily[column], errors="coerce").dropna()
-        monthly = prices.resample("ME").last().dropna()
-        returns = np.log(monthly).diff().dropna()
-        returns = returns.loc[TRAIN_START:OOS_END]
-        returns.name = "GSPC_log_return"
-        return returns
+    def load_monthly_inputs() -> tuple[pd.Series, pd.Series, pd.Series]:
+        ensure_cache("shiller_sp500_price_monthly.csv")
+        frame = pd.read_csv(DATA_PATH, parse_dates=["Date"]).set_index("Date").sort_index()
+        if not {"P", "D"}.issubset(frame.columns):
+            raise ValueError("Shiller monthly cache must contain P and D columns.")
+        prices = pd.to_numeric(frame["P"], errors="coerce")
+        dividends = pd.to_numeric(frame["D"], errors="coerce")
+        log_returns = np.log(prices).diff()
+        market_total = (prices + dividends / 12.0).div(prices.shift(1)) - 1.0
+        if "Rate" in frame.columns:
+            rf = pd.to_numeric(frame["Rate"], errors="coerce") / 1200.0
+        else:
+            rf = pd.Series(0.0, index=frame.index)
+        rf = rf.fillna(0.0)
+        common = log_returns.dropna().index.intersection(market_total.dropna().index)
+        common = common[(common >= pd.Timestamp(TRAIN_START)) & (common <= pd.Timestamp(OOS_END))]
+        log_returns = log_returns.loc[common].rename("SP500_price_log_return")
+        market_total = market_total.loc[common].rename("SP500_total_return_proxy")
+        rf = rf.reindex(common).rename("RF")
+        return log_returns, market_total, rf
 
     def run_daily_direct(self, prices_daily=None):
-        log_returns = self.load_monthly_returns()
+        log_returns, market_total, rf = self.load_monthly_inputs()
         weights, diagnostics = build_decision_weights(log_returns, self.mode)
         relatives = pd.DataFrame(
-            {"MARKET": np.exp(log_returns), "CASH": 1.0},
+            {"MARKET": 1.0 + market_total, "CASH": 1.0 + rf},
             index=log_returns.index,
         )
         result = AlgoResult(relatives, weights.reindex(relatives.index))
