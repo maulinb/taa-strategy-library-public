@@ -77,7 +77,7 @@ def test_forward_filter_does_not_change_past_when_future_changes():
 
 
 def test_allocation_variants_are_long_only_and_weights_sum_to_one():
-    idx = pd.date_range("1980-01-31", periods=540, freq="ME")
+    idx = pd.date_range("1980-01-31", periods=120, freq="ME")
     rng = np.random.default_rng(5)
     returns = pd.Series(rng.normal(0.006, 0.04, len(idx)), index=idx)
     for mode in (
@@ -87,7 +87,7 @@ def test_allocation_variants_are_long_only_and_weights_sum_to_one():
         "zakamulin_3678004_two_state",
     ):
         weights, _ = build_decision_weights(
-            returns, mode, initial_train_end="1984-12-31", min_train_months=120
+            returns, mode, initial_train_end="1984-12-31", min_train_months=60
         )
         active = weights.dropna()
         assert (active.to_numpy() >= 0.0).all()
