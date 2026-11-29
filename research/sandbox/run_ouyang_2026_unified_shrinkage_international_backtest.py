@@ -14,7 +14,6 @@ from research.sandbox.ouyang_2026_unified_shrinkage_algo import (
     paper_turnover,
 )
 from research.sandbox.run_ouyang_2026_unified_shrinkage_backtest import (
-    METHODS,
     _metrics,
     available_methods_for_window,
     rolling_equal_weight_benchmark,
