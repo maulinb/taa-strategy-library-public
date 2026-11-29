@@ -9,7 +9,9 @@ on:
       - docs/literature/ssrn-5511318.pdf
       - research/paper_text/ssrn-5511318.txt
       - research/sandbox/sandbox_strategy_ssrn5511318.py
+      - strategy_sharpe_ratio_stop_reentry.py
       - tests/test_ssrn5511318_sandbox.py
+      - tests/test_sharpe_ratio_stop_reentry.py
   workflow_dispatch:
 
 concurrency:
@@ -32,8 +34,8 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -r requirements.txt -r requirements-dev.txt
-      - name: Run focused tests
-        run: python -m pytest tests/test_ssrn5511318_sandbox.py -q
+      - name: Run focused production and research tests
+        run: python -m pytest tests/test_sharpe_ratio_stop_reentry.py tests/test_ssrn5511318_sandbox.py -q
       - name: Build daily index/RF panel and run rolling five-year backtest
         run: |
           set -o pipefail
