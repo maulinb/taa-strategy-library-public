@@ -185,8 +185,10 @@ def daily_strategy_returns(
     return gross.rename("gma_return")
 
 
-def performance(returns: pd.Series) -> dict[str, float]:
-    """CAGR, annualized volatility/Sharpe, and initial-wealth maximum drawdown."""
+def performance(
+    returns: pd.Series, risk_free_returns: pd.Series | None = None
+) -> dict[str, float]:
+    """CAGR, volatility, excess-return Sharpe, and initial-wealth drawdown."""
     r = pd.to_numeric(returns, errors="coerce").dropna()
     if r.empty:
         return {"cagr": np.nan, "vol_ann": np.nan, "sharpe": np.nan, "maxdd": np.nan}
@@ -194,7 +196,17 @@ def performance(returns: pd.Series) -> dict[str, float]:
     years = len(r) / 252.0
     cagr = float(wealth.iloc[-1] ** (1.0 / years) - 1.0) if years > 0 and wealth.iloc[-1] > 0 else np.nan
     vol = float(r.std(ddof=1) * np.sqrt(252.0)) if len(r) > 1 else np.nan
-    sharpe = float(r.mean() * 252.0 / vol) if vol and np.isfinite(vol) and vol > 0 else np.nan
+    if risk_free_returns is None:
+        excess = r
+    else:
+        excess = r - pd.to_numeric(risk_free_returns, errors="coerce").reindex(r.index)
+        excess = excess.dropna()
+    excess_vol = float(excess.std(ddof=1) * np.sqrt(252.0)) if len(excess) > 1 else np.nan
+    sharpe = (
+        float(excess.mean() * 252.0 / excess_vol)
+        if excess_vol and np.isfinite(excess_vol) and excess_vol > 0
+        else np.nan
+    )
     drawdown = wealth / wealth.cummax().clip(lower=1.0) - 1.0
     return {"cagr": cagr, "vol_ann": vol, "sharpe": sharpe, "maxdd": float(drawdown.min())}
 
@@ -244,20 +256,84 @@ class EstimatedGeneralizedMATiming(Algo):
 
 
 def main() -> None:
-    candidates = [
+    live_candidates = [
+        os.path.join(ROOT, "research", "sandbox", "data", "zhou_zhu_qiang_2012_spy_live.csv"),
+        os.path.join(ROOT, "data", "zhou_zhu_qiang_2012_spy_live.csv"),
+    ]
+    historical_candidates = [
         os.path.join(ROOT, "research", "sandbox", "data", "ssrn_968216_daily.csv"),
         os.path.join(ROOT, "data", "ssrn_968216_daily.csv"),
     ]
-    path = next((p for p in candidates if os.path.exists(p)), None)
+    path = next((p for p in live_candidates if os.path.exists(p)), None)
+    is_live = path is not None
     if path is None:
-        print("Missing input: CSV with Date, SPY, RF total-return price indices.")
+        path = next((p for p in historical_candidates if os.path.exists(p)), None)
+    if path is None:
+        print("Missing input: live SPY panel or CSV with Date, SPY and RF total-return indices.")
         print("See docs/research/ssrn_968216_rule_sheet.md.")
         return
+
     panel = pd.read_csv(path, parse_dates=["Date"]).set_index("Date")
-    EstimatedGeneralizedMATiming().run(panel, log_progress=False)
-    stats = performance(daily_strategy_returns(panel))
-    print("Loaded %s (%s rows)" % (path, len(panel)))
-    print("CAGR={cagr:.2%} Sharpe={sharpe:.3f} MaxDD={maxdd:.2%} Vol={vol_ann:.2%}".format(**stats))
+    asset_col = "ASSET_TR" if "ASSET_TR" in panel.columns else "SPY"
+    price_col = "PRICE" if "PRICE" in panel.columns else None
+    rf_returns = panel["RF"].pct_change(fill_method=None)
+    start_date, end_date = panel.index.min().date(), panel.index.max().date()
+    print("Loaded %s (%s rows; %s -> %s)" % (path, len(panel), start_date, end_date))
+
+    print("strategy,bounds,cost_bps,CAGR,Sharpe,MaxDD,Volatility")
+    for label, bounds in (
+        ("paper-unconstrained", None),
+        ("long-only-overlay", (0.0, 1.0)),
+    ):
+        result = EstimatedGeneralizedMATiming(
+            asset_col=asset_col,
+            lookback=200,
+            min_observations=252,
+            price_col=price_col,
+            weight_bounds=bounds,
+        ).run(panel, log_progress=False)
+        for cost_bps in (0.0, 10.0, 25.0, 50.0):
+            returns = daily_strategy_returns(
+                panel,
+                asset_col=asset_col,
+                lookback=200,
+                min_observations=252,
+                price_col=price_col,
+                weight_bounds=bounds,
+                transaction_cost_bps=cost_bps,
+            )
+            stats = performance(returns, risk_free_returns=rf_returns)
+            print(
+                "{},{},{:.0f},{:.2%},{:.3f},{:.2%},{:.2%}".format(
+                    label,
+                    "unbounded" if bounds is None else "0..1",
+                    cost_bps,
+                    stats["cagr"],
+                    stats["sharpe"],
+                    stats["maxdd"],
+                    stats["vol_ann"],
+                )
+            )
+
+    signal_prices = panel[price_col] if price_col is not None else panel[asset_col]
+    asset_returns = panel[asset_col].pct_change(fill_method=None)
+    ma_signal = geometric_ma_signal(signal_prices, 200).shift(1).fillna(0.0)
+    ma_returns = ma_signal * asset_returns + (1.0 - ma_signal) * rf_returns
+    for label, returns in (
+        ("200-day geometric MA", ma_returns),
+        ("Buy and hold", asset_returns),
+        ("Risk-free", rf_returns),
+    ):
+        stats = performance(returns, risk_free_returns=rf_returns)
+        print(
+            "{},baseline,0,{:.2%},{:.3f},{:.2%},{:.2%}".format(
+                label,
+                stats["cagr"],
+                stats["sharpe"],
+                stats["maxdd"],
+                stats["vol_ann"],
+            )
+        )
 
 
 if __name__ == "__main__":
