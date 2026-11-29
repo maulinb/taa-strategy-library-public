@@ -132,6 +132,13 @@ def test_smac_1_25_is_the_25_day_sma_and_smac_7_25_peaks_at_lag_six():
     crossover = smac_return_weights(fast=7, slow=25)
     assert int(np.argmax(crossover)) == 6
 
+    idx = pd.date_range("2020-01-01", periods=50, freq="B")
+    price = pd.Series(np.linspace(100.0, 120.0, len(idx)), index=idx)
+    pd.testing.assert_series_equal(
+        sma_position(price, window=25),
+        sma_crossover_position(price, fast=1, slow=25),
+    )
+
 
 def test_one_way_transaction_cost_is_subtracted_additively_on_reversal():
     idx = pd.date_range("2020-01-01", periods=3, freq="B")
