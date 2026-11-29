@@ -166,3 +166,94 @@ Follow-up workflow [46234777447](https://github.com/maulinb/taa-strategy-library
 - GARCH GMA after 25 bps: 2.16% CAGR / 0.039 Sharpe / -12.69% MaxDD; at 50 bps: 1.73% / -0.069 / -14.11%.
 
 The no-go production conclusion is unchanged: GARCH GMA is a lower-volatility / lower-drawdown overlay in this sample, not a return- or Sharpe-improving standalone strategy. The refreshed raw-price cache is current through 2026-11-27; the risk-free tail still uses the lagged TB3MS approximation after the French RF daily cache ends.
+
+
+## Original-paper numerical replication targets — audited 2026-11-29
+
+The primary PDF retained in the Library was inspected directly (printed pp. 51–55; PDF pp. 9–13). These are the exact reported targets for a reproduction harness. Values below are annualized percentage points unless noted.
+
+### Table 1 — full sample, January 1926–March 2011
+
+Each cell group is ordered by MA lag 20 / 200 / 250 days.
+
+| Risk aversion | Metric | GMA (20 / 200 / 250) | Pure MA (20 / 200 / 250) | Fixed |
+|---|---|---|---|---:|
+| 4 | CE | 6.25 / 6.85 / 6.76 | 4.41 / 7.47 / 6.83 | 4.70 |
+| 4 | Mean | 8.10 / 8.57 / 8.44 | 6.94 / 10.16 / 9.66 | 7.32 |
+| 4 | Std | 9.61 / 9.28 / 9.18 | 11.26 / 11.58 / 11.90 | 11.44 |
+| 4 | Sharpe | 0.63 / 0.70 / 0.69 | 0.43 / 0.70 / 0.64 | 0.46 |
+| 4 | Drawdown | 42.53 / 32.29 / 25.37 | 47.02 / 40.85 / 56.32 | 67.13 |
+| 7 | CE | 5.00 / 5.57 / 5.48 | 2.50 / 5.46 / 4.71 | 3.58 |
+| 7 | Mean | 7.06 / 7.84 / 7.67 | 6.94 / 10.16 / 9.66 | 5.08 |
+| 7 | Std | 7.67 / 8.05 / 7.90 | 11.26 / 11.58 / 11.90 | 6.54 |
+| 7 | Sharpe | 0.65 / 0.71 / 0.71 | 0.43 / 0.70 / 0.64 | 0.46 |
+| 7 | Drawdown | 29.06 / 24.36 / 18.93 | 47.02 / 40.85 / 56.32 | 44.33 |
+| 10 | CE | 4.29 / 4.68 / 4.59 | 0.60 / 3.45 / 2.59 | 3.13 |
+| 10 | Mean | 6.29 / 7.12 / 6.89 | 6.94 / 10.16 / 9.66 | 4.18 |
+| 10 | Std | 6.33 / 6.99 / 6.78 | 11.26 / 11.58 / 11.90 | 4.58 |
+| 10 | Sharpe | 0.66 / 0.72 / 0.71 | 0.43 / 0.70 / 0.64 | 0.46 |
+| 10 | Drawdown | 20.29 / 17.94 / 14.90 | 47.02 / 40.85 / 56.32 | 31.87 |
+
+The pure-MA rows are independent of risk aversion in portfolio weights; their CE values change with the utility penalty. The paper's CE definition is annualized portfolio mean minus gamma/2 times annualized portfolio variance. Sharpe uses excess mean over total-return volatility.
+
+### Table 2 — conditional market-return diagnostics
+
+| MA lag | Statistic | Buy | Sell | Unconditional |
+|---|---|---:|---:|---:|
+| 20 | Mean | 8.29 | 8.44 | 8.33 |
+| 20 | Std | 14.70 | 22.23 | 18.19 |
+| 20 | Skewness | -0.12 | 0.04 | -0.01 |
+| 20 | Kurtosis | 13.46 | 18.06 | 20.01 |
+| 200 | Mean | 12.27 | 0.72 | 8.33 |
+| 200 | Std | 14.27 | 24.09 | 18.19 |
+| 200 | Skewness | -0.27 | 0.13 | -0.01 |
+| 200 | Kurtosis | 15.28 | 15.59 | 20.01 |
+| 250 | Mean | 11.36 | 2.31 | 8.33 |
+| 250 | Std | 14.55 | 24.01 | 18.19 |
+| 250 | Skewness | -0.99 | 0.46 | -0.01 |
+| 250 | Kurtosis | 27.66 | 12.60 | 20.01 |
+
+### Table 3 — 2007–2009 crisis comparison
+
+For gamma 4 / 7 / 10 respectively, GMA 200-day target values:
+
+| Metric | Gamma 4 | Gamma 7 | Gamma 10 |
+|---|---:|---:|---:|
+| CE return | -8.51 | -6.11 | -4.46 |
+| Mean | -7.95 | -5.55 | -4.00 |
+| Std | 5.31 | 4.03 | 3.02 |
+| Sharpe | -1.90 | -1.90 | -2.02 |
+| Drawdown | 11.34 | 8.18 | 5.99 |
+
+Fixed-rule CE targets are -36.39 / -20.51 / -14.16 for gamma 4 / 7 / 10. The paper's text says the crisis performance period begins July 10, 2007, while the Table 3 note says October 10, 2007; its bear-market table identifies October 10, 2007 as the peak. This source-internal date inconsistency must be resolved or reported explicitly; do not silently select one date.
+
+### Table 4 — bear-market target chronology
+
+For L=200 and gamma=10, the paper lists 15 bear markets:
+
+| Peak | Trough | Price drawdown % | GMA CE % | Pure MA CE % | Fixed CE % |
+|---|---|---:|---:|---:|---:|
+| 1929-09-09 | 1932-06-02 | -86.99 | -4.50 | -8.22 | -15.14 |
+| 1932-09-08 | 1933-02-28 | -40.81 | -6.97 | -35.03 | -23.93 |
+| 1933-07-18 | 1935-03-15 | -34.68 | -4.71 | -40.34 | -4.45 |
+| 1937-03-11 | 1942-04-29 | -60.39 | -3.53 | -8.45 | -2.04 |
+| 1946-05-31 | 1949-06-14 | -30.84 | -2.44 | -3.62 | -0.27 |
+| 1956-08-03 | 1957-10-23 | -22.22 | -4.19 | -4.65 | -1.87 |
+| 1961-12-13 | 1962-06-27 | -28.00 | -10.39 | -10.39 | -13.21 |
+| 1966-02-10 | 1966-10-10 | -22.38 | -8.44 | -8.44 | -6.99 |
+| 1968-12-02 | 1970-05-27 | -35.85 | -4.46 | -4.48 | -4.20 |
+| 1973-01-12 | 1974-10-04 | -48.35 | -3.82 | -4.95 | -7.06 |
+| 1980-12-01 | 1982-08-13 | -27.02 | -1.00 | -3.55 | 0.42 |
+| 1987-08-26 | 1987-12-07 | -33.67 | -19.26 | -66.02 | -36.22 |
+| 1990-07-17 | 1990-10-12 | -20.04 | -23.75 | -34.78 | -18.47 |
+| 2000-03-27 | 2002-10-10 | -49.01 | -3.43 | -7.41 | -5.87 |
+| 2007-10-10 | 2009-03-10 | -56.21 | -4.46 | -9.42 | -14.16 |
+
+### Replication gates derived from this audit
+
+1. Compare the code's Table 1 outputs against every row above, not only the 200-day gamma-4 headline.
+2. Report the full-sample moment estimates separately from the rolling GARCH conditional variance path. The paper states that long-term moments use all available data and conditional volatility uses rolling GARCH(1,1); the precise GARCH fitting window/refit schedule remains unspecified in the paper.
+3. Build Table 2 directly from market return observations grouped by the prior-close MA signal; it is an important independent check on signal alignment and the price/total-return split.
+4. Reproduce Table 3 twice if necessary using the two competing start dates (July 10 and October 10, 2007) and label them explicitly.
+5. Reproduce Table 4 with the published peak/trough chronology and annualized CE calculation. Do not infer the paper's CE from the raw price drawdown.
+6. Keep the public historical panel labelled as a proxy: it starts 1926-07-01, uses an early Dow-to-S&P splice, and reconstructs later daily dividends from monthly Shiller data. A mismatch against the paper is not evidence of a strategy-code defect until the data-vintage difference is isolated.
