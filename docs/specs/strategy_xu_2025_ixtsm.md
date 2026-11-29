@@ -22,8 +22,8 @@ The 25 paper portfolios combine K and H in {1, 3, 6, 12, 24} months. H > 1 uses 
 - Modes: all 25 (K, H) pairs.
 - Financing: short sleeve is SPY=-1 and CASH=2, long sleeve SPY=1/CASH=0, cash sleeve SPY=0/CASH=1. Cash must be a risk-free total-return index.
 - Transaction costs: `transaction_cost=0.005` applies 50bp to one-way turnover at rebalance. Default `0.0` is gross. This is an explicit implementation of the paper's 0.5%-per-trade assumption; exact Table 10 comparison still requires the official index series and the paper's precise turnover convention.
-- Data adaptation: the repo has DBB daily history from 2007, not the paper's S&P GSCI Industrial Metals index. DBB can be used only as a labeled investable proxy. A paper replication requires the official GSCI-IND history and an index-compatible risk-free series.
-- The published sample is Jan 1990–Dec 2023; this ETF-proxy adaptation cannot match that sample and must not be presented as a replication.
+- Data: Yahoo Finance lists the S&P GSCI Industrial Metals spot index as `^SPGSIN`; the module now accepts this official index ticker directly. DBB remains a labeled investable proxy fallback. Yahoo availability and its earliest date still need to be checked in a data-build run. BIL is accepted as a tradable cash proxy; a paper replication requires the paper's risk-free series rather than BIL.
+- The published sample is Jan 1990–Dec 2023. The index's stated first value date is 1976 and launch date is 1991, but Yahoo's actual historical coverage must be measured before claiming the sample can be reproduced.
 
 ## Validation gates
 
