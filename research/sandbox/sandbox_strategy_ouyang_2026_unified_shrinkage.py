@@ -1,17 +1,17 @@
 """Ouyang et al. (2026) unified shrinkage portfolio construction.
 
 Paper: "Unified Shrinkage for High-Dimensional Portfolio Choice", SSRN 6959079.
-Implements the feasible covariance, Unified, and Unified-Cov rules in Sections
-5.2-5.3 (Eqs. 26-31). These are monthly mean-variance portfolio estimators,
-not market-timing signals. Returns passed to the estimator must be excess
-returns. The returned risky weights are scaled to the paper's 4% target
-volatility by default.
+Implements the one-channel mean/weight rules (Eqs. 23 and 25) and the feasible
+covariance, Unified, and Unified-Cov rules in Sections 5.1-5.3. These are
+monthly mean-variance portfolio estimators, not market-timing signals.
+Returns passed to the estimator must be excess returns. The returned risky
+weights are scaled to the paper's 4% target volatility by default.
 
-Numerical convention: the paper states a one-dimensional maximization over
-lambda_1 > 0 but does not prescribe a finite search interval. We search a
-broad log-grid relative to average sample variance and refine around the best
-grid point. This search convention is exposed in diagnostics and is not
-claimed to be a paper-specified parameter.
+Numerical convention: the paper requires a compact positive lambda_1 domain
+but does not prescribe finite empirical endpoints. We use a log-grid from
+max(0.01 times average variance, 0.001) when N>=T, or max(1e-7 times average
+variance, 1e-6) when N<T, up to 0.01 (expanded if needed). This convention is
+exposed in diagnostics and is not claimed to be paper-specified.
 """
 
 from __future__ import annotations
