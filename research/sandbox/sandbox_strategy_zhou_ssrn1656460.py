@@ -805,8 +805,18 @@ def main() -> None:
                 ),
             }
             for label, (columns, sample_start, sample_end) in conditional_sets.items():
-                if all(column in panel.columns for column in columns):
-                    print("\nCONDITIONAL FF3 %s: %s" % (label, decile))
+                sample = panel.loc[sample_start:sample_end]
+                unavailable = [
+                    column for column in columns
+                    if column not in sample.columns or not sample[column].notna().any()
+                ]
+                if unavailable:
+                    print(
+                        "\\nSKIPPING CONDITIONAL FF3 %s: unavailable source column(s) %s"
+                        % (label, unavailable)
+                    )
+                    continue
+                print("\\nCONDITIONAL FF3 %s: %s" % (label, decile))
                     print(
                         run_conditional_factor_sensitivity(
                             panel,
