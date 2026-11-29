@@ -20,7 +20,6 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from data.ensure_cache import ensure_cache
 SIZE_PATH = ROOT / "data" / "french_7116239_size_vw_daily.parquet"
 RF_PATH = ROOT / "data" / "french_rf_daily.parquet"
 SAMPLE_START = "1952-01-01"
@@ -120,6 +119,8 @@ def performance_stats(returns: pd.Series, rf: pd.Series) -> dict[str, float]:
 
 def load_daily_inputs() -> tuple[pd.Series, pd.Series]:
     """Load exact daily Lo 20 value-weighted portfolio and RF from French caches."""
+    from data.ensure_cache import ensure_cache
+
     ensure_cache("french_7116239_size_vw_daily.parquet")
     ensure_cache("french_rf_daily.parquet")
     size = pd.read_parquet(SIZE_PATH)
