@@ -323,7 +323,7 @@ def rolling_ro2f_weights_mp(returns, window=120, risk_aversion=3.0):
             (sigma2_mp + a_mp * mu_norm_sq) * ones - a_mp * mu_sum * mu_mp
         ) / denominator
         zero_investment = (n_assets * mu_mp - mu_sum * ones) / denominator
-                # optimal_combining_coefficient already returns c_tilde / gamma;
+        # optimal_combining_coefficient already returns c_tilde / gamma;
         # applying risk_aversion again would shrink the risky tilt twice.
         weights = gmv + combining * zero_investment
         if not np.isfinite(weights).all() or not np.isclose(weights.sum(), 1.0, atol=1e-8):
