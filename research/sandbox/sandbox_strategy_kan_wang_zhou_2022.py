@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+from scipy.optimize import brentq, minimize_scalar
 from scipy.special import betainc, betaln
 
 
@@ -156,6 +157,175 @@ def ledoit_wolf_2017_covariance(sample_returns):
     shrunk_eigenvalues = _pav_non_decreasing(shrunk_eigenvalues)
     covariance = (eigenvectors * shrunk_eigenvalues) @ eigenvectors.T
     return (covariance + covariance.T) / 2.0
+
+
+def mackinlay_pastor_mle(sample_returns):
+    """Semi-analytical MacKinlay-Pastor (2000) MLE from Tu-Zhou (2011), App. C.
+
+    The covariance structure is Sigma = sigma2 * I + a * mu * mu'. The
+    one-dimensional c minimization nests the unique phi root from Eqs. (32)-(35).
+    """
+    x = np.asarray(sample_returns, dtype=float)
+    if x.ndim != 2 or x.shape[0] <= x.shape[1] + 1:
+        raise ValueError("sample_returns must be 2D with T > N + 1")
+    if not np.isfinite(x).all():
+        raise ValueError("sample_returns must be finite")
+    t, n = x.shape
+    sample_mean = x.mean(axis=0)
+    centered = x - sample_mean
+    sample_cov = (centered.T @ centered) / t
+    second_moment = sample_cov + np.outer(sample_mean, sample_mean)
+
+    eigenvalues, eigenvectors = np.linalg.eigh(second_moment)
+    order = np.argsort(eigenvalues)[::-1]
+    eigenvalues = eigenvalues[order]
+    eigenvectors = eigenvectors[:, order]
+    z = eigenvectors.T @ sample_mean
+    gap = float(eigenvalues[0] - eigenvalues[-1])
+    if not np.isfinite(gap) or gap <= 0.0:
+        raise ValueError("MP MLE requires a non-degenerate second-moment spectrum")
+
+    def solve_phi(c_value):
+        delta = eigenvalues - c_value
+        if delta[0] <= 0.0 or delta[-1] >= 0.0:
+            raise ValueError("MP c must lie strictly between extreme eigenvalues")
+        u_n = 1.0 / delta[-1]
+        u_1 = 1.0 / delta[0]
+        span = u_1 - u_n
+        eps = 1e-9 * max(1.0, abs(u_n), abs(u_1), abs(span))
+        lower, upper = u_n + eps, u_1 - eps
+
+        def p_value(phi):
+            denominator = 1.0 - phi * delta
+            return float(np.sum(delta * z**2 / denominator**2))
+
+        p_lower = p_value(lower)
+        p_upper = p_value(upper)
+        if not (np.isfinite(p_lower) and np.isfinite(p_upper) and p_lower <= 0.0 <= p_upper):
+            grid = np.linspace(lower, upper, 201)
+            values = np.array([p_value(phi) for phi in grid])
+            crossings = np.flatnonzero(values[:-1] * values[1:] <= 0.0)
+            if crossings.size == 0:
+                raise ValueError("could not bracket the MP phi root")
+            k = int(crossings[0])
+            lower, upper = float(grid[k]), float(grid[k + 1])
+        return brentq(
+            p_value, lower, upper, xtol=1e-12, rtol=1e-10, maxiter=1000
+        )
+
+    def objective(c_value):
+        try:
+            phi = solve_phi(c_value)
+            denominator = 1.0 - phi * (eigenvalues - c_value)
+            first = c_value - np.sum(z**2 / denominator)
+            second = eigenvalues.sum() - c_value
+            if first <= 0.0 or second <= 0.0 or not np.isfinite(first + second):
+                return np.inf
+            return float(np.log(first) + (n - 1) * np.log(second))
+        except (ValueError, FloatingPointError, ZeroDivisionError):
+            return np.inf
+
+    edge = max(
+        gap * 1e-8,
+        np.finfo(float).eps * max(abs(float(eigenvalues[0])), 1e-12) * 100.0,
+    )
+    lower_c = float(eigenvalues[-1] + edge)
+    upper_c = float(eigenvalues[0] - edge)
+    if lower_c >= upper_c:
+        raise ValueError("MP MLE eigenvalue interval is numerically degenerate")
+    result = minimize_scalar(
+        objective,
+        bounds=(lower_c, upper_c),
+        method="bounded",
+        options={"xatol": 1e-10, "maxiter": 500},
+    )
+    if not result.success or not np.isfinite(result.fun):
+        grid = np.linspace(lower_c, upper_c, 101)
+        grid_values = np.array([objective(value) for value in grid])
+        best = int(np.argmin(grid_values))
+        if not np.isfinite(grid_values[best]):
+            raise ValueError("MP likelihood minimization failed")
+        lo = float(grid[max(0, best - 1)])
+        hi = float(grid[min(len(grid) - 1, best + 1)])
+        result = minimize_scalar(
+            objective,
+            bounds=(lo, hi),
+            method="bounded",
+            options={"xatol": 1e-10, "maxiter": 500},
+        )
+    if not result.success or not np.isfinite(result.fun):
+        raise ValueError("MP likelihood minimization failed")
+
+    c_star = float(result.x)
+    phi_star = solve_phi(c_star)
+    denominator = 1.0 - phi_star * (eigenvalues - c_star)
+    mu_mp = eigenvectors @ (z / denominator)
+    sigma2_mp = float((eigenvalues.sum() - c_star) / (n - 1))
+    mu_norm_sq = float(mu_mp @ mu_mp)
+    if mu_norm_sq <= 0.0 or sigma2_mp <= 0.0:
+        raise ValueError("MP MLE produced a non-positive variance or mean norm")
+    a_mp = float((c_star - sigma2_mp) / mu_norm_sq - 1.0)
+    if a_mp <= 0.0:
+        raise ValueError("MP MLE violates the paper's positive-a restriction")
+    covariance = sigma2_mp * np.eye(n) + a_mp * np.outer(mu_mp, mu_mp)
+    if np.linalg.eigvalsh(covariance).min() <= 0.0:
+        raise ValueError("MP covariance estimate is not positive definite")
+    return {
+        "mean": mu_mp,
+        "sigma2": sigma2_mp,
+        "a": a_mp,
+        "covariance": covariance,
+        "c_star": c_star,
+        "phi_star": float(phi_star),
+    }
+
+
+def rolling_ro2f_weights_mp(returns, window=120, risk_aversion=3.0):
+    """Causal KWZ optimal-combining rule with the MP single-factor covariance."""
+    if not isinstance(returns, pd.DataFrame) or returns.empty:
+        raise TypeError("returns must be a non-empty DataFrame")
+    if not returns.columns.is_unique or not returns.index.is_unique:
+        raise ValueError("returns must have unique columns and index")
+    if window <= returns.shape[1] + 3:
+        raise ValueError("window must exceed N + 3 for the paper coefficient")
+    if risk_aversion <= 0.0:
+        raise ValueError("risk_aversion must be positive")
+    values = returns.astype(float)
+    if not np.isfinite(values.to_numpy()).all():
+        raise ValueError("returns must be complete and finite; align data before calling")
+    n_assets = values.shape[1]
+    ones = np.ones(n_assets)
+    out = np.full(values.shape, np.nan, dtype=float)
+    for i in range(window - 1, len(values)):
+        sample = values.iloc[i - window + 1 : i + 1].to_numpy(dtype=float)
+        sample_mean = sample.mean(axis=0)
+        centered = sample - sample_mean
+        sample_cov = (centered.T @ centered) / window
+        base = risky_only_two_fund_weights(
+            sample_mean, sample_cov, risk_aversion=risk_aversion,
+            sample_size=window
+        )
+        combining = float(base["combining_coefficient"])
+        mp = mackinlay_pastor_mle(sample)
+        mu_mp = mp["mean"]
+        sigma2_mp = mp["sigma2"]
+        a_mp = mp["a"]
+        mu_norm_sq = float(mu_mp @ mu_mp)
+        mu_sum = float(mu_mp.sum())
+        denominator = (
+            n_assets * (sigma2_mp + a_mp * mu_norm_sq) - a_mp * mu_sum**2
+        )
+        if not np.isfinite(denominator) or denominator <= 0.0:
+            raise ValueError("MP two-fund denominator is non-positive")
+        gmv = (
+            (sigma2_mp + a_mp * mu_norm_sq) * ones - a_mp * mu_sum * mu_mp
+        ) / denominator
+        zero_investment = (n_assets * mu_mp - mu_sum * ones) / denominator
+        weights = gmv + (combining / risk_aversion) * zero_investment
+        if not np.isfinite(weights).all() or not np.isclose(weights.sum(), 1.0, atol=1e-8):
+            raise ValueError("MP optimal-combining weights are invalid")
+        out[i, :] = weights
+    return pd.DataFrame(out, index=values.index, columns=values.columns)
 
 
 def rolling_ro2f_weights_lw2017(returns, window=120, risk_aversion=3.0):
