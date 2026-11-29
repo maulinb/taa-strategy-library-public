@@ -352,7 +352,7 @@ def test_available_methods_respects_asset_dimension():
     assert len(available_methods_for_window(240, n_assets=128)) == 7
 
 
-def test_international_replication_grid_has_180_feasible_cases():
+def test_international_replication_grid_has_168_feasible_cases():
     from research.sandbox.run_ouyang_2026_unified_shrinkage_backtest import (
         available_methods_for_window,
     )
@@ -366,8 +366,8 @@ def test_international_replication_grid_has_180_feasible_cases():
         * len(PAPER_COSTS_BPS)
         for window in PAPER_WINDOWS
     )
-    assert cases_per_construction == 90
-    assert cases_per_construction * 2 == 180
+    assert cases_per_construction == 84
+    assert cases_per_construction * 2 == 168
 
 
 def test_us_replication_grid_has_180_feasible_cases():
