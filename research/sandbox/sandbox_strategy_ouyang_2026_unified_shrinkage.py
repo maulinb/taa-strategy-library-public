@@ -408,11 +408,12 @@ def rolling_unified_shrinkage_weights(
     target_volatility: float | None = 0.04,
     min_history: int | None = None,
     lambda1_bounds: tuple[float, float] | None = None,
+    lambda1_bound_multipliers: tuple[float, float] | None = None,
 ):
     """Month-end decision weights from trailing data, with no forward inputs.
 
-    min_history enforces a common initial warm-up across window lengths.
-    lambda1_bounds optionally overrides the numerical lambda_1 search domain.
+    min_history enforces a common initial warm-up. Lambda bounds may be set
+    absolutely or scaled relative to each window's average variance.
     """
     if not isinstance(excess_returns, pd.DataFrame):
         raise TypeError("excess_returns must be a DataFrame")
