@@ -12,7 +12,6 @@ from research.sandbox.zakamulin_two_state_optimal_trend import (
     trend_following_performance,
     yule_walker_ar_coefficients,
     monthly_performance_stats,
-    regime_return_autocorrelations,
 )
 
 
