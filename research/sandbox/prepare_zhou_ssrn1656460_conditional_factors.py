@@ -417,6 +417,10 @@ def main() -> None:
     sentiment = None
     metadata["sources"]["sentiment"] = {
         "url": SENTIMENT_URL,
+        "readme_url": (
+            "https://github.com/BWInvestorSentimentIndex/"
+            "BakerandWurglerInvestorSentimentIndex"
+        ),
         "status": "withheld_unverified_vintage",
         "reason": (
             "Current NYU 2026 workbook is a revised low-frequency level "
