@@ -1,4 +1,5 @@
 import numpy as np
+import pandas as pd
 
 from research.sandbox.zakamulin_two_state_optimal_trend import (
     RegimeParameters,
