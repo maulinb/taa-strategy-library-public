@@ -27,7 +27,7 @@ jobs:
       - run: python -m pip install numpy pandas scipy cvxopt pandas-datareader statsmodels tqdm pytest pyarrow yfinance
       - run: python -m pytest -q tests/test_xu_2025_ixtsm.py
       - name: Run all 25 I-XTSM proxy portfolios on committed daily data
-        run: python research/sandbox/run_xu_2025_ixtsm_proxy.py --cost 0.005 --output /tmp/xu_2025_ixtsm_proxy_metrics.csv
+        run: python research/sandbox/run_xu_2025_ixtsm_proxy.py --cost-grid 0 0.0025 0.005 0.01 --output /tmp/xu_2025_ixtsm_proxy_metrics.csv
       - name: Display proxy backtest metrics
         run: cat /tmp/xu_2025_ixtsm_proxy_metrics.csv
       - name: Probe Yahoo history for official index and stock series
