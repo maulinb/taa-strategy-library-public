@@ -131,3 +131,10 @@ A second sweep of Guofu Zhou's current working-paper page found more distinct re
 - Filippou, He, Li & Zhou, *ETFs, Anomalies, and Market Efficiency* (SSRN 4056260): 200+ anomalies and Russell reconstitution design; empirical ownership/efficiency study rather than a direct allocation rule.
 
 These additions bring the curated Zhou/coauthor inventory to a wider research map, but it remains deliberately selective. Guofu Zhou's SSRN author page lists 169 records; a record-by-record review is still not complete.
+
+Further sweep of the current author working-paper page identified three additional high-priority candidates:
+- Liu, Meng, Zhang & Zhou, *Narrative Risk and Expected Market Returns* (SSRN 4344929): WSJ-derived narrative risk measure from 1926–2024; potential aggregate market timing signal, but publication-time and LLM look-ahead controls are essential.
+- Han, Zhou & Lu, *Long-Short Is Not Enough: Representing Characteristic-Return Relations* (SSRN 5145529): full ranked cross-section portfolio construction, potentially useful for improving Top-N momentum/anomaly Sharpe and drawdowns.
+- Jiang, Li, Tong & Zhou, *Market Risk Premium: Best Linear Predictor in High Dimension* (SSRN 4995238): high-dimensional single optimal factor for market risk-premium prediction.
+
+These were added to the curated author inventory and supplemental bibliography. They remain unimplemented until the full papers, appendices, and required point-in-time datasets are recovered.
