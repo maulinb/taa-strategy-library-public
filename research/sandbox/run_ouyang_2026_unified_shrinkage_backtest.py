@@ -29,9 +29,11 @@ METHODS = (
 )
 
 
-def available_methods_for_window(window: int) -> tuple[str, ...]:
-    """Return estimators feasible for N=100 assets and the given T-month window."""
-    if window <= 100:
+def available_methods_for_window(window: int, n_assets: int = 100) -> tuple[str, ...]:
+    """Return estimators feasible for N assets and the given T-month window."""
+    if n_assets < 2:
+        raise ValueError("n_assets must be at least 2")
+    if window <= n_assets:
         return tuple(method for method in METHODS if method not in {"mean", "weight"})
     return METHODS
 
@@ -86,7 +88,7 @@ def main() -> int:
     for dataset in DATASETS:
         total, excess, rf = load_returns(dataset)
         for window in PAPER_WINDOWS:
-            available_methods = available_methods_for_window(window)
+            available_methods = available_methods_for_window(window, excess.shape[1])
             candidates = {
                 method: rolling_unified_shrinkage_weights(
                     excess,
@@ -149,7 +151,7 @@ def main() -> int:
                     method
                     for method in METHODS
                     if method not in {"mean", "weight"}
-                    or window > 100
+                    or window > load_returns(_dataset)[1].shape[1]
                 ]
             )
             + 1
