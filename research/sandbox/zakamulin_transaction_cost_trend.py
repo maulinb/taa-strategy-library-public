@@ -336,7 +336,7 @@ def smac_return_weights(fast: int, slow: int = 25) -> np.ndarray:
 def theoretical_smac_grid(
     costs: tuple[float, ...] = THEORETICAL_COST_GRID,
 ) -> pd.DataFrame:
-    """Fast paper optimization: choose s=0..13 by theoretical Sharpe."""
+    """Fast paper optimization: choose price window s=1..13 by theoretical Sharpe."""
     phi, acf = ar25_model()
     rows = []
     for tau in costs:
