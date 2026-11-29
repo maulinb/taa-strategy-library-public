@@ -8,6 +8,7 @@ from research.sandbox.sandbox_strategy_ouyang_2026_unified_shrinkage import (
     unified_shrinkage_weights,
 )
 
+
 def _returns(seed=17, t=100, n=6):
     rng = np.random.default_rng(seed)
     factor = rng.normal(0.002, 0.025, size=(t, 1))
@@ -58,7 +59,6 @@ def test_m_and_k_match_paper_equations_26_to_31():
     assert got_zeta == pytest.approx(zeta, rel=1e-12)
 
 
-
 def test_unified_component_moments_are_finite_and_symmetric():
     x = _returns(t=120, n=8)
     mu = x.mean().to_numpy()
@@ -83,6 +83,8 @@ def test_unified_component_moments_are_finite_and_symmetric():
         "unified_cov_raw",
     ],
 )
+
+
 def test_feasible_rules_return_finite_weights_at_target_vol(method):
     x = _returns(t=120, n=8)
     weights, diagnostics = unified_shrinkage_weights(
@@ -98,7 +100,6 @@ def test_feasible_rules_return_finite_weights_at_target_vol(method):
     assert diagnostics["estimated_volatility"] == pytest.approx(0.04, rel=1e-8)
 
 
-
 def test_projected_unified_cov_has_nonnegative_mean_and_weight_shrinkage():
     x = _returns(t=120, n=8)
     _, diagnostics = unified_shrinkage_weights(
@@ -108,14 +109,12 @@ def test_projected_unified_cov_has_nonnegative_mean_and_weight_shrinkage():
     assert diagnostics["lambda_3"] >= 0
 
 
-
 def test_raw_unified_cov_preserves_unrestricted_parameters():
     x = _returns(t=120, n=8)
     _, diagnostics = unified_shrinkage_weights(
         x, method="unified_cov_raw", target_volatility=None, return_diagnostics=True
     )
     assert np.isfinite([diagnostics["lambda_2"], diagnostics["lambda_3"]]).all()
-
 
 
 def test_covariance_and_unified_cov_work_when_assets_exceed_observations():
