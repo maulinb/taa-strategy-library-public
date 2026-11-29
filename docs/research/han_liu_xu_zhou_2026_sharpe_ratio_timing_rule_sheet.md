@@ -105,14 +105,18 @@ The paper also reports the minimum annualized monthly return for VW as -1.00% fo
 
 ## Implementation in this repository
 
-- Strategy: `research/sandbox/sandbox_strategy_ssrn5511318.py`
-- Tests: `tests/test_ssrn5511318_sandbox.py`
+- Production strategy: `strategy_sharpe_ratio_stop_reentry.py` (three registered modes)
+- Production tests: `tests/test_sharpe_ratio_stop_reentry.py`
+- Research implementation and same-day diagnostics: `research/sandbox/sandbox_strategy_ssrn5511318.py`
+- Research tests: `tests/test_ssrn5511318_sandbox.py`
 - Backtest workflow: `.github/workflows/ssrn5511318-backtest.yml`
-- Data source currently used: Yahoo Finance `^GSPC` close plus Fama-French daily RF. This is a public-data S&P proxy, not a verified match to the paper's original S&P 500 return series or its CRSP robustness datasets.
+- Production data inputs: Yahoo Finance `^GSPC` close plus the existing `french_rf_daily.parquet` cache (RF in percent, divided by 100). This is a public-data S&P proxy, not a verified match to the paper's original S&P 500 return series or its CRSP robustness datasets.
 - The code downloads the December 31, 1964 anchor close plus the full January–December 1965 lookback history so the first January 1966 training signal has 12 complete monthly returns. The scored paper sample still begins January 1966. The scored paper sample still begins January 1966; the first OOS test begins January 1971.
 - The paper's equations (37)–(40) define same-day daily strategy returns after the close-of-day stop/reentry test. This convention is used for the paper-exact replication series. It is not executable at that same close without intraday information.
 - The `Algo` implementation separately follows the repository's causal convention: close-of-day decisions are applied on the next session. The backtest reports both `PAPER_EXACT` and `CAUSAL_NEXT`; do not conflate them.
 - The training selector uses the same-day paper return convention and rejects training windows containing incomplete signal-history months.
+- The production class returns close-of-day decision weights; the base runner applies the single next-session execution lag. It does not shift weights internally.
+- The stop statistic is month-to-date cumulative market log excess return, including days spent in cash after a stop. The re-entry recovery statistic is tracked separately from the stop day (inclusive). A regression test covers this distinction.
 - Maximum drawdown is currently computed from cumulative daily log excess returns. Verify this against the paper's exact drawdown construction before claiming table parity.
 
 ## Remaining validation
@@ -122,8 +126,8 @@ The paper also reports the minimum annualized monthly return for VW as -1.00% fo
 3. Determine whether the paper's maximum drawdown is calculated from excess wealth or total wealth.
 4. Resolve the volatility-timing benchmark threshold calibration from an authoritative source or leave it explicitly unreplicated.
 5. Add CRSP and French portfolio robustness only when the exact source series and return definitions are available.
-6. Keep this implementation in `research/sandbox/` until paper-table parity and data-source deviations have been reviewed.
+6. Treat the production integration as a rule-faithful implementation, not a numerical replication, until paper-table parity and data-source deviations have been reviewed.
 
 ## Status
 
-Full 64-page November 2026 text is present in the repository and the S&P sandbox implementation/tests are on `main`. The backtest workflow has been moved to `main`. The current implementation is a **rule reconstruction using a Yahoo/French public-data proxy**, not yet a verified paper replication; final performance comparison is pending.
+Full 64-page November 2026 text is present in the repository and the S&P sandbox implementation/tests are on `main`. The production Algo, three registry modes, builder-grade spec, and focused production tests have been added. The implementation uses a Yahoo/French public-data proxy and remains a **rule reconstruction, not a verified numerical replication**; the focused GitHub Actions run and Table 2 comparison are pending. A regression fix now preserves month-to-date cumulative returns across cash days during stop/re-entry.
