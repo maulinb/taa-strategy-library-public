@@ -1,9 +1,8 @@
 import tempfile
-
-import numpy as np
 import unittest
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from research.sandbox.prepare_zhou_zhu_qiang_2012_data import (
