@@ -741,25 +741,37 @@ def main() -> None:
                 ).round(4).to_string()
             )
             conditional_sets = {
-                "sentiment": ["SentimentChange"],
-                "default": ["DefaultSpread"],
-                "liquidity": ["Liquidity"],
-                "combined": [
-                    "SentimentChange",
-                    "DefaultSpread",
-                    "Liquidity",
-                    "NBER_Recession",
-                ],
+                "sentiment": (
+                    ["SentimentChange"], "1965-07-01", "2007-12-31"
+                ),
+                "default": (
+                    ["DefaultSpread"], "1963-07-01", "2009-12-31"
+                ),
+                "liquidity": (
+                    ["Liquidity"], "1968-07-01", "2009-12-31"
+                ),
+                "combined": (
+                    [
+                        "SentimentChange",
+                        "DefaultSpread",
+                        "Liquidity",
+                        "NBER_Recession",
+                    ],
+                    "1968-07-01",
+                    "2007-12-31",
+                ),
             }
-            for label, columns in conditional_sets.items():
+            for label, (columns, sample_start, sample_end) in conditional_sets.items():
                 if all(column in panel.columns for column in columns):
-                    print(
-                        "\nCONDITIONAL FF3 %s: %s" % (label, decile)
-                    )
+                    print("\nCONDITIONAL FF3 %s: %s" % (label, decile))
                     print(
                         run_conditional_factor_sensitivity(
-                            panel, columns, decile,
+                            panel,
+                            columns,
+                            decile,
                             price_col=signal_price_col,
+                            sample_start=sample_start,
+                            sample_end=sample_end,
                         ).round(4).to_string()
                     )
             state_columns = [
