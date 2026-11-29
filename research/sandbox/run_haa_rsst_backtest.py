@@ -28,9 +28,9 @@ TICKERS = ["SPY", "TIP", "IEF", "BIL", "RSST", "XS2D.L", "DBMF.L"]
 TURNOVER_FEE = 0.001
 
 
-def download_prices(start: str) -> pd.DataFrame:
+def _download_yahoo(tickers: list[str], start: str) -> pd.DataFrame:
     raw = yf.download(
-        TICKERS,
+        tickers,
         start=start,
         auto_adjust=True,
         progress=False,
@@ -38,31 +38,69 @@ def download_prices(start: str) -> pd.DataFrame:
         threads=True,
     )
     if raw.empty or "Close" not in raw:
-        raise RuntimeError("Yahoo Finance returned no adjusted-close data.")
+        raise RuntimeError(f"Yahoo Finance returned no adjusted-close data for {tickers}.")
     close = raw["Close"]
     if isinstance(close, pd.Series):
-        close = close.to_frame(name=TICKERS[0])
+        if len(tickers) != 1:
+            raise RuntimeError("Yahoo Finance returned an unexpected single-series response.")
+        close = close.to_frame(name=tickers[0])
     if isinstance(close.columns, pd.MultiIndex):
         levels = [
             list(close.columns.get_level_values(i))
             for i in range(close.columns.nlevels)
         ]
         for level in range(close.columns.nlevels):
-            if set(TICKERS).issubset(set(levels[level])):
+            if set(tickers).issubset(set(levels[level])):
                 close.columns = close.columns.get_level_values(level)
                 break
-    missing = [ticker for ticker in TICKERS if ticker not in close.columns]
+    missing = [ticker for ticker in tickers if ticker not in close.columns]
     if missing:
         raise RuntimeError(f"Yahoo Finance did not return required tickers: {missing}")
-    close = close[TICKERS].copy().sort_index()
-    close.index = pd.to_datetime(close.index)
-    if close.index.tz is not None:
-        close.index = close.index.tz_localize(None)
-    close = close[~close.index.duplicated(keep="last")].ffill()
-    absent = [ticker for ticker in TICKERS if close[ticker].notna().sum() == 0]
+    return close[tickers].copy()
+
+
+def download_prices(start: str) -> pd.DataFrame:
+    cache_path = Path("data/taa_prices.csv")
+    parts = []
+    if cache_path.exists():
+        header = pd.read_csv(cache_path, nrows=0).columns
+        usecols = ["Date"] + [ticker for ticker in TICKERS if ticker in header]
+        cached = pd.read_csv(
+            cache_path,
+            usecols=usecols,
+            parse_dates=["Date"],
+            index_col="Date",
+        )
+        cached.index = pd.to_datetime(cached.index)
+        if cached.index.tz is not None:
+            cached.index = cached.index.tz_localize(None)
+        cached = cached.loc[cached.index >= pd.Timestamp(start)]
+        if not cached.empty:
+            parts.append(cached)
+
+    present = set()
+    if parts:
+        present = {
+            ticker
+            for ticker in TICKERS
+            if ticker in parts[0].columns and parts[0][ticker].notna().any()
+        }
+    missing = [ticker for ticker in TICKERS if ticker not in present]
+    if missing:
+        parts.append(_download_yahoo(missing, start))
+
+    if not parts:
+        raise RuntimeError("No local price cache or Yahoo price data was available.")
+    prices = pd.concat(parts, axis=1).sort_index()
+    prices = prices.loc[:, ~prices.columns.duplicated(keep="last")]
+    missing = [ticker for ticker in TICKERS if ticker not in prices.columns]
+    if missing:
+        raise RuntimeError(f"Price panel is missing required tickers: {missing}")
+    prices = prices[TICKERS].ffill()
+    absent = [ticker for ticker in TICKERS if prices[ticker].notna().sum() == 0]
     if absent:
         raise RuntimeError(f"No usable observations for: {absent}")
-    return close
+    return prices
 
 
 def baseline_haa() -> HAASimple2x:
