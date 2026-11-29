@@ -388,6 +388,20 @@ def walk_forward_weights(
     )
     last_year = int(idx[-1].year)
 
+    # Validate the first out-of-sample window's complete warm-up anchor
+    # before checking whether the supplied panel is long enough to reach it.
+    # Otherwise a short/malformed panel can skip the loop and silently bypass
+    # the required December 1964 close for the 1971 first test year.
+    first_train_start_calendar = pd.Timestamp(first_oos_year, 1, 1) - pd.DateOffset(years=train_years)
+    required_history_month = first_train_start_calendar.to_period("M") - 12
+    required_history_close = required_history_month.start_time - pd.offsets.BDay(1)
+    if required_history_close not in idx:
+        raise ValueError(
+            f"Need the exact prior-month close {required_history_close.date()} "
+            "to form the first full pre-training return month; "
+            "the aligned S&P 500/RF panel does not contain that date."
+        )
+
     for test_year in range(first_oos_year, last_year + 1, test_years):
         test_start_calendar = pd.Timestamp(test_year, 1, 1)
         test_start_pos = int(idx.searchsorted(test_start_calendar))
@@ -401,17 +415,6 @@ def walk_forward_weights(
             continue
         test_end = idx[test_end_pos]
         train_start_calendar = test_start_calendar - pd.DateOffset(years=train_years)
-        if test_year == first_oos_year:
-            required_history_month = train_start_calendar.to_period("M") - 12
-            required_history_close = (
-                required_history_month.start_time - pd.offsets.BDay(1)
-            )
-            if required_history_close not in idx:
-                raise ValueError(
-                    f"Need the exact prior-month close {required_history_close.date()} "
-                    "to form the first full pre-training return month; "
-                    "the aligned S&P 500/RF panel does not contain that date."
-                )
         train_start_pos = int(idx.searchsorted(train_start_calendar))
         train_start = idx[train_start_pos]
         train_end = prev_date
