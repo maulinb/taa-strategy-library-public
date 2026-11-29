@@ -33,6 +33,28 @@ Average Equal Weighted Returns -- Monthly
     assert got.index[0] == pd.Timestamp("1926-07-31")
 
 
+def test_parse_current_french_size_file_with_nineteen_columns():
+    header = ["<= 0", "Lo 30", "Med 40", "Hi 30", "Lo 20", "Qnt 2",
+              "Qnt 3", "Qnt 4", "Hi 20", "Lo 10", "2-Dec", "3-Dec",
+              "4-Dec", "5-Dec", "6-Dec", "7-Dec", "8-Dec", "9-Dec", "Hi 10"]
+    values = list(range(1, 20))
+    text = ("Average Value Weighted Returns -- Monthly\n,"
+            + ",".join(header) + "\n192607,"
+            + ",".join(map(str, values)) + "\n")
+    got = parse_archive(make_zip(text), 10, "192607", "size_10")
+    assert got.shape == (1, 10)
+    np.testing.assert_allclose(got.iloc[0].to_numpy(), np.arange(10, 20) / 100.0)
+
+
+def test_parse_decile_header_with_dec_prefix_aliases():
+    text = ("Average Value Weighted Returns -- Monthly\n"
+            ",Lo 10,Dec 2,Dec 3,Dec 4,Dec 5,Dec 6,Dec 7,Dec 8,Dec 9,Hi 10\n"
+            "192607,1,2,3,4,5,6,7,8,9,10\n")
+    got = parse_archive(make_zip(text), 10, "192607", "size_10_alias")
+    assert got.iloc[0, 1] == .02
+    assert got.iloc[0, -2] == .09
+
+
 def test_parse_25_portfolio_panel_and_missing_sentinels():
     columns = [f"P{i}" for i in range(1, 26)]
     text = "Header\nAverage Value Weighted Returns -- Monthly\n," + ",".join(columns) + "\n"
