@@ -109,3 +109,14 @@ Expanded the backtest beyond the initial four-strategy subset to include all sev
 - Added Table 6 Unified-Cov Sharpe targets and Table 7 maximum-short targets to the source audit. These remain replication targets, not measured performance.
 - Checked the official Ken French Data Library listings. Regional 32-portfolio Size/BM/OP and Size/Investment/OP panels are listed, but I have not yet verified their individual archive URLs and first-month metadata. No downloader is being built from guessed filenames.
 - Current `main` was `0816499394dfdebe68b93cb854c7bce42beac3ce` at the start of this work. The latest Ouyang focused-tests job (run 46288998309) remains queued, with no runner assignment; no CI validation or performance CSV is available.
+
+
+## 2026-11-29 — Rolling lambda-bound sensitivity experiment
+
+- Added scale-relative search-domain multipliers to the estimator and rolling wrapper. Each trailing window derives its default lambda_1 interval from that window's own covariance scale, then applies independent lower- and upper-endpoint multipliers. This avoids using full-sample volatility to set historical tuning bounds.
+- Preserved the absolute `lambda1_bounds` override and made the two override modes mutually exclusive.
+- Added tests for a narrower interval (2× default lower endpoint, 0.5× default upper endpoint), a wider interval (0.1× lower, 10× upper), all three covariance/Unified-Cov estimator paths, and rolling-window propagation.
+- Added `research/sandbox/run_ouyang_2026_lambda_sensitivity.py`. It runs Unified-Cov on both U.S. 100-portfolio panels at all four paper windows, with default/narrow/wide search intervals and all three transaction-cost levels: 72 sensitivity rows. It records Sharpe/CAGR/volatility/drawdown, selected lambda_1 distribution, lower/upper boundary-hit rates, short exposure, gross exposure, turnover, and costs.
+- Extended the focused GitHub Actions workflow to run this experiment and upload `ouyang-2026-lambda-sensitivity` separately from the main U.S. grid artifact.
+- Commits: `5e4849c`, `6daf3a3`, `24fb295`, `1103a79`, `47bf946`, `7723509`.
+- This is an implementation and test-coverage extension only. The workflow must complete before claiming tests or empirical sensitivity results.
