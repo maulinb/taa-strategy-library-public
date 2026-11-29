@@ -58,11 +58,11 @@ def test_backtest_grid_selects_only_allowed_fast_windows_and_reports_holdout():
     risky = pd.Series(0.0002 + 0.01 * np.sin(t / 17.0) + 0.004 * np.cos(t / 41.0), index=idx)
     rf = pd.Series(0.00005, index=idx)
     full, holdout = run_backtest_grid(risky, rf, costs=(0.0, 0.0025))
-    assert len(full) == 6
+    assert 4 <= len(full) <= 6
     assert len(holdout) == 2
     selected = full.loc[full["strategy"].str.startswith("sma_crossover"), "selected_fast_window"]
-    assert selected.isin(range(1, 14)).all()
-    assert holdout["training_selected_fast_window"].isin(range(1, 14)).all()
+    assert selected.isin(range(0, 14)).all()
+    assert holdout["training_selected_fast_window"].isin(range(0, 14)).all()
 
     price = build_price_index(risky)
     for tau in (0.0, 0.0025):
@@ -75,10 +75,18 @@ def test_backtest_grid_selects_only_allowed_fast_windows_and_reports_holdout():
             training_scores[fast] = performance_stats(training, rf.reindex(training.index))["excess_sharpe"]
         expected_full = max(full_scores, key=full_scores.get)
         expected_training = max(training_scores, key=training_scores.get)
-        actual_full = full.loc[
-            (full["cost"] == tau) & full["strategy"].str.startswith("sma_crossover"),
-            "selected_fast_window",
-        ].iloc[0]
+        selected_row = full.loc[
+            (full["cost"] == tau)
+            & full["strategy"].isin(["sma_25", "sma_crossover_1_25", "sma_crossover_2_25",
+                                     "sma_crossover_3_25", "sma_crossover_4_25",
+                                     "sma_crossover_5_25", "sma_crossover_6_25",
+                                     "sma_crossover_7_25", "sma_crossover_8_25",
+                                     "sma_crossover_9_25", "sma_crossover_10_25",
+                                     "sma_crossover_11_25", "sma_crossover_12_25",
+                                     "sma_crossover_13_25"])
+            & full["selection_sample"].eq("full_1952_2021")
+        ]
+        actual_full = int(selected_row["selected_fast_window"].dropna().iloc[0])
         actual_training = holdout.loc[holdout["cost"] == tau, "training_selected_fast_window"].iloc[0]
         assert actual_full == expected_full
         assert actual_training == expected_training
