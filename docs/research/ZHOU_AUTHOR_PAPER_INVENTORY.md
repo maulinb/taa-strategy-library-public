@@ -111,3 +111,12 @@ Status meanings:
 - Added regression assertions for the 1969–70 and 2007–09 episodes.
 - Commits on `main`: `c19d86660d2bad7563afa4697537f58344a39f84` (builder) and `3c7cae3a9cb308e00f39c185beff5b6d170b6e42` (tests).
 - The commits trigger the predictor-data workflow again. No local pytest result or hosted CI pass is claimed yet; the previous workflow run remained pending without assigned jobs.
+
+
+### 2026-11-29 correction — NBER recession convention rechecked against primary source
+
+- A proposed off-by-one correction to the Zhou predictor's NBER state was **rejected and reverted** after checking the official NBER chronology and FAQ. NBER defines the peak month as the last month of expansion; the first recession month is the month after the peak, and the trough month is the last recession month.
+- The builder and its regression test are restored to the original peak-plus-one-month convention. The transient incorrect change was not retained.
+- Revert commits on `main`: `c8d7f1edf7308b319d13d797403c7ee3365bc650` (builder) and `ff68f5e5252075f769eefc0a9d55eda133c90ae1` (test).
+- Primary references: NBER Business Cycle Dating FAQ and chronology (https://www.nber.org/research/business-cycle-dating/business-cycle-dating-procedure-frequently-asked-questions; https://www.nber.org/research/data/us-business-cycle-expansions-and-contractions).
+- This was a false alarm in code review, not a discovered defect. No CI or local pytest pass is claimed.
