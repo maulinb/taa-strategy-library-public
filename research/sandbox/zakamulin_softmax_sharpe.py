@@ -17,13 +17,24 @@ OOS_END = "2024-12-31"
 CALIBRATION_END = "1963-06-30"
 
 
+def _validated_monthly_panel(excess_returns: pd.DataFrame) -> pd.DataFrame:
+    """Validate one observation per asset and calendar month; return date-sorted data."""
+    if not isinstance(excess_returns.index, pd.DatetimeIndex):
+        raise ValueError("monthly returns must use a DatetimeIndex")
+    if excess_returns.empty or len(excess_returns.columns) == 0:
+        raise ValueError("monthly return panel must be non-empty")
+    if excess_returns.index.has_duplicates or excess_returns.index.to_period("M").has_duplicates:
+        raise ValueError("monthly return panel must contain exactly one row per calendar month")
+    if excess_returns.columns.has_duplicates:
+        raise ValueError("monthly return panel must have unique asset columns")
+    return excess_returns.astype(float).sort_index()
+
+
 def annualized_rolling_sharpe(excess_returns: pd.DataFrame, window: int = ROLLING_WINDOW_MONTHS) -> pd.DataFrame:
     """Annualized Sharpe estimates from a complete trailing window."""
     if window < 2:
         raise ValueError("window must be at least 2 months")
-    r = excess_returns.astype(float).sort_index()
-    if not r.index.is_unique:
-        raise ValueError("monthly return index must be unique")
+    r = _validated_monthly_panel(excess_returns)
     mean = r.rolling(window=window, min_periods=window).mean()
     std = r.rolling(window=window, min_periods=window).std(ddof=1)
     return mean.div(std.replace(0.0, np.nan)) * np.sqrt(ANNUALIZATION)
@@ -54,7 +65,7 @@ def build_decision_weights(excess_returns: pd.DataFrame, window: int = ROLLING_W
                            theta: float = PAPER_THETA,
                            prior_weights: pd.Series | None = None) -> pd.DataFrame:
     """Build t-dated weights using returns through t; execute on t+1."""
-    r = excess_returns.astype(float).sort_index()
+    r = _validated_monthly_panel(excess_returns)
     sharpe = annualized_rolling_sharpe(r, window=window)
     weights = pd.DataFrame(np.nan, index=r.index, columns=r.columns, dtype=float)
     for date, row in sharpe.iterrows():
@@ -67,8 +78,8 @@ def build_decision_weights(excess_returns: pd.DataFrame, window: int = ROLLING_W
 def apply_decision_weights_next_month(decision_weights: pd.DataFrame,
                                       next_month_excess_returns: pd.DataFrame) -> pd.Series:
     """Apply each t decision to t+1 return; useful for standalone parity tests."""
-    w = decision_weights.astype(float).sort_index()
-    r = next_month_excess_returns.astype(float).sort_index()
+    w = _validated_monthly_panel(decision_weights)
+    r = _validated_monthly_panel(next_month_excess_returns)
     if list(w.columns) != list(r.columns):
         raise ValueError("weight and return columns must match in the same order")
     if not w.index.equals(r.index):
