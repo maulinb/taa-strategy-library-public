@@ -43,7 +43,7 @@ The empirical tables distinguish unrestricted Raw variants from projected varian
 ## Empirical design — Section 7.1, PDF p. 42
 
 - Rolling estimation windows T = 60, 120, 180, 240 months.
-- At each month-end t, estimate using t-T+1 through t, then apply weights to t+1.
+- At each month-end t, estimate using t-T+1 through t, then apply weights to t+1. The paper defines Tmax=240 and uses this as the common initial warm-up for all window lengths.
 - Scale portfolios to 4% target volatility using the estimated covariance.
 - Proportional transaction cost: c times the L1 distance between target and pre-trade weights; c = 0, 10, 20 bps.
 - Report maximum short position as an implementability diagnostic.
@@ -61,7 +61,7 @@ The empirical tables distinguish unrestricted Raw variants from projected varian
 ## Implementation notes and deliberate conventions
 
 - Primary estimator uses sample covariance with denominator T-1, matching the paper's definition.
-- We use a broad logarithmic positive-λ1 search relative to average sample variance and refine around the best grid point. The paper specifies the maximization but does not prescribe a finite numerical search interval; this is an explicit numerical convention, not a paper-specified hyperparameter.
+- We use a broad logarithmic positive-λ1 search relative to average sample variance and refine around the best grid point. For N/T >= 1, the numerical lower bound is 0.01 times average sample variance; for N/T < 1 it is 1e-7 times average sample variance. The paper's high-dimensional theorem requires the λ1 search set to be bounded away from zero when N/T > 1 but does not prescribe 0.01; this is an explicit numerical convention, not a paper-specified hyperparameter.
 - For `N >= T`, covariance and unified covariance-regularized modes remain usable because λ1 > 0; mean-only and weight-only modes correctly raise because they require an invertible sample covariance.
 - Weights are applied one month after their decision date.
 - Risky asset weights may be negative and net risky exposure need not equal one; the residual is the risk-free sleeve.
