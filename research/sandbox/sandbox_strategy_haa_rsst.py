@@ -35,7 +35,7 @@ PAPER-UNIQUE ITEMS:
   of IEF/BIL has the higher 13612U momentum. US risk-on weight is 100% RSST.
   UCITS risk-on weights are 50% DBPG.DE and 50% DBMF.L. Monthly decisions are
   made at the last trading day and executed next trading day by the framework.
-  DBMF.L substitution and live-only history are explicit implementation limits.
+  DBMF.L listing and live-only history are explicit implementation limits.
 
 DRAWDOWN ANATOMY:
   No strategy-specific drawdown attribution has yet been measured. Source warns
