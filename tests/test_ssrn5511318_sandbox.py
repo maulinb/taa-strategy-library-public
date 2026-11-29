@@ -76,7 +76,6 @@ class TestSSRN5511318(unittest.TestCase):
         self.assertAlmostEqual(paper_exact.loc[reentry_day], market_excess.loc[reentry_day])
         self.assertAlmostEqual(causal_next.loc[reentry_day], 0.0)
 
-
     def test_paper_exact_month_gate_does_not_leak_to_prior_month_last_day(self):
         excess = np.zeros(4, dtype=np.float64)
         codes = np.array([0, 0, 1, 1], dtype=np.int64)
