@@ -274,12 +274,17 @@ def unified_shrinkage_weights(
     result = pd.Series(
         weights, index=(sample_returns.columns if isinstance(sample_returns, pd.DataFrame) else range(n)), dtype=float
     )
+    lambda1_lower_bound = (
+        0.0
+        if method in {"mean", "weight"}
+        else _lambda_lower_bound(float(np.trace(sigma) / n), n, t)
+    )
     diagnostics = {
         "method": method,
         "lambda_1": lam1,
-        "lambda_1_lower_bound": _lambda_lower_bound(float(np.trace(sigma) / n), n, t),
+        "lambda_1_lower_bound": lambda1_lower_bound,
         "lambda_1_at_lower_bound": bool(
-            lam1 <= _lambda_lower_bound(float(np.trace(sigma) / n), n, t) * 1.01
+            method not in {"mean", "weight"} and lam1 <= lambda1_lower_bound * 1.01
         ),
         "lambda_2": lam2,
         "lambda_3": lam3,
