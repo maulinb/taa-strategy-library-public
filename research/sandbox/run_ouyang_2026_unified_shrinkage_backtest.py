@@ -21,6 +21,25 @@ from research.sandbox.sandbox_strategy_ouyang_2026_unified_shrinkage import (
 METHODS = ("covariance", "unified", "unified_cov")
 
 
+def rolling_equal_weight_benchmark(excess_returns, *, window, min_history, target_volatility=0.04):
+    """Equal-weight risky portfolio scaled to a trailing ex-ante volatility target."""
+    if min_history < window or min_history > len(excess_returns):
+        raise ValueError("min_history must be between window and panel length")
+    if excess_returns.isna().any().any():
+        raise ValueError("excess_returns must be complete")
+    n = excess_returns.shape[1]
+    equal = np.full(n, 1.0 / n)
+    rows = []
+    for end in range(min_history - 1, len(excess_returns)):
+        sample = excess_returns.iloc[end - window + 1 : end + 1]
+        covariance = sample.cov().to_numpy(dtype=float)
+        variance = float(equal @ covariance @ equal)
+        if not np.isfinite(variance) or variance <= 0:
+            raise ValueError(f"invalid equal-weight variance at {excess_returns.index[end]}")
+        rows.append(equal * (target_volatility / np.sqrt(variance)))
+    return pd.DataFrame(rows, index=excess_returns.index[min_history - 1 :], columns=excess_returns.columns)
+
+
 def _metrics(total_returns: pd.Series, rf: pd.Series) -> dict[str, float]:
     total_returns = total_returns.dropna()
     rf = rf.reindex(total_returns.index)
@@ -44,14 +63,20 @@ def main() -> int:
     for dataset in DATASETS:
         total, excess, rf = load_returns(dataset)
         for window in PAPER_WINDOWS:
-            for method in METHODS:
-                weights = rolling_unified_shrinkage_weights(
+            candidates = {
+                method: rolling_unified_shrinkage_weights(
                     excess,
                     window=window,
                     method=method,
                     target_volatility=0.04,
                     min_history=max(PAPER_WINDOWS),
                 )
+                for method in METHODS
+            }
+            candidates["naive_equal_weight"] = rolling_equal_weight_benchmark(
+                excess, window=window, min_history=max(PAPER_WINDOWS), target_volatility=0.04
+            )
+            for method, weights in candidates.items():
                 applied = weights.shift(1)
                 gross_excess = (applied * excess).sum(axis=1, min_count=1).dropna()
                 gross_total = rf.loc[gross_excess.index] + gross_excess
