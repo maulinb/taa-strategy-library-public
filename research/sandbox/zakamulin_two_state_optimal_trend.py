@@ -382,7 +382,7 @@ def load_us_monthly_market_history() -> pd.DataFrame:
 
     ensure_cache("schwert_monthly_private.parquet")
     ensure_cache("historical_us_rf_monthly.parquet")
-    ensure_cache("french_ff5_monthly.parquet")
+    ensure_cache("french_ff3_monthly.parquet")
     schwert = pd.read_parquet(
         Path(__file__).resolve().parents[2] / "data" / "schwert_monthly_private.parquet"
     )
@@ -390,7 +390,7 @@ def load_us_monthly_market_history() -> pd.DataFrame:
         Path(__file__).resolve().parents[2] / "data" / "historical_us_rf_monthly.parquet"
     )
     french = pd.read_parquet(
-        Path(__file__).resolve().parents[2] / "data" / "french_ff5_monthly.parquet"
+        Path(__file__).resolve().parents[2] / "data" / "french_ff3_monthly.parquet"
     )
     french.index = pd.to_datetime(french.index).to_period("M").to_timestamp("M")
     french = french.sort_index()
