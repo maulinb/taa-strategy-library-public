@@ -49,7 +49,7 @@ Status meanings:
 ## Immediate next steps
 
 1. Complete the Han–Yang–Zhou (2013) focused workflow; inspect the French size-proxy report including new TM/HM and subperiod outputs. Keep the CRSP primary-data blocker visible.
-2. Continue Zhou–Zhu–Qiang (2012) Table 1 reconciliation; do not promote the retrospective or causal GMA to production while moment/weight discrepancies remain.
+2. Zhou–Zhu–Qiang (2012): original Tables 1–4 have now been transcribed into `docs/research/zhou_zhu_qiang_2012_gma_rule_sheet.md` (commit `e6b0f27`). The source audit also found a Table 3 crisis-start inconsistency: the prose says 2007-07-10 while the table note and Table 4 peak say 2007-10-10. Next: compare all Table 1 rows, Table 2 conditional moments, both Table 3 date interpretations, and Table 4 bear-market CE values against the proxy; do not promote while discrepancies remain.
 3. Reconcile Han–Liu–Xu–Zhou (2026) Table 2 with the original data and exact daily stop/reentry return attribution.
 4. Keep Zhu–Zhou (2009) and Liu–Tang–Zhou (2019) as rule reconstructions until their paper-specific data/utility or CRSP comparisons are complete.
 5. Keep all new research code on `main`, in the sandbox, with a progress note and tests. No new branches.
