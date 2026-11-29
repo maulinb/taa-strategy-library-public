@@ -117,6 +117,22 @@ The paper's Section 3.6 comparator rules are also implemented as independent, pu
 
 The formula functions now have a separate Algo wrapper in research/sandbox/kan_wang_zhou_2022_timing_algo.py. It uses a trailing 120-month window (the Kirby–Ostdiek design) to compute Gaussian MLE conditional means and variances, and rolling OLS with an intercept for the Carhart four-factor betas. Signals at month-end t are applied to month t+1. The KOBT factor panel is assembled from the French Mkt-RF, SMB, HML, and Mom monthly series. These are explicit rolling-window implementations of the cited conditional-moment/beta estimators; they remain sandbox comparators until the workflow validates all nine eta/method combinations against the KWZ tables.
 
+**First paper-period run (10 French momentum deciles, Jan 1927–Dec 2018; 984 OOS months per mode):**
+
+| Rule | eta | CAGR | Annual Sharpe | MaxDD | Mean turnover |
+|---|---:|---:|---:|---:|---:|
+| KOVT | 1 | 10.42% | 0.478 | -53.87% | 0.0164 |
+| KOVT | 2 | 10.59% | 0.496 | -53.82% | 0.0188 |
+| KOVT | 4 | 10.67% | 0.506 | -54.10% | 0.0271 |
+| KORT | 1 | 11.56% | 0.545 | -54.02% | 0.0483 |
+| KORT | 2 | 12.04% | 0.569 | -55.14% | 0.0564 |
+| KORT | 4 | 12.48% | 0.587 | -56.72% | 0.0716 |
+| KOBT | 1 | 11.52% | 0.540 | -54.31% | 0.0192 |
+| KOBT | 2 | 12.28% | 0.581 | -55.27% | 0.0239 |
+| KOBT | 4 | 12.86% | 0.604 | -57.08% | 0.0335 |
+
+All nine strategies produced fully invested, nonnegative weights and passed the next-month execution smoke check. The results are materially more diversified than the unconstrained RO2F portfolio, but their roughly 54%–57% drawdowns are still large. KORT's maximum asset weight reaches 100% in some months; eta=4 is more concentrated and has higher turnover. These are first-run diagnostics, not table-level replications; benchmark rows and vintage differences still need to be checked. Focused mathematical suite: 33 passed; the dedicated workflow also passed the five-window RO2F smoke tests, all nine timing Algo smoke tests, and the 10/20/50 bps cost sensitivity step (run 46224713641).
+
 No production registration is proposed. Strict focused tests, formatting, and code quality are still being rerun after the latest estimator and timing-rule additions.
 
 ## Files
