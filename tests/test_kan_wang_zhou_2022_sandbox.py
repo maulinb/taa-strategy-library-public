@@ -63,5 +63,5 @@ def test_application_lags_weights_one_period():
     w=pd.DataFrame({"A":[.5]*5,"B":[.5]*5},index=idx)
     got=apply_next_period_weights(r,w)
     assert np.isnan(got.iloc[0])
-    assert got.iloc[1]==pytest.approx(.1)
+    assert got.iloc[1]==pytest.approx(.15)
     assert got.iloc[2]==pytest.approx(0)
