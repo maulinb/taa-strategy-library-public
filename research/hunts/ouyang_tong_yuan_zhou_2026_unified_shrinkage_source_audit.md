@@ -3,7 +3,7 @@
 **Paper:** Jialin Ouyang, Han Tong, Ming Yuan, Guofu Zhou, and Jason Zhou, “Unified Shrinkage for High-Dimensional Portfolio Choice,” SSRN 6959079, 94 pages. Primary user-supplied PDF: `ssrn-6959079.pdf` (June 20, 2026 cover date; SSRN author page later records revision July 29, 2026).
 
 **Audit date:** 2026-11-29  
-**Status:** Primary source recovered; paper equations extracted; first sandbox estimator, rolling Algo wrapper, French 100-portfolio data builder, tests, and focused workflow committed. The first focused workflow reached Ruff and failed only because two files were not formatted; lint checks passed. Formatting has since been corrected and committed to main. The rerun triggered by those pushes is not yet confirmed; do not call the implementation test-validated or the empirical results replicated.
+**Status:** Primary source recovered; paper equations extracted; first sandbox estimator, rolling Algo wrapper, French 100-portfolio data builder, tests, and focused workflow committed. The first focused workflow reached Ruff and failed only because two files were not formatted; lint checks passed. Formatting has since been corrected and committed to main. Subsequent pushes corrected the Eq. (25) numerator, added direct equation tests for mean/weight and m/K, enforced the paper's 240-month common warm-up, and added explicit FF3 cache building to the workflow. The connector does not expose the latest push-triggered run result; do not call the implementation test-validated or the empirical results replicated.
 
 ## Source recovery
 
@@ -25,9 +25,10 @@ The existing Kan–Wang–Zhou (2022) risky-only optimal-combining implementatio
 
 ## New implementation committed to main
 
-- `research/sandbox/sandbox_strategy_ouyang_2026_unified_shrinkage.py`: mean-only, weight-only, covariance-only, full Unified, Unified-Raw, Unified-Cov, and Unified-Cov-Raw estimators; target-volatility scaling; N>T support for covariance-regularized modes. Mean-only and weight-only correctly require N<T.
+- `research/sandbox/sandbox_strategy_ouyang_2026_unified_shrinkage.py`: mean-only, weight-only, covariance-only, full Unified, Unified-Raw, Unified-Cov, and Unified-Cov-Raw estimators; target-volatility scaling; N>T support for covariance-regularized modes. Mean-only and weight-only correctly require N<T. The Eq. (25) weight-shrinkage numerator was independently checked against the PDF and corrected to `N*eta*(theta2*(1' mu)+1' mu)`.
 - `research/sandbox/ouyang_2026_unified_shrinkage_algo.py`: rolling monthly Algo wrapper; weights estimated through month t are applied to t+1; RF residual sleeve; drift-aware L1 turnover and transaction-cost accounting.
 - `data/pull_french_ouyang_2026.py`: downloads the 100 monthly U.S. Size/BM and Size/Investment portfolio panels from Ken French's Data Library.
+- `data/pull_french_ff3_monthly.py`: downloads the long-history RF series; the focused workflow now builds this cache explicitly before the Algo smoke test.
 - `data/ensure_cache.py`: registers both source caches.
 - `tests/test_ouyang_2026_unified_shrinkage.py`: equation-level m/K and one-channel tuning checks, N>T, target-volatility, projection, and no-lookahead tests.
 - `.github/workflows/test-ouyang-2026-unified-shrinkage.yml`: focused tests and strict changed-file Ruff checks.
@@ -39,7 +40,7 @@ The paper prescribes a positive one-dimensional `lambda_1` maximization but does
 
 ## Validation gate
 
-Focused workflow `46283709538` failed at `ruff format --check` (both estimator and test file needed formatting); the actual `ruff check` step passed, and pytest was skipped. Formatting fixes are committed on main (`e5956781` estimator, `205ececd` tests). Confirm the new push-triggered workflow passes before marking the estimator test-validated. Remaining gates: validate the two archive URLs and panel shapes, run rolling paper-window backtests for both U.S. panels at 0/10/20 bps, reconcile the paper's Table 4 Sharpe ratios and Table 5 maximum shorts, inspect turnover/weight stability, and document any vintage/convention differences. Do not claim strict paper replication until published tables are matched.
+Focused workflow `46283709538` failed at `ruff format --check` (both estimator and test file needed formatting); the actual `ruff check` step passed, and pytest was skipped. Formatting fixes and follow-up equation corrections are committed on main. The workflow now builds both 100-portfolio panels plus French FF3, smoke-tests the rolling Algo and costs, runs the estimator tests, and smoke-tests both 100-asset inputs. Confirm the latest push-triggered workflow passes before marking the estimator test-validated. Remaining gates: validate the two archive URLs and panel shapes, run rolling paper-window backtests for both U.S. panels at 0/10/20 bps, reconcile the paper's Table 4 Sharpe ratios and Table 5 maximum shorts, inspect turnover/weight stability, and document any vintage/convention differences. Do not claim strict paper replication until published tables are matched.
 
 
 ## Source inconsistency to resolve before empirical replication
