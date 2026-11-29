@@ -210,8 +210,12 @@ class Olympus(Algo):
         sma200 = qqq.rolling(200, min_periods=200).mean()
         dip = (rsi < 30.0) & (qqq > sma200)
         month_ends = set(closes.groupby(closes.index.to_period("M")).tail(1).index)
+        valid_signal = rv.notna() & rsi.notna() & sma200.notna()
+        if not valid_signal.any():
+            raise ValueError("Olympus has insufficient QQQ history for RV20, RSI14 and SMA200.")
+        first_valid = int(np.flatnonzero(valid_signal.to_numpy())[0])
 
-        dates = closes.index[:-1]  # final date has no next open
+        dates = closes.index[first_valid:-1]  # warmup excluded; final date has no next open
         out = pd.DataFrame(0.0, index=dates, columns=self.ALL_ASSETS)
         core_actual = pd.Series(self._core_base(), dtype=float)  # sleeve weights at Open[0]
         core_target = self._core_target(False)
@@ -222,7 +226,8 @@ class Olympus(Algo):
         r4_state = None
 
         for i, date in enumerate(dates):
-            next_date = closes.index[i + 1]
+            absolute_i = first_valid + i
+            next_date = closes.index[absolute_i + 1]
             hv = bool(high_vol.loc[date])
             dip_now = bool(dip.loc[date]) if pd.notna(dip.loc[date]) else False
             next_r4_state = "high_vol" if hv else ("dip" if dip_now else "normal")
@@ -297,8 +302,8 @@ class Olympus(Algo):
             raise ValueError(f"Olympus requires at least 210 common OHLC sessions; got {len(opens)}.")
         # X[t] is Open[t+1]/Open[t]. B[t-1] applies over this interval;
         # B[t] records the post-execution holdings at Open[t+1].
-        X = opens.shift(-1).div(opens).iloc[:-1]
-        B = self._daily_weights(opens, closes).reindex(X.index).fillna(0.0)
+        B = self._daily_weights(opens, closes)
+        X = opens.shift(-1).div(opens).reindex(B.index)
         if not np.allclose(B.sum(axis=1).values, 1.0, atol=1e-10):
             raise RuntimeError("Olympus daily weights do not sum to 1.")
         # Compute turnover at the actual next-open execution point. The
