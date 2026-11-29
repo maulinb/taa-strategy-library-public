@@ -1,6 +1,6 @@
 # Zakamulin (SSRN 1951931): Forecasting the Size Premium Over Different Time Horizons
 
-Status: full-text method extraction complete; implementation not started.
+Status: recursive AIC forecast and active size-decile switch module implemented; synthetic tests added. Exact predictor data integration and paper-table replication remain.
 
 ## Paper objective and scope
 
@@ -83,4 +83,13 @@ Do not mark the paper complete until the exact predictor data are sourced (or pr
 - The user explicitly approved reusing exact monthly caches and downloading only missing/invalid monthly files. **Do not substitute daily size portfolios aggregated to monthly returns**: daily and monthly portfolio formation schedules can differ.
 - The repository's fred_cache.csv contains the historical BAA, AAA, GS10, TB3MS, and CPIAUCSL series needed for DEF, TRM, TBL, and INF, subject to confirming the paper's exact bill-rate maturity and transformation.
 - No exact cached large-stock dividend-yield series has yet been verified. Do not silently replace the paper's YLD with Shiller S&P dividend yield in an exact-replication result.
+
+## Current implementation status
+
+- Code: research/sandbox/zakamulin_size_premium_forecast.py
+- Tests: tests/test_zakamulin_size_premium_forecast.py
+- Implemented: exhaustive AIC subset selection (including intercept-only), deterministic tie-breaking, expanding-window one-month-ahead forecasts, and five S_i/S10 long-only switches.
+- The module requires the predictor panel to be pre-aligned to the SMB target month, with each row containing only information observed at the prior month-end. The initial 240 observations train the first forecast for January 1947.
+- Synthetic tests cover predictive-subset recovery, future-data invariance, the first OOS forecast date/estimation size, and active portfolio switching.
+- Remaining blocker: build and verify the exact MKT top-quintile return and large-stock YLD series, then integrate the existing monthly French/FRED caches and compare the 1947–2010 OOS tables.
 
