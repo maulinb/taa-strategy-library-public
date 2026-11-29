@@ -65,6 +65,7 @@ def _simplex_weights(raw: np.ndarray) -> np.ndarray:
 
 def _solve_simplex(
     objective,
+    gradient,
     n_assets: int,
     initial_weights: np.ndarray | None = None,
 ) -> np.ndarray:
@@ -77,6 +78,7 @@ def _solve_simplex(
         objective,
         initial,
         method="SLSQP",
+        jac=gradient,
         bounds=[(0.0, 1.0)] * n_assets,
         constraints=[{"type": "eq", "fun": lambda weights: float(weights.sum() - 1.0)}],
         options={"maxiter": 2000, "ftol": 1e-11},
@@ -121,6 +123,7 @@ def _weights_for_window(
     initial_weights = initial_weights or {}
     gmv = _solve_simplex(
         lambda weights: 0.5 * float(weights @ covariance @ weights),
+        lambda weights: covariance @ weights,
         n_assets,
         initial_weights.get("GMV"),
     )
@@ -129,12 +132,26 @@ def _weights_for_window(
             0.5 * float(weights @ covariance @ weights)
             - mean_variance_lambda * float(weights @ mean)
         ),
+        lambda weights: covariance @ weights - mean_variance_lambda * mean,
         n_assets,
         initial_weights.get("MeanVar"),
     )
+
+    def max_diversification_objective(weights: np.ndarray) -> float:
+        variance_value = max(float(weights @ covariance @ weights), 1e-16)
+        return -float(weights @ volatility) / np.sqrt(variance_value)
+
+    def max_diversification_gradient(weights: np.ndarray) -> np.ndarray:
+        variance_value = max(float(weights @ covariance @ weights), 1e-16)
+        numerator = float(weights @ volatility)
+        return (
+            -volatility / np.sqrt(variance_value)
+            + numerator * (covariance @ weights) / variance_value**1.5
+        )
+
     max_div = _solve_simplex(
-        lambda weights: -float(weights @ volatility)
-        / np.sqrt(max(float(weights @ covariance @ weights), 1e-16)),
+        max_diversification_objective,
+        max_diversification_gradient,
         n_assets,
         initial_weights.get("MaxDiv"),
     )
