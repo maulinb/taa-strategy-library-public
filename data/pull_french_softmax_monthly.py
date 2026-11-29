@@ -44,8 +44,8 @@ DATASETS = {
     "beme_inv_25": ("french_softmax_beme_inv_25_vw_monthly.parquet", "25_Portfolios_BEME_INV_5x5_CSV.zip", 25, "196307"),
 }
 
-DECILES = ["Lo 10", "Dec 2", "Dec 3", "Dec 4", "Dec 5",
-           "Dec 6", "Dec 7", "Dec 8", "Dec 9", "Hi 10"]
+DECILES = ["Lo 10", "2-Dec", "3-Dec", "4-Dec", "5-Dec",
+           "6-Dec", "7-Dec", "8-Dec", "9-Dec", "Hi 10"]
 
 
 def fetch(url: str, attempts: int = 3) -> bytes:
