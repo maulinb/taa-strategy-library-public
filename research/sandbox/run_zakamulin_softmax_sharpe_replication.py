@@ -37,6 +37,10 @@ CALIBRATION_DATASETS = (
 )
 CALIBRATION_START = "1931-01-31"
 CALIBRATION_END = "1963-06-30"
+GLOBAL_BOOTSTRAP_REPLICATES = 5000
+GLOBAL_BOOTSTRAP_SENSITIVITY_REPLICATES = 1000
+GLOBAL_BOOTSTRAP_BLOCK_LENGTHS = (6, 9, 12)
+GLOBAL_BOOTSTRAP_SEED = 5539560
 MEAN_VARIANCE_LAMBDA = 1.0  # Paper does not report this benchmark's scalar.
 VT_RRT_ETA = 2.0  # Paper cites 2-4; use the lower end without tuning to results.
 OOS_START = pd.Timestamp("1973-07-31")
@@ -442,12 +446,21 @@ def run_theta_sensitivity() -> tuple[pd.DataFrame, pd.DataFrame]:
     return detailed, summary
 
 
-def run_all_datasets() -> tuple[pd.DataFrame, pd.DataFrame]:
+def run_all_datasets() -> tuple[pd.DataFrame, pd.DataFrame, dict[str, pd.DataFrame]]:
     panels, risk_free, market_excess = load_monthly_inputs()
     all_rows = []
+    oos_returns: dict[str, pd.DataFrame] = {}
     for key, panel in panels.items():
-        rows, _ = backtest_dataset(panel, risk_free, market_excess, key)
+        rows, decisions = backtest_dataset(panel, risk_free, market_excess, key)
         all_rows.append(rows)
+        rf = risk_free.reindex(panel.index).astype(float)
+        excess = panel.sub(rf, axis=0)
+        mask = (panel.index >= OOS_START) & (panel.index <= OOS_END)
+        returns = {}
+        for name in STRATEGIES:
+            held = decisions[name].shift(1)
+            returns[name] = (held * excess).sum(axis=1, min_count=panel.shape[1]).loc[mask]
+        oos_returns[key] = pd.DataFrame(returns)
         print(f"completed {key}: {panel.shape}", flush=True)
     results = pd.concat(all_rows, ignore_index=True)
     summary = (
@@ -462,8 +475,114 @@ def run_all_datasets() -> tuple[pd.DataFrame, pd.DataFrame]:
     )
     summary["paper_median_sharpe"] = summary["strategy"].map(PAPER_MEDIAN_SHARPE)
     summary["paper_average_turnover_pct"] = summary["strategy"].map(PAPER_AVERAGE_TURNOVER_PCT)
-    return results, summary
+    return results, summary, oos_returns
 
+
+def stationary_bootstrap_indices(
+    sample_size: int,
+    average_block_length: int,
+    rng: np.random.Generator,
+) -> np.ndarray:
+    """Politis-Romano stationary bootstrap with circular continuation."""
+    if sample_size < 2 or average_block_length < 1:
+        raise ValueError("sample_size must be >=2 and average_block_length >=1.")
+    indices = np.empty(sample_size, dtype=int)
+    indices[0] = int(rng.integers(0, sample_size))
+    restart_probability = 1.0 / average_block_length
+    for t in range(1, sample_size):
+        if rng.random() < restart_probability:
+            indices[t] = int(rng.integers(0, sample_size))
+        else:
+            indices[t] = (indices[t - 1] + 1) % sample_size
+    return indices
+
+
+def _median_sharpe_differences(sample: np.ndarray) -> np.ndarray:
+    """Median annualized Softmax-minus-benchmark Sharpe differences by benchmark."""
+    means = sample.mean(axis=0)
+    stds = sample.std(axis=0, ddof=1)
+    sharpes = means / np.maximum(stds, 1e-12) * np.sqrt(12.0)
+    differences = sharpes[:, [0]] - sharpes[:, 1:]
+    return np.median(differences, axis=0)
+
+
+def global_superiority_bootstrap(
+    oos_returns: dict[str, pd.DataFrame],
+    average_block_length: int,
+    replicates: int = GLOBAL_BOOTSTRAP_REPLICATES,
+    seed: int = GLOBAL_BOOTSTRAP_SEED,
+) -> pd.DataFrame:
+    """Synchronous multivariate stationary-bootstrap test from SSRN 5539560."""
+    if not oos_returns:
+        raise ValueError("At least one dataset of OOS returns is required.")
+    dataset_keys = list(oos_returns)
+    common_index = oos_returns[dataset_keys[0]].index
+    for frame in oos_returns.values():
+        common_index = common_index.intersection(frame.index)
+    common_index = common_index.sort_values()
+    if len(common_index) < 2:
+        raise ValueError("Datasets do not share enough OOS months.")
+    cube = np.stack(
+        [
+            frame.reindex(common_index)[list(STRATEGIES)].to_numpy(dtype=float)
+            for frame in oos_returns.values()
+        ],
+        axis=1,
+    )
+    if not np.isfinite(cube).all():
+        raise ValueError("Global bootstrap requires complete, aligned OOS excess returns.")
+    observed = _median_sharpe_differences(cube)
+    rng = np.random.default_rng(seed)
+    bootstrap_medians = np.empty((replicates, len(STRATEGIES) - 1), dtype=float)
+    for b in range(replicates):
+        indices = stationary_bootstrap_indices(
+            len(common_index), average_block_length, rng
+        )
+        bootstrap_medians[b] = _median_sharpe_differences(cube[indices])
+    centered = bootstrap_medians - observed
+    p_values = np.mean(centered >= observed[None, :], axis=0)
+    return pd.DataFrame(
+        {
+            "benchmark": STRATEGIES[1:],
+            "observed_median_sharpe_difference": observed,
+            "p_value_one_sided_recentered": p_values,
+            "datasets": len(dataset_keys),
+            "observations": len(common_index),
+            "average_block_length": average_block_length,
+            "bootstrap_replicates": replicates,
+            "seed": seed,
+        }
+    )
+
+
+def run_global_superiority_tests(
+    oos_returns: dict[str, pd.DataFrame],
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Primary ell=T^(1/3) test plus block-length sensitivity."""
+    first = next(iter(oos_returns.values()))
+    sample_size = len(first.loc[OOS_START:OOS_END])
+    primary_length = max(1, int(round(sample_size ** (1.0 / 3.0))))
+    primary = global_superiority_bootstrap(
+        oos_returns,
+        average_block_length=primary_length,
+        replicates=GLOBAL_BOOTSTRAP_REPLICATES,
+        seed=GLOBAL_BOOTSTRAP_SEED,
+    )
+    sensitivity = pd.concat(
+        [
+            global_superiority_bootstrap(
+                oos_returns,
+                average_block_length=block_length,
+                replicates=GLOBAL_BOOTSTRAP_SENSITIVITY_REPLICATES,
+                seed=GLOBAL_BOOTSTRAP_SEED + block_length,
+            ).assign(block_length_sensitivity=True)
+            for block_length in GLOBAL_BOOTSTRAP_BLOCK_LENGTHS
+        ],
+        ignore_index=True,
+    )
+    primary["block_length_rule"] = "round(T^(1/3))"
+    primary["block_length_sensitivity"] = False
+    return primary, sensitivity
 
 def main() -> None:
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
@@ -485,10 +604,19 @@ def main() -> None:
     print(calibration_summary.to_string(index=False, float_format=lambda value: f"{value:.4f}"))
     print("Full OOS theta sensitivity for Figure 1")
     print(sensitivity_summary.to_string(index=False, float_format=lambda value: f"{value:.4f}"))
-    results, summary = run_all_datasets()
+    results, summary, oos_returns = run_all_datasets()
     results.to_csv(RESULTS_DIR / "zakamulin_5539560_dataset_results.csv", index=False)
     summary.to_csv(RESULTS_DIR / "zakamulin_5539560_strategy_summary.csv", index=False)
+    global_tests, global_sensitivity = run_global_superiority_tests(oos_returns)
+    global_tests.to_csv(
+        RESULTS_DIR / "zakamulin_5539560_global_superiority_tests.csv", index=False
+    )
+    global_sensitivity.to_csv(
+        RESULTS_DIR / "zakamulin_5539560_global_superiority_sensitivity.csv", index=False
+    )
     print(summary.to_string(index=False, float_format=lambda value: f"{value:.4f}"))
+    print("Global stationary-bootstrap tests")
+    print(global_tests.to_string(index=False, float_format=lambda value: f"{value:.4f}"))
 
 
 if __name__ == "__main__":
