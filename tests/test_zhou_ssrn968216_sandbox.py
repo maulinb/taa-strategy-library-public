@@ -140,5 +140,14 @@ class TestZhouSSRN968216(unittest.TestCase):
         pd.testing.assert_frame_equal(base.loc[:cutoff], revised.loc[:cutoff])
 
 
+    def test_limited_liability_stops_at_total_loss(self):
+        returns = pd.Series([0.02, -1.25, 0.05, -0.10])
+        actual = apply_limited_liability(returns)
+        np.testing.assert_allclose(actual, [0.02, -1.0, 0.0, 0.0])
+        stats = performance(returns)
+        self.assertEqual(stats["maxdd"], -1.0)
+        self.assertTrue(np.isnan(stats["cagr"]))
+
+
 if __name__ == "__main__":
     unittest.main()
