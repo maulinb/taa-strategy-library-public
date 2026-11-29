@@ -297,3 +297,12 @@ The user explicitly clarified that the deliverable must be algorithms that can a
 - Inspected SLMOM focused workflow run `46232745675` on commit `db81234b`. Strategy compilation passed; test collection failed before executing tests because importing the strategy loads the shared `algo.py` / `utils.py` stack, which requires SciPy. The workflow omitted SciPy from its install step. This is a test-environment dependency failure, not a failing stop-fill assertion.
 - Fixed the workflow dependency list to install `scipy` in commit `0da7a02a290799028e3b272a1fd42ff91672490f` on `main`. The push should trigger a clean rerun. Await and inspect the rerun before marking focused tests passed.
 - Next autonomous priorities: (1) finish SLMOM focused tests and run its full daily-OHLC strategy backtest; (2) inspect and complete the 7318318 ten-dataset workflow and 5539560 twelve-universe workflow; (3) select the next distinct fully specified tradable rule from the reviewed PDFs, rather than spending the cycle on another parser-only task.
+
+
+## Autonomous status refresh — 2026-11-29 (follow-up)
+
+- Rechecked recent GitHub Actions runs on `main`. Zhou SSRN 968216 has a completed live SPY backtest artifact (7,019 observations, 1999-01-04 through 2026-11-27); the unconstrained implementation collapsed (CAGR -23.23%, MDD -99.98%), while the long-only overlay returned 3.65% CAGR / -34.73% MDD versus 200-day geometric MA 5.68% / -20.00%. Treat this as a negative/diagnostic result, not a strategy success.
+- Zhou SSRN 1656460 latest focused test job passed 37 tests. Its separate public-predictor build still fails because the current Baker–Wurgler workbook DATA sheet does not expose the expected `SENT_ORT` field. Do not silently substitute a different sentiment series; inspect the workbook schema/source and confirm the intended orthogonalized series.
+- Zhou 2013 conditional-predictor data workflow passed after switching to official NBER recession chronology; the dedicated test for official NBER month construction passed.
+- SLMOM's rerun after adding SciPy still failed during import because the shared project stack also imports CVXOPT. Added `cvxopt` to the focused workflow dependency list in commit `c9812bb58c757f475de586b04611838e02bd2277`. The next run must be inspected; no SLMOM focused-test pass is claimed.
+- Code-quality workflow had a separate failure on a concurrent Zhou commit while CI passed; inspect the exact code-quality log before treating it as a blocker for strategy correctness.
