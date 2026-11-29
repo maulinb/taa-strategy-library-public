@@ -81,3 +81,9 @@ Key 10-day results on size deciles: timing CAGR ranged from 9.63% (smallest deci
 The highest size-decile 10-day MAP mean falls from 22.82% in 1963–1986 to 15.04% in 1986–2009 and 5.97% in 2004–2009; its HM interaction is no longer significant in the recent period. The detailed summary is committed at `research/hunts/zhou_ssrn1656460_size_proxy_backtest_20261129.md`; the full 66 KB output remains as an Actions artifact.
 
 This closes the focused implementation/proxy-test gate, not the original CRSP replication gate. Next priority is sourcing/reconstructing the paper's actual volatility-sorted portfolios and matching Tables I–VIII.
+
+### Han–Yang–Zhou (2013) primary CRSP input contract added — 2026-11-29
+
+Added `research/sandbox/prepare_zhou_ssrn1656460_crsp_volatility_deciles.py`. It consumes a user-supplied licensed CRSP daily stock-file extract (permno/date/ret/retx/exchcd, optional shrcd/dlret) plus daily French factors; forms each year's deciles using prior-calendar-year daily-return volatility; reverses CRSP's high-to-low numbering so decile 1 is low volatility; builds separate equal-weighted total-return and ex-dividend price indices; and returns an auditable annual membership table. It never downloads or redistributes licensed CRSP data.
+
+Synthetic tests were added for annual formation, no-lookahead membership, equal-count deciles, delisting-return handling, factor scaling, case-insensitive factor headers, and missing factor values outside the sample. The focused workflow trigger has been updated to include the new builder. **These newest builder tests are not yet confirmed green**; the latest generic Ruff/syntax checks are queued. The licensed CRSP extract itself is still needed for a primary-paper replication.
