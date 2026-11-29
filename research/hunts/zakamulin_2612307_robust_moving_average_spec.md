@@ -33,10 +33,10 @@ Comparators:
 
 - Signal uses Shiller monthly S&P Composite price index P, not total-return prices, consistent with the paper's use of unadjusted prices in signal construction.
 - Portfolio returns use a Shiller-derived total-return proxy: (P_t + D_t/12)/P_(t-1)-1, with D treated as annualized dividends. This differs from the paper's stitched Schwert/Goyal total-return series.
-- Cash uses Shiller's annualized Rate divided by 1200; missing rates are set to zero. This is a transparent convenience proxy, not the paper's reconstructed pre-1920 commercial-paper-based bill rate.
-- Shiller data are monthly and begin later than the paper's January 1857 data. The local run starts at the first valid Shiller total-return observation (nominally 1871), not the paper's 1860 backtest start.
+- Cash uses `historical_us_rf_monthly.parquet`, built by `data/pull_historical_us_rf.py`: pre-1920 New York commercial-paper rates converted using the Welch–Goyal relation, 1920–1933 NBER short-term Treasury rates, and 1934 onward FRED TB3MS. This follows the short-term Treasury-bill source structure specified in the paper. Shiller's `Rate` field is a long-term rate and is no longer used as cash.
+- Shiller data are monthly and begin later than the paper's January 1857 data. The historical short-term bill builder begins in January 1875, so the corrected overlapping sample is January 1875–December 2014; this remains shorter than the paper's 1857–2014 sample and uses Shiller equity returns rather than the paper's Schwert/Goyal composite.
 - The paper's robustness selection used the full 1860–2014 sample. This implementation uses the published winning lambda=0.87 as a fixed literature parameter; it does not reselect lambda on the local sample.
-- No transaction costs are applied in the current runner. The paper's robustness claim was checked at 0–0.5% one-way costs, but this code has not yet reproduced that sensitivity table.
+- The runner now computes 0%, 0.10%, 0.25%, and 0.50% one-way turnover-cost sensitivities, aligned to the following month's execution. This is a transparent cost grid within the paper's 0–0.5% range; empirical outputs await the dedicated workflow.
 - This is a paper-based implementation with public-data proxies, not a completed empirical replication. Do not promote or infer live profitability until results, data parity, and cost sensitivity are reviewed.
 
 ## Tests
@@ -48,3 +48,17 @@ Focused tests cover:
 - decision-date weights and the framework's single next-month execution lag.
 
 Tests have been added but not executed locally in this environment. CI is currently not relied upon due suspected billing/queue constraints.
+
+
+## Source-parity correction — 2026-11-29
+
+The accessible 21-page source PDF explicitly states that the cash return is a **Treasury-bill rate**: January 1920–December 2014 from Goyal, and January 1857–December 1919 estimated from New York commercial-paper rates using Welch and Goyal (2008). It does not specify the Shiller long-term interest-rate field as the cash return. The source also specifies strategy return as the prior-month signal applied to the current month's market total return or risk-free return.
+
+The implementation previously used Shiller `Rate / 1200`, which is a long-term rate, not the paper's short-term bill return. Corrected on main:
+- Load the existing `historical_us_rf_monthly.parquet` cache through `ensure_cache`.
+- Align the `risk_free_return` column to Shiller month ends; fail closed if any month in the evaluated sample is missing.
+- Restrict the sample to January 1875–December 2014, the overlap of the current Shiller equity proxy and the historical short-term bill cache.
+- Add one-way cost sensitivities at 0%, 0.10%, 0.25%, and 0.50%, charging a signal flip in the following return month.
+- Add a dedicated focused-test and backtest workflow. No performance claim until its artifact is reviewed.
+
+Primary-source evidence: Section 3 identifies the Treasury-bill series and the pre-1920 commercial-paper reconstruction; Section 4 defines the return using the signal generated at the end of t−1 and the risk-free return for month t. See the [paper PDF](https://www.smallake.kr/wp-content/uploads/2016/04/SSRN-id2612307.pdf).
