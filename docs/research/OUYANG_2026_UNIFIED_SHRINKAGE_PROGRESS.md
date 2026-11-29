@@ -45,5 +45,5 @@
 
 - Added the paper's closed-form mean-shrinkage and weight-shrinkage estimators (Eqs. 23 and 25); they are available only when T>N, as in the paper.
 - Corrected the empirical timing convention: the paper uses a common Tmax=240-month warm-up for every T in {60,120,180,240}. The Algo now begins all four OOS streams after the 240th observation and applies weights to the following month.
-- Enforced a positive compact lambda_1 lower bound when N>=T, as required by Theorem 5.3. The current numeric bound max(1% of average sample variance, 0.001) is an explicit search convention, not a value stated by the paper; sensitivity testing remains required.
+- Enforced a compact lambda_1 search interval: lower bound max(1% of average sample variance, 0.001) when N>=T, or max(1e-7 of average variance, 1e-6) when N<T; upper bound 0.01 (expanded if needed). The positive N>=T lower bound follows Theorem 5.3's compact-domain condition. These numeric endpoints are explicit conventions, not paper-specified values; sensitivity testing remains required.
 - Added regression tests for the Eq. 23/25 closed-form lambdas, common OOS warm-up, and N>T regularization/leverage.
