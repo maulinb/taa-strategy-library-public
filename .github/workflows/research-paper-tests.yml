@@ -7,7 +7,6 @@ on:
     paths:
       - research/sandbox/sandbox_strategy_ssrn5511318.py
       - research/sandbox/sandbox_strategy_ssrn7681385.py
-      - research/sandbox/sandbox_strategy_ssrn7681385.py
       - tests/test_ssrn5511318_sandbox.py
       - tests/test_ssrn7681385_sandbox.py
       - .github/workflows/research-paper-tests.yml
