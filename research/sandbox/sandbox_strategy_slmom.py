@@ -256,9 +256,13 @@ def _load():
         return _CACHE["panels"]
     raw = pd.read_parquet(ensure_cache("sp500_ohlcv.parquet")).sort_index()
     cols = [str(c).replace(".", "-") for c in raw["Close"].columns]
-    close = raw["Close"].copy()
-    close.columns = cols
-    close.index = pd.DatetimeIndex(pd.to_datetime(close.index))
+    panels = {}
+    for field in ("Open", "High", "Low", "Close"):
+        panel = raw[field].copy()
+        panel.columns = cols
+        panel.index = pd.DatetimeIndex(pd.to_datetime(panel.index))
+        panels[field.lower()] = panel
+    close = panels["close"]
     me = close.resample("ME").last()
     me.index = pd.DatetimeIndex(me.index.normalize())
     # drop trailing partial month(s): last trading day before the 25th
@@ -269,7 +273,7 @@ def _load():
             me = me.iloc[:-1]
         else:
             break
-    _CACHE["panels"] = (close, me)
+    _CACHE["panels"] = (panels["open"], panels["high"], panels["low"], close, me)
     return _CACHE["panels"]
 
 
