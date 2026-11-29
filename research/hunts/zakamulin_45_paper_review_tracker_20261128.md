@@ -393,3 +393,13 @@ The user explicitly clarified that the deliverable must be algorithms that can a
 
 - SSRN 5539560 monthly panel run `46267814217` passed focused parser tests and built the prior panels, then failed because the official dividend-yield 10-portfolio monthly archive begins in July 1927 (`192707`), not July 1926 (`192607`). Corrected the expected start in commit `aca1328af9c0d9a1214a965efd0dbaffcb40334b` after checking the French Data Library detail page. The latest 553 builder rerun `46268142831` includes this correction and is queued.
 - The 6376479 parser regression test initially failed because its synthetic fixture expected percentage points, while the French parser correctly returns decimal returns. Corrected the expected values by dividing by 100 and added the test to both 553 and 637 workflow triggers. The latest 637 rerun `46268142779` is queued. The earlier full 637 run `46267779822` remains a successful empirical run; the subsequent test-only failure did not invalidate its already-uploaded results.
+
+
+### New distinct trading strategy added — SSRN 2612307 (2026-11-29)
+
+- Added `research/sandbox/zakamulin_robust_moving_average.py` for Zakamulin (2015), “Market Timing with a Robust Moving Average.” This is a distinct tradable market-timing rule, not a duplicate of the 4092437 Markov-optimal EMA or 6910478 momentum-risk model.
+- Paper's selected signal is the convex EMA of monthly price changes with fixed decay lambda=0.87. The paper selected this rule using median Sharpe ranks across 300 weighting shapes, 15 windows (4–18 months), and 30 overlapping 10-year historical blocks. The code runs the winning lambda across every published window and includes momentum, P-SMA, and buy-and-hold comparators.
+- Added focused tests in `tests/test_zakamulin_robust_moving_average.py` for indicator weights, comparators, future-perturbation causality, and next-month execution.
+- Added full implementation specification `research/hunts/zakamulin_2612307_robust_moving_average_spec.md`.
+- Data is Shiller monthly S&P price/dividend/rate, a public proxy rather than the paper's stitched Schwert/Goyal dataset. Signal uses unadjusted price changes; portfolio return is a Shiller total-return proxy; cash is Shiller Rate/1200 with missing rates set to zero. This is not exact replication. No transaction costs or empirical metrics are claimed yet.
+- Files committed directly to `main`; tests have not been executed because Actions/CI is suspected to be blocked by billing. Next work: inspect source-level issues, obtain a reproducible run independent of Actions if possible, calculate metrics and 0.1%/0.25%/0.5% turnover-cost sensitivities, then move to another unimplemented paper from the 45-paper collection.
