@@ -387,7 +387,7 @@ def compute_mode_returns(mode):
         winners = ranked.head(n_q).index.tolist()
         losers = ranked.tail(n_q).index.tolist()
         rw, tw, nw = _leg_realised(open_px, high_px, low_px, close, me, f, winners, theta, True, fill_model)
-        rl, tl, nl = _leg_realised(open_px, high_px, low_px, close, me, losers, theta, False, fill_model)
+        rl, tl, nl = _leg_realised(open_px, high_px, low_px, close, me, f, losers, theta, False, fill_model)
         if len(rw) == 0 or (not cfg["long_only"] and len(rl) == 0):
             continue
         w_ret = float(rw.mean())
