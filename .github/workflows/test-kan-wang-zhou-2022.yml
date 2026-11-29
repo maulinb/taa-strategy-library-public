@@ -27,7 +27,7 @@ jobs:
           python - <<'PY'
           import pandas as pd
           frame = pd.read_parquet("data/french_10_mom_monthly.parquet")
-          expected = ["Lo 10"] + [f"Dec {i}" for i in range(2, 10)] + ["Hi 10"]
+          expected = ["Lo PRIOR"] + [f"PRIOR {i}" for i in range(2, 10)] + ["Hi PRIOR"]
           assert frame.columns.tolist() == expected, frame.columns.tolist()
           assert frame.index[0] == pd.Timestamp("1927-01-01"), frame.index[0]
           assert frame.index.is_monotonic_increasing
