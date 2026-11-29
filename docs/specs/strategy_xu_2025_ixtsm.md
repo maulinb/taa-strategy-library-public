@@ -4,7 +4,7 @@
 
 ## Exact signal and regime map
 
-At month-end, use the stock's K-month return while skipping the most recent completed month. The cross-asset signal is always the immediately preceding one-month S&P GSCI Industrial Metals return, regardless of K.
+At formation month t, the stock signal uses the K-month return ending at t−2, deliberately skipping the most recent completed month t−1, as stated in paper footnote 2. In monthly price notation this is P[t−2] / P[t−K−2] − 1. The cross-asset signal is different: it is the immediately preceding one-month S&P GSCI Industrial Metals return (P_METALS[t−1] / P_METALS[t−2] − 1), regardless of K. The stock and metals timing must not be collapsed into one shared lag.
 
 | Stock signal | Metals signal | Paper action |
 |---|---|---|
