@@ -603,6 +603,20 @@ def pagan_sossounov_turning_points(
         turn for turn in turns
         if endpoint_censor <= turn[0] < len(values) - endpoint_censor
     ]
+    # P&S Appendix B: discard an endpoint peak/trough if it is less
+    # extreme than the next/previous same-type turning point.
+    if len(turns) >= 3:
+        first, next_same = turns[0], turns[2]
+        if first[1] == "peak" and values[first[0]] < values[next_same[0]]:
+            turns.pop(0)
+        elif first[1] == "trough" and values[first[0]] > values[next_same[0]]:
+            turns.pop(0)
+    if len(turns) >= 3:
+        previous_same, last = turns[-3], turns[-1]
+        if last[1] == "peak" and values[last[0]] < values[previous_same[0]]:
+            turns.pop()
+        elif last[1] == "trough" and values[last[0]] > values[previous_same[0]]:
+            turns.pop()
 
     changed = True
     while changed and len(turns) >= 3:
