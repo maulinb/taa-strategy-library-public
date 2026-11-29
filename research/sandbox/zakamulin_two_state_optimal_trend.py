@@ -712,11 +712,11 @@ def estimate_pagan_sossounov_calibration(
         returns = segment["market_return"].astype(float)
         price = (1.0 + returns).cumprod()
         turns = pagan_sossounov_turning_points(price)
-        for left, right in zip(
+        for phase_id, (left, right) in enumerate(zip(
             turns.to_dict("records")[:-1],
             turns.to_dict("records")[1:],
             strict=True,
-        ):
+        )):
             state = "bear" if left["turn"] == "peak" else "bull"
             duration = int(right["position"] - left["position"])
             phase_returns = returns.iloc[int(left["position"]) + 1 : int(right["position"]) + 1]
@@ -726,6 +726,7 @@ def estimate_pagan_sossounov_calibration(
                 phase_rows.append(
                     {
                         "segment": segment_id,
+                        "phase_id": phase_id,
                         "state": state,
                         "date": date,
                         "return": float(value),
@@ -740,7 +741,7 @@ def estimate_pagan_sossounov_calibration(
     for state in ("bull", "bear"):
         state_phases = phases.loc[phases["state"].eq(state)]
         durations = (
-            state_phases[["segment", "duration"]]
+            state_phases[["segment", "phase_id", "duration"]]
             .drop_duplicates()["duration"]
             .astype(int)
             .to_numpy()
