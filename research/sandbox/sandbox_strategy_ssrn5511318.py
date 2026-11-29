@@ -189,7 +189,16 @@ def _state_machine_arrays(
     c: float,
     stop: bool,
     reentry: bool,
+    paper_exact_month_gate: bool = False,
 ) -> tuple[np.ndarray, np.ndarray]:
+    """Run daily stop/re-entry states with an explicit monthly-gate convention.
+
+    In causal mode, the next month's gate is set at the prior month's close so
+    the base runner can apply it on the first session of the new month.
+    In paper-exact mode, the new gate is activated at the first session of the
+    new month, so same-day scoring never applies it to the prior month's last
+    return.
+    """
     n = len(excess_values)
     w_market = np.full(n, np.nan)
     w_cash = np.full(n, np.nan)
@@ -203,12 +212,17 @@ def _state_machine_arrays(
 
     for i in range(n):
         code = period_codes[i]
-        if i == 0:
+        if i == 0 or (
+            paper_exact_month_gate and i > 0 and period_codes[i - 1] != code
+        ):
             sr = sr_by_code[code]
             sigma = sigma_by_code[code]
             has_month_signal = np.isfinite(sr)
             entered_this_month = has_month_signal and sr > a
             active = entered_this_month
+            stopped = False
+            month_cumulative = 0.0
+            recovery_cumulative = 0.0
 
         day_excess = excess_values[i]
         if not np.isfinite(day_excess):
@@ -229,7 +243,11 @@ def _state_machine_arrays(
                     active = True
                     stopped = False
 
-        if i + 1 < n and period_codes[i + 1] != code:
+        if (
+            not paper_exact_month_gate
+            and i + 1 < n
+            and period_codes[i + 1] != code
+        ):
             next_code = period_codes[i + 1]
             sr = sr_by_code[next_code]
             sigma = sigma_by_code[next_code]
@@ -334,6 +352,7 @@ def select_top_parameters(
             float(c),
             kind != "monthly",
             kind == "stop_reentry",
+            True,
         )
         # The paper's equations (37)-(40) score the same day's return
         # after applying the close-of-day stop/reentry condition.
