@@ -172,7 +172,8 @@ class OuyangUnifiedShrinkage2026(Algo):
         net_excess = net_total - net_rf
 
         first_signal = net_total.index.min() - pd.offsets.MonthEnd(1)
-        oos_decision_weights = weights.loc[first_signal:PAPER_OOS_END]
+        last_oos_decision = net_total.index.max() - pd.offsets.MonthEnd(1)
+        oos_decision_weights = weights.loc[first_signal:last_oos_decision]
         x_index = pd.DatetimeIndex([first_signal]).append(net_total.index)
         x_values = np.r_[1.0, 1.0 + net_total.to_numpy(dtype=float)]
         column = f"OUYANG_{self.dataset}_{self.method}_T{self.window}"
@@ -184,7 +185,7 @@ class OuyangUnifiedShrinkage2026(Algo):
         result.port_ret = net_total
         result.excess_ret = net_excess
         result.rf = net_rf
-        result.paper_turnover = turnover.loc[first_signal:PAPER_OOS_END]
+        result.paper_turnover = turnover.loc[first_signal:last_oos_decision]
         result.applied_turnover = applied_turnover.loc[net_total.index]
         result.transaction_costs = costs.shift(1).reindex(net_total.index).fillna(0.0)
         result.transaction_cost_bps = self.transaction_cost_bps
