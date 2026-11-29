@@ -53,9 +53,7 @@ def download_if_missing(url: str, destination: Path) -> Path:
     destination.parent.mkdir(parents=True, exist_ok=True)
     if destination.exists() and destination.stat().st_size:
         return destination
-    request = urllib.request.Request(
-        url, headers={"User-Agent": "TAA-strategy-library academic research"}
-    )
+    request = urllib.request.Request(url, headers={"User-Agent": "TAA-strategy-library academic research"})
     with urllib.request.urlopen(request, timeout=90) as response:
         payload = response.read()
     if not payload:
@@ -97,10 +95,14 @@ def parse_schwert_text(source: str) -> pd.DataFrame:
             continue
     if not rows:
         raise ValueError("No dated Schwert observations found in STKDATD.")
-    frame = pd.DataFrame(
-        rows,
-        columns=["Date", "total_return", "capital_gain_return", "dividend_yield"],
-    ).set_index("Date").sort_index()
+    frame = (
+        pd.DataFrame(
+            rows,
+            columns=["Date", "total_return", "capital_gain_return", "dividend_yield"],
+        )
+        .set_index("Date")
+        .sort_index()
+    )
     if frame.index.has_duplicates:
         raise ValueError("Schwert source contains duplicate dates.")
     return frame
@@ -133,9 +135,9 @@ def load_cached_french_factors(data_dir: Path) -> pd.DataFrame:
     mkt.index = pd.to_datetime(mkt.index).tz_localize(None)
     rf.index = pd.to_datetime(rf.index).tz_localize(None)
     joined = pd.concat(
-        [pd.to_numeric(mkt["Mkt-RF"], errors="coerce"),
-         pd.to_numeric(rf["RF"], errors="coerce")],
-        axis=1, join="inner",
+        [pd.to_numeric(mkt["Mkt-RF"], errors="coerce"), pd.to_numeric(rf["RF"], errors="coerce")],
+        axis=1,
+        join="inner",
     ).dropna()
     joined.columns = ["Mkt-RF_pct", "RF_pct"]
     joined["market_return"] = (joined["Mkt-RF_pct"] + joined["RF_pct"]) / 100.0
@@ -168,9 +170,7 @@ def parse_french_text(source: str) -> pd.DataFrame:
         rows.append((date, (market_excess + rf) / 100.0, rf / 100.0))
     if not rows:
         raise ValueError("No daily Fama/French observations found.")
-    return pd.DataFrame(
-        rows, columns=["Date", "market_return", "rf_return"]
-    ).set_index("Date").sort_index()
+    return pd.DataFrame(rows, columns=["Date", "market_return", "rf_return"]).set_index("Date").sort_index()
 
 
 def parse_french_file(path: Path) -> pd.DataFrame:
@@ -277,12 +277,15 @@ def download_sp500_close(start: str, end: str) -> pd.Series:
     try:
         import yfinance as yf
     except ImportError as exc:
-        raise ImportError(
-            "Install yfinance to download ^GSPC prices: pip install yfinance"
-        ) from exc
+        raise ImportError("Install yfinance to download ^GSPC prices: pip install yfinance") from exc
     quotes = yf.download(
-        "^GSPC", start=start, end=end, auto_adjust=False,
-        actions=False, progress=False, threads=False,
+        "^GSPC",
+        start=start,
+        end=end,
+        auto_adjust=False,
+        actions=False,
+        progress=False,
+        threads=False,
     )
     if quotes.empty:
         raise RuntimeError("Yahoo Finance returned no ^GSPC observations.")
@@ -307,9 +310,7 @@ def build_panel(
     dates = french.index[(french.index >= start) & (french.index <= sample_end)]
     if dates.empty:
         raise ValueError("French RF data do not overlap the requested sample.")
-    sch = schwert.loc[
-        (schwert.index >= start) & (schwert.index <= SCHWERT_END)
-    ].copy()
+    sch = schwert.loc[(schwert.index >= start) & (schwert.index <= SCHWERT_END)].copy()
     if sch.empty or sch.index.min() > start:
         raise ValueError("Schwert daily data do not cover the French sample start.")
     if SCHWERT_END not in sch.index:
@@ -321,9 +322,7 @@ def build_panel(
     dow_dates = sch.index[sch.index < SCHWERT_INDEX_SWITCH]
     sp_dates = sch.index[sch.index >= SCHWERT_INDEX_SWITCH]
     if len(dow_dates):
-        price_schwert.loc[dow_dates] = (
-            100.0 * (1.0 + sch.loc[dow_dates, "capital_gain_return"]).cumprod()
-        )
+        price_schwert.loc[dow_dates] = 100.0 * (1.0 + sch.loc[dow_dates, "capital_gain_return"]).cumprod()
     if len(sp_dates):
         sp_returns = sch.loc[sp_dates, "capital_gain_return"].copy()
         sp_levels = pd.Series(index=sp_dates, dtype=float)
@@ -398,7 +397,6 @@ def build_panel(
     return panel
 
 
-
 def _daily_series(series: pd.Series, name: str) -> pd.Series:
     values = pd.to_numeric(series, errors="coerce").copy()
     values.index = pd.to_datetime(values.index).tz_localize(None)
@@ -471,10 +469,7 @@ def load_live_spy_panel(data_dir: Path = ROOT / "data") -> pd.DataFrame:
         if selected is None and len(adjusted_frame.columns) == 1:
             selected = adjusted_frame.columns[0]
         if selected is None:
-            raise ValueError(
-                "SPY adjusted cache has ambiguous columns: %s"
-                % list(adjusted_frame.columns)
-            )
+            raise ValueError("SPY adjusted cache has ambiguous columns: %s" % list(adjusted_frame.columns))
         adjusted = adjusted_frame[selected]
         adjusted_label = str(selected)
     if "close" not in raw.columns or "RF" not in rf.columns:
@@ -492,13 +487,9 @@ def load_live_spy_panel(data_dir: Path = ROOT / "data") -> pd.DataFrame:
         rtol=1e-5,
         atol=1e-5,
     ):
-        raise ValueError(
-            "SPY adjusted cache appears identical to raw close; refusing to "
-            "label a price-only series as total return."
-        )
+        raise ValueError("SPY adjusted cache appears identical to raw close; refusing to label a price-only series as total return.")
     print(
-        "Live SPY adjusted source: spy_daily.parquet[%s]; raw signal: "
-        "spy_ohlc_daily.parquet[close]" % adjusted_label,
+        "Live SPY adjusted source: spy_daily.parquet[%s]; raw signal: spy_ohlc_daily.parquet[close]" % adjusted_label,
         flush=True,
     )
     # French daily RF cache values are percent; convert to decimal returns.
