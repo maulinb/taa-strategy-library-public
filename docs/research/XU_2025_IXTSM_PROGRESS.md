@@ -51,3 +51,14 @@
 - Corrected timing regression result: focused run `46274377743` on commit `0cdcfe1` passed **13 tests in 2.94s**, including the corrected skip-month fixture and asymmetric signal-lag tests. The subsequent strict Ruff run caught formatting-only issues in the test file; these were corrected in `e5ec59c`. The formatting fix did not change test logic. New CI and Ruff runs are queued for `e5ec59c`.
 - Attempted an independent full local checkout/test run from the execution container, but outbound DNS to GitHub is unavailable there (`Could not resolve host: github.com`). I therefore do not claim a local pytest run; the successful focused pytest result above ran on GitHub's hosted runner.
 - The paper's publisher text confirms the authors use DataStream for S&P 500 and GSCI-IND data, Refinitiv bid/ask SPY data for Feb 1996–Dec 2023, and exclude SPY dividends in the ETF experiment. The full 1990–2023 replication and exact Table 11 replication are separate data tasks; our Yahoo adjusted-close SPY/BIL implementation is a tradable approximation, not a reproduction of those exact vendor datasets.
+
+
+## First committed-data proxy backtest (all 25 K/H cells)
+
+- Added `research/sandbox/run_xu_2025_ixtsm_proxy.py` and extended the focused workflow to execute all 25 combinations on the repository's committed daily data, with 0.5% one-way turnover costs and same-window SPY/BIL benchmarks.
+- Focused run `46274791169` completed successfully: **13 unit tests passed in 2.48s**, and the 25-portfolio proxy backtest executed successfully.
+- Data intersection: **2007-05-30 to 2026-10-15**, 4,877 daily observations. DBB raw close is used only for the industrial-metals signal; SPY unadjusted close for equity returns; BIL adjusted close for cash. The cached sample currently ends Oct 15, 2026.
+- Best proxy cell is the paper's (12,3): net terminal wealth **6.419x**, CAGR **10.07%**, excess Sharpe **0.579**, max drawdown **−34.10%**. Gross terminal wealth is 7.073x; estimated cumulative cost drag is 0.653x.
+- Same-window SPY buy-and-hold: terminal wealth **5.029x**, CAGR **8.69%**, excess Sharpe **0.450**, max drawdown **−56.47%**. BIL buy-and-hold: terminal wealth **1.308x**, CAGR **1.40%**, max drawdown **−0.78%**.
+- Preliminary read: on this DBB/BIL proxy and stale committed cache, (12,3) beats SPY buy-and-hold on CAGR and materially reduces drawdown, but still has a substantial 34% drawdown. This is a promising proxy result, **not** an exact paper replication, not an out-of-sample result, and not a claim of live trading performance.
+- The first proxy run exposed a direct-execution import-path issue; fixed in `c225b2b`. Ruff then found style-only formatting differences; the test-file import/spacing and proxy-runner formatting fixes are in `680da2a` and `91577b1`. Latest focused test/real-data rerun is pending.
