@@ -22,8 +22,19 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install focused dependencies
-        run: python -m pip install --disable-pip-version-check numpy pandas pyarrow pytest tqdm scipy cvxopt pandas-datareader
+        run: python -m pip install --disable-pip-version-check numpy pandas pyarrow pytest tqdm scipy cvxopt pandas-datareader statsmodels yfinance
       - name: Compile strategy
         run: python -m py_compile research/sandbox/sandbox_strategy_slmom.py
       - name: Test stop-market fill behavior
         run: python -m pytest -q tests/test_slmom_stop_market_execution.py
+      - name: Run full SLMOM US point-in-time backtest (all modes)
+        run: |
+          mkdir -p research/sandbox/results
+          python research/sandbox/sandbox_strategy_slmom.py | tee research/sandbox/results/slmom_stopmarket_full_backtest.txt
+      - name: Upload full backtest report
+        uses: actions/upload-artifact@v4
+        with:
+          name: slmom-stopmarket-full-backtest
+          path: research/sandbox/results/slmom_stopmarket_full_backtest.txt
+          if-no-files-found: error
+          retention-days: 90
