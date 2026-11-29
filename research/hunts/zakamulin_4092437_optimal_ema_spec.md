@@ -67,3 +67,17 @@ Added:
 The module implements the paper's closed-form lambda, equivalent n, a caller-supplied-state parameter estimator, causal recursive EMA, direction signal, and one-period execution helper. Transition estimates count only adjacent valid monthly state observations; missing months are not bridged. No automatic cycle dating is supplied, so no arbitrary regime-label algorithm is being passed off as Pagan-Sossounov.
 
 A parameter check using the rounded Table 1 values reproduces lambda=0.79703 and n=8.85374, matching the paper's lambda=0.797 and rounded 9-month EMA. This is a formula-level reproduction, not an independent S&P 500 backtest. Focused workflow run: `46198850030` (queued at last check). No production registry change.
+
+## Independent Shiller-price empirical reconstruction — 2026-11-29
+
+A full empirical parameter-estimation path is now implemented in addition to the formula-only Table 1 check:
+
+- New public data cache: `data/shiller_sp500_price_monthly.csv`, built from Shiller's monthly S&P price index P and annual dividend D. It is registered in `data/ensure_cache.py`.
+- The 1926-01 through 2020-12 sample uses **capital-gain** returns `P.pct_change()`, not dividend-reinvested total returns, consistent with the paper's explicit footnote.
+- Bull/bear phases are dated with the Pagan–Sossounov monthly procedure used in the related Zakamulin work; completed phases label the corresponding monthly capital-gain returns. The estimator computes alpha/beta from adjacent state labels and state-conditional monthly means/volatilities, then derives the closed-form EMA decay.
+- The audit compares state counts, durations, transition rates, annualized conditional moments, lambda, and equivalent window against the paper's Table 1.
+- An auxiliary next-period directional EMA backtest (model-implied lambda and EMA(9)) is emitted for context only. The paper's principal empirical result is the parameter-implied lambda, not a reported standalone trading-performance claim.
+
+**Data caveat:** Shiller's monthly P series is a public monthly-average price-index proxy, not CRSP month-end closing-price data. The paper's exact CRSP input is not publicly bundled in this repository. Treat any difference in Table 1 estimates as a source/date-convention discrepancy, not a reason to tune the dating parameters.
+
+Latest workflow validation is pending. The focused workflow now builds the Shiller cache, runs the mathematical/parser tests, executes the empirical reconstruction, and uploads the parameter audit and auxiliary metrics.
