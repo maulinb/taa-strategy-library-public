@@ -1,0 +1,43 @@
+# Ouyang et al. (2026) Unified Shrinkage — Progress Log
+
+**Paper:** Ouyang, Tong, Yuan, Guofu Zhou & Jason Zhou, “Unified Shrinkage for High-Dimensional Portfolio Choice,” SSRN 6959079.  
+**Primary source:** User-supplied 94-page PDF, `ssrn-6959079.pdf`.  
+**Working branch:** `main` only.
+
+## 2026-11-29 — Primary paper recovered and first implementation committed
+
+- Located the supplied PDF in the user's files after the prior SSRN HTTP 403.
+- Extracted Eq. (12), Eqs. (26)–(31), and empirical design Section 7.1.
+- Confirmed this is a monthly mean-variance portfolio-construction method, not a timing signal.
+- Implemented covariance-only, fully Unified, and Unified-Cov estimators in `research/sandbox/sandbox_strategy_ouyang_2026_unified_shrinkage.py`.
+- Implemented rolling month-end decisions, next-month execution, 4% volatility scaling, residual RF sleeve, drift-aware L1 turnover, and 0/10/20 bps cost support in `research/sandbox/ouyang_2026_unified_shrinkage_algo.py`.
+- Added public Ken French 100-portfolio data builder for Size/BM and Size/Investment panels and registered the caches.
+- Added synthetic tests for the equations' matrix structure, projected parameters, target-vol scaling, N>T operation, and causality.
+- Added a dedicated workflow that builds the two public 100-asset panels, runs tests, and smoke-tests Unified-Cov on both panels.
+- Added the equation-level rule sheet and updated the Guofu Zhou paper inventory.
+- First dedicated CI attempt failed only because Ruff formatting was not clean; formatting was corrected. The next focused run is in progress.
+
+## Exact implementation conventions
+
+- Sample covariance uses denominator T-1 as in Eq. (6).
+- Positive ridge lambda_1 is selected on a broad logarithmic grid scaled to average sample variance, followed by local scalar refinement. The paper does not prescribe finite numerical search bounds; this is explicitly an implementation convention.
+- Unified-Cov uses the covariance-only lambda_1 from Eq. (28), then computes lambda_2/lambda_3 conditionally from the paper's 3x3 K^{-1}m system in Eq. (31).
+- Projected variants apply positive-part projection to lambda_2 and lambda_3.
+- Risky weights are scaled to 4% estimated volatility. The residual allocation is the risk-free sleeve.
+- Returns at t are estimated using the trailing window through t; the resulting target weights are applied to t+1.
+- Costs use the paper's full L1 convention and are charged to the next holding-period return after rebalancing.
+
+## Remaining gates
+
+1. Get dedicated Ruff + pytest workflow green.
+2. Confirm both official French archive URLs and panel date/column contracts.
+3. Run rolling Unified-Cov backtests for both 100-asset panels at T=60/120/180/240 and costs 0/10/20 bps.
+4. Run full Unified as a comparison at selected windows, and compare covariance-only / naive / sample tangency baselines.
+5. Reconcile the paper's Table 4 Sharpe ratios and Table 5 maximum-short statistics. The paper reports OOS July 1963–December 2025, but the current public French Size/Investment 100-portfolio panel begins July 1963, so it cannot supply a 240-month pre-sample training window for a July 1963 OOS start. This sample-start inconsistency must be resolved rather than hidden.
+6. Record current CRSP/French data-vintage differences and numerical search-bound sensitivity.
+7. Do not promote to production until the paper's empirical tables and implementation conventions are reconciled.
+
+## Current validation status
+
+- Dedicated workflow run 46283995118: in progress at last check (the previous run failed at Ruff format check before tests ran).
+- No empirical performance claim is made yet.
