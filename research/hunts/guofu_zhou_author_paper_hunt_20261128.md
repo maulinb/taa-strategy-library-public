@@ -50,3 +50,22 @@ This is not Valeriy Zakamulin. Do not attribute Zakamulin's moving-average paper
 - Remaining validation: original S&P return-series match, maximum-drawdown definition, volatility-timing benchmark threshold, and CRSP/French portfolio robustness. No new performance results are claimed until the main-branch backtest completes.
 
 The current S&P implementation is a **rule reconstruction using Yahoo/French public data**, not yet a verified paper replication. Continue auditing it before moving to the next candidate paper.
+
+## 2026-11-29 continuation log — direct commits to main
+
+### Han, Liu, Xu & Zhou (2026), SSRN 5511318
+- Found and corrected a month-boundary mismatch between the paper-equation same-day scoring path and the causal close-to-next-session Algo path. The paper-equation selector now switches the monthly Sharpe gate on the first trading day of the new month; causal weights continue to set the next month's gate at the prior close.
+- Added a regression test proving the old month's gate is used for its final return in paper-equation scoring, while causal close weights carry the next month's gate for the following session.
+- Focused workflow run [46227322553](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46227322553) passed: 19 production/sandbox tests and the rolling five-year backtest completed; artifact uploaded.
+- Proxy results do not match Table 2 for stop and stop/reentry. The same-day equation interpretation yields implausibly high Sharpe (1.335 and 2.534); causal-next yields 0.358 and 0.341. Neither is a verified replication. Original S&P/RF data and exact stop-day/reentry-day attribution remain open.
+- Code commit: `36e6cc99f47a55b97a31464f3a34b72c597155bd`; regression test: `31cabb7de82603a93bdb32dac09cf8d0b1f186d5`; formatting: `d765145dcc74fa025d9fed8768ec385f5e1d29da`; rule-sheet update: `8a7ce847925a79a3d7b3b89de07f5d0c0f03602e`.
+
+### Han, Yang & Zhou (2013), SSRN 1656460
+- Reopened the primary August 2011 PDF and verified the market-timing equations and Table VIII.
+- Added Treynor–Mazuy quadratic market timing (Eq. 7) and Henriksson–Merton option-like market timing (Eq. 8) regressions to the existing MAP factor sensitivity output. Coefficients and Newey–West t-statistics are now reported for the quadratic market term and positive-market interaction.
+- Extended the HAC helper to return all regression coefficients and t-statistics; added synthetic regression tests and output-schema assertions.
+- The paper specifies Newey–West robust inference but the inspected text does not pin down a truncation lag; current configurable default remains five lags and is not claimed as the exact paper bandwidth.
+- Code commit: `b17c4930bc585a6e6ff8de8fa583807c15b0295d`; tests: `fe4c78a3fb49d84c820f2c16b2874c57ee940285`; paper-spec update: `3917b1e8196903bfb41ffb8caba70431d96014aa`.
+- Remaining for this paper: run the new diagnostics on the available French size-decile proxy; add the two equal-length subperiod outputs and compare Tables VII–VIII; retain the CRSP equal-weighted NYSE/Amex volatility-decile sample as the main replication blocker.
+
+All changes above were committed directly to `main`. No new branches were created.
