@@ -2,6 +2,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from research.sandbox.ouyang_2026_unified_shrinkage_algo import (
+    _apply_costs,
+    paper_turnover,
+)
 from research.sandbox.sandbox_strategy_ouyang_2026_unified_shrinkage import (
     _lambda_components,
     rolling_unified_shrinkage_weights,
@@ -208,6 +212,34 @@ def test_rolling_weights_can_enforce_paper_common_warmup():
     )
     assert len(weights) == 21
     assert weights.index[0] == x.index[49]
+
+
+
+def test_turnover_accounts_for_weight_drift_before_rebalance():
+    dates = pd.date_range("2020-01-31", periods=2, freq="ME")
+    total = pd.DataFrame({"A": [0.10, 0.0], "B": [0.0, 0.0]}, index=dates)
+    rf = pd.Series([0.0, 0.0], index=dates)
+    excess = total.sub(rf, axis=0)
+    weights = pd.DataFrame(
+        [[1.0, 0.0], [0.5, 0.5]],
+        index=dates,
+        columns=["A", "B"],
+    )
+    turnover = paper_turnover(total, excess, weights, rf)
+    assert turnover.iloc[0] == pytest.approx(1.0)
+    assert turnover.iloc[1] == pytest.approx(1.0)
+
+
+def test_transaction_cost_is_charged_in_month_after_decision():
+    decision_dates = pd.date_range("2020-01-31", periods=2, freq="ME")
+    holding_dates = pd.date_range("2020-02-29", periods=2, freq="ME")
+    turnover = pd.Series([1.0, 2.0], index=decision_dates)
+    gross = pd.Series([0.01, 0.02], index=holding_dates)
+    net, costs = _apply_costs(gross, turnover, 10)
+    assert costs.iloc[0] == pytest.approx(0.001)
+    assert costs.iloc[1] == pytest.approx(0.002)
+    assert net.iloc[0] == pytest.approx(0.009)
+    assert net.iloc[1] == pytest.approx(0.018)
 
 
 def test_rejects_invalid_data_and_method():
