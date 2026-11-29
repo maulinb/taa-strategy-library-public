@@ -66,7 +66,7 @@ def load_paper_returns():
     rf = ff3["RF"].astype(float).replace([-99.99, -999.0], np.nan) / 100.0
     mom = mom.replace([-99.99, -999.0], np.nan)
     common = mom.index.intersection(rf.dropna().index)
-    mom = mom.loc[common, "Lo 10":"Hi 10"]
+    mom = mom.loc[common, "Lo PRIOR":"Hi PRIOR"]
     rf = rf.loc[common]
     sample = pd.concat([mom, rf.rename("RF")], axis=1).loc[PAPER_START:PAPER_END]
     sample = sample.replace([-99.99, -999.0], np.nan).dropna(how="any")
