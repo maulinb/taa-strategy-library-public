@@ -219,5 +219,8 @@ def test_robust_selection_ranks_all_300_shapes_for_each_window_and_block():
     assert detail.shape[0] == 15 * 300
     assert summary.shape[0] == 300
     assert (summary["rank_observations"] == 15).all()
-    assert detail.groupby(["window", "block_start_year"]).size().eq(300).all()
+    grouped = detail.groupby(["window", "block_start_year"])
+    assert grouped.size().eq(300).all()
+    assert grouped["rank"].min().eq(1.0).all()
+    assert grouped["rank"].max().eq(300.0).all()
     assert summary.iloc[0]["family"] in {"convex", "concave", "hump"}
