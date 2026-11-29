@@ -31,9 +31,7 @@ from algo import Algo  # noqa: E402
 from result import AlgoResult  # noqa: E402
 
 
-def validate_panel(
-    panel: pd.DataFrame, asset_col: str, price_col: str | None = None
-) -> pd.DataFrame:
+def validate_panel(panel: pd.DataFrame, asset_col: str, price_col: str | None = None) -> pd.DataFrame:
     required = [asset_col, "RF"]
     if price_col is not None and price_col not in required:
         required.append(price_col)
@@ -92,23 +90,21 @@ def estimate_gma_coefficients(
     variance = pair["excess"].expanding(min_periods=min_observations).var(ddof=1)
 
     valid = (
-        b0.notna() & b1.notna() & b2.notna() & variance.notna()
+        b0.notna()
+        & b1.notna()
+        & b2.notna()
+        & variance.notna()
         & (variance > 0.0)
         & (b2 > degeneracy_tolerance)
         & (b2 < 1.0 - degeneracy_tolerance)
     )
     xi_mv = pd.Series(np.nan, index=pair.index, dtype=float)
     xi_fix = pd.Series(np.nan, index=pair.index, dtype=float)
-    xi_mv.loc[valid] = (
-        (b1.loc[valid] / b2.loc[valid] - b0.loc[valid])
-        / (variance.loc[valid] * (1.0 - b2.loc[valid]))
-    )
+    xi_mv.loc[valid] = (b1.loc[valid] / b2.loc[valid] - b0.loc[valid]) / (variance.loc[valid] * (1.0 - b2.loc[valid]))
     xi_fix.loc[valid] = b0.loc[valid] / variance.loc[valid] - b2.loc[valid] * xi_mv.loc[valid]
 
     # Degenerate MA state: fall back to the estimated fixed mean/variance rule.
-    fixed_only = (
-        b0.notna() & variance.notna() & (variance > 0.0) & ~valid
-    )
+    fixed_only = b0.notna() & variance.notna() & (variance > 0.0) & ~valid
     xi_fix.loc[fixed_only] = b0.loc[fixed_only] / variance.loc[fixed_only]
     xi_mv.loc[fixed_only] = 0.0
     return pd.DataFrame({"xi_fix": xi_fix, "xi_mv": xi_mv, "b0": b0, "b1": b1, "b2": b2, "variance": variance})
@@ -200,13 +196,9 @@ def daily_strategy_returns(
     return apply_limited_liability(gross).rename("gma_return")
 
 
-def performance(
-    returns: pd.Series, risk_free_returns: pd.Series | None = None
-) -> dict[str, float]:
+def performance(returns: pd.Series, risk_free_returns: pd.Series | None = None) -> dict[str, float]:
     """CAGR, volatility, excess-return Sharpe, and initial-wealth drawdown."""
-    r = apply_limited_liability(
-        pd.to_numeric(returns, errors="coerce").dropna()
-    )
+    r = apply_limited_liability(pd.to_numeric(returns, errors="coerce").dropna())
     if r.empty:
         return {"cagr": np.nan, "vol_ann": np.nan, "sharpe": np.nan, "maxdd": np.nan}
     wealth = (1.0 + r).cumprod()
