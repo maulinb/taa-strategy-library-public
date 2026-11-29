@@ -2,6 +2,7 @@ import numpy as np
 import pandas as pd
 
 from research.sandbox.zakamulin_regime_optimal_market import (
+    _annualized_paper_sharpe,
     _oos_strategy,
     fit_dsm_weights,
 )
@@ -43,3 +44,23 @@ def test_market_oos_applies_decision_date_regime_weight_once_to_next_month():
     assert excess.index[0] == first_oos
     assert np.isclose(excess.loc[first_oos], expected_excess)
     assert np.isclose(total.loc[first_oos], panel.loc[first_oos, "rf"] + expected_excess)
+
+
+def test_paper_sharpe_uses_strategy_excess_return_volatility():
+    excess = pd.Series([0.02, -0.01, 0.03, 0.01, -0.02, 0.015])
+    total = excess + 0.05
+    expected = excess.mean() * np.sqrt(12.0) / excess.std(ddof=1)
+    assert np.isclose(_annualized_paper_sharpe(excess, total), expected)
+
+
+def test_dsm_excess_sharpe_weights_are_invariant_to_risk_free_series():
+    index = pd.date_range("1926-07-31", periods=240, freq="ME")
+    states = pd.Series(np.tile([0, 1, 2, 3], 60), index=index)
+    rng = np.random.default_rng(6376480)
+    means = states.map({0: 0.012, 1: 0.003, 2: -0.009, 3: 0.004}).to_numpy()
+    excess = pd.Series(means + rng.normal(0.0, 0.025, len(index)), index=index)
+    rf_low = pd.Series(0.001, index=index)
+    rf_high = pd.Series(0.05, index=index)
+    low = fit_dsm_weights(excess, rf_low, states, index[-1])
+    high = fit_dsm_weights(excess, rf_high, states, index[-1])
+    assert low == high
