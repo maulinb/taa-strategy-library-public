@@ -18,5 +18,5 @@ jobs:
         with:
           python-version: "3.11"
       - run: python -m pip install --upgrade pip
-      - run: python -m pip install numpy pandas scipy yfinance pyarrow tqdm numba cvxopt pandas_datareader
+      - run: python -m pip install numpy pandas scipy yfinance pyarrow tqdm numba cvxopt pandas_datareader statsmodels
       - run: python -m unittest tests.test_neely_2014_sandbox -v
