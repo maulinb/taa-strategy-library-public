@@ -51,9 +51,9 @@ LOOKBACKS = (1, 3, 6, 12, 24)
 HOLDING_PERIODS = (1, 3, 6, 12, 24)
 
 DATA_SOURCES = {
-    "yahoo": ["SPY", "DBB", "BIL"],
+    "yahoo": ["SPY", "DBB"],
     "fmp": [],
-    "fred": [],
+    "fred": ["DTB3"],
     "parquet": [],
     "csv": [],
 }
@@ -205,3 +205,5 @@ IXTSM2025_MODE_REGISTRY = {
     for k in LOOKBACKS
     for h in HOLDING_PERIODS
 }
+
+MODES = {"IXTSM2025": list(IXTSM2025_MODE_REGISTRY)}
