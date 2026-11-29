@@ -467,11 +467,10 @@ class ZakamulinFiveStateHSMM(Algo):
         dividends = pd.to_numeric(frame["D"], errors="coerce")
         log_returns = np.log(prices).diff()
         market_total = (prices + dividends / 12.0).div(prices.shift(1)) - 1.0
-        if "Rate" in frame.columns:
-            rf = pd.to_numeric(frame["Rate"], errors="coerce") / 1200.0
-        else:
-            rf = pd.Series(0.0, index=frame.index)
-        rf = rf.fillna(0.0)
+        # Use a zero-return cash proxy rather than mislabel Shiller's long-rate
+        # column as a Treasury-bill return. Add a matched monthly T-bill series
+        # before interpreting cash-relative performance.
+        rf = pd.Series(0.0, index=frame.index, name="RF")
         common = log_returns.dropna().index.intersection(market_total.dropna().index)
         common = common[(common >= pd.Timestamp(TRAIN_START)) & (common <= pd.Timestamp(OOS_END))]
         log_returns = log_returns.loc[common].rename("SP500_price_log_return")
