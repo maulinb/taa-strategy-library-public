@@ -35,6 +35,28 @@ def test_baker_wurgler_parser_computes_raw_and_orthogonalized_changes():
     assert out.iloc[1, 1] == pytest.approx(0.10)
 
 
+@pytest.mark.parametrize("column", ["SENT_ORTH", "SENT⊥"])
+def test_baker_wurgler_parser_accepts_published_orthogonalized_aliases(column):
+    source = pd.DataFrame(
+        {
+            "YEARMO": [200001, 200002, 200003],
+            "SENT": [0.1, 0.2, 0.4],
+            column: [0.05, 0.08, 0.12],
+        }
+    )
+    out = parse_baker_wurgler_sentiment(source)
+    assert out["SentimentChangeOrthogonalized"].iloc[1] == pytest.approx(0.03)
+    assert out["SentimentChangeOrthogonalized"].iloc[2] == pytest.approx(0.04)
+
+
+def test_baker_wurgler_parser_rejects_missing_orthogonalized_series():
+    source = pd.DataFrame(
+        {"YEARMO": [200001, 200002], "SENT": [0.1, 0.2]}
+    )
+    with pytest.raises(ValueError, match="orthogonalized sentiment series"):
+        parse_baker_wurgler_sentiment(source)
+
+
 def test_pastor_stambaugh_parser_selects_traded_liq_v_and_keeps_aggregate():
     source = (
         "% LIQUIDITY FACTORS OF PASTOR AND STAMBAUGH\n"
