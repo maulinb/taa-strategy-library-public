@@ -198,13 +198,18 @@ def build_monthly_dataset_inputs(
     daily_excess = daily_total.sub(rf_daily.reindex(daily_total.index), axis=0)
 
     industry_total = monthly_compound_daily(daily_total)
-    market_excess = monthly_compound_daily(daily_market)
     rf = monthly_compound_daily(rf_daily)
+    # Mkt-RF is a daily excess-return series. Reconstruct the daily total
+    # market return before compounding, then subtract compounded monthly RF;
+    # compounding Mkt-RF directly is not equivalent to a monthly excess return.
+    daily_market_total = daily_market.add(rf_daily.reindex(daily_market.index), fill_value=np.nan)
+    market_total = monthly_compound_daily(daily_market_total)
     common = (
         industry_total.index
-        .intersection(market_excess.index)
+        .intersection(market_total.index)
         .intersection(rf.index)
     )
+    market_excess = market_total.sub(rf, axis=0)
     industry_total = industry_total.loc[common]
     market_excess = market_excess.loc[common]
     rf = rf.loc[common]
