@@ -62,12 +62,22 @@ A daily security-level panel with, at minimum:
 
 The repository's modern S&P 500 OHLCV cache is not a substitute for this universe. Ken French momentum factor returns alone are also insufficient because the paper's stop is applied security-by-security using intraday daily highs and lows.
 
-## Implementation and validation sequence
+## Implementation and validation status
 
-1. Implement a standalone event-driven simulator in `research/sandbox/` because intraday OHLC trigger and delayed limit fills cannot be faithfully represented by a close-only daily `AlgoResult` weight stream.
-2. Unit-test both long and short state machines: no trigger, trigger-day non-execution, next-day limit crossing, gap-through execution at close, no-fill continuation, repeated no-fill days, month-end liquidation/rebalance, and risk-free reinvestment after exit.
-3. Reconstruct the monthly 6-1 decile portfolios using point-in-time CRSP eligibility, NYSE size breakpoints, and the paper's price filter. Verify the baseline WML before adding stops.
-4. Run L=10%, 15%, 20% and compare Table I mean, volatility, Sharpe, skew, minimum and maximum monthly return; compare the four worst momentum months and stop frequencies.
+Implemented in `research/sandbox/sandbox_strategy_hzz2016_stoploss.py`:
+- Event-driven long and short OHLC stop trigger and delayed stop-limit execution.
+- No same-day fill; next-session limit crossing, adverse gap-through close execution, and no-fill continuation.
+- Risk-free reinvestment after a completed exit.
+- `form_momentum_deciles` for the point-in-time 6-1 formation window, share-code/exchange filters, $5 price filter, and supplied NYSE 10th-percentile size breakpoint.
+- Equal-weighted monthly winner/loser aggregation for a supplied daily OHLC panel.
+
+Focused tests are in `tests/test_hzz2016_stoploss_sandbox.py` and run through `.github/workflows/test-hzz2016-stoploss.yml`. The workflow is queued at the time this rule sheet was updated; do not report it as passed until GitHub Actions completes.
+
+Remaining sequence:
+1. Confirm focused state-machine and formation tests pass.
+2. Supply survivorship-free CRSP daily OHLC, monthly total returns, point-in-time characteristics, NYSE breakpoints, and delisting treatment.
+3. Verify the conventional 6-1 baseline WML before applying stops.
+4. Run L=10%, 15%, 20% and reconcile Table I mean, volatility, Sharpe, skew, minimum and maximum monthly return; compare worst momentum months and stop frequencies.
 5. Reconcile turnover and break-even costs from Table II, then CAPM / FF3 alphas and crash-period tables.
 6. Label results as rule tests, proxy reconstruction, or CRSP replication. Do not promote to production or claim numerical replication until the original data construction and published tables are matched.
 
