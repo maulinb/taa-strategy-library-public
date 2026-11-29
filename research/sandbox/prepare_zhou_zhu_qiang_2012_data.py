@@ -440,23 +440,69 @@ def build_live_spy_panel(
 
 def load_live_spy_panel(data_dir: Path = ROOT / "data") -> pd.DataFrame:
     """Load the repository's adjusted SPY, raw SPY, and French daily RF caches."""
-    adjusted_path = data_dir / "sp500_prices.parquet"
+    adjusted_path = data_dir / "spy_daily.parquet"
     raw_path = data_dir / "spy_ohlc_daily.parquet"
     rf_path = data_dir / "french_rf_daily.parquet"
     missing = [str(path) for path in (adjusted_path, raw_path, rf_path) if not path.exists()]
     if missing:
         raise FileNotFoundError(
-            "Missing live SPY cache(s): %s. Build them with "
-            "data/pull_sp500_prices.py, data/pull_spy_ohlc_daily.py, and "
-            "the French daily RF builder." % ", ".join(missing)
+            "Missing live SPY cache(s): %s. Build/update the adjusted SPY, "
+            "raw SPY OHLC, and French daily RF caches first." % ", ".join(missing)
         )
-    adjusted = pd.read_parquet(adjusted_path)
+
+    adjusted_frame = pd.read_parquet(adjusted_path)
     raw = pd.read_parquet(raw_path)
     rf = pd.read_parquet(rf_path)
-    if "SPY" not in adjusted.columns or "close" not in raw.columns or "RF" not in rf.columns:
-        raise ValueError("Live SPY cache schema mismatch; expected SPY, close, and RF columns.")
+    if isinstance(adjusted_frame, pd.Series):
+        adjusted = adjusted_frame
+        adjusted_label = adjusted.name or "series"
+    else:
+        candidates = (
+            "adj_close",
+            "Adj Close",
+            "adjclose",
+            "adjusted_close",
+            "SPY",
+        )
+        selected = next(
+            (column for column in candidates if column in adjusted_frame.columns),
+            None,
+        )
+        if selected is None and len(adjusted_frame.columns) == 1:
+            selected = adjusted_frame.columns[0]
+        if selected is None:
+            raise ValueError(
+                "SPY adjusted cache has ambiguous columns: %s"
+                % list(adjusted_frame.columns)
+            )
+        adjusted = adjusted_frame[selected]
+        adjusted_label = str(selected)
+    if "close" not in raw.columns or "RF" not in rf.columns:
+        raise ValueError("Live SPY cache schema mismatch; expected raw close and RF columns.")
+
+    raw_close = _daily_series(raw["close"], "raw_close")
+    adjusted_close = _daily_series(adjusted, "adjusted_close")
+    overlap = pd.concat([adjusted_close, raw_close], axis=1, join="inner").dropna()
+    if overlap.empty:
+        raise ValueError("Adjusted and raw SPY caches have no overlapping dates.")
+    relative_adjustment = overlap.iloc[:, 0] / overlap.iloc[:, 1]
+    if np.allclose(
+        relative_adjustment.to_numpy() / relative_adjustment.iloc[0],
+        1.0,
+        rtol=1e-5,
+        atol=1e-5,
+    ):
+        raise ValueError(
+            "SPY adjusted cache appears identical to raw close; refusing to "
+            "label a price-only series as total return."
+        )
+    print(
+        "Live SPY adjusted source: spy_daily.parquet[%s]; raw signal: "
+        "spy_ohlc_daily.parquet[close]" % adjusted_label,
+        flush=True,
+    )
     # French daily RF cache values are percent; convert to decimal returns.
-    return build_live_spy_panel(adjusted["SPY"], raw["close"], rf["RF"] / 100.0)
+    return build_live_spy_panel(adjusted_close, raw_close, rf["RF"] / 100.0)
 
 
 def main() -> None:
