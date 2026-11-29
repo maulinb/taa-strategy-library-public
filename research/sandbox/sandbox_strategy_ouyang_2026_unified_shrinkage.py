@@ -224,8 +224,8 @@ def unified_shrinkage_weights(
                 # Eq. (29): choose lambda_1 by maximizing m' K^{-1} m.
                 scale = float(np.trace(sigma) / n)
                 lower = scale * _lambda_lower_ratio(n, t)
-            upper = scale * 1e4
-            log_grid = np.linspace(np.log(lower), np.log(upper), covariance_grid_size)
+                upper = scale * 1e4
+                log_grid = np.linspace(np.log(lower), np.log(upper), covariance_grid_size)
                 scores = []
                 for log_lam in log_grid:
                     try:
