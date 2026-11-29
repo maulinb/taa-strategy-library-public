@@ -131,9 +131,9 @@ def daily_strategy_returns(
     price_col: str | None = None,
 ) -> pd.Series:
     """Daily returns using prior-close decisions and transition-only costs."""
-    return timing_strategy_frame(
-        panel, asset_col, lookback, one_way_cost=one_way_cost, price_col=price_col
-    )["net_return"].rename("timing_return")
+    return timing_strategy_frame(panel, asset_col, lookback, one_way_cost=one_way_cost, price_col=price_col)[
+        "net_return"
+    ].rename("timing_return")
 
 
 def holding_diagnostics(signal: pd.Series) -> dict[str, float]:
@@ -143,10 +143,7 @@ def holding_diagnostics(signal: pd.Series) -> dict[str, float]:
         return {"average_holding_days": np.nan, "trading_frequency": np.nan, "switches": 0.0}
     groups = state.ne(state.shift()).cumsum()
     in_market_lengths = state.loc[state.eq(1)].groupby(groups.loc[state.eq(1)]).size()
-    switches = (
-        float(state.ne(state.shift()).sum() - 1 + state.iloc[0])
-        if len(state) else 0.0
-    )
+    switches = float(state.ne(state.shift()).sum() - 1 + state.iloc[0]) if len(state) else 0.0
     return {
         "average_holding_days": float(in_market_lengths.mean()) if not in_market_lengths.empty else np.nan,
         "trading_frequency": switches / len(signal),
@@ -164,16 +161,18 @@ def hac_alpha(
 
     if not isinstance(maxlags, int) or maxlags < 0:
         raise ValueError("maxlags must be a nonnegative integer.")
-    aligned = pd.concat(
-        [pd.to_numeric(dependent, errors="coerce").rename("y"), factors],
-        axis=1,
-    ).replace([np.inf, -np.inf], np.nan).dropna()
+    aligned = (
+        pd.concat(
+            [pd.to_numeric(dependent, errors="coerce").rename("y"), factors],
+            axis=1,
+        )
+        .replace([np.inf, -np.inf], np.nan)
+        .dropna()
+    )
     if len(aligned) <= len(factors.columns) + 5:
         raise ValueError("Insufficient observations for factor regression.")
     x = sm.add_constant(aligned.loc[:, factors.columns], has_constant="add")
-    fit = sm.OLS(aligned["y"], x).fit(
-        cov_type="HAC", cov_kwds={"maxlags": maxlags}
-    )
+    fit = sm.OLS(aligned["y"], x).fit(cov_type="HAC", cov_kwds={"maxlags": maxlags})
     result = {
         "alpha_ann": float(fit.params["const"] * 252.0),
         "alpha_t": float(fit.tvalues["const"]),
@@ -244,9 +243,7 @@ def conditional_ff3_hac(
     if conditioning.empty or conditioning.columns.has_duplicates:
         raise ValueError("Conditioning data must have unique, nonempty columns.")
     z = conditioning.apply(pd.to_numeric, errors="coerce").shift(1)
-    factors = ff3_factors.loc[:, required_factors].apply(
-        pd.to_numeric, errors="coerce"
-    )
+    factors = ff3_factors.loc[:, required_factors].apply(pd.to_numeric, errors="coerce")
     design = factors.copy()
     for name in z.columns:
         if name in design.columns:
@@ -257,23 +254,17 @@ def conditional_ff3_hac(
         [pd.to_numeric(dependent, errors="coerce").rename("dependent"), design],
         axis=1,
     ).dropna()
-    result = hac_alpha(
-        aligned["dependent"], aligned.drop(columns="dependent"), maxlags=maxlags
-    )
+    result = hac_alpha(aligned["dependent"], aligned.drop(columns="dependent"), maxlags=maxlags)
     dependent_variance = float(aligned["dependent"].var(ddof=1))
     result["dependent_variance"] = dependent_variance
-    result["adj_r2_defined"] = bool(
-        np.isfinite(dependent_variance) and dependent_variance > 0.0
-    )
+    result["adj_r2_defined"] = bool(np.isfinite(dependent_variance) and dependent_variance > 0.0)
     result["conditioning_lag_observations"] = 1.0
     result["alpha_ann_pct"] = result["alpha_ann"] * 100.0
     result["adj_r2_pct"] = result["adj_r2"] * 100.0
     # Table XI scales the conditioning-variable coefficients by 100.
     for name in conditioning.columns:
         result[f"Z:{name}_beta_x100"] = result[f"Z:{name}_beta"] * 100.0
-        result[f"ZxMkt:{name}_beta_x100"] = (
-            result[f"ZxMkt:{name}_beta"] * 100.0
-        )
+        result[f"ZxMkt:{name}_beta_x100"] = result[f"ZxMkt:{name}_beta"] * 100.0
     return result
 
 
@@ -286,9 +277,7 @@ def lagged_up_market_dummy(
         raise ValueError("lookback must be a positive integer.")
     market = pd.to_numeric(market_returns, errors="coerce")
     prior_window = market.shift(1).rolling(lookback, min_periods=lookback)
-    prior_year_return = prior_window.apply(
-        lambda values: float(np.prod(1.0 + values) - 1.0), raw=True
-    )
+    prior_year_return = prior_window.apply(lambda values: float(np.prod(1.0 + values) - 1.0), raw=True)
     return prior_year_return.gt(0.0).astype(float).where(prior_year_return.notna())
 
 
@@ -315,9 +304,7 @@ def state_dependent_ff3_hac(
     # Table X reports dummy coefficients annualized, like the intercept.
     result["StateDummy_beta_ann"] = result["StateDummy_beta"] * 252.0
     result["alpha_ann_pct"] = result["alpha_ann"] * 100.0
-    result["StateDummy_beta_ann_pct"] = (
-        result["StateDummy_beta_ann"] * 100.0
-    )
+    result["StateDummy_beta_ann_pct"] = result["StateDummy_beta_ann"] * 100.0
     result["adj_r2_pct"] = result["adj_r2"] * 100.0
     return result
 
@@ -333,31 +320,21 @@ def run_state_factor_sensitivity(
     """Run FF3 plus supplied recession/up-market states for all MA horizons."""
     if not state_columns:
         raise ValueError("At least one state column is required.")
-    missing = [
-        name for name in ["Mkt-RF", "SMB", "HML", *state_columns]
-        if name not in panel.columns
-    ]
+    missing = [name for name in ["Mkt-RF", "SMB", "HML", *state_columns] if name not in panel.columns]
     if missing:
         raise ValueError(f"Panel missing state-regression inputs: {missing}")
     rows = []
     for lookback in PAPER_LOOKBACKS:
-        frame = timing_strategy_frame(
-            panel, asset_col, lookback, one_way_cost, price_col=price_col
-        )
+        frame = timing_strategy_frame(panel, asset_col, lookback, one_way_cost, price_col=price_col)
         row = {"asset": asset_col, "lookback": lookback}
         for name in state_columns:
-            result = state_dependent_ff3_hac(
-                frame["map_net"], panel.loc[:, ["Mkt-RF", "SMB", "HML"]],
-                panel[name], maxlags=hac_maxlags
-            )
+            result = state_dependent_ff3_hac(frame["map_net"], panel.loc[:, ["Mkt-RF", "SMB", "HML"]], panel[name], maxlags=hac_maxlags)
             row[f"{name}_alpha_ann"] = result["alpha_ann"]
             row[f"{name}_alpha_ann_pct"] = result["alpha_ann_pct"]
             row[f"{name}_alpha_t"] = result["alpha_t"]
             row[f"{name}_state_beta"] = result["StateDummy_beta"]
             row[f"{name}_state_beta_ann"] = result["StateDummy_beta_ann"]
-            row[f"{name}_state_beta_ann_pct"] = (
-                result["StateDummy_beta_ann_pct"]
-            )
+            row[f"{name}_state_beta_ann_pct"] = result["StateDummy_beta_ann_pct"]
             row[f"{name}_state_t"] = result["StateDummy_t"]
             row[f"{name}_adj_r2"] = result["adj_r2"]
             row[f"{name}_adj_r2_pct"] = result["adj_r2_pct"]
@@ -426,9 +403,7 @@ def run_conditional_factor_sensitivity(
             row[f"z_{name}_beta_x100"] = result[f"Z:{name}_beta_x100"]
             row[f"z_{name}_t"] = result[f"Z:{name}_t"]
             row[f"z_mkt_{name}_gamma"] = result[f"ZxMkt:{name}_beta"]
-            row[f"z_mkt_{name}_gamma_x100"] = (
-                result[f"ZxMkt:{name}_beta_x100"]
-            )
+            row[f"z_mkt_{name}_gamma_x100"] = result[f"ZxMkt:{name}_beta_x100"]
             row[f"z_mkt_{name}_t"] = result[f"ZxMkt:{name}_t"]
         rows.append(row)
     return pd.DataFrame(rows).set_index(["asset", "lookback"])
@@ -452,12 +427,8 @@ def run_factor_sensitivity(
         raise ValueError(f"Panel missing factor columns required for MAP regressions: {missing}")
     rows = []
     for lookback in PAPER_LOOKBACKS:
-        frame = timing_strategy_frame(
-            panel, asset_col, lookback, one_way_cost, price_col=price_col
-        )
-        stats = performance(
-            frame["net_return"], risk_free_returns=frame["rf_return"]
-        )
+        frame = timing_strategy_frame(panel, asset_col, lookback, one_way_cost, price_col=price_col)
+        stats = performance(frame["net_return"], risk_free_returns=frame["rf_return"])
         # Diagnostics must use the executed prior-close position, not the close-t signal.
         # This also counts the initial cash warm-up in the holding-period denominator.
         diag = holding_diagnostics(frame["position"])
@@ -482,7 +453,8 @@ def run_factor_sensitivity(
             "cost_per_switch_bps": one_way_cost * 10000.0,
             "break_even_cost_bps_simple": (
                 float(frame["map_gross"].mean() / frame["switch"].mean() * 10000.0)
-                if frame["switch"].mean() > 0.0 else np.nan
+                if frame["switch"].mean() > 0.0
+                else np.nan
             ),
         }
         for label, columns in factor_sets.items():
@@ -556,9 +528,7 @@ def run_subperiod_sensitivity(
         raise ValueError(f"Panel missing subperiod factor columns: {missing}")
 
     data = validate_price_panel(panel, asset_col, price_col)
-    full_frame = timing_strategy_frame(
-        data, asset_col, lookback, one_way_cost, price_col=price_col
-    )
+    full_frame = timing_strategy_frame(data, asset_col, lookback, one_way_cost, price_col=price_col)
     rows = []
     for label, (start, end) in periods.items():
         sample = full_frame.loc[start:end].copy()
@@ -588,9 +558,7 @@ def run_subperiod_sensitivity(
             "ff4_umd": ["Mkt-RF", "SMB", "HML", "Mom"],
         }
         for name, columns in regressions.items():
-            result = hac_alpha(
-                sample["map_net"], factors.loc[:, columns], maxlags=hac_maxlags
-            )
+            result = hac_alpha(sample["map_net"], factors.loc[:, columns], maxlags=hac_maxlags)
             row[f"{name}_alpha_ann"] = result["alpha_ann"]
             row[f"{name}_alpha_t"] = result["alpha_t"]
             row[f"{name}_adj_r2"] = result["adj_r2"]
@@ -633,9 +601,7 @@ def performance(
     else:
         rf = pd.to_numeric(risk_free_returns, errors="coerce").reindex(r.index)
         excess = r - rf
-    valid = pd.concat(
-        [r.rename("return"), excess.rename("excess")], axis=1
-    ).dropna()
+    valid = pd.concat([r.rename("return"), excess.rename("excess")], axis=1).dropna()
     r = valid["return"]
     excess = valid["excess"]
     if r.empty:
@@ -674,9 +640,7 @@ class VolatilityDecileMATiming(Algo):
 
     def run_daily_direct(self, prices: pd.DataFrame) -> AlgoResult:
         data = validate_price_panel(prices, self.asset_col, self.price_col)
-        weights = timing_weights(
-            data, self.asset_col, self.lookback, price_col=self.price_col
-        )
+        weights = timing_weights(data, self.asset_col, self.lookback, price_col=self.price_col)
         result = AlgoResult(
             self._convert_prices(data[[self.asset_col, RF_COLUMN]], "ratio"),
             weights,
@@ -698,14 +662,20 @@ def run_sensitivity(
         idx = timing.dropna().index
         map_returns = timing.loc[idx] - bh.loc[idx]
         t = performance(timing, risk_free_returns=data[RF_COLUMN].pct_change())
-        rows.append({
-            "asset": asset_col, "lookback": lookback,
-            "timing_cagr": t["cagr"], "timing_maxdd": t["maxdd"],
-            "timing_sharpe": t["sharpe"],
-            "map_mean_ann": float(map_returns.mean() * 252.0),
-            "map_vol_ann": float(map_returns.std(ddof=1) * np.sqrt(252.0)),
-            "map_sharpe": float(map_returns.mean() * 252.0 / (map_returns.std(ddof=1) * np.sqrt(252.0))) if map_returns.std(ddof=1) > 0 else np.nan,
-        })
+        rows.append(
+            {
+                "asset": asset_col,
+                "lookback": lookback,
+                "timing_cagr": t["cagr"],
+                "timing_maxdd": t["maxdd"],
+                "timing_sharpe": t["sharpe"],
+                "map_mean_ann": float(map_returns.mean() * 252.0),
+                "map_vol_ann": float(map_returns.std(ddof=1) * np.sqrt(252.0)),
+                "map_sharpe": float(map_returns.mean() * 252.0 / (map_returns.std(ddof=1) * np.sqrt(252.0)))
+                if map_returns.std(ddof=1) > 0
+                else np.nan,
+            }
+        )
     return pd.DataFrame(rows).set_index(["asset", "lookback"])
 
 
@@ -722,9 +692,7 @@ def merge_conditional_predictors(
     right.index = pd.to_datetime(right.index)
     overlap = sorted(set(left.columns).intersection(right.columns))
     if overlap:
-        raise ValueError(
-            f"Conditional predictor columns would overwrite panel columns: {overlap}"
-        )
+        raise ValueError(f"Conditional predictor columns would overwrite panel columns: {overlap}")
     return left.join(right, how="left").sort_index()
 
 
@@ -732,7 +700,10 @@ def main() -> None:
     crsp_candidates = [
         os.path.join(ROOT, "data", "zhou_1656460_crsp_volatility_deciles.csv"),
         os.path.join(
-            ROOT, "research", "sandbox", "data",
+            ROOT,
+            "research",
+            "sandbox",
+            "data",
             "zhou_1656460_crsp_volatility_deciles.csv",
         ),
     ]
@@ -741,18 +712,11 @@ def main() -> None:
         os.path.join(ROOT, "data", "ssrn_1656460_daily.csv"),
     ]
     crsp_path = next((p for p in crsp_candidates if os.path.exists(p)), None)
-    supplied_path = next(
-        (p for p in supplied_candidates if os.path.exists(p)), None
-    )
-    proxy_path = os.path.join(
-        ROOT, "research", "sandbox", "data", "ssrn_1656460_size_proxy.csv"
-    )
+    supplied_path = next((p for p in supplied_candidates if os.path.exists(p)), None)
+    proxy_path = os.path.join(ROOT, "research", "sandbox", "data", "ssrn_1656460_size_proxy.csv")
     if crsp_path is not None:
         path = crsp_path
-        source_label = (
-            "CRSP equal-weighted NYSE/Amex volatility deciles; "
-            "licensed user-supplied stock extract"
-        )
+        source_label = "CRSP equal-weighted NYSE/Amex volatility deciles; licensed user-supplied stock extract"
     elif supplied_path is not None:
         path = supplied_path
         source_label = "User-supplied primary volatility-decile panel"
@@ -761,10 +725,7 @@ def main() -> None:
             from research.sandbox.prepare_zhou_ssrn1656460_size_proxy import main as build_proxy
             build_proxy()
         path = proxy_path
-        source_label = (
-            "Ken French value-weighted size-decile robustness proxy "
-            "(not primary volatility deciles)"
-        )
+        source_label = "Ken French value-weighted size-decile robustness proxy (not primary volatility deciles)"
     panel = pd.read_csv(path, parse_dates=["Date"]).set_index("Date")
     predictor_path = os.path.join(
         ROOT,
@@ -774,9 +735,7 @@ def main() -> None:
         "zhou_1656460_conditional_predictors.csv",
     )
     if os.path.exists(predictor_path):
-        predictors = pd.read_csv(
-            predictor_path, parse_dates=["Date"]
-        ).set_index("Date")
+        predictors = pd.read_csv(predictor_path, parse_dates=["Date"]).set_index("Date")
         panel = merge_conditional_predictors(panel, predictors)
         print(
             "Loaded conditional predictors from %s; nonmissing counts:\n%s"
@@ -804,42 +763,24 @@ def main() -> None:
             "\n%s\n%s"
             % (
                 decile,
-                run_sensitivity(
-                    panel, decile, price_col=signal_price_col
-                ).round(4).to_string(),
+                run_sensitivity(panel, decile, price_col=signal_price_col).round(4).to_string(),
             )
         )
         if all(column in panel.columns for column in ["Mkt-RF", "SMB", "HML", "Mom"]):
             print("\nFACTOR / HAC / COST DIAGNOSTICS: %s" % decile)
-            print(
-                run_factor_sensitivity(
-                    panel, decile, price_col=signal_price_col
-                ).round(4).to_string()
-            )
+            print(run_factor_sensitivity(panel, decile, price_col=signal_price_col).round(4).to_string())
             print("\nSUBPERIOD DIAGNOSTICS (10-day MAP): %s" % decile)
-            print(
-                run_subperiod_sensitivity(
-                    panel, decile, price_col=signal_price_col
-                ).round(4).to_string()
-            )
+            print(run_subperiod_sensitivity(panel, decile, price_col=signal_price_col).round(4).to_string())
             conditional_sets = {
-                "sentiment": (
-                    ["SentimentChange"], "1965-07-01", "2007-12-31"
-                ),
+                "sentiment": (["SentimentChange"], "1965-07-01", "2007-12-31"),
                 "sentiment_orthogonalized": (
                     ["SentimentChangeOrthogonalized"],
                     "1965-07-01",
                     "2007-12-31",
                 ),
-                "default": (
-                    ["DefaultSpread"], "1963-07-01", "2009-12-31"
-                ),
-                "liquidity_traded_proxy": (
-                    ["Liquidity"], "1968-07-01", "2009-12-31"
-                ),
-                "liquidity_aggregate": (
-                    ["LiquidityAggregate"], "1968-07-01", "2009-12-31"
-                ),
+                "default": (["DefaultSpread"], "1963-07-01", "2009-12-31"),
+                "liquidity_traded_proxy": (["Liquidity"], "1968-07-01", "2009-12-31"),
+                "liquidity_aggregate": (["LiquidityAggregate"], "1968-07-01", "2009-12-31"),
                 "combined_traded_proxy": (
                     [
                         "SentimentChange",
@@ -872,12 +813,11 @@ def main() -> None:
                             price_col=signal_price_col,
                             sample_start=sample_start,
                             sample_end=sample_end,
-                        ).round(4).to_string()
+                        )
+                        .round(4)
+                        .to_string()
                     )
-            state_columns = [
-                column for column in ["NBER_Recession", "UpMarket"]
-                if column in panel.columns
-            ]
+            state_columns = [column for column in ["NBER_Recession", "UpMarket"] if column in panel.columns]
             if "UpMarket" not in state_columns:
                 panel["UpMarket"] = lagged_up_market_dummy(panel["Mkt-RF"])
                 state_columns.append("UpMarket")
@@ -888,7 +828,9 @@ def main() -> None:
                     state_columns,
                     decile,
                     price_col=signal_price_col,
-                ).round(4).to_string()
+                )
+                .round(4)
+                .to_string()
             )
             for state_name in state_columns:
                 umd_result = state_dependent_ff3_hac(
@@ -896,10 +838,7 @@ def main() -> None:
                     panel.loc[:, ["Mkt-RF", "SMB", "HML"]],
                     panel[state_name],
                 )
-                print(
-                    "UMD dependent on FF3 + %s: %s"
-                    % (state_name, umd_result)
-                )
+                print("UMD dependent on FF3 + %s: %s" % (state_name, umd_result))
 
 
 if __name__ == "__main__":
