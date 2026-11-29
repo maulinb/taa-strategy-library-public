@@ -95,8 +95,12 @@ def test_feasible_rules_return_finite_weights_at_target_vol(method):
     if method in {"mean", "weight"}:
         assert diagnostics["lambda_1"] == 0.0
         assert diagnostics["lambda_1_lower_bound"] == 0.0
+        assert diagnostics["lambda_1_upper_bound"] == 0.0
     else:
         assert diagnostics["lambda_1"] > 0
+        assert diagnostics["lambda_1_upper_bound"] == pytest.approx(0.01)
+        expected_lower = max(float(np.trace(x.cov().to_numpy()) / x.shape[1]) * 1e-7, 1e-6)
+        assert diagnostics["lambda_1_lower_bound"] == pytest.approx(expected_lower)
     assert diagnostics["estimated_volatility"] == pytest.approx(0.04, rel=1e-8)
 
 
@@ -125,6 +129,7 @@ def test_covariance_and_unified_cov_work_when_assets_exceed_observations():
     assert diagnostics["n_over_t"] > 1
     expected_lower = max(float(np.trace(x.cov().to_numpy()) / x.shape[1]) * 1e-2, 1e-3)
     assert diagnostics["lambda_1_lower_bound"] == pytest.approx(expected_lower)
+    assert diagnostics["lambda_1_upper_bound"] == pytest.approx(0.01)
     assert np.isfinite(weights.to_numpy()).all()
     assert diagnostics["estimated_volatility"] == pytest.approx(0.04, rel=1e-8)
     assert diagnostics["gross_exposure"] < 50
