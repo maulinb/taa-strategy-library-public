@@ -218,8 +218,17 @@ def apply_one_way_transaction_costs(
         turnover.iloc[i] = traded
         costs.iloc[i] = cost_rate * traded
 
-    net = gross * (1.0 - costs)
-    net = net.clip(lower=1e-10)
+    net = (gross * (1.0 - costs)).clip(lower=1e-10)
+    # Keep portfolio-level analytics internally consistent after the custom
+    # execution-cost deduction. AlgoResult computes excess return and asset
+    # attribution before this strategy-specific cost layer is applied.
+    net_drag = gross - net
+    if hasattr(result, "r_ex_cash"):
+        result.r_ex_cash = result.r_ex_cash - net_drag
+    if hasattr(result, "asset_r") and "CASH" in result.asset_r.columns:
+        # Treat execution costs as a portfolio cash expense so asset-level
+        # contributions still sum to the net portfolio return.
+        result.asset_r.loc[:, "CASH"] = result.asset_r["CASH"] - net_drag
     result.r = net
     result.r_log = np.log(net)
     result.transaction_costs = costs
