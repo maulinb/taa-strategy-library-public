@@ -102,3 +102,10 @@ Expanded the backtest beyond the initial four-strategy subset to include all sev
 - Added tests for N=100 and N=128 feasibility boundaries, including the T>N requirement for Mean and Weight.
 - Hardened the French-data downloader: cached panels are reused only if they have 100 columns, a nonempty sample, unique increasing dates, the expected first month, and no missing values. Freshly parsed archives are checked against the same structural requirements before being written.
 - Latest Ouyang workflow triggered on commit `37fb9861` and remains queued; the repository's general CI and Code Quality jobs are also queued. No local test run or empirical result has been produced in this environment, so validation remains pending.
+
+## 2026-11-29 — International targets extracted from the paper
+
+- Reopened the supplied SSRN PDF and transcribed Section 7.3 Tables 6–7: two 128-portfolio panels, each combining four 32-portfolio regions (Europe, Japan, Asia Pacific ex Japan, North America), with 60/120/180/240-month windows, 4% target volatility, and 0/10/20 bp costs.
+- Added Table 6 Unified-Cov Sharpe targets and Table 7 maximum-short targets to the source audit. These remain replication targets, not measured performance.
+- Checked the official Ken French Data Library listings. Regional 32-portfolio Size/BM/OP and Size/Investment/OP panels are listed, but I have not yet verified their individual archive URLs and first-month metadata. No downloader is being built from guessed filenames.
+- Current `main` was `0816499394dfdebe68b93cb854c7bce42beac3ce` at the start of this work. The latest Ouyang focused-tests job (run 46288998309) remains queued, with no runner assignment; no CI validation or performance CSV is available.
