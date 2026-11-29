@@ -817,7 +817,7 @@ def main() -> None:
         live_ma_signal = arithmetic_ma_signal(live_panel["PRICE"], lookback=200).shift(1).fillna(0.0)
         live_ma_returns = live_ma_signal * live_asset + (1.0 - live_ma_signal) * live_rf
         print(
-            "\\nLIVE SPY BACKTEST (%s -> %s; adjusted-close total returns, raw-close MA signal)"
+            "\\nLIVE SPY BACKTEST (%s -> %s; cash-dividend total returns, raw-close MA signal)"
             % (live_panel.index.min().date(), live_panel.index.max().date())
         )
         print("strategy,cost_bps,CAGR,Sharpe,MaxDD,Volatility")
