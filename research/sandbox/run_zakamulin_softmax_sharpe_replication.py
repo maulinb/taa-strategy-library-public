@@ -27,7 +27,14 @@ FF3_PATH = DATA_DIR / "french_ff3_monthly.parquet"
 ROLLING_WINDOW = 120
 THETA = 25.0
 CALIBRATION_THETAS = (1.0, 10.0, 20.0, 25.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0, 90.0, 100.0, 110.0)
-CALIBRATION_DATASETS = ("size", "book_to_market", "size_book_to_market", "size_short_reversal", "size_long_reversal", "dividend_price")
+CALIBRATION_DATASETS = (
+    "size_10",
+    "book_to_market_10",
+    "size_beme_25",
+    "size_short_reversal_25",
+    "size_long_reversal_25",
+    "dividend_yield_10",
+)
 CALIBRATION_START = "1931-01-31"
 CALIBRATION_END = "1963-06-30"
 MEAN_VARIANCE_LAMBDA = 1.0  # Paper does not report this benchmark's scalar.
