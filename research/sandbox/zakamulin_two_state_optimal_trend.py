@@ -33,6 +33,19 @@ class RegimeParameters:
     mean_bull_duration_months: float = 28.0
     mean_bear_duration_months: float = 14.0
 
+# Table 2/3 calibration reported for the paper's 1875-1974 U.S. sample.
+# For an NB(4) duration, E[D] = q/p; the common volatility uses the
+# midpoint of the reported 16.27% bull and 17.86% bear standard deviations,
+# because the paper's theoretical performance formulas assume common sigma.
+PAPER_EMPIRICAL_NB4_PARAMETERS = RegimeParameters(
+    annual_bull_mean=0.2511,
+    annual_bear_mean=-0.2400,
+    annual_state_volatility=(0.1627 + 0.1786) / 2.0,
+    annual_risk_free=0.0414,
+    mean_bull_duration_months=4.0 / 0.143,
+    mean_bear_duration_months=4.0 / 0.192,
+)
+
 
 def expanded_state_transition_matrix(
     q: int,
@@ -515,6 +528,69 @@ def run_us_empirical_oos() -> tuple[pd.DataFrame, pd.DataFrame]:
     return pd.DataFrame(rows), pd.DataFrame(weight_rows)
 
 
+def build_empirical_nb4_weights(
+    objective: str = "sharpe",
+    ar_order: int = 100,
+    parameters: RegimeParameters = PAPER_EMPIRICAL_NB4_PARAMETERS,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict[str, float]]:
+    """Build NB(4) weights from the empirical Table 2/3 parameter calibration."""
+    rho, _ = regime_return_autocorrelations(4, 4, ar_order, parameters)
+    phi = yule_walker_ar_coefficients(rho, ar_order)
+    weights, stats = optimize_trend_weights(
+        phi,
+        rho,
+        n_weights=ar_order,
+        objective=objective,
+        parameters=parameters,
+    )
+    return weights, phi, rho, stats
+
+
+def run_us_paper_nb4_oos() -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Apply paper-table-calibrated NB(4) weights, frozen over U.S. 1975-2020 OOS."""
+    panel = load_us_monthly_market_history()
+    oos = panel.loc["1975-01-31":"2020-12-31"]
+    weight_rows = []
+    strategies = {
+        "buy_hold": oos["market_return"],
+    }
+    price = (1.0 + panel["market_return"].fillna(0.0)).cumprod()
+    sma_signal = (price > price.rolling(10, min_periods=10).mean()).astype(float)
+    mom_signal = (price / price.shift(12) - 1.0 > 0.0).astype(float)
+    strategies["10_month_SMA"] = (
+        sma_signal.shift(1).reindex(oos.index) * oos["market_return"]
+        + (1.0 - sma_signal.shift(1).reindex(oos.index)) * oos["risk_free_return"]
+    )
+    strategies["12_month_momentum"] = (
+        mom_signal.shift(1).reindex(oos.index) * oos["market_return"]
+        + (1.0 - mom_signal.shift(1).reindex(oos.index)) * oos["risk_free_return"]
+    )
+
+    for objective in ("sharpe", "alpha"):
+        weights, phi, _, fit_stats = build_empirical_nb4_weights(objective=objective)
+        strategies[f"NB4_optimal_{objective}"] = apply_monthly_weight_rule(
+            panel["market_return"], panel["risk_free_return"], weights[:30]
+        ).reindex(oos.index)
+        for lag, (weight, coefficient) in enumerate(zip(weights[:30], phi[:30], strict=True)):
+            weight_rows.append(
+                {
+                    "objective": objective,
+                    "lag": lag,
+                    "optimal_weight": float(weight),
+                    "ar_coefficient": float(coefficient),
+                    "theoretical_training_sharpe": fit_stats["sharpe"],
+                    "theoretical_training_alpha": fit_stats["alpha"],
+                    "parameter_source": "paper_tables_2_and_3",
+                }
+            )
+
+    rows = [
+        {"strategy": name, **monthly_performance_stats(values, oos["risk_free_return"])}
+        for name, values in strategies.items()
+    ]
+    return pd.DataFrame(rows), pd.DataFrame(weight_rows)
+
+
 def build_paper_variants(
     parameters: RegimeParameters = RegimeParameters(),
     ar_order: int = 100,
@@ -561,11 +637,17 @@ def main() -> None:
     print("SSRN 4217513 theoretical MSM/ESMSM weight optimization")
     print(summary.to_string(float_format=lambda value: f"{value:.6f}"))
 
-    us_scores, us_weights = run_us_empirical_oos()
+    acf_scores, acf_weights = run_us_empirical_oos()
+    acf_scores.to_csv(results_dir / "zakamulin_4217513_us_acf_diagnostic.csv", index=False)
+    acf_weights.to_csv(results_dir / "zakamulin_4217513_us_acf_diagnostic_weights.csv", index=False)
+
+    us_scores, us_weights = run_us_paper_nb4_oos()
     us_scores.to_csv(results_dir / "zakamulin_4217513_us_oos.csv", index=False)
     us_weights.to_csv(results_dir / "zakamulin_4217513_us_oos_weights.csv", index=False)
-    print("U.S. empirical replication: weights trained 1875-1974, frozen OOS 1975-2020")
+    print("U.S. paper-table NB(4) reconstruction: fixed Table 2/3 parameters, frozen OOS 1975-2020")
     print(us_scores.to_string(index=False, float_format=lambda value: f"{value:.6f}"))
+    print("Raw empirical-ACF optimizer retained as a diagnostic, not the paper's NB(4) model")
+    print(acf_scores.to_string(index=False, float_format=lambda value: f"{value:.6f}"))
     print(
         "Data note: Schwert's 1875-1925 return cache is local-only and git-ignored; "
         "the public French factor file begins in July 1926, so Jan-Jun 1926 are "
