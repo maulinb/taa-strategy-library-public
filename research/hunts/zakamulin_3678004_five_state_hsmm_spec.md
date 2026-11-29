@@ -39,7 +39,7 @@ This is a causal trading adaptation, not an exact reproduction of the paper's al
 3. `zakamulin_3678004_regular_bear_filter`: exposure = 1 - P(regular bear); remains invested during crash/correction to test the short-lived rebound implication.
 4. `zakamulin_3678004_two_state`: two-state Poisson HSMM with the posterior probability of the higher-mean state as market exposure, included as a simple two-state comparison.\n5. Buy-and-hold benchmark.
 
-All modes are long-only, unlevered, fully allocated between market and cash. Cash return is set to zero in the initial benchmark; add a risk-free series for a later realistic test. No transaction costs are applied yet.
+All modes are long-only, unlevered, fully allocated between market and cash. Cash uses the Shiller annualized interest rate divided by 1200; missing observations are set to zero. No transaction costs are applied yet. No transaction costs are applied yet.
 
 ## Deviations / limitations
 
@@ -47,8 +47,8 @@ All modes are long-only, unlevered, fully allocated between market and cash. Cas
 - The paper's novel 2–7 state selection is not repeated inside each walk-forward refit; five states are fixed based on the paper's selected specification. Re-running state selection at every refit is a separate robustness experiment.
 - Paper's estimates are full-sample 1957–May 2020. Our parameters are re-estimated annually on an expanding sample to avoid look-ahead. The first model fit ends Dec 1984; OOS begins Jan 1985.
 - State-role mapping is heuristic and can become unstable if the fitted means/volatilities do not separate into the five archetypes.
-- The paper's asset-allocation discussion is qualitative. The exposure formulas above are our hypotheses and must not be attributed to the authors.
-- The paper's sample ends May 2020; our Yahoo source extends through the latest available observation. Any post-2020 result is a new extension, not paper replication.
+- The 2023 published abstract confirms an OOS asset-allocation comparison, but the exact portfolio-weight rule is not available in the accessible 2020 preprint or publisher preview. The exposure formulas above are our hypotheses and must not be attributed to the authors until the 2023 full text is obtained and checked.
+- The paper's sample ends May 2020; our Shiller source extends through the latest available observation. Any post-2020 result is a new extension, not paper replication.
 
 ## Tests
 
