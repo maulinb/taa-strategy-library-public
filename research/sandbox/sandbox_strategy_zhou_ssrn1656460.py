@@ -817,18 +817,18 @@ def main() -> None:
                     )
                     continue
                 print("\\nCONDITIONAL FF3 %s: %s" % (label, decile))
-                    print(
-                        run_conditional_factor_sensitivity(
-                            panel,
-                            columns,
-                            decile,
-                            price_col=signal_price_col,
-                            sample_start=sample_start,
-                            sample_end=sample_end,
-                        )
-                        .round(4)
-                        .to_string()
+                print(
+                    run_conditional_factor_sensitivity(
+                        panel,
+                        columns,
+                        decile,
+                        price_col=signal_price_col,
+                        sample_start=sample_start,
+                        sample_end=sample_end,
                     )
+                    .round(4)
+                    .to_string()
+                )
             state_columns = [column for column in ["NBER_Recession", "UpMarket"] if column in panel.columns]
             if "UpMarket" not in state_columns:
                 panel["UpMarket"] = lagged_up_market_dummy(panel["Mkt-RF"])
