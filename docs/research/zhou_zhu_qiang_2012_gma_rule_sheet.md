@@ -156,3 +156,13 @@ Live SPY results (cash-dividend total returns, raw-close MA signal; gross and tr
 **Research conclusion:** the GARCH GMA has a much smaller drawdown than buy-and-hold in this sample, but its return and Sharpe are materially lower than both buy-and-hold and the simple 200-day MA. The constant-volatility variant has negative Sharpe. At 25–50 bps, GARCH GMA's excess performance is weak. This is an implemented and tested algorithm, but it is **not recommended for production promotion** based on this live-period test. Retain it as a research benchmark / low-volatility overlay candidate, not as a standalone return-maximizing strategy.
 
 The 2026-11-29 follow-up workflow adds a refresh of the SPY OHLC tail before rebuilding the live panel; the 2026-11-20 endpoint above is therefore the first successful live-panel run, not the final latest-data run. The RF tail remains an approximation until the daily French RF cache is refreshed.
+
+### Latest refreshed live run — 2026-11-29
+
+Follow-up workflow [46234777447](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46234777447) completed successfully after refreshing the raw SPY OHLC cache:
+- 26 focused tests passed.
+- Live SPY panel now extends through 2026-11-27 (7,019 daily observations, 1999-01-04 to 2026-11-27).
+- Refreshed live results: constant-vol GMA 1.60% CAGR / -0.101 Sharpe / -21.44% MaxDD; GARCH GMA 2.59% / 0.148 / -11.56%; 200-day MA 5.45% / 0.348 / -20.87%; buy-and-hold 6.59% / 0.321 / -56.47%; risk-free 2.08%.
+- GARCH GMA after 25 bps: 2.16% CAGR / 0.039 Sharpe / -12.69% MaxDD; at 50 bps: 1.73% / -0.069 / -14.11%.
+
+The no-go production conclusion is unchanged: GARCH GMA is a lower-volatility / lower-drawdown overlay in this sample, not a return- or Sharpe-improving standalone strategy. The refreshed raw-price cache is current through 2026-11-27; the risk-free tail still uses the lagged TB3MS approximation after the French RF daily cache ends.
