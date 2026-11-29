@@ -54,7 +54,7 @@ def test_stock_signal_skips_most_recent_completed_month():
     )
     sig = monthly_regime_signals(monthly, 1)
     # At May formation (idx[4]), April's collapse is skipped. The one-month
-    # stock lookback is February (Jan -> Feb), not April (Mar -> Apr).
+    # stock lookback is March (Feb -> Mar), not April (Mar -> Apr).
     assert sig.loc[idx[4], "stock_momentum"] == pytest.approx(0.10)
 
 
