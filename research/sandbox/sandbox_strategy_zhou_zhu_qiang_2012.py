@@ -338,6 +338,75 @@ def estimate_full_sample_gma_coefficients(
         "observations": float(len(paired)),
     }
 
+
+def constrained_gma_allocation(
+    moments: dict[str, float],
+    gamma: float,
+) -> dict[str, float]:
+    """Maximize the paper's mean-variance objective subject to 0<=w(eta)<=1.
+
+    Reparameterize the two signal states as x=[w_sell, w_buy], where
+    xi_fix=w_sell and xi_mv=w_buy-w_sell. The constraints then form the
+    unit box [0,1]^2. Because the objective is concave quadratic, its global
+    constrained maximum is either the feasible unconstrained optimum or an
+    optimum on one of the four box edges. We evaluate those candidates
+    analytically, avoiding post-hoc clipping of the unconstrained solution.
+    """
+    if not np.isfinite(gamma) or gamma <= 0.0:
+        raise ValueError("gamma must be positive and finite.")
+    m1, m2 = float(moments["m1"]), float(moments["m2"])
+    v1, v2, v12 = (
+        float(moments["v1"]),
+        float(moments["v2"]),
+        float(moments["v12"]),
+    )
+    covariance = np.array([[v1, v12], [v12, v2]], dtype=float)
+    if not np.isfinite(covariance).all() or not np.isfinite([m1, m2]).all():
+        raise ValueError("GMA moments must be finite.")
+    if v1 <= 0.0 or v2 <= 0.0 or np.linalg.det(covariance) <= 0.0:
+        raise ValueError("GMA conditional-moment matrix must be positive definite.")
+
+    transform = np.array([[1.0, 0.0], [-1.0, 1.0]])
+    quadratic = transform.T @ covariance @ transform
+    linear = transform.T @ np.array([m1, m2], dtype=float)
+
+    def objective(x: np.ndarray) -> float:
+        return float(linear @ x - 0.5 * gamma * (x @ quadratic @ x))
+
+    candidates: list[np.ndarray] = []
+    unconstrained = np.linalg.solve(gamma * quadratic, linear)
+    if np.all(unconstrained >= 0.0) and np.all(unconstrained <= 1.0):
+        candidates.append(unconstrained)
+
+    # On each edge, the remaining one-dimensional concave quadratic has a
+    # closed-form maximizer. Include all four edges (corners are included).
+    for fixed_index in (0, 1):
+        free_index = 1 - fixed_index
+        for fixed_value in (0.0, 1.0):
+            candidate = np.zeros(2, dtype=float)
+            candidate[fixed_index] = fixed_value
+            candidate[free_index] = np.clip(
+                (
+                    linear[free_index] / gamma
+                    - quadratic[free_index, fixed_index] * fixed_value
+                )
+                / quadratic[free_index, free_index],
+                0.0,
+                1.0,
+            )
+            candidates.append(candidate)
+
+    best = max(candidates, key=objective)
+    sell_weight, buy_weight = map(float, best)
+    return {
+        "xi_fix": sell_weight,
+        "xi_mv": buy_weight - sell_weight,
+        "sell_weight": sell_weight,
+        "buy_weight": buy_weight,
+        "objective": objective(best),
+    }
+
+
 def full_sample_gma_weights(
     panel: pd.DataFrame,
     asset_col: str = "SPY",
@@ -360,10 +429,14 @@ def full_sample_gma_weights(
     signal = arithmetic_ma_signal(signal_prices, lookback)
     excess = data[asset_col].pct_change() - data["RF"].pct_change()
     coeff = estimate_full_sample_gma_coefficients(excess, signal, conditional_variance=conditional_variance)
-    risky = (coeff["xi_fix_unit_gamma"] + coeff["xi_mv_unit_gamma"] * signal) / gamma
-    risky = risky.where(signal.notna(), 0.0)
     if constrain:
-        risky = risky.clip(0.0, 1.0)
+        allocation = constrained_gma_allocation(coeff, gamma)
+        risky = allocation["xi_fix"] + allocation["xi_mv"] * signal
+    else:
+        risky = (
+            coeff["xi_fix_unit_gamma"] + coeff["xi_mv_unit_gamma"] * signal
+        ) / gamma
+    risky = risky.where(signal.notna(), 0.0)
     weights = pd.DataFrame({asset_col: risky, "RF": 1.0 - risky}, index=data.index)
     return weights, coeff
 
@@ -397,11 +470,13 @@ def full_sample_paper_backtest(
         coeff = estimate_full_sample_gma_coefficients(excess, signal, conditional_variance=h)
         for gamma in gammas:
             fixed_weight = float(np.clip(coeff["fixed_weight_unit_gamma"] / gamma, 0.0, 1.0))
+            allocation = constrained_gma_allocation(coeff, gamma)
             fixed_returns = fixed_weight * asset_ret + (1.0 - fixed_weight) * rf_ret
             pure_ma_weight = signal.shift(1).fillna(0.0)
             pure_ma_returns = pure_ma_weight * asset_ret + (1.0 - pure_ma_weight) * rf_ret
-            gma_weight = (coeff["xi_fix_unit_gamma"] + coeff["xi_mv_unit_gamma"] * signal) / gamma
-            gma_weight = gma_weight.where(signal.notna(), 0.0).clip(0.0, 1.0).shift(1)
+            gma_weight = (
+                allocation["xi_fix"] + allocation["xi_mv"] * signal
+            ).where(signal.notna(), 0.0).shift(1)
             gma_returns = gma_weight * asset_ret + (1.0 - gma_weight) * rf_ret
             for strategy, returns in (
                 ("GMA", gma_returns),
@@ -432,8 +507,10 @@ def full_sample_paper_backtest(
                                 else pd.Series(fixed_weight, index=data.index)
                             ).mean()
                         ),
-                        "xi_fix": coeff["xi_fix_unit_gamma"] / gamma,
-                        "xi_mv": coeff["xi_mv_unit_gamma"] / gamma,
+                        "xi_fix": allocation["xi_fix"],
+                        "xi_mv": allocation["xi_mv"],
+                        "sell_state_weight": allocation["sell_weight"],
+                        "buy_state_weight": allocation["buy_weight"],
                         "fixed_weight": fixed_weight,
                         "moment_observations": coeff["observations"],
                     }
