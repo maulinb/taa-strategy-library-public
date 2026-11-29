@@ -216,7 +216,7 @@ def apply_transaction_costs(portfolio_returns, turnover, cost_bps):
         raise TypeError("portfolio_returns must be a Series")
     if not portfolio_returns.index.is_unique or not turnover.index.is_unique:
         raise ValueError("return and turnover indexes must be unique")
-    cost = turnover.shift(1).reindex(portfolio_returns.index).fillna(0.0)
+    cost = turnover.reindex(portfolio_returns.index).shift(1).fillna(0.0)
     cost = cost * (bps / 10000.0)
     net = portfolio_returns.astype(float) - cost
     net.name = portfolio_returns.name
