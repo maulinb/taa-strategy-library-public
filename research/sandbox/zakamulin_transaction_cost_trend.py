@@ -11,14 +11,16 @@ sample. A separate chronological robustness split is reported as an extension.
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from data.ensure_cache import ensure_cache
-
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+
+from data.ensure_cache import ensure_cache
 SIZE_PATH = ROOT / "data" / "french_7116239_size_vw_daily.parquet"
 RF_PATH = ROOT / "data" / "french_rf_daily.parquet"
 SAMPLE_START = "1952-01-01"
