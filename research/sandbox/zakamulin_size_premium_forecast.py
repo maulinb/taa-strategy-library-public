@@ -11,7 +11,7 @@ from itertools import combinations
 import numpy as np
 import pandas as pd
 
-PAPER_PREDICTORS = ("MKT", "YLD", "HML", "MOM", "DEF", "TBL", "TRM", "INF")
+PAPER_PREDICTORS = ("SMB_LAG", "MKT", "YLD", "HML", "MOM", "DEF", "TBL", "TRM", "INF")
 INITIAL_ESTIMATION_MONTHS = 240
 
 
