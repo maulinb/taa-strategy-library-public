@@ -304,6 +304,9 @@ def test_equal_weight_benchmark_is_volatility_targeted_and_causal():
     assert weights.index[0] == x.index[59]
     assert np.isfinite(weights.to_numpy()).all()
     assert (weights > 0).all().all()
+    np.testing.assert_allclose(
+        weights.iloc[0].to_numpy(), np.full(8, weights.iloc[0, 0])
+    )
     changed_future = x.copy()
     changed_future.iloc[60:] += 0.5
     changed = rolling_equal_weight_benchmark(
