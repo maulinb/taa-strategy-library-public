@@ -92,3 +92,21 @@ The paper's Section II says the primary deciles are NYSE/Amex stocks sorted annu
 The current [Kenneth French Data Library](https://mba.tuck.dartmouth.edu/pages/faculty/Ken.french/data_library.html) lists monthly `Portfolios Formed on Residual Variance` and `25 Portfolios Formed on Size and Residual Variance`, but the catalog does not list a daily version of the exact equal-weighted NYSE/Amex annual-volatility deciles required here. These monthly residual-variance portfolios are not a substitute for the paper's daily portfolio price/index series. The existing French value-weighted size-decile panel remains a separate robustness proxy.
 
 **Conclusion:** an exact daily replication requires the underlying CRSP stock-level daily returns/prices and annual portfolio reconstitution. Do not fabricate the primary deciles from the French size data or from monthly residual-variance returns. If a licensed CRSP extract is supplied, the existing primary input contract can consume the resulting ten daily portfolio index/return series.
+
+## Conditional Fama–French model — Eq. (10), Table XI
+
+The primary-paper full text specifies the conditional model:
+
+`MAP_{j,t,L} = alpha_j + beta_mkt MktRF_t + beta_smb SMB_t + beta_hml HML_t + beta_Z Z_{t-1} + gamma_Z (Z_{t-1} * MktRF_t) + epsilon_{j,t}`.
+
+The conditioning variable is lagged one observation and interacted with the contemporaneous market excess return. Table XI reports separate panels for:
+- change in Baker–Wurgler investor sentiment;
+- default spread (BAA minus AAA corporate bond yield);
+- Pastor–Stambaugh tradable liquidity factor;
+- a combined specification with all three conditioning variables and a recession dummy.
+
+Implemented a generic `conditional_ff3_hac` estimator and `run_conditional_factor_sensitivity` wrapper. The helper applies the one-observation lag internally, includes each lagged Z and its market interaction, and returns HAC coefficients/t-statistics. Tests construct synthetic returns from known lagged Z and interaction terms and verify that modifying the final same-day Z observation cannot alter any regression estimate.
+
+**Data are not silently substituted:** the current French size-proxy panel does not include the paper's sentiment, default-spread, liquidity, or recession series. The conditional regression is therefore implemented and unit-tested, but Table XI has not yet been run. The original paper uses different availability windows by panel (sentiment 1965-07 to 2007-12; liquidity 1968-07 to 2009-12; combined 1968-07 to 2007-12). These windows must be respected when constructing the source panel.
+
+Source anchor: Section V.B, Eq. (10), Table XI, printed pp. 17–19 and 39–40. See the primary full-text PDF at https://bashtage.github.io/kevinsheppard.com/files/teaching/mfe/advanced-econometrics/Han_Yang_Zhou.pdf.
