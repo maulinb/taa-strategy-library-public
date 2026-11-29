@@ -352,6 +352,16 @@ def test_available_methods_respects_asset_dimension():
     assert len(available_methods_for_window(240, n_assets=128)) == 7
 
 
+def test_international_rf_month_start_dates_normalize_to_month_end():
+    from research.sandbox.run_ouyang_2026_unified_shrinkage_international_backtest import (
+        month_end_index,
+    )
+
+    source = pd.DatetimeIndex(["1990-07-01", "1990-08-01", "1990-09-01"])
+    normalized = month_end_index(source)
+    assert normalized.equals(pd.DatetimeIndex(["1990-07-31", "1990-08-31", "1990-09-30"]))
+
+
 def test_international_regional_labels_are_namespaced():
     from research.sandbox.run_ouyang_2026_unified_shrinkage_international_backtest import (
         namespace_regional_panels,
