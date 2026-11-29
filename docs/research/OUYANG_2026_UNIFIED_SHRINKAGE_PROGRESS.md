@@ -88,3 +88,10 @@ The runner added `naive_equal_weight` to the original Covariance, Unified, and U
 ## Full feasible shrinkage-variant grid — 2026-11-29
 
 Expanded the backtest beyond the initial four-strategy subset to include all seven estimator variants implemented from the paper: Mean and Weight (only when T>N), Covariance, Unified, Unified-Raw, Unified-Cov, and Unified-Cov-Raw, plus the rolling 1/N benchmark. The runner omits Mean/Weight for T=60 because N=100 is not less than T. This yields 6 available strategies at T=60 and 8 at each of T=120/180/240, across 2 panels and 3 cost levels: (6 + 8 + 8 + 8) × 2 × 3 = **180 backtest cases**. Sample Tangency and GMV are not yet in this runner, so this is the full feasible shrinkage-family comparison plus naive benchmark, not a complete reproduction of every Table 4 row.
+
+## 2026-11-29 — Grid regression correction and baseline audit
+
+- Corrected the grid-count regression test to include the separately generated `naive_equal_weight` benchmark. It now expects 90 cases per dataset and 180 overall; the benchmark test also explicitly checks that the risky weights preserve equal 1/N proportions after volatility scaling.
+- Inspected the paper's Table 4 directly (PDF p. 44): it includes sample Tangency, sample GMV, and naive 1/N in addition to all shrinkage variants. Our runner currently includes naive 1/N but not Tangency/GMV.
+- Table 4 reports Tangency and GMV at T=60 despite N=100, when the ordinary sample covariance is singular. The source pages inspected do not state the convention used for these baselines. We will not invent a pseudoinverse/ridge rule and claim an exact replication; the ambiguity is recorded in the source audit.
+- No empirical metrics are available yet. GitHub Actions remains queued without runner assignment, so the updated test and the 180-case grid remain unvalidated.
