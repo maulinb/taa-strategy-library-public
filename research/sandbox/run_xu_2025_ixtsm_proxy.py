@@ -64,9 +64,19 @@ def metrics(returns: pd.Series, cash_returns: pd.Series, start, end) -> dict[str
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--cost", type=float, default=0.005, help="one-way turnover cost; default 0.5%%")
+    parser.add_argument("--cost", type=float, default=0.005, help="single one-way turnover cost; default 0.5%%")
+    parser.add_argument(
+        "--cost-grid",
+        type=float,
+        nargs="+",
+        default=None,
+        help="one-way cost sensitivity grid, e.g. 0 0.0025 0.005 0.01",
+    )
     parser.add_argument("--output", type=Path, default=None, help="optional CSV output path")
     args = parser.parse_args()
+    cost_grid = args.cost_grid if args.cost_grid is not None else [args.cost]
+    if any(not np.isfinite(cost) or cost < 0.0 for cost in cost_grid):
+        parser.error("all costs must be finite and non-negative")
 
     from research.sandbox.sandbox_strategy_xu_2025_ixtsm import (
         HOLDING_PERIODS,
@@ -79,27 +89,29 @@ def main() -> int:
     cash_returns = panel["CASH"].pct_change(fill_method=None).fillna(0.0)
     rows = []
 
-    for lookback in LOOKBACKS:
-        for holding in HOLDING_PERIODS:
-            gross = IXTSM2025(lookback=lookback, holding_period=holding, transaction_cost=0.0).run(panel)
-            net = IXTSM2025(
-                lookback=lookback,
-                holding_period=holding,
-                transaction_cost=args.cost,
-            ).run(panel)
-            row = {
-                "mode": f"ixtsm_{lookback}_{holding}",
-                "lookback": lookback,
-                "holding": holding,
-                "sample_start": start.date().isoformat(),
-                "sample_end": end.date().isoformat(),
-                "observations": len(panel),
-                **metrics(net.r, cash_returns, start, end),
-                "gross_terminal_wealth": gross.total_wealth,
-                "transaction_cost_drag": gross.total_wealth - net.total_wealth,
-                "one_way_turnover_total": float(net.one_way_turnover.sum()),
-            }
-            rows.append(row)
+    for cost in cost_grid:
+        for lookback in LOOKBACKS:
+            for holding in HOLDING_PERIODS:
+                gross = IXTSM2025(lookback=lookback, holding_period=holding, transaction_cost=0.0).run(panel)
+                net = IXTSM2025(
+                    lookback=lookback,
+                    holding_period=holding,
+                    transaction_cost=cost,
+                ).run(panel)
+                row = {
+                    "mode": f"ixtsm_{lookback}_{holding}",
+                    "lookback": lookback,
+                    "holding": holding,
+                    "one_way_cost_rate": cost,
+                    "sample_start": start.date().isoformat(),
+                    "sample_end": end.date().isoformat(),
+                    "observations": len(panel),
+                    **metrics(net.r, cash_returns, start, end),
+                    "gross_terminal_wealth": gross.total_wealth,
+                    "transaction_cost_drag": gross.total_wealth - net.total_wealth,
+                    "one_way_turnover_total": float(net.one_way_turnover.sum()),
+                }
+                rows.append(row)
 
     # Same-window passive benchmarks; SPY uses the unadjusted close series
     # to match the paper's capital-gains-only ETF experiment more closely.
@@ -119,13 +131,14 @@ def main() -> int:
                 "gross_terminal_wealth": np.nan,
                 "transaction_cost_drag": 0.0,
                 "one_way_turnover_total": 0.0,
+                "one_way_cost_rate": np.nan,
             }
         )
 
     results = pd.DataFrame(rows).sort_values("terminal_wealth", ascending=False)
     print(f"PROXY SAMPLE: {start.date()} -> {end.date()} ({len(panel)} daily rows)")
     print("PROXY ONLY: DBB metals signal, SPY unadjusted close, BIL adjusted close.")
-    print(f"One-way turnover cost: {args.cost:.4%}")
+    print(f"One-way turnover cost grid: {[f'{cost:.2%}' for cost in cost_grid]}")
     print(results.to_string(index=False, float_format=lambda x: f"{x:.6f}"))
 
     if args.output is not None:
