@@ -12,7 +12,7 @@ imply identical rules or comparable backtest windows.
 | `strategy_haa3.py` | HAA Standard, Balanced G8/T4, Balanced G9/T4, HAA-Simple SPY/QQQ, Sahm-gated and extended proxy modes | Canonical HAA family implementation; includes explicit research variants |
 | `strategy_haa_gold.py` | HAA Gold | Gold-inclusive universe; see module registry/spec |
 | `strategy_haa_altrev_hybrid.py` | HAA alternative-revenue hybrid | Research hybrid; distinct from standard HAA |
-| `strategy_haa_baa_hybrid.py` | HAA × BAA hybrid | Research hybrid; do not label pure HAA |
+| `strategy_haa_baa_hybrid.py` | HAA × BAA hybrid | Promoted research implementation; original hybrid, not canonical HAA or a published BestFolio rule |
 | `strategy_haasimpleupgrade.py` | HAA Simple Upgrade | BestFolio practitioner-rule implementation with disclosed assumptions and ETF-era validation limits |
 
 ## Leveraged execution overlays
