@@ -370,7 +370,7 @@ def backtest_softmax_calibration(
     evaluation_end: str = CALIBRATION_END,
 ) -> dict[str, float | int]:
     """Backtest one calibration universe using only the pre-1963 sample."""
-    panel = total_returns.astype(float).sort_index()
+    panel = total_returns.loc[:evaluation_end].astype(float).sort_index()
     rf = risk_free.reindex(panel.index).astype(float)
     excess = panel.sub(rf, axis=0)
     decisions = build_softmax_decision_weights(excess, window=window, theta=theta)
