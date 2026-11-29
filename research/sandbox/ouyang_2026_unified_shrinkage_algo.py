@@ -163,7 +163,7 @@ class OuyangUnifiedShrinkage2026(Algo):
         result.excess_ret = net_excess
         result.rf = net_rf
         result.paper_turnover = turnover
-        result.transaction_costs = costs
+        result.transaction_costs = costs.shift(1).reindex(net_total.index).fillna(0.0)
         result.transaction_cost_bps = self.transaction_cost_bps
         result.equity_curve = (1.0 + net_total).cumprod()
         result.max_gross_exposure = float(weights.abs().sum(axis=1).max())
