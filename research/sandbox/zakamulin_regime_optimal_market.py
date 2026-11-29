@@ -20,13 +20,8 @@ from scipy.optimize import minimize
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from data.ensure_cache import ensure_cache
-from research.sandbox.zakamulin_regime_optimal_fulltext import (
-    TRAIN_ENDS,
-    TRAIN_START,
-    estimate_regime_exposures,
-    market_regimes,
-)
+TRAIN_START = "1926-07-01"
+TRAIN_ENDS = tuple(f"{year}-12-31" for year in range(1968, 2004, 5))
 
 FACTOR_PATH = ROOT / "data" / "french_ff5_monthly.parquet"
 SAMPLE_END = "2025-12-31"
@@ -34,6 +29,8 @@ SAMPLE_END = "2025-12-31"
 
 def load_us_market_panel() -> pd.DataFrame:
     """Load CRSP-based French market total return, Mkt-RF, and RF in decimals."""
+    from data.ensure_cache import ensure_cache
+
     ensure_cache("french_ff5_monthly.parquet")
     factors = pd.read_parquet(FACTOR_PATH).copy()
     factors.index = pd.to_datetime(factors.index).to_period("M").to_timestamp("M")
@@ -141,6 +138,11 @@ def _oos_strategy(
 
 def run_market_replication(panel: pd.DataFrame | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Reproduce the U.S. market expanding-window results in Tables 2 and 5."""
+    from research.sandbox.zakamulin_regime_optimal_fulltext import (
+        estimate_regime_exposures,
+        market_regimes,
+    )
+
     data = load_us_market_panel() if panel is None else panel.copy()
     data = data.sort_index().loc[TRAIN_START:SAMPLE_END]
     if not {"market_excess", "market_total", "rf"}.issubset(data.columns):
