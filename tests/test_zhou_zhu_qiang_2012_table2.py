@@ -3,10 +3,24 @@ import unittest
 import numpy as np
 import pandas as pd
 
-from research.sandbox.diagnose_zhou2012_table2 import conditional_return_statistics
+from research.sandbox.diagnose_zhou2012_table2 import (
+    conditional_return_statistics,
+    simple_total_returns,
+)
 
 
 class TestZhou2012Table2Diagnostics(unittest.TestCase):
+    def test_table2_uses_simple_dividend_inclusive_market_returns(self):
+        dates = pd.bdate_range("2025-01-02", periods=4)
+        total_return_index = pd.Series([100.0, 101.0, 100.0, 103.0], index=dates)
+        actual = simple_total_returns(total_return_index)
+        expected = pd.Series(
+            [np.nan, 0.01, 100.0 / 101.0 - 1.0, 0.03],
+            index=dates,
+            name="market_return",
+        )
+        pd.testing.assert_series_equal(actual, expected)
+
     def test_signal_is_lagged_one_session_before_return(self):
         dates = pd.bdate_range("2025-01-02", periods=6)
         returns = pd.Series([0.01, 0.02, -0.01, 0.03, -0.02, 0.01], index=dates)
