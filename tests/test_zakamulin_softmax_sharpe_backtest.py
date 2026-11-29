@@ -65,8 +65,10 @@ def test_full_backtest_applies_decisions_one_month_later_and_reports_oos():
         market,
         dataset_key="synthetic",
         window=12,
+        theta=15.0,
     )
     assert set(results["strategy"]) == set(STRATEGIES)
+    assert results.loc[results["strategy"].eq("Softmax"), "theta"].eq(15.0).all()
     assert results["observations"].eq(30).all()
     assert np.isfinite(results["annualized_sharpe"]).all()
     naive_turnover = results.loc[results["strategy"] == "Naive", "average_monthly_one_way_turnover_pct"].iloc[0]
