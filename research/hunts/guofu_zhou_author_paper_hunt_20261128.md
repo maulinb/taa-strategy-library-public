@@ -65,7 +65,7 @@ This is not Valeriy Zakamulin. Do not attribute Zakamulin's moving-average paper
 - Extended the HAC helper to return all regression coefficients and t-statistics; added synthetic regression tests and output-schema assertions.
 - The paper specifies Newey–West robust inference but the inspected text does not pin down a truncation lag; current configurable default remains five lags and is not claimed as the exact paper bandwidth.
 - Code commit: `b17c4930bc585a6e6ff8de8fa583807c15b0295d`; tests: `fe4c78a3fb49d84c820f2c16b2874c57ee940285`; paper-spec update: `3917b1e8196903bfb41ffb8caba70431d96014aa`.
-- Remaining for this paper: run the new diagnostics on the available French size-decile proxy; add the two equal-length subperiod outputs and compare Tables VII–VIII; retain the CRSP equal-weighted NYSE/Amex volatility-decile sample as the main replication blocker.
+- The proxy workflow is now complete (run 46227863307); TM/HM and subperiod outputs are recorded in `research/hunts/zhou_ssrn1656460_size_proxy_backtest_20261129.md`. The CRSP equal-weighted NYSE/Amex volatility-decile sample remains the main replication blocker.
 
 All changes above were committed directly to `main`. No new branches were created.
 
