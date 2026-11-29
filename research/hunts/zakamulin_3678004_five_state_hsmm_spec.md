@@ -30,14 +30,14 @@ This is a causal trading adaptation, not an exact reproduction of the paper's al
 - Live signals use an age-expanded forward filter, calculating `P(state_t | returns through t)`; no backward smoothing.
 - Expanding training sample, refit once per year using only data through the prior December. Current month-end filtered state probabilities determine next month's target weight.
 - Five latent roles are mapped by fitted return means and volatility: lowest-mean/highest-severity state = crash/correction; second-lowest = regular bear; highest-mean = bubble; remaining positive-mean states ordered by volatility = low/high-volatility bull.
-- Source data: Yahoo `^GSPC` daily closes via existing `data/GSPC_daily.csv` cache, converted to month-end price returns. This matches the paper's monthly closing-price return input more closely than a dividend-inclusive total-return series.
+- Source data: existing Shiller monthly S&P price/dividend/rate cache. Price log returns drive the HSMM; portfolio accounting uses `(P_t + D_t/12)/P_(t-1)-1` and cash uses annualized Shiller Rate / 1200. This is a transparent historical proxy, not the paper's Yahoo ^GSPC price series and reconstructed total-return leg.
 
 ### Tradable allocation adaptations
 
 1. `zakamulin_3678004_bull_crash`: exposure = P(low-vol bull) + P(high-vol bull) + 0.5 P(bubble) + P(crash/correction). The half-weight on bubble is a conservative overlay; full exposure during crash/correction encodes the paper's “buy the dips” implication.
 2. `zakamulin_3678004_bull_only`: exposure = P(low-vol bull) + P(high-vol bull) + P(bubble); cash in both bear states.
 3. `zakamulin_3678004_regular_bear_filter`: exposure = 1 - P(regular bear); remains invested during crash/correction to test the short-lived rebound implication.
-4. Buy-and-hold benchmark.
+4. `zakamulin_3678004_two_state`: two-state Poisson HSMM with the posterior probability of the higher-mean state as market exposure, included as a simple two-state comparison.\n5. Buy-and-hold benchmark.
 
 All modes are long-only, unlevered, fully allocated between market and cash. Cash return is set to zero in the initial benchmark; add a risk-free series for a later realistic test. No transaction costs are applied yet.
 
