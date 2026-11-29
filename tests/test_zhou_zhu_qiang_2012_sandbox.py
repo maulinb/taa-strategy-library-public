@@ -245,6 +245,10 @@ class TestZhouZhuQiang2012(unittest.TestCase):
             conditional_variance=h, price_col="PRICE",
         )
         self.assertGreater(coeff["observations"], 500)
+        expected_log_excess = log_excess_returns(
+            panel["SPY"], panel["RF"]
+        ).dropna().mean()
+        self.assertAlmostEqual(coeff["m1"], expected_log_excess, places=12)
         self.assertTrue(weights["SPY"].between(0.0, 1.0).all())
         np.testing.assert_allclose(weights.sum(axis=1), 1.0)
         self.assertTrue((weights.iloc[:49]["SPY"] == 0.0).all())
