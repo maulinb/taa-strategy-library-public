@@ -14,7 +14,7 @@
 - Added public Ken French 100-portfolio data builder for Size/BM and Size/Investment panels and registered the caches.
 - Added synthetic tests for the equations' matrix structure, projected parameters, target-vol scaling, N>T operation, and causality.
 - Added a dedicated workflow that builds the two public 100-asset panels, runs tests, and smoke-tests Unified-Cov on both panels.
-- Added the equation-level rule sheet and updated the Guofu Zhou paper inventory.
+- Added the equation-level rule sheet with Table 4/5 replication targets, updated the Guofu Zhou paper inventory, and added `research/sandbox/run_ouyang_2026_unified_shrinkage_backtest.py` to run the U.S. 100-portfolio rolling cost grid and save a CSV artifact.
 - First dedicated CI attempt failed only because Ruff formatting was not clean; formatting was corrected. The next focused run is in progress.
 
 ## Exact implementation conventions
@@ -39,7 +39,7 @@
 
 ## Current validation status
 
-- Early dedicated workflow attempts failed before tests due Ruff formatting and then a data-builder import-path error; both issues have been corrected in later commits. Newest focused workflow runs are queued; no passing test or empirical performance claim is confirmed yet.
+- Early dedicated workflow attempts failed before tests due Ruff formatting and then a data-builder import-path error; both issues have been corrected in later commits. The latest dedicated workflow (run 46285090013, commit `27d169c`) is queued, as are repository CI and Code Quality runs. No passing pytest/CI result or empirical performance claim is confirmed yet.
 
 ## 2026-11-29 — Primary equations and high-dimensional domain corrections
 
@@ -47,3 +47,8 @@
 - Corrected the empirical timing convention: the paper uses a common Tmax=240-month warm-up for every T in {60,120,180,240}. The Algo now begins all four OOS streams after the 240th observation and applies weights to the following month.
 - Enforced a compact lambda_1 search interval: lower bound max(1% of average sample variance, 0.001) when N>=T, or max(1e-7 of average variance, 1e-6) when N<T; upper bound 0.01 (expanded if needed). The positive N>=T lower bound follows Theorem 5.3's compact-domain condition. These numeric endpoints are explicit conventions, not paper-specified values; sensitivity testing remains required.
 - Added regression tests for the Eq. 23/25 closed-form lambdas, common OOS warm-up, and N>T regularization/leverage.
+
+## 2026-11-29 — Backtest harness
+
+- Added a repeatable U.S. 100-portfolio runner for Covariance, Unified, and Unified-Cov across both Size/BM and Size/Investment panels, T=60/120/180/240, and costs 0/10/20 bps. It reuses the exact rolling Algo helpers and saves a CSV plus workflow artifact.
+- The runner follows the Section 7.1 common 240-month warm-up, so the public-data OOS starts after that warm-up; the Table 4 July 1963 label remains an unresolved data-source discrepancy.
