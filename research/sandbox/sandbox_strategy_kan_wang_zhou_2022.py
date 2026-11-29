@@ -559,6 +559,79 @@ def paper_rebalance_turnover(total_returns, weights):
         return turnover.iloc[0:0].rename("turnover")
     return turnover.iloc[:-1].rename("turnover")
 
+def rolling_conditional_moments(excess_returns, window=120):
+    """Rolling Gaussian MLE conditional means/variances, using T observations.
+
+    At signal month t, the window includes returns through t; the resulting
+    weights are applied to t+1. The variance denominator is T (MLE convention).
+    """
+    if not isinstance(excess_returns, pd.DataFrame) or excess_returns.empty:
+        raise TypeError("excess_returns must be a non-empty DataFrame")
+    if not excess_returns.columns.is_unique or not excess_returns.index.is_unique:
+        raise ValueError("returns must have unique columns and index")
+    if int(window) != window or window < 2 or window > len(excess_returns):
+        raise ValueError("window must be an integer between 2 and sample length")
+    values = excess_returns.astype(float).to_numpy()
+    if not np.isfinite(values).all():
+        raise ValueError("excess_returns must be complete and finite")
+    means = np.full(values.shape, np.nan, dtype=float)
+    variances = np.full(values.shape, np.nan, dtype=float)
+    for i in range(window - 1, len(values)):
+        sample = values[i - window + 1 : i + 1]
+        mean = sample.mean(axis=0)
+        means[i] = mean
+        variances[i] = np.mean((sample - mean) ** 2, axis=0)
+    return (
+        pd.DataFrame(means, index=excess_returns.index, columns=excess_returns.columns),
+        pd.DataFrame(variances, index=excess_returns.index, columns=excess_returns.columns),
+    )
+
+
+def rolling_carhart_betas(excess_returns, factor_returns, window=120):
+    """Rolling Carhart four-factor OLS betas, with an intercept.
+
+    Returns four aligned beta DataFrames in factor order
+    Mkt-RF, SMB, HML, Mom. A signal at t uses only the trailing window ending
+    at t, and is intended for execution at t+1.
+    """
+    required = ["Mkt-RF", "SMB", "HML", "Mom"]
+    if not isinstance(excess_returns, pd.DataFrame) or excess_returns.empty:
+        raise TypeError("excess_returns must be a non-empty DataFrame")
+    if not isinstance(factor_returns, pd.DataFrame):
+        raise TypeError("factor_returns must be a DataFrame")
+    if not excess_returns.index.equals(factor_returns.index):
+        raise ValueError("asset and factor returns must have identical indexes")
+    if not excess_returns.index.is_unique or not excess_returns.columns.is_unique:
+        raise ValueError("asset return axes must be unique")
+    if not factor_returns.columns.is_unique or not set(required).issubset(factor_returns.columns):
+        raise ValueError("factor_returns must contain unique Carhart factor columns")
+    if int(window) != window or window <= len(required) + 1 or window > len(excess_returns):
+        raise ValueError("window must exceed five and not exceed sample length")
+    y = excess_returns.to_numpy(dtype=float)
+    factors = factor_returns[required].to_numpy(dtype=float)
+    if not np.isfinite(y).all() or not np.isfinite(factors).all():
+        raise ValueError("asset and factor returns must be complete and finite")
+    n_obs, n_assets = y.shape
+    beta_values = np.full((len(required), n_obs, n_assets), np.nan, dtype=float)
+    for i in range(window - 1, n_obs):
+        factor_window = factors[i - window + 1 : i + 1]
+        design = np.column_stack([np.ones(window), factor_window])
+        if np.linalg.matrix_rank(design) < design.shape[1]:
+            raise ValueError("Carhart factor design is rank deficient")
+        coefficients, _, _, _ = np.linalg.lstsq(
+            design, y[i - window + 1 : i + 1], rcond=None
+        )
+        beta_values[:, i, :] = coefficients[1:, :]
+    return tuple(
+        pd.DataFrame(
+            beta_values[k],
+            index=excess_returns.index,
+            columns=excess_returns.columns,
+        )
+        for k in range(len(required))
+    )
+
+
 def volatility_timing_weights(conditional_variance, eta=1.0):
     """Kirby-Ostdiek KOVT weights, KWZ Eq. (55)-(56)."""
     variance = _as_vector(conditional_variance, "conditional_variance")
