@@ -7,11 +7,12 @@ import yfinance as yf
 
 
 def main() -> int:
-    for ticker in ("^SPGSIN", "^GSPC", "SPY"):
+    tickers = ("^SPGSIN", "^SPGSINP", "^SPGSINTR", "SPGSIN", "^GSPC", "SPY")
+    for ticker in tickers:
         try:
             data = yf.download(
                 ticker,
-                period="max",
+                start="1970-01-01",
                 auto_adjust=False,
                 progress=False,
                 threads=False,
