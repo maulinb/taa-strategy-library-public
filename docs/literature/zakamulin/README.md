@@ -20,7 +20,9 @@ This folder consolidates the complete batch uploaded for the Valeriy Zakamulin a
 | Optimal Trend-Following With Transaction Costs | [4282126](https://ssrn.com/abstract=4282126) |
 | Rethinking Trend Following: Optimal Regime-Dependent Allocation | [6376479](https://ssrn.com/abstract=6376479) |
 | Industry Rotation Using Market-State Similarity | [6792618](https://ssrn.com/abstract=6792618) |
-| Market Timing with a Robust Moving Average | [2612307](https://ssrn.com/abstract=2612307) |\n| Not All Bull and Bear Markets Are Alike: Five-State HSMM | [3678004](https://ssrn.com/abstract=3678004) |\n| Does Momentum Time Risk Rather Than Returns? | [6910478](https://ssrn.com/abstract=6910478) |
+| Market Timing with a Robust Moving Average | [2612307](https://ssrn.com/abstract=2612307) |
+| Not All Bull and Bear Markets Are Alike: Five-State HSMM | [3678004](https://ssrn.com/abstract=3678004) |
+| Does Momentum Time Risk Rather Than Returns? | [6910478](https://ssrn.com/abstract=6910478) |
 | Beyond Current News: A Momentum-Augmented Model of Future Volatility | [7116239](https://ssrn.com/abstract=7116239) |
 
 ## Remaining collected SSRN IDs
