@@ -120,3 +120,12 @@ Status meanings:
 - Revert commits on `main`: `c8d7f1edf7308b319d13d797403c7ee3365bc650` (builder) and `ff68f5e5252075f769eefc0a9d55eda133c90ae1` (test).
 - Primary references: NBER Business Cycle Dating FAQ and chronology (https://www.nber.org/research/business-cycle-dating/business-cycle-dating-procedure-frequently-asked-questions; https://www.nber.org/research/data/us-business-cycle-expansions-and-contractions).
 - This was a false alarm in code review, not a discovered defect. No CI or local pytest pass is claimed.
+
+
+### 2026-11-29 continuation — Baker–Wurgler vintage and sentiment-change audit
+
+- Retrieved the published 2013 JFQA paper (not just the earlier 2011 SSRN draft). Section VI, Eq. (11), and Table 11 explicitly use the **monthly change** in Baker–Wurgler sentiment, lagged one month in the conditional FF3 specification. The reported sentiment sample is July 1965–December 2007. The existing first-difference calculation therefore matches the paper's stated variable definition; it should not be replaced by the sentiment level.
+- A separate source-vintage issue remains: the official Baker–Wurgler project README, updated March 2026, explicitly warns that its current revised index should not be used to measure changes because of lag structures and other considerations; it also documents changes in component coverage and a 2026 revision to SENT_ORTH. This means the current NYU 2026 workbook is **not automatically interchangeable** with the vintage used by the 2013 paper, even though it has a recognized orthogonalized header.
+- The HBS page documents an April 2019 sentiment workbook with both raw and macro-orthogonalized monthly series. The dedicated workflow already inspects that workbook alongside NYU vintages, but its output is still pending. Do not report the conditional sentiment panel as replicated until the HBS workbook's exact sheet/column names, date coverage, and methodology vintage are verified.
+- Primary references: published paper PDF (Section VI, Eq. 11, Table 11): https://bashtage.github.io/kevinsheppard.com/files/teaching/mfe/advanced-econometrics/Han_Yang_Zhou.pdf; official Baker–Wurgler project README: https://github.com/BWInvestorSentimentIndex/BakerandWurglerInvestorSentimentIndex; HBS April 2019 download page: https://www.hbs.edu/behavioral-finance-and-financial-stability/data/Pages/sentiment.aspx.
+- No strategy code or performance result changed in this audit. No CI pass or data artifact is claimed.
