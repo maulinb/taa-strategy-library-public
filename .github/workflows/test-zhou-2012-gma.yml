@@ -57,7 +57,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: zhou-zhu-qiang-2012-daily-proxy
-          path: research/sandbox/data/zhou_zhu_qiang_2012_daily.csv
+          path: |
+            research/sandbox/data/zhou_zhu_qiang_2012_daily.csv
+            research/sandbox/data/zhou_zhu_qiang_2012_spy_live.csv
           if-no-files-found: error
 
 
