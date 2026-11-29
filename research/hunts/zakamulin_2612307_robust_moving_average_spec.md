@@ -62,3 +62,17 @@ The implementation previously used Shiller `Rate / 1200`, which is a long-term r
 - Add a dedicated focused-test and backtest workflow. No performance claim until its artifact is reviewed.
 
 Primary-source evidence: Section 3 identifies the Treasury-bill series and the pre-1920 commercial-paper reconstruction; Section 4 defines the return using the signal generated at the end of t−1 and the risk-free return for month t. See the [paper PDF](https://www.smallake.kr/wp-content/uploads/2016/04/SSRN-id2612307.pdf).
+
+
+## Full paper selection procedure — implemented 2026-11-29
+
+The original paper does not simply assume lambda=0.87: it selects among 300 weighting shapes (three families × 100 decay values) by ranking Sharpe ratios separately within each of 30 ten-year blocks and each of 15 windows, then taking the median of the 450 ranks for each shape. The primary-source description gives the blocks as Jan 1860–Dec 1869, Jan 1865–Dec 1874, ..., Jan 2005–Dec 2014, with five-year overlap.
+
+The repository now implements the three indicator families in `paper_weighting_scheme`:
+- CV-EMA / ΔEMA: lag weights proportional to lambda^(i−1), corresponding to Eq. (38).
+- CC-EMA / P-REMA: lag weights proportional to the cumulative reverse-EMA price weights, corresponding to Eq. (23) and the concave exponential family.
+- Hump-EMA / DCM: the price-change representation of EMA(s)−EMA(k), corresponding to Eq. (42), with s=floor(k/4), the integer interpretation of the paper's s=k/4 convention.
+
+The runner `research/sandbox/run_zakamulin_2612307_robust_selection.py` produces detailed block ranks and median-rank summary CSVs. Because the current Shiller public price proxy begins after the paper's 1860 first block, the local run is restricted to the 27 complete ten-year blocks beginning 1875, 1880, ..., 2005. It loads pre-1875 price observations from the cached Shiller file for indicator warm-up before the first 1875 return month. This is a transparent public-proxy selection audit, not a full 30-block paper replication. The current historical bill proxy also begins in 1875, while the original paper's stitched Schwert/Goyal market return and Treasury-bill series begin in 1857.
+
+The 300-shape runner is now part of `.github/workflows/zakamulin-2612307.yml` and uploads both rank files. Its new focused tests and full ranking artifact remain pending until the queued workflow completes. In particular, do not claim that CV-EMA lambda=0.87 wins the local 27-block audit until the generated summary CSV has been inspected.
