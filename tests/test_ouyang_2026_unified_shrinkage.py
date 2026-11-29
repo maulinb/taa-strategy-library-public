@@ -71,7 +71,7 @@ def test_unified_component_moments_are_finite_and_symmetric():
     assert 0 <= zeta < 1
 
 
-@pytest.mark.parametrize("method", ["covariance", "unified", "unified_raw", "unified_cov", "unified_cov_raw"])
+@pytest.mark.parametrize("method", ["mean", "weight", "covariance", "unified", "unified_raw", "unified_cov", "unified_cov_raw"])
 def test_feasible_rules_return_finite_weights_at_target_vol(method):
     x = _returns(t=120, n=8)
     weights, diagnostics = unified_shrinkage_weights(x, method=method, target_volatility=0.04, return_diagnostics=True)
@@ -117,6 +117,14 @@ def test_rolling_weights_use_only_trailing_window_and_are_decision_date_weights(
         changed_future, window=40, method="covariance", target_volatility=0.04
     )
     pd.testing.assert_frame_equal(weights.iloc[:11], weights_changed.iloc[:11])
+
+
+
+@pytest.mark.parametrize("method", ["mean", "weight"])
+def test_one_channel_mean_and_weight_rules_require_n_less_than_t(method):
+    x = _returns(t=24, n=32)
+    with pytest.raises(ValueError, match="requires N < T"):
+        unified_shrinkage_weights(x, method=method, target_volatility=None)
 
 
 def test_rejects_invalid_data_and_method():
