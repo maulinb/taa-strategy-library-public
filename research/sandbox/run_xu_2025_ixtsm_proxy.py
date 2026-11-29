@@ -25,15 +25,10 @@ def load_proxy_panel() -> pd.DataFrame:
     spy.index = pd.to_datetime(spy.index).tz_localize(None)
     spy = spy["close"].rename("SPY")
 
-    dbb = pd.read_csv(ROOT / "data" / "DBB_daily.csv", parse_dates=["Date"]).set_index(
-        "Date"
-    )
+    dbb = pd.read_csv(ROOT / "data" / "DBB_daily.csv", parse_dates=["Date"]).set_index("Date")
     metals = dbb["Close"].rename("METALS")
 
-    cash = (
-        pd.read_csv(ROOT / "data" / "bil_cache.csv", parse_dates=["Date"])
-        .set_index("Date")["BIL"]
-    )
+    cash = pd.read_csv(ROOT / "data" / "bil_cache.csv", parse_dates=["Date"]).set_index("Date")["BIL"]
     cash.index = pd.to_datetime(cash.index)
     cash = cash.rename("CASH")
 
@@ -47,9 +42,7 @@ def load_proxy_panel() -> pd.DataFrame:
     return panel
 
 
-def metrics(
-    returns: pd.Series, cash_returns: pd.Series, start, end
-) -> dict[str, float]:
+def metrics(returns: pd.Series, cash_returns: pd.Series, start, end) -> dict[str, float]:
     r = pd.Series(returns, index=returns.index).astype(float)
     years = max((end - start).days / 365.25, 1.0 / 365.25)
     wealth = r.cumprod()
@@ -71,12 +64,8 @@ def metrics(
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument(
-        "--cost", type=float, default=0.005, help="one-way turnover cost; default 0.5%%"
-    )
-    parser.add_argument(
-        "--output", type=Path, default=None, help="optional CSV output path"
-    )
+    parser.add_argument("--cost", type=float, default=0.005, help="one-way turnover cost; default 0.5%%")
+    parser.add_argument("--output", type=Path, default=None, help="optional CSV output path")
     args = parser.parse_args()
 
     from research.sandbox.sandbox_strategy_xu_2025_ixtsm import (
