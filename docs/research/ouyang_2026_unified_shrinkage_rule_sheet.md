@@ -45,7 +45,7 @@ The empirical tables distinguish unrestricted Raw variants from projected varian
 The paper also gives feasible closed-form implementations for the two rules that require an invertible sample covariance matrix (therefore T>N):
 
 - **Mean shrinkage:** let `mu_g = (1' Sigma_hat^(-1) mu_hat)/(1' Sigma_hat^(-1) 1)` and `psi_hat^2 = (1-N/T)(mu_hat-mu_g 1)' Sigma_hat^(-1)(mu_hat-mu_g 1)-N/T`. Then `lambda_2 = (N/T) mu_g / psi_hat^2`, with `lambda_1=lambda_3=0`.
-- **Weight shrinkage:** let `theta_hat_star^2 = (1-N/T) mu_hat' Sigma_hat^(-1) mu_hat-N/T`. Then `lambda_3 = N(N/T)(theta_hat_star^2+1'mu_hat) / [(1-N/T)theta_hat_star^2(1'Sigma_hat 1)-(1'mu_hat)^2]`, with `lambda_1=lambda_2=0`.
+- **Weight shrinkage:** let `theta_hat_star^2 = (1-N/T) mu_hat' Sigma_hat^(-1) mu_hat-N/T`. Then `lambda_3 = N(N/T)[theta_hat_star^2(1'mu_hat)+1'mu_hat] / [(1-N/T)theta_hat_star^2(1'Sigma_hat 1)-(1'mu_hat)^2]`, with `lambda_1=lambda_2=0`.
 
 These one-channel rules are implemented separately and are rejected when T<=N; they are not used for the N>T 60-month window with 100 assets.
 
