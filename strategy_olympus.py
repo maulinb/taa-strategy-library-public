@@ -319,7 +319,7 @@ class Olympus(Algo):
         # one-way deployment cost on the first invested open-to-open period.
         if len(costs) > 1:
             costs.iloc[1] += self.fee * B.iloc[0].abs().sum()
-        X_net = X.sub(costs, axis=0)
+        X_net = X.mul(1.0 - costs, axis=0)
         result = AlgoResult(X_net, B, initial_wealth=initial_wealth)
         result.fee = 0.0  # costs already embedded once in X_net
         result.mode = self.mode
