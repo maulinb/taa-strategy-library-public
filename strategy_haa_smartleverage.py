@@ -243,6 +243,11 @@ class HAASmartLeverage(HybridAssetAllocation):
         # Warm up on underlying HAA signals only. Mapped ETFs are optional
         # execution instruments and are used only after their real inception.
         required = sorted(set(self.base_offensive + self.base_defensive + ["TIP"]))
+        S = S.copy()
+        optional_execution = sorted(set(self.investable) - set(required))
+        for ticker in optional_execution:
+            if ticker not in S.columns:
+                S[ticker] = float("nan")
         missing = [ticker for ticker in required if ticker not in S.columns]
         if missing:
             raise ValueError(f"Missing HAA signal prices: {missing}")
