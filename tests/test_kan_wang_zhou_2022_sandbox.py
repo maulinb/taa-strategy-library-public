@@ -5,6 +5,7 @@ from scipy.special import betainc, betaln
 
 from research.sandbox.sandbox_strategy_kan_wang_zhou_2022 import (
     adjusted_psi_squared, apply_next_period_weights, optimal_combining_coefficient,
+    paper_rebalance_turnover,
     risky_only_two_fund_weights, rolling_ro2f_weights, sample_psi_squared,
 )
 
@@ -106,3 +107,19 @@ def test_application_lags_weights_one_period():
     assert np.isnan(got.iloc[0])
     assert got.iloc[1] == pytest.approx(.15)
     assert got.iloc[2] == pytest.approx(0.0)
+
+
+def test_paper_turnover_accounts_for_return_drift_and_omits_final_rebalance():
+    idx = pd.period_range("2000-01", periods=4, freq="M")
+    excess = pd.DataFrame(
+        {"A": [0.0, 0.1, 0.0, 0.0], "B": [0.0, 0.0, 0.0, 0.0]},
+        index=idx,
+    )
+    weights = pd.DataFrame(
+        {"A": [0.5, 0.5, 0.6, 0.5], "B": [0.5, 0.5, 0.4, 0.5]},
+        index=idx,
+    )
+    got = paper_rebalance_turnover(excess, weights)
+    assert len(got) == 2
+    assert got.iloc[0] == pytest.approx(2.0 * (0.55 / 1.05 - 0.5))
+    assert got.iloc[1] == pytest.approx(0.2)
