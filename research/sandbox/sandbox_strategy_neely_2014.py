@@ -207,12 +207,13 @@ class NeelyEquityPremiumTiming(Algo):
         w = forecasts["equity_weight"]
         first_period = w.index[0]
         first_date = last_dates.loc[first_period]
-        daily_period = pd.Series(periods, index=data.index)
-        daily_weight = pd.DataFrame(
-            {"SPY": daily_period.map(w).to_numpy(float), "CASH": (1.0 - daily_period.map(w)).to_numpy(float)},
-            index=data.index,
-        ).loc[first_date:].ffill()
-        daily_weight.iloc[0] = [float(w.iloc[0]), float(1.0 - w.iloc[0])]
+        # A month-end forecast is known only at that month's final close.
+        # Carry it forward from the actual decision timestamp; mapping by
+        # calendar month would leak the month-end signal into earlier sessions
+        # and would also replace it with the next month's signal too early.
+        decision_weights = pd.Series(w.to_numpy(float), index=pd.DatetimeIndex(last_dates.loc[w.index]))
+        spy_weight = decision_weights.reindex(data.index, method="ffill").loc[first_date:]
+        daily_weight = pd.DataFrame({"SPY": spy_weight, "CASH": 1.0 - spy_weight}, index=spy_weight.index)
 
         spy_gross = data["SPY"].pct_change(fill_method=None).add(1.0).fillna(1.0)
         n_days = data["SPY"].groupby(periods).transform("size").to_numpy(float)
