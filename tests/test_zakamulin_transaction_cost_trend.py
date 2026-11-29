@@ -15,7 +15,7 @@ def test_sma_crossover_matches_fast_minus_slow_price_averages():
     idx = pd.date_range("2020-01-01", periods=40, freq="B")
     price = pd.Series(np.linspace(100.0, 120.0, len(idx)), index=idx)
     signal = sma_crossover_position(price, fast=5, slow=25)
-    expected = price.rolling(5).mean() > price.rolling(25).mean()
+    expected = price.rolling(6).mean() > price.rolling(26).mean()
     pd.testing.assert_series_equal(
         signal.dropna(), expected.loc[signal.notna()].astype(float).rename("position_signal")
     )
@@ -25,8 +25,8 @@ def test_sma_25_is_close_price_above_trailing_average():
     idx = pd.date_range("2020-01-01", periods=35, freq="B")
     price = pd.Series(np.linspace(100.0, 110.0, len(idx)), index=idx)
     signal = sma_position(price, 25)
-    assert signal.iloc[:24].isna().all()
-    assert signal.iloc[24:].eq(1.0).all()
+    assert signal.iloc[:25].isna().all()
+    assert signal.iloc[25:].eq(1.0).all()
 
 
 def test_execution_uses_prior_close_signal_and_charges_only_position_changes():
@@ -37,7 +37,7 @@ def test_execution_uses_prior_close_signal_and_charges_only_position_changes():
     result = apply_position_and_costs(risky, rf, signal, one_way_cost=0.01)
     assert result["position"].tolist()[1:] == [1.0, 1.0, 0.0, 0.0]
     assert result["turnover"].tolist() == [0.0, 0.0, 0.0, 1.0, 0.0]
-    expected = (1.0 + rf.iloc[3]) * (1.0 - 0.01) - 1.0
+    expected = rf.iloc[3] - 0.01
     assert np.isclose(result["net_return"].iloc[3], expected)
 
 
@@ -94,9 +94,9 @@ def test_performance_sharpe_uses_total_return_volatility():
     assert np.isclose(stats["annualized_mean_return"], returns.mean() * 252.0)
 
 
-def test_monthly_return_moments_match_table_one_annualization():
+def test_daily_return_moments_match_table_one_annualization():
     from research.sandbox.zakamulin_transaction_cost_trend import (
-        _monthly_return_moments_from_daily,
+        _daily_return_moments_from_daily,
     )
 
     idx = pd.DatetimeIndex(
@@ -107,12 +107,29 @@ def test_monthly_return_moments_match_table_one_annualization():
         ]
     )
     values = pd.Series(np.linspace(-0.01, 0.02, len(idx)), index=idx)
-    periods = values.index.to_period("M")
-    monthly = (1.0 + values).groupby(periods).prod() - 1.0
-    moments = _monthly_return_moments_from_daily(values)
-    assert moments["observations"] == 6
-    assert moments["frequency"] == "monthly_compounded_from_daily"
-    assert np.isclose(moments["annualized_mean_return"], monthly.mean() * 12.0)
-    assert np.isclose(moments["annualized_volatility"], monthly.std(ddof=1) * np.sqrt(12.0))
-    assert np.isclose(moments["skewness"], monthly.skew())
-    assert np.isclose(moments["excess_kurtosis"], monthly.kurt())
+    moments = _daily_return_moments_from_daily(values)
+    assert moments["observations"] == len(values)
+    assert moments["frequency"] == "daily"
+    assert np.isclose(moments["annualized_mean_return"], values.mean() * 252.0)
+    assert np.isclose(moments["annualized_volatility"], values.std(ddof=1) * np.sqrt(252.0))
+    assert np.isclose(moments["skewness"], values.skew())
+    assert np.isclose(moments["excess_kurtosis"], values.kurt())
+
+
+def test_s_zero_crossover_is_exactly_the_25_return_sma():
+    idx = pd.date_range("2020-01-01", periods=40, freq="B")
+    price = pd.Series(np.linspace(100.0, 120.0, len(idx)), index=idx)
+    pd.testing.assert_series_equal(
+        sma_crossover_position(price, fast=0, slow=25),
+        sma_position(price, window=25),
+    )
+
+
+def test_one_way_transaction_cost_is_subtracted_additively_on_reversal():
+    idx = pd.date_range("2020-01-01", periods=3, freq="B")
+    risky = pd.Series([0.01, 0.02, -0.01], index=idx)
+    rf = pd.Series([0.001, 0.001, 0.001], index=idx)
+    signal = pd.Series([1.0, 0.0, 0.0], index=idx)
+    result = apply_position_and_costs(risky, rf, signal, one_way_cost=0.005)
+    assert result["turnover"].tolist() == [0.0, 0.0, 1.0]
+    assert np.isclose(result["net_return"].iloc[2], rf.iloc[2] - 0.005)
