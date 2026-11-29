@@ -76,6 +76,112 @@ def ledoit_wolf_2004_covariance(sample_returns, sample_covariance=None):
     return (shrunk + shrunk.T) / 2.0, intensity
 
 
+def _pav_non_decreasing(values):
+    """Equal-weight pool-adjacent-violators projection onto nondecreasing values."""
+    block_means = []
+    block_counts = []
+    for value in np.asarray(values, dtype=float):
+        block_means.append(float(value))
+        block_counts.append(1)
+        while len(block_means) > 1 and block_means[-2] > block_means[-1]:
+            count = block_counts[-2] + block_counts[-1]
+            mean = (
+                block_means[-2] * block_counts[-2]
+                + block_means[-1] * block_counts[-1]
+            ) / count
+            block_means[-2:] = [mean]
+            block_counts[-2:] = [count]
+    return np.concatenate(
+        [np.full(count, mean, dtype=float) for mean, count in zip(block_means, block_counts)]
+    )
+
+
+def ledoit_wolf_2017_covariance(sample_returns):
+    """Ledoit-Wolf (2017) direct nonlinear shrinkage covariance estimator.
+
+    Implements the semicircle-kernel density and Hilbert-transform estimates
+    in Eqs. (5.2)-(5.4), the nonlinear eigenvalue formula in Eq. (4.3), and
+    the order-preserving PAV step in Eqs. (4.5)-(4.6). The KWZ samples have
+    T>N, so the nonsingular p<=n case is the relevant one.
+    """
+    x = np.asarray(sample_returns, dtype=float)
+    if x.ndim != 2 or x.shape[0] < 8 or x.shape[1] < 1:
+        raise ValueError("sample_returns must be 2D with at least eight rows")
+    if not np.isfinite(x).all():
+        raise ValueError("sample_returns must be finite")
+    t, n = x.shape
+    if n >= t:
+        raise ValueError("Ledoit-Wolf 2017 nonsingular estimator requires T > N")
+
+    centered = x - x.mean(axis=0, keepdims=True)
+    sample_cov = (centered.T @ centered) / t
+    sample_cov = (sample_cov + sample_cov.T) / 2.0
+    eigenvalues, eigenvectors = np.linalg.eigh(sample_cov)
+    order = np.argsort(eigenvalues)
+    eigenvalues = eigenvalues[order]
+    eigenvectors = eigenvectors[:, order]
+
+    scale = max(float(eigenvalues[-1]), np.finfo(float).tiny)
+    eigenvalues = np.maximum(eigenvalues, np.finfo(float).eps * scale)
+    bandwidth = t ** (-0.35)
+    concentration = n / t
+
+    lambda_i = eigenvalues[:, None]
+    lambda_j = eigenvalues[None, :]
+    difference = lambda_i - lambda_j
+    denominator = 2.0 * np.pi * (lambda_j ** 2) * (bandwidth ** 2)
+
+    density_terms = np.sqrt(
+        np.maximum(4.0 * (lambda_j ** 2) * (bandwidth ** 2) - difference ** 2, 0.0)
+    ) / denominator
+    density = density_terms.mean(axis=1)
+
+    hilbert_terms = (
+        np.sign(difference)
+        * np.sqrt(
+            np.maximum(difference ** 2 - 4.0 * (lambda_j ** 2) * (bandwidth ** 2), 0.0)
+        )
+        - difference
+    ) / denominator
+    hilbert = hilbert_terms.mean(axis=1)
+
+    nonlinear_denominator = (
+        np.pi * concentration * eigenvalues * density
+    ) ** 2 + (
+        1.0 - concentration - np.pi * concentration * eigenvalues * hilbert
+    ) ** 2
+    if not np.isfinite(nonlinear_denominator).all() or np.any(nonlinear_denominator <= 0.0):
+        raise ValueError("nonlinear shrinkage produced an invalid eigenvalue denominator")
+    shrunk_eigenvalues = eigenvalues / nonlinear_denominator
+    shrunk_eigenvalues = _pav_non_decreasing(shrunk_eigenvalues)
+    covariance = (eigenvectors * shrunk_eigenvalues) @ eigenvectors.T
+    return (covariance + covariance.T) / 2.0
+
+
+def rolling_ro2f_weights_lw2017(returns, window=120, risk_aversion=3.0):
+    """Causal rolling KWZ optimal-combining rule with LW(2017) covariance."""
+    if not isinstance(returns, pd.DataFrame) or returns.empty:
+        raise TypeError("returns must be a non-empty DataFrame")
+    if not returns.columns.is_unique or not returns.index.is_unique:
+        raise ValueError("returns must have unique columns and index")
+    if window <= returns.shape[1] + 3:
+        raise ValueError("window must exceed N + 3 for the paper coefficient")
+    values = returns.astype(float)
+    if not np.isfinite(values.to_numpy()).all():
+        raise ValueError("returns must be complete and finite; align data before calling")
+    out = np.full(values.shape, np.nan, dtype=float)
+    for i in range(window - 1, len(values)):
+        sample = values.iloc[i - window + 1 : i + 1].to_numpy(dtype=float)
+        mu = sample.mean(axis=0)
+        cov = np.cov(sample, rowvar=False, ddof=0)
+        shrunk = ledoit_wolf_2017_covariance(sample)
+        out[i, :] = risky_only_two_fund_weights_with_covariance(
+            mu, cov, shrunk, risk_aversion=risk_aversion,
+            sample_size=window
+        ).to_numpy()
+    return pd.DataFrame(out, index=values.index, columns=values.columns)
+
+
 def risky_only_two_fund_weights_with_covariance(mean_returns, sample_covariance,
                                                  portfolio_covariance,
                                                  risk_aversion=3.0,
