@@ -165,3 +165,25 @@ def test_nber_recession_builder_uses_peak_plus_one_month_through_trough():
     assert out.loc["2009-06-01"] == 1.0
     assert out.loc["2009-07-01"] == 0.0
 
+
+
+def test_conditional_panel_withholds_unverified_sentiment_vintage():
+    daily = pd.bdate_range("2000-01-03", "2000-02-29")
+    liquidity = pd.DataFrame(
+        {
+            "Liquidity": [0.01, 0.02],
+            "LiquidityAggregate": [0.04, 0.05],
+        },
+        index=pd.to_datetime(["2000-01-31", "2000-02-29"]),
+    )
+    default = pd.Series([1.0, 1.1], index=liquidity.index)
+    recession = pd.Series(
+        [0, 1], index=pd.to_datetime(["2000-01-01", "2000-02-01"])
+    )
+    out = build_conditional_predictor_panel(
+        daily, None, liquidity, default, recession
+    )
+    assert out["SentimentChange"].isna().all()
+    assert out["SentimentChangeOrthogonalized"].isna().all()
+    assert out["DefaultSpread"].notna().any()
+    assert out["Liquidity"].notna().any()
