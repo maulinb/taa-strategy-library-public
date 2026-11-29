@@ -152,6 +152,8 @@ BUILDERS = {
     "french_48_industry_ew_daily.parquet": "pull_french_industry_daily.py",
     "french_rf_daily.parquet": "pull_french_industry_daily.py",
     "french_mkt_rf_daily.parquet": "pull_french_industry_daily.py",
+    # --- Shiller monthly S&P price index (capital-gain returns; not total returns) ---
+    "shiller_sp500_price_monthly.csv": "pull_shiller_sp500_price_monthly.py",
     # --- SSRN 4217513: local-only Schwert history and historical U.S. RF ---
     "schwert_monthly_private.parquet": "pull_schwert_monthly.py",
     "historical_us_rf_monthly.parquet": "pull_historical_us_rf.py",
