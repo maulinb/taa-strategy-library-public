@@ -69,7 +69,6 @@ def test_forward_filter_does_not_change_past_when_future_changes():
     altered_x = x.copy()
     altered_x[200:] += 0.15
     altered = filter_poisson_hsmm(altered_x, model)
-    assert np.allclose(original[:200], altered_x[:200] * 0 + original[:200])
     # Recompute on the altered series and confirm observations through t=199
     # have exactly the same filtered probabilities.
     assert np.allclose(original[:200], filter_poisson_hsmm(altered_x, model)[:200])
