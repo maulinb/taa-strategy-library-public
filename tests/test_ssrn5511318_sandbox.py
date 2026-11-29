@@ -77,6 +77,26 @@ class TestSSRN5511318(unittest.TestCase):
         self.assertAlmostEqual(causal_next.loc[reentry_day], 0.0)
 
 
+    def test_paper_exact_month_gate_does_not_leak_to_prior_month_last_day(self):
+        excess = np.zeros(4, dtype=np.float64)
+        codes = np.array([0, 0, 1, 1], dtype=np.int64)
+        sr = np.array([1.0, 0.0], dtype=np.float64)
+        sigma = np.ones(2, dtype=np.float64)
+
+        causal, _ = _state_machine_arrays(
+            excess, codes, sr, sigma, 0.5, 0.0, 0.0, False, False
+        )
+        paper_exact, _ = _state_machine_arrays(
+            excess, codes, sr, sigma, 0.5, 0.0, 0.0, False, False, True
+        )
+
+        # Causal weights are close-of-day decisions: the next month's gate is
+        # set at the prior close and applied by the runner on the next session.
+        np.testing.assert_array_equal(causal, [1.0, 0.0, 0.0, 0.0])
+        # Paper-exact same-day scoring must retain the old gate through the
+        # final return of month 0 and switch only on month 1's first return.
+        np.testing.assert_array_equal(paper_exact, [1.0, 1.0, 0.0, 0.0])
+
     def test_walk_forward_uses_1965_warmup_for_1971_oos(self):
         dates = pd.bdate_range("1964-12-31", "1975-12-31")
         rng = np.random.default_rng(5511318)
