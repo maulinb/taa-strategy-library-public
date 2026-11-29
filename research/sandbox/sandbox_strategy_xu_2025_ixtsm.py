@@ -281,7 +281,9 @@ class IXTSM2025(Algo):
             result = apply_one_way_transaction_costs(
                 result, weights, relatives, self.transaction_cost
             )
-        result.mode = f"ixtsm_{self.lookback}_{self.holding_period}"
+        result.mode = (
+            f"ixtsm_{self.lookback}_{self.holding_period}"
+        )
         result.paper = "Xu, Li, Singh & Park (2025), DOI 10.1111/acfi.70001"
         return result
 
