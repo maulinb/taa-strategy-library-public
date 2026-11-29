@@ -20,7 +20,7 @@ This folder consolidates the complete batch uploaded for the Valeriy Zakamulin a
 | Optimal Trend-Following With Transaction Costs | [4282126](https://ssrn.com/abstract=4282126) |
 | Rethinking Trend Following: Optimal Regime-Dependent Allocation | [6376479](https://ssrn.com/abstract=6376479) |
 | Industry Rotation Using Market-State Similarity | [6792618](https://ssrn.com/abstract=6792618) |
-| Does Momentum Time Risk Rather Than Returns? | [6910478](https://ssrn.com/abstract=6910478) |
+| Market Timing with a Robust Moving Average | [2612307](https://ssrn.com/abstract=2612307) |\n| Does Momentum Time Risk Rather Than Returns? | [6910478](https://ssrn.com/abstract=6910478) |
 | Beyond Current News: A Momentum-Augmented Model of Future Volatility | [7116239](https://ssrn.com/abstract=7116239) |
 
 ## Remaining collected SSRN IDs
@@ -67,7 +67,7 @@ This folder consolidates the complete batch uploaded for the Valeriy Zakamulin a
 The files are source material only. Paper-specific title/author metadata, strategy extraction, overlap screening, and implementation status should be recorded separately as the papers are reviewed.
 
 
-## Implementation and validation
+## Implementation and validation\n\nSSRN 2612307 is now implemented as a distinct research-sandbox market-timing rule. See [the robust moving-average specification](../../../research/hunts/zakamulin_2612307_robust_moving_average_spec.md) and [the strategy module](../../../research/sandbox/zakamulin_robust_moving_average.py). Its focused tests have been added but are not yet executed; the public Shiller input is a documented proxy, not the paper's exact historical dataset.\n
 
 The 45-paper collection has been consolidated on `main`. Full-text reviews and implementation status are tracked in:
 
