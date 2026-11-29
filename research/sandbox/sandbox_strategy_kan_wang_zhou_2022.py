@@ -301,11 +301,13 @@ def rolling_ro2f_weights_mp(returns, window=120, risk_aversion=3.0):
         sample_mean = sample.mean(axis=0)
         centered = sample - sample_mean
         sample_cov = (centered.T @ centered) / window
-        base = risky_only_two_fund_weights(
-            sample_mean, sample_cov, risk_aversion=risk_aversion,
-            sample_size=window
+        psi_hat_sq = sample_psi_squared(sample_mean, sample_cov)
+        psi_adjusted_sq = adjusted_psi_squared(
+            psi_hat_sq, window, n_assets
         )
-        combining = float(base["combining_coefficient"])
+        combining = optimal_combining_coefficient(
+            window, n_assets, risk_aversion, psi_adjusted_sq
+        )
         mp = mackinlay_pastor_mle(sample)
         mu_mp = mp["mean"]
         sigma2_mp = mp["sigma2"]
