@@ -69,3 +69,51 @@ def test_wrong_start_date_fails_closed():
     text = "Average Value Weighted Returns -- Monthly\n,A,B\n192608,1,2\n"
     with pytest.raises(RuntimeError, match="starts 192608"):
         parse_archive(make_zip(text), 2, "192607", "bad")
+
+def test_parse_cashflow_price_fixed_width_txt_archive_and_deciles():
+    labels = [
+        "<= 0",
+        "Lo 30",
+        "Med 40",
+        "Hi 30",
+        "Lo 20",
+        "Qnt 2",
+        "Qnt 3",
+        "Qnt 4",
+        "Hi 20",
+        "Lo 10",
+        "Dec 2",
+        "Dec 3",
+        "Dec 4",
+        "Dec 5",
+        "Dec 6",
+        "Dec 7",
+        "Dec 8",
+        "Dec 9",
+        "Hi 10",
+    ]
+    header = "          " + "".join(f"{label:>8}" for label in labels)
+    first = "195107" + "".join(f"{value:8.2f}" for value in range(1, 20))
+    second = "195108" + "".join(f"{value:8.2f}" for value in range(2, 21))
+    text = "\n".join(
+        [
+            "Cashflow-to-price portfolio returns",
+            "  Value Weight Returns -- Monthly",
+            header,
+            first,
+            second,
+            "",
+            "  Value Weight Returns -- Annual",
+        ]
+    )
+    got = parse_archive(
+        make_zip(text, member="Portfolios_Formed_on_CF-P.txt"),
+        10,
+        "195107",
+        "cashflow_price_10",
+    )
+    assert got.shape == (2, 10)
+    np.testing.assert_allclose(got.iloc[0].to_numpy(), np.arange(10, 20) / 100)
+    np.testing.assert_allclose(got.iloc[1].to_numpy(), np.arange(20, 30) / 100)
+    assert got.index[0] == pd.Timestamp("1951-07-31")
+
