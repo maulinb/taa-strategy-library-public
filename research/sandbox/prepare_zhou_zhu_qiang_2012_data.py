@@ -272,6 +272,7 @@ def load_cached_shiller_dividends(data_dir: Path | None = None) -> pd.Series:
         raise ValueError("Cached Shiller file contains no valid monthly dividends.")
     return out
 
+
 def download_sp500_close(start: str, end: str) -> pd.Series:
     try:
         import yfinance as yf
