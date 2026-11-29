@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 SIZE_PATH = ROOT / "data" / "french_7116239_size_vw_daily.parquet"
+SIZE_EW_PATH = ROOT / "data" / "french_7116239_size_ew_daily.parquet"
 RF_PATH = ROOT / "data" / "french_rf_daily.parquet"
 SAMPLE_START = "1952-01-01"
 SAMPLE_END = "2021-12-31"
@@ -146,6 +147,72 @@ def load_daily_inputs() -> tuple[pd.Series, pd.Series]:
     return risky, risk_free
 
 
+def _daily_return_moments(returns: pd.Series) -> dict[str, float | int | str]:
+    values = pd.to_numeric(returns, errors="coerce").dropna()
+    if len(values) < 2:
+        raise ValueError("At least two valid daily observations are required.")
+    return {
+        "observations": int(len(values)),
+        "sample_start": str(values.index[0].date()),
+        "sample_end": str(values.index[-1].date()),
+        "annualized_mean_return": float(values.mean() * 252.0),
+        "annualized_volatility": float(values.std(ddof=1) * np.sqrt(252.0)),
+        "skewness": float(values.skew()),
+        "excess_kurtosis": float(values.kurt()),
+    }
+
+
+def build_input_data_audit(
+    risky_value_weighted: pd.Series,
+    risk_free: pd.Series,
+) -> pd.DataFrame:
+    """Compare VW/EW Lo 20 and RF moments with the paper's Table 1."""
+    from data.ensure_cache import ensure_cache
+
+    ensure_cache("french_7116239_size_ew_daily.parquet")
+    equal_weighted = pd.read_parquet(SIZE_EW_PATH)
+    if "Lo 20" not in equal_weighted.columns:
+        raise ValueError("French EW size panel has no exact 'Lo 20' column.")
+    ew = equal_weighted["Lo 20"].replace([-99.99, -999.0, -99.9], np.nan) / 100.0
+    common = risky_value_weighted.index.intersection(ew.index).intersection(risk_free.index)
+    rows = []
+    for name, series in (
+        ("small_stocks_value_weighted", risky_value_weighted.loc[common]),
+        ("small_stocks_equal_weighted", ew.loc[common]),
+        ("risk_free", risk_free.loc[common]),
+    ):
+        row = {"series": name, **_daily_return_moments(series)}
+        if name == "small_stocks_value_weighted":
+            row.update(
+                {
+                    "paper_annualized_mean_return": 0.1546,
+                    "paper_annualized_volatility": 0.2712,
+                    "paper_skewness": 0.79,
+                    "paper_excess_kurtosis": 1.54,
+                }
+            )
+        elif name == "risk_free":
+            row.update(
+                {
+                    "paper_annualized_mean_return": 0.0414,
+                    "paper_annualized_volatility": 0.0311,
+                    "paper_skewness": 0.83,
+                    "paper_excess_kurtosis": 0.74,
+                }
+            )
+        else:
+            row.update(
+                {
+                    "paper_annualized_mean_return": np.nan,
+                    "paper_annualized_volatility": np.nan,
+                    "paper_skewness": np.nan,
+                    "paper_excess_kurtosis": np.nan,
+                }
+            )
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
 def run_backtest_grid(
     risky: pd.Series,
     rf: pd.Series,
@@ -225,7 +292,11 @@ def main() -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     full.to_csv(out_dir / "zakamulin_4282126_full_sample.csv", index=False)
     holdout.to_csv(out_dir / "zakamulin_4282126_holdout.csv", index=False)
+    input_audit = build_input_data_audit(risky, rf)
+    input_audit.to_csv(out_dir / "zakamulin_4282126_input_data_audit.csv", index=False)
     print(f"Lo 20 / RF: {risky.index[0].date()} -> {risky.index[-1].date()}, {len(risky)} daily observations")
+    print("INPUT SOURCE PARITY (paper Table 1 vs French VW/EW blocks)")
+    print(input_audit.to_string(index=False, float_format=lambda value: f"{value:.4f}"))
     print("FULL-SAMPLE PAPER-STYLE SEARCH (in-sample s selection)")
     print(full.to_string(index=False, float_format=lambda value: f"{value:.4f}"))
     print("CHRONOLOGICAL ROBUSTNESS (s selected on 1952-1986, held 1987-2021)")
