@@ -6,6 +6,9 @@ on:
     paths:
       - "research/sandbox/sandbox_strategy_ouyang_2026_unified_shrinkage.py"
       - "tests/test_ouyang_2026_unified_shrinkage.py"
+      - "research/sandbox/ouyang_2026_unified_shrinkage_algo.py"
+      - "data/pull_french_ouyang_2026.py"
+      - "data/ensure_cache.py"
       - ".github/workflows/test-ouyang-2026-unified-shrinkage.yml"
 
 jobs:
@@ -22,5 +25,40 @@ jobs:
         run: |
           ruff check research/sandbox/sandbox_strategy_ouyang_2026_unified_shrinkage.py tests/test_ouyang_2026_unified_shrinkage.py
           ruff format --check research/sandbox/sandbox_strategy_ouyang_2026_unified_shrinkage.py tests/test_ouyang_2026_unified_shrinkage.py
+      - name: Build French 100-portfolio panels
+        run: |
+          python -m pip install pyarrow
+          python data/pull_french_ouyang_2026.py
+          python - <<'PY'
+          import pandas as pd
+          for name, start in (
+              ("french_ouyang_2026_size_bm_100_monthly.parquet", "1926-07-31"),
+              ("french_ouyang_2026_size_investment_100_monthly.parquet", "1963-07-31"),
+          ):
+              frame = pd.read_parquet("data/" + name)
+              assert frame.shape[1] == 100, (name, frame.shape)
+              assert frame.index[0] == pd.Timestamp(start), (name, frame.index[0])
+              assert frame.index.is_monotonic_increasing
+              assert not frame.isna().any().any()
+              print(name, frame.shape, frame.index.min(), frame.index.max())
+          PY
       - name: Run focused tests
         run: python -m pytest -q tests/test_ouyang_2026_unified_shrinkage.py
+      - name: Smoke-test primary 100-asset inputs
+        run: |
+          python - <<'PY'
+          import pandas as pd
+          from research.sandbox.sandbox_strategy_ouyang_2026_unified_shrinkage import unified_shrinkage_weights
+          for name in (
+              "french_ouyang_2026_size_bm_100_monthly.parquet",
+              "french_ouyang_2026_size_investment_100_monthly.parquet",
+          ):
+              panel = pd.read_parquet("data/" + name).tail(120) / 100.0
+              panel = panel.dropna()
+              weights, diag = unified_shrinkage_weights(
+                  panel, method="unified_cov", target_volatility=0.04, return_diagnostics=True
+              )
+              assert len(weights) == 100
+              assert diag["estimated_volatility"] == 0.04
+              print(name, diag)
+          PY
