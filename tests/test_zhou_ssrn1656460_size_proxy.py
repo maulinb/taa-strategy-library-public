@@ -164,6 +164,23 @@ def test_crsp_builder_combines_delisting_returns_when_available():
     )
     assert panel[f"DECILE_{decile}"].iloc[1] < panel[f"DECILE_{decile}_PRICE"].iloc[1]
 
+def test_crsp_builder_rejects_missing_market_dates_in_stock_extract():
+    stocks, factors = _synthetic_crsp_inputs()
+    missing_date = pd.Timestamp("1963-07-03")
+    stocks = stocks.loc[stocks["date"] != missing_date]
+    try:
+        build_crsp_volatility_decile_panel(
+            stocks,
+            factors,
+            start_date="1963-07-01",
+            end_date="1963-07-10",
+        )
+    except ValueError as exc:
+        assert "missing trading dates" in str(exc)
+    else:
+        raise AssertionError("Expected missing CRSP market dates to fail loudly.")
+
+
 def test_crsp_builder_accepts_case_insensitive_factor_headers_and_ignores_outside_sample_gaps():
     stocks, factors = _synthetic_crsp_inputs()
     factors = factors.rename(
