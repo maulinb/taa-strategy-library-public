@@ -95,7 +95,6 @@ class TestZhouZhuQiang2012(unittest.TestCase):
         result = ZhouZhuQiang2012GMA("SPY", lookback=50, min_observations=100, gamma=4.0).run(panel, log_progress=False)
         pd.testing.assert_frame_equal(result.B, weights)
 
-
     def test_base_runner_returns_match_single_lag_direct_calculation(self):
         panel = sample_panel(700)
         algo = ZhouZhuQiang2012GMA("SPY", lookback=50, min_observations=100, gamma=4.0)
