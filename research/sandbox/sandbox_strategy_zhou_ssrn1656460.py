@@ -292,7 +292,10 @@ def state_dependent_ff3_hac(
     state = pd.to_numeric(state_dummy, errors="coerce").rename("StateDummy")
     design = ff3_factors.loc[:, required].copy()
     design["StateDummy"] = state
-    return hac_alpha(dependent, design, maxlags=maxlags)
+    result = hac_alpha(dependent, design, maxlags=maxlags)
+    # Table X reports dummy coefficients annualized, like the intercept.
+    result["StateDummy_beta_ann"] = result["StateDummy_beta"] * 252.0
+    return result
 
 
 def run_state_factor_sensitivity(
@@ -326,6 +329,7 @@ def run_state_factor_sensitivity(
             row[f"{name}_alpha_ann"] = result["alpha_ann"]
             row[f"{name}_alpha_t"] = result["alpha_t"]
             row[f"{name}_state_beta"] = result["StateDummy_beta"]
+            row[f"{name}_state_beta_ann"] = result["StateDummy_beta_ann"]
             row[f"{name}_state_t"] = result["StateDummy_t"]
             row[f"{name}_adj_r2"] = result["adj_r2"]
         rows.append(row)
