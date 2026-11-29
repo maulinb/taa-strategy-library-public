@@ -57,9 +57,7 @@ def _validate_and_trim_panel(
     expected_archive_start = pd.Period(first_month, freq="M").to_timestamp("M")
     if frame.empty or pd.Timestamp(frame.index.min()) != expected_archive_start:
         actual = frame.index.min() if len(frame) else "empty panel"
-        raise RuntimeError(
-            f"{key}: expected archive start {expected_archive_start.date()}, got {actual}"
-        )
+        raise RuntimeError(f"{key}: expected archive start {expected_archive_start.date()}, got {actual}")
     if not frame.index.is_unique or not frame.index.is_monotonic_increasing:
         raise RuntimeError(f"{key}: monthly index must be unique and increasing")
 
@@ -109,9 +107,7 @@ def _validate_and_trim_panel(
             f"first missing months={[str(x.date()) for x in missing_months[:5]]}"
         )
     if minimum_end is not None and frame.index[-1] < minimum_end:
-        raise RuntimeError(
-            f"{key}: data ends {frame.index[-1].date()}, before required {minimum_end.date()}"
-        )
+        raise RuntimeError(f"{key}: data ends {frame.index[-1].date()}, before required {minimum_end.date()}")
     return frame
 
 
@@ -130,11 +126,7 @@ def _cached_panel_is_valid(
     expected_archive_start = pd.Period(first_month, freq="M").to_timestamp("M")
     first_cached_month = pd.Timestamp(cached.index.min())
     if key == "size_bm":
-        if not (
-            expected_archive_start
-            <= first_cached_month
-            <= REQUIRED_SIZE_BM_FIRST_MONTH
-        ):
+        if not (expected_archive_start <= first_cached_month <= REQUIRED_SIZE_BM_FIRST_MONTH):
             return False
     elif first_cached_month != expected_archive_start:
         return False
@@ -152,10 +144,7 @@ def main() -> int:
             try:
                 cached = pd.read_parquet(destination)
                 if _cached_panel_is_valid(cached, key, first_month):
-                    print(
-                        f"REUSE {key}: {cached.shape}, "
-                        f"{cached.index.min().date()}..{cached.index.max().date()}"
-                    )
+                    print(f"REUSE {key}: {cached.shape}, {cached.index.min().date()}..{cached.index.max().date()}")
                     continue
                 print(f"REFRESH {key}: cached panel failed the current sample contract")
             except Exception as exc:
