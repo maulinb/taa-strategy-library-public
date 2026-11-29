@@ -4,8 +4,8 @@ import zipfile
 import numpy as np
 import pandas as pd
 
-from data.pull_french_tsmom_daily import parse_value_weighted_daily_archive
 import research.sandbox.zakamulin_ten_dataset_tsmom as ten
+from data.pull_french_tsmom_daily import parse_value_weighted_daily_archive
 
 
 def _ten_asset_inputs():
