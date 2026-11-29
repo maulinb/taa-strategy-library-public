@@ -12,6 +12,7 @@ Output: percent monthly returns, month-start index, columns Lo PRIOR .. Hi PRIOR
 The companion RF series is in french_ff3_monthly.parquet; subtract RF when
 constructing excess returns for the paper's risky-only portfolio rule.
 """
+
 import argparse
 import os
 import sys
