@@ -94,3 +94,9 @@ The paper-faithful ten-dataset implementation is now present at `research/sandbo
 ## Full-text verification (2026-11-28)
 
 The ten dataset definitions and exact trading rules are listed above. The full text also specifies daily EWMA volatility based on daily excess portfolio returns, not raw total returns. The paper's main sample is January 1990-December 2025; July 1963-December 2025 is the full-sample robustness window. See [four-paper full-text audit](zakamulin_four_papers_fulltext_audit_20261128.md).
+
+## Market excess-return compounding correction — 2026-11-29
+
+The ten-dataset runner now reconstructs daily total market returns as daily `Mkt-RF + RF`, compounds those total returns within each calendar month, and subtracts compounded monthly RF to form the monthly common Market Momentum input. It no longer compounds daily `Mkt-RF` directly, which is not algebraically equivalent to a monthly excess return. The same monthly total-return-minus-RF convention is used for constituent portfolios; daily EWMA volatility continues to use daily total portfolio returns less daily RF.
+
+The focused test now checks this exact identity with nonzero daily RF. The ten-dataset French-data backtest workflow was retriggered by this correction; wait for its artifact before accepting the final ten-universe results.
