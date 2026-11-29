@@ -54,12 +54,14 @@ class TestOlympus(unittest.TestCase):
         algo = Olympus()
         res = algo.run_daily_direct(data)
         expected = data[("TQQQ", "open")].shift(-1).div(data[("TQQQ", "open")]).iloc[:-1]
-        pd.testing.assert_series_equal(res.X["TQQQ"], expected, check_names=False)
+        pd.testing.assert_series_equal(res.gross_X["TQQQ"], expected, check_names=False)
         self.assertEqual(res.execution, "signal_close_to_next_session_open; open_to_open_returns")
         self.assertTrue(np.allclose(res.B.sum(axis=1), 1.0))
         # With no signal flip, holdings drift rather than being rebalanced
         # back to the original fixed target every session.
         self.assertFalse(np.allclose(res.B.iloc[0].values, res.B.iloc[1].values))
+        self.assertAlmostEqual(res.transaction_costs.iloc[1], 0.001, places=10)
+        self.assertEqual(res.fee.sum(), 0.0)  # no duplicate framework fee pass
 
 
 if __name__ == "__main__":
