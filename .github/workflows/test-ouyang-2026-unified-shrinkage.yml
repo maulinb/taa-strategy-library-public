@@ -8,6 +8,7 @@ on:
       - "tests/test_ouyang_2026_unified_shrinkage.py"
       - "research/sandbox/ouyang_2026_unified_shrinkage_algo.py"
       - "research/sandbox/run_ouyang_2026_unified_shrinkage_backtest.py"
+      - "research/sandbox/run_ouyang_2026_lambda_sensitivity.py"
       - "data/pull_french_ouyang_2026.py"
       - "data/pull_french_ff3_monthly.py"
       - "data/pull_french_softmax_monthly.py"
@@ -26,7 +27,7 @@ jobs:
         run: python -m pip install --upgrade pip numpy pandas scipy pytest ruff pyarrow requests tqdm cvxopt pandas-datareader statsmodels
       - name: Ruff checks
         run: |
-          ruff check research/sandbox/sandbox_strategy_ouyang_2026_unified_shrinkage.py research/sandbox/ouyang_2026_unified_shrinkage_algo.py research/sandbox/run_ouyang_2026_unified_shrinkage_backtest.py data/pull_french_ouyang_2026.py tests/test_ouyang_2026_unified_shrinkage.py
+          ruff check research/sandbox/sandbox_strategy_ouyang_2026_unified_shrinkage.py research/sandbox/ouyang_2026_unified_shrinkage_algo.py research/sandbox/run_ouyang_2026_unified_shrinkage_backtest.py research/sandbox/run_ouyang_2026_lambda_sensitivity.py data/pull_french_ouyang_2026.py tests/test_ouyang_2026_unified_shrinkage.py
           ruff format --check research/sandbox/sandbox_strategy_ouyang_2026_unified_shrinkage.py research/sandbox/ouyang_2026_unified_shrinkage_algo.py research/sandbox/run_ouyang_2026_unified_shrinkage_backtest.py data/pull_french_ouyang_2026.py tests/test_ouyang_2026_unified_shrinkage.py
       - name: Build French 100-portfolio panels
         run: |
@@ -79,6 +80,14 @@ jobs:
         with:
           name: ouyang-2026-unified-shrinkage-us-results
           path: research/hunts/ouyang_2026_unified_shrinkage_us_results.csv
+          if-no-files-found: error
+      - name: Run Unified-Cov lambda-bound sensitivity grid
+        run: python research/sandbox/run_ouyang_2026_lambda_sensitivity.py
+      - name: Upload lambda-bound sensitivity results
+        uses: actions/upload-artifact@v4
+        with:
+          name: ouyang-2026-lambda-sensitivity
+          path: research/hunts/ouyang_2026_lambda_sensitivity.csv
           if-no-files-found: error
       - name: Smoke-test primary 100-asset inputs
         run: |
