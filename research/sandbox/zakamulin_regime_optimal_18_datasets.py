@@ -66,7 +66,9 @@ def load_monthly_inputs() -> tuple[dict[str, pd.DataFrame], pd.Series]:
     for key, (filename, _, _, _) in FRENCH_DATASETS.items():
         path = ensure_cache(filename)
         panel = pd.read_parquet(path).sort_index()
-        panel = panel.loc[TRAIN_START:OOS_END].astype(float)
+        # Preserve pre-training history for the trailing 12-month signal.
+        # Training/holdout masks are applied only after signals are constructed.
+        panel = panel.loc[:OOS_END].astype(float)
         if panel.empty:
             raise ValueError(f"{key}: no data in the July-1963 to December-2025 sample.")
         expected_columns = FRENCH_DATASETS[key][2]
@@ -288,7 +290,7 @@ def backtest_dataset(
     risk_free: pd.Series,
 ) -> tuple[dict[str, float | int | str], dict[str, pd.DataFrame], pd.DataFrame]:
     """Run the paper's four diversified strategies for one French dataset."""
-    panel = total_returns.loc[TRAIN_START:OOS_END].astype(float)
+    panel = total_returns.loc[:OOS_END].astype(float)
     rf = risk_free.reindex(panel.index)
     excess = panel.sub(rf, axis=0)
     slow, fast, regimes2, regimes4 = classify_asset_regimes(excess)
