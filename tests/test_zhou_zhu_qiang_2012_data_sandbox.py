@@ -6,6 +6,7 @@ import pandas as pd
 
 from research.sandbox.prepare_zhou_zhu_qiang_2012_data import (
     _month_key,
+    build_live_spy_panel,
     load_cached_shiller_dividends,
     load_cached_sp500_close,
     parse_french_text,
@@ -61,6 +62,32 @@ class TestZhou2012DataSources(unittest.TestCase):
             dividends = load_cached_shiller_dividends(Path(tmp))
             self.assertEqual(dividends.index.tolist(), ["1926-07", "1926-08"])
             self.assertAlmostEqual(dividends.loc["1926-07"], 0.42)
+
+    def test_live_spy_panel_separates_adjusted_total_return_and_raw_signal_price(self):
+        dates = pd.bdate_range("2025-01-02", periods=4)
+        adjusted = pd.Series([100.0, 101.0, 102.0, 103.0], index=dates)
+        raw = pd.Series([50.0, 49.0, 51.0, 52.0], index=dates)
+        rf = pd.Series([0.0001, 0.0002, 0.0001, 0.0002], index=dates)
+        panel = build_live_spy_panel(adjusted, raw, rf)
+
+        np.testing.assert_allclose(panel["ASSET_TR"], [100.0, 101.0, 102.0, 103.0])
+        np.testing.assert_allclose(panel["PRICE"], [100.0, 98.0, 102.0, 104.0])
+        np.testing.assert_allclose(
+            panel["RF"],
+            100.0 * np.cumprod([1.0001, 1.0002, 1.0001, 1.0002]),
+        )
+        self.assertEqual(list(panel.columns), ["ASSET_TR", "PRICE", "RF"])
+
+    def test_live_spy_panel_aligns_only_common_dates(self):
+        dates = pd.bdate_range("2025-01-02", periods=4)
+        adjusted = pd.Series([100.0, 101.0, 102.0, 103.0], index=dates)
+        raw = pd.Series([50.0, 51.0, 52.0], index=dates[1:])
+        rf = pd.Series([0.0001, 0.0002, 0.0001, 0.0002], index=dates)
+        panel = build_live_spy_panel(adjusted, raw, rf)
+        self.assertEqual(panel.index[0], dates[1])
+        self.assertEqual(panel.index[-1], dates[3])
+        self.assertEqual(len(panel), 3)
+
 
 if __name__ == "__main__":
     unittest.main()
