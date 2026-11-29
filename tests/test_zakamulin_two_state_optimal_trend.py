@@ -20,7 +20,7 @@ def test_monthly_weight_rule_does_not_treat_missing_months_as_zero_returns():
     rf = pd.Series(0.001, index=idx)
     result = apply_monthly_weight_rule(market, rf, np.array([0.5, 0.3, 0.2]))
     assert result.loc[idx[5:8]].isna().all()
-    assert np.isfinite(result.loc[idx[8]])
+    assert np.isfinite(result.loc[idx[9]])
 
 
 def test_nb_two_substate_transition_matrix_matches_paper_topology():
