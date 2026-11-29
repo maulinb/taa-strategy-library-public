@@ -95,9 +95,23 @@ def parse_archive(payload: bytes, n_portfolios: int, expected_start: str, name: 
     header_idx = next((i for i, line in enumerate(lines)
                        if line.strip() and line.lstrip().startswith(",")), None)
     if header_idx is None:
-        # Some legacy TXT archives place a date header without a leading comma.
-        header_idx = next((i for i, line in enumerate(lines)
-                           if line.strip() and ("," in line) and not MONTH_RE.match(line)), None)
+        # Legacy reversal TXT archives omit the prose table marker and may use
+        # a plain CSV header. Identify the header by the expected first data
+        # month, not by a broad "contains comma" heuristic that can select
+        # descriptive metadata or the wrong (equal-weighted) section.
+        expected = str(expected_start)
+        for i, line in enumerate(lines[:-1]):
+            if not line.strip() or MONTH_RE.match(line) or "," not in line:
+                continue
+            header_cells = [cell.strip() for cell in line.split(",")]
+            if len(header_cells) - 1 != n_portfolios:
+                continue
+            next_data = next((candidate for candidate in lines[i + 1:]
+                              if candidate.strip()), "")
+            match = MONTH_RE.match(next_data)
+            if match and match.group(1) == expected:
+                header_idx = i
+                break
     if header_idx is None:
         raise RuntimeError(f"{name}: monthly value-weighted header not found")
     header = [x.strip() for x in lines[header_idx].split(",")[1:]]
