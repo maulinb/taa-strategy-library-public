@@ -17,6 +17,7 @@ from research.sandbox.sandbox_strategy_kan_wang_zhou_2022 import (
     paper_rebalance_turnover,
     rolling_ro2f_weights,
     rolling_ro2f_weights_lw2004,
+    rolling_ro2f_weights_lw2017,
 )
 from result import AlgoResult
 
@@ -52,6 +53,16 @@ for _window in (120, 240, 360, 480, 600):
         "citation": (
             "Kan, Wang & Zhou (2022), Eqs. (33)-(37), (43); Ledoit-Wolf (2004) "
             "linear shrinkage covariance with KWZ optimal combining coefficient."
+        ),
+    }
+    KAN_WANG_ZHOU_2022_MODES[f"kwz_lw2017_q_h{_window}"] = {
+        "label": f"Kan-Wang-Zhou (2022) optimal combining + Ledoit-Wolf 2017, h={_window}",
+        "window": _window,
+        "risk_aversion": 3.0,
+        "covariance_estimator": "lw2017",
+        "citation": (
+            "Kan, Wang & Zhou (2022), Eqs. (38)-(44); Ledoit-Wolf (2017), "
+            "direct nonlinear shrinkage, Eqs. (4.3)-(4.6), (5.2)-(5.4)."
         ),
     }
 MODE_REGISTRY = KAN_WANG_ZHOU_2022_MODES
@@ -113,11 +124,13 @@ class KanWangZhou2022(Algo):
 
     def run(self, price_df=None):
         total, excess, rf = load_paper_returns()
-        weight_builder = (
-            rolling_ro2f_weights_lw2004
-            if self.config.get("covariance_estimator") == "lw2004"
-            else rolling_ro2f_weights
-        )
+        estimator = self.config.get("covariance_estimator", "sample")
+        if estimator == "lw2004":
+            weight_builder = rolling_ro2f_weights_lw2004
+        elif estimator == "lw2017":
+            weight_builder = rolling_ro2f_weights_lw2017
+        else:
+            weight_builder = rolling_ro2f_weights
         weights = weight_builder(
             excess,
             window=self.config["window"],
