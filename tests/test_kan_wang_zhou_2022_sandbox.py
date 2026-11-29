@@ -374,6 +374,25 @@ def test_kovt_panel_weights_are_fully_invested():
     assert (weights >= 0.0).all().all()
 
 
+def test_rolling_moment_and_carhart_estimators_reject_unsorted_time_indexes():
+    idx = pd.date_range("2000-01-31", periods=8, freq="ME")
+    unsorted = idx[[0, 2, 1, 3, 4, 5, 6, 7]]
+    returns = pd.DataFrame(
+        np.arange(16, dtype=float).reshape(8, 2) / 100.0,
+        index=unsorted,
+        columns=["A", "B"],
+    )
+    factors = pd.DataFrame(
+        np.arange(32, dtype=float).reshape(8, 4) / 1000.0,
+        index=unsorted,
+        columns=["Mkt-RF", "SMB", "HML", "Mom"],
+    )
+    with pytest.raises(ValueError, match="chronological"):
+        rolling_conditional_moments(returns, window=4)
+    with pytest.raises(ValueError, match="chronological"):
+        rolling_carhart_betas(returns, factors, window=6)
+
+
 def test_rolling_conditional_moments_use_mle_window_and_are_causal():
     idx = pd.date_range("2000-01-31", periods=8, freq="ME")
     values = np.arange(16, dtype=float).reshape(8, 2) / 100.0
