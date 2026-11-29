@@ -421,3 +421,6 @@ The user explicitly clarified that the deliverable must be algorithms that can a
 - The 2023 published article abstract confirms an OOS five-state asset-allocation strategy compared with a two-state strategy and buy-and-hold. The accessible 2020 preprint/publisher preview does not expose the exact portfolio-weight rule. The code's allocation formulas are therefore labeled research adaptations pending access to the full 2023 text; do not attribute those formulas to Zakamulin.
 - Corrected portfolio accounting to use the Shiller monthly price/dividend/rate cache: price log returns for HSMM observations, `(P + D/12)/P.shift(1) - 1` for the market total-return proxy, and annualized Shiller Rate / 1200 for cash. This is still a transparent proxy, not the paper's Yahoo ^GSPC / exact total-return source.
 - Added a two-state Poisson HSMM bull-probability comparator alongside the five-state variants and buy-and-hold. The spec and literature catalog were updated. No metrics are claimed until the code and tests can be executed.
+
+
+- **Cash proxy correction:** Shiller's `Rate` field is a long-term interest-rate series, not a 3-month T-bill return. The strategy no longer uses it as cash. Cash is currently a zero-return placeholder, explicitly documented; a matched monthly T-bill series is required before risk-free-relative conclusions.
