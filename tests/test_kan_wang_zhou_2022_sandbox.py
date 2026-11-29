@@ -270,6 +270,38 @@ def test_mackinlay_pastor_mle_recovers_valid_positive_single_factor_covariance()
     assert np.all(np.linalg.eigvalsh(fitted["covariance"]) > 0.0)
 
 
+@pytest.mark.parametrize("risk_aversion", [3.0, 6.0])
+def test_mackinlay_pastor_weights_apply_combining_coefficient_once(risk_aversion):
+    sample = _synthetic_mp_returns(seed=7, periods=150, assets=4)
+    idx = pd.date_range("2000-01-31", periods=len(sample), freq="ME")
+    returns = pd.DataFrame(sample, index=idx, columns=list("ABCD"))
+
+    fitted = mackinlay_pastor_mle(sample[:120])
+    covariance = fitted["covariance"]
+    mean = fitted["mean"]
+    ones = np.ones(len(mean))
+    inverse_one = np.linalg.solve(covariance, ones)
+    gmv = inverse_one / (ones @ inverse_one)
+    mean_gmv = float(gmv @ mean)
+    zero_investment = np.linalg.solve(covariance, mean - mean_gmv * ones)
+    zero_investment -= gmv * float(zero_investment.sum())
+
+    sample_covariance = np.cov(sample[:120], rowvar=False, ddof=0)
+    psi_hat = sample_psi_squared(sample[:120].mean(axis=0), sample_covariance)
+    psi_adjusted = adjusted_psi_squared(psi_hat, 120, sample.shape[1])
+    scale = optimal_combining_coefficient(
+        120, sample.shape[1], risk_aversion, psi_adjusted
+    )
+    expected = gmv + scale * zero_investment
+
+    weights = rolling_ro2f_weights_mp(
+        returns, window=120, risk_aversion=risk_aversion
+    )
+    np.testing.assert_allclose(
+        weights.iloc[119].to_numpy(), expected, rtol=1e-9, atol=1e-10
+    )
+
+
 def test_mackinlay_pastor_rolling_weights_are_causal_and_fully_invested():
     sample = _synthetic_mp_returns(seed=7, periods=150, assets=4)
     idx = pd.date_range("2000-01-31", periods=len(sample), freq="ME")
