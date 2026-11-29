@@ -72,3 +72,15 @@ The French factor files and size-decile panel provide most of the required data.
 ## Completion gate
 
 Do not mark the paper complete until the exact predictor data are sourced (or proxy gaps are clearly isolated), the recursive OOS forecast is tested for look-ahead, the five active portfolios are backtested, and the reported forecast/portfolio metrics are compared with the paper's tables.
+
+## Existing repository caches and user-approved data constraints
+
+- Reuse data/french_ff3_monthly.parquet for SMB, HML, Mkt-RF, and RF (monthly history begins July 1926).
+- Reuse data/french_mom_monthly.parquet for MOM.
+- data/french_ff5_monthly.parquet begins July 1963 and is too short for the 1927–1946 initial estimation period; do not use it as the only factor source.
+- data/french_6port_2x3_monthly.parquet is a six-portfolio size/BM dataset, not a substitute for the paper's ten size deciles or any 25-portfolio universe.
+- The monthly French size-decile builder added for SSRN 5539560 is the intended source for S1–S10. Verify that exact monthly archive/cache before running the active portfolio.
+- The user explicitly approved reusing exact monthly caches and downloading only missing/invalid monthly files. **Do not substitute daily size portfolios aggregated to monthly returns**: daily and monthly portfolio formation schedules can differ.
+- The repository's fred_cache.csv contains the historical BAA, AAA, GS10, TB3MS, and CPIAUCSL series needed for DEF, TRM, TBL, and INF, subject to confirming the paper's exact bill-rate maturity and transformation.
+- No exact cached large-stock dividend-yield series has yet been verified. Do not silently replace the paper's YLD with Shiller S&P dividend yield in an exact-replication result.
+
