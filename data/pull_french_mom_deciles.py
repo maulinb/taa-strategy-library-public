@@ -19,7 +19,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "french_10_mom_monthly.parquet")
 URL = "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/10_Portfolios_Prior_12_2_CSV.zip"
-EXPECTED_COLS = ["Lo 10"] + [f"Dec {i}" for i in range(2, 10)] + ["Hi 10"]
+EXPECTED_COLS = ["Lo PRIOR"] + [f"PRIOR {i}" for i in range(2, 10)] + ["Hi PRIOR"]
 START_YM = "192701"
 
 
