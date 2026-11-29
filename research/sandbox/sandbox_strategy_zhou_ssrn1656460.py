@@ -59,6 +59,7 @@ def validate_price_panel(
         raise ValueError("Price indices must be positive.")
     return out
 
+
 def moving_average_signal(prices: pd.Series, lookback: int = 10) -> pd.Series:
     """Close-t signal: 1 iff P[t] > mean of the latest L closes."""
     if not isinstance(lookback, int) or lookback < 2:
@@ -443,9 +444,17 @@ def run_factor_sensitivity(
             "map_skew": float(frame["map_net"].skew()),
             "success_rate": float(
                 (
-                    ((frame["position"] == 1.0) & (frame["asset_return"] > frame["rf_return"]))
-                    | ((frame["position"] == 0.0) & (frame["asset_return"] < frame["rf_return"]))
-                ).loc[frame["asset_return"].notna() & frame["rf_return"].notna()].mean()
+                    (
+                        (frame["position"] == 1.0)
+                        & (frame["asset_return"] > frame["rf_return"])
+                    )
+                    | (
+                        (frame["position"] == 0.0)
+                        & (frame["asset_return"] < frame["rf_return"])
+                    )
+                )
+                .loc[frame["asset_return"].notna() & frame["rf_return"].notna()]
+                .mean()
             ),
             "average_holding_days": diag["average_holding_days"],
             "trading_frequency": diag["trading_frequency"],
