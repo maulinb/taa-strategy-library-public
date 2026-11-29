@@ -112,7 +112,7 @@ def test_application_lags_weights_one_period():
 
 def test_paper_turnover_accounts_for_return_drift_and_omits_final_rebalance():
     idx = pd.period_range("2000-01", periods=4, freq="M")
-    excess = pd.DataFrame(
+    total_returns = pd.DataFrame(
         {"A": [0.0, 0.1, 0.0, 0.0], "B": [0.0, 0.0, 0.0, 0.0]},
         index=idx,
     )
@@ -120,7 +120,7 @@ def test_paper_turnover_accounts_for_return_drift_and_omits_final_rebalance():
         {"A": [0.5, 0.5, 0.6, 0.5], "B": [0.5, 0.5, 0.4, 0.5]},
         index=idx,
     )
-    got = paper_rebalance_turnover(excess, weights)
+    got = paper_rebalance_turnover(total_returns, weights)
     assert len(got) == 2
     assert got.iloc[0] == pytest.approx(2.0 * (0.55 / 1.05 - 0.5))
     assert got.iloc[1] == pytest.approx(0.2)
