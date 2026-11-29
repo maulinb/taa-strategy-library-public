@@ -199,3 +199,23 @@ def paper_rebalance_turnover(excess_returns, weights):
     if len(turnover) <= 1:
         return turnover.iloc[0:0].rename("turnover")
     return turnover.iloc[:-1].rename("turnover")
+
+
+def apply_transaction_costs(portfolio_returns, turnover, cost_bps):
+    """Deduct bps-per-dollar-traded costs at the next month's rebalance.
+
+    Eq. (60) turnover is the full L1 traded-weight amount. A cost of 10 bps
+    therefore deducts 0.001 * turnover from the return in the following month.
+    """
+    bps = float(cost_bps)
+    if not np.isfinite(bps) or bps < 0.0:
+        raise ValueError("cost_bps must be finite and non-negative")
+    if not isinstance(portfolio_returns, pd.Series):
+        raise TypeError("portfolio_returns must be a Series")
+    if not portfolio_returns.index.is_unique or not turnover.index.is_unique:
+        raise ValueError("return and turnover indexes must be unique")
+    cost = turnover.shift(1).reindex(portfolio_returns.index).fillna(0.0)
+    cost = cost * (bps / 10000.0)
+    net = portfolio_returns.astype(float) - cost
+    net.name = portfolio_returns.name
+    return net
