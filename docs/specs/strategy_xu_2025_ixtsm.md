@@ -1,0 +1,35 @@
+# Xu, Li, Singh & Park (2025) — I-XTSM paper-specific strategy
+
+**Paper:** “Cross-asset time-series momentum strategy: A new perspective,” *Accounting & Finance* 65(3), 2387–2419. DOI: 10.1111/acfi.70001.
+
+## Exact signal and regime map
+
+At month-end, use the stock's K-month return while skipping the most recent completed month. The cross-asset signal is always the immediately preceding one-month S&P GSCI Industrial Metals return, regardless of K.
+
+| Stock signal | Metals signal | Paper action |
+|---|---|---|
+| Positive | Positive | Long S&P 500 |
+| Positive | Negative | Long S&P 500 |
+| Negative | Negative | Short S&P 500 |
+| Negative | Positive | Risk-free asset (“jump out”) |
+
+The 25 paper portfolios combine K and H in {1, 3, 6, 12, 24} months. H > 1 uses overlapping monthly vintages averaged as in Jegadeesh–Titman. No volatility scaling.
+
+## Implementation
+
+- Module: `research/sandbox/sandbox_strategy_xu_2025_ixtsm.py`
+- Class: `IXTSM2025(Algo)`
+- Modes: all 25 (K, H) pairs.
+- Financing: short sleeve is SPY=-1 and CASH=2, long sleeve SPY=1/CASH=0, cash sleeve SPY=0/CASH=1. Cash must be a risk-free total-return index.
+- Transaction costs: paper Table 10 uses 0.5% per trade. The initial engine is gross; a separate cost pass is required before claiming the Table 10 comparison.
+- Data adaptation: the repo has DBB daily history from 2007, not the paper's S&P GSCI Industrial Metals index. DBB can be used only as a labeled investable proxy. A paper replication requires the official GSCI-IND history and an index-compatible risk-free series.
+- The published sample is Jan 1990–Dec 2023; this ETF-proxy adaptation cannot match that sample and must not be presented as a replication.
+
+## Validation gates
+
+1. Four Table 2 states are unit-tested.
+2. The cross-asset lookback remains 1 month for all K.
+3. The stock signal excludes the most recent month.
+4. H-month overlapping vintages are averaged and expire after H months.
+5. Daily execution uses prior-close weights for next-session returns.
+6. Compare all 25 (K,H) cells against the published tables only when the official index data is obtained.
