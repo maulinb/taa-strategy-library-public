@@ -11,11 +11,12 @@ from data.pull_schwert_monthly import parse_schwert_monthly_archive
 def make_schwert_zip():
     rows = []
     dates = pd.date_range("1875-01-31", "1925-12-31", freq="ME")
-    for i, date in enumerate(dates):
+    missing_dates = set(pd.date_range("1914-08-31", "1914-11-30", freq="ME"))
+    for date in dates:
         yyyymm = date.strftime("%Y%m")
         rows.append(
             f"{yyyymm:>6}"
-            f"{(float('nan') if date in pd.date_range("1914-08-31", "1914-11-30", freq="ME") else 0.01):12.8f}"
+            f"{(float('nan') if date in missing_dates else 0.01):12.8f}"
             f"{0.005:12.8f}"
             f"{0.002:12.8f}"
             f"{0.006:12.8f}"
