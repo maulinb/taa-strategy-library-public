@@ -172,14 +172,34 @@ def build_all_decision_weights(
     return result
 
 
+def one_way_turnover_for_next_month(
+    decision_weights: pd.DataFrame,
+    total_returns: pd.DataFrame,
+) -> pd.Series:
+    """Turnover at t, aligned to the t+1 return that follows the rebalance."""
+    decisions = decision_weights.astype(float).sort_index()
+    returns = total_returns.reindex(decisions.index).astype(float)
+    pretrade_weights = decisions.shift(1)
+    pretrade_values = pretrade_weights * (1.0 + returns)
+    portfolio_gross = pretrade_values.sum(axis=1, min_count=returns.shape[1])
+    drifted = pretrade_values.div(portfolio_gross.replace(0.0, np.nan), axis=0)
+    turnover_at_decision = (decisions - drifted).abs().sum(axis=1, min_count=returns.shape[1]) / 2.0
+    return turnover_at_decision.shift(1).rename("one_way_turnover")
+
+
 def _performance_metrics(
     strategy_excess: pd.Series,
     risk_free: pd.Series,
-    held_weights: pd.DataFrame,
+    turnover_for_return: pd.Series,
 ) -> dict[str, float | int]:
     paired = pd.concat(
-        [strategy_excess.rename("excess"), risk_free.rename("rf")], axis=1
-    ).dropna()
+        [
+            strategy_excess.rename("excess"),
+            risk_free.rename("rf"),
+            turnover_for_return.rename("turnover"),
+        ],
+        axis=1,
+    ).dropna(subset=["excess", "rf"])
     if len(paired) < 2:
         raise ValueError("Insufficient OOS portfolio returns.")
     total = paired["excess"] + paired["rf"]
@@ -191,8 +211,7 @@ def _performance_metrics(
         if paired["excess"].std(ddof=1) > 0
         else float("nan")
     )
-    one_way_turnover = held_weights.diff().abs().sum(axis=1) / 2.0
-    turnover = float(one_way_turnover.reindex(paired.index).mean() * 100.0)
+    turnover = float(paired["turnover"].mean() * 100.0)
     cagr = float(wealth.iloc[-1] ** (12.0 / len(wealth)) - 1.0)
     return {
         "observations": int(len(paired)),
@@ -224,10 +243,11 @@ def backtest_dataset(
         decision_weights = decisions[name]
         held = decision_weights.shift(1)
         portfolio_excess = (held * excess).sum(axis=1, min_count=panel.shape[1])
+        turnover_for_return = one_way_turnover_for_next_month(decision_weights, panel)
         metrics = _performance_metrics(
             portfolio_excess.loc[oos_mask],
             rf.loc[oos_mask],
-            held,
+            turnover_for_return.loc[oos_mask],
         )
         rows.append(
             {
