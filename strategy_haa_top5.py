@@ -40,13 +40,9 @@ MAINTENANCE NOTE:
   Keep the parent HAA Gold universe and inherited signal logic
   intact. If either changes, update this spec and docstring.
 """
-from strategy_haa_gold import (
-    DATA_SOURCES as GOLD_DATA_SOURCES,
-    HAA_GOLD_MODE_REGISTRY,
-    HAAGold,
-)
+import strategy_haa_gold as _gold
 
-DATA_SOURCES = GOLD_DATA_SOURCES
+DATA_SOURCES = _gold.DATA_SOURCES
 HAA_TOP5_MODE_REGISTRY = {
     "haa_top5_of10": {
         "label": "HAA Top 5 of 10 (research-only, rejected variant)",
@@ -59,7 +55,7 @@ MODE_REGISTRY = HAA_TOP5_MODE_REGISTRY
 MODES = {"HAATop5of10": list(HAA_TOP5_MODE_REGISTRY)}
 
 
-class HAATop5of10(HAAGold):
+class HAATop5of10(_gold.HAAGold):
     """Same HAA Gold ten-asset universe; five positions rather than four."""
 
     @classmethod
@@ -72,7 +68,7 @@ class HAATop5of10(HAAGold):
             key = "haa_top5_of10"
         if key not in HAA_TOP5_MODE_REGISTRY:
             raise ValueError(f"Unknown HAA top-5 mode: {mode}")
-        cfg = HAA_GOLD_MODE_REGISTRY["haa_gold_standard"].copy()
+        cfg = _gold.HAA_GOLD_MODE_REGISTRY["haa_gold_standard"].copy()
         return cls(
             offensive_assets=cfg["offensive_assets"],
             defensive_assets=cfg["defensive_assets"],
