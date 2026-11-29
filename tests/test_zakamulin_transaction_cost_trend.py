@@ -74,7 +74,7 @@ def test_backtest_grid_selects_only_allowed_fast_windows_and_reports_holdout():
     for tau in (0.0, 0.0025):
         full_scores = {}
         training_scores = {}
-        for fast in range(1, 14):
+        for fast in range(0, 14):
             result = apply_position_and_costs(risky, rf, sma_crossover_position(price, fast, 25), tau)
             full_scores[fast] = performance_stats(result["net_return"], rf)["excess_sharpe"]
             training = result.loc[:"1986-12-31", "net_return"]
@@ -105,7 +105,7 @@ def test_performance_sharpe_uses_total_return_volatility():
     stats = performance_stats(returns, rf)
     expected = (returns.mean() - rf.mean()) * 250.0 / (returns.std(ddof=1) * np.sqrt(250.0))
     assert np.isclose(stats["excess_sharpe"], expected)
-    assert np.isclose(stats["annualized_mean_return"], returns.mean() * 252.0)
+    assert np.isclose(stats["annualized_mean_return"], returns.mean() * 250.0)
 
 
 def test_daily_return_moments_match_table_one_annualization():
