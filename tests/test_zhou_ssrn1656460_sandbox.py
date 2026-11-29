@@ -13,6 +13,7 @@ from research.sandbox.sandbox_strategy_zhou_ssrn1656460 import (
     PAPER_LOOKBACKS, VolatilityDecileMATiming, daily_strategy_returns,
     moving_average_signal, performance, run_sensitivity, timing_weights,
     timing_strategy_frame, holding_diagnostics, hac_alpha, run_factor_sensitivity,
+    run_subperiod_sensitivity,
 )
 
 
@@ -176,6 +177,30 @@ class TestZhouSSRN1656460(unittest.TestCase):
         hm_result = hac_alpha(hm_y, hm, maxlags=5)
         self.assertGreater(hm_result["Mkt-Up-Interaction_beta"], 0.0)
         self.assertTrue(np.isfinite(hm_result["Mkt-Up-Interaction_t"]))
+
+    def test_subperiod_sensitivity_preserves_full_history_at_boundaries(self):
+        idx = pd.bdate_range("1963-07-01", "2009-12-31")
+        rng = np.random.default_rng(1656460)
+        asset_returns = rng.normal(0.0004, 0.012, len(idx))
+        rf_returns = np.full(len(idx), 0.00003)
+        data = pd.DataFrame(
+            {
+                "DECILE_10": 100.0 * np.cumprod(1.0 + asset_returns),
+                "RF": 100.0 * np.cumprod(1.0 + rf_returns),
+                "Mkt-RF": rng.normal(0.0002, 0.01, len(idx)),
+                "SMB": rng.normal(0.0, 0.005, len(idx)),
+                "HML": rng.normal(0.0, 0.005, len(idx)),
+                "Mom": rng.normal(0.0, 0.007, len(idx)),
+            },
+            index=idx,
+        )
+        out = run_subperiod_sensitivity(data, "DECILE_10", lookback=10)
+        self.assertEqual(list(out.index), ["full", "first", "second", "recent"])
+        self.assertEqual(out.loc["first", "start"], "1963-07-02")
+        self.assertEqual(out.loc["second", "start"], "1986-10-01")
+        self.assertEqual(out.loc["recent", "start"], "2004-01-02")
+        self.assertTrue(np.isfinite(out["ff3_alpha_ann"]).all())
+        self.assertTrue(np.isfinite(out["hm_gamma_mkt_t"]).all())
 
     def test_metrics_include_initial_wealth_in_drawdown(self):
         stats = performance(pd.Series([-0.10, 0.10]))
