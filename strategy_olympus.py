@@ -25,6 +25,39 @@ HISTORY:
   pre-inception TQQQ, AVUV, AVDV, KMLM, or IEF returns. BestFolio's published
   proxy chain can be added as a separately labeled mode after proxy data
   vintage and total-return conventions are verified.
+
+ALGORITHM INTUITION:
+  A 70% five-asset core carries leveraged Nasdaq exposure with small-value,
+  managed-futures and gold diversification. A 30% R4 sleeve changes its
+  risk mix when QQQ volatility rises or QQQ becomes oversold above its
+  long-term trend. Holdings drift until a sleeve signal flips.
+
+WHEN IT WORKS:
+  It can participate in persistent Nasdaq-led advances while diversifying
+  with small value, managed futures and gold. The volatility switch can
+  reduce exposure during sustained high-volatility periods.
+
+PAPER-UNIQUE ITEMS:
+  Next-session-open execution, open-to-open returns, separate sleeve drift,
+  live-ETF-only history, and explicitly labeled assumptions are repository
+  implementation choices. They are not the BestFolio close-fill backtest.
+
+DRAWDOWN ANATOMY:
+  No independent next-open backtest has been run yet. The source identifies
+  leveraged Nasdaq exposure as the dominant risk and notes joint declines
+  in equities, managed futures and gold as a difficult regime.
+
+WHERE TO FIND RESULTS:
+  Strategy: strategy_olympus.py
+  Tests: tests/test_olympus.py
+  OHLC builder: data/pull_olympus_ohlc.py
+  Specification: docs/specs/strategy_olympus.md
+  Local CAGR/Sharpe/MaxDD: pending data-cache generation and CI validation.
+
+MAINTENANCE NOTE:
+  Keep next-open execution and drift-until-flip accounting intact. If a
+  source ambiguity is resolved, update ASSUMPTIONS, tests and the spec.
+  Never silently replace actual ETF histories with synthetic proxy returns.
 """
 
 from __future__ import annotations
