@@ -275,7 +275,7 @@ class TestZhouSSRN1656460(unittest.TestCase):
         self.assertTrue(state.iloc[:252].isna().all())
         self.assertEqual(state.iloc[252], 1.0)
         changed = market.copy()
-        changed.iloc[400] = -0.9
+        changed.iloc[400] = -1.0
         changed_state = lagged_up_market_dummy(changed, lookback=252)
         # A change at t cannot affect the state assigned to t itself.
         self.assertEqual(state.iloc[400], changed_state.iloc[400])
