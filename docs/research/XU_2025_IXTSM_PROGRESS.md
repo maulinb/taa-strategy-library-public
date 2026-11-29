@@ -80,3 +80,7 @@
 - Yahoo chart probe returned only one observation for all three official ticker variants, so the current public Yahoo route remains unusable for historical daily observations. The official S&P page exposes an Export control, but the web listing alone does not establish anonymous downloadable full-history access.
 - Added a configurable cost-grid option to the proxy runner and changed focused CI to run **0, 25, 50, and 100 basis-point** one-way turnover cost cases across all 25 K/H combinations. This will reveal whether the best (12,3) cell and its risk profile are robust to trading costs, rather than reporting only the 50bp case. CI is pending.
 - The fee-ledger regression was tightened to ignore the expected initial NaN in the base AlgoResult fee row while requiring all non-CASH fee attribution to remain zero.
+
+
+- Fee-ledger correction validation: focused workflow run `46280034075` reached the unit-test step and passed **13/13 tests** on the fee-ledger version. Code-quality run `46280034070` passed strict changed-file Ruff and formatting. The same focused job is continuing through the 25-cell baseline proxy rerun and Yahoo probe.
+- Cost-grid code-quality run `46280085533` passed strict changed-file Ruff and formatting. The 0/25/50/100bp backtest workflow `46280085517` is still running; do not record sensitivity results until its CSV output is available.
