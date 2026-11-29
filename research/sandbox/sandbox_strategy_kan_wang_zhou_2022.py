@@ -557,6 +557,107 @@ def paper_rebalance_turnover(total_returns, weights):
         return turnover.iloc[0:0].rename("turnover")
     return turnover.iloc[:-1].rename("turnover")
 
+def reward_to_risk_timing_weights(conditional_mean, conditional_variance, eta=1.0):
+    """Kirby-Ostdiek KORT weights, KWZ Eq. (57)-(58).
+
+    Inputs are same-date conditional mean and variance estimates for each
+    risky asset. Positive means only are retained; weights are normalized
+    positive reward-to-risk scores raised to eta.
+    """
+    mean = _as_vector(conditional_mean, "conditional_mean")
+    variance = _as_vector(conditional_variance, "conditional_variance")
+    power = float(eta)
+    if mean.size != variance.size:
+        raise ValueError("conditional mean and variance lengths must match")
+    if not np.isfinite(power) or power < 0.0:
+        raise ValueError("eta must be finite and non-negative")
+    if np.any(variance <= 0.0):
+        raise ValueError("conditional variances must be positive")
+    ratio = np.maximum(mean, 0.0) / variance
+    scores = np.ones_like(ratio) if power == 0.0 else ratio**power
+    total = float(scores.sum())
+    if not np.isfinite(total) or total <= 0.0:
+        raise ValueError("KORT is undefined when every positive-mean score is zero")
+    weights = scores / total
+    return pd.Series(weights) if isinstance(conditional_mean, pd.Series) else weights
+
+
+def factor_reward_to_risk_timing_weights(
+    factor_betas, conditional_variance, eta=1.0
+):
+    """Kirby-Ostdiek KOBT weights, KWZ Eq. (59).
+
+    factor_betas is a sequence of K same-index/same-column DataFrames, one
+    per factor (the paper uses the Carhart four-factor model). The conditional
+    expected-return proxy is the cross-factor average beta, clipped at zero.
+    """
+    if not isinstance(factor_betas, (list, tuple)) or not factor_betas:
+        raise TypeError("factor_betas must be a non-empty sequence of DataFrames")
+    first = factor_betas[0]
+    if not isinstance(first, pd.DataFrame) or first.empty:
+        raise TypeError("each factor beta input must be a non-empty DataFrame")
+    if not isinstance(conditional_variance, pd.DataFrame):
+        raise TypeError("conditional_variance must be a DataFrame")
+    for beta in factor_betas:
+        if not isinstance(beta, pd.DataFrame):
+            raise TypeError("each factor beta input must be a DataFrame")
+        if not beta.index.equals(first.index) or not beta.columns.equals(first.columns):
+            raise ValueError("all factor beta panels must have identical axes")
+    if not conditional_variance.index.equals(first.index) or not conditional_variance.columns.equals(first.columns):
+        raise ValueError("factor betas and conditional variance must have identical axes")
+    if not first.index.is_unique or not first.columns.is_unique:
+        raise ValueError("factor beta axes must be unique")
+    beta_values = np.stack(
+        [beta.to_numpy(dtype=float) for beta in factor_betas], axis=0
+    )
+    variance = conditional_variance.to_numpy(dtype=float)
+    if not np.isfinite(beta_values).all() or not np.isfinite(variance).all():
+        raise ValueError("factor betas and conditional variance must be finite")
+    if np.any(variance <= 0.0):
+        raise ValueError("conditional variances must be positive")
+    power = float(eta)
+    if not np.isfinite(power) or power < 0.0:
+        raise ValueError("eta must be finite and non-negative")
+    average_beta = beta_values.mean(axis=0)
+    ratio = np.maximum(average_beta, 0.0) / variance
+    scores = np.ones_like(ratio) if power == 0.0 else ratio**power
+    totals = scores.sum(axis=1, keepdims=True)
+    if not np.isfinite(totals).all() or np.any(totals <= 0.0):
+        raise ValueError("KOBT is undefined when every positive-beta score is zero")
+    weights = scores / totals
+    return pd.DataFrame(weights, index=first.index, columns=first.columns)
+
+
+def panel_reward_to_risk_timing_weights(
+    conditional_mean, conditional_variance, eta=1.0
+):
+    """Vectorized KORT weights for aligned monthly conditional-moment panels."""
+    if not isinstance(conditional_mean, pd.DataFrame) or not isinstance(
+        conditional_variance, pd.DataFrame
+    ):
+        raise TypeError("conditional mean and variance must be DataFrames")
+    if not conditional_mean.index.equals(conditional_variance.index) or not conditional_mean.columns.equals(conditional_variance.columns):
+        raise ValueError("conditional mean and variance panels must have identical axes")
+    if not conditional_mean.index.is_unique or not conditional_mean.columns.is_unique:
+        raise ValueError("conditional-moment axes must be unique")
+    if not np.isfinite(conditional_mean.to_numpy(dtype=float)).all():
+        raise ValueError("conditional means must be finite")
+    if not np.isfinite(conditional_variance.to_numpy(dtype=float)).all():
+        raise ValueError("conditional variances must be finite")
+    values = np.vstack(
+        [
+            reward_to_risk_timing_weights(mu, var, eta=eta)
+            for mu, var in zip(
+                conditional_mean.to_numpy(dtype=float),
+                conditional_variance.to_numpy(dtype=float),
+            )
+        ]
+    )
+    return pd.DataFrame(
+        values, index=conditional_mean.index, columns=conditional_mean.columns
+    )
+
+
 def apply_transaction_costs(portfolio_returns, turnover, cost_bps):
     """Deduct bps-per-dollar-traded costs at the next month's rebalance.
 
