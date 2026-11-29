@@ -5,6 +5,9 @@ on:
   push:
     paths:
       - "research/sandbox/sandbox_strategy_kan_wang_zhou_2022.py"
+      - "research/sandbox/kan_wang_zhou_2022_algo.py"
+      - "data/pull_french_mom_deciles.py"
+      - "data/ensure_cache.py"
       - "tests/test_kan_wang_zhou_2022_sandbox.py"
       - ".github/workflows/test-kan-wang-zhou-2022.yml"
 
@@ -17,25 +20,31 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install focused test dependencies
-        run: python -m pip install --upgrade pip numpy pandas scipy pytest
-      - name: Extract primary-paper psi adjustment for implementation audit
+        run: python -m pip install --upgrade pip numpy pandas scipy pytest pyarrow requests tqdm
+      - name: Build and validate French 10 momentum-decile panel
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y poppler-utils tesseract-ocr
-          pdftotext -layout ssrn-2819254.pdf /tmp/kan_wang_zhou.txt
-          for page in 8 9 10 11 12 13 14 15; do
-            pdftoppm -f "$page" -l "$page" -png -r 170 -singlefile ssrn-2819254.pdf "/tmp/kwz-page-$page"
-            echo "===== PRIMARY PAPER PAGE $page OCR ====="
-            tesseract "/tmp/kwz-page-$page.png" stdout --psm 6 2>/dev/null
-          done
+          python data/pull_french_mom_deciles.py
           python - <<'PY'
-          from pathlib import Path
-          lines = Path('/tmp/kan_wang_zhou.txt').read_text(errors='replace').splitlines()
-          needles = ('psi', 'coefficient', 'adjustment', 'h_2', 'kappa_2')
-          matches = [i for i, line in enumerate(lines) if any(n in line.lower() for n in needles)]
-          for i in matches:
-              lo, hi = max(0, i-3), min(len(lines), i+5)
-              print(f'--- lines {lo+1}-{hi} ---')
-              print('\n'.join(f'{j+1}: {lines[j]}' for j in range(lo, hi)))
+          import pandas as pd
+          frame = pd.read_parquet("data/french_10_mom_monthly.parquet")
+          expected = ["Lo 10"] + [f"Dec {i}" for i in range(2, 10)] + ["Hi 10"]
+          assert frame.columns.tolist() == expected, frame.columns.tolist()
+          assert frame.index[0] == pd.Timestamp("1927-01-01"), frame.index[0]
+          assert frame.index.is_monotonic_increasing
+          print(f"French momentum deciles: {frame.shape}, {frame.index[0]} to {frame.index[-1]}")
           PY
-      - name: Run focused tests
+      - name: Run focused mathematical tests
         run: python -m pytest -q tests/test_kan_wang_zhou_2022_sandbox.py
+      - name: Smoke-test Algo wrapper and five paper windows
+        run: |
+          python - <<'PY'
+          from research.sandbox.kan_wang_zhou_2022_algo import KanWangZhou2022, MODE_REGISTRY
+          for mode in MODE_REGISTRY:
+              result = KanWangZhou2022.from_registry(mode).run()
+              assert len(result.port_ret) > 0
+              assert (result.decision_weights.sum(axis=1) - 1.0).abs().max() < 1e-8
+              assert result.port_ret.index[0] > result.decision_weights.index[0]
+              print(f"{mode}: {len(result.port_ret)} OOS months, "
+                    f"{result.port_ret.index[0].date()} to {result.port_ret.index[-1].date()}, "
+                    f"mean turnover={result.mean_turnover:.4f}")
+          PY
