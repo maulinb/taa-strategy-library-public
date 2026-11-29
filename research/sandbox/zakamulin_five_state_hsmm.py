@@ -1,25 +1,28 @@
 #!/usr/bin/env python3
 """Zakamulin (2020/2023), SSRN 3678004: five-state Poisson HSMM timing.
 
-The paper is a regime-classification study, not a fully specified portfolio
-rule. This module builds a causal, long-only allocation adaptation. It uses
-a five-state Gaussian explicit-duration HSMM with Poisson dwell times,
-expanding annual refits, and forward-filtered probabilities. It never uses a
-smoothed/Viterbi state at the trading date.
+The accessible 2020 preprint presents qualitative allocation implications.
+The 2023 published abstract confirms an OOS five-state asset-allocation
+strategy benchmarked against a two-state model and buy-and-hold, but the exact
+2023 portfolio weights are not visible in the accessible preprint or publisher
+preview. This module builds a causal allocation adaptation, not an exact
+reproduction of that published rule. It uses a five-state Gaussian explicit-
+duration HSMM with Poisson dwell times, expanding annual refits, and forward-
+filtered probabilities. It never uses a smoothed/Viterbi state at the trading date.
 
 Research reconstruction, not an exact replication:
 - The paper estimates by maximum likelihood using R package hsmm. Here a
   deterministic Gaussian-mixture initialization plus segmental hard-EM is
   used because the R package is not part of this Python repository.
-- The paper's sample is Jan-1957 to May-2020. Yahoo ^GSPC monthly closes are
-  used; monthly price returns exclude dividends, matching the paper's stated
-  price-index input rather than a total-return series.
+- The paper's regime sample is Jan-1957 to May-2020. Shiller monthly S&P
+  price/dividend/rate data are used as a transparent proxy; price returns
+  drive the HSMM, while dividend-inclusive total returns and the Shiller rate
+  are used for portfolio accounting.
 - The paper's full-sample state parameters are not reused. Parameters are
   re-estimated on expanding history once per year; filtered probabilities
   are updated each month.
-- The paper discusses implications for volatility and trend strategies but
-  does not publish portfolio weights. The allocation modes below are
-  explicitly labeled adaptations, not the paper's own reported strategy.
+- The allocation modes below are explicitly labeled adaptations pending
+  access to the exact 2023 published allocation details.
 """
 
 from __future__ import annotations
@@ -28,7 +31,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from scipy.special import gammaln, logsumexp
+from scipy.special import gammaln
 from scipy.stats import poisson
 from sklearn.mixture import GaussianMixture
 
@@ -101,7 +104,7 @@ def _segmental_viterbi(
     dp = np.full((n, k), -np.inf)
     back_state = np.full((n, k), -1, dtype=int)
     back_duration = np.ones((n, k), dtype=int)
-    log_transition = np.log(np.maximum(transition, 1e-300))
+    log_transition = np.where(transition > 0.0, np.log(np.maximum(transition, 1e-300)), -np.inf)
     initial = np.full(k, -np.log(k))
 
     for end in range(n):
@@ -254,7 +257,7 @@ def _segmental_viterbi_score(x, means, sigmas, lambdas, transition, max_duration
     ) ** 2
     prefix = np.vstack([np.zeros(k), np.cumsum(loge, axis=0)])
     dp = np.full((n, k), -np.inf)
-    lt = np.log(np.maximum(transition, 1e-300))
+    lt = np.where(transition > 0.0, np.log(np.maximum(transition, 1e-300)), -np.inf)
     for end in range(n):
         for state in range(k):
             for d in range(1, min(max_duration, end + 1) + 1):
@@ -490,7 +493,7 @@ class ZakamulinFiveStateHSMM(Algo):
 
 
 def main():
-    """Spyder-friendly runner for the three HSMM allocation adaptations."""
+    """Spyder-friendly runner for HSMM allocation adaptations and benchmarks."""
     from taa_common.metrics import monthly_stats_v2
 
     print("Zakamulin SSRN 3678004 — five-state Poisson HSMM, causal annual refits.")
