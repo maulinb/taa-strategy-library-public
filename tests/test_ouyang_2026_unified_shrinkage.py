@@ -83,8 +83,6 @@ def test_unified_component_moments_are_finite_and_symmetric():
         "unified_cov_raw",
     ],
 )
-
-
 def test_feasible_rules_return_finite_weights_at_target_vol(method):
     x = _returns(t=120, n=8)
     weights, diagnostics = unified_shrinkage_weights(
