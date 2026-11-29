@@ -34,7 +34,7 @@ def test_unified_component_moments_are_finite_and_symmetric():
     assert 0 <= zeta < 1
 
 
-@pytest.mark.parametrize("method", ["covariance", "unified_cov", "unified_cov_raw"])
+@pytest.mark.parametrize("method", ["covariance", "unified", "unified_cov", "unified_cov_raw"])
 def test_feasible_rules_return_finite_weights_at_target_vol(method):
     x = _returns(t=120, n=8)
     weights, diagnostics = unified_shrinkage_weights(x, method=method, target_volatility=0.04, return_diagnostics=True)
