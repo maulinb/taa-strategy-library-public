@@ -68,6 +68,7 @@ def test_daily_result_uses_decision_date_weights_and_turnover_fee():
     algo = HAAReturnStacking.from_registry("haa_rsst_us")
     result = algo.run_daily_direct(panel)
     assert result.B.index.equals(result.X.index)
+    assert not result.B.isna().any().any()
     assert np.allclose(result.B.sum(axis=1), 1.0)
     assert np.isclose(float(result.fee.iloc[0]), 0.001)
     # First available allocation is on a month-end signal date, with no
