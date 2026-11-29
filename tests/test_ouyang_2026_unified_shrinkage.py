@@ -81,7 +81,11 @@ def test_feasible_rules_return_finite_weights_at_target_vol(method):
     )
     assert list(weights.index) == list(x.columns)
     assert np.isfinite(weights.to_numpy()).all()
-    assert diagnostics["lambda_1"] > 0
+    if method in {"mean", "weight"}:
+        assert diagnostics["lambda_1"] == 0.0
+        assert diagnostics["lambda_1_lower_bound"] == 0.0
+    else:
+        assert diagnostics["lambda_1"] > 0
     assert diagnostics["estimated_volatility"] == pytest.approx(0.04, rel=1e-8)
 
 
@@ -108,7 +112,8 @@ def test_covariance_and_unified_cov_work_when_assets_exceed_observations():
         x, method="unified_cov", target_volatility=0.04, return_diagnostics=True
     )
     assert diagnostics["n_over_t"] > 1
-    assert diagnostics["lambda_1_lower_bound_ratio"] == pytest.approx(1e-2)
+    expected_lower = max(float(np.trace(x.cov().to_numpy()) / x.shape[1]) * 1e-2, 1e-3)
+    assert diagnostics["lambda_1_lower_bound"] == pytest.approx(expected_lower)
     assert np.isfinite(weights.to_numpy()).all()
     assert diagnostics["estimated_volatility"] == pytest.approx(0.04, rel=1e-8)
 
@@ -158,7 +163,6 @@ def test_one_channel_mean_and_weight_rules_require_n_less_than_t(method):
         unified_shrinkage_weights(x, method=method, target_volatility=None)
 
 
-
 def test_common_min_history_starts_each_window_at_same_oos_date():
     x = _returns(t=70, n=5)
     weights = rolling_unified_shrinkage_weights(
@@ -166,7 +170,6 @@ def test_common_min_history_starts_each_window_at_same_oos_date():
     )
     assert len(weights) == 11
     assert weights.index[0] == x.index[59]
-
 
 
 def test_rolling_weights_can_enforce_paper_common_warmup():
