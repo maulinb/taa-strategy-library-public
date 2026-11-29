@@ -132,7 +132,7 @@ Expanded the backtest beyond the initial four-strategy subset to include all sev
 
 - Added a dedicated international runner for both 128-portfolio constructions. It concatenates four 32-portfolio regional panels, aligns the sample to the French monthly RF series, applies the same rolling estimator, 4% volatility target, drift-aware turnover and next-month transaction-cost treatment as the U.S. runner, and writes a 168-row CSV.
 - Registered all eight regional parquet caches with `data/ensure_cache.py`.
-- Added the international runner and output artifact to the focused GitHub Actions workflow, plus a regression test for the 180-case international grid.
+- Added the international runner and output artifact to the focused GitHub Actions workflow, plus a regression test for the 168-case international grid.
 - This is implementation only. The regional downloader's live archive discovery, parser compatibility, exact 1990-07 start and end-of-2025 coverage, and the resulting performance metrics still require CI execution. GitHub Actions has continued to queue jobs without runners in this session.
 
 ## International grid-count correction and OOS-date caveat — 2026-11-29
@@ -140,3 +140,14 @@ Expanded the backtest beyond the initial four-strategy subset to include all sev
 - Corrected the international runner/test case count: with N=128, both Mean and Weight require T>N, so they are omitted at T=60 and T=120. Each construction therefore has (6 + 6 + 8 + 8) × 3 = 84 cases, or **168 total** across the two constructions. The U.S. N=100 grid remains 180 cases.
 - Important timing caveat: the regional French portfolios' stated history begins July 1990, while the paper's common 240-month warm-up means the first tradable OOS month in this implementation cannot be earlier than July 2010. The paper's July 1990–December 2025 investment-period label therefore conflicts with a 240-month warm-up unless an earlier estimation sample or different window-specific evaluation convention is used. The runner reports actual OOS dates and does not relabel July 2010 as July 1990.
 - The international pipeline remains unvalidated until Actions runs the downloader and grid. No Table 6 performance replication is claimed at this stage.
+
+
+## International regional-label and CI review — 2026-11-29
+
+- Reviewed the international runner against the U.S. runner and confirmed that transaction costs are shifted exactly once in net returns: `_apply_costs` charges decision-date turnover to the next holding month. The runner's separate `costs.shift(1)` is only for the reported cumulative cost diagnostic.
+- Found and fixed a blocker in regional assembly: French portfolio labels repeat across regions, so a plain column concatenation produced duplicate names and failed validation. The international loader now prefixes every column with its region (for example, `europe__` and `japan__`) before concatenating, preserving 128 distinct series.
+- Added a regression test for the 128 unique namespaced columns and corrected the stale international case-count error message.
+- Added both international Python files to the focused workflow's Ruff lint and format checks.
+- The official Ken French page lists the exact regional Size/BM/OP and Size/OP/Investment archives for Europe, Japan, Asia Pacific ex Japan, and North America (library rows 446–464). The archive links are ZIP files; the downloader resolves them from the page rather than hard-coding filenames. <https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html>
+- Commits: `e7e0acf` (runner fix), `7fd759b` (regression test), `004ef72` (lint inclusion), `28b4d68` (format inclusion).
+- No live CI completion or performance result is confirmed yet.
