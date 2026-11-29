@@ -18,7 +18,7 @@ from research.sandbox.sandbox_strategy_ouyang_2026_unified_shrinkage import (
     rolling_unified_shrinkage_weights,
 )
 
-METHODS = ("covariance", "unified", "unified_cov")
+METHODS = ("mean", "weight", "covariance", "unified", "unified_raw", "unified_cov", "unified_cov_raw")
 
 
 def rolling_equal_weight_benchmark(
@@ -69,6 +69,10 @@ def main() -> int:
     for dataset in DATASETS:
         total, excess, rf = load_returns(dataset)
         for window in PAPER_WINDOWS:
+            available_methods = [
+                method for method in METHODS
+                if method not in {"mean", "weight"} or window > 100
+            ]
             candidates = {
                 method: rolling_unified_shrinkage_weights(
                     excess,
@@ -77,7 +81,7 @@ def main() -> int:
                     target_volatility=0.04,
                     min_history=max(PAPER_WINDOWS),
                 )
-                for method in METHODS
+                for method in available_methods
             }
             candidates["naive_equal_weight"] = rolling_equal_weight_benchmark(
                 excess,
