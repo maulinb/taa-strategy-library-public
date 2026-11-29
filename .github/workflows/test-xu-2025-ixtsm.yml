@@ -1,0 +1,23 @@
+name: Xu et al. 2025 I-XTSM focused tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "research/sandbox/sandbox_strategy_xu_2025_ixtsm.py"
+      - "tests/test_xu_2025_ixtsm.py"
+      - "docs/specs/strategy_xu_2025_ixtsm.md"
+      - ".github/workflows/test-xu-2025-ixtsm.yml"
+  workflow_dispatch:
+
+jobs:
+  focused-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --upgrade pip
+      - run: python -m pip install -r requirements.txt
+      - run: python -m pytest -q tests/test_xu_2025_ixtsm.py
