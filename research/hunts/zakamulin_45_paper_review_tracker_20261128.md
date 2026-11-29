@@ -201,7 +201,7 @@ All 45 unique extracted PDFs have now been matched to their visible titles. The 
 | SSRN | Verified title | Classification | Decision / next action |
 |---:|---|---|---|
 | 3997837 | A Regime-Switching Model of Stock Returns with Momentum and Mean Reversion | Theoretical semi-Markov return model | No standalone strategy; retain as model background. |
-| 4217513 | Optimal Trend Following Rules in Two-State Regime-Switching Models | Direct trend-following rule | Implemented; U.S. OOS workflow now includes NB(4) table-calibrated reconstruction plus raw-ACF diagnostic. Verify new artifact before calling it replicated. |
+| 4217513 | Optimal Trend Following Rules in Two-State Regime-Switching Models | Direct trend-following rule | NB(4) table-calibrated U.S. OOS Sharpe 0.6096 matches paper 0.61; SMA/MOM/buy-hold also close. Independent Pagan–Sossounov/NB(4) parameter estimation and U.S. Jobson–Korkie test artifact remain. |
 | 4282126 | Optimal Trend-Following With Transaction Costs | Direct transaction-cost-aware rule | Implemented and backtested; source-moment mismatch is under audit using both VW and EW French blocks. |
 | 6376479 | Rethinking Trend Following: Optimal Regime-Dependent Allocation | Direct regime-conditioned allocation | Full-text U.S. market and 48-industry extension implemented; Table 2/5 OOS Sharpe discrepancy remains. |
 | 6792618 | Industry Rotation Using Market-State Similarity | Direct cross-sectional rotation rule | Full-text implementation and 30-industry baseline exist; MDD and state/neighbor parity remain under audit. |
