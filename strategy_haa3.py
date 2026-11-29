@@ -120,8 +120,6 @@ MAINTENANCE NOTE FOR AI AGENTS:
   "needs review" rather than leaving it wrong.
 """
 
-import matplotlib.pyplot as plt
-import matplotlib.ticker as mtick
 import numpy as np
 import pandas as pd
 import yfinance as yf
@@ -777,6 +775,10 @@ def load_prices_with_fallback(tickers, csv_path="fund-price-history.csv", strict
 # DASHBOARD
 # ============================================================
 def plot_haa_comparison_dashboard(equity, benchmark, port_rets, weights, label="HAA"):
+    # Plotting is optional; keep strategy construction/backtests importable
+    # in lean test and headless environments without matplotlib installed.
+    import matplotlib.pyplot as plt
+    import matplotlib.ticker as mtick
     # Align WITHOUT bfill: never plot the benchmark before its data starts.
     # Normalize at the first VALID benchmark value, not a backfilled iloc[0].
     benchmark = benchmark.reindex(equity.index).ffill()
