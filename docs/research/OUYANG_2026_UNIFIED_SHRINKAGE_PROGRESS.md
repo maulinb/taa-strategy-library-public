@@ -192,3 +192,12 @@ Expanded the backtest beyond the initial four-strategy subset to include all sev
 - Added focused regressions for leading-prefix trimming, internal missing-month rejection, insufficient warm-up rejection, calendar continuity, and the stricter Size/Investment contract. Updated the workflow's panel assertions to match the documented sample contract.
 - This is a data-ingestion correctness repair only. No pytest pass, empirical CAGR/Sharpe/drawdown, or Table 4–7 replication is claimed yet.
 - Next: inspect the new focused run. Require the U.S. panel build, international panel build, Algo smoke test, all focused tests, the 180-case U.S. grid, 168-case international grid, and 72-case lambda-bound sensitivity artifact to complete before comparing against Tables 4–7. If the French Size/BM archive contains an internal missing month, investigate its provenance instead of dropping or filling it.
+
+
+## 2026-11-29 — U.S. OOS-history and turnover alignment fixes
+
+- Corrected the U.S. sample loader so pre-July-1963 Size/BM observations remain available for the 240-month rolling estimation window. Size/BM public panel begins July 1943, so its 240-month warm-up ends June 1963 and OOS starts July 1963. Size/Investment public panel begins July 1963, so its OOS start remains July 1983 after the same warm-up.
+- Restricted reported turnover, gross exposure, short exposure, and decision weights to decisions that govern OOS returns; excluded the terminal December 2025 signal because it would govern January 2026. Aligned turnover metrics to the following holding-month return in both U.S. and international runners.
+- Added tests for pre-OOS history retention, OOS start, and decision-to-holding turnover alignment. Updated rule sheet and inventory.
+- The first workflow after these changes, [46307694849](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46307694849), failed only at `ruff format --check`: one test file had an extra blank line at line 522; Ruff lint itself passed. Fixed the formatting in commit `e2e60f95`. The new dedicated workflow run [46313358592](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46313358592) was queued; no data build, pytest, empirical grid, or table replication is yet confirmed after the fix.
+- Next: verify run 46313358592, then build/reuse all 10 U.S. French panels and both international 128-portfolio panels; execute the 180-case U.S. and 168-case international grids plus 72-case lambda-bound sensitivity experiment; compare Tables 4–7 and inspect lambda boundary hits.
