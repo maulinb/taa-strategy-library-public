@@ -44,8 +44,19 @@ DATASETS = {
     "beme_inv_25": ("french_softmax_beme_inv_25_vw_monthly.parquet", "25_Portfolios_BEME_INV_5x5_CSV.zip", 25, "196307"),
 }
 
-DECILES = ["Lo 10", "2-Dec", "3-Dec", "4-Dec", "5-Dec",
-           "6-Dec", "7-Dec", "8-Dec", "9-Dec", "Hi 10"]
+DECILE_ALIASES = [
+    ("Lo 10",),
+    ("2-Dec", "Dec 2"),
+    ("3-Dec", "Dec 3"),
+    ("4-Dec", "Dec 4"),
+    ("5-Dec", "Dec 5"),
+    ("6-Dec", "Dec 6"),
+    ("7-Dec", "Dec 7"),
+    ("8-Dec", "Dec 8"),
+    ("9-Dec", "Dec 9"),
+    ("Hi 10",),
+]
+DECILES = [aliases[0] for aliases in DECILE_ALIASES]
 
 
 def fetch(url: str, attempts: int = 3) -> bytes:
@@ -93,8 +104,11 @@ def parse_archive(payload: bytes, n_portfolios: int, expected_start: str, name: 
     while header and not header[-1]:
         header.pop()
 
-    if n_portfolios == 10 and all(c in header for c in DECILES):
-        positions = [header.index(c) for c in DECILES]
+    if n_portfolios == 10 and all(any(alias in header for alias in aliases) for aliases in DECILE_ALIASES):
+        positions = [
+            next(header.index(alias) for alias in aliases if alias in header)
+            for aliases in DECILE_ALIASES
+        ]
         columns = DECILES
     else:
         positions = list(range(len(header)))
