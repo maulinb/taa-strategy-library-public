@@ -127,8 +127,8 @@ The corrected turnover figures supersede the earlier values in this document.
 
 ## Next
 
-- Obtain and validate the paper's remaining seven empirical datasets and reconstruct the paper's stated universes/sample windows. The current 10 French momentum deciles are only one of the eight data panels.
-- Verify all reported turnover and transaction-cost definitions directly against the primary PDF (the current table targets are independently transcribed secondary values).
-- Implement the paper's MVN, t(5), and block-bootstrap simulation designs, with seeded repeatable tests and table-level summaries.
-- Add gross/net exposure, leverage limits as optional *separate* risk-control variants (never silently change the paper-faithful baseline).
-- Keep the strategy in sandbox until the paper-period comparison and cost conventions are reconciled; do not tune away data-vintage differences.
+- Implement the paper's other three new optimal-combining variants: Ledoit–Wolf (2004) shrinkage covariance, Ledoit–Wolf (2017) nonlinear shrinkage covariance, and the MacKinlay–Pastor single-factor covariance structure. A repository code search found no existing implementations of these estimators/variants; audit formulas and parameters from Sections 3.2–3.4 and the official appendix before coding.
+- Obtain and validate the other seven empirical datasets (size/B-M 25, IVOL 10, OP-Inv 25, NM-V 16, NM-V 46, Industry 49, and Stocks 100), reconstructing each paper universe and sample window before claiming coverage.
+- Reproduce the appendix's multivariate-normal, t(5), and 10-month block-bootstrap simulation designs (10,000 simulations) with seeded, repeatable tests and table-level summaries.
+- Add gross/net exposure and leverage-limit controls only as clearly separate risk-control variants; never silently alter the paper-faithful baseline.
+- Keep every new variant in sandbox until its table-level results and cost sensitivity are reconciled. Do not tune away the known 202609-vintage data difference or promote the family to the production registry prematurely.
