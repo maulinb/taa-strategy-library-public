@@ -105,6 +105,26 @@ def main() -> int:
             }
             rows.append(row)
 
+    # Same-window passive benchmarks; SPY uses the unadjusted close series
+    # to match the paper's capital-gains-only ETF experiment more closely.
+    spy_returns = panel["SPY"].pct_change(fill_method=None).add(1.0).fillna(1.0)
+    bil_returns = panel["CASH"].pct_change(fill_method=None).add(1.0).fillna(1.0)
+    for label, benchmark_returns in (("SPY_buy_hold", spy_returns), ("BIL_buy_hold", bil_returns)):
+        rows.append(
+            {
+                "mode": label,
+                "lookback": np.nan,
+                "holding": np.nan,
+                "sample_start": start.date().isoformat(),
+                "sample_end": end.date().isoformat(),
+                "observations": len(panel),
+                **metrics(benchmark_returns, cash_returns, start, end),
+                "gross_terminal_wealth": np.nan,
+                "transaction_cost_drag": 0.0,
+                "one_way_turnover_total": 0.0,
+            }
+        )
+
     results = pd.DataFrame(rows).sort_values("terminal_wealth", ascending=False)
     print(f"PROXY SAMPLE: {start.date()} -> {end.date()} ({len(panel)} daily rows)")
     print("PROXY ONLY: DBB metals signal, SPY unadjusted close, BIL adjusted close.")
