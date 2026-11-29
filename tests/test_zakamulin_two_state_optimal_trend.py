@@ -212,8 +212,7 @@ def test_us_paper_sharpe_test_table_has_the_six_paper_comparisons():
             "buy_hold": benchmark,
             "10_month_SMA": benchmark + rng.normal(0.0002, 0.005, len(index)),
             "12_month_momentum": benchmark + rng.normal(0.0001, 0.006, len(index)),
-            "NB4_optimal_sharpe": benchmark + 0.001 + rng.normal(0.0, 0.004, len(index)),
-            "NB4_optimal_alpha": benchmark + 0.0005 + rng.normal(0.0, 0.004, len(index)),
+            "NB4_optimal": benchmark + 0.001 + rng.normal(0.0, 0.004, len(index)),
         },
         index=index,
     )
