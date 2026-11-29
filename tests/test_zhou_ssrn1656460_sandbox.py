@@ -143,7 +143,39 @@ class TestZhouSSRN1656460(unittest.TestCase):
         self.assertIn("capm_alpha_ann", out.columns)
         self.assertIn("ff3_alpha_t", out.columns)
         self.assertIn("ff4_umd_alpha_ann", out.columns)
+        self.assertIn("tm_beta_mkt2", out.columns)
+        self.assertIn("tm_beta_mkt2_t", out.columns)
+        self.assertIn("hm_gamma_mkt", out.columns)
+        self.assertIn("hm_gamma_mkt_t", out.columns)
         self.assertTrue(np.isfinite(out["break_even_cost_bps_simple"]).all())
+        self.assertTrue(np.isfinite(out["tm_beta_mkt2"]).all())
+        self.assertTrue(np.isfinite(out["hm_gamma_mkt"]).all())
+
+    def test_hac_alpha_returns_market_timing_coefficients(self):
+        rng = np.random.default_rng(1656460)
+        idx = pd.bdate_range("2000-01-03", periods=3000)
+        market = pd.Series(rng.normal(0.0002, 0.01, len(idx)), index=idx)
+        noise = rng.normal(0.0, 0.0005, len(idx))
+
+        tm = pd.DataFrame(
+            {"Mkt-RF": market, "Mkt-RF-Squared": market.pow(2)}, index=idx
+        )
+        tm_y = 0.0001 + 0.25 * market + 4.0 * market.pow(2) + noise
+        tm_result = hac_alpha(tm_y, tm, maxlags=5)
+        self.assertGreater(tm_result["Mkt-RF-Squared_beta"], 0.0)
+        self.assertTrue(np.isfinite(tm_result["Mkt-RF-Squared_t"]))
+
+        hm = pd.DataFrame(
+            {
+                "Mkt-RF": market,
+                "Mkt-Up-Interaction": market * market.gt(0.0),
+            },
+            index=idx,
+        )
+        hm_y = 0.0001 - 0.2 * market + 0.7 * market * market.gt(0.0) + noise
+        hm_result = hac_alpha(hm_y, hm, maxlags=5)
+        self.assertGreater(hm_result["Mkt-Up-Interaction_beta"], 0.0)
+        self.assertTrue(np.isfinite(hm_result["Mkt-Up-Interaction_t"]))
 
     def test_metrics_include_initial_wealth_in_drawdown(self):
         stats = performance(pd.Series([-0.10, 0.10]))
