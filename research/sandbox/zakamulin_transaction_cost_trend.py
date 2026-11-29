@@ -103,14 +103,20 @@ def performance_stats(returns: pd.Series, rf: pd.Series) -> dict[str, float]:
     years = len(r) / 252.0
     cagr = float(wealth.iloc[-1] ** (1.0 / years) - 1.0) if years > 0 else np.nan
     excess = r - risk_free
+    mean_return = float(r.mean() * 252.0)
+    mean_excess = float(excess.mean() * 252.0)
     vol = float(r.std(ddof=1) * np.sqrt(252.0))
     excess_vol = float(excess.std(ddof=1) * np.sqrt(252.0))
-    sharpe = float(excess.mean() * 252.0 / excess_vol) if excess_vol > 0 else np.nan
+    # Conventional Sharpe uses excess mean divided by total portfolio volatility.
+    sharpe = float(mean_excess / vol) if vol > 0 else np.nan
     drawdown = wealth / wealth.cummax() - 1.0
     return {
         "observations": int(len(r)),
         "cagr": cagr,
+        "annualized_mean_return": mean_return,
+        "annualized_mean_excess": mean_excess,
         "annualized_volatility": vol,
+        "annualized_excess_volatility": excess_vol,
         "excess_sharpe": sharpe,
         "max_drawdown": float(drawdown.min()),
         "total_return": float(wealth.iloc[-1] - 1.0),
