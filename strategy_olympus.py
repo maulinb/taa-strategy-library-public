@@ -74,7 +74,7 @@ class Olympus(Algo):
         "r4_dip_remainder": "split_equally_KMLM_GLD",
         "r4_state_priority": "high_volatility_over_dip",
         "alternate_december_schedule": "even_calendar_years",
-        "core_trim_rebalance": "TQQQ_to_20pct_core_other_four_to_25pct_each",
+        "core_trim_rebalance": "TQQQ_to_20pct_core_add_excess_equally_to_other_four",
         "core_volatility_gate": "replace_baseline_20pct_TQQQ_with_10pct_KMLM_and_10pct_GLD",
         "core_trim_weight_drift": "close_to_close_core_sleeve_estimate",
     }
@@ -172,6 +172,21 @@ class Olympus(Algo):
         return w
 
     @staticmethod
+    def _trim_core_weights(actual: pd.Series) -> dict:
+        """Cut TQQQ to 20% of core and distribute its excess equally."""
+        w = pd.Series(actual, dtype=float).reindex(Olympus.CORE_ASSETS).copy()
+        excess = float(w["TQQQ"] - 0.20)
+        if excess < -1e-12:
+            raise ValueError("Core TQQQ weight must be at least 20% to trim.")
+        w["TQQQ"] = 0.20
+        for asset in Olympus.CORE_ASSETS:
+            if asset != "TQQQ":
+                w[asset] += excess / 4.0
+        if not np.isclose(w.sum(), 1.0, atol=1e-10):
+            raise RuntimeError("Core trim weights do not sum to 1.")
+        return w.to_dict()
+
+    @staticmethod
     def _r4_target(high_vol: bool, dip: bool) -> dict:
         if high_vol:
             return {"TQQQ": 0.0, "KMLM": 1/3, "GLD": 1/3, "IEF": 1/3}
@@ -233,8 +248,13 @@ class Olympus(Algo):
             vol_flip = (core_vol_state is None) or (hv != core_vol_state)
             trim = (not hv) and core_at_close["TQQQ"] >= 0.40
             core_event = scheduled_reset or vol_flip or trim
-            if core_event:
+            if scheduled_reset or vol_flip:
                 core_target = self._core_target(hv)
+            elif trim:
+                # Exact disclosed mechanic: reduce TQQQ to 20% of core and
+                # distribute the excess equally over the other four holdings.
+                core_target = self._trim_core_weights(core_at_close)
+            if core_event:
                 core_next_open = pd.Series(core_target, dtype=float)
             else:
                 gap = opens.loc[next_date, list(self.CORE_ASSETS)].div(
