@@ -656,11 +656,13 @@ def panel_volatility_timing_weights(conditional_variance, eta=1.0):
     if not conditional_variance.index.is_unique or not conditional_variance.columns.is_unique:
         raise ValueError("conditional-variance axes must be unique")
     values = conditional_variance.to_numpy(dtype=float)
-    if not np.isfinite(values).all():
-        raise ValueError("conditional variances must be finite")
-    weights = np.vstack(
-        [volatility_timing_weights(row, eta=eta) for row in values]
-    )
+    valid = np.isfinite(values).all(axis=1)
+    partial = np.isfinite(values).any(axis=1) & ~valid
+    if partial.any():
+        raise ValueError("each conditional-variance row must be fully finite or fully missing")
+    weights = np.full(values.shape, np.nan, dtype=float)
+    for i in np.flatnonzero(valid):
+        weights[i] = volatility_timing_weights(values[i], eta=eta)
     return pd.DataFrame(
         weights,
         index=conditional_variance.index,
@@ -722,20 +724,24 @@ def factor_reward_to_risk_timing_weights(
         [beta.to_numpy(dtype=float) for beta in factor_betas], axis=0
     )
     variance = conditional_variance.to_numpy(dtype=float)
-    if not np.isfinite(beta_values).all() or not np.isfinite(variance).all():
-        raise ValueError("factor betas and conditional variance must be finite")
-    if np.any(variance <= 0.0):
+    valid = np.isfinite(beta_values).all(axis=(0, 2)) & np.isfinite(variance).all(axis=1)
+    any_values = np.isfinite(beta_values).any(axis=(0, 2)) | np.isfinite(variance).any(axis=1)
+    if np.any(any_values & ~valid):
+        raise ValueError("each KOBT row must be fully finite or fully missing")
+    if np.any(variance[valid] <= 0.0):
         raise ValueError("conditional variances must be positive")
     power = float(eta)
     if not np.isfinite(power) or power < 0.0:
         raise ValueError("eta must be finite and non-negative")
+    weights = np.full(variance.shape, np.nan, dtype=float)
     average_beta = beta_values.mean(axis=0)
-    ratio = np.maximum(average_beta, 0.0) / variance
-    scores = np.ones_like(ratio) if power == 0.0 else ratio**power
-    totals = scores.sum(axis=1, keepdims=True)
-    if not np.isfinite(totals).all() or np.any(totals <= 0.0):
-        raise ValueError("KOBT is undefined when every positive-beta score is zero")
-    weights = scores / totals
+    for i in np.flatnonzero(valid):
+        ratio = np.maximum(average_beta[i], 0.0) / variance[i]
+        scores = np.ones_like(ratio) if power == 0.0 else ratio**power
+        total = float(scores.sum())
+        if not np.isfinite(total) or total <= 0.0:
+            raise ValueError("KOBT is undefined when every positive-beta score is zero")
+        weights[i] = scores / total
     return pd.DataFrame(weights, index=first.index, columns=first.columns)
 
 
@@ -751,21 +757,19 @@ def panel_reward_to_risk_timing_weights(
         raise ValueError("conditional mean and variance panels must have identical axes")
     if not conditional_mean.index.is_unique or not conditional_mean.columns.is_unique:
         raise ValueError("conditional-moment axes must be unique")
-    if not np.isfinite(conditional_mean.to_numpy(dtype=float)).all():
-        raise ValueError("conditional means must be finite")
-    if not np.isfinite(conditional_variance.to_numpy(dtype=float)).all():
-        raise ValueError("conditional variances must be finite")
-    values = np.vstack(
-        [
-            reward_to_risk_timing_weights(mu, var, eta=eta)
-            for mu, var in zip(
-                conditional_mean.to_numpy(dtype=float),
-                conditional_variance.to_numpy(dtype=float),
-            )
-        ]
-    )
+    mean_values = conditional_mean.to_numpy(dtype=float)
+    variance_values = conditional_variance.to_numpy(dtype=float)
+    valid = np.isfinite(mean_values).all(axis=1) & np.isfinite(variance_values).all(axis=1)
+    any_values = np.isfinite(mean_values).any(axis=1) | np.isfinite(variance_values).any(axis=1)
+    if np.any(any_values & ~valid):
+        raise ValueError("each KORT row must be fully finite or fully missing")
+    weights = np.full(mean_values.shape, np.nan, dtype=float)
+    for i in np.flatnonzero(valid):
+        weights[i] = reward_to_risk_timing_weights(
+            mean_values[i], variance_values[i], eta=eta
+        )
     return pd.DataFrame(
-        values, index=conditional_mean.index, columns=conditional_mean.columns
+        weights, index=conditional_mean.index, columns=conditional_mean.columns
     )
 
 
