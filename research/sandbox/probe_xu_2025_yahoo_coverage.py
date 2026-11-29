@@ -21,10 +21,7 @@ def main() -> int:
                 print(f"{ticker}: NO DATA RETURNED")
                 continue
             index = data.index
-            print(
-                f"{ticker}: {index.min().date()} -> {index.max().date()} "
-                f"({len(data)} daily rows)"
-            )
+            print(f"{ticker}: {index.min().date()} -> {index.max().date()} ({len(data)} daily rows)")
         except Exception as exc:  # noqa: BLE001
             print(f"{ticker}: probe unavailable ({type(exc).__name__}: {exc})")
     return 0
