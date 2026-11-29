@@ -571,6 +571,39 @@ def gma_weights(
     return pd.DataFrame({asset_col: risky, "RF": 1.0 - risky}, index=data.index)
 
 
+def portfolio_returns_from_weights(
+    panel: pd.DataFrame,
+    target_weights: pd.DataFrame,
+    asset_col: str = "SPY",
+    transaction_cost_bps: float = 0.0,
+) -> pd.Series:
+    """Apply close-date target weights once, charging one-way turnover costs."""
+    if not np.isfinite(transaction_cost_bps) or transaction_cost_bps < 0.0:
+        raise ValueError("transaction_cost_bps must be non-negative and finite.")
+    data = validate_panel(panel, asset_col)
+    missing = [column for column in (asset_col, "RF") if column not in target_weights]
+    if missing:
+        raise ValueError("Target weights missing columns: %s" % missing)
+    targets = target_weights.reindex(data.index)[[asset_col, "RF"]]
+    if targets.isna().any().any():
+        raise ValueError("Target weights must cover every panel date and be finite.")
+    if not np.isfinite(targets.to_numpy()).all():
+        raise ValueError("Target weights must be finite.")
+    if not np.allclose(targets.sum(axis=1).to_numpy(), 1.0, atol=1e-8):
+        raise ValueError("Target risky and RF weights must sum to one.")
+
+    held = targets.shift(1)
+    returns = data[[asset_col, "RF"]].pct_change()
+    gross = returns.mul(held).sum(axis=1, min_count=2)
+    if transaction_cost_bps:
+        executed = held.fillna(0.0)
+        turnover = executed.diff().abs().sum(axis=1) / 2.0
+        if len(turnover):
+            turnover.iloc[0] = executed.iloc[0].abs().sum() / 2.0
+        gross = gross - turnover * (transaction_cost_bps / 10000.0)
+    return gross.rename("gma_return")
+
+
 def daily_strategy_returns(
     panel: pd.DataFrame,
     asset_col: str = "SPY",
@@ -585,8 +618,6 @@ def daily_strategy_returns(
     transaction_cost_bps: float = 0.0,
 ) -> pd.Series:
     """Daily net returns with prior-close weights and one-way turnover costs."""
-    if not np.isfinite(transaction_cost_bps) or transaction_cost_bps < 0.0:
-        raise ValueError("transaction_cost_bps must be non-negative and finite.")
     data = validate_panel(panel, asset_col, price_col)
     targets = gma_weights(
         data,
@@ -600,16 +631,9 @@ def daily_strategy_returns(
         garch_refit_every,
         price_col=price_col,
     )
-    held = targets.shift(1)
-    returns = data[[asset_col, "RF"]].pct_change()
-    gross = returns.mul(held).sum(axis=1, min_count=2)
-    if transaction_cost_bps:
-        executed = held.fillna(0.0)
-        turnover = executed.diff().abs().sum(axis=1) / 2.0
-        if len(turnover):
-            turnover.iloc[0] = executed.iloc[0].abs().sum() / 2.0
-        gross = gross - turnover * (transaction_cost_bps / 10000.0)
-    return gross.rename("gma_return")
+    return portfolio_returns_from_weights(
+        data, targets, asset_col, transaction_cost_bps
+    )
 
 
 def performance(
@@ -750,6 +774,31 @@ def main() -> None:
                 stats["vol_ann"],
             )
         )
+
+    print("\\nTRANSACTION-COST SENSITIVITY (causal weights, daily rebalancing)")
+    print("method,cost_bps,CAGR,Sharpe,MaxDD,Volatility")
+    for method, fitted_result in (
+        ("constant", result),
+        ("garch11", garch_result),
+    ):
+        for cost_bps in (0.0, 10.0, 25.0, 50.0):
+            net = portfolio_returns_from_weights(
+                panel,
+                fitted_result.B,
+                asset_col="ASSET_TR",
+                transaction_cost_bps=cost_bps,
+            )
+            stats = performance(net, risk_free_returns=rf_returns)
+            print(
+                "{},{:.0f},{:.2%},{:.3f},{:.2%},{:.2%}".format(
+                    method,
+                    cost_bps,
+                    stats["cagr"],
+                    stats["sharpe"],
+                    stats["maxdd"],
+                    stats["vol_ann"],
+                )
+            )
 
     print("\\nPAPER-STYLE FULL-SAMPLE TABLE 1 RECONSTRUCTION")
     print("WARNING: coefficients use the full 1926-2011 sample, as in the paper; this is retrospective, not OOS.")
