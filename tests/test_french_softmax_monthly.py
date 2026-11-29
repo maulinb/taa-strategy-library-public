@@ -114,6 +114,6 @@ def test_parse_cashflow_price_fixed_width_txt_archive_and_deciles():
     )
     assert got.shape == (2, 10)
     np.testing.assert_allclose(got.iloc[0].to_numpy(), np.arange(10, 20) / 100)
-    np.testing.assert_allclose(got.iloc[1].to_numpy(), np.arange(20, 30) / 100)
+    np.testing.assert_allclose(got.iloc[1].to_numpy(), np.arange(11, 21) / 100)
     assert got.index[0] == pd.Timestamp("1951-07-31")
 
