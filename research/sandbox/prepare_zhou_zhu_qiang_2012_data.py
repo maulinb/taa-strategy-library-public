@@ -406,29 +406,37 @@ def _daily_series(series: pd.Series, name: str) -> pd.Series:
 
 
 def build_live_spy_panel(
-    adjusted_close: pd.Series,
     raw_close: pd.Series,
     rf_returns: pd.Series,
+    dividends: pd.Series,
 ) -> pd.DataFrame:
-    """Build a current SPY panel: adjusted close for total returns, raw close for MA.
+    """Build a current SPY panel using raw closes and actual cash dividends.
 
-    Yahoo's auto_adjust=True close is the dividend/split-adjusted total-return
-    proxy; auto_adjust=False close is the ex-dividend signal price. RF inputs
-    are decimal daily returns. All three series are aligned on common dates
-    before their indices are rebased to 100.
+    Dividend-adjusted total returns are reconstructed on ex-dividend dates:
+    (close[t] + dividend[t]) / close[t-1] - 1. Raw closes remain the signal
+    input, while the total-return index includes reinvested distributions.
+    RF inputs are decimal daily returns.
     """
-    adjusted = _daily_series(adjusted_close, "adjusted_close")
     raw = _daily_series(raw_close, "raw_close")
     rf = _daily_series(rf_returns, "rf_return")
-    joined = pd.concat([adjusted, raw, rf], axis=1, join="inner").dropna()
+    div = _daily_series(dividends, "dividend")
+    joined = pd.concat([raw, rf], axis=1, join="inner").dropna()
     if joined.empty:
-        raise ValueError("No overlapping SPY adjusted/raw close and RF observations.")
-    if (joined[["adjusted_close", "raw_close"]] <= 0.0).any().any():
-        raise ValueError("SPY close inputs must be positive.")
+        raise ValueError("No overlapping SPY raw-close and RF observations.")
+    if (joined["raw_close"] <= 0.0).any():
+        raise ValueError("SPY raw closes must be positive.")
     if (joined["rf_return"] <= -1.0).any():
         raise ValueError("Risk-free returns must be greater than -100%.")
+    daily_dividends = div.reindex(joined.index).fillna(0.0)
+    if (daily_dividends < 0.0).any():
+        raise ValueError("SPY cash dividends must be non-negative.")
+    total_returns = (
+        (joined["raw_close"] + daily_dividends) / joined["raw_close"].shift(1) - 1.0
+    )
+    total_returns.iloc[0] = 0.0
+
     panel = pd.DataFrame(index=joined.index)
-    panel["ASSET_TR"] = 100.0 * joined["adjusted_close"] / joined["adjusted_close"].iloc[0]
+    panel["ASSET_TR"] = 100.0 * (1.0 + total_returns).cumprod()
     panel["PRICE"] = 100.0 * joined["raw_close"] / joined["raw_close"].iloc[0]
     panel["RF"] = 100.0 * (1.0 + joined["rf_return"]).cumprod()
     if not np.isfinite(panel.to_numpy()).all():
@@ -436,64 +444,65 @@ def build_live_spy_panel(
     return panel
 
 
+def _download_spy_dividends() -> pd.Series:
+    try:
+        import yfinance as yf
+    except ImportError as exc:
+        raise ImportError("Install yfinance to download SPY cash dividends.") from exc
+    dividends = yf.Ticker("SPY").dividends
+    if dividends is None or dividends.empty:
+        raise ValueError("Yahoo returned no SPY cash-dividend history.")
+    dividends.index = pd.to_datetime(dividends.index).tz_localize(None)
+    return pd.to_numeric(dividends, errors="coerce").dropna().sort_index()
+
+
 def load_live_spy_panel(data_dir: Path = ROOT / "data") -> pd.DataFrame:
-    """Load the repository's adjusted SPY, raw SPY, and French daily RF caches."""
-    adjusted_path = data_dir / "spy_daily.parquet"
+    """Load current SPY close, dividend, and risk-free inputs from repository caches."""
     raw_path = data_dir / "spy_ohlc_daily.parquet"
     rf_path = data_dir / "french_rf_daily.parquet"
-    missing = [str(path) for path in (adjusted_path, raw_path, rf_path) if not path.exists()]
+    fred_path = data_dir / "fred_cache.csv"
+    missing = [str(path) for path in (raw_path, rf_path, fred_path) if not path.exists()]
     if missing:
         raise FileNotFoundError(
-            "Missing live SPY cache(s): %s. Build/update the adjusted SPY, "
-            "raw SPY OHLC, and French daily RF caches first." % ", ".join(missing)
+            "Missing live SPY cache(s): %s. Build/update SPY OHLC, French RF, "
+            "and FRED caches first." % ", ".join(missing)
         )
 
-    adjusted_frame = pd.read_parquet(adjusted_path)
     raw = pd.read_parquet(raw_path)
     rf = pd.read_parquet(rf_path)
-    if isinstance(adjusted_frame, pd.Series):
-        adjusted = adjusted_frame
-        adjusted_label = adjusted.name or "series"
-    else:
-        candidates = (
-            "adj_close",
-            "Adj Close",
-            "adjclose",
-            "adjusted_close",
-            "SPY",
-        )
-        selected = next(
-            (column for column in candidates if column in adjusted_frame.columns),
-            None,
-        )
-        if selected is None and len(adjusted_frame.columns) == 1:
-            selected = adjusted_frame.columns[0]
-        if selected is None:
-            raise ValueError("SPY adjusted cache has ambiguous columns: %s" % list(adjusted_frame.columns))
-        adjusted = adjusted_frame[selected]
-        adjusted_label = str(selected)
     if "close" not in raw.columns or "RF" not in rf.columns:
-        raise ValueError("Live SPY cache schema mismatch; expected raw close and RF columns.")
-
+        raise ValueError("Live SPY cache schema mismatch; expected close and RF columns.")
     raw_close = _daily_series(raw["close"], "raw_close")
-    adjusted_close = _daily_series(adjusted, "adjusted_close")
-    overlap = pd.concat([adjusted_close, raw_close], axis=1, join="inner").dropna()
-    if overlap.empty:
-        raise ValueError("Adjusted and raw SPY caches have no overlapping dates.")
-    relative_adjustment = overlap.iloc[:, 0] / overlap.iloc[:, 1]
-    if np.allclose(
-        relative_adjustment.to_numpy() / relative_adjustment.iloc[0],
-        1.0,
-        rtol=1e-5,
-        atol=1e-5,
-    ):
-        raise ValueError("SPY adjusted cache appears identical to raw close; refusing to label a price-only series as total return.")
+    rf_daily = _daily_series(rf["RF"] / 100.0, "rf_return").reindex(raw_close.index)
+
+    # French daily RF currently ends before the latest SPY OHLC observations.
+    # Fill only missing tail dates with the prior month's 3-month T-bill rate
+    # (TB3MS), converted to a daily approximation. The one-month availability
+    # lag avoids using a monthly yield before it could have been observed.
+    fred = pd.read_csv(fred_path, parse_dates=["DATE"]).set_index("DATE")
+    if "TB3MS" not in fred.columns:
+        raise ValueError("FRED cache missing TB3MS for the live RF tail.")
+    tb3 = pd.to_numeric(fred["TB3MS"], errors="coerce").dropna()
+    tb3.index = pd.to_datetime(tb3.index)
+    tb3.index = tb3.index + pd.offsets.MonthBegin(1)
+    tb3_daily = tb3.reindex(tb3.index.union(raw_close.index)).sort_index().ffill().reindex(raw_close.index)
+    rf_fallback = tb3_daily / 100.0 / 252.0
+    rf_daily = rf_daily.fillna(rf_fallback)
+    if rf_daily.isna().any():
+        raise ValueError("Could not fill all live SPY dates with a causal RF return.")
+
+    dividends = _download_spy_dividends()
     print(
-        "Live SPY adjusted source: spy_daily.parquet[%s]; raw signal: spy_ohlc_daily.parquet[close]" % adjusted_label,
+        "Live SPY inputs: raw close %s -> %s; dividends through %s; "
+        "French RF with lagged TB3MS tail"
+        % (
+            raw_close.index.min().date(),
+            raw_close.index.max().date(),
+            dividends.index.max().date(),
+        ),
         flush=True,
     )
-    # French daily RF cache values are percent; convert to decimal returns.
-    return build_live_spy_panel(adjusted_close, raw_close, rf["RF"] / 100.0)
+    return build_live_spy_panel(raw_close, rf_daily, dividends)
 
 
 def main() -> None:
