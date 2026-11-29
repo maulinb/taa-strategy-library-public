@@ -186,7 +186,7 @@ def test_theoretical_cost_metrics_include_reversal_probability_and_cost_variance
 
 def test_theoretical_smac_search_reports_one_selected_fast_window_per_cost():
     grid = theoretical_smac_grid(costs=(0.0, 0.0025, 0.01))
-    assert set(grid["fast_return_window"]) == set(range(1, 14))
+    assert set(grid["fast_price_window"]) == set(range(1, 14))
     selected = grid.loc[grid["is_optimal"]].groupby("cost").size()
     assert selected.eq(1).all()
 
