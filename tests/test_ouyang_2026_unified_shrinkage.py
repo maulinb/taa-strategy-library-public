@@ -320,6 +320,17 @@ def test_equal_weight_benchmark_is_volatility_targeted_and_causal():
     assert actual_vol == pytest.approx(0.04, rel=1e-10)
 
 
+def test_available_methods_respects_asset_dimension():
+    from research.sandbox.run_ouyang_2026_unified_shrinkage_backtest import (
+        available_methods_for_window,
+    )
+
+    assert len(available_methods_for_window(60, n_assets=100)) == 5
+    assert len(available_methods_for_window(120, n_assets=100)) == 7
+    assert len(available_methods_for_window(120, n_assets=128)) == 5
+    assert len(available_methods_for_window(240, n_assets=128)) == 7
+
+
 def test_us_replication_grid_has_180_feasible_cases():
     from research.sandbox.run_ouyang_2026_unified_shrinkage_backtest import (
         available_methods_for_window,
