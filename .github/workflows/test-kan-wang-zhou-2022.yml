@@ -55,6 +55,10 @@ jobs:
           assert frame.index.is_monotonic_increasing
           print(f"French momentum deciles: {frame.shape}, {frame.index[0]} to {frame.index[-1]}")
           PY
+      - name: Show Ruff formatting diff for focused test file
+        run: |
+          python -m pip install ruff
+          ruff format --diff tests/test_kan_wang_zhou_2022_sandbox.py
       - name: Run focused mathematical tests
         run: python -m pytest -q tests/test_kan_wang_zhou_2022_sandbox.py
       - name: Smoke-test Algo wrapper and five paper windows
