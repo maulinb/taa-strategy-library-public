@@ -7,6 +7,7 @@ from research.sandbox.ouyang_2026_unified_shrinkage_algo import (
     paper_turnover,
 )
 from research.sandbox.sandbox_strategy_ouyang_2026_unified_shrinkage import (
+    _covariance_objective,
     _lambda_components,
     rolling_unified_shrinkage_weights,
     unified_shrinkage_weights,
@@ -250,3 +251,18 @@ def test_rejects_invalid_data_and_method():
         unified_shrinkage_weights(x, method="invented")
     with pytest.raises(ValueError, match="window"):
         rolling_unified_shrinkage_weights(x, window=31)
+
+@pytest.mark.parametrize("method", ["unified", "unified_raw"])
+def test_unified_covariance_objective_diagnostic_uses_selected_lambda(method):
+    x = _returns(t=120, n=8)
+    _, diagnostics = unified_shrinkage_weights(
+        x, method=method, target_volatility=None, return_diagnostics=True
+    )
+    expected = _covariance_objective(
+        x.mean().to_numpy(), x.cov().to_numpy(),
+        diagnostics["lambda_1"], len(x)
+    )
+    assert diagnostics["covariance_objective"] == pytest.approx(
+        expected, rel=1e-10, abs=1e-12
+    )
+
