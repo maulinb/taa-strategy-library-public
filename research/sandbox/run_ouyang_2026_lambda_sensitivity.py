@@ -1,4 +1,5 @@
 """Run scale-relative lambda_1 endpoint sensitivity for Unified-Cov."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -54,9 +55,7 @@ def main() -> int:
         total, excess, rf = load_returns(dataset)
         for window in PAPER_WINDOWS:
             for domain, multipliers in BOUND_DOMAINS.items():
-                weights, diag = _rolling_weights_and_diagnostics(
-                    excess, window, multipliers
-                )
+                weights, diag = _rolling_weights_and_diagnostics(excess, window, multipliers)
                 applied = weights.shift(1)
                 gross_excess = (applied * excess).sum(axis=1, min_count=1).dropna()
                 gross_total = rf.loc[gross_excess.index] + gross_excess
@@ -70,32 +69,18 @@ def main() -> int:
                             "method": "unified_cov",
                             "window_months": window,
                             "bound_domain": domain,
-                            "lower_multiplier": (
-                                np.nan if multipliers is None else multipliers[0]
-                            ),
-                            "upper_multiplier": (
-                                np.nan if multipliers is None else multipliers[1]
-                            ),
+                            "lower_multiplier": (np.nan if multipliers is None else multipliers[0]),
+                            "upper_multiplier": (np.nan if multipliers is None else multipliers[1]),
                             "cost_bps": cost_bps,
                             **metrics,
                             "lambda1_mean": float(diag["lambda_1"].mean()),
                             "lambda1_median": float(diag["lambda_1"].median()),
-                            "lambda1_lower_hit_rate": float(
-                                diag["lambda_1_at_lower_bound"].mean()
-                            ),
-                            "lambda1_upper_hit_rate": float(
-                                diag["lambda_1_at_upper_bound"].mean()
-                            ),
-                            "mean_max_short_weight": float(
-                                diag["max_short_weight"].mean()
-                            ),
-                            "mean_gross_exposure": float(
-                                diag["gross_exposure"].mean()
-                            ),
+                            "lambda1_lower_hit_rate": float(diag["lambda_1_at_lower_bound"].mean()),
+                            "lambda1_upper_hit_rate": float(diag["lambda_1_at_upper_bound"].mean()),
+                            "mean_max_short_weight": float(diag["max_short_weight"].mean()),
+                            "mean_gross_exposure": float(diag["gross_exposure"].mean()),
                             "annual_l1_turnover": float(turnover.mean() * 12.0),
-                            "total_cost_fraction": float(
-                                costs.shift(1).reindex(net.index).fillna(0.0).sum()
-                            ),
+                            "total_cost_fraction": float(costs.shift(1).reindex(net.index).fillna(0.0).sum()),
                             "oos_start": str(net.index.min().date()),
                             "oos_end": str(net.index.max().date()),
                         }
@@ -108,16 +93,10 @@ def main() -> int:
                     flush=True,
                 )
     results = pd.DataFrame(rows)
-    expected = len(DATASETS) * len(PAPER_WINDOWS) * len(BOUND_DOMAINS) * len(
-        PAPER_COSTS_BPS
-    )
+    expected = len(DATASETS) * len(PAPER_WINDOWS) * len(BOUND_DOMAINS) * len(PAPER_COSTS_BPS)
     if len(results) != expected:
         raise RuntimeError(f"expected {expected} rows, produced {len(results)}")
-    output = (
-        Path(__file__).resolve().parents[1]
-        / "hunts"
-        / "ouyang_2026_lambda_sensitivity.csv"
-    )
+    output = Path(__file__).resolve().parents[1] / "hunts" / "ouyang_2026_lambda_sensitivity.csv"
     output.parent.mkdir(parents=True, exist_ok=True)
     results.to_csv(output, index=False)
     print(f"Saved {len(results)} rows to {output}", flush=True)

@@ -4,6 +4,7 @@ This is a sandbox portfolio-construction estimator, not a timing signal.
 It follows the paper's rolling-window, next-month execution convention and
 4% per-month target-volatility normalization. No production registry is modified.
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -154,9 +155,7 @@ class OuyangUnifiedShrinkage2026(Algo):
         gross_excess = (applied * excess).sum(axis=1, min_count=1).dropna()
         gross_total = (rf.loc[gross_excess.index] + gross_excess).rename("gross_total")
         turnover = paper_turnover(total, excess, weights, rf)
-        net_total, costs = _apply_costs(
-            gross_total, turnover, self.transaction_cost_bps
-        )
+        net_total, costs = _apply_costs(gross_total, turnover, self.transaction_cost_bps)
         net_total = net_total.dropna()
         net_rf = rf.loc[net_total.index]
         net_excess = net_total - net_rf
@@ -181,6 +180,7 @@ class OuyangUnifiedShrinkage2026(Algo):
         result.max_short_weight = float((-weights.min(axis=1)).clip(lower=0).max())
         self._last_result = result
         return result
+
 
 if __name__ == "__main__":
     from taa_common.metrics import stats_monthly_excess

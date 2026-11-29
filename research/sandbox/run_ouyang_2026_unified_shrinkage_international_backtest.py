@@ -1,4 +1,5 @@
 """Run the Ouyang et al. (2026) international 128-portfolio replication grid."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -35,10 +36,7 @@ def month_end_index(index):
 
 def namespace_regional_panels(panels):
     """Prefix regional portfolio labels so repeated French names stay distinct."""
-    namespaced = [
-        panel.add_prefix(f"{region}__")
-        for region, panel in zip(REGIONS, panels, strict=True)
-    ]
+    namespaced = [panel.add_prefix(f"{region}__") for region, panel in zip(REGIONS, panels, strict=True)]
     combined = pd.concat(namespaced, axis=1, join="inner")
     if combined.shape[1] != 128 or not combined.columns.is_unique:
         raise ValueError("regional panels must produce 128 uniquely named portfolios")
@@ -51,9 +49,7 @@ def load_international_returns(construction: str):
         raise ValueError(f"construction must be one of {CONSTRUCTIONS}")
     panels = []
     for region in REGIONS:
-        name = (
-            f"french_ouyang_2026_international_{region}_{construction}_32_monthly.parquet"
-        )
+        name = f"french_ouyang_2026_international_{region}_{construction}_32_monthly.parquet"
         path = ensure_cache(name)
         panel = pd.read_parquet(path).astype(float)
         if panel.shape[1] != 32:
@@ -86,10 +82,7 @@ def load_international_returns(construction: str):
             f"got {total.index.min() if len(total) else 'empty'}"
         )
     if total.index.max() < pd.Timestamp(LAST_MONTH):
-        raise ValueError(
-            f"{construction}: common sample ends {total.index.max()}, "
-            f"before required {LAST_MONTH}"
-        )
+        raise ValueError(f"{construction}: common sample ends {total.index.max()}, before required {LAST_MONTH}")
     return total, total.sub(rf, axis=0), rf
 
 
@@ -157,11 +150,7 @@ def main() -> int:
     )
     if len(results) != expected or expected != 168:
         raise RuntimeError(f"expected {expected} international cases, produced {len(results)}")
-    output = (
-        Path(__file__).resolve().parents[1]
-        / "hunts"
-        / "ouyang_2026_unified_shrinkage_international_results.csv"
-    )
+    output = Path(__file__).resolve().parents[1] / "hunts" / "ouyang_2026_unified_shrinkage_international_results.csv"
     output.parent.mkdir(parents=True, exist_ok=True)
     results.to_csv(output, index=False)
     print(f"Saved {len(results)} rows to {output}", flush=True)

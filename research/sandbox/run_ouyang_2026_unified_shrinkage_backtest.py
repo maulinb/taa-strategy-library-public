@@ -1,4 +1,5 @@
 """Run the Ouyang et al. (2026) U.S. 100-portfolio replication grid."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -38,9 +39,7 @@ def available_methods_for_window(window: int, n_assets: int = 100) -> tuple[str,
     return METHODS
 
 
-def rolling_equal_weight_benchmark(
-    excess_returns, *, window, min_history, target_volatility=0.04
-):
+def rolling_equal_weight_benchmark(excess_returns, *, window, min_history, target_volatility=0.04):
     """Equal-weight risky portfolio scaled to a trailing ex-ante volatility target."""
     if min_history < window or min_history > len(excess_returns):
         raise ValueError("min_history must be between window and panel length")
@@ -54,9 +53,7 @@ def rolling_equal_weight_benchmark(
         covariance = sample.cov().to_numpy(dtype=float)
         variance = float(equal @ covariance @ equal)
         if not np.isfinite(variance) or variance <= 0:
-            raise ValueError(
-                f"invalid equal-weight variance at {excess_returns.index[end]}"
-            )
+            raise ValueError(f"invalid equal-weight variance at {excess_returns.index[end]}")
         rows.append(equal * (target_volatility / np.sqrt(variance)))
     return pd.DataFrame(
         rows,
@@ -147,30 +144,14 @@ def main() -> int:
 
     results = pd.DataFrame(rows)
     expected_cases = sum(
-        (
-            len(
-                [
-                    method
-                    for method in METHODS
-                    if method not in {"mean", "weight"}
-                    or window > asset_counts[_dataset]
-                ]
-            )
-            + 1
-        )
+        (len([method for method in METHODS if method not in {"mean", "weight"} or window > asset_counts[_dataset]]) + 1)
         * len(PAPER_COSTS_BPS)
         for _dataset in DATASETS
         for window in PAPER_WINDOWS
     )
     if len(results) != expected_cases:
-        raise RuntimeError(
-            f"expected {expected_cases} backtest cases, produced {len(results)}"
-        )
-    output = (
-        Path(__file__).resolve().parents[1]
-        / "hunts"
-        / "ouyang_2026_unified_shrinkage_us_results.csv"
-    )
+        raise RuntimeError(f"expected {expected_cases} backtest cases, produced {len(results)}")
+    output = Path(__file__).resolve().parents[1] / "hunts" / "ouyang_2026_unified_shrinkage_us_results.csv"
     output.parent.mkdir(parents=True, exist_ok=True)
     results.to_csv(output, index=False)
     print(f"Saved {len(results)} rows to {output}", flush=True)

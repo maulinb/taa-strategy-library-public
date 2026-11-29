@@ -4,6 +4,7 @@
 Archive URLs are discovered from the official Ken French Data Library HTML
 rather than guessed. The two constructions are Size/BM/OP and Size/OP/Inv.
 """
+
 from __future__ import annotations
 
 import sys
@@ -76,15 +77,9 @@ def discover_archive(region: str, construction: str, html: str) -> str:
         normalized = row_text.casefold()
         if region_label not in normalized or construction_label not in normalized:
             continue
-        matches.extend(
-            link for link in links
-            if link.lower().split("?", 1)[0].endswith(".zip")
-        )
+        matches.extend(link for link in links if link.lower().split("?", 1)[0].endswith(".zip"))
     if len(matches) != 1:
-        raise RuntimeError(
-            f"Expected exactly one official ZIP link for {region}/{construction}; "
-            f"found {matches!r}"
-        )
+        raise RuntimeError(f"Expected exactly one official ZIP link for {region}/{construction}; found {matches!r}")
     return urljoin(LIBRARY_URL, matches[0])
 
 
@@ -107,10 +102,7 @@ def main() -> int:
                         and pd.Timestamp(cached.index.min()) == expected_start
                         and not cached.isna().any().any()
                     ):
-                        print(
-                            f"REUSE {key}: {cached.shape}, "
-                            f"{cached.index.min().date()}..{cached.index.max().date()}"
-                        )
+                        print(f"REUSE {key}: {cached.shape}, {cached.index.min().date()}..{cached.index.max().date()}")
                         continue
                 except Exception as exc:
                     print(f"REFRESH {key}: unreadable cache: {exc}")
@@ -124,14 +116,10 @@ def main() -> int:
             if frame.isna().any().any():
                 raise RuntimeError(f"{key}: parsed panel contains missing values")
             if pd.Timestamp(frame.index.min()) != expected_start:
-                raise RuntimeError(
-                    f"{key}: expected start {expected_start.date()}, "
-                    f"got {frame.index.min().date()}"
-                )
+                raise RuntimeError(f"{key}: expected start {expected_start.date()}, got {frame.index.min().date()}")
             atomic_parquet(frame, destination)
             print(
-                f"WRITE {key}: {frame.shape}, "
-                f"{frame.index.min().date()}..{frame.index.max().date()}",
+                f"WRITE {key}: {frame.shape}, {frame.index.min().date()}..{frame.index.max().date()}",
                 flush=True,
             )
     return 0

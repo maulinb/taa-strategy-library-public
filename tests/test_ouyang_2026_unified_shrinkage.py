@@ -39,9 +39,7 @@ def test_m_and_k_match_paper_equations_26_to_31():
     a_inv = np.linalg.inv(sigma + lam * np.eye(n))
     zeta = np.trace(sigma @ a_inv) / t
     correction = 1.0 - zeta
-    m_expected = np.array(
-        [mu @ a_inv @ mu - zeta / correction, one @ a_inv @ mu, one @ mu / n]
-    )
+    m_expected = np.array([mu @ a_inv @ mu - zeta / correction, one @ a_inv @ mu, one @ mu / n])
     k_expected = np.array(
         [
             [
@@ -93,9 +91,7 @@ def test_unified_component_moments_are_finite_and_symmetric():
 )
 def test_feasible_rules_return_finite_weights_at_target_vol(method):
     x = _returns(t=120, n=8)
-    weights, diagnostics = unified_shrinkage_weights(
-        x, method=method, target_volatility=0.04, return_diagnostics=True
-    )
+    weights, diagnostics = unified_shrinkage_weights(x, method=method, target_volatility=0.04, return_diagnostics=True)
     assert list(weights.index) == list(x.columns)
     assert np.isfinite(weights.to_numpy()).all()
     if method in {"mean", "weight"}:
@@ -113,9 +109,7 @@ def test_feasible_rules_return_finite_weights_at_target_vol(method):
 
 def test_projected_unified_cov_has_nonnegative_mean_and_weight_shrinkage():
     x = _returns(t=120, n=8)
-    _, diagnostics = unified_shrinkage_weights(
-        x, method="unified_cov", target_volatility=None, return_diagnostics=True
-    )
+    _, diagnostics = unified_shrinkage_weights(x, method="unified_cov", target_volatility=None, return_diagnostics=True)
     assert diagnostics["lambda_2"] >= 0
     assert diagnostics["lambda_3"] >= 0
 
@@ -144,9 +138,7 @@ def test_covariance_and_unified_cov_work_when_assets_exceed_observations():
 
 def test_rolling_weights_use_only_trailing_window_and_are_decision_date_weights():
     x = _returns(t=70, n=5)
-    weights = rolling_unified_shrinkage_weights(
-        x, window=40, method="covariance", target_volatility=0.04
-    )
+    weights = rolling_unified_shrinkage_weights(x, window=40, method="covariance", target_volatility=0.04)
     assert len(weights) == 31
     assert weights.index[0] == x.index[39]
     changed_future = x.copy()
@@ -167,30 +159,16 @@ def test_mean_and_weight_shrinkage_lambdas_match_equations_23_and_25():
     sigma_inv_mu = np.linalg.solve(sigma, mu)
     sigma_inv_one = np.linalg.solve(sigma, one)
     mu_g = float(one @ sigma_inv_mu / (one @ sigma_inv_one))
-    psi2 = float(
-        (1.0 - eta)
-        * (mu - mu_g * one)
-        @ np.linalg.solve(sigma, mu - mu_g * one)
-        - eta
-    )
+    psi2 = float((1.0 - eta) * (mu - mu_g * one) @ np.linalg.solve(sigma, mu - mu_g * one) - eta)
     expected_mean = eta * mu_g / psi2
     theta2 = float((1.0 - eta) * (mu @ sigma_inv_mu) - eta)
     one_mu = float(one @ mu)
     one_sigma_one = float(one @ sigma @ one)
-    expected_weight = (
-        n * eta * (theta2 * one_mu + one_mu)
-        / ((1.0 - eta) * theta2 * one_sigma_one - one_mu**2)
-    )
-    _, mean_diag = unified_shrinkage_weights(
-        x, method="mean", target_volatility=None, return_diagnostics=True
-    )
-    _, weight_diag = unified_shrinkage_weights(
-        x, method="weight", target_volatility=None, return_diagnostics=True
-    )
+    expected_weight = n * eta * (theta2 * one_mu + one_mu) / ((1.0 - eta) * theta2 * one_sigma_one - one_mu**2)
+    _, mean_diag = unified_shrinkage_weights(x, method="mean", target_volatility=None, return_diagnostics=True)
+    _, weight_diag = unified_shrinkage_weights(x, method="weight", target_volatility=None, return_diagnostics=True)
     assert mean_diag["lambda_2"] == pytest.approx(expected_mean, rel=1e-10, abs=1e-12)
-    assert weight_diag["lambda_3"] == pytest.approx(
-        expected_weight, rel=1e-10, abs=1e-12
-    )
+    assert weight_diag["lambda_3"] == pytest.approx(expected_weight, rel=1e-10, abs=1e-12)
 
 
 @pytest.mark.parametrize("method", ["mean", "weight"])
@@ -216,7 +194,6 @@ def test_rolling_weights_can_enforce_paper_common_warmup():
     )
     assert len(weights) == 21
     assert weights.index[0] == x.index[49]
-
 
 
 def test_turnover_accounts_for_weight_drift_before_rebalance():
@@ -259,35 +236,25 @@ def test_rejects_invalid_data_and_method():
 @pytest.mark.parametrize("method", ["unified", "unified_raw"])
 def test_unified_covariance_objective_diagnostic_uses_selected_lambda(method):
     x = _returns(t=120, n=8)
-    _, diagnostics = unified_shrinkage_weights(
-        x, method=method, target_volatility=None, return_diagnostics=True
-    )
+    _, diagnostics = unified_shrinkage_weights(x, method=method, target_volatility=None, return_diagnostics=True)
     expected = _covariance_objective(
         x.mean().to_numpy(),
         x.cov().to_numpy(),
         diagnostics["lambda_1"],
         len(x),
     )
-    assert diagnostics["covariance_objective"] == pytest.approx(
-        expected, rel=1e-10, abs=1e-12
-    )
+    assert diagnostics["covariance_objective"] == pytest.approx(expected, rel=1e-10, abs=1e-12)
 
 
 def test_turnover_drift_includes_residual_risk_free_sleeve():
     dates = pd.date_range("2021-01-31", periods=2, freq="ME")
-    total = pd.DataFrame(
-        {"A": [0.0, 0.10], "B": [0.0, -0.05]}, index=dates
-    )
+    total = pd.DataFrame({"A": [0.0, 0.10], "B": [0.0, -0.05]}, index=dates)
     rf = pd.Series([0.0, 0.01], index=dates)
     excess = total.sub(rf, axis=0)
     prior = np.array([0.60, 0.20])
     portfolio_return = 0.01 + float(prior @ excess.loc[dates[1]].to_numpy())
-    drifted = prior * (1.0 + total.loc[dates[1]].to_numpy()) / (
-        1.0 + portfolio_return
-    )
-    weights = pd.DataFrame(
-        [prior, drifted], index=dates, columns=["A", "B"]
-    )
+    drifted = prior * (1.0 + total.loc[dates[1]].to_numpy()) / (1.0 + portfolio_return)
+    weights = pd.DataFrame([prior, drifted], index=dates, columns=["A", "B"])
 
     turnover = paper_turnover(total, excess, weights, rf)
 
@@ -297,26 +264,18 @@ def test_turnover_drift_includes_residual_risk_free_sleeve():
 
 def test_equal_weight_benchmark_is_volatility_targeted_and_causal():
     x = _returns(t=70, n=8)
-    weights = rolling_equal_weight_benchmark(
-        x, window=40, min_history=60, target_volatility=0.04
-    )
+    weights = rolling_equal_weight_benchmark(x, window=40, min_history=60, target_volatility=0.04)
     assert len(weights) == 11
     assert weights.index[0] == x.index[59]
     assert np.isfinite(weights.to_numpy()).all()
     assert (weights > 0).all().all()
-    np.testing.assert_allclose(
-        weights.iloc[0].to_numpy(), np.full(8, weights.iloc[0, 0])
-    )
+    np.testing.assert_allclose(weights.iloc[0].to_numpy(), np.full(8, weights.iloc[0, 0]))
     changed_future = x.copy()
     changed_future.iloc[60:] += 0.5
-    changed = rolling_equal_weight_benchmark(
-        changed_future, window=40, min_history=60, target_volatility=0.04
-    )
+    changed = rolling_equal_weight_benchmark(changed_future, window=40, min_history=60, target_volatility=0.04)
     pd.testing.assert_frame_equal(weights.iloc[:1], changed.iloc[:1])
     covariance = x.iloc[20:60].cov().to_numpy()
-    actual_vol = float(
-        np.sqrt(weights.iloc[0].to_numpy() @ covariance @ weights.iloc[0].to_numpy())
-    )
+    actual_vol = float(np.sqrt(weights.iloc[0].to_numpy() @ covariance @ weights.iloc[0].to_numpy()))
     assert actual_vol == pytest.approx(0.04, rel=1e-10)
 
 
@@ -331,12 +290,8 @@ def test_international_archive_discovery_matches_region_and_construction():
       and Investment</td><td><a href="ftp/japan_opinv.zip">TXT</a></td></tr>
     </table>
     """
-    assert discover_archive("europe", "size_bm_op", html).endswith(
-        "/ftp/europe_bmop.zip"
-    )
-    assert discover_archive("japan", "size_op_inv", html).endswith(
-        "/ftp/japan_opinv.zip"
-    )
+    assert discover_archive("europe", "size_bm_op", html).endswith("/ftp/europe_bmop.zip")
+    assert discover_archive("japan", "size_op_inv", html).endswith("/ftp/japan_opinv.zip")
     with pytest.raises(RuntimeError, match="exactly one"):
         discover_archive("north_america", "size_bm_op", html)
 
@@ -392,9 +347,7 @@ def test_international_replication_grid_has_168_feasible_cases():
     )
 
     cases_per_construction = sum(
-        (len(available_methods_for_window(window, n_assets=128)) + 1)
-        * len(PAPER_COSTS_BPS)
-        for window in PAPER_WINDOWS
+        (len(available_methods_for_window(window, n_assets=128)) + 1) * len(PAPER_COSTS_BPS) for window in PAPER_WINDOWS
     )
     assert cases_per_construction == 84
     assert cases_per_construction * 2 == 168
@@ -411,8 +364,7 @@ def test_us_replication_grid_has_180_feasible_cases():
     )
 
     cases_per_dataset = sum(
-        (len(available_methods_for_window(window)) + 1) * len(PAPER_COSTS_BPS)
-        for window in PAPER_WINDOWS
+        (len(available_methods_for_window(window)) + 1) * len(PAPER_COSTS_BPS) for window in PAPER_WINDOWS
     )
     assert cases_per_dataset == 90
     assert cases_per_dataset * len(DATASETS) == 180
@@ -472,12 +424,8 @@ def test_scale_relative_lambda_bound_sensitivity_is_applied(method, multipliers)
     )
     average_variance = float(np.trace(x.cov().to_numpy()) / x.shape[1])
     base_lower = max(average_variance * 1e-7, 1e-6)
-    assert diagnostics["lambda_1_lower_bound"] == pytest.approx(
-        base_lower * multipliers[0]
-    )
-    assert diagnostics["lambda_1_upper_bound"] == pytest.approx(
-        0.01 * multipliers[1]
-    )
+    assert diagnostics["lambda_1_lower_bound"] == pytest.approx(base_lower * multipliers[0])
+    assert diagnostics["lambda_1_upper_bound"] == pytest.approx(0.01 * multipliers[1])
     assert diagnostics["lambda_1_lower_bound"] <= diagnostics["lambda_1"]
     assert diagnostics["lambda_1"] <= diagnostics["lambda_1_upper_bound"]
 
