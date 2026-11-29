@@ -63,23 +63,38 @@ In code, `optimal_combining_coefficient` returns (	ilde c_t/gamma), i.e. the dir
 
 **Latest focused workflow: passed.** The French source build succeeded with 1,197 monthly observations (January 1927–September 2026), ten columns, and zero sentinel cells. The source identifies its vintage as the 202609 CRSP database.
 
-- 15/15 mathematical tests passed, including Eq. 23's incomplete-beta adjustment, the GMV limit, full-investment identity, sample-size restrictions, causal trailing window, one-month execution lag, and Eq. 60 drift-adjusted turnover.
+- 17/17 mathematical tests passed, covering Eq. 23's incomplete-beta adjustment, the sample frontier-slope statistic, the GMV limit, full-investment identity, sample-size restrictions, causal trailing window, one-month execution lag, Eq. 60 drift-adjusted turnover, and transaction-cost timing.
 - The Algo wrapper passed for all five paper windows. Every OOS weight vector summed to one within 1e-8, and each signal was applied to the following month.
 - OOS results on the 202609-vintage French data, Jan 1927–Dec 2018:
 
 | Window | OOS months | Monthly CER | Monthly Sharpe | Eq. 60 turnover | CAGR | MaxDD |
 |---:|---:|---:|---:|---:|---:|---:|
-| 120 | 984 | 0.00914 | 0.2446 | 1.9941 | 31.75% | -68.24% |
-| 240 | 864 | 0.01113 | 0.2641 | 1.5496 | 35.37% | -75.98% |
-| 360 | 744 | 0.00751 | 0.2330 | 1.3715 | 30.19% | -93.48% |
-| 480 | 624 | 0.00469 | 0.2121 | 1.2328 | 27.30% | -95.22% |
-| 600 | 504 | 0.00359 | 0.2046 | 1.2387 | 23.81% | -97.51% |
+| 120 | 984 | 0.00914 | 0.2446 | 1.9897 | 31.75% | -68.24% |
+| 240 | 864 | 0.01113 | 0.2641 | 1.5447 | 35.37% | -75.98% |
+| 360 | 744 | 0.00751 | 0.2330 | 1.3652 | 30.19% | -93.48% |
+| 480 | 624 | 0.00469 | 0.2121 | 1.2263 | 27.30% | -95.22% |
+| 600 | 504 | 0.00359 | 0.2046 | 1.2215 | 23.81% | -97.51% |
 
-For the paper's 10-momentum-portfolio, T=120, gamma=3, zero-cost baseline, the reported KWZ row targets are monthly CER 0.0098, monthly Sharpe 0.2521, and Eq. 60 turnover 2.0157. These values are transcribed from the paper's Tables 1–3 in an [independent reproducibility notebook](https://rstudio-pubs-static.s3.amazonaws.com/989323_3776e6dc46024c6bad3f49c0740eee44.html); treat that page as a secondary table transcription, not as the implementation source. Our corresponding results (0.00914, 0.2446, 1.9941) are within approximately 6.7%, 3.0%, and 1.1%, respectively. The current 202609 CRSP vintage differs from the original paper vintage, so this is a close validation, not an exact historical-vintage replication.
+For the paper's 10-momentum-portfolio, T=120, gamma=3, zero-cost baseline, the reported KWZ row targets are monthly CER 0.0098, monthly Sharpe 0.2521, and Eq. 60 turnover 2.0157. These values are transcribed from the paper's Tables 1–3 in an [independent reproducibility notebook](https://rstudio-pubs-static.s3.amazonaws.com/989323_3776e6dc46024c6bad3f49c0740eee44.html); treat that page as a secondary table transcription, not as the implementation source. Our corresponding results (0.00914, 0.2446, 1.9897) are within approximately 6.7%, 3.0%, and 1.3%, respectively.
 
-The strategy is an unconstrained, risky-only mean-variance allocation and can use substantial shorting/leverage. The very large drawdowns above make clear that it is **not** a low-drawdown tactical-allocation strategy in its current form. No production registration is proposed.
+### Transaction-cost validation
 
-This validates the implementable rule, source-data builder, and Algo integration on the 10 momentum-decile sample. It does **not** reproduce all eight empirical datasets, simulation designs, or transaction-cost sensitivity tables. Full-paper replication remains outstanding; no full-CI promotion gate is being claimed.
+The official online appendix reports 10, 20, and 50 bps cases for the relevant 120- and 240-month windows. The implementation computes Eq. 60 turnover from drifted positions, charges the full L1 traded-weight amount at the specified bps rate, and deducts that cost from the following month's return.
+
+| Window | Cost | Monthly CER | Monthly Sharpe |
+|---:|---:|---:|---:|
+| 120 | 10 bps | 0.00717 | 0.2258 |
+| 120 | 20 bps | 0.00517 | 0.2069 |
+| 120 | 50 bps | -0.00093 | 0.1495 |
+| 240 | 10 bps | 0.00955 | 0.2493 |
+| 240 | 20 bps | 0.00796 | 0.2344 |
+| 240 | 50 bps | 0.00310 | 0.1897 |
+
+Official appendix checks: h=120, gamma=3, 10 bps reports CER 0.0078 and Sharpe 0.2335 (Tables IA.19 and IA.23); h=120, gamma=3, 50 bps reports CER -0.0003 (Table IA.27); h=240, gamma=3, 20 bps reports CER 0.0077 (Table IA.13). The implementation is close but not exact; the newer 202609 CRSP vintage is a known difference. See the [official online appendix](https://pubsonline.informs.org/doi/suppl/10.1287/mnsc.2021.3989/suppl_file/mnsc.2021.3989.sm1.pdf).
+
+The strategy is an unconstrained, risky-only mean-variance allocation and can use substantial shorting/leverage. For h=120, mean gross leverage is 11.7x and the maximum is 36.1x; maximum drawdown is -68.24%. Longer windows also produce extreme drawdowns (down to -97.51%). This is **not** a low-drawdown tactical-allocation strategy in its current form. No production registration is proposed.
+
+This validates the core sample-covariance optimal-combining rule, source-data builder, Algo integration, Eq. 60 turnover, and 10/20/50 bps cost mechanics on the 10 momentum-decile sample. It does **not** implement the paper's other optimal-combining variants using Ledoit–Wolf 2004, Ledoit–Wolf 2017, or the MacKinlay–Pastor single-factor covariance structure; nor does it reproduce all eight empirical datasets or the MVN, t(5), and block-bootstrap simulation designs. Full-paper replication remains outstanding. Strict Ruff is being rerun after a test-import formatting fix; no full-CI promotion gate is being claimed.
 
 ## Files
 
