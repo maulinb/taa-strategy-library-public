@@ -50,7 +50,7 @@ Existing code:
 - research/sandbox/sandbox_strategy_zhou_ssrn1656460.py
 - tests/test_zhou_ssrn1656460_sandbox.py
 
-The existing module implements the binary MA timing rule, five horizons, prior-close execution, MAP return differences, CAPM/FF3/FF3+UMD regressions, Newey–West HAC inference, transition-only transaction costs, holding/trading diagnostics, and break-even cost estimates. The public-data size-decile proxy builder is separate from the primary CRSP volatility-decile input contract. The remaining major gaps are the original equal-weighted CRSP volatility-decile source panel, exact ex-dividend price indices, full table-level reconciliation, TM/HM and conditional-model diagnostics, and subperiod reports.
+The existing module implements the binary MA timing rule, five horizons, prior-close execution, MAP return differences, CAPM/FF3/FF3+UMD regressions, Newey–West HAC inference, transition-only transaction costs, holding/trading diagnostics, and break-even cost estimates. The public-data size-decile proxy builder is separate from the primary CRSP volatility-decile input contract. The remaining major gaps are the original equal-weighted CRSP volatility-decile source panel, exact ex-dividend price indices, full table-level reconciliation, and the paper's conditional FF3/business-cycle interaction models. TM/HM regressions and 10-day subperiod reports are now implemented and tested on the size-decile proxy.
 
 ## Implementation sequence
 
@@ -59,7 +59,7 @@ The existing module implements the binary MA timing rule, five horizons, prior-c
 3. Preserve separate price-signal and total-return series when exact CRSP price indexes are available. For the French proxy, explicitly label the total-return-index signal approximation.
 4. Implement daily MAPs and CAPM, FF3 and FF3+UMD OLS regressions with Newey–West HAC standard errors. The paper's exact HAC lag truncation is not pinned down in the extracted text; document the chosen lag.
 5. Add the paper's transition-only transaction-cost formula, holding-day/trading-frequency statistics, and break-even cost calculation. Reconcile the latter directly against Table VI before claiming exact reproduction.
-6. Add TM/HM timing regressions and split-sample outputs after the core tables are stable.
+6. **Completed on the size-decile proxy:** TM/HM timing regressions and 10-day split-sample outputs are implemented, tested, and reported. Next compare Tables V, VII, and VIII once the primary CRSP volatility-decile panel is available.
 7. Keep all code in research/sandbox/; no production registry changes until the full paper's primary equal-weighted volatility-decile experiment is reproduced or the remaining data limitation is explicit.
 
 ## Acceptance gate
