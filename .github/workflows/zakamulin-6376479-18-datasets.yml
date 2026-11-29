@@ -10,6 +10,7 @@ on:
       - "data/ensure_cache.py"
       - "research/sandbox/zakamulin_regime_optimal_18_datasets.py"
       - "tests/test_zakamulin_regime_optimal_18_datasets.py"
+      - "tests/test_french_ni_expanded_archive.py"
       - ".github/workflows/zakamulin-6376479-18-datasets.yml"
 
 permissions:
