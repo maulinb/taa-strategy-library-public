@@ -276,3 +276,9 @@ Do not silently change the optimizer or loosen the [0,1] constraint. Next diagno
 4. Whether using the proxy panel's July 1926 start, Dow/S&P splice, and reconstructed dividend series changes the sign/magnitude of m1-m2 enough to explain the boundary solution.
 
 The successful artifact's causal proxy results and live SPY results remain valid for their explicitly described inputs, but the full-sample GMA-vs-pure-MA comparison must be marked **not replicated** until this is resolved. The Table 1 target values above are benchmark values, not a claim that the current implementation has reproduced them.
+
+### 2026-11-29 rolling-GARCH window sensitivity — result
+
+Workflow [46267694314](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46267694314) passed focused tests, proxy rebuild, backtest, and the three-window sensitivity audit. For the 200-day / gamma-4 row, GMA remains identical to pure MA under 756-, 1,260-, and 1,890-session GARCH windows (refit every 21 sessions): 10.1701% annualized mean, 11.3736% volatility, 0.6075 Sharpe, -42.0216% MaxDD; sell exposure 0, buy exposure 1. The unconstrained fixed coefficient stays near -0.125 to -0.128 and the momentum coefficient near 1.181 to 1.187. This confirms the boundary solution is not driven by the chosen GARCH window. The fixed comparator remains approximately 6.15–6.19% mean, 7.32–7.41% volatility, 0.395 Sharpe, and -48.2% to -48.6% MaxDD.
+
+Conclusion: stop varying the GARCH window as the primary explanation. Next isolate the exact paper constraint/parameterization and proxy-data moment construction. Keep the [0,1] state-exposure constraint intact until the primary source supports a different interpretation. This remains a proxy diagnostic, not a numerical replication.
