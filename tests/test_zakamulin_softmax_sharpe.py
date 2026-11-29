@@ -102,3 +102,19 @@ def test_missing_asset_window_does_not_get_imputed():
     idx = pd.date_range("2000-01-31", periods=4, freq="ME")
     r = pd.DataFrame({"A": [.01, .02, .03, .04], "B": [.02, np.nan, .01, .03]}, index=idx)
     assert build_decision_weights(r, window=3).isna().all().all()
+
+def test_nonuniform_prior_enters_softmax_as_kl_reference_distribution():
+    sr = pd.Series({"A": 0.10, "B": 0.20, "C": -0.05})
+    prior = pd.Series({"A": 0.60, "B": 0.30, "C": 0.10})
+    theta = 25.0
+    got = softmax_sharpe_weights(sr, theta, prior)
+    expected_logits = np.log(prior) + theta * sr
+    expected = np.exp(expected_logits - expected_logits.max())
+    expected /= expected.sum()
+    np.testing.assert_allclose(got.loc[prior.index], expected, rtol=1e-12, atol=1e-12)
+    # Pairwise odds expose the prior-times-exponential structure directly.
+    assert np.isclose(
+        got["B"] / got["A"],
+        (prior["B"] / prior["A"]) * np.exp(theta * (sr["B"] - sr["A"])),
+    )
+
