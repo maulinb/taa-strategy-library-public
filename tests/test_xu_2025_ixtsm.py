@@ -138,6 +138,10 @@ def test_transaction_cost_is_applied_and_reduces_wealth():
     net = IXTSM2025(lookback=1, holding_period=3, transaction_cost=0.005).run(panel)
     assert net.total_wealth < gross.total_wealth
     assert net.transaction_costs.sum() > 0.0
+    # Custom execution costs must flow through all portfolio-level return
+    # analytics and preserve the asset-return attribution identity.
+    assert (net.r_ex_cash <= gross.r_ex_cash + 1e-12).all()
+    assert np.allclose(net.asset_r.sum(axis=1), net.r, atol=1e-10)
     month_ends = set(panel.groupby(panel.index.to_period("M")).tail(1).index)
     non_month_end = [dt for dt in panel.index if dt not in month_ends]
     assert (net.transaction_costs.loc[non_month_end] <= 1e-12).all()
@@ -160,3 +164,20 @@ def test_official_yahoo_gsci_ticker_and_bil_cash_aliases_are_accepted():
     assert {"SPY", "METALS", "CASH"}.issubset(prepared.columns)
     assert prepared["METALS"].equals(raw["^SPGSIN"])
     assert prepared["CASH"].equals(raw["BIL"])
+
+
+
+def test_short_weight_can_drift_beyond_one_between_monthly_rebalances():
+    # A short's notional as a fraction of NAV can exceed 100% after adverse
+    # price movement before the next scheduled rebalance. Do not silently
+    # clip this self-financing drift back to -1; that would create trades.
+    idx = pd.bdate_range("2015-01-02", periods=1500)
+    rng = np.random.default_rng(42)
+    spy = 100.0 * np.exp(np.cumsum(rng.normal(0.00025, 0.01, len(idx))))
+    metals = 100.0 * np.exp(np.cumsum(rng.normal(0.0001, 0.012, len(idx))))
+    cash = 100.0 * np.exp(np.cumsum(np.full(len(idx), 0.00003)))
+    panel = pd.DataFrame({"SPY": spy, "METALS": metals, "CASH": cash}, index=idx)
+    weights, _ = build_daily_weights(panel, 1, 3)
+    assert np.allclose(weights.sum(axis=1), 1.0)
+    assert weights["SPY"].min() < -1.0
+    assert (weights["CASH"] >= 0.0).all()
