@@ -14,7 +14,8 @@ from research.sandbox.sandbox_strategy_zhou_ssrn1656460 import (
     moving_average_signal, performance, run_sensitivity, timing_weights,
     timing_strategy_frame, holding_diagnostics, hac_alpha, run_factor_sensitivity,
     run_subperiod_sensitivity, conditional_ff3_hac,
-    run_conditional_factor_sensitivity,
+    run_conditional_factor_sensitivity, lagged_up_market_dummy,
+    state_dependent_ff3_hac, run_state_factor_sensitivity,
 )
 
 
@@ -248,6 +249,43 @@ class TestZhouSSRN1656460(unittest.TestCase):
                          list(PAPER_LOOKBACKS))
         self.assertIn("z_mkt_SentimentChange_gamma", out.columns)
         self.assertTrue(np.isfinite(out["alpha_ann"]).all())
+
+    def test_up_market_state_uses_only_prior_year_returns(self):
+        idx = pd.bdate_range("2000-01-03", periods=600)
+        market = pd.Series(0.001, index=idx)
+        state = lagged_up_market_dummy(market, lookback=252)
+        self.assertTrue(state.iloc[:252].isna().all())
+        self.assertEqual(state.iloc[252], 1.0)
+        changed = market.copy()
+        changed.iloc[400] = -0.9
+        changed_state = lagged_up_market_dummy(changed, lookback=252)
+        # A change at t cannot affect the state assigned to t itself.
+        self.assertEqual(state.iloc[400], changed_state.iloc[400])
+        self.assertNotEqual(state.iloc[401], changed_state.iloc[401])
+
+    def test_state_dependent_ff3_regression_and_horizon_wrapper(self):
+        rng = np.random.default_rng(2013)
+        idx = pd.bdate_range("2001-01-02", periods=900)
+        market = pd.Series(rng.normal(0.0002, 0.01, len(idx)), index=idx)
+        smb = pd.Series(rng.normal(0.0, 0.005, len(idx)), index=idx)
+        hml = pd.Series(rng.normal(0.0, 0.005, len(idx)), index=idx)
+        state = pd.Series((np.arange(len(idx)) % 3 == 0).astype(float), index=idx)
+        noise = rng.normal(0.0, 0.0003, len(idx))
+        y = 0.0001 + 0.2 * market - 0.1 * smb + 0.05 * hml + 0.001 * state + noise
+        factors = pd.DataFrame(
+            {"Mkt-RF": market, "SMB": smb, "HML": hml}, index=idx
+        )
+        result = state_dependent_ff3_hac(y, factors, state, maxlags=5)
+        self.assertGreater(result["StateDummy_beta"], 0.0)
+        self.assertTrue(np.isfinite(result["StateDummy_t"]))
+
+        p = panel(700)
+        p["Mkt-RF"], p["SMB"], p["HML"] = market.iloc[:700].values, smb.iloc[:700].values, hml.iloc[:700].values
+        p["NBER_Recession"] = state.iloc[:700].values
+        out = run_state_factor_sensitivity(p, ["NBER_Recession"])
+        self.assertEqual(list(out.index.get_level_values("lookback")),
+                         list(PAPER_LOOKBACKS))
+        self.assertTrue(np.isfinite(out["NBER_Recession_state_beta"]).all())
 
     def test_metrics_include_initial_wealth_in_drawdown(self):
         stats = performance(pd.Series([-0.10, 0.10]))
