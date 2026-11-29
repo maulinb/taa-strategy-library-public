@@ -23,7 +23,7 @@ def _synthetic_panel():
             "BIL": 100 * (1.00005 ** t),
             "RSST": 100 * (1.0018 ** t),
             "DBPG.DE": 100 * (1.0020 ** t),
-            "WTMF": 100 * (1.0007 ** t),
+            "DBMF.L": 100 * (1.0007 ** t),
         },
         index=idx,
     )
@@ -42,7 +42,7 @@ def test_registry_modes_and_risk_on_weights():
     eu = HAAReturnStacking.from_registry("haa_rsst_ucits")
     eu_w = eu._compute_monthly_weights(panel).dropna(how="all")
     assert np.allclose(eu_w["DBPG.DE"], 0.5)
-    assert np.allclose(eu_w["WTMF"], 0.5)
+    assert np.allclose(eu_w["DBMF.L"], 0.5)
 
 
 def test_canary_flip_moves_to_best_defensive_asset():
