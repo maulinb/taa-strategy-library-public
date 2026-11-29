@@ -46,5 +46,7 @@ jobs:
             research/sandbox/results/zakamulin_4217513_theoretical_weights.csv
             research/sandbox/results/zakamulin_4217513_us_oos.csv
             research/sandbox/results/zakamulin_4217513_us_oos_weights.csv
+            research/sandbox/results/zakamulin_4217513_us_acf_diagnostic.csv
+            research/sandbox/results/zakamulin_4217513_us_acf_diagnostic_weights.csv
           if-no-files-found: error
           retention-days: 90
