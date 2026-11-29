@@ -100,12 +100,29 @@ def _covariance_objective(mu: np.ndarray, sigma: np.ndarray, lam: float, t: int)
 
 
 def _select_covariance_lambda(mu, sigma, t, grid_size=121):
-    """Maximize the Eq. (28) sample analogue over positive ridge intensity."""
+    """Maximize Eq. (28); diagonalize Sigma once for a fast scalar search."""
     scale = float(np.trace(sigma) / len(mu))
     if not np.isfinite(scale) or scale <= 0:
         raise ValueError("sample covariance has non-positive average variance")
+    eigenvalues, eigenvectors = np.linalg.eigh(sigma)
+    eigenvalues = np.maximum(eigenvalues, 0.0)
+    projected_mean = eigenvectors.T @ mu
+
+    def objective(log_lambda):
+        lam = float(np.exp(log_lambda))
+        denominator = eigenvalues + lam
+        zeta = float(np.sum(eigenvalues / denominator) / t)
+        if not np.isfinite(zeta) or zeta >= 1.0:
+            return -np.inf
+        correction = 1.0 - zeta
+        numerator = float(np.sum(projected_mean**2 / denominator) - zeta / correction)
+        variance = float(np.sum(eigenvalues * projected_mean**2 / denominator**2)) / correction**2
+        if variance <= 0.0 or not np.isfinite(variance):
+            return -np.inf
+        return numerator / np.sqrt(variance)
+
     log_grid = np.linspace(np.log(scale * 1e-7), np.log(scale * 1e4), grid_size)
-    values = np.array([_covariance_objective(mu, sigma, float(np.exp(v)), t) for v in log_grid])
+    values = np.array([objective(value) for value in log_grid])
     if not np.isfinite(values).any():
         raise ValueError("no finite covariance-shrinkage objective on search grid")
     best = int(np.nanargmax(values))
@@ -115,14 +132,14 @@ def _select_covariance_lambda(mu, sigma, t, grid_size=121):
         log_lambda = float(log_grid[best])
     else:
         result = minimize_scalar(
-            lambda z: -_covariance_objective(mu, sigma, float(np.exp(z)), t),
+            lambda value: -objective(value),
             bounds=(lo, hi),
             method="bounded",
             options={"xatol": 1e-8, "maxiter": 200},
         )
         log_lambda = float(result.x) if result.success else float(log_grid[best])
     lam = float(np.exp(log_lambda))
-    return lam, _covariance_objective(mu, sigma, lam, t)
+    return lam, objective(log_lambda)
 
 
 def unified_shrinkage_weights(
