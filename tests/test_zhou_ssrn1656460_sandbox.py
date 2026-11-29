@@ -13,7 +13,8 @@ from research.sandbox.sandbox_strategy_zhou_ssrn1656460 import (
     PAPER_LOOKBACKS, VolatilityDecileMATiming, daily_strategy_returns,
     moving_average_signal, performance, run_sensitivity, timing_weights,
     timing_strategy_frame, holding_diagnostics, hac_alpha, run_factor_sensitivity,
-    run_subperiod_sensitivity,
+    run_subperiod_sensitivity, conditional_ff3_hac,
+    run_conditional_factor_sensitivity,
 )
 
 
@@ -201,6 +202,52 @@ class TestZhouSSRN1656460(unittest.TestCase):
         self.assertEqual(out.loc["recent", "start"], "2004-01-02")
         self.assertTrue(np.isfinite(out["ff3_alpha_ann"]).all())
         self.assertTrue(np.isfinite(out["hm_gamma_mkt_t"]).all())
+
+    def test_conditional_ff3_uses_prior_observation_only(self):
+        rng = np.random.default_rng(1656460)
+        idx = pd.bdate_range("2000-01-03", periods=1200)
+        market = pd.Series(rng.normal(0.0002, 0.01, len(idx)), index=idx)
+        smb = pd.Series(rng.normal(0.0, 0.006, len(idx)), index=idx)
+        hml = pd.Series(rng.normal(0.0, 0.006, len(idx)), index=idx)
+        z = pd.Series(rng.normal(0.0, 1.0, len(idx)), index=idx)
+        z_lag = z.shift(1)
+        noise = pd.Series(rng.normal(0.0, 0.0003, len(idx)), index=idx)
+        y = (
+            0.0001 + 0.2 * market - 0.1 * smb + 0.05 * hml
+            + 0.0004 * z_lag + 0.0007 * z_lag * market + noise
+        )
+        factors = pd.DataFrame(
+            {"Mkt-RF": market, "SMB": smb, "HML": hml}, index=idx
+        )
+        conditioning = pd.DataFrame({"SentimentChange": z}, index=idx)
+        result = conditional_ff3_hac(y, factors, conditioning, maxlags=5)
+        self.assertGreater(result["Z:SentimentChange_beta"], 0.0)
+        self.assertGreater(result["ZxMkt:SentimentChange_beta"], 0.0)
+        self.assertTrue(np.isfinite(result["ZxMkt:SentimentChange_t"]))
+
+        # Changing the last same-day Z value cannot alter the sample regression:
+        # after the required one-row lag, that observation has no later return.
+        changed = conditioning.copy()
+        changed.iloc[-1, 0] += 1000.0
+        changed_result = conditional_ff3_hac(y, factors, changed, maxlags=5)
+        for key in ["alpha_ann", "Z:SentimentChange_beta",
+                    "ZxMkt:SentimentChange_beta", "ZxMkt:SentimentChange_t"]:
+            self.assertAlmostEqual(result[key], changed_result[key], places=12)
+
+    def test_conditional_ff3_sensitivity_reports_all_ma_horizons(self):
+        p = panel(700)
+        rng = np.random.default_rng(42)
+        p["Mkt-RF"] = rng.normal(0.0002, 0.01, len(p))
+        p["SMB"] = rng.normal(0.0, 0.005, len(p))
+        p["HML"] = rng.normal(0.0, 0.005, len(p))
+        p["SentimentChange"] = rng.normal(0.0, 1.0, len(p))
+        out = run_conditional_factor_sensitivity(
+            p, ["SentimentChange"], asset_col="DECILE_10"
+        )
+        self.assertEqual(list(out.index.get_level_values("lookback")),
+                         list(PAPER_LOOKBACKS))
+        self.assertIn("z_mkt_SentimentChange_gamma", out.columns)
+        self.assertTrue(np.isfinite(out["alpha_ann"]).all())
 
     def test_metrics_include_initial_wealth_in_drawdown(self):
         stats = performance(pd.Series([-0.10, 0.10]))
