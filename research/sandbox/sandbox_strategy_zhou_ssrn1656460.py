@@ -784,10 +784,22 @@ def main() -> None:
             print("\nSTATE-DEPENDENT FF3 (TABLE X): %s" % decile)
             print(
                 run_state_factor_sensitivity(
-                    panel, state_columns, decile,
+                    panel,
+                    state_columns,
+                    decile,
                     price_col=signal_price_col,
                 ).round(4).to_string()
             )
+            for state_name in state_columns:
+                umd_result = state_dependent_ff3_hac(
+                    panel["Mom"],
+                    panel.loc[:, ["Mkt-RF", "SMB", "HML"]],
+                    panel[state_name],
+                )
+                print(
+                    "UMD dependent on FF3 + %s: %s"
+                    % (state_name, umd_result)
+                )
 
 
 if __name__ == "__main__":
