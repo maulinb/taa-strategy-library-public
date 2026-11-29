@@ -273,15 +273,15 @@ def build_nber_recession(
 ) -> pd.Series:
     """Construct monthly recession states from official NBER peak/trough months.
 
-    NBER peak and trough months are both included in the recession state:
-    recession begins in the peak month and ends in the trough month, inclusive.
-    This is retrospective, not a real-time tradable predictor.
+    The peak month is the final expansion month; recession begins the following
+    month and ends in the trough month, inclusive. This is retrospective, not
+    a real-time tradable predictor.
     """
     index = pd.date_range(start_date, end_date, freq="MS")
     state = pd.Series(0.0, index=index, name="NBER_Recession")
     for peak, trough in NBER_PEAK_TROUGH:
-        first_recession_month = pd.Timestamp(peak).to_period("M").to_timestamp()
-        last_recession_month = pd.Timestamp(trough).to_period("M").to_timestamp()
+        first_recession_month = pd.Timestamp(peak) + pd.offsets.MonthBegin(1)
+        last_recession_month = pd.Timestamp(trough)
         state.loc[
             (state.index >= first_recession_month)
             & (state.index <= last_recession_month)
