@@ -56,15 +56,20 @@ def test_recursive_aic_forecasts_are_invariant_to_future_data_changes():
 
 
 def test_first_recursive_forecast_uses_initial_window_and_next_month_target():
-    index = pd.date_range("1927-01-31", periods=245, freq="ME")
+    raw_index = pd.date_range("1926-12-31", periods=246, freq="ME")
+    target_index = raw_index[1:]
     rng = np.random.default_rng(1951933)
-    raw_predictor = pd.Series(rng.normal(size=len(index)), index=index)
-    # At target month t, the supplied predictor is the value known at t-1.
-    predictors = pd.DataFrame({"MKT": raw_predictor.shift(1)}, index=index)
-    smb = 0.3 * raw_predictor.shift(1) + rng.normal(0.0, 0.01, len(index))
+    raw_predictor = pd.Series(rng.normal(size=len(raw_index)), index=raw_index)
+    # Target-month rows carry the predictor observed at the prior month-end.
+    lagged_predictor = raw_predictor.iloc[:-1].to_numpy()
+    predictors = pd.DataFrame({"MKT": lagged_predictor}, index=target_index)
+    smb = pd.Series(
+        0.3 * lagged_predictor + rng.normal(0.0, 0.01, len(target_index)),
+        index=target_index,
+    )
     forecasts = recursive_aic_forecasts(predictors, smb, initial_window=240)
     assert len(forecasts) == 5
-    assert forecasts.index[0] == index[240]
+    assert forecasts.index[0] == target_index[240]
     assert forecasts.iloc[0]["n_train"] == 240
 
 
