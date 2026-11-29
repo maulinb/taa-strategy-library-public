@@ -347,23 +347,21 @@ def build_softmax_decision_weights(
     window: int = ROLLING_WINDOW,
     theta: float = THETA,
 ) -> pd.DataFrame:
-    """Point-in-time softmax weights from each trailing 120-month window."""
-    from research.sandbox.zakamulin_softmax_sharpe import softmax_sharpe_weights
-
+    """Vectorized point-in-time softmax weights from trailing windows."""
+    if window < 2 or theta <= 0.0:
+        raise ValueError("window must be >=2 and theta must be positive.")
     returns = excess_returns.astype(float).sort_index()
-    result = pd.DataFrame(np.nan, index=returns.index, columns=returns.columns)
-    for end in range(window - 1, len(returns)):
-        sample = returns.iloc[end - window + 1 : end + 1]
-        if not sample.notna().all().all():
-            continue
-        means = sample.mean(axis=0)
-        volatilities = sample.std(axis=0, ddof=1).clip(lower=1e-12)
-        annualized_sharpes = means / volatilities * np.sqrt(12.0)
-        result.iloc[end] = softmax_sharpe_weights(
-            annualized_sharpes, theta=theta
-        ).to_numpy()
-    return result
-
+    rolling = returns.rolling(window=window, min_periods=window)
+    means = rolling.mean()
+    volatilities = rolling.std(ddof=1).clip(lower=1e-12)
+    annualized_sharpes = means.div(volatilities).mul(np.sqrt(12.0))
+    valid = annualized_sharpes.notna().all(axis=1)
+    scaled = annualized_sharpes.mul(theta)
+    shifted = scaled.sub(scaled.max(axis=1), axis=0)
+    exponentials = np.exp(shifted)
+    weights = exponentials.div(exponentials.sum(axis=1), axis=0)
+    weights.loc[~valid] = np.nan
+    return weights
 
 def backtest_softmax_calibration(
     total_returns: pd.DataFrame,
