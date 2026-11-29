@@ -1,17 +1,18 @@
-"""Sandbox implementation of Kan, Wang & Zhou (2022), risky-only RO2F rule.
+"""Paper-faithful sandbox for Kan, Wang & Zhou (2022), no-risk-free-asset case.
 
-The paper's optimal risky-only two-fund portfolio combines the sample GMV
-portfolio with a sample zero-investment portfolio. This module implements
-that construction and the published finite-sample kappa_2 * h_2 coefficient.
+The implementable rule is the risky-only two-fund portfolio
+    w_t = w_g,t + (c_tilde,t / gamma) * w_z,t,
+where w_g is sample GMV, w_z is the sample zero-investment portfolio, and
+c_tilde,t uses the Kan-Zhou adjusted estimator of psi^2 (Eq. 23).
 
-Important: psi_a_sq is an explicit required input. It is the paper's
-finite-sample-adjusted signal-strength statistic; this module does not
-replace it with the ordinary plug-in psi-hat squared. The primary article
-text is still needed to encode its exact adjustment as a local estimator.
+Returns are excess monthly returns. There is no cash sleeve, no long-only
+constraint, and no post-hoc normalization of the risky weights.
 """
 from __future__ import annotations
+
 import numpy as np
 import pandas as pd
+from scipy.special import betainc, betaln
 
 
 def _as_vector(x, name):
@@ -33,8 +34,69 @@ def _as_covariance(cov, n_assets):
     return sigma
 
 
+def sample_psi_squared(mean_returns, covariance):
+    """Plug-in squared slope of the ex-ante minimum-variance frontier."""
+    mu = _as_vector(mean_returns, "mean_returns")
+    sigma = _as_covariance(covariance, mu.size)
+    ones = np.ones(mu.size, dtype=float)
+    inv_one = np.linalg.solve(sigma, ones)
+    inv_mu = np.linalg.solve(sigma, mu)
+    denom = float(ones @ inv_one)
+    if not np.isfinite(denom) or denom <= 0:
+        raise ValueError("invalid GMV normalization")
+    mu_g = float(ones @ inv_mu) / denom
+    signal = mu - mu_g * ones
+    psi_sq = float(signal @ np.linalg.solve(sigma, signal))
+    return max(0.0, psi_sq)
+
+
+def adjusted_psi_squared(psi_hat_sq, sample_size, n_assets):
+    """Kan-Zhou adjusted estimator of psi^2 (paper Eq. 23).
+
+    The incomplete beta term is evaluated through SciPy's regularized
+    incomplete beta and log-beta functions to avoid direct underflow.
+    """
+    t, n = int(sample_size), int(n_assets)
+    psi = float(psi_hat_sq)
+    if n < 2:
+        raise ValueError("at least two risky assets are required")
+    if t <= n + 3:
+        raise ValueError("adjusted psi estimator requires T > N + 3")
+    if not np.isfinite(psi) or psi < -1e-12:
+        raise ValueError("psi_hat_sq must be finite and non-negative")
+    psi = max(0.0, psi)
+    if psi == 0.0:
+        return 0.0
+
+    a = (n - 1.0) / 2.0
+    b = (t - n + 1.0) / 2.0
+    x = psi / (1.0 + psi)
+    regularized = float(betainc(a, b, x))
+    if regularized > 0.0:
+        log_incomplete_beta = float(betaln(a, b)) + np.log(regularized)
+    else:
+        # Leading small-x expansion: B_x(a,b) ~ x**a / a.
+        log_incomplete_beta = a * np.log(x) - np.log(a)
+
+    log_adjustment = (
+        np.log(2.0)
+        + a * np.log(psi)
+        - ((t - 2.0) / 2.0) * np.log1p(psi)
+        - np.log(float(t))
+        - log_incomplete_beta
+    )
+    adjustment = float(np.exp(log_adjustment))
+    unbiased_part = ((t - n - 1.0) * psi - (n - 1.0)) / t
+    return max(0.0, float(unbiased_part + adjustment))
+
+
 def optimal_combining_coefficient(sample_size, n_assets, risk_aversion, psi_a_sq):
-    """Paper coefficient c_hat = kappa_2 * h_2(psi_a^2)."""
+    """Return c_tilde/gamma, the multiplier applied directly to w_z.
+
+    Paper Eqs. (20)-(23): c_tilde = kappa * psi_a^2 /
+    (psi_a^2 + (N-1)/T), with kappa=(T-N)(T-N-3)/(T(T-2)).
+    The portfolio in Eq. (11) multiplies w_z by c_tilde/gamma.
+    """
     t, n = int(sample_size), int(n_assets)
     gamma, psi = float(risk_aversion), float(psi_a_sq)
     if n < 2:
@@ -45,19 +107,20 @@ def optimal_combining_coefficient(sample_size, n_assets, risk_aversion, psi_a_sq
         raise ValueError("risk_aversion must be finite and positive")
     if psi < 0 or not np.isfinite(psi):
         raise ValueError("psi_a_sq must be finite and non-negative")
-    kappa2 = ((t - n) * (t - n - 3)) / (gamma * t * (t - 2))
-    h2 = psi / (psi + (n - 1) / t) if psi > 0 else 0.0
-    return float(kappa2 * h2)
+    kappa = ((t - n) * (t - n - 3)) / (t * (t - 2))
+    shrink = psi / (psi + (n - 1.0) / t) if psi > 0 else 0.0
+    return float((kappa / gamma) * shrink)
 
 
-def risky_only_two_fund_weights(mean_returns, covariance, risk_aversion,
-                                psi_a_sq, sample_size=None):
-    """Compute w_RO2F = w_GMV + c_hat * w_zero-investment."""
+def risky_only_two_fund_weights(mean_returns, covariance, risk_aversion=3.0,
+                                sample_size=None):
+    """Compute the paper's implementable risky-only optimal two-fund weights."""
     mu = _as_vector(mean_returns, "mean_returns")
     sigma = _as_covariance(covariance, mu.size)
     t = int(sample_size if sample_size is not None else 0)
-    if t <= 0:
-        raise ValueError("sample_size is required")
+    if t <= mu.size + 3:
+        raise ValueError("sample_size must satisfy T > N + 3")
+
     ones = np.ones(mu.size, dtype=float)
     inv_one = np.linalg.solve(sigma, ones)
     denom = float(ones @ inv_one)
@@ -65,39 +128,47 @@ def risky_only_two_fund_weights(mean_returns, covariance, risk_aversion,
         raise ValueError("invalid GMV normalization")
     w_g = inv_one / denom
     mu_g = float(w_g @ mu)
-    w_z = np.linalg.solve(sigma, mu - mu_g * ones)
-    w_z = w_z - w_g * float(ones @ w_z)
-    c_hat = optimal_combining_coefficient(t, mu.size, risk_aversion, psi_a_sq)
-    return pd.Series(w_g + c_hat * w_z, index=range(mu.size), name="weight")
+    inv_signal = np.linalg.solve(sigma, mu - mu_g * ones)
+    # The zero-investment identity is exact analytically; remove only
+    # floating-point residue, not a material budget imbalance.
+    w_z = inv_signal - w_g * float(ones @ inv_signal)
+    psi_hat_sq = sample_psi_squared(mu, sigma)
+    psi_a_sq = adjusted_psi_squared(psi_hat_sq, t, mu.size)
+    scale = optimal_combining_coefficient(t, mu.size, risk_aversion, psi_a_sq)
+    return pd.Series(w_g + scale * w_z, index=range(mu.size), name="weight")
 
 
-def rolling_ro2f_weights(returns, psi_a_sq, window=120, risk_aversion=3.0):
-    """Trailing-window weights; psi_a_sq[t] must be adjusted using data <= t-1."""
+def rolling_ro2f_weights(returns, window=120, risk_aversion=3.0):
+    """Trailing-window signals at t, using returns through t, for execution at t+1.
+
+    The sample covariance uses denominator T, matching the paper's MLE
+    covariance convention (h * Sigma_hat has Wishart h-1 degrees of freedom).
+    """
     if not isinstance(returns, pd.DataFrame) or returns.empty:
         raise TypeError("returns must be a non-empty DataFrame")
     if not returns.columns.is_unique or not returns.index.is_unique:
         raise ValueError("returns must have unique columns and index")
-    if not returns.index.equals(psi_a_sq.index):
-        raise ValueError("psi_a_sq must share the returns index")
     if window <= returns.shape[1] + 3:
         raise ValueError("window must exceed N + 3 for the paper coefficient")
     values = returns.astype(float)
     if not np.isfinite(values.to_numpy()).all():
         raise ValueError("returns must be complete and finite; align data before calling")
+
     out = np.full(values.shape, np.nan, dtype=float)
-    for i in range(window, len(values)):
-        train = values.iloc[i-window:i]
+    for i in range(window - 1, len(values)):
+        train = values.iloc[i - window + 1 : i + 1]
+        sample = train.to_numpy(dtype=float)
+        mu = sample.mean(axis=0)
+        cov = np.cov(sample, rowvar=False, ddof=0)
         w = risky_only_two_fund_weights(
-            train.mean().to_numpy(), train.cov().to_numpy(),
-            risk_aversion=risk_aversion, psi_a_sq=float(psi_a_sq.iloc[i]),
-            sample_size=window,
+            mu, cov, risk_aversion=risk_aversion, sample_size=window
         )
         out[i, :] = w.to_numpy()
     return pd.DataFrame(out, index=values.index, columns=values.columns)
 
 
 def apply_next_period_weights(returns, weights):
-    """Apply weights formed at t to returns at t+1."""
+    """Apply weights formed at month-end t to the following month's returns."""
     if not returns.index.equals(weights.index) or not returns.columns.equals(weights.columns):
         raise ValueError("returns and weights must have identical axes")
     return (weights.shift(1) * returns).sum(axis=1, min_count=returns.shape[1]).rename("ro2f_return")
