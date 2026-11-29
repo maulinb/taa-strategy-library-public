@@ -61,12 +61,14 @@ In code, `optimal_combining_coefficient` returns (	ilde c_t/gamma), i.e. the dir
 
 ## Validation
 
-The focused workflow:
-1. Builds the French decile panel and checks its exact ten-column schema and January 1927 start.
-2. Tests the adjusted incomplete-beta estimator against Eq. 23, the plug-in (hatpsi^2), coefficient scaling, GMV limit, fully invested weights, sample-size restrictions, rolling causality, and next-month execution.
-3. Smoke-tests the Algo wrapper across all five paper windows and checks that weights sum to one and execution is lagged.
+**Latest focused workflow: passed.** The French source build succeeded with 1,197 monthly observations (January 1927–September 2026), ten columns, and zero sentinel cells. The source identifies its vintage as the 202609 CRSP database.
 
-A successful focused run validates the implementation mechanics and data pipeline; it does not reproduce all eight empirical datasets, simulation designs, or the paper's CER/Sharpe/turnover tables. That broader replication remains outstanding. No full CI promotion gate is being claimed.
+- 14/14 mathematical tests passed, including the adjusted incomplete-beta estimator, GMV limit, full-investment identity, sample-size restrictions, causal trailing window, and one-month execution lag.
+- The Algo wrapper passed for all five paper windows. Out-of-sample periods/counts were: h=120, Jan 1937–Dec 2018 (984 months); h=240, Jan 1947–Dec 2018 (864); h=360, Jan 1957–Dec 2018 (744); h=480, Jan 1967–Dec 2018 (624); h=600, Jan 1977–Dec 2018 (504).
+- Every out-of-sample weight vector summed to one within 1e-8, and each signal was applied to the following month.
+- Diagnostic gross turnover (sum of absolute weight changes) declined from 1.1858 at h=120 to 0.3504 at h=600. This is a diagnostic convention, not yet asserted to match the paper's reported turnover convention.
+
+This validates the implementation mechanics, source-data builder, and Algo integration. It does **not** reproduce all eight empirical datasets, simulation designs, or the paper's CER/Sharpe/transaction-cost tables. The 202609 CRSP data vintage differs from the original paper vintage. Performance metrics and table-level comparison remain the next validation step. No production registration or full-CI promotion is being claimed.
 
 ## Files
 
