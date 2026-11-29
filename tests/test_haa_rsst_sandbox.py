@@ -2,7 +2,9 @@
 
 import numpy as np
 import pandas as pd
+from pandas.testing import assert_frame_equal
 
+from strategy_haa_simple2x import HAASimple2x, HAA_SIMPLE2X_MODE_REGISTRY
 from research.sandbox.sandbox_strategy_haa_rsst import (
     HAAReturnStacking,
     HAA_RSST_MODE_REGISTRY,
@@ -71,3 +73,56 @@ def test_daily_result_uses_decision_date_weights_and_turnover_fee():
     # First available allocation is on a month-end signal date, with no
     # extra internal one-day shift.
     assert result.B.index[0].is_month_end or result.B.index[0].weekday() < 5
+
+
+def test_us_mode_matches_repository_haa_simple_signal_engine():
+    panel = _synthetic_panel()
+    config = {
+        **HAA_SIMPLE2X_MODE_REGISTRY["haa_simple_2x_qld"],
+        "tickers": dict(HAA_SIMPLE2X_MODE_REGISTRY["haa_simple_2x_qld"]["tickers"]),
+    }
+    config["tickers"]["hold"] = "RSST"
+    baseline = HAASimple2x(mode="haa_rsst_us", config=config)
+
+    actual = HAAReturnStacking.from_registry("haa_rsst_us")._compute_monthly_weights(panel)
+    actual = actual.dropna(how="all")
+    expected = baseline._compute_monthly_weights_haa(panel).loc[actual.index]
+    assert_frame_equal(actual[expected.columns], expected, check_freq=False)
+
+
+def test_ucits_risk_on_split_preserves_haa_simple_signal_and_defense():
+    panel = _synthetic_panel()
+    config = {
+        **HAA_SIMPLE2X_MODE_REGISTRY["haa_simple_2x_qld"],
+        "tickers": dict(HAA_SIMPLE2X_MODE_REGISTRY["haa_simple_2x_qld"]["tickers"]),
+    }
+    config["tickers"]["hold"] = "DBPG.DE"
+    baseline = HAASimple2x(mode="haa_rsst_ucits", config=config)
+
+    actual = HAAReturnStacking.from_registry("haa_rsst_ucits")._compute_monthly_weights(panel)
+    actual = actual.dropna(how="all")
+    expected = baseline._compute_monthly_weights_haa(panel).loc[actual.index]
+
+    assert np.allclose(actual["DBPG.DE"], expected["DBPG.DE"] * 0.5)
+    assert np.allclose(actual["DBMF.L"], expected["DBPG.DE"] * 0.5)
+    assert np.allclose(actual["IEF"], expected["IEF"])
+    assert np.allclose(actual["BIL"], expected["BIL"])
+
+
+def test_negative_defensive_momentum_falls_back_to_bil():
+    panel = _synthetic_panel()
+    n = len(panel)
+    panel["IEF"] = 100 * (0.9998 ** np.arange(n, dtype=float))
+    panel["BIL"] = 100 * (0.99995 ** np.arange(n, dtype=float))
+    flip_date = pd.Timestamp("2021-10-29")
+    mask = panel.index >= flip_date
+    panel.loc[mask, "TIP"] = (
+        panel.loc[mask, "TIP"].iloc[0] * (0.995 ** np.arange(mask.sum()))
+    )
+
+    weights = HAAReturnStacking.from_registry("haa_rsst_us")._compute_monthly_weights(panel)
+    defensive = weights.dropna(how="all").loc[lambda x: x["RSST"].isna()]
+
+    assert len(defensive) > 0
+    assert (defensive["BIL"] == 1.0).all()
+    assert (defensive["IEF"].fillna(0.0) == 0.0).all()
