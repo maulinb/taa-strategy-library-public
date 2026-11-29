@@ -40,10 +40,19 @@ For the full unified rule, Eq. (29) reduces the tuning search to one dimension. 
 
 The empirical tables distinguish unrestricted Raw variants from projected variants. Projected Unified and Unified-Cov replace λ2 and λ3 by their positive parts while leaving λ1 unchanged (Section 5.2.3 / 5.3, PDF pp. 29–32).
 
+## Closed-form one-channel rules — Section 5.1, Eqs. (23) and (25), PDF pp. 23–25
+
+The paper also gives feasible closed-form implementations for the two rules that require an invertible sample covariance matrix (therefore T>N):
+
+- **Mean shrinkage:** let `mu_g = (1' Sigma_hat^(-1) mu_hat)/(1' Sigma_hat^(-1) 1)` and `psi_hat^2 = (1-N/T)(mu_hat-mu_g 1)' Sigma_hat^(-1)(mu_hat-mu_g 1)-N/T`. Then `lambda_2 = (N/T) mu_g / psi_hat^2`, with `lambda_1=lambda_3=0`.
+- **Weight shrinkage:** let `theta_hat_star^2 = (1-N/T) mu_hat' Sigma_hat^(-1) mu_hat-N/T`. Then `lambda_3 = N(N/T)(theta_hat_star^2+1'mu_hat) / [(1-N/T)theta_hat_star^2(1'Sigma_hat 1)-(1'mu_hat)^2]`, with `lambda_1=lambda_2=0`.
+
+These one-channel rules are implemented separately and are rejected when T<=N; they are not used for the N>T 60-month window with 100 assets.
+
 ## Empirical design — Section 7.1, PDF p. 42
 
 - Rolling estimation windows T = 60, 120, 180, 240 months.
-- At each month-end t, estimate using t-T+1 through t, then apply weights to t+1. The paper defines Tmax=240 and uses this as the common initial warm-up for all window lengths.
+- The common warm-up is Tmax=240 months for every window. At each month-end t starting at the 240th observation, estimate using t-T+1 through t, then apply weights to t+1. This makes all four window lengths share the same out-of-sample period. The paper defines Tmax=240 and uses this as the common initial warm-up for all window lengths.
 - Scale portfolios to 4% target volatility using the estimated covariance.
 - Proportional transaction cost: c times the L1 distance between target and pre-trade weights; c = 0, 10, 20 bps.
 - Report maximum short position as an implementability diagnostic.
@@ -66,7 +75,7 @@ The empirical tables distinguish unrestricted Raw variants from projected varian
 - Weights are applied one month after their decision date.
 - Risky asset weights may be negative and net risky exposure need not equal one; the residual is the risk-free sleeve.
 - Transaction costs use drifted pre-trade risky weights, total asset returns, and the paper's L1 convention. Initial deployment is treated as a cash-to-target rebalance.
-- Data vintage is the current Ken French Data Library CRSP vintage, not necessarily the vintage available to the authors. Results are a close methodological replication only if sample, portfolio panel, and return vintage are reconciled.
+- The current public French Size/Investment panel begins July 1963. The paper sets Tmax=240, so the first out-of-sample return is after the 240-month warm-up; this is consistent with the sample start and is not a data-start blocker. The data vintage is the current Ken French Data Library CRSP vintage, not necessarily the vintage available to the authors. Results remain a close methodological replication until the source vintage and tables are reconciled.
 - Sample-start reconciliation is open: the public 100 Size/BM panel begins July 1926, but the public 100 Size/Investment panel begins July 1963. A 240-month rolling window therefore cannot produce an OOS start in July 1963 for the latter panel. The implementation must not claim the paper's reported OOS start until the authors' source data/sample convention is established.
 
 ## Repository implementation
