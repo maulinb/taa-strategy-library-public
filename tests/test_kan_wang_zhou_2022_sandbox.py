@@ -4,17 +4,20 @@ import pytest
 from scipy.special import betainc, betaln
 
 from research.sandbox.sandbox_strategy_kan_wang_zhou_2022 import (
+    _pav_non_decreasing,
     adjusted_psi_squared,
     apply_next_period_weights,
     apply_transaction_costs,
+    ledoit_wolf_2004_covariance,
+    ledoit_wolf_2017_covariance,
     optimal_combining_coefficient,
     paper_rebalance_turnover,
     risky_only_two_fund_weights,
-    rolling_ro2f_weights,
-    sample_psi_squared,
-    ledoit_wolf_2004_covariance,
     risky_only_two_fund_weights_with_covariance,
+    rolling_ro2f_weights,
     rolling_ro2f_weights_lw2004,
+    rolling_ro2f_weights_lw2017,
+    sample_psi_squared,
 )
 
 
@@ -208,3 +211,39 @@ def test_ledoit_wolf_2004_rolling_weights_are_causal():
     changed_weights = rolling_ro2f_weights_lw2004(changed, window=24)
     pd.testing.assert_frame_equal(weights.iloc[:40], changed_weights.iloc[:40])
 
+
+
+def test_pav_non_decreasing_pools_adjacent_violations():
+    got = _pav_non_decreasing(np.array([1.0, 3.0, 2.0, 4.0]))
+    assert got == pytest.approx([1.0, 2.5, 2.5, 4.0])
+
+
+def test_lw2017_covariance_is_spd_symmetric_and_scale_equivariant():
+    rng = np.random.default_rng(2017)
+    sample = rng.normal(size=(120, 10))
+    covariance = ledoit_wolf_2017_covariance(sample)
+    scaled = ledoit_wolf_2017_covariance(3.0 * sample)
+    eigenvalues = np.linalg.eigvalsh(covariance)
+    assert np.allclose(covariance, covariance.T, atol=1e-12)
+    assert np.all(eigenvalues > 0.0)
+    assert np.all(np.diff(eigenvalues) >= -1e-10)
+    assert np.allclose(scaled, 9.0 * covariance, rtol=1e-7, atol=1e-10)
+
+
+def test_lw2017_rolling_weights_are_causal_and_fully_invested():
+    rng = np.random.default_rng(2022)
+    idx = pd.date_range("2000-01-31", periods=150, freq="ME")
+    returns = pd.DataFrame(
+        rng.normal(0.001, 0.02, size=(150, 4)),
+        index=idx,
+        columns=list("ABCD"),
+    )
+    weights = rolling_ro2f_weights_lw2017(returns, window=60)
+    check_date = idx[80]
+    assert weights.loc[check_date].sum() == pytest.approx(1.0, abs=1e-8)
+    changed = returns.copy()
+    changed.loc[idx[81]:] += 0.10
+    weights_changed = rolling_ro2f_weights_lw2017(changed, window=60)
+    assert weights_changed.loc[check_date].to_numpy() == pytest.approx(
+        weights.loc[check_date].to_numpy(), abs=1e-10
+    )
