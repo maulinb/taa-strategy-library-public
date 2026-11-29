@@ -323,9 +323,7 @@ def test_kobt_uses_positive_average_factor_beta_and_conditional_variance():
 def test_kovt_volatility_timing_weights_match_equations_55_and_56():
     variance = np.array([0.04, 0.01, 0.02])
     raw = 1.0 / variance
-    assert volatility_timing_weights(variance, eta=1) == pytest.approx(
-        raw / raw.sum()
-    )
+    assert volatility_timing_weights(variance, eta=1) == pytest.approx(raw / raw.sum())
     powered = raw**2
     assert volatility_timing_weights(variance, eta=2) == pytest.approx(
         powered / powered.sum()
