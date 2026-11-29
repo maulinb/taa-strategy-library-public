@@ -3,7 +3,7 @@ import unittest
 import pandas as pd
 
 from research.sandbox.sandbox_strategy_hzz2016_stoploss import (
-    simulate_position, simulate_monthly_wml,
+    simulate_position, simulate_monthly_wml, form_momentum_deciles,
 )
 
 
@@ -102,6 +102,36 @@ class TestHanZhouZhu2016StopLoss(unittest.TestCase):
         self.assertAlmostEqual(result["winner_return"], .03)
         self.assertAlmostEqual(result["loser_short_return"], .03)
         self.assertAlmostEqual(result["wml_return"], .06)
+
+
+    def test_6_1_deciles_skip_formation_month_and_apply_filters(self):
+        tickers = [f"S{i:02d}" for i in range(20)]
+        dates = pd.date_range("2020-01-31", periods=8, freq="ME")
+        values = {}
+        for i, ticker in enumerate(tickers):
+            values[ticker] = [0.001 * i] * 8
+        returns = pd.DataFrame(values, index=dates)
+        # A huge return in the skipped formation month must not affect ranks.
+        returns.loc[dates[-1], "S00"] = 5.0
+        prices = pd.Series(10.0, index=tickers)
+        caps = pd.Series(100.0, index=tickers)
+        shares = pd.Series(10, index=tickers)
+        exchanges = pd.Series(1, index=tickers)
+        # Exclude one low-price stock, one non-common share, and one OTC stock.
+        prices["S01"] = 4.99
+        shares["S02"] = 12
+        exchanges["S03"] = 4
+        deciles = form_momentum_deciles(
+            returns, dates[-1], prices, caps, shares, exchanges, 10.0
+        )
+        self.assertEqual(set(deciles), set(range(1, 11)))
+        flattened = [ticker for group in deciles.values() for ticker in group]
+        self.assertEqual(len(flattened), 17)
+        self.assertNotIn("S01", flattened)
+        self.assertNotIn("S02", flattened)
+        self.assertNotIn("S03", flattened)
+        self.assertIn("S00", deciles[1])
+        self.assertIn("S19", deciles[10])
 
     def test_rejects_bad_ohlc_and_bad_side(self):
         x = bars([[100, 90, 95, 98]])
