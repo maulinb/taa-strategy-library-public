@@ -31,20 +31,27 @@ from algo import Algo  # noqa: E402
 from result import AlgoResult  # noqa: E402
 
 
-def validate_panel(panel: pd.DataFrame, asset_col: str) -> pd.DataFrame:
+def validate_panel(
+    panel: pd.DataFrame, asset_col: str, price_col: str | None = None
+) -> pd.DataFrame:
     required = [asset_col, "RF"]
-    missing = [c for c in required if c not in panel.columns]
+    if price_col is not None and price_col not in required:
+        required.append(price_col)
+    missing = [column for column in required if column not in panel.columns]
     if missing:
         raise ValueError("Panel missing columns: %s" % missing)
-    out = panel.loc[:, required].copy().sort_index()
+    out = panel.loc[:, required].copy()
     out.index = pd.to_datetime(out.index)
     if out.index.has_duplicates:
         raise ValueError("Panel dates must be unique.")
-    for col in required:
-        out[col] = pd.to_numeric(out[col], errors="coerce")
-    out = out.dropna()
-    if (out <= 0).any().any():
+    out = out.sort_index()
+    for column in required:
+        out[column] = pd.to_numeric(out[column], errors="coerce")
+    out = out.dropna(subset=[asset_col, "RF"])
+    if (out[[asset_col, "RF"]] <= 0.0).any().any():
         raise ValueError("Asset and RF total-return indices must be positive.")
+    if price_col is not None and (out[price_col].dropna() <= 0.0).any():
+        raise ValueError("Signal-price index must be positive where observed.")
     return out
 
 
@@ -107,36 +114,75 @@ def estimate_gma_coefficients(
     return pd.DataFrame({"xi_fix": xi_fix, "xi_mv": xi_mv, "b0": b0, "b1": b1, "b2": b2, "variance": variance})
 
 
+def _validate_weight_bounds(
+    weight_bounds: tuple[float, float] | None,
+) -> tuple[float, float] | None:
+    if weight_bounds is None:
+        return None
+    if len(weight_bounds) != 2:
+        raise ValueError("weight_bounds must be a (lower, upper) pair.")
+    lower, upper = map(float, weight_bounds)
+    if not np.isfinite(lower) or not np.isfinite(upper) or lower > upper:
+        raise ValueError("weight_bounds must be finite and ordered.")
+    return lower, upper
+
+
 def gma_weights(
     panel: pd.DataFrame,
     asset_col: str = "SPY",
     lookback: int = 200,
     min_observations: int = 252,
+    price_col: str | None = None,
+    weight_bounds: tuple[float, float] | None = None,
 ) -> pd.DataFrame:
-    """Return close-date risky asset and cash weights for the estimated GMA."""
-    data = validate_panel(panel, asset_col)
-    signal = geometric_ma_signal(data[asset_col], lookback)
-    asset_returns = data[asset_col].pct_change()
-    rf_returns = data["RF"].pct_change()
+    """Return close-date GMA weights; optional bounds are a trading overlay."""
+    data = validate_panel(panel, asset_col, price_col)
+    signal_prices = data[price_col] if price_col is not None else data[asset_col]
+    signal = geometric_ma_signal(signal_prices, lookback)
+    asset_returns = data[asset_col].pct_change(fill_method=None)
+    rf_returns = data["RF"].pct_change(fill_method=None)
     excess = (asset_returns - rf_returns).rename("excess")
     coeff = estimate_gma_coefficients(excess, signal, min_observations=min_observations)
     coeff = coeff.reindex(data.index)
     risky = coeff["xi_fix"] + coeff["xi_mv"] * signal
     risky = risky.where(signal.notna() & coeff["xi_fix"].notna(), 0.0)
-    # Cash is the explicit warm-up allocation until both signal and moments exist.
+    bounds = _validate_weight_bounds(weight_bounds)
+    if bounds is not None:
+        risky = risky.clip(lower=bounds[0], upper=bounds[1])
     return pd.DataFrame({asset_col: risky, "RF": 1.0 - risky}, index=data.index)
 
 
-
 def daily_strategy_returns(
-    panel: pd.DataFrame, asset_col: str = "SPY", lookback: int = 200,
+    panel: pd.DataFrame,
+    asset_col: str = "SPY",
+    lookback: int = 200,
     min_observations: int = 252,
+    price_col: str | None = None,
+    weight_bounds: tuple[float, float] | None = None,
+    transaction_cost_bps: float = 0.0,
 ) -> pd.Series:
-    """Daily portfolio returns using prior-close GMA weights."""
-    data = validate_panel(panel, asset_col)
-    held = gma_weights(data, asset_col, lookback, min_observations).shift(1)
-    relatives = data.pct_change().add(1.0)
-    return (((relatives - 1.0) * held).sum(axis=1, min_count=2)).rename("gma_return")
+    """Daily portfolio returns using prior-close weights and drift-aware costs."""
+    if not np.isfinite(transaction_cost_bps) or transaction_cost_bps < 0.0:
+        raise ValueError("transaction_cost_bps must be non-negative and finite.")
+    data = validate_panel(panel, asset_col, price_col)
+    targets = gma_weights(
+        data,
+        asset_col,
+        lookback,
+        min_observations,
+        price_col,
+        weight_bounds,
+    )
+    held = targets.shift(1)
+    relatives = data[[asset_col, "RF"]].pct_change(fill_method=None) + 1.0
+    gross_relative = relatives.mul(held).sum(axis=1, min_count=2)
+    gross = gross_relative - 1.0
+    if transaction_cost_bps:
+        drifted = held.mul(relatives).div(gross_relative, axis=0)
+        turnover = (targets - drifted).abs().sum(axis=1) / 2.0
+        turnover = turnover.where(gross_relative.notna(), 0.0)
+        gross = gross - turnover * (transaction_cost_bps / 10000.0)
+    return gross.rename("gma_return")
 
 
 def performance(returns: pd.Series) -> dict[str, float]:
@@ -159,11 +205,20 @@ class EstimatedGeneralizedMATiming(Algo):
     PRICE_TYPE = "absolute"
     REPLACE_MISSING = False
 
-    def __init__(self, asset_col: str = "SPY", lookback: int = 200, min_observations: int = 252):
+    def __init__(
+        self,
+        asset_col: str = "SPY",
+        lookback: int = 200,
+        min_observations: int = 252,
+        price_col: str | None = None,
+        weight_bounds: tuple[float, float] | None = None,
+    ):
         super().__init__()
         self.asset_col = asset_col
         self.lookback = lookback
         self.min_observations = min_observations
+        self.price_col = price_col
+        self.weight_bounds = _validate_weight_bounds(weight_bounds)
         if lookback < 2 or min_observations < 2:
             raise ValueError("lookback and min_observations must be >= 2.")
 
@@ -171,10 +226,19 @@ class EstimatedGeneralizedMATiming(Algo):
         return panel
 
     def run_daily_direct(self, prices: pd.DataFrame) -> AlgoResult:
-        data = validate_panel(prices, self.asset_col)
-        weights = gma_weights(data, self.asset_col, self.lookback, self.min_observations)
-        # No leverage cap is imposed: the source's theoretical GMA is unconstrained.
-        result = AlgoResult(self._convert_prices(data, "ratio"), weights)
+        data = validate_panel(prices, self.asset_col, self.price_col)
+        weights = gma_weights(
+            data,
+            self.asset_col,
+            self.lookback,
+            self.min_observations,
+            self.price_col,
+            self.weight_bounds,
+        )
+        result = AlgoResult(
+            self._convert_prices(data[[self.asset_col, "RF"]], "ratio"),
+            weights,
+        )
         self._last_result = result
         return result
 
