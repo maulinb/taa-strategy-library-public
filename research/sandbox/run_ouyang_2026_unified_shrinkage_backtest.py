@@ -85,8 +85,10 @@ def _metrics(total_returns: pd.Series, rf: pd.Series) -> dict[str, float]:
 
 def main() -> int:
     rows = []
+    asset_counts = {}
     for dataset in DATASETS:
         total, excess, rf = load_returns(dataset)
+        asset_counts[dataset] = excess.shape[1]
         for window in PAPER_WINDOWS:
             available_methods = available_methods_for_window(window, excess.shape[1])
             candidates = {
@@ -151,7 +153,7 @@ def main() -> int:
                     method
                     for method in METHODS
                     if method not in {"mean", "weight"}
-                    or window > load_returns(_dataset)[1].shape[1]
+                    or window > asset_counts[_dataset]
                 ]
             )
             + 1
