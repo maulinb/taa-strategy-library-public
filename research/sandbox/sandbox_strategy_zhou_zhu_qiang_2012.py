@@ -398,59 +398,6 @@ def constrained_gma_allocation(
     }
 
 
-def constrained_gma_weight_series(
-    coefficients: pd.DataFrame,
-    signal: pd.Series,
-    gamma: float,
-    volatility_method: str,
-) -> pd.Series:
-    """Solve the [0,1] constrained GMA allocation at each decision date.
-
-    This is deliberately not post-hoc clipping of the unconstrained risky
-    weight. The two signal-state weights are jointly optimized under the
-    paper's mean-variance objective. Degenerate signal/moment matrices fall
-    back to the constrained fixed mean-variance allocation.
-    """
-    if not np.isfinite(gamma) or gamma <= 0.0:
-        raise ValueError("gamma must be positive and finite.")
-    if volatility_method not in {"constant", "garch11"}:
-        raise ValueError("volatility_method must be 'constant' or 'garch11'.")
-    result = pd.Series(0.0, index=signal.index, dtype=float, name="risky_weight")
-    aligned = coefficients.reindex(signal.index)
-    for date, row in aligned.iterrows():
-        m1 = row.get("m1", np.nan)
-        if volatility_method == "constant":
-            v1 = row.get("variance", np.nan)
-            p = row.get("p", np.nan)
-            v2 = p * v1 if np.isfinite(p) and np.isfinite(v1) else np.nan
-            v12 = v2
-        else:
-            v1 = row.get("v1", np.nan)
-            v2 = row.get("v2", np.nan)
-            v12 = row.get("v12", np.nan)
-        if not np.isfinite(m1) or not np.isfinite(v1) or v1 <= 0.0:
-            continue
-
-        determinant = v1 * v2 - v12**2 if np.isfinite(v2) and np.isfinite(v12) else np.nan
-        if np.isfinite(determinant) and v2 > 0.0 and determinant > 1e-14:
-            allocation = constrained_gma_allocation(
-                {"m1": m1, "m2": row["m2"], "v1": v1, "v2": v2, "v12": v12},
-                gamma,
-            )
-            sell_weight = allocation["sell_weight"]
-            buy_weight = allocation["buy_weight"]
-        else:
-            # If the signal has only one observed state, its incremental
-            # coefficient is unidentified; use the fixed constrained rule.
-            fixed_weight = float(np.clip(m1 / (gamma * v1), 0.0, 1.0))
-            sell_weight = buy_weight = fixed_weight
-
-        eta = signal.loc[date]
-        if pd.notna(eta):
-            result.loc[date] = sell_weight + (buy_weight - sell_weight) * float(eta)
-    return result
-
-
 def full_sample_gma_weights(
     panel: pd.DataFrame,
     asset_col: str = "SPY",
@@ -614,14 +561,13 @@ def gma_weights(
         )
     else:
         raise ValueError("volatility_method must be 'constant' or 'garch11'.")
+    risky = (coeff["xi_fix"] + coeff["xi_mv"] * signal) / gamma
+    # With a binary signal, v12=v2 and the mean-variance objective separates
+    # into the two state weights. Clipping each state weight is therefore the
+    # exact [0,1] constrained optimum for this paper's moment structure.
+    risky = risky.where(signal.notna() & coeff["xi_fix"].notna(), 0.0)
     if constrain:
-        risky = constrained_gma_weight_series(
-            coeff, signal, gamma, volatility_method
-        )
-    else:
-        risky = (coeff["xi_fix"] + coeff["xi_mv"] * signal) / gamma
-        # Warm-up is explicitly invested in the risk-free asset.
-        risky = risky.where(signal.notna() & coeff["xi_fix"].notna(), 0.0)
+        risky = risky.clip(0.0, 1.0)
     return pd.DataFrame({asset_col: risky, "RF": 1.0 - risky}, index=data.index)
 
 
@@ -636,10 +582,13 @@ def daily_strategy_returns(
     garch_window: int = 1260,
     garch_refit_every: int = 21,
     price_col: str | None = None,
+    transaction_cost_bps: float = 0.0,
 ) -> pd.Series:
-    """Daily returns with prior-close weights applied to the next session."""
+    """Daily net returns with prior-close weights and one-way turnover costs."""
+    if not np.isfinite(transaction_cost_bps) or transaction_cost_bps < 0.0:
+        raise ValueError("transaction_cost_bps must be non-negative and finite.")
     data = validate_panel(panel, asset_col, price_col)
-    held = gma_weights(
+    targets = gma_weights(
         data,
         asset_col,
         lookback,
@@ -650,9 +599,17 @@ def daily_strategy_returns(
         garch_window,
         garch_refit_every,
         price_col=price_col,
-    ).shift(1)
+    )
+    held = targets.shift(1)
     returns = data[[asset_col, "RF"]].pct_change()
-    return (returns.mul(held).sum(axis=1, min_count=2)).rename("gma_return")
+    gross = returns.mul(held).sum(axis=1, min_count=2)
+    if transaction_cost_bps:
+        executed = held.fillna(0.0)
+        turnover = executed.diff().abs().sum(axis=1) / 2.0
+        if len(turnover):
+            turnover.iloc[0] = executed.iloc[0].abs().sum() / 2.0
+        gross = gross - turnover * (transaction_cost_bps / 10000.0)
+    return gross.rename("gma_return")
 
 
 def performance(
