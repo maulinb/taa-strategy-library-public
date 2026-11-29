@@ -2,6 +2,7 @@ import numpy as np
 import pandas as pd
 
 from research.sandbox.zakamulin_robust_moving_average import (
+    ROBUST_DECAY,
     ZakamulinRobustMovingAverage,
     build_decision_weights,
     convex_ema_price_change_indicator,
@@ -28,7 +29,7 @@ def test_paper_robust_decay_is_fixed_and_comparator_weights_are_distinct():
     assert robust.notna().sum() == len(prices) - 4
     assert equal.notna().sum() == len(prices) - 4
     assert linear.notna().sum() == len(prices) - 4
-    assert np.isclose(0.87, 0.87)
+    assert ROBUST_DECAY == 0.87
     assert np.allclose(robust.dropna(), equal.dropna())
     assert np.allclose(linear.dropna(), equal.dropna())
 
