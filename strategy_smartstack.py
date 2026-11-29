@@ -727,8 +727,8 @@ class SmartStack(Algo):
         port_base = (base_w.shift(1) * base_rets).sum(axis=1)
         port_stack = (B_stack.shift(1) * stack_rets.reindex(columns=B_stack.columns)).sum(axis=1)
 
-        # Valid start: base has a signal AND gold/MF chains have returns
-        # (they fund every stacked month). No zero-filling through warmup.
+        # Valid return start: the PRIOR month has a base signal and current
+        # gold/MF chain returns exist. This matches B.shift(1) execution.
         valid = _valid_return_mask(base_w, chain_rets)
         first = valid[valid].index[0] if valid.any() else None
         if first is None:
