@@ -4,7 +4,8 @@
 The HAA G9/T4 signal is unchanged. Each selected holding is executed in its
 real 2x daily-reset ETF where one exists, at the same capital weight; assets
 without a suitable 2x product (notably DBC and cash BIL) remain 1x.
-No synthetic pre-inception leveraged returns are manufactured.
+No synthetic pre-inception leveraged returns are manufactured. A missing or
+not-yet-incepted 2x ETF leaves that sleeve in its underlying 1x asset.
 
 
 SOURCE:
