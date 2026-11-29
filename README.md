@@ -8,6 +8,10 @@ ranked by risk-adjusted return.
 conventions, file standards, bug fix workflow, testing, and everything else you need
 to work productively on this repo.
 
+## HAA strategy family
+
+The HAA implementations are catalogued in [the HAA family index](docs/specs/haa_family_index.md), including core HAA modes, leveraged execution overlays, RSST, Gated Triplet, and research-only variants. The index distinguishes canonical rules from proxy reconstructions and rejected experiments, and records the no-lookahead / real-history validation conventions.
+
 ## Layout
 
 | Path | Contents |
