@@ -155,83 +155,67 @@ def unified_shrinkage_weights(
 ):
     """Estimate paper portfolio weights from a trailing window of excess returns.
 
-    Parameters
-    ----------
-    sample_returns:
-        T x N matrix of decimal excess returns, ending at the decision date.
-    method:
-        "mean", "weight", "covariance", "unified", "unified_cov", or corresponding *_raw variants.
-        The projected Unified and Unified-Cov methods impose lambda_2,lambda_3>=0.
-    target_volatility:
-        Scale the risky sleeve so w' Sigma_hat w equals target_volatility**2.
-        Use None to return the unscaled (scale-invariant) paper weights.
+    "mean" and "weight" are the closed-form one-channel rules (Eqs. 23 and 25)
+    and require T>N. Covariance, Unified, and Unified-Cov support N>=T through
+    positive covariance regularization.
     """
     x, mu, sigma = _sample_moments(sample_returns)
     t, n = x.shape
     method = method.lower()
     allowed = {
-        "mean",
-        "weight",
-        "covariance",
-        "unified",
-        "unified_raw",
-        "unified_cov",
-        "unified_cov_raw",
+        "mean", "weight", "covariance", "unified", "unified_raw",
+        "unified_cov", "unified_cov_raw",
     }
     if method not in allowed:
         raise ValueError(f"method must be one of {sorted(allowed)}")
-    if target_volatility is not None and (
-        not np.isfinite(target_volatility) or target_volatility <= 0
-    ):
+    if target_volatility is not None and (not np.isfinite(target_volatility) or target_volatility <= 0):
         raise ValueError("target_volatility must be positive or None")
 
+    eta = n / t
+    lam1 = 0.0
+    lam2 = 0.0
+    lam3 = 0.0
+    covariance_score = np.nan
+    zeta = np.nan
+    mean_psi_squared = np.nan
+    weight_theta_squared = np.nan
+    scale = float(np.trace(sigma) / n)
+
     if method in {"mean", "weight"}:
-        eta = n / t
-        if eta >= 1.0:
-            raise ValueError(f"{method} shrinkage requires N < T; got N/T={eta:.3f}")
+        if t <= n:
+            raise ValueError(f"{method} shrinkage requires T>N because it uses the unregularized sample covariance")
+        one = np.ones(n)
         try:
-            sigma_inv_mu = np.linalg.solve(sigma, mu)
-            sigma_inv_one = np.linalg.solve(sigma, np.ones(n))
+            inv_mu = np.linalg.solve(sigma, mu)
+            inv_one = np.linalg.solve(sigma, one)
         except np.linalg.LinAlgError as exc:
-            raise ValueError(
-                f"{method} shrinkage requires an invertible sample covariance"
-            ) from exc
-        lam1 = 0.0
-        covariance_score = np.nan
-        zeta = eta
-        lam2 = 0.0
-        lam3 = 0.0
+            raise ValueError("sample covariance is singular for one-channel shrinkage") from exc
+
         if method == "mean":
-            # Eq. (23): lambda_2 = eta * mu_g / psi_hat^2.
-            one = np.ones(n)
-            mu_g = float(one @ sigma_inv_mu / (one @ sigma_inv_one))
-            centered_mu = mu - mu_g * one
-            psi2 = float((1.0 - eta) * centered_mu @ np.linalg.solve(sigma, centered_mu) - eta)
-            if not np.isfinite(psi2) or abs(psi2) < 1e-12:
-                raise ValueError("mean-shrinkage psi_hat^2 is zero or invalid")
-            lam2 = float(eta * mu_g / psi2)
+            mu_g = float(one @ inv_mu) / float(one @ inv_one)
+            demeaned = mu - mu_g * one
+            mean_psi_squared = float((1.0 - eta) * (demeaned @ np.linalg.solve(sigma, demeaned)) - eta)
+            if abs(mean_psi_squared) < 1e-12:
+                raise ValueError("mean-shrinkage psi estimate is too close to zero")
+            lam2 = float(eta * mu_g / mean_psi_squared)
+            weights = inv_mu + lam2 * inv_one
         else:
-            # Eq. (25): Sharpe-optimal shrinkage toward the equal-weight portfolio.
-            one = np.ones(n)
-            theta2 = float((1.0 - eta) * (mu @ sigma_inv_mu) - eta)
-            one_mu = float(one @ mu)
-            one_sigma_one = float(one @ sigma @ one)
-            denominator = float((1.0 - eta) * theta2 * one_sigma_one - one_mu**2)
-            numerator = float(n * eta * (theta2 * one_mu + one_mu))
-            if not np.isfinite(denominator) or abs(denominator) < 1e-12:
-                raise ValueError("weight-shrinkage denominator is zero or invalid")
-            lam3 = numerator / denominator
+            weight_theta_squared = float((1.0 - eta) * (mu @ inv_mu) - eta)
+            denominator = float(
+                (1.0 - eta) * weight_theta_squared * (one @ sigma @ one) - (one @ mu) ** 2
+            )
+            if abs(denominator) < 1e-12:
+                raise ValueError("weight-shrinkage denominator is too close to zero")
+            lam3 = float(n * eta * (weight_theta_squared + one @ mu) / denominator)
+            weights = inv_mu + lam3 / n
     else:
-        lam1, covariance_score = _select_covariance_lambda(
-            mu, sigma, t, grid_size=covariance_grid_size
-        )
+        lam1, covariance_score = _select_covariance_lambda(mu, sigma, t, grid_size=covariance_grid_size)
         if method == "covariance":
-            lam2 = lam3 = 0.0
             zeta = _lambda_components(mu, sigma, lam1, t)[2]
+            weights = np.linalg.solve(sigma + lam1 * np.eye(n), mu)
         else:
             if method in {"unified", "unified_raw"}:
                 # Eq. (29): choose lambda_1 by maximizing m' K^{-1} m.
-                scale = float(np.trace(sigma) / n)
                 lower = _lambda_lower_bound(scale, n, t)
                 upper = scale * 1e4
                 log_grid = np.linspace(np.log(lower), np.log(upper), covariance_grid_size)
@@ -254,11 +238,7 @@ def unified_shrinkage_weights(
                         method="bounded",
                         options={"xatol": 1e-8, "maxiter": 200},
                     )
-                    lam1 = (
-                        float(np.exp(result.x))
-                        if result.success
-                        else float(np.exp(log_grid[best]))
-                    )
+                    lam1 = float(np.exp(result.x)) if result.success else float(np.exp(log_grid[best]))
                 else:
                     lam1 = float(np.exp(log_grid[best]))
             # Unified-Cov uses the covariance-only lambda selected by Eq. (28).
@@ -274,43 +254,42 @@ def unified_shrinkage_weights(
             if method in {"unified", "unified_cov"}:
                 lam2 = max(lam2, 0.0)
                 lam3 = max(lam3, 0.0)
+            weights = (
+                np.linalg.solve(sigma + lam1 * np.eye(n), mu + lam2 * np.ones(n))
+                + lam3 / n
+            )
 
-    a = sigma + lam1 * np.eye(n)
-    weights = np.linalg.solve(a, mu + lam2 * np.ones(n)) + lam3 / n
     variance = float(weights @ sigma @ weights)
     if not np.isfinite(variance) or variance <= 1e-16:
         raise ValueError("estimated portfolio has non-positive or invalid variance")
-    scale = 1.0 if target_volatility is None else float(target_volatility / np.sqrt(variance))
-    weights = weights * scale
-    result = pd.Series(
-        weights,
-        index=(sample_returns.columns if isinstance(sample_returns, pd.DataFrame) else range(n)),
-        dtype=float,
-    )
-    lambda1_lower_bound = (
-        0.0
-        if method in {"mean", "weight"}
-        else _lambda_lower_bound(float(np.trace(sigma) / n), n, t)
+    scale_factor = 1.0 if target_volatility is None else float(target_volatility / np.sqrt(variance))
+    weights = weights * scale_factor
+    columns = sample_returns.columns if isinstance(sample_returns, pd.DataFrame) else range(n)
+    result = pd.Series(weights, index=columns, dtype=float)
+    lambda_lower_bound = (
+        _lambda_lower_bound(scale, n, t) if method not in {"mean", "weight"} else 0.0
     )
     diagnostics = {
         "method": method,
         "lambda_1": lam1,
-        "lambda_1_lower_bound": lambda1_lower_bound,
+        "lambda_1_lower_bound": lambda_lower_bound,
         "lambda_1_at_lower_bound": bool(
-            method not in {"mean", "weight"} and lam1 <= lambda1_lower_bound * 1.01
+            lambda_lower_bound > 0 and lam1 <= lambda_lower_bound * 1.01
         ),
         "lambda_2": lam2,
         "lambda_3": lam3,
+        "mean_psi_squared": mean_psi_squared,
+        "weight_theta_squared": weight_theta_squared,
         "covariance_objective": covariance_score,
         "zeta": zeta,
         "sample_size": t,
         "n_assets": n,
-        "n_over_t": n / t,
+        "n_over_t": eta,
         "target_volatility": target_volatility,
-        "estimated_volatility": float(np.sqrt(weights.to_numpy() @ sigma @ weights.to_numpy())),
-        "gross_exposure": float(np.abs(weights).sum()),
-        "net_risky_exposure": float(weights.sum()),
-        "max_short_weight": float(max(0.0, -weights.min())),
+        "estimated_volatility": float(np.sqrt(result.to_numpy() @ sigma @ result.to_numpy())),
+        "gross_exposure": float(np.abs(result).sum()),
+        "net_risky_exposure": float(result.sum()),
+        "max_short_weight": float(max(0.0, -result.min())),
     }
     return (result, diagnostics) if return_diagnostics else result
 
