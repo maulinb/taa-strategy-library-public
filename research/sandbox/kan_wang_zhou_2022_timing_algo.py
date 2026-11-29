@@ -76,7 +76,10 @@ class KirbyOstdiekTiming2022(Algo):
         self.mode = mode.lower()
         self.config = dict(cfg)
         self.transaction_cost_bps = float(transaction_cost_bps)
-        if not np.isfinite(self.transaction_cost_bps) or self.transaction_cost_bps < 0.0:
+        if (
+            not np.isfinite(self.transaction_cost_bps)
+            or self.transaction_cost_bps < 0.0
+        ):
             raise ValueError("transaction_cost_bps must be finite and non-negative")
         super().__init__(min_history_months=self.config["window"], **kwargs)
 
