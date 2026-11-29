@@ -158,7 +158,7 @@ def unified_shrinkage_weights(
     sample_returns:
         T x N matrix of decimal excess returns, ending at the decision date.
     method:
-        "covariance", "unified", "unified_cov", or corresponding *_raw variants.
+        "mean", "weight", "covariance", "unified", "unified_cov", or corresponding *_raw variants.
         The projected Unified and Unified-Cov methods impose lambda_2,lambda_3>=0.
     target_volatility:
         Scale the risky sleeve so w' Sigma_hat w equals target_volatility**2.
@@ -167,55 +167,91 @@ def unified_shrinkage_weights(
     x, mu, sigma = _sample_moments(sample_returns)
     t, n = x.shape
     method = method.lower()
-    allowed = {"covariance", "unified", "unified_raw", "unified_cov", "unified_cov_raw"}
+    allowed = {"mean", "weight", "covariance", "unified", "unified_raw", "unified_cov", "unified_cov_raw"}
     if method not in allowed:
         raise ValueError(f"method must be one of {sorted(allowed)}")
     if target_volatility is not None and (not np.isfinite(target_volatility) or target_volatility <= 0):
         raise ValueError("target_volatility must be positive or None")
 
-    lam1, covariance_score = _select_covariance_lambda(mu, sigma, t, grid_size=covariance_grid_size)
-    if method == "covariance":
-        lam2 = lam3 = 0.0
-    else:
-        if method in {"unified", "unified_raw"}:
-            # Eq. (29): choose lambda_1 by maximizing m' K^{-1} m.
-            scale = float(np.trace(sigma) / n)
-            log_grid = np.linspace(np.log(scale * 1e-7), np.log(scale * 1e4), covariance_grid_size)
-            scores = []
-            for log_lam in log_grid:
-                try:
-                    m, k, _ = _lambda_components(mu, sigma, float(np.exp(log_lam)), t)
-                    scores.append(float(m @ np.linalg.solve(k, m)))
-                except (ValueError, np.linalg.LinAlgError):
-                    scores.append(-np.inf)
-            if not np.isfinite(scores).any():
-                raise ValueError("unified shrinkage objective is not finite")
-            best = int(np.nanargmax(scores))
-            lo = float(log_grid[max(0, best - 1)])
-            hi = float(log_grid[min(len(log_grid) - 1, best + 1)])
-            if lo < hi:
-                result = minimize_scalar(
-                    lambda z: -_unified_score(mu, sigma, float(np.exp(z)), t),
-                    bounds=(lo, hi),
-                    method="bounded",
-                    options={"xatol": 1e-8, "maxiter": 200},
-                )
-                lam1 = float(np.exp(result.x)) if result.success else float(np.exp(log_grid[best]))
-            else:
-                lam1 = float(np.exp(log_grid[best]))
-        # Unified-Cov uses the covariance-only lambda selected by Eq. (28).
-        m, k, zeta = _lambda_components(mu, sigma, lam1, t)
+    if method in {"mean", "weight"}:
+        eta = n / t
+        if eta >= 1.0:
+            raise ValueError(f"{method} shrinkage requires N < T; got N/T={eta:.3f}")
         try:
-            u = np.linalg.solve(k, m)
+            sigma_inv_mu = np.linalg.solve(sigma, mu)
+            sigma_inv_one = np.linalg.solve(sigma, np.ones(n))
         except np.linalg.LinAlgError as exc:
-            raise ValueError("unified component-combination matrix is singular") from exc
-        if not np.isfinite(u).all() or abs(float(u[0])) < 1e-12:
-            raise ValueError("unified first component is too close to zero")
-        lam2 = float(u[1] / u[0])
-        lam3 = float(u[2] / u[0])
-        if method in {"unified", "unified_cov"}:
-            lam2 = max(lam2, 0.0)
-            lam3 = max(lam3, 0.0)
+            raise ValueError(f"{method} shrinkage requires an invertible sample covariance") from exc
+        lam1 = 0.0
+        covariance_score = np.nan
+        zeta = eta
+        lam2 = 0.0
+        lam3 = 0.0
+        if method == "mean":
+            # Eq. (23): lambda_2 = eta * mu_g / psi_hat^2.
+            one = np.ones(n)
+            mu_g = float(one @ sigma_inv_mu / (one @ sigma_inv_one))
+            centered_mu = mu - mu_g * one
+            psi2 = float((1.0 - eta) * centered_mu @ np.linalg.solve(sigma, centered_mu) - eta)
+            if not np.isfinite(psi2) or abs(psi2) < 1e-12:
+                raise ValueError("mean-shrinkage psi_hat^2 is zero or invalid")
+            lam2 = float(eta * mu_g / psi2)
+        else:
+            # Eq. (25): Sharpe-optimal shrinkage toward the equal-weight portfolio.
+            one = np.ones(n)
+            theta2 = float((1.0 - eta) * (mu @ sigma_inv_mu) - eta)
+            one_mu = float(one @ mu)
+            one_sigma_one = float(one @ sigma @ one)
+            denominator = float((1.0 - eta) * theta2 * one_sigma_one - one_mu**2)
+            numerator = float(n * eta * (theta2 * one_mu + one_mu))
+            if not np.isfinite(denominator) or abs(denominator) < 1e-12:
+                raise ValueError("weight-shrinkage denominator is zero or invalid")
+            lam3 = numerator / denominator
+    else:
+        lam1, covariance_score = _select_covariance_lambda(mu, sigma, t, grid_size=covariance_grid_size)
+        if method == "covariance":
+            lam2 = lam3 = 0.0
+            zeta = _lambda_components(mu, sigma, lam1, t)[2]
+        else:
+            if method in {"unified", "unified_raw"}:
+                # Eq. (29): choose lambda_1 by maximizing m' K^{-1} m.
+                scale = float(np.trace(sigma) / n)
+                log_grid = np.linspace(np.log(scale * 1e-7), np.log(scale * 1e4), covariance_grid_size)
+                scores = []
+                for log_lam in log_grid:
+                    try:
+                        m, k, _ = _lambda_components(mu, sigma, float(np.exp(log_lam)), t)
+                        scores.append(float(m @ np.linalg.solve(k, m)))
+                    except (ValueError, np.linalg.LinAlgError):
+                        scores.append(-np.inf)
+                if not np.isfinite(scores).any():
+                    raise ValueError("unified shrinkage objective is not finite")
+                best = int(np.nanargmax(scores))
+                lo = float(log_grid[max(0, best - 1)])
+                hi = float(log_grid[min(len(log_grid) - 1, best + 1)])
+                if lo < hi:
+                    result = minimize_scalar(
+                        lambda z: -_unified_score(mu, sigma, float(np.exp(z)), t),
+                        bounds=(lo, hi),
+                        method="bounded",
+                        options={"xatol": 1e-8, "maxiter": 200},
+                    )
+                    lam1 = float(np.exp(result.x)) if result.success else float(np.exp(log_grid[best]))
+                else:
+                    lam1 = float(np.exp(log_grid[best]))
+            # Unified-Cov uses the covariance-only lambda selected by Eq. (28).
+            m, k, zeta = _lambda_components(mu, sigma, lam1, t)
+            try:
+                u = np.linalg.solve(k, m)
+            except np.linalg.LinAlgError as exc:
+                raise ValueError("unified component-combination matrix is singular") from exc
+            if not np.isfinite(u).all() or abs(float(u[0])) < 1e-12:
+                raise ValueError("unified first component is too close to zero")
+            lam2 = float(u[1] / u[0])
+            lam3 = float(u[2] / u[0])
+            if method in {"unified", "unified_cov"}:
+                lam2 = max(lam2, 0.0)
+                lam3 = max(lam3, 0.0)
 
     a = sigma + lam1 * np.eye(n)
     weights = np.linalg.solve(a, mu + lam2 * np.ones(n)) + lam3 / n
@@ -233,7 +269,7 @@ def unified_shrinkage_weights(
         "lambda_2": lam2,
         "lambda_3": lam3,
         "covariance_objective": covariance_score,
-        "zeta": _lambda_components(mu, sigma, lam1, t)[2],
+        "zeta": zeta,
         "sample_size": t,
         "n_assets": n,
         "n_over_t": n / t,
