@@ -212,7 +212,10 @@ def align_monthly_conditioning_to_daily(
     available = available + pd.offsets.MonthBegin(lag_months)
     values.index = available
     values = values[~values.index.duplicated(keep="last")]
-    target = pd.DatetimeIndex(pd.to_datetime(daily_index)).sort_values()
+    target = pd.DatetimeIndex(pd.to_datetime(daily_index))
+    if target.has_duplicates:
+        raise ValueError("Daily conditioning target index must not contain duplicates.")
+    target = target.sort_values()
     aligned = values.reindex(target.union(values.index)).sort_index().ffill()
     return aligned.reindex(target)
 
