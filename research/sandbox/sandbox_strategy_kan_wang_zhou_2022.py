@@ -174,32 +174,31 @@ def apply_next_period_weights(returns, weights):
     return (weights.shift(1) * returns).sum(axis=1, min_count=returns.shape[1]).rename("ro2f_return")
 
 
-def paper_rebalance_turnover(excess_returns, weights):
-    """KWZ Eq. (60) turnover using the paper's empirical excess returns.
+def paper_rebalance_turnover(total_returns, weights):
+    """KWZ Eq. (60) turnover using total risky-asset returns.
 
-    At month t, prior target weights earn month-t excess returns and drift to
-    their realized positions. Turnover is the L1 distance from those drifted
-    positions to the new month-t target weights. The final target is omitted
-    because it would rebalance beyond the evaluation sample.
+    Prior risky holdings drift with their realized total returns, then are
+    normalized by total portfolio wealth before comparison with the new
+    month-end target. The final target is omitted because it would rebalance
+    beyond the evaluation sample.
     """
-    if not excess_returns.index.equals(weights.index) or not excess_returns.columns.equals(weights.columns):
+    if not total_returns.index.equals(weights.index) or not total_returns.columns.equals(weights.columns):
         raise ValueError("returns and weights must have identical axes")
-    if not np.isfinite(excess_returns.to_numpy(dtype=float)).all():
-        raise ValueError("excess_returns must be complete and finite")
+    if not np.isfinite(total_returns.to_numpy(dtype=float)).all():
+        raise ValueError("total_returns must be complete and finite")
 
     prior = weights.shift(1)
-    drifted = prior * (1.0 + excess_returns)
-    denominator = drifted.sum(axis=1, min_count=excess_returns.shape[1])
+    drifted = prior * (1.0 + total_returns)
+    denominator = drifted.sum(axis=1, min_count=total_returns.shape[1])
     valid = denominator.notna()
     if (denominator.loc[valid] <= 0.0).any():
-        raise ValueError("non-positive excess gross return in turnover calculation")
+        raise ValueError("non-positive total gross return in turnover calculation")
     drifted = drifted.div(denominator, axis=0)
-    turnover = (weights - drifted).abs().sum(axis=1, min_count=asset_returns.shape[1])
+    turnover = (weights - drifted).abs().sum(axis=1, min_count=total_returns.shape[1])
     turnover = turnover.dropna()
     if len(turnover) <= 1:
         return turnover.iloc[0:0].rename("turnover")
     return turnover.iloc[:-1].rename("turnover")
-
 
 def apply_transaction_costs(portfolio_returns, turnover, cost_bps):
     """Deduct bps-per-dollar-traded costs at the next month's rebalance.
