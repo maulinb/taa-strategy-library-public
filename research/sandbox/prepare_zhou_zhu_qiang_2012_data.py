@@ -398,6 +398,67 @@ def build_panel(
     return panel
 
 
+
+def _daily_series(series: pd.Series, name: str) -> pd.Series:
+    values = pd.to_numeric(series, errors="coerce").copy()
+    values.index = pd.to_datetime(values.index).tz_localize(None)
+    if values.index.has_duplicates:
+        raise ValueError("%s contains duplicate dates." % name)
+    return values.sort_index().rename(name)
+
+
+def build_live_spy_panel(
+    adjusted_close: pd.Series,
+    raw_close: pd.Series,
+    rf_returns: pd.Series,
+) -> pd.DataFrame:
+    """Build a current SPY panel: adjusted close for total returns, raw close for MA.
+
+    Yahoo's auto_adjust=True close is the dividend/split-adjusted total-return
+    proxy; auto_adjust=False close is the ex-dividend signal price. RF inputs
+    are decimal daily returns. All three series are aligned on common dates
+    before their indices are rebased to 100.
+    """
+    adjusted = _daily_series(adjusted_close, "adjusted_close")
+    raw = _daily_series(raw_close, "raw_close")
+    rf = _daily_series(rf_returns, "rf_return")
+    joined = pd.concat([adjusted, raw, rf], axis=1, join="inner").dropna()
+    if joined.empty:
+        raise ValueError("No overlapping SPY adjusted/raw close and RF observations.")
+    if (joined[["adjusted_close", "raw_close"]] <= 0.0).any().any():
+        raise ValueError("SPY close inputs must be positive.")
+    if (joined["rf_return"] <= -1.0).any():
+        raise ValueError("Risk-free returns must be greater than -100%.")
+    panel = pd.DataFrame(index=joined.index)
+    panel["ASSET_TR"] = 100.0 * joined["adjusted_close"] / joined["adjusted_close"].iloc[0]
+    panel["PRICE"] = 100.0 * joined["raw_close"] / joined["raw_close"].iloc[0]
+    panel["RF"] = 100.0 * (1.0 + joined["rf_return"]).cumprod()
+    if not np.isfinite(panel.to_numpy()).all():
+        raise ValueError("Live SPY panel contains non-finite values.")
+    return panel
+
+
+def load_live_spy_panel(data_dir: Path = ROOT / "data") -> pd.DataFrame:
+    """Load the repository's adjusted SPY, raw SPY, and French daily RF caches."""
+    adjusted_path = data_dir / "sp500_prices.parquet"
+    raw_path = data_dir / "spy_ohlc_daily.parquet"
+    rf_path = data_dir / "french_rf_daily.parquet"
+    missing = [str(path) for path in (adjusted_path, raw_path, rf_path) if not path.exists()]
+    if missing:
+        raise FileNotFoundError(
+            "Missing live SPY cache(s): %s. Build them with "
+            "data/pull_sp500_prices.py, data/pull_spy_ohlc_daily.py, and "
+            "the French daily RF builder." % ", ".join(missing)
+        )
+    adjusted = pd.read_parquet(adjusted_path)
+    raw = pd.read_parquet(raw_path)
+    rf = pd.read_parquet(rf_path)
+    if "SPY" not in adjusted.columns or "close" not in raw.columns or "RF" not in rf.columns:
+        raise ValueError("Live SPY cache schema mismatch; expected SPY, close, and RF columns.")
+    # French daily RF cache values are percent; convert to decimal returns.
+    return build_live_spy_panel(adjusted["SPY"], raw["close"], rf["RF"] / 100.0)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -450,6 +511,15 @@ def main() -> None:
         close = download_sp500_close("1962-06-29", "2011-04-01")
     panel = build_panel(schwert, french, dividends, close)
     panel.to_csv(OUTPUT, index_label="Date", float_format="%.12g")
+
+    live_panel = load_live_spy_panel(ROOT / "data")
+    live_output = DATA_DIR / "zhou_zhu_qiang_2012_spy_live.csv"
+    live_panel.to_csv(live_output, index_label="Date", float_format="%.12g")
+    print(
+        "Live SPY panel: %s -> %s (%d rows)"
+        % (live_panel.index.min().date(), live_panel.index.max().date(), len(live_panel))
+    )
+    print("Wrote %s" % live_output)
 
     print("Wrote %s" % OUTPUT)
     print("Rows: %d | start: %s | end: %s" % (len(panel), panel.index.min().date(), panel.index.max().date()))
