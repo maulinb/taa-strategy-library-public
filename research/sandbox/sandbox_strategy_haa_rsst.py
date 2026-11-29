@@ -162,7 +162,11 @@ class HAAReturnStacking(Algo):
 
         columns = self.investable
         weights = pd.DataFrame(np.nan, index=monthly.index, columns=columns, dtype=float)
-        for date in monthly.index[monthly.index >= first_valid]:
+        valid_dates = monthly.index[monthly.index >= first_valid]
+        # Warm-up rows stay NaN; every eligible decision row is a complete
+        # target vector with explicit zeros for unheld assets.
+        weights.loc[valid_dates, :] = 0.0
+        for date in valid_dates:
             row = momentum.loc[date]
             risk_on = (row["SPY"] > 0.0) and (row["TIP"] > 0.0)
             if risk_on:
