@@ -113,7 +113,10 @@ def parse_archive(payload: bytes, n_portfolios: int, expected_start: str, name: 
                 header_idx = i
                 break
     if header_idx is None:
-        raise RuntimeError(f"{name}: monthly value-weighted header not found")
+        preview = "\\n".join(lines[:35])
+        raise RuntimeError(
+            f"{name}: monthly value-weighted header not found; archive preview:\\n{preview}"
+        )
     header = [x.strip() for x in lines[header_idx].split(",")[1:]]
     while header and not header[-1]:
         header.pop()
