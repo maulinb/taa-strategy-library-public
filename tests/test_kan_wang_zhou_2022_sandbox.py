@@ -126,6 +126,23 @@ def test_paper_turnover_accounts_for_return_drift_and_omits_final_rebalance():
     assert got.iloc[1] == pytest.approx(0.2)
 
 
+
+def test_turnover_drift_uses_total_returns_not_excess_returns():
+    idx = pd.period_range("2000-01", periods=3, freq="M")
+    weights = pd.DataFrame(
+        {"A": [0.5, 0.5, 0.6], "B": [0.5, 0.5, 0.4]}, index=idx
+    )
+    total = pd.DataFrame(
+        {"A": [0.0, 0.10, 0.0], "B": [0.0, 0.00, 0.0]}, index=idx
+    )
+    rf = 0.02
+    excess = total.sub(rf)
+    got_total = paper_rebalance_turnover(total, weights)
+    got_excess = paper_rebalance_turnover(excess, weights)
+    # Adding a common RF component changes the realized total-wealth
+    # denominator and therefore the drifted risky-asset weights.
+    assert got_total.iloc[0] != pytest.approx(got_excess.iloc[0])
+
 def test_transaction_cost_is_l1_turnover_times_bps_and_lagged_one_month():
     idx = pd.period_range("2000-01", periods=4, freq="M")
     gross = pd.Series([.01, .02, .03, .04], index=idx, name="gross")
