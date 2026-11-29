@@ -104,7 +104,13 @@ def _year_month_index(values: pd.Series) -> pd.DatetimeIndex:
 
 
 def parse_baker_wurgler_sentiment(source: bytes | pd.DataFrame) -> pd.DataFrame:
-    """Parse the official NYU SENTIMENT.xlsx DATA sheet."""
+    """Parse a precomputed Baker-Wurgler monthly sentiment-change index.
+
+    The published monthly change index is the first principal component of
+    changes in the six orthogonalized sentiment proxies. It is NOT the first
+    difference of the composite sentiment-level index. Require an explicitly
+    supplied change-index column; never infer it from SENT or SENT_ORTH levels.
+    """
     if isinstance(source, pd.DataFrame):
         frame = source.copy()
     else:
@@ -115,49 +121,45 @@ def parse_baker_wurgler_sentiment(source: bytes | pd.DataFrame) -> pd.DataFrame:
          if name in frame.columns),
         None,
     )
-    if date_column is None or "SENT" not in frame.columns:
+    if date_column is None:
         raise ValueError(
-            "Baker-Wurgler DATA sheet must contain year-month and SENT columns; "
+            "Baker-Wurgler data must contain a year-month column; "
             f"found {list(frame.columns)}"
         )
-    orthogonalized_column = next(
-        (
-            name
-            for name in (
-                "SENT_ORT",
-                "SENT_ORTH",
-                "SENTORTH",
-                "SENT_ORTHOGONAL",
-                "SENT_ORTHOGONALIZED",
-                "SENT⊥",
-            )
-            if name in frame.columns
-        ),
+    raw_change = next(
+        (name for name in ("DELTA_SENT", "SENT_CHANGE", "DSENT", "SENT_DELTA")
+         if name in frame.columns),
         None,
     )
-    if orthogonalized_column is None:
+    orth_change = next(
+        (name for name in (
+            "DELTA_SENT_ORT", "DELTA_SENT_ORTH", "SENT_ORTH_CHANGE",
+            "DSENT_ORTH", "SENT_ORTH_DELTA", "DELTA_SENT⊥"
+        ) if name in frame.columns),
+        None,
+    )
+    if raw_change is None or orth_change is None:
         raise ValueError(
-            "Baker-Wurgler DATA sheet must contain an orthogonalized sentiment "
-            "series (SENT_ORT, SENT_ORTH, or SENT⊥); "
-            f"found {list(frame.columns)}"
+            "A paper-faithful sentiment-change index must be supplied explicitly "
+            "for both raw and orthogonalized series. Do not difference SENT/SENT_ORTH "
+            "levels: Baker-Wurgler (2007) defines the change index as the first "
+            "principal component of changes in the six orthogonalized proxies."
         )
     dates = _year_month_index(frame[date_column])
     result = pd.DataFrame(
         {
-            "SENT": pd.to_numeric(frame["SENT"], errors="coerce").to_numpy(),
-            "SENT_ORT": pd.to_numeric(
-                frame[orthogonalized_column], errors="coerce"
+            "SentimentChange": pd.to_numeric(
+                frame[raw_change], errors="coerce"
+            ).to_numpy(),
+            "SentimentChangeOrthogonalized": pd.to_numeric(
+                frame[orth_change], errors="coerce"
             ).to_numpy(),
         },
         index=dates,
     ).sort_index()
     if result.index.has_duplicates:
         result = result[~result.index.duplicated(keep="last")]
-    result["SentimentChange"] = result["SENT"].diff()
-    result["SentimentChangeOrthogonalized"] = result["SENT_ORT"].diff()
-    return result.loc[
-        :, ["SentimentChange", "SentimentChangeOrthogonalized"]
-    ]
+    return result
 
 
 def parse_pastor_stambaugh_liquidity(
