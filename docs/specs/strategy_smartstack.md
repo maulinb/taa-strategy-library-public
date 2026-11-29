@@ -71,7 +71,7 @@ where `B_stack[t]` is the ladder output for the base decision at `t` and `r` is 
 
 - Decision at month-end `t` is held during month `t+1` (monthly rebalance, decision-date aligned — Convention A: no inner shift on B; the runner applies the single execution lag).
 - Stacked weights sum to 1.0–2.0 depending on how much of the base maps to step 4 (synthetic overlay) vs steps 2–3 (capital-freeing) vs step 5 (cash passthrough).
-- The valid window starts at the first month where the base signals AND the gold/MF chains have returns; that month's return uses the prior month's stacked weights (the month before the window is carried as the B/X leading row — see Runner encoding).
+- The valid return window starts at the first month where the PRIOR month's base signal exists and the current month's gold/MF chain returns exist. The gate shifts the base-signal mask by one month to match return timing; the month before the window is carried as the B/X leading row (see Runner encoding).
 
 ## Modes (one row per mode; modes are never collapsed)
 
