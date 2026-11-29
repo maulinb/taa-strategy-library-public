@@ -618,6 +618,19 @@ def apply_smartstack_ladder(base_w):
     return out
 
 
+
+def _valid_return_mask(base_weights, chain_returns):
+    """Return dates with a prior-month base signal and current overlay data.
+
+    Portfolio returns at date t use weights decided at t-1. The validity
+    gate must therefore shift the base-signal mask by one month while
+    checking that the gold and managed-futures returns exist at t.
+    """
+    base_signal = base_weights.abs().sum(axis=1) > 0
+    overlay_ok = chain_returns["GOLD"].notna() & chain_returns["MF"].notna()
+    return base_signal.shift(1, fill_value=False) & overlay_ok
+
+
 # ---------------------------------------------------------------------------
 # Algo
 # ---------------------------------------------------------------------------
@@ -716,10 +729,8 @@ class SmartStack(Algo):
 
         # Valid start: base has a signal AND gold/MF chains have returns
         # (they fund every stacked month). No zero-filling through warmup.
-        base_ok = base_w.abs().sum(axis=1) > 0
-        overlay_ok = chain_rets["GOLD"].notna() & chain_rets["MF"].notna()
-        valid = base_ok & overlay_ok
-        first = valid.idxmax() if valid.any() else None
+        valid = _valid_return_mask(base_w, chain_rets)
+        first = valid[valid].index[0] if valid.any() else None
         if first is None:
             raise ValueError("No valid start date: insufficient data.")
 
