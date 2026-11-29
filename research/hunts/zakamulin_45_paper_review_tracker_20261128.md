@@ -284,3 +284,8 @@ The user explicitly clarified that the deliverable must be algorithms that can a
 - Updated `_load()` to retain Open/High/Low/Close panels and use daily OHLC for the new execution mode. Added focused tests for normal fills, down-gap sells, normal short-cover fills, up-gap covers, and invalid stops.
 - Added `.github/workflows/test-slmom-stop-market.yml` for compile + focused tests. Code/test/workflow commits: `faf8f6be`, `f219bb78`, `ece7d2c1`, `336a8cfe`, `5b2d3985` (plus docs `6a197757`, loader note `7d353ee6`).
 - This is a tradable strategy *simulation mode*, not a broker integration. It still needs a full backtest rerun with the gap-aware fills, execution cost/slippage sensitivity, and review of survivorship/data coverage before promotion. No test pass or performance claim is made yet.
+
+
+### SLMOM follow-up correction (2026-11-28, latest)
+- Audit found the earlier mode-registry insertion had not landed even though the OHLC loader, fill helper, and stop-market branch had. The docs therefore described a mode that was not yet selectable. Corrected by adding `slmom_longonly_15_stopmarket` to `MODE_REGISTRY` in commit `db81234b06df4ed7368da02da7a0804225f60f7f`.
+- The focused workflow `.github/workflows/test-slmom-stop-market.yml` was observed queued as run `46232745675` on that exact commit. No pass/fail result yet. Next check job `141251961993`, then run the full strategy backtest in a supported environment and capture net/gross metrics before making any performance claim.
