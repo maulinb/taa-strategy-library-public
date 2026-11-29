@@ -325,9 +325,9 @@ def test_kovt_volatility_timing_weights_match_equations_55_and_56():
     raw = 1.0 / variance
     assert volatility_timing_weights(variance, eta=1) == pytest.approx(raw / raw.sum())
     powered = raw**2
-    assert volatility_timing_weights(variance, eta=2) == pytest.approx(
-        powered / powered.sum()
-    )
+    assert volatility_timing_weights(
+        variance, eta=2
+    ) == pytest.approx(powered / powered.sum())
 
 
 def test_kovt_panel_weights_are_fully_invested():
