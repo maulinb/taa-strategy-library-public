@@ -435,3 +435,13 @@ The user explicitly clarified that the deliverable must be algorithms that can a
 - Added research/sandbox/zakamulin_unexpected_volatility.py with linear and switching digest policies plus a separately labeled thesis-related normal-CDF variant. Expected volatility is currently a 60-month trailing realized-volatility proxy, not the unverified original forecast estimator. Signals are month-end and applied next month; 5bp one-way turnover cost.
 - Added tests/test_zakamulin_unexpected_volatility.py for signal arithmetic, monthly realized volatility, bounded weights, causality, current-month exclusion, and next-month execution. Tests have not been run; no performance claim is made.
 - Full spec: research/hunts/zakamulin_2357881_unexpected_volatility_spec.md. Candidate remains sandbox-only pending original article access and validation.
+
+
+## New candidate implementation — Zakamulin (2023) lag-5 predictability
+
+- Source: “A New Predictability Pattern in the US Stock Market Returns,” *The Journal of Portfolio Management* 49(3), 169–183 (2023), DOI 10.3905/jpm.2022.1.437. The public abstract reports monthly market return predictability from the return five months earlier, with effects varying by calendar month and strongest in large/growth portfolios.
+- Full-text limitation: the journal full text and exact regression/trading-portfolio equations were not available in this pass. This implementation is explicitly a paper-inspired adaptation, not a paper replication.
+- Added `research/sandbox/zakamulin_lag5_predictability.py`: expanding OLS on SPY monthly returns using lag-5 return; pooled and calendar-month-specific estimation; positive forecast = 100% SPY, otherwise BIL; 5bp one-way turnover cost; SPY buy-and-hold comparator. Each forecast for month t uses only data known at t-1.
+- Added `tests/test_zakamulin_lag5_predictability.py` for lag indexing, future-perturbation causality, calendar-month isolation, bounded exposure, and metric sanity.
+- Spec: `research/hunts/zakamulin_lag5_predictability_spec.md`. No backtest results claimed yet; not eligible for production registry or paper-algorithm map until full-text reconciliation and local validation.
+- Primary record: https://nva.sikt.no/registration/0198cc8f77a8-90fb4f88-3d56-4742-a63a-adb1dec3e2b6
