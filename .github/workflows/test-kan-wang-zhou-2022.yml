@@ -34,7 +34,9 @@ jobs:
           print(f"Primary paper pages: {len(reader.pages)}")
           terms = ("data set", "data sets", "empirical results", "transaction costs",
                    "turnover", "shrinkage covariance", "single factor",
-                   "Tu and Zhou", "semi-analytical solution")
+                   "Tu and Zhou", "semi-analytical solution",
+                   "conditional mean", "conditional variance", "Kirby and Ostdiek",
+                   "reward-to-risk", "Carhart four-factor", "conditional beta")
           for number, page in enumerate(reader.pages, start=1):
               text = (page.extract_text() or "").replace("\\n", " ")
               lower = text.lower()
