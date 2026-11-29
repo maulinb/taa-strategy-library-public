@@ -151,3 +151,12 @@ Expanded the backtest beyond the initial four-strategy subset to include all sev
 - The official Ken French page lists the exact regional Size/BM/OP and Size/OP/Investment archives for Europe, Japan, Asia Pacific ex Japan, and North America (library rows 446–464). The archive links are ZIP files; the downloader resolves them from the page rather than hard-coding filenames. <https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html>
 - Commits: `e7e0acf` (runner fix), `7fd759b` (regression test), `004ef72` (lint inclusion), `28b4d68` (format inclusion).
 - No live CI completion or performance result is confirmed yet.
+
+
+## International RF date-alignment blocker fixed — 2026-11-29
+
+- A deeper review of the shared French FF3 parser found that it stores monthly observations at the first calendar day (e.g. 1990-07-01), while the international portfolio parser stores month-end dates (e.g. 1990-07-31).
+- The U.S. loader already normalizes both indexes to month-end. The international loader did not, which would have made the date intersection empty and prevented any international backtest.
+- Fixed the international runner to normalize the RF index to month-end before slicing and joining. Added a regression test for July–September 1990 month-start to month-end conversion.
+- Commits: `82df491` (date alignment), `5a73f88` (regression test).
+- This is a code-review fix, not an executed result. GitHub Actions remains queued; no CAGR/Sharpe/drawdown is yet verified.
