@@ -411,6 +411,37 @@ def run_theta_calibration() -> tuple[pd.DataFrame, pd.DataFrame]:
     return detailed, summary
 
 
+def run_theta_sensitivity() -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Recreate Figure 1 over the full July-1973--December-2024 OOS sample."""
+    panels, risk_free, _ = load_monthly_inputs()
+    rows = []
+    for theta in CALIBRATION_THETAS:
+        for key, panel in panels.items():
+            metrics = backtest_softmax_calibration(
+                panel,
+                risk_free,
+                theta=theta,
+                evaluation_start=OOS_START,
+                evaluation_end=OOS_END,
+            )
+            rows.append({"theta": theta, "dataset": key, **metrics})
+    detailed = pd.DataFrame(rows)
+    summary = (
+        detailed.groupby("theta")
+        .agg(
+            average_annualized_sharpe=("annualized_sharpe", "mean"),
+            median_annualized_sharpe=("annualized_sharpe", "median"),
+            average_monthly_one_way_turnover_pct=(
+                "average_monthly_one_way_turnover_pct",
+                "mean",
+            ),
+        )
+        .reset_index()
+    )
+    summary["paper_selected_theta"] = summary["theta"].eq(25.0)
+    return detailed, summary
+
+
 def run_all_datasets() -> tuple[pd.DataFrame, pd.DataFrame]:
     panels, risk_free, market_excess = load_monthly_inputs()
     all_rows = []
@@ -443,8 +474,17 @@ def main() -> None:
     calibration_summary.to_csv(
         RESULTS_DIR / "zakamulin_5539560_theta_calibration_summary.csv", index=False
     )
+    sensitivity, sensitivity_summary = run_theta_sensitivity()
+    sensitivity.to_csv(
+        RESULTS_DIR / "zakamulin_5539560_theta_oos_sensitivity.csv", index=False
+    )
+    sensitivity_summary.to_csv(
+        RESULTS_DIR / "zakamulin_5539560_theta_oos_sensitivity_summary.csv", index=False
+    )
     print("Separate Jan 1931-Jun 1963 theta calibration on datasets 1-6")
     print(calibration_summary.to_string(index=False, float_format=lambda value: f"{value:.4f}"))
+    print("Full OOS theta sensitivity for Figure 1")
+    print(sensitivity_summary.to_string(index=False, float_format=lambda value: f"{value:.4f}"))
     results, summary = run_all_datasets()
     results.to_csv(RESULTS_DIR / "zakamulin_5539560_dataset_results.csv", index=False)
     summary.to_csv(RESULTS_DIR / "zakamulin_5539560_strategy_summary.csv", index=False)
