@@ -5,6 +5,8 @@ from research.sandbox.run_zakamulin_softmax_sharpe_replication import (
     STRATEGIES,
     backtest_dataset,
     build_all_decision_weights,
+    build_softmax_decision_weights,
+    backtest_softmax_calibration,
     one_way_turnover_for_next_month,
 )
 
@@ -79,3 +81,36 @@ def test_turnover_uses_drifted_holdings_and_is_aligned_to_next_month():
     turnover = one_way_turnover_for_next_month(decisions, returns)
     assert np.isnan(turnover.iloc[1])
     assert np.isclose(turnover.iloc[2], 0.05)
+
+
+def test_theta_override_changes_softmax_concentration_without_lookahead():
+    excess, _, _ = _synthetic_monthly_data()
+    low = build_softmax_decision_weights(excess, window=12, theta=1.0)
+    high = build_softmax_decision_weights(excess, window=12, theta=110.0)
+    first_valid = excess.index[11]
+    assert np.isclose(low.loc[first_valid].sum(), 1.0)
+    assert np.isclose(high.loc[first_valid].sum(), 1.0)
+    assert high.loc[first_valid].max() > low.loc[first_valid].max()
+
+    cutoff = excess.index[30]
+    altered = excess.copy()
+    altered.loc[cutoff:] = altered.loc[cutoff:] + 0.25
+    changed = build_softmax_decision_weights(altered, window=12, theta=25.0)
+    original = build_softmax_decision_weights(excess, window=12, theta=25.0)
+    pd.testing.assert_frame_equal(original.loc[: excess.index[29]], changed.loc[: excess.index[29]])
+
+
+def test_pre_1963_theta_calibration_uses_only_requested_evaluation_window():
+    excess, _, risk_free = _synthetic_monthly_data()
+    total = excess.add(risk_free, axis=0)
+    metrics = backtest_softmax_calibration(
+        total,
+        risk_free,
+        theta=25.0,
+        window=12,
+        evaluation_start="1973-01-31",
+        evaluation_end="1974-12-31",
+    )
+    assert metrics["observations"] == 24
+    assert np.isfinite(metrics["annualized_sharpe"])
+    assert np.isfinite(metrics["average_monthly_one_way_turnover_pct"])
