@@ -62,3 +62,10 @@ This is an execution ledger, not a claim that every candidate is production-read
 - SSRN 5539560 (Zakamulin, entropy-regularized softmax Sharpe): tightened the monthly data contract. The allocator now rejects duplicate calendar months and duplicate asset columns instead of silently accepting ambiguous observations; added regression tests. Commits: `642cac8` (validation), `075d199` (tests).
 - Triggered the dedicated softmax unit-test workflow (run 46227523385) and 12-French-panel build/backtest workflow (run 46227523426). Both were still running at the time of this update; do not mark either as passed until their final conclusions and artifacts are inspected.
 - Next: inspect the French 12-panel builder output, then run the complete SSRN 5539560 backtest and reconcile each dataset, theta calibration, and global superiority tests against the paper. Separately inspect the 5511318 test run before accepting the month-gate fix.
+
+
+## Validation status update — 2026-11-29 05:05 UTC
+
+- SSRN 5539560 focused unit/parser/backtest tests passed on main (run 46227523426, job `focused-parser-tests`; and focused allocator run 46227523385). This includes the new duplicate-calendar-month and duplicate-asset-column rejection tests.
+- The 12-panel monthly French data builder is now running as the next job in run 46227523426. Its final cache coverage and the downstream full backtest are not yet available.
+- SSRN 5511318 / 7681385 research-paper tests remain in progress in runs 46227491712 and 46227499151. The latter was triggered after the workflow path cleanup.
