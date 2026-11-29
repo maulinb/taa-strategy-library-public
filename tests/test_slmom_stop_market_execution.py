@@ -1,6 +1,6 @@
 import pytest
 
-from research.sandbox.sandbox_strategy_slmom import stop_market_fill
+from research.sandbox.stop_execution import stop_market_fill
 
 
 def test_long_stop_market_fills_at_stop_without_gap():
