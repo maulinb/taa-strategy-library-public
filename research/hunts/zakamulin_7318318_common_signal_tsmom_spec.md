@@ -104,6 +104,9 @@ The focused test now checks this exact identity with nonzero daily RF. The ten-d
 
 ## Parser repair and reproducible run gate — 2026-11-28
 
-The French univariate archive parser defect is repaired on `main` (commit `a6df576b2b965c133c603fabf745d59a60005a57`). The current French archives may expose a 19-column combined partition table; the builder now selects the exact ten decile columns (`Lo 10`, `Dec 2`–`Dec 9`, `Hi 10`) by header name and preserves their source ordering. A regression fixture verifies that the 19-column input resolves to exactly the ten decile portfolios and expected values.
+The French univariate archive parser defect is repaired on `main` (commit `a6df576b2b965c133c603fabf745d59a60005a57`). The current French archives may expose a 19-column combined partition table; the builder now selects the exact ten decile columns (`Lo 10`, `Dec 2`–`Dec 9`, `Hi 10`) by header name and preserves their source ordering. Regression fixtures now verify both that the 19-column univariate input resolves to exactly the ten decile portfolios and expected values, and that all 25 bivariate portfolios remain in source order.
 
 A dedicated main-branch workflow was added in commit `e0066e9b742f6b4531c83a9515f25288ad2d5f8d`: `.github/workflows/zakamulin-7318318-ten-dataset.yml`. It compiles the data builder and implementation, runs both focused test modules, downloads the French daily panels through the registered cache builders, executes the complete ten-dataset / ten-variant run, and uploads the per-dataset CSV. The workflow result and historical performance output are still pending; the parser regression test has been authored but is not yet independently confirmed as passing in this environment.
+
+
+The parser regression suite was extended on main (commit `a944ad6414369bf67d9ff76fd10125209257faaf`) with a synthetic 25-column bivariate archive fixture, checking all 25 portfolio labels and values survive in source order. This test has been added but has not yet been executed in this environment.
