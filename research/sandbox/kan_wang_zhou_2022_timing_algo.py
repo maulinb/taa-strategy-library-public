@@ -5,6 +5,7 @@ The implementation uses a 120-month rolling Gaussian MLE for conditional
 means/variances and rolling Carhart four-factor OLS betas. Signals formed at
 month-end t are applied to the next month's total portfolio returns.
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -24,22 +25,9 @@ from research.sandbox.sandbox_strategy_kan_wang_zhou_2022 import (
 )
 from result import AlgoResult
 
-TIMING_MODES = {
-    f"kovt_eta{eta}": {"rule": "kovt", "eta": eta, "window": 120}
-    for eta in (1, 2, 4)
-}
-TIMING_MODES.update(
-    {
-        f"kort_eta{eta}": {"rule": "kort", "eta": eta, "window": 120}
-        for eta in (1, 2, 4)
-    }
-)
-TIMING_MODES.update(
-    {
-        f"kobt_eta{eta}": {"rule": "kobt", "eta": eta, "window": 120}
-        for eta in (1, 2, 4)
-    }
-)
+TIMING_MODES = {f"kovt_eta{eta}": {"rule": "kovt", "eta": eta, "window": 120} for eta in (1, 2, 4)}
+TIMING_MODES.update({f"kort_eta{eta}": {"rule": "kort", "eta": eta, "window": 120} for eta in (1, 2, 4)})
+TIMING_MODES.update({f"kobt_eta{eta}": {"rule": "kobt", "eta": eta, "window": 120})
 
 
 def load_carhart_factor_returns(index):
@@ -55,9 +43,7 @@ def load_carhart_factor_returns(index):
     required = ["Mkt-RF", "SMB", "HML"]
     if not set(required).issubset(ff3.columns) or "Mom" not in mom.columns:
         raise ValueError("French factor caches lack Carhart factor columns")
-    factors = pd.concat(
-        [ff3[required], mom[["Mom"]]], axis=1, join="inner"
-    ).replace([-99.99, -999.0], np.nan) / 100.0
+    factors = pd.concat([ff3[required], mom[["Mom"]]], axis=1, join="inner").replace([-99.99, -999.0], np.nan) / 100.0
     factors = factors.reindex(index)
     if factors.isna().any().any():
         raise ValueError("Carhart factor panel is incomplete on the asset sample")
@@ -76,10 +62,7 @@ class KirbyOstdiekTiming2022(Algo):
         self.mode = mode.lower()
         self.config = dict(cfg)
         self.transaction_cost_bps = float(transaction_cost_bps)
-        if (
-            not np.isfinite(self.transaction_cost_bps)
-            or self.transaction_cost_bps < 0.0
-        ):
+        if not np.isfinite(self.transaction_cost_bps) or self.transaction_cost_bps < 0.0:
             raise ValueError("transaction_cost_bps must be finite and non-negative")
         super().__init__(min_history_months=self.config["window"], **kwargs)
 
@@ -90,32 +73,20 @@ class KirbyOstdiekTiming2022(Algo):
 
     def run(self, price_df=None):
         total, excess, rf = load_paper_returns()
-        mean, variance = rolling_conditional_moments(
-            excess, window=self.config["window"]
-        )
+        mean, variance = rolling_conditional_moments(excess, window=self.config["window"])
         rule = self.config["rule"]
         if rule == "kovt":
-            weights = panel_volatility_timing_weights(
-                variance, eta=self.config["eta"]
-            )
+            weights = panel_volatility_timing_weights(variance, eta=self.config["eta"])
         elif rule == "kort":
-            weights = panel_reward_to_risk_timing_weights(
-                mean, variance, eta=self.config["eta"]
-            )
+            weights = panel_reward_to_risk_timing_weights(mean, variance, eta=self.config["eta"])
         else:
             factors = load_carhart_factor_returns(excess.index)
-            betas = rolling_carhart_betas(
-                excess, factors, window=self.config["window"]
-            )
-            weights = factor_reward_to_risk_timing_weights(
-                list(betas), variance, eta=self.config["eta"]
-            )
+            betas = rolling_carhart_betas(excess, factors, window=self.config["window"])
+            weights = factor_reward_to_risk_timing_weights(list(betas), variance, eta=self.config["eta"])
 
         gross_returns = apply_next_period_weights(total, weights).dropna()
         turnover = paper_rebalance_turnover(total, weights)
-        net_returns = apply_transaction_costs(
-            gross_returns, turnover, self.transaction_cost_bps
-        )
+        net_returns = apply_transaction_costs(gross_returns, turnover, self.transaction_cost_bps)
         risk_free = rf.loc[net_returns.index]
         excess_returns = net_returns - risk_free
         if net_returns.empty:
@@ -140,8 +111,6 @@ class KirbyOstdiekTiming2022(Algo):
         result.transaction_cost_bps = self.transaction_cost_bps
         result.equity_curve = (1.0 + net_returns).cumprod()
         result.paper_turnover = turnover
-        result.mean_turnover = (
-            float(turnover.mean()) if not turnover.empty else float("nan")
-        )
+        result.mean_turnover = float(turnover.mean()) if not turnover.empty else float("nan")
         self._last_result = result
         return result
