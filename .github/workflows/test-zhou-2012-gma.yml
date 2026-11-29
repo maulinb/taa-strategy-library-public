@@ -96,6 +96,6 @@ jobs:
           name: zhou-zhu-qiang-2012-gma-proxy-backtest
           path: |
             research/sandbox/results/zhou_2012_gma_proxy_backtest.txt
-            research/sandbox/results/zhou_2012_garch_sensitivity.csv
+            research/sandbox/results/zhou_2012_garch_sensitivity.csv\n            research/sandbox/results/zhou_2012_table2_conditional_returns.csv
           if-no-files-found: error
           retention-days: 90
