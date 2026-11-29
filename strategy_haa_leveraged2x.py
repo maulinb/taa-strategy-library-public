@@ -145,6 +145,11 @@ class HAALeveraged2x(HybridAssetAllocation):
         # Only underlying signal assets determine the warm-up. Leveraged ETFs
         # enter when their real prices exist; before then the sleeve stays 1x.
         required = sorted(set(self.base_offensive + self.base_defensive + ["TIP"]))
+        S = S.copy()
+        optional_execution = sorted(set(self.investable) - set(required))
+        for ticker in optional_execution:
+            if ticker not in S.columns:
+                S[ticker] = float("nan")
         missing = [ticker for ticker in required if ticker not in S.columns]
         if missing:
             raise ValueError(f"Missing HAA signal prices: {missing}")
