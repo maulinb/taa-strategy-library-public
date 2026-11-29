@@ -482,10 +482,11 @@ class BuyTheDip(Algo):
         X = 1.0 + legs.loc[idx].fillna(0.0)
         port_r = (B.shift(1) * (X - 1.0)).sum(axis=1)
         equity = (1.0 + port_r).cumprod()
-        equity = equity[equity.index > start]
-        B = B.loc[equity.index]
-        states = states.loc[equity.index]
-        return BuyTheDipResults(B=B, X=X.loc[equity.index], equity=equity, states=states)
+        # Keep the first signal-date row in B/X/states for the production
+        # AlgoResult contract. AlgoResult applies Convention A itself via
+        # B.shift(1); dropping this seed row would create a second lag.
+        reported_equity = equity.loc[equity.index > start]
+        return BuyTheDipResults(B=B, X=X, equity=reported_equity, states=states)
 
 
 __all__ = ["BuyTheDip", "BTD_MODE_REGISTRY", "MODE_REGISTRY", "BuyTheDipResults", "run_validation"]
