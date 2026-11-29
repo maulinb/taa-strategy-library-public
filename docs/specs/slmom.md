@@ -26,7 +26,8 @@ Status: sandbox only. LABELED US-PIT ADAPTATION (S&P 500, Feb 2016–Sep 2026), 
 | `slmom_15_ew` | 12-2 quintile WML, EW | 15% (paper rule) |
 | `slmom_20_ew` | 12-2 quintile WML, EW | 20% (paper robustness, Table A1) |
 | `slmom_30_ew` | 12-2 quintile WML, EW | 30% (paper robustness, Table A1) |
-| `slmom_longonly_15` | Winners-only, EW | 15% (investable, no shorting; not in the paper) |
+| `slmom_longonly_15` | Winners-only, EW | 15% ideal threshold fill (research sensitivity only) |
+| `slmom_longonly_15_stopmarket` | Winners-only, EW | 15% daily OHLC stop-market; fills at stop unless opening gap is worse (investable execution variant) |
 
 ## Costs
 
@@ -57,3 +58,16 @@ PARTIAL. The mechanism transfers directionally — every diagnostic (mean, Sharp
 ## Paper-number correction
 
 The task brief's "conventional +0.5%/mo, t=1.80, skew −0.900, Sharpe 0.062" is the SIGN-based row of the paper's Table 1, not the conventional row. Per Table 1 the conventional WML is +0.3%/mo (t=0.94), skew −0.818, Sharpe 0.049 — consistent with the paper's §3 text ("0.3% per month, statistically insignificant"). All comparisons above use the corrected Table 1 values.
+
+
+## Tradable execution variant added 2026-11-28
+
+The original `slmom_longonly_15` is **not an executable fill model**: it assumes a fill exactly at the threshold even when a daily bar gaps through it. It is retained only as a paper-mechanics sensitivity.
+
+A separate mode, `slmom_longonly_15_stopmarket`, now uses daily OHLC:
+- Long positions trigger when the daily Low reaches the 15% stop.
+- If the Open is already below the stop, the simulated sell fills at the Open; otherwise it fills at the stop.
+- The stop is evaluated using daily OHLC, and the fill is a standard stop-market approximation. Intraday queueing, halts, spread, market impact and partial fills are not modeled.
+- The existing 0.1% one-way slippage haircut still applies to portfolio turnover.
+
+This is a more realistic, long-only strategy mode, but it remains a research backtest rather than a broker-connected trading system. Its performance has **not yet been rerun** after the execution change. Focused gap-fill unit tests were added in `tests/test_slmom_stop_market_execution.py`; they are authored, not yet confirmed passing.
