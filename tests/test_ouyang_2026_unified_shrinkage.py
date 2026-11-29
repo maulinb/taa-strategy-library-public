@@ -352,6 +352,26 @@ def test_available_methods_respects_asset_dimension():
     assert len(available_methods_for_window(240, n_assets=128)) == 7
 
 
+def test_international_regional_labels_are_namespaced():
+    from research.sandbox.run_ouyang_2026_unified_shrinkage_international_backtest import (
+        namespace_regional_panels,
+    )
+
+    panels = [
+        pd.DataFrame(
+            np.zeros((2, 32)),
+            index=pd.date_range("2000-01-31", periods=2, freq="ME"),
+            columns=[f"P{i}" for i in range(32)],
+        )
+        for _ in range(4)
+    ]
+    combined = namespace_regional_panels(panels)
+    assert combined.shape == (2, 128)
+    assert combined.columns.is_unique
+    assert combined.columns[0] == "europe__P0"
+    assert combined.columns[32] == "japan__P0"
+
+
 def test_international_replication_grid_has_168_feasible_cases():
     from research.sandbox.run_ouyang_2026_unified_shrinkage_backtest import (
         available_methods_for_window,
