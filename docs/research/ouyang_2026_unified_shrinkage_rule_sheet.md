@@ -67,6 +67,21 @@ These one-channel rules are implemented separately and are rejected when T<=N; t
 - Tables 6–7 (international 128 portfolios): same broad pattern; Unified-Cov is generally competitive and reduces shorting relative to raw optimized portfolios.
 - Authors' central conclusion: unified shrinkage is the oracle benchmark, but Unified-Cov can perform better in finite samples because it estimates the most important covariance parameter using a stable one-dimensional criterion.
 
+### Published U.S. comparison targets — Table 4, PDF p. 44
+
+Annualized Sharpe ratios for Unified-Cov, ordered by T = 60/120/180/240:
+
+| Panel | Cost | T=60 | T=120 | T=180 | T=240 |
+|---|---:|---:|---:|---:|---:|
+| Size/BM | 0 bp | 0.928 | 1.181 | 1.393 | 1.333 |
+| Size/BM | 10 bp | 0.851 | 0.956 | 1.257 | 1.242 |
+| Size/BM | 20 bp | 0.774 | 0.707 | 1.118 | 1.151 |
+| Size/Investment | 0 bp | 0.897 | 0.589 | 0.909 | 1.012 |
+| Size/Investment | 10 bp | 0.799 | 0.306 | 0.828 | 0.948 |
+| Size/Investment | 20 bp | 0.700 | 0.025 | 0.746 | 0.884 |
+
+Table 5 (PDF p. 45) reports Size/BM maximum short magnitudes for Unified-Cov of 0.162/0.449/0.451/0.455 and for Unified of 0.027/0.116/0.284/0.389 at T = 60/120/180/240. These are direct replication targets, not expected outcomes from the current-vintage public data until sample dates and return vintages are reconciled.
+
 ## Implementation notes and deliberate conventions
 
 - Primary estimator uses sample covariance with denominator T-1, matching the paper's definition.
