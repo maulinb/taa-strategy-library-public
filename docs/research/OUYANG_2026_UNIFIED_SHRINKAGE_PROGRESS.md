@@ -57,3 +57,8 @@
 ## Grid-count correction — 2026-11-29
 
 The executable runner iterates over 2 U.S. panels × 4 estimation windows × 3 methods (`covariance`, `unified`, `unified_cov`) × 3 transaction-cost levels (0/10/20 bps), for **72 combinations**. Earlier references to a 36-case grid were arithmetic/documentation errors; the runner itself already generated all 72 combinations.
+
+## Additional turnover regression — 2026-11-29
+
+- Added a synthetic test in `tests/test_ouyang_2026_unified_shrinkage.py` that includes a nonzero risk-free return and a residual risk-free sleeve. It verifies that when the next target risky weights equal the correctly drifted pre-trade risky weights, Eq. (35) turnover is zero. This checks the denominator against the full portfolio return, not just the risky sleeve.
+- The paper's Eq. (35) sums over the N risky portfolios; the implementation's residual risk-free allocation is implicit and is not separately charged as an extra risky asset. The test exercises this interpretation.
