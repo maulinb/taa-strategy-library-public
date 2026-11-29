@@ -67,7 +67,7 @@ Do not present an ETF proxy run as a replication of the paper's calibrated-model
 
 The executable implementation now supports a separate ex-dividend signal-price series, optional position bounds, one-way turnover costs after return-induced drift, and limited-liability liquidation at a 100% loss. The default `weight_bounds=None` preserves the paper's unconstrained theoretical GMA; `weight_bounds=(0, 1)` is an explicitly non-paper long-only trading overlay.
 
-Dedicated workflow [46236287002](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46236287002) completed:
+Dedicated workflow [46236370438](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46236370438) completed:
 - 11 focused tests passed, including the limited-liability regression test.
 - Current SPY live panel: 7,019 daily observations, 1999-01-04 to 2026-11-27, with cash dividends and daily RF.
 - Paper-unconstrained GMA: -23.23% CAGR, -0.194 Sharpe, -99.98% MaxDD before costs. At 10, 25 and 50 bps the account hits the -100% limited-liability stop; no post-ruin recovery is allowed.
