@@ -414,3 +414,10 @@ The user explicitly clarified that the deliverable must be algorithms that can a
 - Deviations: paper's R `hsmm` maximum-likelihood estimator is not ported; this Python implementation uses Gaussian-mixture initialization + segmental hard-EM and is labeled a reconstruction. Five states are fixed rather than reselecting 2–7 each refit. State-role mapping is based on fitted mean/volatility ordering. It must be evaluated for label stability and benchmark parity before promotion.
 - Added focused tests for duration probabilities, segment encoding, state mapping, normalized causal filtered probabilities, future-perturbation causality, and long-only fully invested weights. Test fixture transition matrix is normalized because published probabilities are rounded. Tests are committed but not run; Actions/CI is not relied upon due suspected billing blockage.
 - Spec: `research/hunts/zakamulin_3678004_five_state_hsmm_spec.md`. No performance results claimed yet.
+
+
+#### SSRN 3678004 implementation corrections (2026-11-29)
+
+- The 2023 published article abstract confirms an OOS five-state asset-allocation strategy compared with a two-state strategy and buy-and-hold. The accessible 2020 preprint/publisher preview does not expose the exact portfolio-weight rule. The code's allocation formulas are therefore labeled research adaptations pending access to the full 2023 text; do not attribute those formulas to Zakamulin.
+- Corrected portfolio accounting to use the Shiller monthly price/dividend/rate cache: price log returns for HSMM observations, `(P + D/12)/P.shift(1) - 1` for the market total-return proxy, and annualized Shiller Rate / 1200 for cash. This is still a transparent proxy, not the paper's Yahoo ^GSPC / exact total-return source.
+- Added a two-state Poisson HSMM bull-probability comparator alongside the five-state variants and buy-and-hold. The spec and literature catalog were updated. No metrics are claimed until the code and tests can be executed.
