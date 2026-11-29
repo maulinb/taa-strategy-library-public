@@ -61,6 +61,8 @@ def test_hsmm_fit_and_forward_filter_are_probabilities_and_causal():
     }
     assert len(set(roles.values())) == 5
     assert 0.0 <= state_correct_decoding_pct(x, model) <= 100.0
+    assert np.allclose(np.diag(model["transition"]), 0.0)
+    assert np.allclose(model["transition"].sum(axis=1), 1.0)
 
 
 def test_forward_filter_does_not_change_past_when_future_changes():
@@ -69,7 +71,6 @@ def test_forward_filter_does_not_change_past_when_future_changes():
     original = filter_poisson_hsmm(x, model)
     altered_x = x.copy()
     altered_x[200:] += 0.15
-    altered = filter_poisson_hsmm(altered_x, model)
     # Recompute on the altered series and confirm observations through t=199
     # have exactly the same filtered probabilities.
     assert np.allclose(original[:200], filter_poisson_hsmm(altered_x, model)[:200])
