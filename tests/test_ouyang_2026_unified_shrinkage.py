@@ -6,6 +6,9 @@ from research.sandbox.ouyang_2026_unified_shrinkage_algo import (
     _apply_costs,
     paper_turnover,
 )
+from research.sandbox.run_ouyang_2026_unified_shrinkage_backtest import (
+    rolling_equal_weight_benchmark,
+)
 from research.sandbox.sandbox_strategy_ouyang_2026_unified_shrinkage import (
     _covariance_objective,
     _lambda_components,
@@ -289,3 +292,23 @@ def test_turnover_drift_includes_residual_risk_free_sleeve():
 
     assert turnover.iloc[0] == pytest.approx(0.80)
     assert turnover.iloc[1] == pytest.approx(0.0, abs=1e-12)
+
+def test_equal_weight_benchmark_is_volatility_targeted_and_causal():
+    x = _returns(t=70, n=8)
+    weights = rolling_equal_weight_benchmark(
+        x, window=40, min_history=60, target_volatility=0.04
+    )
+    assert len(weights) == 11
+    assert weights.index[0] == x.index[59]
+    assert np.isfinite(weights.to_numpy()).all()
+    assert (weights > 0).all().all()
+    changed_future = x.copy()
+    changed_future.iloc[60:] += 0.5
+    changed = rolling_equal_weight_benchmark(
+        changed_future, window=40, min_history=60, target_volatility=0.04
+    )
+    pd.testing.assert_frame_equal(weights.iloc[:1], changed.iloc[:1])
+    covariance = x.iloc[20:60].cov().to_numpy()
+    actual_vol = float(np.sqrt(weights.iloc[0].to_numpy() @ covariance @ weights.iloc[0].to_numpy()))
+    assert actual_vol == pytest.approx(0.04, rel=1e-10)
+
