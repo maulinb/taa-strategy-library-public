@@ -17,6 +17,8 @@ import requests
 DATA_DIR = Path(__file__).resolve().parent
 OUTPUT_PATH = DATA_DIR / "shiller_sp500_price_monthly.csv"
 SHILLER_URL = "https://www.econ.yale.edu/~shiller/data/ie_data.xls"
+SHILLER_CSV_MIRROR_URL = "https://raw.githubusercontent.com/datasets/s-and-p-500/main/data/data.csv"
+SHILLER_CSV_MIRROR_LAST_FULL_MONTH = "2023-06-01"
 
 
 def parse_shiller_monthly_frame(raw: pd.DataFrame) -> pd.DataFrame:
@@ -55,20 +57,49 @@ def parse_shiller_monthly_frame(raw: pd.DataFrame) -> pd.DataFrame:
     result.index.name = "Date"
     return result
 
-def fetch_shiller_monthly() -> pd.DataFrame:
-    response = requests.get(
-        SHILLER_URL,
-        timeout=90,
-        headers={"User-Agent": "Mozilla/5.0 (compatible; TAA-research/1.0)"},
+def parse_shiller_csv_mirror(content: bytes) -> pd.DataFrame:
+    """Parse the public Shiller-derived CSV mirror, excluding its price-only tail."""
+    raw = pd.read_csv(BytesIO(content))
+    required = {"Date", "SP500", "Dividend"}
+    missing = required.difference(raw.columns)
+    if missing:
+        raise ValueError(f"Shiller CSV mirror is missing columns: {sorted(missing)}")
+    raw = raw.rename(
+        columns={
+            "SP500": "P",
+            "Dividend": "D",
+            "Consumer Price Index": "CPI",
+            "Long Interest Rate": "Rate",
+        }
     )
-    response.raise_for_status()
-    raw = pd.read_excel(
-        BytesIO(response.content),
-        sheet_name=0,
-        header=7,
-        engine="xlrd",
-    )
+    dates = pd.to_datetime(raw["Date"], errors="coerce")
+    raw = raw.loc[dates <= pd.Timestamp(SHILLER_CSV_MIRROR_LAST_FULL_MONTH)].copy()
+    raw["Date"] = pd.to_datetime(raw["Date"], errors="coerce").dt.strftime("%Y.%m")
+    if raw.empty or pd.to_datetime(raw["Date"], format="%Y.%m").max() < pd.Timestamp("2014-12-01"):
+        raise ValueError("Shiller CSV mirror does not cover the required 2014 paper sample.")
     return parse_shiller_monthly_frame(raw)
+
+
+def fetch_shiller_monthly() -> pd.DataFrame:
+    headers = {"User-Agent": "Mozilla/5.0 (compatible; TAA-research/1.0)"}
+    try:
+        response = requests.get(SHILLER_URL, timeout=90, headers=headers)
+        response.raise_for_status()
+        raw = pd.read_excel(
+            BytesIO(response.content),
+            sheet_name=0,
+            header=7,
+            engine="xlrd",
+        )
+        return parse_shiller_monthly_frame(raw)
+    except (requests.RequestException, ValueError, OSError) as primary_error:
+        print(
+            "Official Yale Shiller workbook unavailable; falling back to the "
+            f"public Shiller-derived CSV mirror: {primary_error}"
+        )
+    response = requests.get(SHILLER_CSV_MIRROR_URL, timeout=90, headers=headers)
+    response.raise_for_status()
+    return parse_shiller_csv_mirror(response.content)
 
 
 def main() -> None:
