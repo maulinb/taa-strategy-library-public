@@ -110,3 +110,19 @@ Implemented a generic `conditional_ff3_hac` estimator and `run_conditional_facto
 **Data are not silently substituted:** the current French size-proxy panel does not include the paper's sentiment, default-spread, liquidity, or recession series. The conditional regression is therefore implemented and unit-tested, but Table XI has not yet been run. The original paper uses different availability windows by panel (sentiment 1965-07 to 2007-12; liquidity 1968-07 to 2009-12; combined 1968-07 to 2007-12). These windows must be respected when constructing the source panel.
 
 Source anchor: Section V.B, Eq. (10), Table XI, printed pp. 17–19 and 39–40. See the primary full-text PDF at https://bashtage.github.io/kevinsheppard.com/files/teaching/mfe/advanced-econometrics/Han_Yang_Zhou.pdf.
+
+## CRSP primary-panel builder added — 2026-11-29
+
+Added `research/sandbox/prepare_zhou_ssrn1656460_crsp_volatility_deciles.py` as a local-input builder for a licensed CRSP Daily Stock File extract. It does not attempt to download or redistribute CRSP data and does not require WRDS credentials in the repository.
+
+Input contract:
+- CRSP daily fields: `permno`, `date`, `ret`, `retx`, `exchcd`; optional `shrcd` and `dlret`.
+- Daily French factors: `RF`, `Mkt-RF`, `SMB`, `HML`, `Mom` (percent units by default).
+- For portfolio year y, volatility is the sample standard deviation of each stock's daily total returns in calendar year y-1; exchange eligibility is taken from its final formation-year observation.
+- Decile 1 is the lowest-volatility group, reversing CRSP's default high-to-low convention as described in the paper.
+- Within each annual membership cohort, daily total returns and ex-dividend price returns are equal-weighted across available constituents. The builder chains them into separate total-return and price indices, and compounds the daily RF series.
+- Optional share-code filters remain caller-controlled because the paper's stated construction does not specify a precise share-code filter. The default minimum of two daily observations is only the mathematical minimum for sample standard deviation.
+
+The builder returns both the daily panel (DECILE_1..DECILE_10 total-return indices, corresponding *_PRICE indices, RF index, and factor returns) and an auditable stock-year membership/volatility table. Synthetic tests cover annual formation, prior-year-only membership (no look-ahead), equal-count deciles, factor scaling, and delisting-return combination.
+
+This makes the exact CRSP input pipeline implementable once the licensed extract is supplied; it does not itself solve the CRSP access/data-vintage requirement. The equal-weighted daily construction and price-index chaining should still be reconciled against the original CRSP portfolio-index procedure before claiming a full replication.
