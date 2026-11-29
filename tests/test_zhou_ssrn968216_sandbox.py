@@ -70,7 +70,6 @@ class TestZhouSSRN968216(unittest.TestCase):
         self.assertTrue((out.loc[5:, "xi_mv"] == 0.0).all())
         self.assertTrue(out.loc[5:, "xi_fix"].notna().all())
 
-
     def test_ex_dividend_price_is_used_for_signal_and_missing_prices_are_cash(self):
         p = panel()
         p["PRICE"] = 100.0 * np.exp(np.arange(len(p)) * 0.0001 + 0.12 * np.sin(np.arange(len(p)) / 17.0))
@@ -95,9 +94,7 @@ class TestZhouSSRN968216(unittest.TestCase):
 
     def test_class_uses_ex_dividend_signal_and_exposure_bounds(self):
         p = panel()
-        p["PRICE"] = 100.0 * np.exp(
-            np.arange(len(p)) * 0.0001 + 0.12 * np.sin(np.arange(len(p)) / 17.0)
-        )
+        p["PRICE"] = 100.0 * np.exp(np.arange(len(p)) * 0.0001 + 0.12 * np.sin(np.arange(len(p)) / 17.0))
         expected = gma_weights(p, "SPY", 50, 100, price_col="PRICE", weight_bounds=(0.0, 1.0))
         result = EstimatedGeneralizedMATiming("SPY", 50, 100, price_col="PRICE", weight_bounds=(0.0, 1.0)).run(
             p, log_progress=False
@@ -142,7 +139,6 @@ class TestZhouSSRN968216(unittest.TestCase):
         stats = performance(returns)
         self.assertEqual(stats["maxdd"], -1.0)
         self.assertTrue(np.isnan(stats["cagr"]))
-
 
 if __name__ == "__main__":
     unittest.main()
