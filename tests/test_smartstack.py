@@ -47,7 +47,11 @@ def test_ladder_uses_priority_order_and_funds_freed_capital():
 
 def test_full_spy_ladder_allocates_one_third_to_each_leg():
     stacked = apply_smartstack_ladder({"SPY": 1.0})
-    assert stacked == {"UPRO": pytest.approx(1 / 3), "GOLD": pytest.approx(1 / 3), "MF": pytest.approx(1 / 3)}
+    assert stacked == {
+        "UPRO": pytest.approx(1 / 3),
+        "GOLD": pytest.approx(1 / 3),
+        "MF": pytest.approx(1 / 3),
+    }
 
 
 def _monthly_panel(n=30):
@@ -74,8 +78,7 @@ def _monthly_panel(n=30):
 
 def test_haa_reconstruction_is_monthly_top_four_when_canary_positive():
     px = _monthly_panel()
-    cfg = SMARTSTACK_MODE_REGISTRY["smartstack_haa"]["tickers"]
-    cfg = dict(SMARTSTACK_MODE_REGISTRY["smartstack_haa"], tickers=cfg)
+    cfg = dict(SMARTSTACK_MODE_REGISTRY["smartstack_haa"])
     weights = _base_haa_g9(px, cfg)
     active = weights.iloc[-1]
     held = active[active > 0]
@@ -105,7 +108,6 @@ def test_vaa_g4_reconstruction_uses_breadth_four_rule():
     assert len(held) == 1
     assert held.iloc[0] == pytest.approx(1.0)
     assert held.index[0] in {"SHY", "IEF", "LQD"}
-
 
 
 def test_valid_return_gate_uses_previous_month_signal():
