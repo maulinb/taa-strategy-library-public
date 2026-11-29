@@ -766,7 +766,7 @@ def main() -> None:
         ).set_index("Date")
         panel = merge_conditional_predictors(panel, predictors)
         print(
-            "Loaded conditional predictors from %s; nonmissing counts:\\n%s"
+            "Loaded conditional predictors from %s; nonmissing counts:\n%s"
             % (predictor_path, predictors.notna().sum().to_string())
         )
     else:
