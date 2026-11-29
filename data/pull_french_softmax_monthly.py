@@ -104,9 +104,17 @@ def parse_archive(payload: bytes, n_portfolios: int, expected_start: str, name: 
     while header and not header[-1]:
         header.pop()
 
-    if n_portfolios == 10 and all(any(alias in header for alias in aliases) for aliases in DECILE_ALIASES):
+    # Match the two published spellings used by French archives (2-Dec / Dec 2)
+    # after whitespace and case normalization. The current 19-column archives
+    # combine several sorts; always extract the ten deciles by label, not position.
+    normalized_header = {value.strip().casefold(): i for i, value in enumerate(header)}
+    if n_portfolios == 10 and all(
+        any(alias.casefold() in normalized_header for alias in aliases)
+        for aliases in DECILE_ALIASES
+    ):
         positions = [
-            next(header.index(alias) for alias in aliases if alias in header)
+            next(normalized_header[alias.casefold()] for alias in aliases
+                 if alias.casefold() in normalized_header)
             for aliases in DECILE_ALIASES
         ]
         columns = DECILES
