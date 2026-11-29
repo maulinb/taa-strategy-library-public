@@ -168,6 +168,15 @@ def test_common_min_history_starts_each_window_at_same_oos_date():
     assert weights.index[0] == x.index[59]
 
 
+
+def test_rolling_weights_can_enforce_paper_common_warmup():
+    x = _returns(t=70, n=5)
+    weights = rolling_unified_shrinkage_weights(
+        x, window=40, method="covariance", target_volatility=0.04, min_history=50
+    )
+    assert len(weights) == 21
+    assert weights.index[0] == x.index[49]
+
 def test_rejects_invalid_data_and_method():
     x = _returns(t=30, n=4)
     with pytest.raises(ValueError, match="finite"):
