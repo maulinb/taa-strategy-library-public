@@ -50,7 +50,7 @@ Existing code:
 - research/sandbox/sandbox_strategy_zhou_ssrn1656460.py
 - tests/test_zhou_ssrn1656460_sandbox.py
 
-The existing module implements the binary MA timing rule, five horizons, prior-close execution, and MAP return differences. It does not yet provide the source-data builder, CRSP volatility-decile portfolios, factor regressions, Newey–West inference, transaction-cost accounting, holding/trading diagnostics, or paper table reconciliation.
+The existing module implements the binary MA timing rule, five horizons, prior-close execution, MAP return differences, CAPM/FF3/FF3+UMD regressions, Newey–West HAC inference, transition-only transaction costs, holding/trading diagnostics, and break-even cost estimates. The public-data size-decile proxy builder is separate from the primary CRSP volatility-decile input contract. The remaining major gaps are the original equal-weighted CRSP volatility-decile source panel, exact ex-dividend price indices, full table-level reconciliation, TM/HM and conditional-model diagnostics, and subperiod reports.
 
 ## Implementation sequence
 
@@ -65,3 +65,16 @@ The existing module implements the binary MA timing rule, five horizons, prior-c
 ## Acceptance gate
 
 A French size-decile proxy result is a robustness check, not a replication of the primary CRSP volatility-decile result. Promote the paper only after data provenance, annual portfolio reconstitution, price/return separation, signal lag, factor alignment, HAC inference, and transaction costs have been tested and the paper's tables reconciled.
+
+## Primary-paper market-timing diagnostics — Sections V.A, Eqs. (7)–(8), Table VIII
+
+The full primary PDF confirms two additional regressions on daily MAP returns:
+
+- **Treynor–Mazuy (TM), Eq. (7):** `MAP_t = alpha + beta_mkt * MktRF_t + beta_mkt2 * MktRF_t^2 + error_t`. The market-timing statistic is the coefficient on squared market excess return; a positive significant coefficient indicates convex timing ability.
+- **Henriksson–Merton (HM), Eq. (8):** `MAP_t = alpha + beta_mkt * MktRF_t + gamma_mkt * MktRF_t * 1(MktRF_t > 0) + error_t`. The market-timing statistic is the coefficient on the positive-market interaction; a positive significant coefficient indicates market timing.
+
+These regressions are now included in `run_factor_sensitivity` for each decile and MA horizon, with alpha, beta/gamma, Newey–West t-statistics, and adjusted R-squared. The HAC helper now returns coefficient and t-statistic diagnostics for each included regressor. Tests use synthetic data with positive quadratic and up-market interaction effects.
+
+The primary paper identifies Newey–West (1987) robust t-statistics in the table notes but the inspected text does not pin down the truncation lag. The implementation keeps `hac_maxlags=5` as a transparent configurable convention; it is not asserted to be the paper's exact bandwidth. The primary paper's Table VIII remains a comparison target once the exact CRSP volatility-decile panel is available.
+
+Source anchors: Section V.A, PDF pp. 15–16 (printed pages), Eqs. (7)–(8); Table VIII, printed pp. 36–37.
