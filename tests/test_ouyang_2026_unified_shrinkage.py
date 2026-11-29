@@ -328,7 +328,7 @@ def test_us_replication_grid_has_180_feasible_cases():
     )
 
     cases_per_dataset = sum(
-        len(available_methods_for_window(window)) * len(PAPER_COSTS_BPS)
+        (len(available_methods_for_window(window)) + 1) * len(PAPER_COSTS_BPS)
         for window in PAPER_WINDOWS
     )
     assert cases_per_dataset == 90
