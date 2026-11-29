@@ -316,6 +316,9 @@ class TestZhouSSRN1656460(unittest.TestCase):
         self.assertEqual(list(out.index.get_level_values("lookback")),
                          list(PAPER_LOOKBACKS))
         self.assertTrue(np.isfinite(out["NBER_Recession_state_beta"]).all())
+        self.assertTrue(
+            np.isfinite(out["NBER_Recession_state_beta_ann"]).all()
+        )
 
     def test_metrics_include_initial_wealth_in_drawdown(self):
         stats = performance(pd.Series([-0.10, 0.10]))
