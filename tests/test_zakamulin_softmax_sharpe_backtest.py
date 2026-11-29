@@ -65,7 +65,7 @@ def test_full_backtest_applies_decisions_one_month_later_and_reports_oos():
         window=12,
     )
     assert set(results["strategy"]) == set(STRATEGIES)
-    assert results["observations"].eq(18).all()
+    assert results["observations"].eq(30).all()
     assert np.isfinite(results["annualized_sharpe"]).all()
     naive_turnover = results.loc[results["strategy"] == "Naive", "average_monthly_one_way_turnover_pct"].iloc[0]
     assert naive_turnover > 0.0
