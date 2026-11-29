@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 from pandas.testing import assert_frame_equal
 
+from data.pull_taa_prices import collect_tickers
 from research.sandbox.sandbox_strategy_haa_rsst import (
     HAAReturnStacking,
     HAA_RSST_MODE_REGISTRY,
@@ -145,3 +146,7 @@ def test_live_holdings_inception_controls_common_warmup_window():
     assert prepared.index[0] == inception
     # Require 13 month-end observations for the 12-month momentum score.
     assert weights.index[0] >= pd.Timestamp("2022-01-01")
+
+
+def test_shared_price_cache_builder_includes_return_stacking_etfs():
+    assert {"RSST", "XS2D.L", "DBMF.L"}.issubset(set(collect_tickers()))
