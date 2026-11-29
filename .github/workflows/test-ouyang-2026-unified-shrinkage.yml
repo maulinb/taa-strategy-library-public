@@ -10,6 +10,7 @@ on:
       - "research/sandbox/run_ouyang_2026_unified_shrinkage_backtest.py"
       - "research/sandbox/run_ouyang_2026_lambda_sensitivity.py"
       - "data/pull_french_ouyang_2026.py"
+      - "data/pull_french_ouyang_2026_international.py"
       - "data/pull_french_ff3_monthly.py"
       - "data/pull_french_softmax_monthly.py"
       - "data/ensure_cache.py"
@@ -49,6 +50,29 @@ jobs:
           ff3 = pd.read_parquet("data/french_ff3_monthly.parquet")
           assert {"Mkt-RF", "SMB", "HML", "RF"}.issubset(ff3.columns)
           assert ff3.index[0] == pd.Timestamp("1926-07-01")
+          PY
+      - name: Build Ouyang international 128-portfolio panels
+        run: |
+          python data/pull_french_ouyang_2026_international.py
+          python - <<'PY'
+          import pandas as pd
+          from pathlib import Path
+          root = Path("data")
+          for construction in ("size_bm_op", "size_op_inv"):
+              panels = []
+              for region in ("europe", "japan", "asia_pacific_ex_japan", "north_america"):
+                  name = f"french_ouyang_2026_international_{region}_{construction}_32_monthly.parquet"
+                  panel = pd.read_parquet(root / name)
+                  assert panel.shape[1] == 32, (name, panel.shape)
+                  assert panel.index[0] == pd.Timestamp("1990-07-31"), (name, panel.index[0])
+                  assert panel.index.is_unique and panel.index.is_monotonic_increasing
+                  assert not panel.isna().any().any()
+                  panels.append(panel)
+              combined = pd.concat(panels, axis=1, join="inner")
+              assert combined.shape[1] == 128, (construction, combined.shape)
+              assert combined.index[0] == pd.Timestamp("1990-07-31")
+              assert combined.index[-1] >= pd.Timestamp("2025-12-31")
+              print(construction, combined.shape, combined.index.min(), combined.index.max())
           PY
       - name: Smoke-test rolling Algo and transaction costs
         run: |
