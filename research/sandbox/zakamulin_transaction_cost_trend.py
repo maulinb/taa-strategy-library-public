@@ -182,7 +182,7 @@ def build_input_data_audit(
         ("risk_free", risk_free.loc[common]),
     ):
         row = {"series": name, **_daily_return_moments(series)}
-        if name == "small_stocks_value_weighted":
+        if name in ("small_stocks_value_weighted", "small_stocks_equal_weighted"):
             row.update(
                 {
                     "paper_annualized_mean_return": 0.1546,
