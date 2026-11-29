@@ -142,6 +142,26 @@ def main() -> int:
                     )
 
     results = pd.DataFrame(rows)
+    expected_cases = sum(
+        (
+            len(
+                [
+                    method
+                    for method in METHODS
+                    if method not in {"mean", "weight"}
+                    or window > 100
+                ]
+            )
+            + 1
+        )
+        * len(PAPER_COSTS_BPS)
+        for _dataset in DATASETS
+        for window in PAPER_WINDOWS
+    )
+    if len(results) != expected_cases:
+        raise RuntimeError(
+            f"expected {expected_cases} backtest cases, produced {len(results)}"
+        )
     output = (
         Path(__file__).resolve().parents[1]
         / "hunts"
