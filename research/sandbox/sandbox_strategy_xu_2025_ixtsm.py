@@ -134,33 +134,48 @@ def overlapping_exposure(signal: pd.Series, holding_period: int) -> pd.Series:
 def build_daily_weights(
     panel: pd.DataFrame, lookback: int, holding_period: int
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Build close-t weights for the next session's return.
+    """Build drift-aware daily holdings and close-of-month rebalance targets.
 
-    Returns (weights, diagnostics). The daily weight matrix contains SPY and
-    CASH; CASH weight is 1 - SPY exposure. Negative SPY exposure is funded by
-    a cash weight above one.
+    B[t] is the actual post-close weight after any rebalance at t. Between
+    month-ends it drifts with asset returns; it is not reset daily. Therefore
+    AlgoResult's B.shift(1) convention earns the next-session return without
+    look-ahead, and its turnover-based fee applies only to actual monthly
+    rebalances (plus any required initial position).
     """
     p = validate_panel(panel)
     monthly = month_end_levels(p)
     signals = monthly_regime_signals(monthly, lookback)
     exposure = overlapping_exposure(signals["signal"], holding_period)
 
-    # Map each calendar month to the exposure earned during that month.
-    month_exposure = exposure.copy()
-    daily_months = p.index.to_period("M")
-    next_months = pd.Series(daily_months, index=p.index).shift(-1)
+    relatives = p[["SPY", "CASH"]].pct_change(fill_method=None).add(1.0)
+    relatives.iloc[0] = 1.0
+    relatives = relatives.replace([np.inf, -np.inf], np.nan).fillna(1.0)
+
+    month_ends = set(p.groupby(p.index.to_period("M")).tail(1).index)
     weights = pd.DataFrame(0.0, index=p.index, columns=["SPY", "CASH"])
-    for i, dt in enumerate(p.index[:-1]):
-        period = next_months.iloc[i]
-        x = month_exposure.get(period.to_timestamp(how="end").normalize(), np.nan)
-        if pd.notna(x):
-            weights.loc[dt, "SPY"] = float(x)
-            weights.loc[dt, "CASH"] = 1.0 - float(x)
+    weights.iloc[0] = [0.0, 1.0]
+
+    for i in range(1, len(p)):
+        prior = weights.iloc[i - 1].to_numpy(dtype=float)
+        day_relatives = relatives.iloc[i].to_numpy(dtype=float)
+        marked = prior * day_relatives
+        portfolio_relative = float(marked.sum())
+        if not np.isfinite(portfolio_relative) or portfolio_relative <= 0.0:
+            raise ValueError(f"non-positive portfolio value on {p.index[i]}")
+        drifted = marked / portfolio_relative
+
+        dt = p.index[i]
+        if dt in month_ends:
+            next_period = dt.to_period("M") + 1
+            next_month_end = next_period.to_timestamp(how="end").normalize()
+            target = exposure.get(next_month_end, np.nan)
+            if pd.notna(target):
+                weights.iloc[i] = [float(target), 1.0 - float(target)]
+            else:
+                weights.iloc[i] = [0.0, 1.0]
         else:
-            weights.loc[dt, "SPY"] = 0.0
-            weights.loc[dt, "CASH"] = 1.0
-    # Last row is not held over a subsequent return.
-    weights.iloc[-1] = [0.0, 1.0]
+            weights.iloc[i] = drifted
+
     diagnostics = signals.join(exposure)
     return weights, diagnostics
 
@@ -170,14 +185,17 @@ class IXTSM2025(Algo):
 
     PRICE_TYPE = "absolute"
 
-    def __init__(self, lookback: int = 12, holding_period: int = 3, **kwargs):
+    def __init__(self, lookback: int = 12, holding_period: int = 3, transaction_cost: float = 0.0, **kwargs):
         super().__init__(min_history_months=lookback + 2, **kwargs)
         if lookback not in LOOKBACKS:
             raise ValueError(f"lookback must be one of {LOOKBACKS}")
         if holding_period not in HOLDING_PERIODS:
             raise ValueError(f"holding_period must be one of {HOLDING_PERIODS}")
+        if not np.isfinite(transaction_cost) or transaction_cost < 0.0:
+            raise ValueError("transaction_cost must be a finite non-negative rate")
         self.lookback = lookback
         self.holding_period = holding_period
+        self.transaction_cost = float(transaction_cost)
 
     @staticmethod
     def from_registry(mode: str, **kwargs) -> "IXTSM2025":
@@ -195,6 +213,8 @@ class IXTSM2025(Algo):
         weights = weights.reindex(relatives.index).fillna(0.0)
         weights, relatives = self.align_weights_returns(weights, relatives)
         result = AlgoResult(relatives, weights, initial_wealth=1.0)
+        if self.transaction_cost:
+            result.fee = self.transaction_cost
         result.mode = f"ixtsm_{self.lookback}_{self.holding_period}"
         result.paper = "Xu, Li, Singh & Park (2025), DOI 10.1111/acfi.70001"
         return result
