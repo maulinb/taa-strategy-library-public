@@ -48,8 +48,10 @@ def test_future_returns_do_not_change_prior_softmax_or_benchmark_decisions():
     cutoff = excess.index[30]
     changed_excess = excess.copy()
     changed_market = market.copy()
-    changed_excess.loc[cutoff:] = changed_excess.loc[cutoff:] + 0.25
-    changed_market.loc[cutoff:] = changed_market.loc[cutoff:] - 0.15
+    # Perturb the future without making the synthetic RRT benchmark
+    # undefined in transition windows (all estimated market betas <= 0).
+    changed_excess.loc[cutoff:] = changed_excess.loc[cutoff:] + 0.001
+    changed_market.loc[cutoff:] = changed_market.loc[cutoff:] - 0.001
     changed = build_all_decision_weights(changed_excess, changed_market, window=12)
     for name in STRATEGIES:
         pd.testing.assert_frame_equal(
