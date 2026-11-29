@@ -406,11 +406,11 @@ def walk_forward_weights(
             required_history_close = (
                 required_history_month.start_time - pd.offsets.BDay(1)
             )
-            if idx[0] > required_history_close:
+            if required_history_close not in idx:
                 raise ValueError(
-                    f"Need the prior-month close {required_history_close.date()} "
-                    f"plus 12 full pre-training return months; panel begins "
-                    f"{idx[0].date()}."
+                    f"Need the exact prior-month close {required_history_close.date()} "
+                    "to form the first full pre-training return month; "
+                    "the aligned S&P 500/RF panel does not contain that date."
                 )
         train_start_pos = int(idx.searchsorted(train_start_calendar))
         train_start = idx[train_start_pos]

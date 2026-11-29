@@ -106,6 +106,17 @@ def test_sp500_cache_rejects_missing_exact_anchor(monkeypatch):
         m._load_sp500_daily()
 
 
+def test_walk_forward_requires_exact_december_1964_anchor_after_rf_alignment():
+    idx = pd.to_datetime(["1964-12-30", "1965-01-04"])
+    panel = pd.DataFrame(
+        {"SP500": [83.0, 84.5], "RF": [0.001, 0.001]}, index=idx
+    )
+    import pytest
+
+    with pytest.raises(ValueError, match="exact prior-month close 1964-12-31"):
+        m.walk_forward_weights(panel, first_test_year=1971)
+
+
 def test_required_data_is_declared():
     assert "^GSPC" in m.DATA_SOURCES["yahoo"]
     assert "french_rf_daily.parquet" in m.DATA_SOURCES["parquet"]
