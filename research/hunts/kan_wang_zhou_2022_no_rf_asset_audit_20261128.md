@@ -60,26 +60,29 @@ The appendix also provides Bayes–Stein comparator equations (IA.1–IA.8). Tha
 
 ## Data and implementation gap
 
-The primary article PDF is not present in the current main tree or in the user's searchable Library results. The publisher page exposes the Internet Appendix, but the article PDF link redirects to an access-denied page in the available retrieval path. The full article text is needed to transcribe the exact finite-sample adjustment, sample-size restrictions, and empirical construction without guessing.
+The primary working-paper PDF is present in the repository root as `ssrn-2819254.pdf`; the publisher's official 71-page Internet Appendix is also publicly accessible. The exact finite-sample adjusted estimator of \\(\\psi^2\\) has now been transcribed and implemented, including its incomplete-beta term and sample-size restrictions.
 
-The repository has a monthly 7-ETF return panel used by strategy_robustmarkowitz.py. It can support a clearly labeled method-transplant smoke test after the exact formula is implemented, but it is not one of the paper's eight empirical datasets and cannot validate the published results.
+The French Data Library builder now supplies the paper's 10 monthly momentum deciles and the existing French FF3 cache supplies monthly RF. The current source vintage is 202609 CRSP, not the original vintage used in the article. This is a meaningful input-data limitation for exact table replication, not a reason to substitute an ETF proxy.
 
-## Implementation progress (2026-11-28)
+## Implementation progress (2026-11-29)
 
 Committed to main:
-- research/sandbox/sandbox_strategy_kan_wang_zhou_2022.py — risky-only GMV plus zero-investment portfolio construction and the paper's kappa_2 h_2(psi_a^2) coefficient.
-- tests/test_kan_wang_zhou_2022_sandbox.py — focused mathematical, sample-size, causality, and execution-lag tests.
-- docs/research/kan_wang_zhou_2022_sandbox_status.md — implementation status and known gap.
-- .github/workflows/test-kan-wang-zhou-2022.yml — focused workflow.
+- `research/sandbox/sandbox_strategy_kan_wang_zhou_2022.py` — risky-only GMV plus zero-investment portfolio, exact adjusted \\(\\psi_a^2\\), optimal coefficient, next-month application, and paper Eq. (60) drift-adjusted turnover.
+- `research/sandbox/kan_wang_zhou_2022_algo.py` — Algo wrapper using French 10 momentum deciles and RF; five estimation windows 120–600 months.
+- `data/pull_french_mom_deciles.py` and `data/ensure_cache.py` — French monthly momentum decile cache.
+- `tests/test_kan_wang_zhou_2022_sandbox.py` — mathematical, causality, full-investment, and execution-lag tests.
+- `.github/workflows/test-kan-wang-zhou-2022.yml` — focused data build, tests, Algo smoke test, and performance diagnostics.
+- `docs/research/kan_wang_zhou_2022_sandbox_status.md` — current status and validation log.
 
-The implementation deliberately takes psi_a^2 as an explicit input. It does not substitute the ordinary plug-in psi-hat^2, because the exact finite-sample adjustment is not available in the primary article text currently indexed in the Library or repository. The full strategy and empirical replication therefore remain incomplete. The workflow was queued at the time of this log update.
+The focused workflow has validated the data builder, 14+ mathematical tests, and five-window out-of-sample construction. The Algo smoke test subsequently caught an integration error: `AlgoResult.turnover` is a read-only property. The strategy now stores the paper-specific diagnostic as `paper_turnover` and derives `mean_turnover` from that field. The rerun is pending; do not call the integration fully green until it passes.
 
 ## Remaining implementation plan
 
-1. Obtain the primary article's exact definition of psi_a^2 and implement its finite-sample adjustment.
-2. Add the paper's specified portfolio variants (including shrinkage covariance and MacKinlay–Pastor single-factor covariance) only after formula-level extraction.
-3. Reproduce the paper's 10 momentum portfolio design and published CER/Sharpe/turnover tables before any ETF transplant.
-4. Keep the strategy in research sandbox until the paper-table comparison is complete.
+1. Finish the focused workflow rerun, then record the monthly CER, Sharpe, and Eq. (60) turnover results for the five windows.
+2. Compare h=240, \\(\\gamma=3\\), Momentum against the paper's Table IA.4 CER baseline (reported as 0.0110 for the headline \\(\\hat w_{q,t}\\) row). Keep the realized rolling OOS statistic clearly distinguished from the paper's expected-utility/table statistic.
+3. Implement the paper's additional covariance variants: Ledoit–Wolf 2004, Ledoit–Wolf 2017, and MacKinlay–Pastor single-factor structure, after extracting each estimator's exact formula and timing.
+4. Extend to the remaining seven empirical datasets and simulation designs only after the momentum baseline is reconciled.
+5. Keep all methods in sandbox until table-level validation is satisfactory; do not register them in production yet.
 
 ## Sources
 
