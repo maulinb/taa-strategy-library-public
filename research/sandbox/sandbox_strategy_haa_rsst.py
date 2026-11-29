@@ -8,7 +8,7 @@ SOURCE:
   replication of the article's synthetic 1987 history.
   US mode: HAA-Simple signals (SPY 13612U and TIP 13612U) hold 100% RSST
   risk-on; otherwise choose the stronger of IEF/BIL.
-  UCITS mode: 50% Xtrackers S&P 500 2x (DBPG.DE) + 50% DBMF.L risk-on;
+  UCITS mode: 50% Xtrackers S&P 500 2x (XS2D.L) + 50% DBMF.L risk-on;
   otherwise choose the stronger of IEF/BIL.
   Deviations: DBMF.L is the London USD listing of the iMGP DBi Managed Futures UCITS ETF.
   No synthetic pre-inception RSST history is fabricated. Source article reports
@@ -34,9 +34,11 @@ PAPER-UNIQUE ITEMS:
   Risk-on requires both SPY and TIP momentum > 0. Risk-off selects whichever
   of IEF/BIL has the higher positive 13612U momentum; if neither is positive,
   BIL is selected. US risk-on weight is 100% RSST.
-  UCITS risk-on weights are 50% DBPG.DE and 50% DBMF.L. Monthly decisions are
+  UCITS risk-on weights are 50% XS2D.L and 50% DBMF.L. Monthly decisions are
   made at the last trading day and executed next trading day by the framework.
-  DBMF.L listing and live-only history are explicit implementation limits.
+  Both UCITS legs use USD-traded London listings (XS2D.L and DBMF.L), avoiding
+  an unmodeled EUR/USD mismatch. DBMF.L listing and live-only history are
+  explicit implementation limits.
 
 DRAWDOWN ANATOMY:
   No strategy-specific drawdown attribution has yet been measured. Source warns
@@ -65,7 +67,7 @@ from result import AlgoResult
 # No deep-history proxy chain is used: the US mode starts with actual RSST
 # history; the UCITS mode starts when both UCITS sleeves have data.
 DATA_SOURCES = {
-    "yahoo": ["RSST", "SPY", "TIP", "IEF", "BIL", "DBPG.DE", "DBMF.L"],
+    "yahoo": ["RSST", "SPY", "TIP", "IEF", "BIL", "XS2D.L", "DBMF.L"],
     "fmp": [],
     "fred": [],
     "parquet": [],
@@ -81,8 +83,8 @@ HAA_RSST_MODE_REGISTRY = {
     },
     "haa_rsst_ucits": {
         "label": "HAA-Simple + UCITS return-stack approximation",
-        "holding_assets": ["DBPG.DE", "DBMF.L"],
-        "risk_on_weights": {"DBPG.DE": 0.5, "DBMF.L": 0.5},
+        "holding_assets": ["XS2D.L", "DBMF.L"],
+        "risk_on_weights": {"XS2D.L": 0.5, "DBMF.L": 0.5},
         "citation": "BestFolio UCITS construction; DBMF.L is the London USD listing",
     },
 }
