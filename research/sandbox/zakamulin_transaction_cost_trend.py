@@ -31,7 +31,7 @@ SLOW_WINDOW = 25
 FAST_WINDOWS = tuple(range(0, 14))
 COST_GRID = tuple(sorted(set(np.round(np.arange(0.0, 0.01001, 0.001), 6).tolist()) | {0.0025, 0.0065, 0.0095}))
 TRADING_DAYS_PER_YEAR = 250
-THEORETICAL_COST_GRID = (0.0, 0.0025, 0.01))
+THEORETICAL_COST_GRID = (0.0, 0.0025, 0.01)
 
 
 def sma_position(price: pd.Series, window: int) -> pd.Series:
