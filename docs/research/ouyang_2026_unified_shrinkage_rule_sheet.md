@@ -85,13 +85,12 @@ Table 5 (PDF p. 45) reports Size/BM maximum short magnitudes for Unified-Cov of 
 ## Implementation notes and deliberate conventions
 
 - Primary estimator uses sample covariance with denominator T-1, matching the paper's definition.
-- We use a broad logarithmic positive-λ1 search relative to average sample variance and refine around the best grid point. For N/T >= 1, the numerical lower bound is 0.01 times average sample variance; for N/T < 1 it is 1e-7 times average sample variance. The paper's high-dimensional theorem requires the λ1 search set to be bounded away from zero when N/T > 1 but does not prescribe 0.01; this is an explicit numerical convention, not a paper-specified hyperparameter.
+- We use a logarithmic positive-λ1 search and refine around the best grid point. For N>=T, the lower bound is max(0.01 times average sample variance, 0.001); for N<T it is max(1e-7 times average sample variance, 1e-6). The upper bound is 0.01 (or 10 times the lower bound if needed). Figure 1 plots covariance λ over 1e-6 to 1e-2, but the paper does not state these as empirical search endpoints. The positive lower bound for N>=T is required by Theorem 5.3; the numerical endpoints are explicit conventions requiring sensitivity tests.
 - For `N >= T`, covariance and unified covariance-regularized modes remain usable because λ1 > 0; mean-only and weight-only modes correctly raise because they require an invertible sample covariance.
 - Weights are applied one month after their decision date.
 - Risky asset weights may be negative and net risky exposure need not equal one; the residual is the risk-free sleeve.
 - Transaction costs use drifted pre-trade risky weights, total asset returns, and the paper's L1 convention. Initial deployment is treated as a cash-to-target rebalance.
 - The paper's Table 4 labels the U.S. OOS period July 1963–December 2025, while Section 7.1 requires a common Tmax=240-month warm-up. The public French Size/Investment panel starts in July 1963, so it cannot produce a July 1963 OOS start without pre-1963 input data. Our public-data implementation follows Section 7.1 and begins OOS after the 240-month warm-up (approximately July 1983); matching Table 4's date label requires the authors' pre-1963 Size/Investment input panel or clarification. The data vintage is the current Ken French Data Library CRSP vintage, not necessarily the vintage available to the authors.
-- Sample-start reconciliation is open: the public 100 Size/BM panel begins July 1926, but the public 100 Size/Investment panel begins July 1963. A 240-month rolling window therefore cannot produce an OOS start in July 1963 for the latter panel. The implementation must not claim the paper's reported OOS start until the authors' source data/sample convention is established.
 
 ## Repository implementation
 
