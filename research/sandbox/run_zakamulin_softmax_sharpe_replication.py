@@ -226,7 +226,7 @@ def backtest_dataset(
         metrics = _performance_metrics(
             portfolio_excess.loc[oos_mask],
             rf.loc[oos_mask],
-            held.loc[oos_mask],
+            held,
         )
         rows.append(
             {
@@ -260,6 +260,8 @@ def load_monthly_inputs() -> tuple[dict[str, pd.DataFrame], pd.Series, pd.Series
             raise ValueError(f"{key}: expected {n_assets} assets, found {frame.shape[1]}")
         if frame.index[0].strftime("%Y%m") != start_month:
             raise ValueError(f"{key}: expected first month {start_month}, got {frame.index[0]}")
+        if frame.index[-1] < OOS_END:
+            raise ValueError(f"{key}: history ends at {frame.index[-1]}, before OOS end {OOS_END}")
         panels[key] = frame
     return panels, risk_free, market_excess
 
