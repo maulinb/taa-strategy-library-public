@@ -7,12 +7,14 @@ on:
       - main
     paths:
       - "research/sandbox/sandbox_strategy_zhou_zhu_qiang_2012.py"
-      - "research/sandbox/prepare_zhou_zhu_qiang_2012_data.py"\n      - "research/sandbox/diagnose_zhou2012_table2.py"
+      - "research/sandbox/prepare_zhou_zhu_qiang_2012_data.py"
+      - "research/sandbox/diagnose_zhou2012_table2.py"
       - "data/ensure_cache.py"
       - "data/pull_schwert_monthly.py"
       - "data/pull_historical_us_rf.py"
       - "tests/test_zhou_zhu_qiang_2012_sandbox.py"
-      - "tests/test_zhou_zhu_qiang_2012_data_sandbox.py"\n      - "tests/test_zhou_zhu_qiang_2012_table2.py"
+      - "tests/test_zhou_zhu_qiang_2012_data_sandbox.py"
+      - "tests/test_zhou_zhu_qiang_2012_table2.py"
       - ".github/workflows/test-zhou-2012-gma.yml"
   pull_request:
     branches:
@@ -40,7 +42,7 @@ jobs:
       - name: Install test dependencies
         run: python -m pip install --disable-pip-version-check numpy pandas pytest tqdm scipy cvxopt pandas-datareader statsmodels
       - name: Run Zhou 2012 GMA tests
-        run: python -m pytest tests/test_zhou_zhu_qiang_2012_sandbox.py tests/test_zhou_zhu_qiang_2012_data_sandbox.py -q
+        run: python -m pytest tests/test_zhou_zhu_qiang_2012_sandbox.py tests/test_zhou_zhu_qiang_2012_data_sandbox.py tests/test_zhou_zhu_qiang_2012_table2.py -q
 
   rebuild-proxy-data:
     runs-on: ubuntu-latest
@@ -84,6 +86,8 @@ jobs:
         run: |
           mkdir -p research/sandbox/results
           python research/sandbox/sandbox_strategy_zhou_zhu_qiang_2012.py | tee research/sandbox/results/zhou_2012_gma_proxy_backtest.txt
+      - name: Compare Table 2 conditional return moments
+        run: python research/sandbox/diagnose_zhou2012_table2.py --output research/sandbox/results/zhou_2012_table2_conditional_returns.csv
       - name: Run rolling-GARCH window sensitivity audit
         run: |
           python research/sandbox/diagnose_zhou2012_garch_sensitivity.py \
@@ -96,6 +100,8 @@ jobs:
           name: zhou-zhu-qiang-2012-gma-proxy-backtest
           path: |
             research/sandbox/results/zhou_2012_gma_proxy_backtest.txt
-            research/sandbox/results/zhou_2012_garch_sensitivity.csv\n            research/sandbox/results/zhou_2012_table2_conditional_returns.csv
+            research/sandbox/results/zhou_2012_garch_sensitivity.csv
+            research/sandbox/results/zhou_2012_table2_conditional_returns.csv
+            research/sandbox/results/zhou_2012_table2_conditional_returns.csv
           if-no-files-found: error
           retention-days: 90
