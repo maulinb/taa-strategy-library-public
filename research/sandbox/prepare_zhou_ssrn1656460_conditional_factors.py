@@ -115,11 +115,29 @@ def parse_baker_wurgler_sentiment(source: bytes | pd.DataFrame) -> pd.DataFrame:
     if isinstance(source, pd.DataFrame):
         frame = source.copy()
     else:
-        frame = pd.read_excel(
+        raw = pd.read_excel(
             io.BytesIO(source),
             sheet_name="Investor Sentiment Monthly",
-            header=0,
+            header=None,
         )
+        header_row = None
+        for row_number in range(min(12, len(raw))):
+            labels = {
+                str(value).strip().upper()
+                for value in raw.iloc[row_number].dropna().tolist()
+            }
+            has_month = bool(labels.intersection({"YEARMO", "YEARMONTH", "DATE", "MONTH"}))
+            has_sentiment = "SENT" in labels
+            has_orthogonalized = bool(labels.intersection({"SENT^", "SENT_ORTH", "SENT⊥"}))
+            if has_month and has_sentiment and has_orthogonalized:
+                header_row = row_number
+                break
+        if header_row is None:
+            raise ValueError(
+                "Could not locate the HBS monthly sentiment header row in the first 12 rows."
+            )
+        frame = raw.iloc[header_row + 1 :].copy()
+        frame.columns = raw.iloc[header_row].tolist()
     frame.columns = [str(column).strip().upper() for column in frame.columns]
     date_column = next(
         (name for name in ("YEARMO", "YEARMONTH", "YEARM", "DATE", "MONTH")
@@ -389,9 +407,7 @@ def _read_daily_calendar() -> pd.DatetimeIndex:
 def main() -> None:
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    # The live NYU 2026 workbook is a revised low-frequency level indicator.
-    # Its README warns against calculating changes from it. Withhold sentiment
-    # until a verified historical vintage is recovered.
+    # Use the HBS April-2019 historical workbook; the NYU 2026 revised vintage is excluded.
     sources = {
         "sentiment": (SENTIMENT_URL, CACHE_DIR / "baker_wurgler_hbs_april_2019.xlsx"),
         "liquidity": (LIQUIDITY_URL, CACHE_DIR / "liq_data_1962_2025.txt"),
@@ -467,7 +483,10 @@ def main() -> None:
             "daily_rows": int(len(panel)),
             "columns": list(panel.columns),
             "source_ranges": {
-                "sentiment": None,
+                "sentiment": [
+                    str(sentiment.index.min().date()),
+                    str(sentiment.index.max().date()),
+                ],
                 "liquidity": [
                     str(liquidity.index.min().date()),
                     str(liquidity.index.max().date()),
