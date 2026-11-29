@@ -10,8 +10,13 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
 from research.sandbox.sandbox_strategy_zhou_ssrn968216 import (
-    EstimatedGeneralizedMATiming, daily_strategy_returns, estimate_gma_coefficients,
-    geometric_ma_signal, gma_weights,
+    EstimatedGeneralizedMATiming,
+    apply_limited_liability,
+    daily_strategy_returns,
+    estimate_gma_coefficients,
+    geometric_ma_signal,
+    gma_weights,
+    performance,
 )
 
 
