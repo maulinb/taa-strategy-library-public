@@ -10,6 +10,45 @@ then choose the three with lowest mean pairwise trailing 12m correlation.
 The ten ETF proxies below are a documented reconstruction of the asset
 classes described by BestFolio, not a claim that every historical stand-in
 matches its internal database. No synthetic history is backfilled.
+
+
+SOURCE:
+  BestFolio HAA Gated Triplet methodology (2026), as captured in the
+  repository's HAA literature notes. This is an ETF-era proxy
+  reconstruction; the exact source universe/history is not claimed.
+
+ALGORITHM INTUITION:
+  TIP 13612U is the canary. When it is healthy, rank the offensive
+  universe by 13612U, retain the top five, then choose the three
+  least-correlated candidates using trailing 12-month returns.
+  When the canary fails, rotate to the stronger defensive asset.
+
+WHEN IT WORKS / WHEN IT DOESN'T:
+  The correlation filter may diversify a concentrated momentum
+  basket during ordinary rotations. It can lag a sharp reversal,
+  and correlation estimates are unstable during crises. No local
+  performance claim is made until a real price-panel run completes.
+
+PAPER-UNIQUE ITEMS:
+  This is a distinct top-five-then-lowest-correlation-three design,
+  not ordinary HAA top-four. The universe is a documented proxy;
+  do not describe it as an exact replication.
+
+DRAWDOWN ANATOMY:
+  Not yet measured on the repository's official daily panel.
+  Do not infer a drawdown profile from the published source or
+  from synthetic unit-test data.
+
+WHERE TO FIND RESULTS:
+  Rules: docs/specs/strategy_haa_gated_triplet.md.
+  Implementation: strategy_haa_gated_triplet.py.
+  Unit tests: tests/test_haa_gated_triplet.py. Performance results
+  are pending a completed data-backed run.
+
+MAINTENANCE NOTE:
+  Preserve month-end signal timing and next-period execution.
+  Update this docstring and the spec together if the universe,
+  canary, correlation window, or selection count changes.
 """
 import itertools
 import numpy as np
