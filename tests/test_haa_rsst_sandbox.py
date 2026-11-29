@@ -4,11 +4,11 @@ import numpy as np
 import pandas as pd
 from pandas.testing import assert_frame_equal
 
-from strategy_haa_simple2x import HAASimple2x, HAA_SIMPLE2X_MODE_REGISTRY
 from research.sandbox.sandbox_strategy_haa_rsst import (
     HAAReturnStacking,
     HAA_RSST_MODE_REGISTRY,
 )
+from strategy_haa_simple2x import HAASimple2x, HAA_SIMPLE2X_MODE_REGISTRY
 
 
 def _synthetic_panel():
