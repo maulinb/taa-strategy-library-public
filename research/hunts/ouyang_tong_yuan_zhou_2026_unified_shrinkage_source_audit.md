@@ -1,13 +1,13 @@
 # Ouyang, Tong, Yuan, Zhou & Zhou (2026) — Unified Shrinkage source and implementation audit
 
-**Paper:** Jialin Ouyang, Han Tong, Ming Yuan, Guofu Zhou, and Jason Zhou, “Unified Shrinkage for High-Dimensional Portfolio Choice,” SSRN 6959079, 94 pages. Primary user-supplied PDF: `ssrn-6959079.pdf` (June 20, 2026 cover date; SSRN author page later records revision July 29, 2026).
+**Paper:** Jialin Ouyang, Han Tong, Ming Yuan, Guofu Zhou, and Jason Zhou, “Unified Shrinkage for High-Dimensional Portfolio Choice,” SSRN 6959079, 94 pages. Primary user-supplied PDF: `ssrn-6959079.pdf` (June 20, 2026 cover date).
 
 **Audit date:** 2026-11-29  
 **Status:** Primary source recovered; paper equations extracted; first sandbox estimator, rolling Algo wrapper, French 100-portfolio data builder, tests, and focused workflow committed. The first focused workflow reached Ruff and failed only because two files were not formatted; lint checks passed. Formatting has since been corrected and committed to main. Subsequent pushes corrected the Eq. (25) numerator, added direct equation tests for mean/weight and m/K, enforced the paper's 240-month common warm-up, and added explicit FF3 cache building to the workflow. The connector does not expose the latest push-triggered run result; do not call the implementation test-validated or the empirical results replicated.
 
 ## Source recovery
 
-The primary PDF was found in the user's conversation/library files (`turn51file0`), 94 pages / 5,165 extracted lines. This supersedes the prior HTTP 403 access blocker. The prior audit's abstract-only status is obsolete.
+The primary 94-page PDF was supplied directly in this conversation. This supersedes the prior HTTP 403 access blocker. The prior audit's abstract-only status is obsolete.
 
 ## Exact contribution and rule
 
