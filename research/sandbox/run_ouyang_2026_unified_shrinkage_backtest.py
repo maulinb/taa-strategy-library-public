@@ -10,9 +10,9 @@ import pandas as pd
 from research.sandbox.ouyang_2026_unified_shrinkage_algo import (
     DATASETS,
     PAPER_COSTS_BPS,
-    PAPER_WINDOWS,
-    PAPER_OOS_START,
     PAPER_OOS_END,
+    PAPER_OOS_START,
+    PAPER_WINDOWS,
     _apply_costs,
     load_returns,
     paper_turnover,
