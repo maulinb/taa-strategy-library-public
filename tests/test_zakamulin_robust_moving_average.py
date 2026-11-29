@@ -176,9 +176,14 @@ def test_paper_weighting_families_match_their_limiting_shapes():
 
     np.testing.assert_allclose(paper_weighting_scheme(6, 0.0, "convex"), [1, 0, 0, 0, 0, 0])
     np.testing.assert_allclose(paper_weighting_scheme(6, 0.0, "concave"), np.full(6, 1 / 6))
+    expected = np.array(
+        [sum(0.99**j for j in range(6 - i)) for i in range(6)],
+        dtype=float,
+    )
+    expected /= expected.sum()
     np.testing.assert_allclose(
         paper_weighting_scheme(6, 0.99, "concave"),
-        np.arange(6, 0, -1) / 21,
+        expected,
         atol=1e-12,
     )
 
