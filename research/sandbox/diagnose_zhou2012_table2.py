@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Reproduce Zhou, Zhu & Qiang (2012) Table 2 conditional return diagnostics.
 
-Uses the paper's stated convention: daily log excess returns, dividend-inclusive
-total-return index, and a binary MA signal calculated from ex-dividend prices.
-The close-t signal is paired with return t+1. This is a proxy-data audit, not
-an exact numerical replication of the authors' historical source series.
+Table 2 reports simple market total returns (not the log excess returns used
+in the GMA estimation equations). Returns include dividends; the binary MA
+signal uses ex-dividend prices. The close-t signal is paired with return t+1.
+This is a proxy-data audit, not an exact replication of the authors' source.
 """
 from __future__ import annotations
 
@@ -17,7 +17,6 @@ import pandas as pd
 try:
     from research.sandbox.sandbox_strategy_zhou_zhu_qiang_2012 import (
         arithmetic_ma_signal,
-        log_excess_returns,
     )
 except ModuleNotFoundError:
     from sandbox_strategy_zhou_zhu_qiang_2012 import (
@@ -45,13 +44,21 @@ PAPER_TABLE_2 = {
 }
 
 
+def simple_total_returns(total_return_index: pd.Series) -> pd.Series:
+    """Convert a dividend-inclusive total-return index to simple daily returns."""
+    values = pd.to_numeric(total_return_index, errors="coerce").astype(float)
+    if (values.dropna() <= 0.0).any():
+        raise ValueError("Total-return index values must be positive.")
+    return values.pct_change(fill_method=None).rename("market_return")
+
+
 def conditional_return_statistics(
-    excess_returns: pd.Series, signal: pd.Series
+    market_returns: pd.Series, signal: pd.Series
 ) -> pd.DataFrame:
-    """Return annualized mean/volatility and daily skew/ordinary kurtosis."""
+    """Return annualized simple-return mean/volatility and daily skew/kurtosis."""
     paired = pd.concat(
         {
-            "excess": pd.to_numeric(excess_returns, errors="coerce"),
+            "market_return": pd.to_numeric(market_returns, errors="coerce"),
             "signal": pd.to_numeric(signal, errors="coerce").shift(1),
         },
         axis=1,
@@ -61,9 +68,9 @@ def conditional_return_statistics(
 
     rows = []
     for label, sample in (
-        ("buy", paired.loc[paired["signal"] == 1.0, "excess"]),
+        ("buy", paired.loc[paired["signal"] == 1.0, "market_return"]),
         ("sell", paired.loc[paired["signal"] == 0.0, "excess"]),
-        ("all", paired["excess"]),
+        ("all", paired["market_return"]),
     ):
         if len(sample) < 2:
             raise ValueError(f"Insufficient observations for {label} state.")
@@ -102,11 +109,11 @@ def main() -> None:
     if missing:
         raise ValueError(f"Missing panel columns: {sorted(missing)}")
 
-    excess = log_excess_returns(panel["ASSET_TR"], panel["RF"])
+    market_returns = simple_total_returns(panel["ASSET_TR"])
     frames = []
     for lookback in (20, 200, 250):
         signal = arithmetic_ma_signal(panel["PRICE"], lookback=lookback)
-        stats = conditional_return_statistics(excess, signal)
+        stats = conditional_return_statistics(market_returns, signal)
         stats.insert(0, "lookback", lookback)
         stats = stats.reset_index()
         frames.append(stats)
