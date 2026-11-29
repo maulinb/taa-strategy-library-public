@@ -82,6 +82,22 @@ def test_decisions_apply_to_following_month_only():
     assert np.isclose(got.iloc[2], .6)
 
 
+def test_duplicate_calendar_months_are_rejected():
+    idx = pd.to_datetime(["2000-01-31", "2000-01-30", "2000-02-29"])
+    r = pd.DataFrame({"A": [0.01, 0.02, 0.03]}, index=idx)
+    with pytest.raises(ValueError, match="one row per calendar month"):
+        annualized_rolling_sharpe(r, window=2)
+    with pytest.raises(ValueError, match="one row per calendar month"):
+        build_decision_weights(r, window=2)
+
+
+def test_duplicate_asset_columns_are_rejected():
+    idx = pd.date_range("2000-01-31", periods=3, freq="ME")
+    r = pd.DataFrame([[0.01, 0.02], [0.02, 0.01], [0.03, 0.04]], index=idx, columns=["A", "A"])
+    with pytest.raises(ValueError, match="unique asset columns"):
+        build_decision_weights(r, window=2)
+
+
 def test_missing_asset_window_does_not_get_imputed():
     idx = pd.date_range("2000-01-31", periods=4, freq="ME")
     r = pd.DataFrame({"A": [.01, .02, .03, .04], "B": [.02, np.nan, .01, .03]}, index=idx)
