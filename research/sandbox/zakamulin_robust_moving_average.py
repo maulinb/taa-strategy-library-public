@@ -213,14 +213,15 @@ class ZakamulinRobustMovingAverage(Algo):
         # dividend cash flow used in this public total-return proxy.
         market_total = (prices + dividends / 12.0).div(prices.shift(1)) - 1.0
         historical_rf = pd.read_parquet(RF_PATH).sort_index()
-        rf = align_historical_risk_free(frame.index, historical_rf)
-        inputs = pd.DataFrame({"P": prices, "D": dividends}, index=frame.index)
-        keep = (
-            (inputs.index >= pd.Timestamp(OOS_START))
-            & (inputs.index <= pd.Timestamp(OOS_END))
-            & market_total.notna()
-            & rf.notna()
+        sample_mask = (
+            (frame.index >= pd.Timestamp(OOS_START))
+            & (frame.index <= pd.Timestamp(OOS_END))
         )
+        sample_index = frame.index[sample_mask]
+        rf = align_historical_risk_free(sample_index, historical_rf)
+        inputs = pd.DataFrame({"P": prices, "D": dividends}, index=frame.index).loc[sample_index]
+        market_total = market_total.loc[sample_index]
+        keep = market_total.notna()
         if not keep.any():
             raise ValueError("No overlapping Shiller equity and historical Treasury-bill data in the paper sample.")
         return inputs.loc[keep], market_total.loc[keep], rf.loc[keep]
