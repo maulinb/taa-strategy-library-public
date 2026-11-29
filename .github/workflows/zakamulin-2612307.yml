@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - "research/sandbox/zakamulin_robust_moving_average.py"
+      - "research/sandbox/run_zakamulin_2612307_robust_selection.py"
       - "tests/test_zakamulin_robust_moving_average.py"
       - "data/pull_historical_us_rf.py"
       - "data/pull_shiller_sp500_price_monthly.py"
@@ -32,12 +33,24 @@ jobs:
       - name: Compile strategy and historical data builders
         run: |
           python -m py_compile research/sandbox/zakamulin_robust_moving_average.py
+          python -m py_compile research/sandbox/run_zakamulin_2612307_robust_selection.py
           python -m py_compile data/pull_shiller_sp500_price_monthly.py
           python -m py_compile data/pull_historical_us_rf.py
       - name: Run focused rule, timing, data-source, and cost tests
         run: python -m pytest -q tests/test_zakamulin_robust_moving_average.py
       - name: Run all 4-18 month variants with 0-0.5% one-way costs
         run: python research/sandbox/zakamulin_robust_moving_average.py
+      - name: Run 300-shape median-rank robustness selection
+        run: python research/sandbox/run_zakamulin_2612307_robust_selection.py
+      - name: Upload 300-shape ranking audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: zakamulin-2612307-300-shape-selection
+          path: |
+            research/sandbox/results/zakamulin_2612307_300_shape_block_ranks.csv
+            research/sandbox/results/zakamulin_2612307_300_shape_median_ranks.csv
+          if-no-files-found: error
+          retention-days: 90
       - name: Upload monthly performance and cost sensitivity
         uses: actions/upload-artifact@v4
         with:
