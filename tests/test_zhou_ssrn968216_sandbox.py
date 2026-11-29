@@ -121,9 +121,7 @@ class TestZhouSSRN968216(unittest.TestCase):
 
     def test_future_signal_prices_do_not_change_prior_bounded_weights(self):
         p = panel()
-        p["PRICE"] = 100.0 * np.exp(
-            np.arange(len(p)) * 0.0001 + 0.12 * np.sin(np.arange(len(p)) / 17.0)
-        )
+        p["PRICE"] = 100.0 * np.exp(np.arange(len(p)) * 0.0001 + 0.12 * np.sin(np.arange(len(p)) / 17.0))
         base = gma_weights(p, "SPY", 50, 100, price_col="PRICE", weight_bounds=(0.0, 1.0))
         cutoff = p.index[500]
         changed = p.copy()
@@ -139,6 +137,7 @@ class TestZhouSSRN968216(unittest.TestCase):
         stats = performance(returns)
         self.assertEqual(stats["maxdd"], -1.0)
         self.assertTrue(np.isnan(stats["cagr"]))
+
 
 if __name__ == "__main__":
     unittest.main()
