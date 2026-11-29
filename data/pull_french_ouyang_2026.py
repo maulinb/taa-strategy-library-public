@@ -35,7 +35,15 @@ def main() -> int:
         if destination.exists() and destination.stat().st_size:
             try:
                 cached = pd.read_parquet(destination)
-                if cached.shape[1] == 100 and len(cached):
+                expected_start = pd.Period(first_month, freq="M").to_timestamp("M")
+                if (
+                    cached.shape[1] == 100
+                    and len(cached)
+                    and cached.index.is_unique
+                    and cached.index.is_monotonic_increasing
+                    and pd.Timestamp(cached.index.min()) == expected_start
+                    and not cached.isna().any().any()
+                ):
                     print(
                         f"REUSE {key}: {cached.shape}, "
                         f"{cached.index.min().date()}..{cached.index.max().date()}"
@@ -45,8 +53,18 @@ def main() -> int:
                 print(f"REFRESH {key}: unreadable cache: {exc}")
         print(f"FETCH {key}: {BASE + archive}", flush=True)
         frame = parse_archive(fetch(BASE + archive), 100, first_month, key)
+        expected_start = pd.Period(first_month, freq="M").to_timestamp("M")
         if frame.shape[1] != 100:
             raise RuntimeError(f"{key}: expected 100 portfolios, got {frame.shape[1]}")
+        if frame.empty or pd.Timestamp(frame.index.min()) != expected_start:
+            first = frame.index.min() if len(frame) else "empty panel"
+            raise RuntimeError(
+                f"{key}: expected first month {expected_start.date()}, got {first}"
+            )
+        if not frame.index.is_unique or not frame.index.is_monotonic_increasing:
+            raise RuntimeError(f"{key}: monthly index must be unique and increasing")
+        if frame.isna().any().any():
+            raise RuntimeError(f"{key}: parsed portfolio panel contains missing values")
         atomic_parquet(frame, destination)
         print(
             f"WRITE {key}: {frame.shape}, "
