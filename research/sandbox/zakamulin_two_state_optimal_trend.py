@@ -705,8 +705,13 @@ def _contiguous_monthly_segments(panel: pd.DataFrame) -> list[pd.DataFrame]:
     """Split a monthly panel at missing calendar months; never bridge data gaps."""
     ordered = panel.sort_index()
     month_ordinals = ordered.index.to_period("M").astype(int).to_numpy()
-    breaks = np.flatnonzero(np.diff(month_ordinals) != 1) + 1
-    return [segment for segment in np.split(ordered, breaks) if len(segment)]
+    breaks = (np.flatnonzero(np.diff(month_ordinals) != 1) + 1).tolist()
+    boundaries = [0, *breaks, len(ordered)]
+    return [
+        ordered.iloc[left:right].copy()
+        for left, right in zip(boundaries[:-1], boundaries[1:], strict=True)
+        if right > left
+    ]
 
 
 def estimate_pagan_sossounov_calibration(
