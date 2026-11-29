@@ -5,7 +5,8 @@ Implements the one-channel mean/weight rules (Eqs. 23 and 25) and the feasible
 covariance, Unified, and Unified-Cov rules in Sections 5.1-5.3. These are
 monthly mean-variance portfolio estimators, not market-timing signals.
 Returns passed to the estimator must be excess returns. The returned risky
-weights are scaled to the paper's 4% target volatility by default.
+weights are scaled to the paper's 4% per-month target volatility by default
+(Eq. 7.1; monthly covariance, not annualized).
 
 Numerical convention: the paper requires a compact positive lambda_1 domain
 but does not prescribe finite empirical endpoints. We use a log-grid from
