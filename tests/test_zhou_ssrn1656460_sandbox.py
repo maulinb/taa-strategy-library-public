@@ -16,7 +16,7 @@ from research.sandbox.sandbox_strategy_zhou_ssrn1656460 import (
     run_subperiod_sensitivity, conditional_ff3_hac,
     run_conditional_factor_sensitivity, lagged_up_market_dummy,
     state_dependent_ff3_hac, run_state_factor_sensitivity,
-    align_monthly_conditioning_to_daily,
+    align_monthly_conditioning_to_daily, merge_conditional_predictors,
 )
 
 
@@ -241,6 +241,13 @@ class TestZhouSSRN1656460(unittest.TestCase):
         result = conditional_ff3_hac(y, factors, conditioning, maxlags=5)
         self.assertGreater(result["Z:SentimentChange_beta"], 0.0)
         self.assertGreater(result["ZxMkt:SentimentChange_beta"], 0.0)
+        self.assertAlmostEqual(
+            result["Z:SentimentChange_beta_x100"],
+            result["Z:SentimentChange_beta"] * 100.0,
+        )
+        self.assertAlmostEqual(
+            result["alpha_ann_pct"], result["alpha_ann"] * 100.0
+        )
         self.assertTrue(np.isfinite(result["ZxMkt:SentimentChange_t"]))
 
         # Changing the last same-day Z value cannot alter the sample regression:
@@ -271,6 +278,8 @@ class TestZhouSSRN1656460(unittest.TestCase):
         )
         self.assertIn("z_mkt_SentimentChange_gamma", out.columns)
         self.assertTrue(np.isfinite(out["alpha_ann"]).all())
+        self.assertTrue(np.isfinite(out["alpha_ann_pct"]).all())
+        self.assertTrue(np.isfinite(out["adj_r2_pct"]).all())
         self.assertTrue((out["sample_start"] == p.index[300].date().isoformat()).all())
         self.assertTrue((out["sample_end"] == p.index[500].date().isoformat()).all())
 
@@ -305,6 +314,10 @@ class TestZhouSSRN1656460(unittest.TestCase):
             result["StateDummy_beta_ann"],
             result["StateDummy_beta"] * 252.0,
         )
+        self.assertAlmostEqual(
+            result["StateDummy_beta_ann_pct"],
+            result["StateDummy_beta"] * 252.0 * 100.0,
+        )
         self.assertTrue(np.isfinite(result["StateDummy_t"]))
 
         p = panel(700)
@@ -319,6 +332,24 @@ class TestZhouSSRN1656460(unittest.TestCase):
         self.assertTrue(
             np.isfinite(out["NBER_Recession_state_beta_ann"]).all()
         )
+
+    def test_merge_conditional_predictors_preserves_panel_and_rejects_overwrite(self):
+        idx = pd.bdate_range("2000-01-03", periods=3)
+        panel_data = pd.DataFrame({"Mkt-RF": [0.01, 0.02, 0.03]}, index=idx)
+        predictors = pd.DataFrame(
+            {
+                "SentimentChange": [np.nan, 0.1, 0.2],
+                "NBER_Recession": [0.0, 0.0, 1.0],
+            },
+            index=idx,
+        )
+        merged = merge_conditional_predictors(panel_data, predictors)
+        self.assertIn("Mkt-RF", merged.columns)
+        self.assertIn("SentimentChange", merged.columns)
+        self.assertEqual(merged.loc[idx[2], "NBER_Recession"], 1.0)
+        duplicate = predictors.assign(**{"Mkt-RF": [1.0, 1.0, 1.0]})
+        with self.assertRaises(ValueError):
+            merge_conditional_predictors(panel_data, duplicate)
 
     def test_metrics_include_initial_wealth_in_drawdown(self):
         stats = performance(pd.Series([-0.10, 0.10]))
