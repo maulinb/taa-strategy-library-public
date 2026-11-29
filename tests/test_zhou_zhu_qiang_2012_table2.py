@@ -1,0 +1,42 @@
+import unittest
+
+import numpy as np
+import pandas as pd
+
+from research.sandbox.diagnose_zhou2012_table2 import conditional_return_statistics
+
+
+class TestZhou2012Table2Diagnostics(unittest.TestCase):
+    def test_signal_is_lagged_one_session_before_return(self):
+        dates = pd.bdate_range("2025-01-02", periods=6)
+        returns = pd.Series([0.01, 0.02, -0.01, 0.03, -0.02, 0.01], index=dates)
+        signal = pd.Series([0, 1, 0, 1, 0, 1], index=dates, dtype=float)
+        result = conditional_return_statistics(returns, signal)
+        self.assertEqual(result.loc["buy", "observations"], 3)
+        self.assertEqual(result.loc["sell", "observations"], 2)
+        self.assertEqual(result.loc["all", "observations"], 5)
+        self.assertAlmostEqual(
+            result.loc["buy", "mean_ann_pct"],
+            np.mean([0.02, 0.03, 0.01]) * 252 * 100,
+        )
+
+    def test_annualization_and_ordinary_kurtosis(self):
+        dates = pd.bdate_range("2025-01-02", periods=7)
+        returns = pd.Series([0.01, -0.02, 0.03, -0.01, 0.02, -0.03, 0.04], index=dates)
+        signal = pd.Series([1.0] * len(dates), index=dates)
+        result = conditional_return_statistics(returns, signal)
+        sample = returns.iloc[1:]
+        self.assertAlmostEqual(result.loc["buy", "mean_ann_pct"], sample.mean() * 252 * 100)
+        self.assertAlmostEqual(result.loc["buy", "std_ann_pct"], sample.std(ddof=1) * np.sqrt(252) * 100)
+        self.assertAlmostEqual(result.loc["buy", "kurtosis"], sample.kurt() + 3.0)
+
+    def test_rejects_non_binary_signal(self):
+        dates = pd.bdate_range("2025-01-02", periods=4)
+        returns = pd.Series([0.01, 0.02, 0.03, 0.04], index=dates)
+        signal = pd.Series([0.0, 0.5, 1.0, 0.0], index=dates)
+        with self.assertRaises(ValueError):
+            conditional_return_statistics(returns, signal)
+
+
+if __name__ == "__main__":
+    unittest.main()
