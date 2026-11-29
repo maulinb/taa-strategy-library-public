@@ -89,7 +89,7 @@ Keep the ten-dataset paper implementation separate from the 30-industry single-u
 
 The initial 30-industry implementation at `research/sandbox/zakamulin_common_signal_tsmom.py` is explicitly a single-universe extension; the 30-industry universe is not one of the paper's ten datasets. Its focused tests are in `tests/test_zakamulin_common_signal_tsmom.py`.
 
-The paper-faithful ten-dataset implementation is now present at `research/sandbox/zakamulin_ten_dataset_tsmom.py`. Its ten daily French value-weighted source files are built by `data/pull_french_tsmom_daily.py` and registered in `data/ensure_cache.py`. It includes all ten strategy variants, the main 1990-2025 sample, the July 1963-2025 full-sample robustness window, and annualized six-factor alpha (monthly OLS intercept × 12). Focused tests are in `tests/test_zakamulin_ten_dataset_tsmom.py`; the strategy-only CI and French-data backtest workflow include the new module. The focused CI and full-data backtest are pending; no ten-dataset performance results are claimed yet.
+The paper-faithful ten-dataset implementation is now present at `research/sandbox/zakamulin_ten_dataset_tsmom.py`. Its ten daily French value-weighted source files are built by `data/pull_french_tsmom_daily.py` and registered in `data/ensure_cache.py`. It includes all ten strategy variants, the main 1990-2025 sample, the July 1963-2025 full-sample robustness window, and annualized six-factor alpha (monthly OLS intercept × 12). Focused tests are in `tests/test_zakamulin_ten_dataset_tsmom.py`; the strategy-only CI and French-data backtest workflow include the new module. The focused CI and full-data backtest completed successfully in GitHub Actions run `46267584631` (commit `b10666184e3fc893b89c514d514fb6f85fd0ae4d`). The artifact `zakamulin-7318318-ten-dataset-results` contains the per-dataset CSV; ten datasets and all ten strategy variants ran. Results are summarized below.
 
 ## Full-text verification (2026-11-28)
 
@@ -110,3 +110,27 @@ A dedicated main-branch workflow was added in commit `e0066e9b742f6b4531c83a9515
 
 
 The parser regression suite was extended on main (commit `a944ad6414369bf67d9ff76fd10125209257faaf`) with a synthetic 25-column bivariate archive fixture, checking all 25 portfolio labels and values survive in source order. This test has been added but has not yet been executed in this environment.
+
+
+## Ten-dataset empirical results — 2026-11-29
+
+Dedicated workflow: [run 46267584631](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46267584631), successful. Artifact: `zakamulin-7318318-ten-dataset-results` (90-day retention). The report gives arithmetic averages of the ten dataset-level metrics, not a single pooled time series.
+
+| Main OOS, 1990–2025 | CAGR | Sharpe | MaxDD |
+|---|---:|---:|---:|
+| Buy-and-hold | 11.33% | 0.578 | -53.10% |
+| Buy-and-hold + vol timing | 8.07% | 0.606 | -19.80% |
+| Market Momentum long-only | 11.05% | 0.669 | -31.40% |
+| Market Momentum long-only + vol timing | 7.99% | 0.657 | -19.95% |
+| Own Momentum long-only | 9.44% | 0.630 | -21.98% |
+| Own Momentum long-only + vol timing | 7.21% | 0.626 | -14.53% |
+| Own Momentum long-short | 6.50% | 0.345 | -39.89% |
+| Own Momentum long-short + vol timing | 6.15% | 0.476 | -17.76% |
+| Market Momentum long-short | 9.66% | 0.484 | -48.74% |
+| Market Momentum long-short + vol timing | 7.71% | 0.565 | -26.50% |
+
+Full-sample robustness (July 1963–December 2025) arithmetic averages: buy-and-hold 11.84% CAGR / 0.498 Sharpe / -53.10% MaxDD; Market Momentum long-only 11.29% / 0.558 / -31.82%; Own Momentum long-only 10.52% / 0.542 / -27.60%; Own Momentum long-only + vol timing 8.61% / 0.489 / -21.01%.
+
+Interpretation: the own-signal long-only variant does **not** beat buy-and-hold on CAGR, but substantially reduces drawdown and improves Sharpe in the main OOS window. The common Market Momentum long-only variant is closer to buy-and-hold CAGR, with higher Sharpe and materially lower drawdown. Volatility scaling further reduces drawdown, but at a meaningful CAGR cost. The long-short variants are weaker on the ten-universe average. These are useful portfolio-allocation adaptations, not evidence that the paper's own long-short TSMOM premium transfers cleanly to all ten U.S. characteristic portfolios.
+
+Important limits: the reported summary is an arithmetic average of per-dataset metrics; it is not a pooled investable portfolio. No trading costs, market impact, borrow fees, or capacity constraints are included. CAGR/MaxDD are library diagnostics, not the paper's primary metrics. Six-factor alpha values are included in the artifact, but no alpha significance tests are reported here. Keep the implementation in the research sandbox pending cost-aware tests and independent replication.
