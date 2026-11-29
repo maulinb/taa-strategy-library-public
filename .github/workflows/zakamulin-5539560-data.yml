@@ -28,7 +28,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install --disable-pip-version-check numpy pandas scipy pyarrow pytest
-      - run: python -m pytest -q tests/test_french_softmax_monthly.py tests/test_zakamulin_softmax_sharpe.py tests/test_zakamulin_softmax_sharpe_backtest.py
+      - run: python -m pytest -q tests/test_french_softmax_monthly.py tests/test_french_ni_expanded_archive.py tests/test_zakamulin_softmax_sharpe.py tests/test_zakamulin_softmax_sharpe_backtest.py
 
   build-monthly-panels:
     runs-on: ubuntu-latest
