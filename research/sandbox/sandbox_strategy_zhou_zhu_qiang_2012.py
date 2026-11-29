@@ -420,8 +420,10 @@ def full_sample_gma_weights(
     data = validate_panel(panel, asset_col, price_col)
     signal_prices = data[price_col] if price_col else data[asset_col]
     signal = arithmetic_ma_signal(signal_prices, lookback)
-    excess = data[asset_col].pct_change() - data["RF"].pct_change()
-    coeff = estimate_full_sample_gma_coefficients(excess, signal, conditional_variance=conditional_variance)
+    excess = log_excess_returns(data[asset_col], data["RF"])
+    coeff = estimate_full_sample_gma_coefficients(
+        excess, signal, conditional_variance=conditional_variance
+    )
     if constrain:
         allocation = constrained_gma_allocation(coeff, gamma)
         risky = allocation["xi_fix"] + allocation["xi_mv"] * signal
