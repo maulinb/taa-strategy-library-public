@@ -89,7 +89,7 @@ def _covariance_objective(mu: np.ndarray, sigma: np.ndarray, lam: float, t: int)
         return -np.inf
     correction = 1.0 - zeta
     numerator = float(mu @ inv_mu - zeta / correction)
-    variance = float(mu @ sigma @ inv_mu) / correction**2
+    variance = float(inv_mu @ sigma @ inv_mu) / correction**2
     if variance <= 0.0 or not np.isfinite(variance):
         return -np.inf
     return numerator / np.sqrt(variance)
