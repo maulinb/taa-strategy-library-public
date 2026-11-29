@@ -26,26 +26,39 @@ RF_PATH = ROOT / "data" / "french_rf_daily.parquet"
 SAMPLE_START = "1952-01-01"
 SAMPLE_END = "2021-12-31"
 SLOW_WINDOW = 25
-FAST_WINDOWS = tuple(range(1, 14))
+FAST_WINDOWS = tuple(range(0, 14))
 COST_GRID = tuple(sorted(set(np.round(np.arange(0.0, 0.01001, 0.001), 6).tolist()) | {0.0025, 0.0065, 0.0095}))
 
 
 def sma_position(price: pd.Series, window: int) -> pd.Series:
-    """Close-t long/cash signal from price versus its trailing SMA."""
-    if not isinstance(window, int) or window < 2:
-        raise ValueError("window must be an integer >= 2")
+    """Close-t signal for an SMA using n return observations.
+
+    The equivalent price rule compares today's close with the average of
+    the last n+1 closes, as in the paper's return/price mapping.
+    """
+    if not isinstance(window, int) or window < 1:
+        raise ValueError("window must be an integer >= 1")
     p = pd.to_numeric(price, errors="coerce").astype(float)
-    average = p.rolling(window, min_periods=window).mean()
+    price_window = window + 1
+    average = p.rolling(price_window, min_periods=price_window).mean()
     return (p > average).astype(float).where(average.notna()).rename("position_signal")
 
 
 def sma_crossover_position(price: pd.Series, fast: int, slow: int = SLOW_WINDOW) -> pd.Series:
-    """Close-t long/cash signal from fast SMA minus slow SMA."""
-    if not isinstance(fast, int) or not isinstance(slow, int) or fast < 1 or slow <= fast:
-        raise ValueError("Require integer windows with 1 <= fast < slow.")
+    """Close-t signal for an SMA crossover in return-window units.
+
+    A return window of n observations maps to n+1 observed prices. The
+    paper permits s=0; that special case is the single slow SMA rule.
+    """
+    if not isinstance(fast, int) or not isinstance(slow, int) or fast < 0 or slow <= fast:
+        raise ValueError("Require integer windows with 0 <= fast < slow.")
+    if fast == 0:
+        return sma_position(price, slow).rename("position_signal")
     p = pd.to_numeric(price, errors="coerce").astype(float)
-    fast_average = p.rolling(fast, min_periods=fast).mean()
-    slow_average = p.rolling(slow, min_periods=slow).mean()
+    fast_window = fast + 1
+    slow_window = slow + 1
+    fast_average = p.rolling(fast_window, min_periods=fast_window).mean()
+    slow_average = p.rolling(slow_window, min_periods=slow_window).mean()
     return (fast_average > slow_average).astype(float).where(slow_average.notna()).rename("position_signal")
 
 
@@ -65,11 +78,11 @@ def apply_position_and_costs(
     close_signal: pd.Series,
     one_way_cost: float = 0.0,
 ) -> pd.DataFrame:
-    """Apply close-t signal to t+1 and charge costs on subsequent position changes.
+    """Apply close-t signal to t+1 and subtract tau on each position reversal.
 
-    Costs are multiplicative against NAV: net wealth relative is
-    (1 + gross return) * (1 - tau * turnover). The initial position is not
-    charged, matching the paper's stationary reversal-cost convention.
+    The paper's Eq. (19)-(20) subtracts the one-way cost tau directly from
+    the strategy return on a buy/sell reversal day. Cash trades are free;
+    initial entry is not charged, matching the stationary reversal-cost setup.
     """
     if not np.isfinite(one_way_cost) or not 0.0 <= one_way_cost < 1.0:
         raise ValueError("one_way_cost must be in [0, 1).")
@@ -80,7 +93,7 @@ def apply_position_and_costs(
     gross = held * risky + (1.0 - held) * cash
     turnover = held.diff().abs().fillna(0.0)
     cost_fraction = one_way_cost * turnover
-    net = (1.0 + gross) * (1.0 - cost_fraction) - 1.0
+    net = gross - cost_fraction
     result = pd.DataFrame(
         {
             "position": held,
@@ -147,29 +160,21 @@ def load_daily_inputs() -> tuple[pd.Series, pd.Series]:
     return risky, risk_free
 
 
-def _monthly_return_moments_from_daily(
-    returns: pd.Series,
-) -> dict[str, float | int | str]:
-    """Aggregate daily simple returns to complete monthly returns for Table 1."""
-    values = pd.to_numeric(returns, errors="coerce").astype(float).sort_index()
-    periods = values.index.to_period("M")
-    complete = values.notna().groupby(periods, sort=True).all()
-    monthly = (1.0 + values).groupby(periods, sort=True).prod(min_count=1) - 1.0
-    monthly = monthly.where(complete).dropna()
-    if len(monthly) < 2:
-        raise ValueError("At least two complete monthly observations are required.")
-    monthly.index = monthly.index.to_timestamp("M")
+def _daily_return_moments_from_daily(returns: pd.Series) -> dict[str, float | int | str]:
+    """Annualize daily moments as in the paper's descriptive Table 1."""
+    values = pd.to_numeric(returns, errors="coerce").dropna()
+    if len(values) < 2:
+        raise ValueError("At least two valid daily observations are required.")
     return {
-        "observations": int(len(monthly)),
-        "sample_start": str(monthly.index[0].date()),
-        "sample_end": str(monthly.index[-1].date()),
-        "annualized_mean_return": float(monthly.mean() * 12.0),
-        "annualized_volatility": float(monthly.std(ddof=1) * np.sqrt(12.0)),
-        "skewness": float(monthly.skew()),
-        "excess_kurtosis": float(monthly.kurt()),
-        "frequency": "monthly_compounded_from_daily",
+        "observations": int(len(values)),
+        "frequency": "daily",
+        "sample_start": str(values.index[0].date()),
+        "sample_end": str(values.index[-1].date()),
+        "annualized_mean_return": float(values.mean() * 252.0),
+        "annualized_volatility": float(values.std(ddof=1) * np.sqrt(252.0)),
+        "skewness": float(values.skew()),
+        "excess_kurtosis": float(values.kurt()),
     }
-
 
 def build_input_data_audit(
     risky_value_weighted: pd.Series,
@@ -190,7 +195,7 @@ def build_input_data_audit(
         ("small_stocks_equal_weighted", ew.loc[common]),
         ("risk_free", risk_free.loc[common]),
     ):
-        row = {"series": name, **_monthly_return_moments_from_daily(series)}
+        row = {"series": name, **_daily_return_moments_from_daily(series)}
         if name in ("small_stocks_value_weighted", "small_stocks_equal_weighted"):
             row.update(
                 {
@@ -255,9 +260,12 @@ def run_backtest_grid(
             training_candidates.append((training_stats["excess_sharpe"], fast))
 
         # Paper-style historical optimization: select s on the entire 1952-2021
-        # sample, then report the full-sample result (explicitly in-sample).
+        # sample, allowing s=0 (the 25-return SMA) through s=13.
         selected_full_fast = max(full_candidates, key=lambda item: item[0])[1]
-        for name in ("buy_hold", "sma_25", f"sma_crossover_{selected_full_fast}_25"):
+        full_names = ["buy_hold", "sma_25"]
+        if selected_full_fast > 0:
+            full_names.append(f"sma_crossover_{selected_full_fast}_25")
+        for name in full_names:
             result = apply_position_and_costs(risky, rf, signals[name], tau)
             stats = performance_stats(result["net_return"], rf)
             full_rows.append(
@@ -265,9 +273,17 @@ def run_backtest_grid(
                     "cost": tau,
                     "strategy": name,
                     "selected_fast_window": (
-                        selected_full_fast if name.startswith("sma_crossover") else np.nan
+                        selected_full_fast
+                        if name == "sma_25" and selected_full_fast == 0
+                        else selected_full_fast if name.startswith("sma_crossover") else np.nan
                     ),
-                    "selection_sample": "full_1952_2021" if name.startswith("sma_crossover") else "not_applicable",
+                    "selection_sample": (
+                        "full_1952_2021"
+                        if name.startswith("sma_crossover") or (
+                            name == "sma_25" and selected_full_fast == 0
+                        )
+                        else "not_applicable"
+                    ),
                     **stats,
                     "average_daily_turnover": float(result["turnover"].mean()),
                     "cumulative_cost_drag": float(result["cost_fraction"].sum()),
@@ -277,8 +293,12 @@ def run_backtest_grid(
         # Separate chronological robustness: choose s on 1952-1986 only,
         # freeze it, and evaluate 1987-2021 without re-optimizing.
         selected_training_fast = max(training_candidates, key=lambda item: item[0])[1]
+        holdout_name = (
+            "sma_25" if selected_training_fast == 0
+            else f"sma_crossover_{selected_training_fast}_25"
+        )
         holdout = apply_position_and_costs(
-            risky, rf, signals[f"sma_crossover_{selected_training_fast}_25"], tau
+            risky, rf, signals[holdout_name], tau
         ).loc[test_start:]
         holdout_rows.append(
             {
