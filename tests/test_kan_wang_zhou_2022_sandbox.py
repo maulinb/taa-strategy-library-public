@@ -4,10 +4,14 @@ import pytest
 from scipy.special import betainc, betaln
 
 from research.sandbox.sandbox_strategy_kan_wang_zhou_2022 import (
-    adjusted_psi_squared, apply_next_period_weights, apply_transaction_costs,
+    adjusted_psi_squared,
+    apply_next_period_weights,
+    apply_transaction_costs,
     optimal_combining_coefficient,
     paper_rebalance_turnover,
-    risky_only_two_fund_weights, rolling_ro2f_weights, sample_psi_squared,
+    risky_only_two_fund_weights,
+    rolling_ro2f_weights,
+    sample_psi_squared,
 )
 
 
