@@ -11,15 +11,17 @@ if str(ROOT) not in sys.path:
 import pandas as pd
 
 from research.sandbox.zakamulin_robust_moving_average import (
+    DATA_PATH,
     ZakamulinRobustMovingAverage,
     robust_selection_rankings,
 )
 
 
 def main() -> None:
-    inputs, market, rf = ZakamulinRobustMovingAverage.load_monthly_inputs()
+    _, market, rf = ZakamulinRobustMovingAverage.load_monthly_inputs()
+    price_history = pd.read_csv(DATA_PATH, parse_dates=["Date"]).set_index("Date")["P"].sort_index()
     detail, summary = robust_selection_rankings(
-        inputs["P"],
+        price_history,
         market,
         rf,
         first_block_year=1875,
