@@ -14,10 +14,16 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from sandbox_strategy_zhou_zhu_qiang_2012 import (
-    arithmetic_ma_signal,
-    log_excess_returns,
-)
+try:
+    from research.sandbox.sandbox_strategy_zhou_zhu_qiang_2012 import (
+        arithmetic_ma_signal,
+        log_excess_returns,
+    )
+except ModuleNotFoundError:
+    from sandbox_strategy_zhou_zhu_qiang_2012 import (
+        arithmetic_ma_signal,
+        log_excess_returns,
+    )
 
 
 PAPER_TABLE_2 = {
