@@ -95,22 +95,3 @@ jobs:
 
       - name: Print paper-period performance diagnostics
         run: python -m research.sandbox.kan_wang_zhou_2022_algo
-      - name: Extract primary-paper covariance variant definitions
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y poppler-utils
-          pdftotext -layout ssrn-2819254.pdf /tmp/kwz-paper.txt
-          python - <<'PY'
-          from pathlib import Path
-          lines = Path("/tmp/kwz-paper.txt").read_text(errors="replace").splitlines()
-          terms = ("Ledoit", "MacKinlay", "Pastor", "constant correlation",
-                   "nonlinear shrinkage", "single-factor", "shrinkage covariance",
-                   "turnover", "transaction cost", "total return", "excess return")
-          for term in terms:
-              hits = [i for i, line in enumerate(lines) if term.lower() in line.lower()]
-              print(f"\\n===== {term}: {len(hits)} hits =====")
-              for i in hits[:8]:
-                  lo, hi = max(0, i - 4), min(len(lines), i + 7)
-                  print(f"--- lines {lo + 1}-{hi} ---")
-                  print("\\n".join(f"{j + 1}: {lines[j]}" for j in range(lo, hi)))
-          PY
