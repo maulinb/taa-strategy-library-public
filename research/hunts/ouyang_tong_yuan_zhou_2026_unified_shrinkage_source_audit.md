@@ -72,3 +72,23 @@ The paper's Table 4 Unified-Cov reference Sharpe ratios (ordered T=60/120/180/24
 - Size/Investment, 0/10/20 bps: 0.897/0.589/0.909/1.012; 0.799/0.306/0.828/0.948; 0.700/0.025/0.746/0.884.
 
 These are source targets, not current run results. The public-data 240-month warm-up versus July 1963 OOS start conflict remains unresolved.
+
+## International 128-portfolio replication targets — 2026-11-29
+
+Direct inspection of the supplied PDF, Section 7.3 (PDF pp. 46–48), establishes the following design:
+- N=128, assembled from four regional panels of 32 portfolios each: Europe, Japan, Asia Pacific excluding Japan, and North America.
+- Panel A is the Size × Book-to-Market × Operating Profitability combination; Panel B is Size × Investment × Operating Profitability.
+- Rolling windows are T=60/120/180/240, target volatility 4%, costs 0/10/20 bps, and the stated OOS span is July 1990–December 2025.
+- Table 6 is the Sharpe-ratio target and Table 7 is the maximum-short-position target. These are source targets only; no international implementation or measured result is claimed yet.
+
+Table 6 Unified-Cov Sharpe targets (T=60/120/180/240):
+- Panel A, 0/10/20 bps: 1.333/1.568/1.694/1.549; 1.243/1.510/1.620/1.489; 1.151/1.453/1.545/1.428.
+- Panel B, 0/10/20 bps: 1.198/1.522/1.778/1.833; 1.101/1.468/1.646/1.731; 1.004/1.415/1.512/1.628.
+
+Table 7 Unified-Cov maximum short positions (T=60/120/180/240):
+- Panel A: 0.216/0.189/0.250/0.208.
+- Panel B: 0.174/0.168/0.322/0.296.
+
+The official Ken French Data Library lists regional 32-portfolio Size/BM/OP and Size/Investment/OP panels for the four named regions. However, the archive URLs and first-month metadata must be resolved and verified from the individual regional detail pages before adding a downloader. Do not infer archive filenames from the U.S. naming pattern or substitute a developed-markets aggregate for the four regional panels.
+
+Source: supplied SSRN 6959079 PDF, Section 7.3, Tables 6–7 (PDF pp. 46–48); official Ken French Data Library, International/Developed Markets returns listings: https://mba.tuck.dartmouth.edu/pages/faculty/Ken.French/data_library.html.
