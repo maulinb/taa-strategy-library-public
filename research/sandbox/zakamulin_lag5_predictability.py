@@ -108,7 +108,7 @@ def run_backtest(
     """Backtest long-only SPY/BIL switching with one-way turnover costs."""
     panel = monthly_price_panel(prices)
     forecast = lag5_forecasts(panel["SPY"], mode=mode, lag=lag, min_history=min_history)
-    weight = forecast.gt(0.0).astype(float).where(forecast.notna()).rename("equity_weight")
+    weight = (\n        forecast.gt(0.0).astype(float).where(forecast.notna()).rename("equity_weight")\n    )
     # Forecast row t is formed using information available at t-1.
     held = weight
     gross = held * panel["SPY"] + (1.0 - held) * panel["BIL"]
@@ -141,9 +141,9 @@ def performance_metrics(returns: pd.Series) -> dict[str, float]:
     years = max((equity.index[-1] - equity.index[0]).days / 365.25, 1.0 / 12.0)
     cagr = float(equity.iloc[-1] ** (1.0 / years) - 1.0)
     vol = float(r.std(ddof=1) * np.sqrt(12.0)) if len(r) > 1 else np.nan
-    sharpe = float(r.mean() / r.std(ddof=1) * np.sqrt(12.0)) if len(r) > 1 and r.std(ddof=1) > 0 else np.nan
+    sharpe = (\n        float(r.mean() / r.std(ddof=1) * np.sqrt(12.0))\n        if len(r) > 1 and r.std(ddof=1) > 0\n        else np.nan\n    )
     maxdd = float((equity / equity.cummax() - 1.0).min())
-    return {"cagr": cagr, "sharpe": sharpe, "annualized_vol": vol, "max_drawdown": maxdd}
+    return {\n        "cagr": cagr,\n        "sharpe": sharpe,\n        "annualized_vol": vol,\n        "max_drawdown": maxdd,\n    }
 
 
 def load_prices(path: Path = DATA_PATH) -> pd.DataFrame:
