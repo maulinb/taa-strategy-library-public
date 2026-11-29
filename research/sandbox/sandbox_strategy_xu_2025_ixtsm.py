@@ -232,6 +232,10 @@ def apply_one_way_transaction_costs(
         # Treat execution costs as a portfolio cash expense so asset-level
         # contributions still sum to the net portfolio return.
         result.asset_r.loc[:, "CASH"] = result.asset_r["CASH"] - net_drag
+    if hasattr(result, "fees") and "CASH" in result.fees.columns:
+        # Keep AlgoResult's fee ledger consistent with the custom post-close
+        # execution-cost deduction (the generic fee helper is not used here).
+        result.fees.loc[:, "CASH"] = net_drag
     result.r = net
     result.r_log = np.log(net)
     result.transaction_costs = costs
