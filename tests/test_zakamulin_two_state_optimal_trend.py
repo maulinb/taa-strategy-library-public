@@ -14,12 +14,12 @@ from research.sandbox.zakamulin_two_state_optimal_trend import (
 def test_monthly_weight_rule_does_not_treat_missing_months_as_zero_returns():
     from research.sandbox.zakamulin_two_state_optimal_trend import apply_monthly_weight_rule
 
-    idx = pd.date_range("1914-06-30", periods=8, freq="ME")
-    market = pd.Series([0.02, 0.03, np.nan, np.nan, np.nan, np.nan, 0.04, 0.05], index=idx)
+    idx = pd.date_range("1914-06-30", periods=10, freq="ME")
+    market = pd.Series([0.02, 0.03, np.nan, np.nan, np.nan, np.nan, 0.04, 0.05, 0.01, 0.02], index=idx)
     rf = pd.Series(0.001, index=idx)
     result = apply_monthly_weight_rule(market, rf, np.array([0.5, 0.3, 0.2]))
-    assert result.loc[idx[5:7]].isna().all()
-    assert np.isfinite(result.loc[idx[7]])
+    assert result.loc[idx[5:8]].isna().all()
+    assert np.isfinite(result.loc[idx[8]])
 
 
 def test_nb_two_substate_transition_matrix_matches_paper_topology():
