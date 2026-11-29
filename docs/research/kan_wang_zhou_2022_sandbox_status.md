@@ -94,7 +94,27 @@ Main-paper Table 4/5 base-case check: h=120, gamma=3, 20 bps reports CER 0.0058 
 
 The strategy is an unconstrained, risky-only mean-variance allocation and can use substantial shorting/leverage. For h=120, mean gross leverage is 11.7x and the maximum is 36.1x; maximum drawdown is -68.24%. Longer windows also produce extreme drawdowns (down to -97.51%). This is **not** a low-drawdown tactical-allocation strategy in its current form. No production registration is proposed.
 
-This validates the core sample-covariance optimal-combining rule, source-data builder, Algo integration, Eq. 60 turnover, and 10/20/50 bps cost mechanics on the 10 momentum-decile sample. It does **not** implement the paper's other optimal-combining variants using Ledoit–Wolf 2004, Ledoit–Wolf 2017, or the MacKinlay–Pastor single-factor covariance structure; nor does it reproduce all eight empirical datasets or the MVN, t(5), and block-bootstrap simulation designs. Full-paper replication remains outstanding. Strict Ruff is being rerun after a test-import formatting fix; no full-CI promotion gate is being claimed.
+This validates the core sample-covariance optimal-combining rule, source-data builder, Algo integration, Eq. 60 turnover, and 10/20/50 bps cost mechanics on the 10 momentum-decile sample. It does **not** implement the paper's other seven empirical datasets or the MVN, t(5), and block-bootstrap simulation designs. Full-paper replication remains outstanding.
+
+### Additional optimal-combining covariance variants (sandbox implementation)
+
+The three distinct covariance variants described in Sections 3.2–3.4 have now been added as separate modes/functions:
+- Ledoit–Wolf (2004) linear shrinkage covariance (kwz_lw2004_q_h120 and h240).
+- Ledoit–Wolf (2017) direct nonlinear shrinkage covariance (kwz_lw2017_q_h120 and h240).
+- MacKinlay–Pastor single-factor covariance using the semi-analytical MLE (kwz_mp_q_h120 and h240).
+
+The LW2017 implementation includes the semicircle-kernel density/Hilbert estimates, nonlinear eigenvalue formula, and order-preserving PAV projection. The MP implementation nests the scalar root for phi inside the likelihood minimization and constructs the single-factor covariance estimate. These are newly coded sandbox estimators, not yet paper-table validated; the MP MLE in particular needs numerical comparison against the authors' reported portfolio tables and stability checks before it can be called a verified replication. Do not promote these modes.
+
+### Kirby–Ostdiek reward-to-risk timing rules (new formula layer)
+
+The paper's Section 3.6.3 comparator rules are also implemented as independent, pure functions:
+- KORT, Eq. (57): normalized (max(mu_i,t, 0) / sigma2_i,t)^eta.
+- Generalized KORT, Eq. (58), with eta in {1, 2, 4}.
+- KOBT, Eq. (59): uses the positive cross-factor average beta in place of the conditional mean; the paper's empirical specification uses Carhart four-factor betas.
+
+These functions accept supplied conditional-mean/variance panels or factor-beta panels. They deliberately do not fabricate the paper's conditional-moment or beta estimation procedure. A causal rolling Carhart beta estimator and the exact maximum-likelihood conditional-moment construction still need to be extracted and implemented before these formula functions can be wrapped as fully paper-faithful Algo strategies. They are formula-level sandbox components, not complete empirical replications.
+
+No production registration is proposed. Strict focused tests, formatting, and code quality are still being rerun after the latest estimator and timing-rule additions.
 
 ## Files
 
@@ -127,7 +147,8 @@ The corrected turnover figures supersede the earlier values in this document.
 
 ## Next
 
-- Implement the paper's other three new optimal-combining variants: Ledoit–Wolf (2004) shrinkage covariance, Ledoit–Wolf (2017) nonlinear shrinkage covariance, and the MacKinlay–Pastor single-factor covariance structure. A repository code search found no existing implementations of these estimators/variants; audit formulas and parameters from Sections 3.2–3.4 and the official appendix before coding.
+- Validate the LW2004, LW2017, and MacKinlay–Pastor modes against the paper's Tables 1–5 and appendix, including conditioning, optimizer convergence, and turnover/cost sensitivity.
+- Extract and implement the exact conditional-moment estimator for KORT and rolling Carhart four-factor beta estimator for KOBT, then wrap both in causal monthly Algo strategies.
 - Obtain and validate the other seven empirical datasets (size/B-M 25, IVOL 10, OP-Inv 25, NM-V 16, NM-V 46, Industry 49, and Stocks 100), reconstructing each paper universe and sample window before claiming coverage.
 - Reproduce the appendix's multivariate-normal, t(5), and 10-month block-bootstrap simulation designs (10,000 simulations) with seeded, repeatable tests and table-level summaries.
 - Add gross/net exposure and leverage-limit controls only as clearly separate risk-control variants; never silently alter the paper-faithful baseline.
