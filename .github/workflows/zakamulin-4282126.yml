@@ -41,5 +41,8 @@ jobs:
             research/sandbox/results/zakamulin_4282126_full_sample.csv
             research/sandbox/results/zakamulin_4282126_holdout.csv
             research/sandbox/results/zakamulin_4282126_input_data_audit.csv
+            research/sandbox/results/zakamulin_4282126_theoretical_smac_grid.csv
+            research/sandbox/results/zakamulin_4282126_theoretical_direct_metrics.csv
+            research/sandbox/results/zakamulin_4282126_theoretical_direct_weights.csv
           if-no-files-found: error
           retention-days: 90
