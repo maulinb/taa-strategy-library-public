@@ -22,6 +22,7 @@ from research.sandbox.sandbox_strategy_zhou_zhu_qiang_2012 import (
     estimate_full_sample_gma_coefficients,
     full_sample_gma_weights,
     log_excess_returns,
+    constrained_gma_allocation,
 )
 
 
@@ -211,6 +212,29 @@ class TestZhouZhuQiang2012(unittest.TestCase):
         self.assertAlmostEqual(out["xi_mv_unit_gamma"], (m2 * v1 - m1 * v2) / determinant)
         self.assertAlmostEqual(out["fixed_weight_unit_gamma"], m1 / v1)
         self.assertEqual(out["observations"], 7.0)
+
+    def test_constrained_gma_optimizes_both_signal_state_weights(self):
+        moments = {"m1": 0.08, "m2": 0.06, "v1": 0.04, "v2": 0.03, "v12": 0.02}
+        allocation = constrained_gma_allocation(moments, gamma=4.0)
+        self.assertAlmostEqual(allocation["sell_weight"], 0.375)
+        self.assertAlmostEqual(allocation["buy_weight"], 0.625)
+        self.assertAlmostEqual(allocation["xi_fix"], 0.375)
+        self.assertAlmostEqual(allocation["xi_mv"], 0.25)
+        self.assertTrue(0.0 <= allocation["sell_weight"] <= 1.0)
+        self.assertTrue(0.0 <= allocation["buy_weight"] <= 1.0)
+
+        # Check the analytic constrained optimum against a dense feasible grid.
+        grid = np.linspace(0.0, 1.0, 101)
+        best_grid = max(
+            moments["m1"] * sell + moments["m2"] * (buy - sell)
+            - 0.5 * 4.0 * (
+                moments["v1"] * sell**2
+                + moments["v2"] * (buy - sell)**2
+                + 2.0 * moments["v12"] * sell * (buy - sell)
+            )
+            for sell in grid for buy in grid
+        )
+        self.assertGreaterEqual(allocation["objective"] + 1e-12, best_grid)
 
     def test_full_sample_gma_is_distinctly_retrospective_and_bounded(self):
         panel = sample_panel(700)
