@@ -32,6 +32,34 @@ def test_monthly_weights_are_valid():
     assert set(w.columns) == set(a.investable)
 
 
+
+def test_future_prices_do_not_change_prior_decisions():
+    p = _panel()
+    algo = HAAGatedTriplet.from_registry()
+    baseline = algo._compute_monthly_weights(p)
+    cutoff = p.index[42]
+    changed = p.copy()
+    changed.loc[changed.index > cutoff] *= np.linspace(
+        0.2, 4.0, (changed.index > cutoff).sum()
+    )[:, None]
+    revised = algo._compute_monthly_weights(changed)
+    pd.testing.assert_frame_equal(
+        baseline.loc[:cutoff], revised.loc[:cutoff], check_freq=False
+    )
+
+
+def test_score_does_not_fill_missing_months():
+    from strategy_haa_gated_triplet import HAAGatedTriplet
+
+    prices = pd.Series(
+        [100.0, 102.0, np.nan, 108.0, 110.0],
+        index=pd.date_range("2020-01-31", periods=5, freq="ME"),
+    )
+    score = HAAGatedTriplet._score(prices, [1])
+    assert np.isnan(score.iloc[2])
+    assert np.isnan(score.iloc[3])
+
+
 def test_risk_off_uses_best_defensive():
     p = _panel()
     # Force TIP negative across all horizons; make IEF outperform BIL.
@@ -47,5 +75,7 @@ def test_risk_off_uses_best_defensive():
 if __name__ == "__main__":
     test_registry_constructs()
     test_monthly_weights_are_valid()
+    test_future_prices_do_not_change_prior_decisions()
+    test_score_does_not_fill_missing_months()
     test_risk_off_uses_best_defensive()
     print("HAA-Gated Triplet tests passed")
