@@ -258,7 +258,8 @@ def test_pagan_sossounov_turns_alternate_and_obey_phase_cycle_filters():
     assert turns["position"].iloc[-1] < len(price) - 6
     positions = turns["position"].to_numpy()
     assert np.all(np.diff(positions) >= 4)
-    assert np.all(np.diff(positions[::2]) >= 16) or np.all(np.diff(positions[1::2]) >= 16)
+    assert np.all(np.diff(positions[::2]) >= 16)
+    assert np.all(np.diff(positions[1::2]) >= 16)
 
 
 def test_negative_binomial_duration_mle_profiles_success_probability():
