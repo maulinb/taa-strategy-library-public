@@ -29,6 +29,18 @@ FIRST_MONTH = "1990-07-31"
 LAST_MONTH = "2025-12-31"
 
 
+def namespace_regional_panels(panels):
+    """Prefix regional portfolio labels so repeated French names stay distinct."""
+    namespaced = [
+        panel.add_prefix(f"{region}__")
+        for region, panel in zip(REGIONS, panels, strict=True)
+    ]
+    combined = pd.concat(namespaced, axis=1, join="inner")
+    if combined.shape[1] != 128 or not combined.columns.is_unique:
+        raise ValueError("regional panels must produce 128 uniquely named portfolios")
+    return combined
+
+
 def load_international_returns(construction: str):
     """Load and concatenate four regional 32-portfolio panels and align RF."""
     if construction not in CONSTRUCTIONS:
@@ -48,11 +60,7 @@ def load_international_returns(construction: str):
             raise ValueError(f"{name}: panel contains missing values")
         panels.append(panel)
 
-    total = pd.concat(panels, axis=1, join="inner")
-    if total.shape[1] != 128:
-        raise ValueError(f"{construction}: expected 128 unique portfolios, got {total.shape[1]}")
-    if not total.columns.is_unique:
-        raise ValueError(f"{construction}: portfolio labels are not unique across regions")
+    total = namespace_regional_panels(panels)
 
     ff3_path = ensure_cache("french_ff3_monthly.parquet")
     ff3 = pd.read_parquet(ff3_path)
@@ -141,7 +149,7 @@ def main() -> int:
         for window in PAPER_WINDOWS
     )
     if len(results) != expected or expected != 168:
-        raise RuntimeError(f"expected 180 international cases, produced {len(results)}")
+        raise RuntimeError(f"expected {expected} international cases, produced {len(results)}")
     output = (
         Path(__file__).resolve().parents[1]
         / "hunts"
