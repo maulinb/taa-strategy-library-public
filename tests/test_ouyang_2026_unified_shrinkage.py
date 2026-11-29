@@ -2,9 +2,13 @@ import numpy as np
 import pandas as pd
 import pytest
 
+import research.sandbox.ouyang_2026_unified_shrinkage_algo as ouyang_algo
 from research.sandbox.ouyang_2026_unified_shrinkage_algo import (
+    PAPER_OOS_START,
     _apply_costs,
+    load_returns,
     paper_turnover,
+    turnover_for_holding_returns,
 )
 from research.sandbox.run_ouyang_2026_unified_shrinkage_backtest import (
     rolling_equal_weight_benchmark,
@@ -513,3 +517,90 @@ def test_size_investment_ingestion_does_not_trim_missing_values():
 
     with pytest.raises(RuntimeError, match="contains missing values"):
         _validate_and_trim_panel(panel, "size_investment", "196307")
+
+
+
+def test_load_returns_preserves_pre_oos_size_bm_history_for_estimation(monkeypatch):
+    import data.ensure_cache as cache_module
+
+    bm_dates = pd.date_range("1926-07-31", "2025-12-31", freq="ME")
+    si_dates = pd.date_range("1963-07-31", "2025-12-31", freq="ME")
+    rf_dates = pd.date_range("1926-07-01", "2025-12-01", freq="MS")
+    columns = [f"P{i:03d}" for i in range(100)]
+    rng = np.random.default_rng(2026)
+    bm = pd.DataFrame(
+        rng.normal(0.006, 0.04, (len(bm_dates), 100)),
+        index=bm_dates,
+        columns=columns,
+    )
+    si = pd.DataFrame(
+        rng.normal(0.006, 0.04, (len(si_dates), 100)),
+        index=si_dates,
+        columns=columns,
+    )
+    ff3 = pd.DataFrame({"RF": np.full(len(rf_dates), 0.10)}, index=rf_dates)
+
+    monkeypatch.setattr(cache_module, "ensure_cache", lambda name: name)
+
+    def fake_read_parquet(path, *args, **kwargs):
+        name = str(path)
+        if "size_bm" in name:
+            return bm.copy()
+        if "size_investment" in name:
+            return si.copy()
+        if "french_ff3_monthly" in name:
+            return ff3.copy()
+        raise AssertionError(f"unexpected parquet input: {name}")
+
+    monkeypatch.setattr(pd, "read_parquet", fake_read_parquet)
+    total_bm, excess_bm, rf_bm = load_returns("size_bm")
+    total_si, excess_si, rf_si = load_returns("size_investment")
+
+    assert total_bm.index.min() == pd.Timestamp("1926-07-31")
+    assert total_bm.index.max() == pd.Timestamp("2025-12-31")
+    assert total_si.index.min() == pd.Timestamp("1963-07-31")
+    assert total_si.index.max() == pd.Timestamp("2025-12-31")
+    assert excess_bm.index.equals(total_bm.index)
+    assert rf_bm.index.equals(total_bm.index)
+    assert excess_si.index.equals(total_si.index)
+    assert rf_si.index.equals(total_si.index)
+    assert total_bm.index.min() < pd.Timestamp(PAPER_OOS_START)
+
+
+def test_turnover_metric_aligns_decision_month_with_following_holding_month():
+    decision_dates = pd.date_range("2020-01-31", periods=3, freq="ME")
+    holding_dates = pd.date_range("2020-02-29", periods=2, freq="ME")
+    turnover = pd.Series([0.5, 1.0, 0.25], index=decision_dates)
+    applied = turnover_for_holding_returns(turnover, holding_dates)
+    np.testing.assert_allclose(applied.to_numpy(), [0.5, 1.0])
+
+
+def test_ouyang_algo_wrapper_starts_oos_after_common_warmup_and_uses_decision_weights(monkeypatch):
+    dates = pd.date_range("1946-06-30", "2025-12-31", freq="ME")
+    rng = np.random.default_rng(55)
+    excess = pd.DataFrame(
+        rng.normal(0.004, 0.03, (len(dates), 2)),
+        index=dates,
+        columns=["A", "B"],
+    )
+    rf = pd.Series(0.001, index=dates, name="RF")
+    total = excess.add(rf, axis=0)
+    weights = pd.DataFrame(0.5, index=dates, columns=["A", "B"])
+
+    monkeypatch.setattr(ouyang_algo, "load_returns", lambda _dataset: (total, excess, rf))
+    monkeypatch.setattr(
+        ouyang_algo,
+        "rolling_unified_shrinkage_weights",
+        lambda *args, **kwargs: weights,
+    )
+
+    result = ouyang_algo.OuyangUnifiedShrinkage2026(
+        dataset="size_bm",
+        window=60,
+        method="covariance",
+    ).run()
+
+    assert result.port_ret.index.min() == pd.Timestamp(PAPER_OOS_START)
+    assert result.decision_weights.index.min() == pd.Timestamp("1963-06-30")
+    assert result.applied_turnover.index.equals(result.port_ret.index)
+    assert result.paper_turnover.index.max() == result.port_ret.index.max() - pd.offsets.MonthEnd(1)
