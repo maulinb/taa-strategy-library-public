@@ -37,3 +37,12 @@
 
 
 - Data-vintage/source audit: current S&P DJI index page lists Industrial Metals first value date 1976 and launch date 1991, while the April 2026 S&P GSCI methodology table lists SPGSIN launch date 2007-05-07 and base date 1970-01-02. These source fields conflict; neither establishes that a vendor's full daily history is freely downloadable or that pre-launch history is live rather than back-tested. Keep the paper replication marked blocked on an authenticated/verified historical series and exact index return variant (spot vs excess vs total return). Source refs reviewed: S&P DJI index page and April 2026 methodology PDF.
+
+
+## Paper timing correction from full-text footnote audit
+
+- Retrieved and audited the publisher's full text. Footnote 2 explicitly says the stock momentum lookback **excludes the most recent month's return**; the main text separately defines the GSCI-IND signal as the past one-month return. The earlier stock formula inadvertently included month t−1. Corrected it to use the K-month stock return ending at t−2, while leaving the metals signal as the one-month return ending at t−1. This asymmetry is intentional and is now stated explicitly in code and spec.
+- Added tests that perturb the most recent completed month: the stock momentum signal must not change, while the metals one-month signal must change. Also changed the skip-month regression so a sharp most-recent-month SPY reversal is excluded from the stock signal.
+- This is a substantive strategy correction; all prior I-XTSM CI passes apply to the earlier timing implementation only. New CI is required before the corrected version can be considered unit-tested.
+- The publisher's data availability statement says the data are available from the corresponding author on reasonable request. Paper tables report 1990–2023 and SPY bid/ask analysis from Feb 1996–Dec 2023; exact replication therefore requires obtaining the authors' data or a licensed DataStream/Bloomberg-equivalent source, not merely substituting DBB/BIL.
+- Paper text and footnote reviewed from the publisher's full text (DOI 10.1111/acfi.70001).
