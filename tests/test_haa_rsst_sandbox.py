@@ -128,3 +128,17 @@ def test_negative_defensive_momentum_falls_back_to_bil():
     assert len(defensive) > 0
     assert (defensive["BIL"] == 1.0).all()
     assert (defensive["IEF"].fillna(0.0) == 0.0).all()
+
+
+def test_live_holdings_inception_controls_common_warmup_window():
+    panel = _synthetic_panel()
+    inception = pd.Timestamp("2021-01-04")
+    panel.loc[panel.index < inception, "RSST"] = np.nan
+
+    algo = HAAReturnStacking.from_registry("haa_rsst_us")
+    prepared = algo._required_panel(panel)
+    weights = algo._compute_monthly_weights(prepared).dropna(how="all")
+
+    assert prepared.index[0] == inception
+    # Require 13 month-end observations for the 12-month momentum score.
+    assert weights.index[0] >= pd.Timestamp("2022-01-01")
