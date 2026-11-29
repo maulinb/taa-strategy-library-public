@@ -67,10 +67,10 @@ The full 2023 journal PDF was inspected through Section 8. The paper's theory is
 
 ### Exact timing and cost conventions
 
-- A return window of n observations maps to n+1 prices. Thus the 25-return slow SMA compares today's close with the average of the last 26 closes. The crossover fast price window is s+1; s=0 is exactly the 25-return SMA.
+- The paper's standard price SMA(n) includes today's price and n-1 prior prices; it corresponds to the paper's I_SMA(n-1) return indicator. Therefore SMA(25) uses 24 return lags, and the paper explicitly notes SMA(25) is equivalent to SMAC(1,25). The empirical crossover search is price windows s=1,...,13 against slow window 25. In return-weight form, SMAC(s,25) uses I_SMA(24)-I_SMA(s-1).
 - Position decided from close t is applied to return t+1.
 - A one-way cost tau is **subtracted additively** from the strategy return on a position reversal only. Cash itself is cost-free. Do not use multiplicative NAV haircut arithmetic for the paper's Eq. (19)-(20).
-- The empirical study selects s on the full January 1952–December 2021 sample; this is an in-sample historical search, not an untouched holdout. The repository additionally reports a 1952–1986 / 1987–2021 chronological robustness split, clearly separated from the paper result.
+- The empirical study selects s in 1,...,13 on the full January 1952–December 2021 sample; this is an in-sample historical search, not an untouched holdout. The repository additionally reports a 1952–1986 / 1987–2021 chronological robustness split, clearly separated from the paper result.
 - Daily metrics and Table 1 moments use 250 trading days per year, as stated in the paper.
 
 ### Current implementation
@@ -82,3 +82,9 @@ The full 2023 journal PDF was inspected through Section 8. The paper's theory is
 - Focused tests cover the price/return window mapping, s=0 case, additive reversal cost, one-period execution lag, source parser separation, and AR(25)/Sheppard reversal/theoretical Sharpe equations.
 
 **Validation is pending** for the latest paper-faithful revision. Do not call the paper replicated until the workflow passes and the resulting theoretical s(tau), direct-optimal weight shapes, Table 1 source moments, empirical optimal s(tau), and break-even costs have been compared with Figures 7–11 and Table 1. The paper's reported empirical break-even costs are 0.65% for SMA(25) and 0.95% for the optimized crossover; theoretical break-even values are 0.425% and 0.875%.
+
+### Theoretical figure checks and remaining numerical discrepancy
+
+The direct AR(25) optimizer now reproduces the paper's distinctive weight shapes: the no-cost solution peaks at lag 0, the 0.25% solution peaks at lag 6, and the 1% solution peaks at lag 9. The 0.25% direct-optimum shape is also closely approximated by the paper's SMAC(7,25) return weights, which peak at lag 6. The fast SMA approximation searches the paper's stated price-window range s=1,...,13.
+
+The current analytical model's computed break-even costs still need to be compared carefully with Figure 10: the paper reports 0.425% for SMA(25) and 0.875% for the optimized crossover. Do not force the results by multiplying transaction costs or changing return assumptions. If the workflow retains a mismatch after the price-window correction, report it as a theoretical-model discrepancy and inspect the implementation of the expected-return/variance formulas and the annual parameter convention.
