@@ -37,9 +37,7 @@ def test_unified_component_moments_are_finite_and_symmetric():
 @pytest.mark.parametrize("method", ["covariance", "unified_cov", "unified_cov_raw"])
 def test_feasible_rules_return_finite_weights_at_target_vol(method):
     x = _returns(t=120, n=8)
-    weights, diagnostics = unified_shrinkage_weights(
-        x, method=method, target_volatility=0.04, return_diagnostics=True
-    )
+    weights, diagnostics = unified_shrinkage_weights(x, method=method, target_volatility=0.04, return_diagnostics=True)
     assert list(weights.index) == list(x.columns)
     assert np.isfinite(weights.to_numpy()).all()
     assert diagnostics["lambda_1"] > 0
@@ -48,9 +46,7 @@ def test_feasible_rules_return_finite_weights_at_target_vol(method):
 
 def test_projected_unified_cov_has_nonnegative_mean_and_weight_shrinkage():
     x = _returns(t=120, n=8)
-    _, diagnostics = unified_shrinkage_weights(
-        x, method="unified_cov", target_volatility=None, return_diagnostics=True
-    )
+    _, diagnostics = unified_shrinkage_weights(x, method="unified_cov", target_volatility=None, return_diagnostics=True)
     assert diagnostics["lambda_2"] >= 0
     assert diagnostics["lambda_3"] >= 0
 
@@ -75,16 +71,12 @@ def test_covariance_and_unified_cov_work_when_assets_exceed_observations():
 
 def test_rolling_weights_use_only_trailing_window_and_are_decision_date_weights():
     x = _returns(t=70, n=5)
-    weights = rolling_unified_shrinkage_weights(
-        x, window=40, method="covariance", target_volatility=0.04
-    )
+    weights = rolling_unified_shrinkage_weights(x, window=40, method="covariance", target_volatility=0.04)
     assert len(weights) == 31
     assert weights.index[0] == x.index[39]
     changed_future = x.copy()
     changed_future.iloc[50:] += 0.5
-    weights_changed = rolling_unified_shrinkage_weights(
-        changed_future, window=40, method="covariance", target_volatility=0.04
-    )
+    weights_changed = rolling_unified_shrinkage_weights(changed_future, window=40, method="covariance", target_volatility=0.04)
     pd.testing.assert_frame_equal(weights.iloc[:11], weights_changed.iloc[:11])
 
 
