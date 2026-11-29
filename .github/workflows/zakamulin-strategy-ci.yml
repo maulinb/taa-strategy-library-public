@@ -37,6 +37,8 @@ on:
       - "research/sandbox/zakamulin_momentum_augmented_volatility.py"
       - "tests/test_zakamulin_7116239.py"
       - "data/pull_french_7116239_daily.py"
+      - "research/sandbox/zakamulin_size_premium_forecast.py"
+      - "tests/test_zakamulin_size_premium_forecast.py"
       - "research/sandbox/run_zakamulin_softmax_sharpe_replication.py"
       - "tests/test_zakamulin_softmax_sharpe_backtest.py"
       - ".github/workflows/zakamulin-strategy-ci.yml"
@@ -72,6 +74,8 @@ on:
       - "tests/test_zakamulin_softmax_sharpe.py"
       - "data/pull_french_softmax_monthly.py"
       - "tests/test_french_softmax_monthly.py"
+      - "research/sandbox/zakamulin_size_premium_forecast.py"
+      - "tests/test_zakamulin_size_premium_forecast.py"
       - "research/sandbox/zakamulin_momentum_augmented_volatility.py"
       - "tests/test_zakamulin_7116239.py"
       - "data/pull_french_7116239_daily.py"
@@ -112,6 +116,7 @@ jobs:
           python -m py_compile research/sandbox/zakamulin_optimal_ema_markov.py
           python -m py_compile research/sandbox/zakamulin_softmax_sharpe.py
           python -m py_compile research/sandbox/run_zakamulin_softmax_sharpe_replication.py
+          python -m py_compile research/sandbox/zakamulin_size_premium_forecast.py
           python -m py_compile research/sandbox/zakamulin_momentum_augmented_volatility.py
           python -m py_compile data/pull_french_softmax_monthly.py
           python -m py_compile data/pull_french_7116239_daily.py
@@ -132,5 +137,6 @@ jobs:
             tests/test_zakamulin_optimal_ema_markov.py \
             tests/test_zakamulin_softmax_sharpe.py \
             tests/test_zakamulin_softmax_sharpe_backtest.py \
+            tests/test_zakamulin_size_premium_forecast.py \
             tests/test_french_softmax_monthly.py \
             tests/test_zakamulin_7116239.py
