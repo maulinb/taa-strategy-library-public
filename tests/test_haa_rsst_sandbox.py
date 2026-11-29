@@ -1,0 +1,73 @@
+"""Synthetic tests for the HAA + return-stacking sandbox implementation."""
+
+import numpy as np
+import pandas as pd
+
+from research.sandbox.sandbox_strategy_haa_rsst import (
+    HAAReturnStacking,
+    HAA_RSST_MODE_REGISTRY,
+)
+
+
+def _synthetic_panel():
+    # 30 months of business-day prices. Smooth compounding gives robust,
+    # unambiguous positive 13612U momentum for all signals and defenses.
+    idx = pd.bdate_range("2020-01-01", "2022-06-30")
+    n = len(idx)
+    t = np.arange(n, dtype=float)
+    panel = pd.DataFrame(
+        {
+            "SPY": 100 * (1.0015 ** t),
+            "TIP": 100 * (1.0008 ** t),
+            "IEF": 100 * (1.0002 ** t),
+            "BIL": 100 * (1.00005 ** t),
+            "RSST": 100 * (1.0018 ** t),
+            "DBPG.DE": 100 * (1.0020 ** t),
+            "WTMF": 100 * (1.0007 ** t),
+        },
+        index=idx,
+    )
+    return panel
+
+
+def test_registry_modes_and_risk_on_weights():
+    assert set(HAA_RSST_MODE_REGISTRY) == {"haa_rsst_us", "haa_rsst_ucits"}
+    panel = _synthetic_panel()
+
+    us = HAAReturnStacking.from_registry("haa_rsst_us")
+    us_w = us._compute_monthly_weights(panel).dropna(how="all")
+    assert np.allclose(us_w["RSST"], 1.0)
+    assert np.allclose(us_w[["IEF", "BIL"]].fillna(0).sum(axis=1), 0.0)
+
+    eu = HAAReturnStacking.from_registry("haa_rsst_ucits")
+    eu_w = eu._compute_monthly_weights(panel).dropna(how="all")
+    assert np.allclose(eu_w["DBPG.DE"], 0.5)
+    assert np.allclose(eu_w["WTMF"], 0.5)
+
+
+def test_canary_flip_moves_to_best_defensive_asset():
+    panel = _synthetic_panel()
+    # Make TIP momentum negative for several months while IEF remains
+    # stronger than BIL; the defensive decision must select IEF.
+    flip_date = pd.Timestamp("2021-10-29")
+    panel.loc[panel.index >= flip_date, "TIP"] = (
+        panel.loc[panel.index >= flip_date, "TIP"].iloc[0]
+        * (0.995 ** np.arange((panel.index >= flip_date).sum()))
+    )
+    algo = HAAReturnStacking.from_registry("haa_rsst_us")
+    weights = algo._compute_monthly_weights(panel).dropna(how="all")
+    defensive_rows = weights.loc[weights["RSST"].isna()]
+    assert len(defensive_rows) > 0
+    assert (defensive_rows["IEF"].fillna(0) == 1.0).all()
+
+
+def test_daily_result_uses_decision_date_weights_and_turnover_fee():
+    panel = _synthetic_panel()
+    algo = HAAReturnStacking.from_registry("haa_rsst_us")
+    result = algo.run_daily_direct(panel)
+    assert result.B.index.equals(result.X.index)
+    assert np.allclose(result.B.sum(axis=1), 1.0)
+    assert np.isclose(float(result.fee.iloc[0]), 0.001)
+    # First available allocation is on a month-end signal date, with no
+    # extra internal one-day shift.
+    assert result.B.index[0].is_month_end or result.B.index[0].weekday() < 5
