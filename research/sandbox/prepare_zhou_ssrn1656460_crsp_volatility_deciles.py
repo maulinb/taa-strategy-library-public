@@ -55,15 +55,23 @@ def _normalise_daily_factors(
     factors: pd.DataFrame, factor_scale: float
 ) -> pd.DataFrame:
     frame = factors.copy()
-    if "date" in frame.columns:
-        frame["date"] = pd.to_datetime(frame["date"], errors="coerce")
-        if frame["date"].isna().any():
+    date_column = next(
+        (column for column in frame.columns if str(column).strip().lower() == "date"),
+        None,
+    )
+    if date_column is not None:
+        frame[date_column] = pd.to_datetime(frame[date_column], errors="coerce")
+        if frame[date_column].isna().any():
             raise ValueError("Daily factor file contains invalid dates.")
-        frame = frame.set_index("date")
+        frame = frame.set_index(date_column)
     if not isinstance(frame.index, pd.DatetimeIndex):
         raise TypeError("Daily factor data must have a DatetimeIndex or date column.")
-    frame.columns = [str(column).strip() for column in frame.columns]
-    missing = sorted(FACTOR_REQUIRED.difference(frame.columns))
+    canonical_columns = {
+        str(column).strip().lower(): column for column in frame.columns
+    }
+    missing = sorted(
+        name for name in FACTOR_REQUIRED if name.lower() not in canonical_columns
+    )
     if missing:
         raise ValueError(f"Daily factor file missing columns: {missing}")
     if frame.index.has_duplicates:
@@ -72,12 +80,12 @@ def _normalise_daily_factors(
         frame = frame.sort_index()
     if factor_scale <= 0:
         raise ValueError("factor_scale must be positive.")
-    selected = frame.loc[:, sorted(FACTOR_REQUIRED)].apply(
-        pd.to_numeric, errors="coerce"
-    )
-    if selected.isna().any().any():
-        raise ValueError("Daily factor data contains missing/non-numeric factor values.")
-    return selected / float(factor_scale)
+    selected = frame.loc[
+        :,
+        [canonical_columns[name.lower()] for name in sorted(FACTOR_REQUIRED)],
+    ].copy()
+    selected.columns = sorted(FACTOR_REQUIRED)
+    return selected.apply(pd.to_numeric, errors="coerce") / float(factor_scale)
 
 
 def build_crsp_volatility_decile_panel(
@@ -125,8 +133,14 @@ def build_crsp_volatility_decile_panel(
     sample_dates = factors.index[(factors.index >= start) & (factors.index <= end)]
     if len(sample_dates) == 0:
         raise ValueError("No daily factor dates in the requested sample.")
-    if sample_dates.min() < stocks["date"].min() or sample_dates.max() > stocks["date"].max():
+    if (
+        sample_dates.min() < stocks["date"].min()
+        or sample_dates.max() > stocks["date"].max()
+    ):
         raise ValueError("CRSP extract does not cover the requested factor sample dates.")
+    sample_factors = factors.loc[sample_dates]
+    if sample_factors.isna().any().any():
+        raise ValueError("Daily factor data contains missing/non-numeric sample values.")
 
     stock_years = stocks["date"].dt.year
     assignments = []
@@ -143,6 +157,7 @@ def build_crsp_volatility_decile_panel(
             )
         last_observation = (
             formation.sort_values("date")
+            .dropna(subset=["exchcd"])
             .groupby("permno", sort=False)
             .tail(1)
             .set_index("permno")
@@ -228,9 +243,9 @@ def build_crsp_volatility_decile_panel(
         panel[f"DECILE_{decile}_PRICE"] = (
             1.0 + price_returns[price_ret_col]
         ).cumprod()
-    panel["RF"] = (1.0 + factors.loc[sample_dates, "RF"]).cumprod()
+    panel["RF"] = (1.0 + sample_factors["RF"]).cumprod()
     for column in ("Mkt-RF", "SMB", "HML", "Mom"):
-        panel[column] = factors.loc[sample_dates, column]
+        panel[column] = sample_factors[column]
 
     assignment_frame = pd.concat(assignments, ignore_index=True)
     return panel, assignment_frame
