@@ -206,7 +206,8 @@ def unified_shrinkage_weights(
             )
             if abs(denominator) < 1e-12:
                 raise ValueError("weight-shrinkage denominator is too close to zero")
-            lam3 = float(n * eta * (weight_theta_squared + one @ mu) / denominator)
+            one_mu = float(one @ mu)
+            lam3 = float(n * eta * (weight_theta_squared * one_mu + one_mu) / denominator)
             weights = inv_mu + lam3 / n
     else:
         lam1, covariance_score = _select_covariance_lambda(mu, sigma, t, grid_size=covariance_grid_size)
