@@ -28,7 +28,7 @@ import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
-SENTIMENT_URL = "https://pages.stern.nyu.edu/~jwurgler/data/SENTIMENT.xlsx"
+SENTIMENT_URL = "https://www.hbs.edu/behavioral-finance-and-financial-stability/Documents/ChartData/LineCharts/InvestorCreditSentiment.xlsx"
 # Lubos Pastor's Chicago Booth faculty mirror of the Pastor–Stambaugh file.
 # The older Wharton URL intermittently stalls in hosted CI; tidyfinance's
 # current public downloader also references this Chicago Booth mirror.
@@ -104,17 +104,22 @@ def _year_month_index(values: pd.Series) -> pd.DatetimeIndex:
 
 
 def parse_baker_wurgler_sentiment(source: bytes | pd.DataFrame) -> pd.DataFrame:
-    """Parse a precomputed Baker-Wurgler monthly sentiment-change index.
+    """Parse monthly Baker-Wurgler index levels and form the paper's ΔSent.
 
-    The published monthly change index is the first principal component of
-    changes in the six orthogonalized sentiment proxies. It is NOT the first
-    difference of the composite sentiment-level index. Require an explicitly
-    supplied change-index column; never infer it from SENT or SENT_ORTH levels.
+    Han, Yang & Zhou (2013), Table XI, explicitly use monthly changes in the
+    Baker-Wurgler sentiment index (ΔSent). This is the first difference of the
+    published composite index level, not a new PCA of changes in the six
+    underlying proxies. The HBS April-2019 workbook preserves the historical
+    monthly vintage used here; the revised NYU 2026 workbook is not substituted.
     """
     if isinstance(source, pd.DataFrame):
         frame = source.copy()
     else:
-        frame = pd.read_excel(io.BytesIO(source), sheet_name="DATA")
+        frame = pd.read_excel(
+            io.BytesIO(source),
+            sheet_name="Investor Sentiment Monthly",
+            header=1,
+        )
     frame.columns = [str(column).strip().upper() for column in frame.columns]
     date_column = next(
         (name for name in ("YEARMO", "YEARMONTH", "YEARM", "DATE", "MONTH")
@@ -126,33 +131,32 @@ def parse_baker_wurgler_sentiment(source: bytes | pd.DataFrame) -> pd.DataFrame:
             "Baker-Wurgler data must contain a year-month column; "
             f"found {list(frame.columns)}"
         )
-    raw_change = next(
-        (name for name in ("DELTA_SENT", "SENT_CHANGE", "DSENT", "SENT_DELTA")
-         if name in frame.columns),
-        None,
-    )
-    orth_change = next(
-        (name for name in (
-            "DELTA_SENT_ORT", "DELTA_SENT_ORTH", "SENT_ORTH_CHANGE",
-            "DSENT_ORTH", "SENT_ORTH_DELTA", "DELTA_SENT⊥"
-        ) if name in frame.columns),
-        None,
-    )
-    if raw_change is None or orth_change is None:
-        raise ValueError(
-            "A paper-faithful sentiment-change index must be supplied explicitly "
-            "for both raw and orthogonalized series. Do not difference SENT/SENT_ORTH "
-            "levels: Baker-Wurgler (2007) defines the change index as the first "
-            "principal component of changes in the six orthogonalized proxies."
-        )
+
+    def monthly_change(change_names: tuple[str, ...], level_names: tuple[str, ...], label: str) -> pd.Series:
+        change_column = next((name for name in change_names if name in frame.columns), None)
+        if change_column is not None:
+            return pd.to_numeric(frame[change_column], errors="coerce")
+        level_column = next((name for name in level_names if name in frame.columns), None)
+        if level_column is None:
+            raise ValueError(
+                f"Baker-Wurgler source is missing both a {label} change column "
+                f"and its composite level column; found {list(frame.columns)}"
+            )
+        return pd.to_numeric(frame[level_column], errors="coerce").diff()
+
     dates = _year_month_index(frame[date_column])
     result = pd.DataFrame(
         {
-            "SentimentChange": pd.to_numeric(
-                frame[raw_change], errors="coerce"
+            "SentimentChange": monthly_change(
+                ("DELTA_SENT", "SENT_CHANGE", "DSENT", "SENT_DELTA"),
+                ("SENT",),
+                "raw sentiment",
             ).to_numpy(),
-            "SentimentChangeOrthogonalized": pd.to_numeric(
-                frame[orth_change], errors="coerce"
+            "SentimentChangeOrthogonalized": monthly_change(
+                ("DELTA_SENT_ORT", "DELTA_SENT_ORTH", "SENT_ORTH_CHANGE",
+                 "DSENT_ORTH", "SENT_ORTH_DELTA", "DELTA_SENT⊥"),
+                ("SENT^", "SENT_ORTH", "SENT⊥"),
+                "orthogonalized sentiment",
             ).to_numpy(),
         },
         index=dates,
@@ -389,6 +393,7 @@ def main() -> None:
     # Its README warns against calculating changes from it. Withhold sentiment
     # until a verified historical vintage is recovered.
     sources = {
+        "sentiment": (SENTIMENT_URL, CACHE_DIR / "baker_wurgler_hbs_april_2019.xlsx"),
         "liquidity": (LIQUIDITY_URL, CACHE_DIR / "liq_data_1962_2025.txt"),
     }
     payloads: dict[str, bytes] = {}
@@ -416,18 +421,21 @@ def main() -> None:
             "bytes": len(payload),
         }
 
-    sentiment = None
-    metadata["sources"]["sentiment"] = {
-        "url": SENTIMENT_URL,
-        "readme_url": "https://github.com/BWInvestorSentimentIndex/BakerandWurglerInvestorSentimentIndex",
-        "status": "withheld_unverified_vintage",
-        "reason": (
-            "The published monthly change index is a principal component of "
-            "changes in six orthogonalized proxies, not a first difference of "
-            "the composite SENT/SENT_ORTH level. The current NYU workbook does "
-            "not provide a verified historical change-index vintage."
-        ),
-    }
+    sentiment = parse_baker_wurgler_sentiment(payloads["sentiment"])
+    metadata["sources"]["sentiment"].update(
+        {
+            "status": "historical_hbs_april_2019_vintage",
+            "method": "ΔSent is the first difference of monthly composite SENT; orthogonalized ΔSent is the first difference of SENT^",
+            "sheet": "Investor Sentiment Monthly",
+            "date_range": [
+                str(sentiment.index.min().date()),
+                str(sentiment.index.max().date()),
+            ],
+            "available_months": int(sentiment["SentimentChange"].notna().sum()),
+            "readme_url": "https://github.com/BWInvestorSentimentIndex/BakerandWurglerInvestorSentimentIndex",
+            "vintage_note": "Historical HBS April-2019 workbook; do not substitute the revised NYU 2026 level series.",
+        }
+    )
     liquidity = parse_pastor_stambaugh_liquidity(payloads["liquidity"])
     recession = build_nber_recession()
     metadata["sources"]["recession"] = {
