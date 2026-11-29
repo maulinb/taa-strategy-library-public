@@ -53,6 +53,8 @@ OUT = os.path.join(HERE, "taa_prices.csv")
 START = "1980-01-01"
 BATCH = 50
 JUNK = {"ME", "D", "M", "A", "N", "N/A", "DATE", "CASH"}
+# Research sandbox additions: HAA + return-stacking (BestFolio).
+RESEARCH_EXTRA_TICKERS = {"RSST", "XS2D.L", "DBMF.L"}
 # Same ticker-shape regex as run_all_strategies.py: registry "tickers" dicts
 # sometimes hold descriptive strings (e.g. "11 SPDR SECTOR ETFS (...)") as
 # values — those must not reach Yahoo.
@@ -84,6 +86,7 @@ def collect_tickers():
         except (SyntaxError, OSError):
             continue
         grab(tree)
+    found |= RESEARCH_EXTRA_TICKERS
     return sorted({t for t in found if t not in JUNK and t.upper() != "CASH" and TICKER_RE.match(t)})
 
 
