@@ -74,6 +74,24 @@ def test_french_parser_selects_exact_deciles_from_expanded_univariate_archive():
     assert panel.iloc[0].tolist() == [10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0]
 
 
+
+def test_french_parser_preserves_all_25_bivariate_portfolios_in_source_order():
+    columns = [f"Portfolio {i:02d}" for i in range(1, 26)]
+    values = list(range(1, 26))
+    csv_text = (
+        "French daily test file\\n"
+        "Average Value Weighted Returns -- Daily\\n"
+        + "," + ",".join(columns) + "\\n"
+        + "20200102," + ",".join(str(value) for value in values) + "\\n"
+    )
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("sample.csv", csv_text)
+    panel = parse_value_weighted_daily_archive(buffer.getvalue(), expected_portfolios=25)
+    assert list(panel.columns) == columns
+    assert panel.iloc[0].tolist() == [float(value) for value in values]
+
+
 def test_monthly_input_builder_uses_daily_excess_returns_for_ewma(monkeypatch):
     daily_index = pd.to_datetime(
         ["2020-01-30", "2020-01-31", "2020-02-27", "2020-02-28"]
