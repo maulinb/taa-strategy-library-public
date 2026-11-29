@@ -5,6 +5,7 @@ HAA signals are unchanged. Where BestFolio documents a 3x product mapping,
 the selected holding is executed in that fund: SPY->UPRO, QQQ->TQQQ,
 TLT->TMF. Other offensive assets and the defensive sleeve remain unleveraged.
 Only real ETF price history is used; no synthetic pre-inception returns.
+Before a mapped 3x ETF has a real price, that sleeve remains in its 1x asset.
 
 
 SOURCE:
