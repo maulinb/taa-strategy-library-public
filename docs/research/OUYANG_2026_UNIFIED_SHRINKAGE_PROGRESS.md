@@ -168,3 +168,9 @@ Expanded the backtest beyond the initial four-strategy subset to include all sev
 - The current main-branch estimator source was re-read and now computes the covariance scale before constructing the lambda search bounds; no unsafe lint auto-fix was applied to that numerical path.
 - Fixed the two remaining import-order violations directly on main: `research/sandbox/ouyang_2026_unified_shrinkage_algo.py` (commit `0d4f2157`) and `tests/test_ouyang_2026_unified_shrinkage.py` (commit `f5825b67`). These code/test-path changes should retrigger the dedicated workflow, which now includes the international downloader and runner in its lint/format scope.
 - **Validation status:** the earlier run is a confirmed failure, not a queue-only status. The new commits have been pushed, but no result for their triggered run is yet verifiable. Do not claim pytest, archive builds, or U.S./international backtest metrics until a new run completes and its artifact is inspected.
+
+
+## 2026-11-29 — Target-volatility unit clarified from the primary PDF
+
+- Re-read Section 7.1 on PDF page 42. It explicitly sets \(w^\top \hat{\Sigma} w = 0.04^2\) on monthly return panels, so the 4% target is a **per-month** standard deviation, not an annualized 4% target. Annualization is used separately for reported Sharpe ratios.
+- The existing monthly `target_volatility=0.04` implementation and its tests are consistent with the paper. Clarified this in the estimator and Algo docstrings (commits `30cb94f2`, `e8282bf2`) and the rule sheet (`eb76b75e`). No scaling change was required.
