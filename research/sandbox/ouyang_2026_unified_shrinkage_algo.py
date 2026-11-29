@@ -28,6 +28,7 @@ DATA_SOURCES = {
 }
 
 PAPER_WINDOWS = (60, 120, 180, 240)
+PAPER_MAX_WINDOW = max(PAPER_WINDOWS)
 PAPER_COSTS_BPS = (0, 10, 20)
 DATASETS = {
     "size_bm": "french_ouyang_2026_size_bm_100_monthly.parquet",
@@ -130,7 +131,7 @@ class OuyangUnifiedShrinkage2026(Algo):
             raise ValueError("transaction_cost_bps must be finite and non-negative")
         if self.target_volatility <= 0 or not np.isfinite(self.target_volatility):
             raise ValueError("target_volatility must be positive and finite")
-        super().__init__(min_history_months=self.window, **kwargs)
+        super().__init__(min_history_months=PAPER_MAX_WINDOW, **kwargs)
 
     def run(self, price_df=None):
         total, excess, rf = load_returns(self.dataset)
@@ -139,6 +140,7 @@ class OuyangUnifiedShrinkage2026(Algo):
             window=self.window,
             method=self.method,
             target_volatility=self.target_volatility,
+            min_history=PAPER_MAX_WINDOW,
         )
         applied = weights.shift(1)
         gross_excess = (applied * excess).sum(axis=1, min_count=1).dropna()
