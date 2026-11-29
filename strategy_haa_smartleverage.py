@@ -8,6 +8,45 @@ only if 2x capacity is insufficient. Cash remains in its 1x fund.
 
 This is an ETF-era reconstruction. No synthetic leveraged history is
 created; the common valid window is constrained by the execution funds.
+
+
+SOURCE:
+  BestFolio SmartLeverage methodology (2026), implemented as a
+  live-ETF-era execution overlay on the repository's HAA G9/T4
+  signals. Leveraged ETF histories are not synthetically extended.
+
+ALGORITHM INTUITION:
+  Convert a base HAA portfolio to the requested 1.5x exposure.
+  Upgrade the largest exposures to 2x first; use 3x products only
+  when 2x capacity is insufficient. Cash-like holdings remain 1x.
+  If the requested dial cannot be funded, cap achieved leverage.
+
+WHEN IT WORKS / WHEN IT DOESN'T:
+  Leverage can magnify a sustained HAA risk-on trend, but also
+  magnifies losses, volatility drag, and path dependence in daily-
+  reset funds. The common history is constrained by real fund
+  inception dates. No local performance claim is made here.
+
+PAPER-UNIQUE ITEMS:
+  The two-pass priority is material: 2x upgrades precede 3x.
+  This is not equivalent to replacing every holding with a 3x ETF.
+  Unmapped holdings and cash stay unleveraged.
+
+DRAWDOWN ANATOMY:
+  Not yet measured on the repository's official daily panel.
+  Leveraged ETF drawdowns must be calculated from actual adjusted
+  closes; do not extrapolate pre-inception returns.
+
+WHERE TO FIND RESULTS:
+  Rules: docs/specs/strategy_haa_smartleverage.md.
+  Implementation: strategy_haa_smartleverage.py.
+  Unit tests: tests/test_haa_smartleverage.py. Performance results
+  await a completed data-backed run.
+
+MAINTENANCE NOTE:
+  Keep capital weights fully funded and summing to one. Preserve
+  the two-pass 2x-first rule, the leverage cap, and real-price-only
+  history. Update this docstring and spec with every mapping change.
 """
 from __future__ import annotations
 
