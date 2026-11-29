@@ -38,8 +38,10 @@ def load_monthly_sources() -> tuple[pd.Series, pd.DataFrame, pd.Series, pd.Serie
     mom_path = ensure_cache("french_mom_monthly.parquet")
     shiller_path = ensure_cache("shiller_sp500_price_monthly.csv")
 
-    total = _month_end_index(pd.read_parquet(total_path))
-    exdiv = _month_end_index(pd.read_parquet(exdiv_path))
+    # French archive parser stores returns in decimals; this paper's macro
+    # panel and SMB target are in percentage points.
+    total = _month_end_index(pd.read_parquet(total_path)) * 100.0
+    exdiv = _month_end_index(pd.read_parquet(exdiv_path)) * 100.0
     ff3 = _month_end_index(pd.read_parquet(ff3_path))
     mom = _month_end_index(pd.read_parquet(mom_path))
     shiller = pd.read_csv(shiller_path, parse_dates=["Date"]).set_index("Date").sort_index()
@@ -57,8 +59,10 @@ def load_monthly_sources() -> tuple[pd.Series, pd.DataFrame, pd.Series, pd.Serie
         raise ValueError("Shiller monthly cache must contain CPI and Rate columns.")
 
     # French portfolio/factor returns are percentage points, not decimals.
+    # The source begins July 1926; permit a partial first-year sum so
+    # the stated Jan-1927 initial estimation window remains 240 months.
     dividend_yield = (total["MKT"] - exdiv["MKT_exdiv"]).rolling(
-        12, min_periods=12
+        12, min_periods=1
     ).sum()
     fred_path = DATA_DIR / "fred_cache.csv"
     fred = pd.read_csv(fred_path, index_col=0, parse_dates=True).sort_index()
@@ -140,10 +144,11 @@ def _performance_row(
         "strategy": name,
         "observations": int(len(returns)),
         "annualized_mean_return": float(returns.mean() * 12.0 * 100.0),
+        "annualized_excess_return": float(excess.mean() * 12.0 * 100.0),
         "annualized_volatility": volatility * 100.0,
         "annualized_sharpe": (
-            float(excess.mean() * np.sqrt(12.0) / excess.std(ddof=1))
-            if excess.std(ddof=1) > 0.0
+            float(excess.mean() * np.sqrt(12.0) / returns.std(ddof=1))
+            if returns.std(ddof=1) > 0.0
             else float("nan")
         ),
         "cagr": float((wealth.iloc[-1] ** (1.0 / years) - 1.0) * 100.0),
