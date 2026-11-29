@@ -1,8 +1,8 @@
 # HAA-TIP-only-daily × BAA (baa_g4_t / baa_g4) Hybrid — Implementation Spec
 
-**File:** `research/sandbox/sandbox_strategy_haa_baa_hybrid.py` (sandbox; not promoted)
+**File:** `strategy_haa_baa_hybrid.py` (promoted research implementation; not canonical HAA)
 **Class:** `HaaBaaHybrid` (base `Algo`, `SELF_LOADING = True`)
-**Status:** PARTIAL — HOLD (original research; see verdict in the build report)
+**Status:** PROMOTED RESEARCH IMPLEMENTATION — original research, not a published paper rule; performance figures are historical research results and require a fresh reproducible run before any endorsement
 **Origin:** Keller family extension of the hybrid/canary screen of 2026-11-24
 (`hidden_files/hybrid_canary_screen_2026-11-24.md`); build report
 `hidden_files/haa_baa_hybrid_build_2026-11-24.md`.
@@ -76,7 +76,7 @@ HAA leg's LAST_CLOSE truncation) — 5,865 sessions.
 the blend's B/X plus `blend_returns`, `blend_equity`,
 `blend_turnover` and (invvol forms) `blend_weights`.
 `prepare_panel` is a passthrough (SELF_LOADING). The runner
-trial in `research/sandbox/test_haa_baa_hybrid.py` rebuilds
+trial in `tests/test_haa_baa_hybrid.py` rebuilds
 returns from `res.B`/`res.X` with the runner's
 `_portfolio_returns` formula and matches the mode returns to
 0.0 for all six modes.
@@ -111,3 +111,8 @@ upstream, re-verify: (a) each BAA leg against the then-current
 runner row, (b) the HAA B/X rebuild identity and the shared-X
 agreement in the tests, before quoting any blend figure. Stale
 docs are worse than no docs; mark "needs review" over wrong.
+
+
+## 8. Promotion boundary
+
+The root module is included for discovery and reproducible research. It deliberately retains the original HAA daily TIP-only parent and the BAA G4/G4-trend parent. This is **not** Keller & Keuning's canonical HAA, nor a BestFolio-published HAA variant. The parent HAA implementation is loaded from the retained sandbox source because its daily-canary rule is Maulin's own variant. Do not merge its results into canonical HAA leaderboards without labeling the hybrid and using a matched window. Focused production-path tests are in `tests/test_haa_baa_hybrid.py`; CI status is tracked independently.
