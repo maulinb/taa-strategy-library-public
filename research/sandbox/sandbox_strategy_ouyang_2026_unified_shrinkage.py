@@ -100,6 +100,11 @@ def _covariance_objective(mu: np.ndarray, sigma: np.ndarray, lam: float, t: int)
     return numerator / np.sqrt(variance)
 
 
+def _lambda_lower_ratio(n: int, t: int) -> float:
+    """Keep lambda bounded away from zero in the N/T>1 regime (Theorem 5.3)."""
+    return 1e-2 if n >= t else 1e-7
+
+
 def _select_covariance_lambda(mu, sigma, t, grid_size=121):
     """Maximize Eq. (28); diagonalize Sigma once for a fast scalar search."""
     scale = float(np.trace(sigma) / len(mu))
@@ -122,7 +127,9 @@ def _select_covariance_lambda(mu, sigma, t, grid_size=121):
             return -np.inf
         return numerator / np.sqrt(variance)
 
-    log_grid = np.linspace(np.log(scale * 1e-7), np.log(scale * 1e4), grid_size)
+    lower = scale * _lambda_lower_ratio(len(mu), t)
+    upper = scale * 1e4
+    log_grid = np.linspace(np.log(lower), np.log(upper), grid_size)
     values = np.array([objective(value) for value in log_grid])
     if not np.isfinite(values).any():
         raise ValueError("no finite covariance-shrinkage objective on search grid")
@@ -216,7 +223,9 @@ def unified_shrinkage_weights(
             if method in {"unified", "unified_raw"}:
                 # Eq. (29): choose lambda_1 by maximizing m' K^{-1} m.
                 scale = float(np.trace(sigma) / n)
-                log_grid = np.linspace(np.log(scale * 1e-7), np.log(scale * 1e4), covariance_grid_size)
+                lower = scale * _lambda_lower_ratio(n, t)
+            upper = scale * 1e4
+            log_grid = np.linspace(np.log(lower), np.log(upper), covariance_grid_size)
                 scores = []
                 for log_lam in log_grid:
                     try:
@@ -266,6 +275,10 @@ def unified_shrinkage_weights(
     diagnostics = {
         "method": method,
         "lambda_1": lam1,
+        "lambda_1_lower_bound_ratio": _lambda_lower_ratio(n, t),
+        "lambda_1_at_lower_bound": bool(
+            lam1 <= (float(np.trace(sigma) / n) * _lambda_lower_ratio(n, t)) * 1.01
+        ),
         "lambda_2": lam2,
         "lambda_3": lam3,
         "covariance_objective": covariance_score,
@@ -296,18 +309,27 @@ def rolling_unified_shrinkage_weights(
     window: int = 120,
     method: str = "unified_cov",
     target_volatility: float | None = 0.04,
+    min_history: int | None = None,
 ):
-    """Month-end decision weights from trailing data, with no forward inputs."""
+    """Month-end decision weights from trailing data, with no forward inputs.
+
+    min_history enforces a common initial warm-up across window lengths.
+    """
     if not isinstance(excess_returns, pd.DataFrame):
         raise TypeError("excess_returns must be a DataFrame")
     if window < 3 or len(excess_returns) < window:
         raise ValueError("window must be >=3 and no longer than the return panel")
+    if min_history is None:
+        min_history = window
+    if min_history < window or min_history > len(excess_returns):
+        raise ValueError("min_history must be between window and panel length")
     if excess_returns.isna().any().any():
         raise ValueError("excess_returns must be complete; align/drop missing rows first")
     rows = []
-    for end in range(window - 1, len(excess_returns)):
+    first_end = min_history - 1
+    for end in range(first_end, len(excess_returns)):
         sample = excess_returns.iloc[end - window + 1 : end + 1]
         rows.append(unified_shrinkage_weights(sample, method=method, target_volatility=target_volatility))
-    out = pd.DataFrame(rows, index=excess_returns.index[window - 1 :], columns=excess_returns.columns)
+    out = pd.DataFrame(rows, index=excess_returns.index[first_end:], columns=excess_returns.columns)
     out.index.name = excess_returns.index.name
     return out
