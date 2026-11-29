@@ -130,11 +130,34 @@ def parse_archive(payload: bytes, n_portfolios: int, expected_start: str, name: 
         for aliases in DECILE_ALIASES
     ):
         positions = [
-            next(normalized_header[alias.casefold()] for alias in aliases
-                 if alias.casefold() in normalized_header)
+            next(
+                normalized_header[alias.casefold()]
+                for alias in aliases
+                if alias.casefold() in normalized_header
+            )
             for aliases in DECILE_ALIASES
         ]
         columns = DECILES
+    elif n_portfolios == 25 and len(header) == 35:
+        # The current French ME x NI archive includes two additional special
+        # categories (negative and zero net issuance) beside the five published
+        # NI quintiles. The 5x5 portfolio panel is the five quintiles only.
+        ni_quintiles = ("LoNI", "NI2", "NI3", "NI4", "HiNI")
+        positions = [
+            i
+            for i, label in enumerate(header)
+            if any(label.casefold().endswith(bucket.casefold()) for bucket in ni_quintiles)
+        ]
+        bucket_counts = {
+            bucket: sum(header[i].casefold().endswith(bucket.casefold()) for i in positions)
+            for bucket in ni_quintiles
+        }
+        if len(positions) != 25 or any(count != 5 for count in bucket_counts.values()):
+            raise RuntimeError(
+                f"{name}: expanded size/net-issues header does not contain five "
+                f"quintiles across five size groups: {bucket_counts}"
+            )
+        columns = [header[i] for i in positions]
     else:
         positions = list(range(len(header)))
         columns = header
