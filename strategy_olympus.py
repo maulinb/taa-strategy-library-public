@@ -347,12 +347,16 @@ class Olympus(Algo):
         gross_portfolio_rel = asset_after_move.sum(axis=1)
         drifted = asset_after_move.div(gross_portfolio_rel.replace(0.0, np.nan), axis=0)
         turnover = (B - drifted).abs().sum(axis=1).fillna(0.0)
-        costs = turnover * self.fee
+        rebalance_costs = turnover * self.fee
+        cost_factor = 1.0 - rebalance_costs
         # The first target is established at Open[1]; charge initial
-        # one-way deployment cost on the first invested open-to-open period.
-        if len(costs) > 1:
-            costs.iloc[1] += self.fee * B.iloc[0].abs().sum()
-        X_net = X.mul(1.0 - costs, axis=0)
+        # one-way deployment cost there. Compose it multiplicatively with
+        # any subsequent rebalance cost rather than adding two costs.
+        if len(cost_factor) > 1:
+            initial_cost = self.fee * B.iloc[0].abs().sum()
+            cost_factor.iloc[1] *= (1.0 - initial_cost)
+        costs = 1.0 - cost_factor
+        X_net = X.mul(cost_factor, axis=0)
         result = AlgoResult(X_net, B, initial_wealth=initial_wealth)
         result.fee = 0.0  # costs already embedded once in X_net
         result.mode = self.mode
