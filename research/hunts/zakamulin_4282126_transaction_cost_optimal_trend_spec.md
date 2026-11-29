@@ -81,10 +81,19 @@ The full 2023 journal PDF was inspected through Section 8. The paper's theory is
 - Empirical outputs: full-sample selected crossover, 25-return SMA, buy-and-hold, input moment audit, and chronological holdout.
 - Focused tests cover the price/return window mapping, s=0 case, additive reversal cost, one-period execution lag, source parser separation, and AR(25)/Sheppard reversal/theoretical Sharpe equations.
 
-**Validation is pending** for the latest paper-faithful revision. Do not call the paper replicated until the workflow passes and the resulting theoretical s(tau), direct-optimal weight shapes, Table 1 source moments, empirical optimal s(tau), and break-even costs have been compared with Figures 7–11 and Table 1. The paper's reported empirical break-even costs are 0.65% for SMA(25) and 0.95% for the optimized crossover; theoretical break-even values are 0.425% and 0.875%.
+**The full empirical workflow has run, but this is not yet a paper replication.** Workflow [46267537903](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46267537903) passed the 7116239 forecast tests, built 21 French daily return series, executed this trend/cost backtest, and uploaded the combined results artifact. The source-moment parity check reveals a material mismatch (see below); do not promote the headline backtest returns as validated paper performance. The paper's reported empirical break-even costs are 0.65% for SMA(25) and 0.95% for the optimized crossover; theoretical break-even values are 0.425% and 0.875%.
 
 ### Theoretical figure checks and remaining numerical discrepancy
 
 The direct AR(25) optimizer now reproduces the paper's distinctive weight shapes: the no-cost solution peaks at lag 0, the 0.25% solution peaks at lag 6, and the 1% solution peaks at lag 9. The 0.25% direct-optimum shape is also closely approximated by the paper's SMAC(7,25) return weights, which peak at lag 6. The fast SMA approximation searches the paper's stated price-window range s=1,...,13.
 
 The current analytical model's computed break-even costs still need to be compared carefully with Figure 10: the paper reports 0.425% for SMA(25) and 0.875% for the optimized crossover. Do not force the results by multiplying transaction costs or changing return assumptions. If the workflow retains a mismatch after the price-window correction, report it as a theoretical-model discrepancy and inspect the implementation of the expected-return/variance formulas and the annual parameter convention.
+
+
+## Empirical run and source-parity warning — 2026-11-29
+
+The combined workflow produced a 1952-01-02 to 2021-12-31 sample (17,641 daily observations). The French value-weighted Lo 20 proxy has annualized mean return 12.86%, annualized volatility 15.97%, skew -0.7638, and excess kurtosis 13.84, compared with the paper's 15.46%, 27.12%, +0.79, and 1.54. The equal-weighted Lo 20 proxy is 23.27% mean, 13.65% vol, skew -0.7492, and excess kurtosis 14.70. Neither matches the paper's Table 1 moments. The proxy mismatch is large enough that the strategy performance cannot be described as a paper replication.
+
+Chronological robustness: choose the fast SMA window on 1952–1986 and freeze it for 1987–2021 (8,822 daily OOS observations). The selected fast window was 1 day for costs 0–0.4%, 2 days at 0.5–0.8%, and 3 days at 0.9–1.0%. At zero cost, CAGR 18.56%, excess Sharpe 1.233, MaxDD -36.62%; at 0.1% one-way cost, CAGR 16.22%, Sharpe 1.068, MaxDD -40.44%; at 0.25%, CAGR 12.79%, Sharpe 0.819, MaxDD -46.08%; at 0.5%, CAGR 9.11%, Sharpe 0.541, MaxDD -52.40%; at 1.0%, CAGR 2.46%, Sharpe 0.034, MaxDD -82.70%. This is a useful cost-sensitivity diagnostic, but the input distribution mismatch dominates interpretation.
+
+Next: identify the exact small-stock series/vintage used in the paper and reproduce Table 1 moments before interpreting or optimizing the SMA crossover. Preserve the current French VW and EW variants as diagnostics only; do not silently substitute EW for VW. Keep the strategy in the sandbox.
