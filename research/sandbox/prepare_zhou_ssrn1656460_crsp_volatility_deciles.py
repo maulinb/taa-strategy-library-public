@@ -247,6 +247,7 @@ def build_crsp_volatility_decile_panel(
     for column in ("Mkt-RF", "SMB", "HML", "Mom"):
         panel[column] = sample_factors[column]
 
+    panel.index.name = "Date"
     assignment_frame = pd.concat(assignments, ignore_index=True)
     return panel, assignment_frame
 
@@ -259,7 +260,10 @@ if __name__ == "__main__":
     panel, membership = build_crsp_volatility_decile_panel(
         stock_frame, factor_frame
     )
-    panel.to_csv("data/zhou_1656460_crsp_volatility_deciles.csv")
+    panel.to_csv(
+        "data/zhou_1656460_crsp_volatility_deciles.csv",
+        index_label="Date",
+    )
     membership.to_csv(
         "data/zhou_1656460_crsp_volatility_membership.csv", index=False
     )
