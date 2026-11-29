@@ -2,9 +2,9 @@
 
 **Audit date:** 2026-11-29  
 **Branch:** `main`  
-**Status:** diagnostic finding; no strategy behavior changed.
+**Status:** superseded initial hypothesis; primary-paper verification completed 2026-11-29. No strategy behavior changed.
 
-## Finding: the retrospective optimizer and its realized backtest use different return conventions
+## Initial code observation — not a confirmed defect
 
 In `research/sandbox/sandbox_strategy_zhou_zhu_qiang_2012.py`:
 
@@ -14,11 +14,11 @@ In `research/sandbox/sandbox_strategy_zhou_zhu_qiang_2012.py`:
   `diff(log(ASSET_TR)) - diff(log(RF))`.
 - The reported portfolio mean, variance, CE, Sharpe, and drawdown are then computed from the simple-return portfolio series.
 
-This means the optimizer's first moments are log-relative returns while the realized portfolio utility is evaluated on simple returns. The distinction is not just a display convention: for daily returns it changes the moment inputs and can change the optimal state weights. It is therefore a concrete candidate explanation for the Table 1 mismatch and must be resolved before attributing the mismatch to the [0,1] constraint or to GARCH settings.
+The code does use log-relative excess returns for the theoretical GMA moments and simple total-return portfolio returns for realized performance. **Primary-paper review shows this is consistent with the paper's stated methodology, not a demonstrated bug.** The paper defines the risky excess return as continuously compounded in Section 2 (printed p. 46), then explicitly says in Section 3 that realized investment-rule returns include dividends and defines CE from annualized sample moments of realized portfolio returns (printed p. 52). Do not change this convention merely to make Table 1 fit. The remaining issue is whether the panel construction, GARCH forecasts, signal/return alignment, and constrained optimum replicate the source's exact empirical implementation.
 
-## Required apples-to-apples diagnostic
+## Optional sensitivity diagnostic — not the primary replication fix
 
-Before changing the production/research strategy implementation, compare these variants on the exact same proxy panel and signal alignment:
+If useful as a robustness check (not as a correction to the paper-faithful baseline), compare these variants on the exact same proxy panel and signal alignment:
 
 1. **Arithmetic excess:** (r_t = R_{asset,t} - R_{f,t}), with (R_{asset,t}=TR_t/TR_{t-1}-1) and (R_{f,t}=RF_t/RF_{t-1}-1).
 2. **Log-relative excess:** current implementation, (log(1+R_{asset,t})-log(1+R_{f,t})).
