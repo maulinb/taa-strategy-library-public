@@ -9,6 +9,8 @@ on:
       - docs/literature/ssrn-5511318.pdf
       - research/paper_text/ssrn-5511318.txt
       - research/sandbox/sandbox_strategy_ssrn5511318.py
+      - data/pull_ssrn_5511318_sp500_daily.py
+      - data/ensure_cache.py
       - strategy_sharpe_ratio_stop_reentry.py
       - tests/test_ssrn5511318_sandbox.py
       - tests/test_sharpe_ratio_stop_reentry.py
@@ -16,7 +18,7 @@ on:
 
 concurrency:
   group: ssrn5511318-backtest-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read

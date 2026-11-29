@@ -239,6 +239,7 @@ BUILDERS = {
     "sector_etf_prices_11.parquet": "pull_sector_etf_11.py",
     "sector_etf_prices.parquet": "pull_sector_etf_6.py",
     "sp500_prices.parquet": "pull_sp500_prices.py",
+    "ssrn_5511318_sp500_daily.parquet": "pull_ssrn_5511318_sp500_daily.py",
     "sp500_pit_prices.parquet": "pull_sp500_pit_prices.py",
     "sp500_removed_prices.parquet": "pull_sp500_removed_prices.py",
     "sp600_prices.parquet": "pull_sp600_prices.py",

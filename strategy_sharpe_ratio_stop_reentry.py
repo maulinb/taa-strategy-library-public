@@ -92,7 +92,7 @@ DATA_SOURCES = {
     "yahoo": ["^GSPC"],
     "fmp": [],
     "fred": [],
-    "parquet": ["french_rf_daily.parquet"],
+    "parquet": ["french_rf_daily.parquet", "ssrn_5511318_sp500_daily.parquet"],
     "csv": [],
 }
 
@@ -119,6 +119,23 @@ def _load_french_rf() -> pd.Series:
     index = pd.to_datetime(frame.index).tz_localize(None)
     values = pd.to_numeric(frame["RF"], errors="coerce").to_numpy(dtype=float) / 100.0
     return pd.Series(values, index=index, name="RF").sort_index()
+
+
+def _load_sp500_daily() -> pd.Series:
+    """Load the paper-period S&P 500 close history (1964 warm-up onward)."""
+    frame = pd.read_parquet(ensure_cache("ssrn_5511318_sp500_daily.parquet"))
+    if "SP500" not in frame.columns:
+        raise ValueError("ssrn_5511318_sp500_daily.parquet must contain SP500.")
+    index = pd.to_datetime(frame.index).tz_localize(None)
+    close = pd.to_numeric(frame["SP500"], errors="coerce")
+    close.index = index
+    close = close.dropna().sort_index()
+    if close.empty or close.index[0] > pd.Timestamp("1964-12-31"):
+        raise ValueError(
+            "SSRN 5511318 requires the 1964-12-31 S&P 500 anchor close "
+            "to construct the full 1965 training lookback."
+        )
+    return close.rename("SP500")
 
 
 def _validate_daily_panel(panel: pd.DataFrame) -> pd.DataFrame:
@@ -488,17 +505,10 @@ class SharpeRatioStopReentry(Algo):
         return ["^GSPC"]
 
     def run_daily_direct(self, prices_daily: pd.DataFrame):
-        """Use runner-provided S&P 500 levels and the registered French RF cache."""
-        if "^GSPC" not in prices_daily.columns:
-            raise ValueError("SharpeStop requires Yahoo ^GSPC daily close levels.")
+        """Run on the dedicated 1964+ index cache, not the runner's 1980+ panel."""
+        close = _load_sp500_daily()
         rf = _load_french_rf()
-        panel = pd.DataFrame(
-            {
-                "SP500": pd.to_numeric(prices_daily["^GSPC"], errors="coerce"),
-                "RF": rf.reindex(prices_daily.index),
-            },
-            index=prices_daily.index,
-        ).dropna()
+        panel = pd.concat([close, rf], axis=1, join="inner").dropna()
         data = _validate_daily_panel(panel)
         weights, self.walk_forward_audit = walk_forward_weights(
             data,

@@ -51,9 +51,10 @@ def test_daily_excess_returns_use_log_rf_and_market_returns():
     assert np.isclose(actual.iloc[1], expected)
 
 
-def test_production_runner_uses_runner_prices_and_french_rf(monkeypatch):
+def test_production_runner_uses_full_history_cache_and_french_rf(monkeypatch):
     idx = pd.date_range("2020-01-02", periods=3, freq="B")
     prices = pd.DataFrame({"^GSPC": [100.0, 101.0, 100.5]}, index=idx)
+    monkeypatch.setattr(m, "_load_sp500_daily", lambda: pd.Series([100.0, 101.0, 100.5], index=idx, name="SP500"))
     monkeypatch.setattr(
         m, "_load_french_rf",
         lambda: pd.Series([0.001, 0.001, 0.001], index=idx, name="RF"),
@@ -83,9 +84,20 @@ def test_french_rf_cache_percent_values_are_converted_to_decimals(monkeypatch):
     assert rf.index.equals(idx)
 
 
+def test_sp500_cache_requires_paper_warmup_anchor(monkeypatch):
+    idx = pd.to_datetime(["1964-12-30", "1964-12-31", "1965-01-04"])
+    frame = pd.DataFrame({"SP500": [83.0, 84.0, 84.5]}, index=idx)
+    monkeypatch.setattr(m, "ensure_cache", lambda name: "mock-sp500-cache.parquet")
+    monkeypatch.setattr(pd, "read_parquet", lambda path: frame)
+    close = m._load_sp500_daily()
+    assert close.index[0] == pd.Timestamp("1964-12-30")
+    assert close.iloc[1] == 84.0
+
+
 def test_required_data_is_declared():
     assert "^GSPC" in m.DATA_SOURCES["yahoo"]
     assert "french_rf_daily.parquet" in m.DATA_SOURCES["parquet"]
+    assert "ssrn_5511318_sp500_daily.parquet" in m.DATA_SOURCES["parquet"]
     assert m.SharpeRatioStopReentry.from_registry("sharpe_stop_reentry").required_tickers() == ["^GSPC"]
 
 
