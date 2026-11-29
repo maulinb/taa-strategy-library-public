@@ -29,7 +29,7 @@ def test_reentry_keeps_month_to_date_cumulative_return_during_cash_days():
     # Day 2 triggers the stop. Day 3's recovery crosses c and re-enters.
     # The positive day while in cash still belongs in the MTD cumulative
     # return, so the subsequent days must not trigger a false second stop.
-    excess = np.array([0.10, -0.20, 0.80, 0.10, -0.10], dtype=np.float64)
+    excess = np.array([0.60, -0.80, 1.40, -0.10, -0.10], dtype=np.float64)
     codes = np.zeros(len(excess), dtype=np.int64)
     sr = np.array([1.0], dtype=np.float64)
     sigma = np.array([1.0], dtype=np.float64)
