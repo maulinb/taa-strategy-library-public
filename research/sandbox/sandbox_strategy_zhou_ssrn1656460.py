@@ -197,9 +197,11 @@ def conditional_ff3_hac(
     MAP_t = alpha + beta' FF3_t + delta' Z_(t-1)
             + gamma' (Z_(t-1) * Mkt-RF_t) + error_t.
 
-    The caller supplies the conditioning series (e.g. sentiment change,
-    default spread, liquidity factor, recession dummy). They are shifted one
-    observation here so same-day information cannot leak into the regression.
+    The caller supplies conditioning series (e.g. monthly sentiment change,
+    default spread, liquidity factor, recession dummy) already mapped to the
+    daily return calendar using their true availability dates. They are shifted
+    one trading observation here so same-day information cannot leak into the
+    regression; monthly inputs must be released/as-of aligned before forward-fill.
     """
     required_factors = ["Mkt-RF", "SMB", "HML"]
     missing = [name for name in required_factors if name not in ff3_factors]
