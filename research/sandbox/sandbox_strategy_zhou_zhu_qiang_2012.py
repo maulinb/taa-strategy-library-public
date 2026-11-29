@@ -63,7 +63,9 @@ def arithmetic_ma_signal(prices: pd.Series, lookback: int = 200) -> pd.Series:
 
 
 
-def log_excess_returns(asset_total_return_index: pd.Series, risk_free_total_return_index: pd.Series) -> pd.Series:
+def log_excess_returns(
+    asset_total_return_index: pd.Series, risk_free_total_return_index: pd.Series
+) -> pd.Series:
     """Paper convention: log risky total return less log risk-free return."""
     asset = pd.to_numeric(asset_total_return_index, errors="coerce").astype(float)
     rf = pd.to_numeric(risk_free_total_return_index, errors="coerce").reindex(asset.index).astype(float)
@@ -289,9 +291,7 @@ def estimate_full_sample_gma_coefficients(
     if conditional_variance is None:
         m1 = float(valid_r.mean())
         v1 = float(valid_r.var(ddof=1))
-        paired = pd.DataFrame({"r": r, "eta": eta}).replace(
-            [np.inf, -np.inf], np.nan
-        ).dropna()
+        paired = pd.DataFrame({"r": r, "eta": eta}).replace([np.inf, -np.inf], np.nan).dropna()
         p = float(paired["eta"].mean())
         m2 = float((paired["eta"] * paired["r"]).mean())
         v2 = p * v1
@@ -300,16 +300,12 @@ def estimate_full_sample_gma_coefficients(
         valid_h = h.replace([np.inf, -np.inf], np.nan).dropna()
         if valid_h.empty or (valid_h <= 0.0).any():
             raise ValueError("Conditional variances must be positive.")
-        common = pd.concat({"r": r, "h": h}, axis=1).replace(
-            [np.inf, -np.inf], np.nan
-        ).dropna()
+        common = pd.concat({"r": r, "h": h}, axis=1).replace([np.inf, -np.inf], np.nan).dropna()
         if common.empty:
             raise ValueError("No overlapping returns and conditional variances.")
         m1 = float(common["r"].mean())
         v1 = float(common["h"].mean())
-        paired = pd.concat({"r": r, "eta": eta, "h": h}, axis=1).replace(
-            [np.inf, -np.inf], np.nan
-        ).dropna()
+        paired = pd.concat({"r": r, "eta": eta, "h": h}, axis=1).replace([np.inf, -np.inf], np.nan).dropna()
         if paired.empty:
             raise ValueError("No complete full-sample return/signal/variance observations.")
         if (paired["h"] <= 0.0).any():
@@ -386,10 +382,7 @@ def constrained_gma_allocation(
             candidate = np.zeros(2, dtype=float)
             candidate[fixed_index] = fixed_value
             candidate[free_index] = np.clip(
-                (
-                    linear[free_index] / gamma
-                    - quadratic[free_index, fixed_index] * fixed_value
-                )
+                (linear[free_index] / gamma - quadratic[free_index, fixed_index] * fixed_value)
                 / quadratic[free_index, free_index],
                 0.0,
                 1.0,
@@ -433,9 +426,7 @@ def full_sample_gma_weights(
         allocation = constrained_gma_allocation(coeff, gamma)
         risky = allocation["xi_fix"] + allocation["xi_mv"] * signal
     else:
-        risky = (
-            coeff["xi_fix_unit_gamma"] + coeff["xi_mv_unit_gamma"] * signal
-        ) / gamma
+        risky = (coeff["xi_fix_unit_gamma"] + coeff["xi_mv_unit_gamma"] * signal) / gamma
     risky = risky.where(signal.notna(), 0.0)
     weights = pd.DataFrame({asset_col: risky, "RF": 1.0 - risky}, index=data.index)
     return weights, coeff
@@ -474,13 +465,17 @@ def full_sample_paper_backtest(
             fixed_returns = fixed_weight * asset_ret + (1.0 - fixed_weight) * rf_ret
             pure_ma_weight = signal.shift(1).fillna(0.0)
             pure_ma_returns = pure_ma_weight * asset_ret + (1.0 - pure_ma_weight) * rf_ret
-            gma_weight = (
-                allocation["xi_fix"] + allocation["xi_mv"] * signal
-            ).where(signal.notna(), 0.0).shift(1)
+            gma_weight = (allocation["xi_fix"] + allocation["xi_mv"] * signal).where(signal.notna(), 0.0).shift(1)
             gma_returns = gma_weight * asset_ret + (1.0 - gma_weight) * rf_ret
             strategy_rows = (
-                ("GMA", gma_returns, allocation["xi_fix"], allocation["xi_mv"],
-                 allocation["sell_weight"], allocation["buy_weight"]),
+                (
+                    "GMA",
+                    gma_returns,
+                    allocation["xi_fix"],
+                    allocation["xi_mv"],
+                    allocation["sell_weight"],
+                    allocation["buy_weight"],
+                ),
                 ("Pure MA", pure_ma_returns, 0.0, 1.0, 0.0, 1.0),
                 ("Fixed", fixed_returns, fixed_weight, 0.0, fixed_weight, fixed_weight),
             )
