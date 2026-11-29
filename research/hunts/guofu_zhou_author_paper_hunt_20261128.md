@@ -142,3 +142,26 @@ These were added to the curated author inventory and supplemental bibliography. 
 ### Focused-test correction after first 2013 run
 
 The first focused run, [46228646462](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46228646462), reported 26 passed and one failure. The only failure was in the monthly-to-daily alignment test: it incorrectly expected the final monthly observation to disappear in May. The implementation correctly forward-fills the last available monthly observation until a newer observation arrives. Corrected the test expectation (May remains at the March observation's value); rerun is triggered by commit `c6acee05a7902fe4b64025ad0647e076a0fd01f1`. This is a test expectation correction, not a change to the alignment algorithm. The same run's French size-proxy build and proxy-backtest jobs both passed; only the focused test job failed.
+
+## Algorithm completion push — 2026-11-29
+
+### Zhu & Zhou (2009), SSRN 968216 — executable, tested, rejected for production
+- Extended the existing \`EstimatedGeneralizedMATiming(Algo)\` with a separate ex-dividend signal-price input, explicit optional weight bounds, drift-aware one-way transaction costs, and limited-liability stop at account ruin.
+- Added a live SPY workflow using the shared 1999–2026 cash-dividend total-return panel and daily risk-free series.
+- Workflow [46235293910](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46235293910) passed the focused tests and completed the live backtest. A follow-up adds the limited-liability regression and strict-format cleanup.
+- Live results: unconstrained theoretical GMA -23.23% CAGR / -0.194 Sharpe / -99.98% MaxDD gross; 10–50 bps causes account ruin. Long-only overlay 3.65% / 0.187 / -34.73%; geometric 200-day MA benchmark 5.68% / 0.366 / -20.00%; buy-and-hold 6.59% / 0.321 / -56.47%.
+- Decision: retain as a completed negative result; do not promote. The daily single-SPY application is not the paper's monthly calibrated-utility replication.
+
+### Zhou, Zhu & Qiang (2012) — executable, tested, rejected for production
+- Completed constant-vol and point-in-time GARCH(1,1) causal \`Algo\` implementations, separate ex-dividend signal prices, a historical 1926–2011 panel, a live SPY panel built from raw closes plus Yahoo cash dividends, and drift-aware 0/10/25/50 bps costs.
+- Workflow [46234777447](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46234777447) passed 26 tests and completed the refreshed live backtest through 2026-11-27.
+- Live GARCH GMA: 2.59% CAGR / 0.148 Sharpe / -11.56% MaxDD gross; 25 bps 2.16% / 0.039 / -12.69%. 200-day MA 5.45% / 0.348 / -20.87%; buy-and-hold 6.59% / 0.321 / -56.47%.
+- Decision: no production promotion. It is a drawdown-reduction overlay candidate but loses materially on CAGR and Sharpe.
+
+### Han, Yang & Zhou (2013), SSRN 1656460 — pipeline repair in progress
+- Fixed a self-dependency cycle in \`.github/workflows/test-zhou-1656460.yml\` so the conditional-predictor build now follows the size-proxy build and the backtest waits for both artifacts.
+- Restored the intended monthly predictor carry-forward until the next monthly observation; the test explicitly expects the latest released value to remain available in later months.
+- Added missing NumPy import to the public predictor builder and bounded retry/backoff for slow public source downloads.
+- The latest focused workflow is queued. The CRSP volatility-decile builder is present, but licensed CRSP data remains unavailable; French size-decile proxy is not the paper's primary sample.
+
+All work remains committed directly to \`main\`; no branches or PRs were created.
