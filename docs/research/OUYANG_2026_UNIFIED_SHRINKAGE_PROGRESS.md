@@ -9,7 +9,7 @@
 - Located the supplied PDF in the user's files after the prior SSRN HTTP 403.
 - Extracted Eq. (12), Eqs. (26)–(31), and empirical design Section 7.1.
 - Confirmed this is a monthly mean-variance portfolio-construction method, not a timing signal.
-- Implemented covariance-only, fully Unified, and Unified-Cov estimators in `research/sandbox/sandbox_strategy_ouyang_2026_unified_shrinkage.py`.
+- Implemented mean-only and weight-only closed-form rules (Eqs. 23/25), covariance-only, fully Unified/Unified-Raw, and Unified-Cov/Unified-Cov-Raw estimators in `research/sandbox/sandbox_strategy_ouyang_2026_unified_shrinkage.py`.
 - Implemented rolling month-end decisions, next-month execution, 4% volatility scaling, residual RF sleeve, drift-aware L1 turnover, and 0/10/20 bps cost support in `research/sandbox/ouyang_2026_unified_shrinkage_algo.py`.
 - Added public Ken French 100-portfolio data builder for Size/BM and Size/Investment panels and registered the caches.
 - Added synthetic tests for the equations' matrix structure, projected parameters, target-vol scaling, N>T operation, and causality.
