@@ -1,0 +1,49 @@
+name: Zhou 2013 conditional predictor data
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "research/sandbox/prepare_zhou_ssrn1656460_conditional_factors.py"
+      - "tests/test_zhou_ssrn1656460_conditional_data.py"
+      - ".github/workflows/test-zhou-1656460-conditional-data.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  focused-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install test dependencies
+        run: python -m pip install --disable-pip-version-check numpy pandas pytest openpyxl
+      - name: Run conditional predictor parser and alignment tests
+        run: python -m pytest tests/test_zhou_ssrn1656460_conditional_data.py -q
+
+  build-public-predictors:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install data dependencies
+        run: python -m pip install --disable-pip-version-check numpy pandas openpyxl
+      - name: Download public predictors and build daily panel
+        run: python research/sandbox/prepare_zhou_ssrn1656460_conditional_factors.py
+      - name: Upload source-provenance predictor panel
+        uses: actions/upload-artifact@v4
+        with:
+          name: zhou-1656460-conditional-predictors
+          path: |
+            research/sandbox/data/zhou_1656460_conditional_predictors.csv
+            research/sandbox/data/zhou_1656460_conditional_predictors_metadata.json
+          if-no-files-found: error
+          retention-days: 90
