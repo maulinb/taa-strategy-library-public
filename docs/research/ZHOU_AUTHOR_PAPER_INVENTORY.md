@@ -75,3 +75,11 @@ Status meanings:
 - Wired the sensitivity audit into `.github/workflows/test-zhou-2012-gma.yml` (commit `1c15cb2`). The workflow will attach the full CSV alongside the existing paper-style report, allowing us to see whether the constrained 200-day gamma-4 GMA collapse is robust to the undocumented rolling-window choice.
 - The sensitivity workflow has been committed to `main`; its run result has not yet been retrieved, so no sensitivity conclusion or new test pass is claimed.
 - If all three windows retain the 0/1 boundary solution, prioritize source-data reconstruction and signal alignment rather than tweaking the optimizer. If the optimum changes materially, report the window dependence and keep the exact paper window unresolved.
+
+
+### 2026-11-29 rolling-GARCH sensitivity result — constraint/data issue remains
+
+- The dedicated workflow [46267694314](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46267694314) completed successfully: focused tests, proxy-data rebuild, paper-rule backtest, and the 756/1,260/1,890-session GARCH sensitivity all passed. Artifact: [zhou-zhu-qiang-2012-gma-proxy-backtest](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46267694314/artifacts/15313270427).
+- For L=200, gamma=4, all three GARCH windows produce exactly the same GMA and Pure-MA weights and returns: 10.1701% annualized mean, 11.3736% annualized volatility, 0.6075 Sharpe, -42.0216% MaxDD; sell-state weight 0, buy-state weight 1. Unconstrained xi_fix ranges only from -0.1250 to -0.1276 and xi_mv from 1.1813 to 1.1871. Thus the GMA collapse is robust to these rolling-window choices; changing the GARCH window is not the explanation.
+- The fixed comparator is also stable: 6.15–6.19% mean, 7.32–7.41% volatility, ~0.395 Sharpe, -48.18% to -48.64% MaxDD across the three windows.
+- Next diagnostic priority: independently verify the paper's exact constrained-optimization formulation and state-weight interpretation against the primary equations/appendix, then isolate the 1926 proxy's return/moment construction. Do not relax the [0,1] state-exposure bounds merely to force Table 1 parity. No strategy promotion.
