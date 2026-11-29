@@ -24,7 +24,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install research dependencies
-        run: python -m pip install --disable-pip-version-check numpy pandas scipy pyarrow requests pandas-datareader pytest tqdm
+        run: python -m pip install --disable-pip-version-check numpy pandas scipy pyarrow requests pandas-datareader pytest tqdm cvxopt
       - name: Compile market implementation
         run: python -m py_compile research/sandbox/zakamulin_regime_optimal_market.py
       - name: Run focused tests
