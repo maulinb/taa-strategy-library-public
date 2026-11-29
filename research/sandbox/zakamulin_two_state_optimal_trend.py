@@ -421,10 +421,18 @@ def apply_monthly_weight_rule(
     """Apply a weighted-return indicator at t to the risky return at t+1."""
     r = pd.to_numeric(market_returns, errors="coerce").astype(float)
     rf = pd.to_numeric(risk_free_returns, errors="coerce").reindex(r.index)
-    indicator = pd.Series(0.0, index=r.index)
-    for lag, weight in enumerate(np.asarray(weights, dtype=float)):
-        indicator = indicator.add(r.shift(lag) * weight, fill_value=0.0)
-    indicator = indicator.where(r.notna())
+    weight_array = np.asarray(weights, dtype=float)
+    if weight_array.ndim != 1 or len(weight_array) == 0 or not np.isfinite(weight_array).all():
+        raise ValueError("weights must be a nonempty finite one-dimensional array.")
+    lagged_returns = pd.concat(
+        [r.shift(lag).rename(str(lag)) for lag in range(len(weight_array))],
+        axis=1,
+    )
+    # Require a complete monthly lookback. Never turn the documented 1914
+    # market closure into artificial zero returns.
+    complete_history = lagged_returns.notna().all(axis=1)
+    indicator = lagged_returns.mul(weight_array, axis=1).sum(axis=1, min_count=len(weight_array))
+    indicator = indicator.where(complete_history)
     position = (indicator > 0.0).astype(float).where(indicator.notna()).shift(1)
     return (position * r + (1.0 - position) * rf).rename("optimal_trend_following")
 
