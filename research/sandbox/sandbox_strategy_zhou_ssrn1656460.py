@@ -495,6 +495,12 @@ def main() -> None:
                     panel, decile, price_col=signal_price_col
                 ).round(4).to_string()
             )
+            print("\\nSUBPERIOD DIAGNOSTICS (10-day MAP): %s" % decile)
+            print(
+                run_subperiod_sensitivity(
+                    panel, decile, price_col=signal_price_col
+                ).round(4).to_string()
+            )
 
 
 if __name__ == "__main__":
