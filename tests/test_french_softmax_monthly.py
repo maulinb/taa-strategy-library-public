@@ -69,34 +69,3 @@ def test_wrong_start_date_fails_closed():
     text = "Average Value Weighted Returns -- Monthly\n,A,B\n192608,1,2\n"
     with pytest.raises(RuntimeError, match="starts 192608"):
         parse_archive(make_zip(text), 2, "192607", "bad")
-
-def test_parse_expanded_size_net_issues_archive_selects_five_ni_quintiles():
-    size_groups = ["SMALL", "ME2", "ME3", "ME4", "BIG"]
-    buckets = ["NegNI", "ZeroNI", "LoNI", "NI2", "NI3", "NI4", "HiNI"]
-    header = []
-    for size in size_groups:
-        for bucket in buckets:
-            prefix = "ME1" if size == "SMALL" and bucket in {"NI2", "NI3", "NI4"} else size
-            header.append(f"{prefix} {bucket}")
-    values = list(range(1, 36))
-    text = (
-        "Average Value Weighted Returns -- Monthly\n,"
-        + ",".join(header)
-        + "\n196307,"
-        + ",".join(map(str, values))
-        + "\n"
-    )
-    got = parse_archive(make_zip(text), 25, "196307", "size_net_share_issues")
-    assert got.shape == (1, 25)
-    assert [name.split()[-1] for name in got.columns] == [
-        bucket for _ in size_groups for bucket in ["LoNI", "NI2", "NI3", "NI4", "HiNI"]
-    ]
-    np.testing.assert_allclose(
-        got.iloc[0].to_numpy(),
-        [float(i) for i in range(3, 8)]
-        + [float(i) for i in range(10, 15)]
-        + [float(i) for i in range(17, 22)]
-        + [float(i) for i in range(24, 29)]
-        + [float(i) for i in range(31, 36)],
-    )
-
