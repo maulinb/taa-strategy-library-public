@@ -124,9 +124,13 @@ def test_shiller_month_parser_preserves_month_end_price_and_dividend():
             "Date": [1926.01, 1926.02, 1926.03],
             "P": [12.0, 12.5, 12.2],
             "D": [0.4, 0.4, 0.4],
+            "CPI": [17.5, 17.6, 17.7],
+            "Rate": [3.2, 3.3, 3.4],
         }
     )
     parsed = parse_shiller_monthly_frame(raw)
     assert list(parsed.index) == list(pd.date_range("1926-01-31", periods=3, freq="ME"))
     assert parsed["P"].tolist() == [12.0, 12.5, 12.2]
     assert parsed["D"].tolist() == [0.4, 0.4, 0.4]
+    assert parsed["CPI"].tolist() == [17.5, 17.6, 17.7]
+    assert parsed["Rate"].tolist() == [3.2, 3.3, 3.4]
