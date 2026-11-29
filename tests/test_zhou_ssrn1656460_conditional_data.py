@@ -126,6 +126,9 @@ def test_conditional_panel_has_causal_predictors_and_retrospective_nber():
     assert out.loc["2000-01", "SentimentChange"].isna().all()
     assert (out.loc["2000-02", "SentimentChange"] == 0.1).all()
     assert (out.loc["2000-03", "Liquidity"] == 0.02).all()
+    assert (
+        out["LiquidityTradedProxy"].equals(out["Liquidity"])
+    )
     assert (out.loc["2000-01", "NBER_Recession"] == 0).all()
     assert (out.loc["2000-02", "NBER_Recession"] == 1).all()
     assert (out.loc["2000-03", "NBER_Recession"] == 0).all()
