@@ -15,19 +15,24 @@ from research.sandbox.prepare_zhou_ssrn1656460_conditional_factors import (
 )
 
 
-def test_baker_wurgler_parser_requires_precomputed_change_index():
+def test_baker_wurgler_parser_differences_historical_composite_levels():
     levels = pd.DataFrame(
         {
-            "yearmo": [196501, 196502, 196503],
-            "SENT": [0.10, 0.35, 0.20],
-            "SENT_ORT": [0.05, 0.15, 0.10],
+            "yearmo": [196501, 196502, 196503, 196504],
+            "SENT": [0.10, 0.35, 0.20, np.nan],
+            "SENT^": [0.05, 0.15, 0.10, np.nan],
         }
     )
-    with pytest.raises(ValueError, match="Do not difference SENT/SENT_ORTH"):
-        parse_baker_wurgler_sentiment(levels)
+    out = parse_baker_wurgler_sentiment(levels)
+    assert np.isnan(out["SentimentChange"].iloc[0])
+    assert out["SentimentChange"].iloc[1] == pytest.approx(0.25)
+    assert out["SentimentChange"].iloc[2] == pytest.approx(-0.15)
+    assert out["SentimentChangeOrthogonalized"].iloc[1] == pytest.approx(0.10)
+    assert out["SentimentChangeOrthogonalized"].iloc[2] == pytest.approx(-0.05)
+    assert np.isnan(out["SentimentChange"].iloc[3])
 
 
-def test_baker_wurgler_parser_accepts_explicit_change_index():
+def test_baker_wurgler_parser_accepts_explicit_change_columns():
     source = pd.DataFrame(
         {
             "yearmo": [196501, 196502, 196503],
@@ -38,7 +43,6 @@ def test_baker_wurgler_parser_accepts_explicit_change_index():
     out = parse_baker_wurgler_sentiment(source)
     assert out.iloc[0, 0] == pytest.approx(0.01)
     assert out.iloc[1, 1] == pytest.approx(-0.01)
-
 
 
 @pytest.mark.parametrize(
@@ -59,11 +63,11 @@ def test_baker_wurgler_parser_accepts_explicit_orthogonalized_change_aliases(
     assert out["SentimentChangeOrthogonalized"].iloc[2] == pytest.approx(0.12)
 
 
-def test_baker_wurgler_parser_rejects_incomplete_change_index():
+def test_baker_wurgler_parser_requires_both_raw_and_orthogonalized_series():
     source = pd.DataFrame(
-        {"YEARMO": [200001, 200002], "DELTA_SENT": [0.1, 0.2]}
+        {"YEARMO": [200001, 200002], "SENT": [0.1, 0.2]}
     )
-    with pytest.raises(ValueError, match="both raw and orthogonalized"):
+    with pytest.raises(ValueError, match="orthogonalized sentiment"):
         parse_baker_wurgler_sentiment(source)
 
 
