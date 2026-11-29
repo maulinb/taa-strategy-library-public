@@ -20,8 +20,13 @@ jobs:
         run: python -m pip install --upgrade pip numpy pandas pytest
       - name: Extract primary-paper psi adjustment for implementation audit
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y poppler-utils
+          sudo apt-get update -qq && sudo apt-get install -y poppler-utils tesseract-ocr
           pdftotext -layout ssrn-2819254.pdf /tmp/kan_wang_zhou.txt
+          for page in 8 9 10 11 12 13 14 15; do
+            pdftoppm -f "$page" -l "$page" -png -r 170 -singlefile ssrn-2819254.pdf "/tmp/kwz-page-$page"
+            echo "===== PRIMARY PAPER PAGE $page OCR ====="
+            tesseract "/tmp/kwz-page-$page.png" stdout --psm 6 2>/dev/null
+          done
           python - <<'PY'
           from pathlib import Path
           lines = Path('/tmp/kan_wang_zhou.txt').read_text(errors='replace').splitlines()
