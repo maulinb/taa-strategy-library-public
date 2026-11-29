@@ -83,12 +83,8 @@ class TestSSRN5511318(unittest.TestCase):
         sr = np.array([1.0, 0.0], dtype=np.float64)
         sigma = np.ones(2, dtype=np.float64)
 
-        causal, _ = _state_machine_arrays(
-            excess, codes, sr, sigma, 0.5, 0.0, 0.0, False, False
-        )
-        paper_exact, _ = _state_machine_arrays(
-            excess, codes, sr, sigma, 0.5, 0.0, 0.0, False, False, True
-        )
+        causal, _ = _state_machine_arrays(excess, codes, sr, sigma, 0.5, 0.0, 0.0, False, False)
+        paper_exact, _ = _state_machine_arrays(excess, codes, sr, sigma, 0.5, 0.0, 0.0, False, False, True)
 
         # Causal weights are close-of-day decisions: the next month's gate is
         # set at the prior close and applied by the runner on the next session.
@@ -150,8 +146,15 @@ class TestSSRN5511318(unittest.TestCase):
         excess = np.array([0.60, -0.80, 1.40, -0.10, -0.10], dtype=np.float64)
         codes = np.zeros(len(excess), dtype=np.int64)
         market, cash = _state_machine_arrays(
-            excess, codes, np.array([1.0]), np.array([1.0]),
-            0.0, 0.5, 0.5, True, True,
+            excess,
+            codes,
+            np.array([1.0]),
+            np.array([1.0]),
+            0.0,
+            0.5,
+            0.5,
+            True,
+            True,
         )
         np.testing.assert_array_equal(market, [1.0, 0.0, 1.0, 1.0, 1.0])
         np.testing.assert_array_equal(cash, [0.0, 1.0, 0.0, 0.0, 0.0])
