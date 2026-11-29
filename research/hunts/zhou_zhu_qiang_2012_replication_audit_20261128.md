@@ -70,3 +70,40 @@ Do not mark the paper replication complete until:
 - the retrospective output artifact is retrieved and checked;
 - Table 1 is compared cell-by-cell against the paper;
 - any mismatch is attributed to data vintage, sample dates, GARCH estimation choices, or formula/annualization conventions rather than silently tuned away.
+
+
+## Table 1 reconciliation — first constrained run (2026-11-29)
+
+The published Table 1 was checked directly against the retained paper PDF (printed pp. 51–52). The relevant published targets for L=200 are:
+
+| Risk aversion | Strategy | CE | Mean | Std | Sharpe | Drawdown |
+|---:|---|---:|---:|---:|---:|---:|
+| 4 | GMA | 6.85% | 8.57% | 9.28% | 0.70 | -32.29% |
+| 4 | Pure MA | 7.47% | 10.16% | 11.58% | 0.70 | -40.85% |
+| 4 | Fix | 4.70% | 7.32% | 11.44% | 0.46 | -67.13% |
+| 7 | GMA | 5.57% | 7.84% | 8.05% | 0.71 | -24.36% |
+| 7 | Pure MA | 5.46% | 10.16% | 11.58% | 0.70 | -40.85% |
+| 7 | Fix | 3.58% | 5.08% | 6.54% | 0.46 | -44.33% |
+| 10 | GMA | 4.68% | 7.12% | 6.99% | 0.72 | -17.94% |
+| 10 | Pure MA | 3.45% | 10.16% | 11.58% | 0.70 | -40.85% |
+| 10 | Fix | 3.13% | 4.18% | 4.58% | 0.46 | -31.87% |
+
+The first rerun after replacing post-hoc clipping with constrained optimization passed the focused suite and completed its proxy backtest. For L=200, it produced:
+
+| Risk aversion | Strategy | CE | Mean | Std | Sharpe | Drawdown |
+|---:|---|---:|---:|---:|---:|---:|
+| 4 | GMA | 7.58% | 10.17% | 11.37% | 0.61 | -42.02% |
+| 4 | Pure MA | 7.58% | 10.17% | 11.37% | 0.61 | -42.02% |
+| 4 | Fix | 5.09% | 6.19% | 7.41% | 0.40 | -48.64% |
+| 7 | GMA | 5.78% | 7.44% | 6.89% | 0.61 | -27.34% |
+| 7 | Pure MA | 5.64% | 10.17% | 11.37% | 0.61 | -42.02% |
+| 7 | Fix | 4.31% | 4.93% | 4.24% | 0.40 | -29.60% |
+| 10 | GMA | 5.03% | 6.19% | 4.82% | 0.61 | -19.79% |
+| 10 | Pure MA | 3.70% | 10.17% | 11.37% | 0.61 | -42.02% |
+| 10 | Fix | 3.99% | 4.43% | 2.97% | 0.39 | -20.43% |
+
+Interpretation: the pure-MA proxy is close to the published L=200 mean, volatility, and drawdown (differences plausibly include the missing Jan–Jun 1926 observations and source splice), but its Sharpe is low. The GMA and fixed-allocation rows do **not** match. At gamma=4 the constrained optimizer selects zero sell-state exposure and 100% buy-state exposure, so GMA collapses to pure MA; this is inconsistent with the paper's reported GMA mean/risk combination. At higher gamma it reduces buy-state exposure but still has zero sell-state exposure. The fixed allocation is also materially too defensive.
+
+This does not justify tuning the GARCH window blindly. The next diagnostic run now exports m1, m2, v1, v2, v12, buy-signal fraction, and unconstrained coefficients for each lookback/gamma so the mismatch can be attributed to the conditional-variance estimator, return convention, or implementation of the no-leverage/no-short restriction. The current 2012 implementation remains **not numerically replicated**.
+
+A further reporting correction makes the strategy-specific state weights explicit: pure MA reports (0,1), fixed allocation reports (w_fixed,w_fixed), and GMA reports its optimized pair. Earlier output reused GMA coefficient fields for the pure-MA and fixed rows; do not use those mislabeled fields from the prior artifact.
