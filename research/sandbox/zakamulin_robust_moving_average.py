@@ -286,8 +286,17 @@ def robust_selection_rankings(
                 position = held.reindex(block_index)
                 strategy = position * market.reindex(block_index) + (1.0 - position) * block_rf
                 excess = strategy - block_rf
+                mean_excess = float(excess.mean())
                 sd = float(excess.std(ddof=1))
-                sharpe = float(excess.mean() / sd) if sd > 0 and np.isfinite(sd) else np.nan
+                if sd > 0 and np.isfinite(sd):
+                    sharpe = mean_excess / sd
+                elif mean_excess > 0:
+                    sharpe = np.inf
+                else:
+                    # The degenerate all-cash candidate has zero excess return
+                    # and zero volatility; treat it as the worst risk-adjusted
+                    # alternative rather than dropping it from the 300-way rank.
+                    sharpe = -np.inf
                 detail_rows.append(
                     {
                         "window": window,
