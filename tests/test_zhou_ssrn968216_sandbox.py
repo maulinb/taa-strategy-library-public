@@ -66,5 +66,79 @@ class TestZhouSSRN968216(unittest.TestCase):
         self.assertTrue(out.loc[5:, "xi_fix"].notna().all())
 
 
+    def test_ex_dividend_price_is_used_for_signal_and_missing_prices_are_cash(self):
+        p = panel()
+        p["PRICE"] = 100.0 * np.exp(
+            np.arange(len(p)) * 0.0001 + 0.12 * np.sin(np.arange(len(p)) / 17.0)
+        )
+        p.loc[p.index[400], "PRICE"] = np.nan
+        weights = gma_weights(p, "SPY", 50, 100, price_col="PRICE")
+        self.assertEqual(weights.loc[p.index[400], "SPY"], 0.0)
+        self.assertEqual(weights.loc[p.index[400], "RF"], 1.0)
+        self.assertEqual(len(weights), len(p))
+        total_return_signal_weights = gma_weights(p, "SPY", 50, 100)
+        self.assertFalse(weights.equals(total_return_signal_weights))
+
+    def test_live_exposure_bounds_are_an_explicit_overlay(self):
+        p = panel()
+        paper_weights = gma_weights(p, "SPY", 50, 100)
+        bounded_weights = gma_weights(
+            p, "SPY", 50, 100, weight_bounds=(0.0, 1.0)
+        )
+        np.testing.assert_allclose(
+            bounded_weights["SPY"],
+            paper_weights["SPY"].clip(0.0, 1.0),
+        )
+        self.assertTrue(bounded_weights["SPY"].between(0.0, 1.0).all())
+        np.testing.assert_allclose(bounded_weights.sum(axis=1), 1.0)
+
+    def test_class_uses_ex_dividend_signal_and_exposure_bounds(self):
+        p = panel()
+        p["PRICE"] = 100.0 * np.exp(
+            np.arange(len(p)) * 0.0001 + 0.12 * np.sin(np.arange(len(p)) / 17.0)
+        )
+        expected = gma_weights(
+            p, "SPY", 50, 100, price_col="PRICE", weight_bounds=(0.0, 1.0)
+        )
+        result = EstimatedGeneralizedMATiming(
+            "SPY", 50, 100, price_col="PRICE", weight_bounds=(0.0, 1.0)
+        ).run(p, log_progress=False)
+        pd.testing.assert_frame_equal(result.B, expected)
+
+    def test_transaction_costs_reduce_bounded_gma_returns(self):
+        p = panel()
+        gross = daily_strategy_returns(
+            p, "SPY", 50, 100, weight_bounds=(0.0, 1.0)
+        )
+        net = daily_strategy_returns(
+            p,
+            "SPY",
+            50,
+            100,
+            weight_bounds=(0.0, 1.0),
+            transaction_cost_bps=25.0,
+        )
+        valid = gross.notna() & net.notna()
+        self.assertTrue((net.loc[valid] <= gross.loc[valid] + 1e-15).all())
+        self.assertLess(
+            float((1.0 + net.loc[valid]).prod()),
+            float((1.0 + gross.loc[valid]).prod()),
+        )
+
+    def test_future_signal_prices_do_not_change_prior_bounded_weights(self):
+        p = panel()
+        p["PRICE"] = 100.0 * np.exp(
+            np.arange(len(p)) * 0.0001 + 0.12 * np.sin(np.arange(len(p)) / 17.0)
+        )
+        base = gma_weights(p, "SPY", 50, 100, price_col="PRICE", weight_bounds=(0.0, 1.0))
+        cutoff = p.index[500]
+        changed = p.copy()
+        changed.loc[changed.index > cutoff, "PRICE"] *= 1.5
+        revised = gma_weights(
+            changed, "SPY", 50, 100, price_col="PRICE", weight_bounds=(0.0, 1.0)
+        )
+        pd.testing.assert_frame_equal(base.loc[:cutoff], revised.loc[:cutoff])
+
+
 if __name__ == "__main__":
     unittest.main()
