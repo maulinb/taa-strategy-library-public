@@ -282,7 +282,7 @@ def _formation_signal(me, f):
     return me.iloc[f - 1] / me.iloc[f - 12] - 1
 
 
-def _leg_realised(close, me, f, tickers, theta, is_winner):
+def _leg_realised(open_px, high_px, low_px, close, me, f, tickers, theta, is_winner, fill_model="threshold"):
     """Realised holding-month return per ticker in a leg.
 
     Formation price = close at month-end f. Daily closes in holding
@@ -311,19 +311,44 @@ def _leg_realised(close, me, f, tickers, theta, is_winner):
         if theta is None:
             out[tk] = float(cum.iloc[-1])
             continue
-        if is_winner:
-            hit = cum[cum < -theta]
+        if fill_model == "stop_market":
+            # Intraday stop-market approximation: trigger on Low/High;
+            # fill at stop unless the opening gap has passed the stop.
+            opens = open_px.loc[s.index, tk]
+            if is_winner:
+                stop = px0[tk] * (1.0 - theta)
+                hit_dates = low_px.loc[s.index, tk].dropna().index
+                hit_dates = hit_dates[low_px.loc[hit_dates, tk] <= stop]
+                if len(hit_dates):
+                    day = hit_dates[0]
+                    op = opens.get(day, np.nan)
+                    fill = min(stop, op) if pd.notna(op) else stop
+                    out[tk] = float(fill / px0[tk] - 1.0)
+                    n_trig += 1
+                else:
+                    out[tk] = float(cum.iloc[-1])
+            else:
+                stop = px0[tk] * (1.0 + theta)
+                hit_dates = high_px.loc[s.index, tk].dropna().index
+                hit_dates = hit_dates[high_px.loc[hit_dates, tk] >= stop]
+                if len(hit_dates):
+                    day = hit_dates[0]
+                    op = opens.get(day, np.nan)
+                    fill = max(stop, op) if pd.notna(op) else stop
+                    out[tk] = float(fill / px0[tk] - 1.0)
+                    n_trig += 1
+                else:
+                    out[tk] = float(cum.iloc[-1])
         else:
-            hit = cum[cum > theta]
-        if len(hit) > 0:
-            # STOCK return capped at the threshold: -theta for a
-            # winner that fell, +theta for a loser that rose. The
-            # short leg's P&L is the negative of this (a stopped
-            # loser costs the short -theta).
-            out[tk] = -theta if is_winner else theta
-            n_trig += 1
-        else:
-            out[tk] = float(cum.iloc[-1])
+            if is_winner:
+                hit = cum[cum < -theta]
+            else:
+                hit = cum[cum > theta]
+            if len(hit):
+                out[tk] = -theta if is_winner else theta
+                n_trig += 1
+            else:
+                out[tk] = float(cum.iloc[-1])
     return pd.Series(out), n_trig, len(out)
 
 
@@ -335,7 +360,8 @@ def compute_mode_returns(mode):
     stop trigger rates, and per-month trigger counts."""
     cfg = MODE_REGISTRY[mode]
     theta = cfg["theta"]
-    close, me = _load()
+    fill_model = cfg.get("fill_model", "threshold")
+    open_px, high_px, low_px, close, me = _load()
     months = list(me.index)
     n = len(months)
     gross, net, idx = [], [], []
@@ -354,8 +380,8 @@ def compute_mode_returns(mode):
         n_q = max(1, len(ranked) // 5)
         winners = ranked.head(n_q).index.tolist()
         losers = ranked.tail(n_q).index.tolist()
-        rw, tw, nw = _leg_realised(close, me, f, winners, theta, True)
-        rl, tl, nl = _leg_realised(close, me, f, losers, theta, False)
+        rw, tw, nw = _leg_realised(open_px, high_px, low_px, close, me, f, winners, theta, True, fill_model)
+        rl, tl, nl = _leg_realised(open_px, high_px, low_px, close, me, losers, theta, False, fill_model)
         if len(rw) == 0 or (not cfg["long_only"] and len(rl) == 0):
             continue
         w_ret = float(rw.mean())
