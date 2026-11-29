@@ -18,6 +18,7 @@ import sys
 import numpy as np
 import pandas as pd
 from scipy.optimize import minimize
+from scipy.special import gammaln
 from scipy.stats import norm
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -550,6 +551,220 @@ def run_us_empirical_oos() -> tuple[pd.DataFrame, pd.DataFrame]:
         for name, values in strategies.items()
     ]
     return pd.DataFrame(rows), pd.DataFrame(weight_rows)
+
+
+def _enforce_turn_alternation(turns: list[tuple[int, str]], values: np.ndarray) -> list[tuple[int, str]]:
+    """Keep alternating extrema, retaining the most extreme of adjacent same types."""
+    result: list[tuple[int, str]] = []
+    for turn in turns:
+        if not result or result[-1][1] != turn[1]:
+            result.append(turn)
+            continue
+        previous = result[-1]
+        better = (
+            values[turn[0]] > values[previous[0]]
+            if turn[1] == "peak"
+            else values[turn[0]] < values[previous[0]]
+        )
+        if better:
+            result[-1] = turn
+    return result
+
+
+def pagan_sossounov_turning_points(
+    price: pd.Series,
+    window: int = 8,
+    endpoint_censor: int = 6,
+    minimum_cycle: int = 16,
+    minimum_phase: int = 4,
+    exceptional_monthly_move: float = 0.20,
+) -> pd.DataFrame:
+    """Pagan-Sossounov monthly peak/trough dating (Bry-Boschan adaptation).
+
+    Uses unsmoothed log prices, an eight-month symmetric local-extreme window,
+    alternating turns, six-month endpoint censoring, a 16-month minimum cycle,
+    and the four-month minimum phase except for a >=20% single-month move.
+    This is a retrospective training-sample dating method, not a live signal.
+    """
+    series = pd.to_numeric(price, errors="coerce").dropna().astype(float)
+    if len(series) < 2 * window + 2 * endpoint_censor + 2:
+        raise ValueError("Insufficient contiguous monthly observations for dating.")
+    values = np.log(series.to_numpy())
+    returns = np.diff(values)
+    candidates: list[tuple[int, str]] = []
+    for i in range(window, len(values) - window):
+        neighbors = np.r_[values[i - window : i], values[i + 1 : i + window + 1]]
+        if values[i] >= neighbors.max() and np.any(values[i] > neighbors):
+            candidates.append((i, "peak"))
+        elif values[i] <= neighbors.min() and np.any(values[i] < neighbors):
+            candidates.append((i, "trough"))
+    turns = _enforce_turn_alternation(candidates, values)
+    turns = [
+        turn for turn in turns
+        if endpoint_censor <= turn[0] < len(values) - endpoint_censor
+    ]
+
+    changed = True
+    while changed and len(turns) >= 3:
+        changed = False
+        # A complete cycle is peak-to-peak or trough-to-trough.
+        for i in range(len(turns) - 2):
+            first, middle, last = turns[i : i + 3]
+            if first[1] == last[1] and last[0] - first[0] < minimum_cycle:
+                if first[1] == "peak":
+                    remove = i if values[first[0]] < values[last[0]] else i + 2
+                else:
+                    remove = i if values[first[0]] > values[last[0]] else i + 2
+                turns.pop(remove)
+                turns = _enforce_turn_alternation(turns, values)
+                changed = True
+                break
+        if changed:
+            continue
+        # A phase shorter than four months is removed unless one monthly
+        # price move within that phase exceeds the 20% exception.
+        for i in range(len(turns) - 1):
+            left, right = turns[i], turns[i + 1]
+            if right[0] - left[0] >= minimum_phase:
+                continue
+            phase_returns = returns[left[0] : right[0]]
+            if len(phase_returns) and np.any(
+                np.abs(np.expm1(phase_returns)) >= exceptional_monthly_move
+            ):
+                continue
+            turns.pop(i + 1)
+            turns = _enforce_turn_alternation(turns, values)
+            changed = True
+            break
+
+    return pd.DataFrame(
+        [
+            {
+                "position": position,
+                "date": series.index[position],
+                "turn": turn,
+                "price_index": float(series.iloc[position]),
+            }
+            for position, turn in turns
+        ],
+        columns=["position", "date", "turn", "price_index"],
+    )
+
+
+def fit_negative_binomial_durations(durations: list[int] | np.ndarray) -> pd.DataFrame:
+    """MLE for NB(q) durations, profiling p for each integer q=1,...,6."""
+    values = np.asarray(durations, dtype=int)
+    values = values[values > 0]
+    if len(values) == 0:
+        raise ValueError("At least one positive duration is required.")
+    rows = []
+    for q in range(1, 7):
+        if np.any(values < q):
+            continue
+        p = float(q / values.mean())
+        if not 0.0 < p <= 1.0:
+            continue
+        log_likelihood = np.sum(
+            gammaln(values)
+            - gammaln(q)
+            - gammaln(values - q + 1)
+            + q * np.log(p)
+            + (values - q) * np.log1p(-p)
+        )
+        rows.append(
+            {
+                "q": q,
+                "p": p,
+                "log_likelihood": float(log_likelihood),
+                "mean_duration_implied": float(q / p),
+                "is_best": False,
+            }
+        )
+    result = pd.DataFrame(rows)
+    if result.empty:
+        raise ValueError("No feasible NB(q) duration model could be fitted.")
+    result.loc[result["log_likelihood"].idxmax(), "is_best"] = True
+    return result
+
+
+def _contiguous_monthly_segments(panel: pd.DataFrame) -> list[pd.DataFrame]:
+    """Split a monthly panel at missing calendar months; never bridge data gaps."""
+    ordered = panel.sort_index()
+    month_ordinals = ordered.index.to_period("M").astype(int).to_numpy()
+    breaks = np.flatnonzero(np.diff(month_ordinals) != 1) + 1
+    return [segment for segment in np.split(ordered, breaks) if len(segment)]
+
+
+def estimate_pagan_sossounov_calibration(
+    panel: pd.DataFrame,
+    start: str = "1875-01-31",
+    end: str = "1974-12-31",
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Independently date U.S. bull/bear phases and fit NB(1..6) durations.
+
+    The price proxy is a compounded total-return index. Any calendar gap (the
+    French factor file's Jan-Jun 1926 gap) splits the sample; no missing month
+    is filled or treated as a zero return.
+    """
+    sample = panel.loc[start:end, ["market_return"]].dropna()
+    phase_rows: list[dict[str, object]] = []
+    for segment_id, segment in enumerate(_contiguous_monthly_segments(sample)):
+        returns = segment["market_return"].astype(float)
+        price = (1.0 + returns).cumprod()
+        turns = pagan_sossounov_turning_points(price)
+        for left, right in zip(
+            turns.to_dict("records")[:-1],
+            turns.to_dict("records")[1:],
+            strict=True,
+        ):
+            state = "bear" if left["turn"] == "peak" else "bull"
+            duration = int(right["position"] - left["position"])
+            phase_returns = returns.iloc[int(left["position"]) + 1 : int(right["position"]) + 1]
+            if len(phase_returns) != duration:
+                raise ValueError("Pagan-Sossounov phase return alignment is inconsistent.")
+            for date, value in phase_returns.items():
+                phase_rows.append(
+                    {
+                        "segment": segment_id,
+                        "state": state,
+                        "date": date,
+                        "return": float(value),
+                        "duration": duration,
+                    }
+                )
+    phases = pd.DataFrame(phase_rows)
+    if phases.empty:
+        raise ValueError("No completed Pagan-Sossounov phases were identified.")
+    summary_rows = []
+    nb_rows = []
+    for state in ("bull", "bear"):
+        state_phases = phases.loc[phases["state"].eq(state)]
+        durations = (
+            state_phases[["segment", "duration"]]
+            .drop_duplicates()["duration"]
+            .astype(int)
+            .to_numpy()
+        )
+        returns = state_phases["return"].astype(float)
+        summary_rows.append(
+            {
+                "state": state,
+                "number_of_states": int(len(durations)),
+                "minimum_duration": int(durations.min()),
+                "mean_duration": float(durations.mean()),
+                "maximum_duration": int(durations.max()),
+                "annualized_mean_return": float(returns.mean() * 12.0),
+                "annualized_volatility": float(returns.std(ddof=1) * np.sqrt(12.0)),
+                "paper_number_of_states": 29 if state == "bull" else 30,
+                "paper_mean_duration": 23.56 if state == "bull" else 16.07,
+                "paper_annualized_mean_return": 0.2511 if state == "bull" else -0.2400,
+                "paper_annualized_volatility": 0.1627 if state == "bull" else 0.1786,
+            }
+        )
+        fitted = fit_negative_binomial_durations(durations)
+        for row in fitted.to_dict("records"):
+            nb_rows.append({"state": state, **row})
+    return pd.DataFrame(summary_rows), pd.DataFrame(nb_rows)
 
 
 def build_empirical_nb4_weights(
