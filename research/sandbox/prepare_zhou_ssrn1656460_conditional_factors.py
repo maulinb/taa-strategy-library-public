@@ -356,9 +356,7 @@ def build_conditional_predictor_panel(
     )
     # NBER dates label the effective recession month ex post; this is an
     # explanatory state variable, not a tradable real-time signal.
-    result["NBER_Recession"] = align_monthly_to_daily(
-        recession, daily, lag_months=0
-    )
+    result["NBER_Recession"] = align_monthly_to_daily(recession, daily, lag_months=0)
     return result
 
 
@@ -380,8 +378,7 @@ def _read_daily_calendar() -> pd.DatetimeIndex:
                 dates = pd.read_csv(path, usecols=[date_column])[date_column]
                 return pd.DatetimeIndex(pd.to_datetime(dates)).drop_duplicates()
     raise FileNotFoundError(
-        "No daily calendar found. Build the CRSP volatility-decile panel or "
-        "French size-decile proxy first."
+        "No daily calendar found. Build the CRSP volatility-decile panel or French size-decile proxy first."
     )
 
 
@@ -395,14 +392,17 @@ def main() -> None:
         "liquidity": (LIQUIDITY_URL, CACHE_DIR / "liq_data_1962_2025.txt"),
     }
     payloads: dict[str, bytes] = {}
-    metadata = {"sources": {}, "alignment": {
-        "SentimentChange": "one-month observation lag",
-        "DefaultSpread": "one-month observation lag",
-        "Liquidity": "one-month observation lag; traded LIQ_V",
-        "LiquidityAggregate": "one-month observation lag; non-traded Eq. 8",
-        "NBER_Recession": "same effective month; retrospective, not tradable",
-        "conditional_ff3": "additional one-trading-observation Z[t-1] lag",
-    }}
+    metadata = {
+        "sources": {},
+        "alignment": {
+            "SentimentChange": "one-month observation lag",
+            "DefaultSpread": "one-month observation lag",
+            "Liquidity": "one-month observation lag; traded LIQ_V",
+            "LiquidityAggregate": "one-month observation lag; non-traded Eq. 8",
+            "NBER_Recession": "same effective month; retrospective, not tradable",
+            "conditional_ff3": "additional one-trading-observation Z[t-1] lag",
+        },
+    }
     for name, (url, cache_path) in sources.items():
         if cache_path.exists():
             payload = cache_path.read_bytes()
@@ -419,10 +419,7 @@ def main() -> None:
     sentiment = None
     metadata["sources"]["sentiment"] = {
         "url": SENTIMENT_URL,
-        "readme_url": (
-            "https://github.com/BWInvestorSentimentIndex/"
-            "BakerandWurglerInvestorSentimentIndex"
-        ),
+        "readme_url": "https://github.com/BWInvestorSentimentIndex/BakerandWurglerInvestorSentimentIndex",
         "status": "withheld_unverified_vintage",
         "reason": (
             "The published monthly change index is a principal component of "
@@ -436,8 +433,7 @@ def main() -> None:
     metadata["sources"]["recession"] = {
         "url": NBER_URL,
         "method": (
-            "official NBER peak/trough months; recession starts the month "
-            "after the peak and ends in the trough month"
+            "official NBER peak/trough months; recession starts the month after the peak and ends in the trough month"
         ),
         "peak_trough_months": list(NBER_PEAK_TROUGH),
     }
@@ -447,15 +443,14 @@ def main() -> None:
     except FileNotFoundError:
         # Reuse the existing public Ken French cache builder for a daily
         # calendar when no primary CRSP or prebuilt proxy panel is present.
-        from research.sandbox.prepare_zhou_ssrn1656460_size_proxy import (
-            main as build_size_proxy,
-        )
+        # This script is executed directly from research/sandbox, so import
+        # the sibling module by its script-directory name rather than relying
+        # on research being an installed Python package.
+        from prepare_zhou_ssrn1656460_size_proxy import main as build_size_proxy
 
         build_size_proxy()
         daily_index = _read_daily_calendar()
-    panel = build_conditional_predictor_panel(
-        daily_index, sentiment, liquidity, default_spread, recession
-    )
+    panel = build_conditional_predictor_panel(daily_index, sentiment, liquidity, default_spread, recession)
     panel.to_csv(OUTPUT_PATH, index_label="Date")
     metadata.update(
         {
