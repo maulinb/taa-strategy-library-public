@@ -222,3 +222,24 @@ def test_us_paper_sharpe_test_table_has_the_six_paper_comparisons():
     assert len(table) == 6
     assert table["observations"].eq(120).all()
     assert table["one_sided_p_value"].between(0.0, 1.0).all()
+
+
+def test_nb4_transition_matrix_uses_paper_phase_self_and_advance_probabilities():
+    bull_success = 0.143
+    bear_success = 0.192
+    transition = expanded_state_transition_matrix(
+        q=4,
+        s=4,
+        mean_bull_duration=4.0 / bull_success,
+        mean_bear_duration=4.0 / bear_success,
+    )
+    assert transition.shape == (8, 8)
+    for i in range(4):
+        assert np.isclose(transition[i, i], 1.0 - bull_success)
+        assert np.isclose(transition[i, i + 1], bull_success)
+    for j in range(4):
+        row = 4 + j
+        next_state = row + 1 if j < 3 else 0
+        assert np.isclose(transition[row, row], 1.0 - bear_success)
+        assert np.isclose(transition[row, next_state], bear_success)
+    assert np.allclose(transition.sum(axis=1), 1.0)
