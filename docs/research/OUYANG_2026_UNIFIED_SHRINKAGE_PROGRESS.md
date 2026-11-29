@@ -218,3 +218,9 @@ Expanded the backtest beyond the initial four-strategy subset to include all sev
 - Corrected lambda sensitivity diagnostics to align turnover and all exposure/boundary-hit statistics with OOS decisions that actually govern holding-month returns.
 - Commits: `0eb31dd2` (builder dataset filter), `bc0e656f` (U.S. runner dataset filter), `9438787c` (lambda sensitivity OOS alignment and dataset filter), `25fb630e` (workflow Size/Investment fallback), `ba7bf156` (smoke-test turnover display).
 - The workflow triggered by these changes is not yet validated. Next: inspect its run; confirm Size/Investment and international builds, all 90 + 168 backtest cases, 36 sensitivity rows, and focused tests. Keep Size/BM marked blocked until a valid complete source panel is identified.
+
+## 2026-11-29 — Size/Investment-only validation workflow queued
+
+- Dataset-scoped builder, U.S. grid, and lambda sensitivity changes are committed. The workflow now bypasses the known Size/BM -99.99 cell without altering or imputing that panel, and uses the complete Size/Investment 100-portfolio panel as a separate empirical test.
+- Current focused workflow runs [46313732289](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46313732289) and [46313723382](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46313723382) are queued on commits containing the Size/Investment fallback. They have not yet produced tests or backtest results.
+- Later commits also fixed lambda sensitivity's decision-to-holding turnover alignment and made all exposure/boundary-hit diagnostics OOS-only. Do not treat any Ouyang run as validated until the latest workflow run completes on these commits.
