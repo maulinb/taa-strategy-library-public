@@ -20,7 +20,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install focused test dependencies
-        run: python -m pip install --upgrade pip numpy pandas scipy pytest pyarrow requests tqdm
+        run: python -m pip install --upgrade pip numpy pandas scipy pytest pyarrow requests tqdm cvxopt pandas-datareader statsmodels
       - name: Build and validate French 10 momentum-decile panel
         run: |
           python data/pull_french_mom_deciles.py
