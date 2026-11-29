@@ -81,7 +81,12 @@ jobs:
         run: |
           python - <<'PY'
           from research.sandbox.kan_wang_zhou_2022_algo import KanWangZhou2022
-          for mode in ("kwz_ro2f_h120", "kwz_ro2f_h240"):
+          for mode in (
+              "kwz_ro2f_h120",
+              "kwz_ro2f_h240",
+              "kwz_lw2004_q_h120",
+              "kwz_lw2004_q_h240",
+          ):
               for bps in (10, 20, 50):
                   result = KanWangZhou2022.from_registry(
                       mode, transaction_cost_bps=bps
