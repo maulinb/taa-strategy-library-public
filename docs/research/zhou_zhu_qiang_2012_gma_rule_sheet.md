@@ -124,3 +124,35 @@ The full-sample retrospective Table 1 reconstruction is explicitly separate and 
 The live-strategy backtest now also reports 0/10/25/50 bps cost sensitivity. Costs are charged on one-way turnover after return-induced weight drift (not merely target-weight differences). A direct regression test checks this accounting. The latest focused run after adding this cost accounting is pending; do not treat the new cost sensitivity as validated until that run completes.
 
 Remaining paper-replication gaps: the proxy starts July 1926 rather than January 1926; early data splice Dow to S&P; daily post-1962 dividends are reconstructed from Shiller monthly data; and the source's CRSP-identical input series has not been established. The paper's full-sample estimates are retrospective by design, while the causal implementation is the appropriate version for live evaluation.
+
+## Live SPY validation — 2026-11-29
+
+The data builder now creates a second, modern SPY panel in addition to the 1926–2011 historical proxy:
+- Raw SPY close from `data/spy_ohlc_daily.parquet` is the ex-dividend moving-average signal.
+- Yahoo SPY cash distributions are applied on ex-dividend dates to reconstruct the total-return index: `(close[t] + dividend[t]) / close[t-1] - 1`.
+- Daily French RF is used through its latest available date (2026-08-31 in this run). For the recent tail, the builder uses the prior month's FRED TB3MS observation, shifted one month for availability and converted to an approximate daily rate.
+- The raw SPY OHLC cache is refreshed before the next focused workflow run.
+
+Dedicated workflow [46234507459](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46234507459) completed successfully:
+- 26 focused tests passed.
+- Historical proxy panel rebuilt: 22,441 daily observations, 1926-07-01 to 2011-03-31.
+- Live SPY panel built: 7,015 daily observations, 1999-01-04 to 2026-11-20.
+
+Live SPY results (cash-dividend total returns, raw-close MA signal; gross and transaction-cost sensitivity):
+| Strategy | Cost | CAGR | Sharpe | MaxDD | Vol |
+|---|---:|---:|---:|---:|---:|
+| GMA constant-vol | 0 bps | 1.57% | -0.108 | -21.44% | 3.93% |
+| GMA constant-vol | 10 bps | 1.46% | -0.136 | -22.09% | 3.94% |
+| GMA constant-vol | 25 bps | 1.28% | -0.179 | -23.04% | 3.94% |
+| GMA constant-vol | 50 bps | 1.00% | -0.249 | -24.61% | 3.96% |
+| GMA GARCH(1,1) | 0 bps | 2.58% | 0.146 | -11.56% | 3.82% |
+| GMA GARCH(1,1) | 10 bps | 2.41% | 0.102 | -12.02% | 3.83% |
+| GMA GARCH(1,1) | 25 bps | 2.15% | 0.037 | -12.69% | 3.85% |
+| GMA GARCH(1,1) | 50 bps | 1.72% | -0.071 | -14.11% | 3.88% |
+| 200-day MA | 0 bps | 5.45% | 0.348 | -20.87% | 11.10% |
+| Buy and hold | 0 bps | 6.48% | 0.316 | -56.47% | 19.24% |
+| Risk-free | 0 bps | 2.08% | 0.000 | 0.00% | 0.14% |
+
+**Research conclusion:** the GARCH GMA has a much smaller drawdown than buy-and-hold in this sample, but its return and Sharpe are materially lower than both buy-and-hold and the simple 200-day MA. The constant-volatility variant has negative Sharpe. At 25–50 bps, GARCH GMA's excess performance is weak. This is an implemented and tested algorithm, but it is **not recommended for production promotion** based on this live-period test. Retain it as a research benchmark / low-volatility overlay candidate, not as a standalone return-maximizing strategy.
+
+The 2026-11-29 follow-up workflow adds a refresh of the SPY OHLC tail before rebuilding the live panel; the 2026-11-20 endpoint above is therefore the first successful live-panel run, not the final latest-data run. The RF tail remains an approximation until the daily French RF cache is refreshed.
