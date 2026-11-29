@@ -347,3 +347,28 @@ def test_us_replication_grid_has_180_feasible_cases():
     )
     assert cases_per_dataset == 90
     assert cases_per_dataset * len(DATASETS) == 180
+
+
+@pytest.mark.parametrize("method", ["covariance", "unified", "unified_cov"])
+def test_lambda1_bounds_are_configurable_and_reported_for_sensitivity(method):
+    x = _returns(t=120, n=8)
+    bounds = (0.002, 0.02)
+    weights, diagnostics = unified_shrinkage_weights(
+        x,
+        method=method,
+        target_volatility=0.04,
+        lambda1_bounds=bounds,
+        return_diagnostics=True,
+    )
+    assert np.isfinite(weights.to_numpy()).all()
+    assert diagnostics["lambda_1_lower_bound"] == pytest.approx(bounds[0])
+    assert diagnostics["lambda_1_upper_bound"] == pytest.approx(bounds[1])
+    assert bounds[0] <= diagnostics["lambda_1"] <= bounds[1]
+    assert diagnostics["estimated_volatility"] == pytest.approx(0.04, rel=1e-8)
+
+
+@pytest.mark.parametrize("bounds", [(0.0, 0.01), (0.01, 0.01), (0.02, 0.01), (np.nan, 0.1)])
+def test_lambda1_bounds_reject_invalid_sensitivity_domains(bounds):
+    x = _returns(t=120, n=8)
+    with pytest.raises(ValueError, match="lambda1_bounds"):
+        unified_shrinkage_weights(x, method="unified_cov", lambda1_bounds=bounds)
