@@ -190,6 +190,134 @@ def monthly_performance_stats(backtest: pd.DataFrame) -> dict[str, float | int]:
     }
 
 
+def paper_weighting_scheme(
+    window: int, decay: float, family: str
+) -> np.ndarray:
+    """Return normalized ΔP weights for the paper's CV-, CC-, or hump-EMA.
+
+    Lag zero is the most recent monthly price change. The concave family is
+    the P-REMA indicator; the hump family is the EMA double-crossover
+    indicator MA(s)-MA(k), with s=floor(k/4) as specified in Section 4.2.
+    """
+    if not isinstance(window, int) or window < 1:
+        raise ValueError("window must be a positive integer.")
+    if not np.isfinite(decay) or not 0.0 <= decay <= 0.99:
+        raise ValueError("paper decay grid is 0.00 through 0.99.")
+    lag = np.arange(1, window + 1, dtype=float)
+    if family == "convex":
+        weights = decay ** (lag - 1.0)
+    elif family == "concave":
+        # P-REMA: cumulative reverse-EMA price weights (Eq. 23).
+        weights = np.array(
+            [sum(decay ** (window - j) for j in range(int(i), window + 1)) for i in lag],
+            dtype=float,
+        )
+    elif family == "hump":
+        # DCM(s,k) = [P-EMA(k)] - [P-EMA(s)] in price-change form.
+        short_window = max(1, window // 4)
+        long_denominator = sum(decay**j for j in range(window + 1))
+        short_denominator = sum(decay**j for j in range(short_window + 1))
+        weights = np.empty(window, dtype=float)
+        for offset, i in enumerate(lag.astype(int)):
+            long_cumulative = sum(decay**j for j in range(i, window + 1)) / long_denominator
+            short_cumulative = (
+                sum(decay**j for j in range(i, short_window + 1)) / short_denominator
+                if i <= short_window
+                else 0.0
+            )
+            weights[offset] = long_cumulative - short_cumulative
+    else:
+        raise ValueError("family must be convex, concave, or hump.")
+    total = float(weights.sum())
+    if not np.isfinite(total) or abs(total) < 1e-14:
+        return np.zeros(window, dtype=float)
+    return weights / total
+
+
+def robust_selection_rankings(
+    prices: pd.Series,
+    market_total_returns: pd.Series,
+    risk_free_returns: pd.Series,
+    *,
+    first_block_year: int = 1875,
+    last_block_year: int = 2005,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Replicate the paper's 300-shape median-rank selection on available data.
+
+    The paper uses 30 ten-year blocks beginning 1860, 1865, ..., 2005.
+    The public Shiller proxy begins later, so this run starts with the first
+    complete local block (normally 1875) and retains 5-year block overlap.
+    """
+    if last_block_year < first_block_year or (last_block_year - first_block_year) % 5:
+        raise ValueError("Block start years must be ordered in five-year steps.")
+    price = pd.to_numeric(prices, errors="coerce").astype(float).sort_index()
+    market = pd.to_numeric(market_total_returns, errors="coerce").astype(float).sort_index()
+    rf = pd.to_numeric(risk_free_returns, errors="coerce").astype(float).reindex(market.index)
+    changes = price.diff()
+    families = ("convex", "concave", "hump")
+    lambdas = np.round(np.arange(0.0, 1.0, 0.01), 2)
+    block_years = range(first_block_year, last_block_year + 1, 5)
+    detail_rows = []
+    for window in range(4, 19):
+        candidate_signals = {}
+        for family in families:
+            for decay in lambdas:
+                weights = paper_weighting_scheme(window, float(decay), family)
+                values = np.full(len(price), np.nan, dtype=float)
+                raw = changes.to_numpy(dtype=float)
+                for t in range(window, len(raw)):
+                    sample = raw[t - window + 1 : t + 1][::-1]
+                    if np.isfinite(sample).all():
+                        values[t] = float(weights @ sample)
+                indicator = pd.Series(values, index=price.index)
+                candidate_signals[(family, float(decay))] = (indicator > 0.0).astype(float).where(
+                    indicator.notna()
+                ).shift(1)
+        for start_year in block_years:
+            start = pd.Timestamp(start_year, 1, 31)
+            end = pd.Timestamp(start_year + 9, 12, 31) + pd.offsets.MonthEnd(0)
+            block_index = market.index[(market.index >= start) & (market.index <= end)]
+            if len(block_index) != 120:
+                continue
+            block_rf = rf.reindex(block_index)
+            if block_rf.isna().any():
+                continue
+            for (family, decay), held in candidate_signals.items():
+                position = held.reindex(block_index)
+                strategy = position * market.reindex(block_index) + (1.0 - position) * block_rf
+                excess = strategy - block_rf
+                sd = float(excess.std(ddof=1))
+                sharpe = float(excess.mean() / sd) if sd > 0 and np.isfinite(sd) else np.nan
+                detail_rows.append(
+                    {
+                        "window": window,
+                        "block_start_year": start_year,
+                        "block_end_year": start_year + 9,
+                        "family": family,
+                        "decay": decay,
+                        "sharpe": sharpe,
+                    }
+                )
+    detail = pd.DataFrame(detail_rows)
+    if detail.empty:
+        raise ValueError("No complete 120-month blocks are available for robust selection.")
+    detail["rank"] = detail.groupby(["window", "block_start_year"])["sharpe"].rank(
+        method="average", ascending=False
+    )
+    summary = (
+        detail.groupby(["family", "decay"], as_index=False)
+        .agg(
+            median_rank=("rank", "median"),
+            mean_rank=("rank", "mean"),
+            rank_observations=("rank", "count"),
+            mean_block_sharpe=("sharpe", "mean"),
+        )
+        .sort_values(["median_rank", "mean_rank", "family", "decay"])
+        .reset_index(drop=True)
+    )
+    return detail, summary
+
+
 class ZakamulinRobustMovingAverage(Algo):
     """Research-sandbox monthly implementation of SSRN 2612307."""
 
