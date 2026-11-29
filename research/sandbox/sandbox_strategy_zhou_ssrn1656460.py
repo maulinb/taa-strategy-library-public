@@ -186,6 +186,92 @@ def hac_alpha(
     return result
 
 
+def conditional_ff3_hac(
+    dependent: pd.Series,
+    ff3_factors: pd.DataFrame,
+    conditioning: pd.DataFrame,
+    maxlags: int = 5,
+) -> dict[str, float]:
+    """Estimate the paper's conditional FF3 model with strictly lagged Z.
+
+    MAP_t = alpha + beta' FF3_t + delta' Z_(t-1)
+            + gamma' (Z_(t-1) * Mkt-RF_t) + error_t.
+
+    The caller supplies the conditioning series (e.g. sentiment change,
+    default spread, liquidity factor, recession dummy). They are shifted one
+    observation here so same-day information cannot leak into the regression.
+    """
+    required_factors = ["Mkt-RF", "SMB", "HML"]
+    missing = [name for name in required_factors if name not in ff3_factors]
+    if missing:
+        raise ValueError(f"Conditional FF3 missing factors: {missing}")
+    if conditioning.empty or conditioning.columns.has_duplicates:
+        raise ValueError("Conditioning data must have unique, nonempty columns.")
+    z = conditioning.apply(pd.to_numeric, errors="coerce").shift(1)
+    factors = ff3_factors.loc[:, required_factors].apply(
+        pd.to_numeric, errors="coerce"
+    )
+    design = factors.copy()
+    for name in z.columns:
+        if name in design.columns:
+            raise ValueError(f"Conditioning variable duplicates factor name: {name}")
+        design[f"Z:{name}"] = z[name]
+        design[f"ZxMkt:{name}"] = z[name] * factors["Mkt-RF"]
+    result = hac_alpha(dependent, design, maxlags=maxlags)
+    result["conditioning_lag_observations"] = 1.0
+    return result
+
+
+def run_conditional_factor_sensitivity(
+    panel: pd.DataFrame,
+    conditioning_columns: list[str],
+    asset_col: str = "DECILE_10",
+    one_way_cost: float = 0.0,
+    hac_maxlags: int = 5,
+    price_col: str | None = None,
+) -> pd.DataFrame:
+    """Run conditional FF3 regressions for all paper MA horizons.
+
+    Conditioning series must be present in the panel, already transformed as
+    specified by their source (e.g. daily change in sentiment). This routine
+    only applies the one-observation information lag and market interaction.
+    """
+    if not conditioning_columns:
+        raise ValueError("At least one conditioning column is required.")
+    missing = [
+        name for name in ["Mkt-RF", "SMB", "HML", *conditioning_columns]
+        if name not in panel.columns
+    ]
+    if missing:
+        raise ValueError(f"Panel missing conditional FF3 inputs: {missing}")
+    rows = []
+    for lookback in PAPER_LOOKBACKS:
+        frame = timing_strategy_frame(
+            panel, asset_col, lookback, one_way_cost, price_col=price_col
+        )
+        result = conditional_ff3_hac(
+            frame["map_net"],
+            panel.loc[:, ["Mkt-RF", "SMB", "HML"]],
+            panel.loc[:, conditioning_columns],
+            maxlags=hac_maxlags,
+        )
+        row = {
+            "asset": asset_col,
+            "lookback": lookback,
+            "alpha_ann": result["alpha_ann"],
+            "alpha_t": result["alpha_t"],
+            "adj_r2": result["adj_r2"],
+            "nobs": result["nobs"],
+        }
+        for name in conditioning_columns:
+            row[f"z_{name}_beta"] = result[f"Z:{name}_beta"]
+            row[f"z_{name}_t"] = result[f"Z:{name}_t"]
+            row[f"z_mkt_{name}_gamma"] = result[f"ZxMkt:{name}_beta"]
+            row[f"z_mkt_{name}_t"] = result[f"ZxMkt:{name}_t"]
+        rows.append(row)
+    return pd.DataFrame(rows).set_index(["asset", "lookback"])
+
+
 def run_factor_sensitivity(
     panel: pd.DataFrame,
     asset_col: str = "DECILE_10",
