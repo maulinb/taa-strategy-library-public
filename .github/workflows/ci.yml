@@ -96,6 +96,8 @@ jobs:
         run: python3 -m pytest tests/test_olympus.py -v
       - name: Buy the Dip state-machine and adapter tests
         run: python3 -m pytest tests/test_buythedip.py -v
+      - name: BestFolio Weird Portfolio static-weight regression tests
+        run: python3 -m pytest tests/test_bestfolio_weird_portfolio.py -v
 
   secrets:
     name: Secret scan (Gitleaks)
