@@ -40,7 +40,7 @@ def test_expanded_size_net_issues_selects_the_five_published_ni_quintiles():
 
     expected = []
     for start in (1, 8, 15, 22, 29):
-        expected.extend(float(value) for value in range(start + 2, start + 7))
+        expected.extend(float(value) / 100.0 for value in range(start + 2, start + 7))
     assert result.shape == (1, 25)
     assert [column.split()[-1] for column in result.columns] == [
         ni_group
