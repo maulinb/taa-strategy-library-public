@@ -127,3 +127,10 @@ Expanded the backtest beyond the initial four-strategy subset to include all sev
 - Added `data/pull_french_ouyang_2026_international.py`. It discovers archive ZIP URLs dynamically from the official library's table rows (no guessed archive filenames), requires a unique matching ZIP, parses 32 monthly value-weighted portfolios, and validates the July 1990 start, date integrity, and missing values before writing caches.
 - Added a mocked HTML regression test for region/construction archive discovery and wired the eight-panel build plus 128-column assembly smoke checks into the focused Ouyang workflow.
 - The international downloader and workflow have not yet executed in CI. The archive parser assumptions (one ZIP link per matching table row and the shared monthly archive layout) remain pending live validation. No international performance statistics are claimed.
+
+## 2026-11-29 — International 128-asset execution path added
+
+- Added a dedicated international runner for both 128-portfolio constructions. It concatenates four 32-portfolio regional panels, aligns the sample to the French monthly RF series, applies the same rolling estimator, 4% volatility target, drift-aware turnover and next-month transaction-cost treatment as the U.S. runner, and writes a 180-row CSV.
+- Registered all eight regional parquet caches with `data/ensure_cache.py`.
+- Added the international runner and output artifact to the focused GitHub Actions workflow, plus a regression test for the 180-case international grid.
+- This is implementation only. The regional downloader's live archive discovery, parser compatibility, exact 1990-07 start and end-of-2025 coverage, and the resulting performance metrics still require CI execution. GitHub Actions has continued to queue jobs without runners in this session.
