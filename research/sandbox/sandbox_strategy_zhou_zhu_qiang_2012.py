@@ -62,7 +62,6 @@ def arithmetic_ma_signal(prices: pd.Series, lookback: int = 200) -> pd.Series:
     return (p > ma).astype(float).where(ma.notna()).rename("ma_signal")
 
 
-
 def log_excess_returns(asset_total_return_index: pd.Series, risk_free_total_return_index: pd.Series) -> pd.Series:
     """Paper convention: log risky total return less log risk-free return."""
     asset = pd.to_numeric(asset_total_return_index, errors="coerce").astype(float)
