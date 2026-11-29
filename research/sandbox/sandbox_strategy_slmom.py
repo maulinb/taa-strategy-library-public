@@ -248,7 +248,7 @@ _CACHE = {}
 
 
 def _load():
-    """Daily closes + month-end panel. Drops a trailing PARTIAL month:
+    """Daily OHLC + month-end close panel. Drops a trailing PARTIAL month:
     resample('ME').last() labels the Oct-2026 bin 2026-10-31 although
     daily data end 2026-10-09, so a holding month whose last trading
     day falls before the 25th is incomplete and is excluded."""
