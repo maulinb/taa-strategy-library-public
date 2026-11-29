@@ -317,9 +317,7 @@ def test_equal_weight_benchmark_is_volatility_targeted_and_causal():
     assert actual_vol == pytest.approx(0.04, rel=1e-10)
 
 
-
-
-def test_us_replication_grid_has_168_feasible_cases():
+def test_us_replication_grid_has_180_feasible_cases():
     from research.sandbox.run_ouyang_2026_unified_shrinkage_backtest import (
         available_methods_for_window,
     )
@@ -333,5 +331,5 @@ def test_us_replication_grid_has_168_feasible_cases():
         len(available_methods_for_window(window)) * len(PAPER_COSTS_BPS)
         for window in PAPER_WINDOWS
     )
-    assert cases_per_dataset == 84
-    assert cases_per_dataset * len(DATASETS) == 168
+    assert cases_per_dataset == 90
+    assert cases_per_dataset * len(DATASETS) == 180
