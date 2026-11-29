@@ -320,6 +320,27 @@ def test_equal_weight_benchmark_is_volatility_targeted_and_causal():
     assert actual_vol == pytest.approx(0.04, rel=1e-10)
 
 
+def test_international_archive_discovery_matches_region_and_construction():
+    from data.pull_french_ouyang_2026_international import discover_archive
+
+    html = """
+    <table>
+      <tr><td>32 European Portfolios Formed on Size, Book-to-Market,
+      and Operating Profitability</td><td><a href="ftp/europe_bmop.zip">TXT</a></td></tr>
+      <tr><td>32 Japanese Portfolios Formed on Size, Operating Profitability,
+      and Investment</td><td><a href="ftp/japan_opinv.zip">TXT</a></td></tr>
+    </table>
+    """
+    assert discover_archive("europe", "size_bm_op", html).endswith(
+        "/ftp/europe_bmop.zip"
+    )
+    assert discover_archive("japan", "size_op_inv", html).endswith(
+        "/ftp/japan_opinv.zip"
+    )
+    with pytest.raises(RuntimeError, match="exactly one"):
+        discover_archive("north_america", "size_bm_op", html)
+
+
 def test_available_methods_respects_asset_dimension():
     from research.sandbox.run_ouyang_2026_unified_shrinkage_backtest import (
         available_methods_for_window,
