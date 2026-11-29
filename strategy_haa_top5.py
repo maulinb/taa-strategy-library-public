@@ -5,6 +5,40 @@ Uses the HAA Gold ten-asset universe, including QQQ and GLDM, but holds
 the five highest 13612U assets instead of four. This is intentionally
 marked experimental because BestFolio's rejection log found the live
 top-4 variants preferable on return/risk trade-offs.
+
+
+SOURCE:
+  BestFolio HAA Gold top-five-of-ten research variant. The source
+  rejection log identifies this as tested but not selected for
+  production. This module is retained for comparative research.
+
+ALGORITHM INTUITION:
+  Reuse the HAA Gold ten-asset universe and 13612U ranking, but
+  hold five top-ranked offensive assets rather than four.
+
+WHEN IT WORKS / WHEN IT DOESN'T:
+  Five positions may broaden participation, but can dilute
+  momentum concentration and increase exposure to weaker-ranked
+  assets. It remains a research variant; no local performance
+  claim is made here.
+
+PAPER-UNIQUE ITEMS:
+  The only intended allocation change versus HAA Gold is the
+  selection count (five rather than four). Do not silently change
+  the inherited universe or canary behavior.
+
+DRAWDOWN ANATOMY:
+  Not yet measured on the repository's official daily panel.
+  Published rejection status is not a substitute for local results.
+
+WHERE TO FIND RESULTS:
+  Rules: docs/specs/strategy_haa_top5.md.
+  Implementation: strategy_haa_top5.py.
+  Unit tests: tests/test_haa_top5.py.
+
+MAINTENANCE NOTE:
+  Keep the parent HAA Gold universe and inherited signal logic
+  intact. If either changes, update this spec and docstring.
 """
 from strategy_haa_gold import (
     DATA_SOURCES as GOLD_DATA_SOURCES,
