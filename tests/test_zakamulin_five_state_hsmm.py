@@ -37,6 +37,7 @@ def _synthetic_hsmm_sample(seed=7, n=600):
         [0, 0, .35, 0, .65],
         [.36, .64, 0, 0, 0],
     ], dtype=float)
+    transition = transition / transition.sum(axis=1, keepdims=True)
     x = []
     state = 0
     while len(x) < n:
