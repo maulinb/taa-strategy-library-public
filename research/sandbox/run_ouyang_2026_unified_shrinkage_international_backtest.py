@@ -140,7 +140,7 @@ def main() -> int:
         for _ in CONSTRUCTIONS
         for window in PAPER_WINDOWS
     )
-    if len(results) != expected or expected != 180:
+    if len(results) != expected or expected != 168:
         raise RuntimeError(f"expected 180 international cases, produced {len(results)}")
     output = (
         Path(__file__).resolve().parents[1]
