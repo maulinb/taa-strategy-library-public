@@ -184,8 +184,9 @@ class Olympus(Algo):
     def _daily_weights(self, opens: pd.DataFrame, closes: pd.DataFrame) -> pd.DataFrame:
         """Actual portfolio weights at each next session's open.
 
-        If no signal flips, weights drift through the open-to-open return.
-        A signal computed at close t changes holdings at open t+1.
+        Core and R4 are tracked as separate sleeves. If a sleeve's state does
+        not flip, it drifts; if it flips, only that sleeve is rebalanced at
+        Open[t+1]. This avoids resetting the unaffected sleeve on every signal.
         """
         qqq = closes["QQQ"]
         rv = qqq.pct_change(fill_method=None).rolling(20, min_periods=20).std(ddof=1) * np.sqrt(252)
@@ -197,12 +198,13 @@ class Olympus(Algo):
 
         dates = closes.index[:-1]  # final date has no next open
         out = pd.DataFrame(0.0, index=dates, columns=self.ALL_ASSETS)
-        core_actual = pd.Series(self._core_base(), dtype=float)  # weights at Open[0]
+        core_actual = pd.Series(self._core_base(), dtype=float)  # sleeve weights at Open[0]
         core_target = self._core_target(False)
-        core_vol_state = False
-        r4_state = "normal"
+        core_vol_state = None
+        r4_assets = ["TQQQ", "KMLM", "GLD", "IEF"]
+        r4_actual = pd.Series(self._r4_target(False, False), dtype=float)
         r4_target = self._r4_target(False, False)
-        prior_total = pd.Series(0.0, index=self.ALL_ASSETS, dtype=float)
+        r4_state = None
 
         for i, date in enumerate(dates):
             next_date = closes.index[i + 1]
@@ -210,49 +212,56 @@ class Olympus(Algo):
             dip_now = bool(dip.loc[date]) if pd.notna(dip.loc[date]) else False
             next_r4_state = "high_vol" if hv else ("dip" if dip_now else "normal")
 
-            # Track core-only drift to evaluate the 40% TQQQ/core trim using
-            # prices available at today's close.
+            # Mark each sleeve to today's close using only today's OHLC.
             if i > 0:
-                intraday = closes.loc[date, list(self.CORE_ASSETS)].div(opens.loc[date, list(self.CORE_ASSETS)])
-                core_at_close = core_actual * intraday
+                core_intraday = closes.loc[date, list(self.CORE_ASSETS)].div(
+                    opens.loc[date, list(self.CORE_ASSETS)]
+                )
+                core_at_close = core_actual * core_intraday
                 core_at_close /= core_at_close.sum()
+
+                r4_intraday = closes.loc[date, r4_assets].div(opens.loc[date, r4_assets])
+                r4_at_close = r4_actual * r4_intraday
+                r4_at_close /= r4_at_close.sum()
             else:
                 core_at_close = core_actual.copy()
+                r4_at_close = r4_actual.copy()
 
-            # "Every other December" is anchored to even calendar years;
-            # last trading session of December, not calendar month-end day.
+            # "Every other December": assumed even years, last trading day
+            # of December (not necessarily the calendar month's final date).
             scheduled_reset = date in month_ends and date.month == 12 and date.year % 2 == 0
-            vol_flip = hv != core_vol_state
+            vol_flip = (core_vol_state is None) or (hv != core_vol_state)
             trim = (not hv) and core_at_close["TQQQ"] >= 0.40
             core_event = scheduled_reset or vol_flip or trim
             if core_event:
                 core_target = self._core_target(hv)
                 core_next_open = pd.Series(core_target, dtype=float)
             else:
-                overnight_gap = opens.loc[next_date, list(self.CORE_ASSETS)].div(closes.loc[date, list(self.CORE_ASSETS)])
-                core_next_open = core_at_close * overnight_gap
+                gap = opens.loc[next_date, list(self.CORE_ASSETS)].div(
+                    closes.loc[date, list(self.CORE_ASSETS)]
+                )
+                core_next_open = core_at_close * gap
                 core_next_open /= core_next_open.sum()
 
-            r4_event = next_r4_state != r4_state
+            r4_event = (r4_state is None) or (next_r4_state != r4_state)
             if r4_event:
                 r4_target = self._r4_target(hv, dip_now)
-
-            if i == 0 or core_event or r4_event:
-                # A state flip creates a new target, executed at Open[t+1].
-                target = pd.Series(0.0, index=self.ALL_ASSETS)
-                for asset, weight in core_target.items():
-                    target[asset] += 0.70 * weight
-                for asset, weight in r4_target.items():
-                    target[asset] += 0.30 * weight
-                out.loc[date] = target
+                r4_next_open = pd.Series(r4_target, dtype=float)
             else:
-                # No flip: do not rebalance; carry the actual portfolio weights.
-                open_rel = opens.loc[next_date, list(self.ALL_ASSETS)].div(opens.loc[date, list(self.ALL_ASSETS)])
-                drifted = prior_total * open_rel
-                out.loc[date] = drifted / drifted.sum()
+                gap = opens.loc[next_date, r4_assets].div(closes.loc[date, r4_assets])
+                r4_next_open = r4_at_close * gap
+                r4_next_open /= r4_next_open.sum()
 
-            prior_total = out.loc[date].copy()
+            # Combine sleeve weights after next-open execution/drift.
+            total = pd.Series(0.0, index=self.ALL_ASSETS)
+            for asset, weight in core_next_open.items():
+                total[asset] += 0.70 * weight
+            for asset, weight in r4_next_open.items():
+                total[asset] += 0.30 * weight
+            out.loc[date] = total
+
             core_actual = core_next_open
+            r4_actual = r4_next_open
             core_vol_state = hv
             r4_state = next_r4_state
 
