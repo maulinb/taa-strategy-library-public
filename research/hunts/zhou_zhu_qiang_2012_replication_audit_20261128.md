@@ -107,3 +107,19 @@ Interpretation: the pure-MA proxy is close to the published L=200 mean, volatili
 This does not justify tuning the GARCH window blindly. The next diagnostic run now exports m1, m2, v1, v2, v12, buy-signal fraction, and unconstrained coefficients for each lookback/gamma so the mismatch can be attributed to the conditional-variance estimator, return convention, or implementation of the no-leverage/no-short restriction. The current 2012 implementation remains **not numerically replicated**.
 
 A further reporting correction makes the strategy-specific state weights explicit: pure MA reports (0,1), fixed allocation reports (w_fixed,w_fixed), and GMA reports its optimized pair. Earlier output reused GMA coefficient fields for the pure-MA and fixed rows; do not use those mislabeled fields from the prior artifact.
+
+## Table 2 signal/return diagnostic — 2026-11-29
+
+The latest proxy panel was independently read from the successful workflow artifact and Table 2's conditional-return statistics were recomputed for the 200-day signal. This is an additional data diagnostic, not a Table 1 replication.
+
+| Measure (annualized arithmetic simple total return) | Paper Table 2 | Local proxy |
+|---|---:|---:|
+| Unconditional | 8.33% | 10.09% |
+| Buy-signal days | 12.27% | 14.18% |
+| Sell-signal days | 0.72% | 2.48% |
+
+The local proxy covers July 1926–March 2011, while the paper covers January 1926–March 2011; it also uses the documented Dow/S&P splice and reconstructed post-1962 dividends. These are plausible contributors to the level differences, but the conditional means are not close enough to treat the proxy as paper-identical.
+
+Important convention distinction: Table 2 reports market returns, whereas Equation (1) defines the GMA estimation input as continuously compounded excess returns net of the risk-free return. On the same local panel, annualized log-excess means are approximately 5.13% unconditional, 9.89% on buy days, and -3.73% on sell days. Thus the negative sell-state *excess* mean is not by itself evidence of a signal/lag bug: the paper's raw sell-state market mean (0.72%) is below the Treasury-bill return over much of the sample. The current optimizer's zero sell-state equity allocation is therefore directionally consistent with the [0,1] constraint.
+
+The unresolved discrepancy is now more narrowly about the magnitude of the buy-state allocation and resulting Table 1 risk/return, as well as exact GARCH rolling estimation. The paper reports a lower GMA mean and volatility than pure MA at L=200, gamma=4; the current proxy optimizer instead selects (sell,buy)=(0,1), making GMA identical to pure MA. Do not change the return definition to raw market returns merely to force positive sell-state equity: that would contradict Equation (1). Next compare the paper's GARCH rolling specification and the precise annualization/weight construction, and run a documented sensitivity grid only for unspecified GARCH estimation details.
