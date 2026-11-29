@@ -245,8 +245,9 @@ class TestZhouSSRN1656460(unittest.TestCase):
         out = run_conditional_factor_sensitivity(
             p, ["SentimentChange"], asset_col="DECILE_10"
         )
-        self.assertEqual(list(out.index.get_level_values("lookback")),
-                         list(PAPER_LOOKBACKS))
+        self.assertEqual(
+            list(out.index.get_level_values("lookback")), list(PAPER_LOOKBACKS)
+        )
         self.assertIn("z_mkt_SentimentChange_gamma", out.columns)
         self.assertTrue(np.isfinite(out["alpha_ann"]).all())
 
@@ -280,7 +281,9 @@ class TestZhouSSRN1656460(unittest.TestCase):
         self.assertTrue(np.isfinite(result["StateDummy_t"]))
 
         p = panel(700)
-        p["Mkt-RF"], p["SMB"], p["HML"] = market.iloc[:700].values, smb.iloc[:700].values, hml.iloc[:700].values
+        p["Mkt-RF"] = market.iloc[:700].values
+        p["SMB"] = smb.iloc[:700].values
+        p["HML"] = hml.iloc[:700].values
         p["NBER_Recession"] = state.iloc[:700].values
         out = run_state_factor_sensitivity(p, ["NBER_Recession"])
         self.assertEqual(list(out.index.get_level_values("lookback")),
