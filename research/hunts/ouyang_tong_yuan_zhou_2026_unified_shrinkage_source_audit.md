@@ -40,3 +40,12 @@ The paper prescribes a positive one-dimensional `lambda_1` maximization but does
 ## Validation gate
 
 Focused workflow `46283709538` failed at `ruff format --check` (both estimator and test file needed formatting); the actual `ruff check` step passed, and pytest was skipped. Formatting fixes are committed on main (`e5956781` estimator, `205ececd` tests). Confirm the new push-triggered workflow passes before marking the estimator test-validated. Remaining gates: validate the two archive URLs and panel shapes, run rolling paper-window backtests for both U.S. panels at 0/10/20 bps, reconcile the paper's Table 4 Sharpe ratios and Table 5 maximum shorts, inspect turnover/weight stability, and document any vintage/convention differences. Do not claim strict paper replication until published tables are matched.
+
+
+## Source inconsistency to resolve before empirical replication
+
+Section 7.1 (PDF p. 42) says all strategies use rolling windows 60/120/180/240 months, defines `Tmax = 240`, and evaluates t+1 returns for t ranging from Tmax to the final observation. However, Section 7.2 (PDF p. 43) describes the U.S. 100-portfolio out-of-sample period as July 1963–December 2025. The current Ken French Data Library lists the 100 Size/BM monthly panel from July 1926, but the 100 Size/Investment monthly panel only from July 1963. A 240-month initial estimation period cannot produce July 1963 out-of-sample returns for the Size/Investment panel from that data source. This is a paper/data-period inconsistency, not something to silently paper over. Preserve both readings in the validation report and obtain clarification or reproduce the stated Section 7.1 common-start protocol separately from the Table 4 date label.
+
+Official source metadata:
+- Size/BM monthly history: https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/Data_Library/det_100_port_sz.html
+- Size/Investment monthly history: https://mba.tuck.dartmouth.edu/pages/faculty/Ken.french/Data_Library/det_100_port_szme_inv.html
