@@ -99,3 +99,16 @@ A separate single-market replication now targets the paper's principal U.S. mark
 
 The four-state exposure estimates are directionally close to the paper's reported weights, but the OOS Sharpe ratios are materially lower; the two-state Bear exposure also differs. This is **not yet an exact empirical replication**. Next checks are the precise market-data vintage/series, trailing-return convention and date alignment, and the paper's exact benchmark/Sharpe calculation. Do not tune weights to force the published table.
 
+## Exact 18-French-portfolio experiment (Section 9 / Table 8) — 2026-11-29
+
+A separate implementation now covers the paper's 18 diversified portfolio datasets; the earlier 48-industry market-regime extension is not a substitute for this experiment.
+
+- Data builder: `data/pull_french_6376479_monthly.py`; runner: `research/sandbox/zakamulin_regime_optimal_18_datasets.py`; focused tests: `tests/test_zakamulin_regime_optimal_18_datasets.py`; workflow: `.github/workflows/zakamulin-6376479-18-datasets.yml`.
+- The 18 value-weighted datasets follow Table 1 order: Size/BM; Size/Accruals; Size/Beta; Size/Investment; Size/Net Share Issues; Size/OP; Size/Short Reversal; Size/Momentum; Size/Long Reversal; Size/Residual Variance; Size/Variance; OP/Investment; BM/OP; BM/Investment; 30 Industries; Size/BM/Investment; Size/BM/OP; Size/OP/Investment.
+- All are aligned to July 1963-December 2025. The fixed training sample is July 1963-December 1997; OOS is January 1998-December 2025.
+- **Per-asset regime detection:** the 12-month compounded excess return and 1-month excess return of each constituent portfolio determine that asset's 2-state/4-state regime. Signals at month t are applied to month t+1.
+- **Strategies:** 2-state TSM (slow signal); 2-state OPT (asset/state (m_s/q_s) exposure normalized by each asset's largest positive score and clipped at -1); 4-state DSM (slow/fast signal mix); 4-state OPT (four per-asset/state (m_s/q_s) exposures). Diversified strategy returns are the simple equal-weighted average across constituent portfolios; no extra volatility scaling is introduced.
+- The DSM mixing coefficients are asset-specific and constrained to [0,1]. The paper specifies in-sample optimization but does not fully spell out a numerical optimizer in the text; the implementation jointly optimizes the correction/rebound coefficients for each asset's unconditional in-sample Sharpe, with bull/bear coefficients immaterial because slow and fast signals agree there. This is an explicit implementation convention to verify against Table 8, not a hidden tuning step.
+- The published Table 8 average Sharpe ratios are TSM(2-state) 0.208, OPT(2-state) 0.506, DIF 0.299; DSM(4-state) 0.496, OPT(4-state) 0.628, DIF 0.132. All 18 row-level Table 8 values are encoded for direct comparison.
+
+The French library currently uses CIZ-based monthly returns from January 2025 onward, while legacy FIZ monthly returns apply through December 2024. This is the contemporary French data vintage corresponding to the paper's Dec-2025 endpoint. The French FF3 RF field is the standard one-month bill return. The full data/backtest workflow is queued; do not claim Table 8 reproduced until the artifact is inspected.
