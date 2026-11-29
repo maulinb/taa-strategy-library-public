@@ -50,6 +50,87 @@ def sample_psi_squared(mean_returns, covariance):
     return max(0.0, psi_sq)
 
 
+def ledoit_wolf_2004_covariance(sample_returns, sample_covariance=None):
+    """Ledoit-Wolf (2004) linear shrinkage used in KWZ Eqs. (33)-(34).
+
+    Target is nu*I, where nu is the mean sample eigenvalue. The intensity is
+    the paper's plug-in ratio of average squared outer-product estimation
+    error to squared distance from the target, capped at one.
+    """
+    x = np.asarray(sample_returns, dtype=float)
+    if x.ndim != 2 or x.shape[0] < 2 or not np.isfinite(x).all():
+        raise ValueError("sample_returns must be a finite 2D array with at least two rows")
+    t, n = x.shape
+    centered = x - x.mean(axis=0, keepdims=True)
+    sigma = (centered.T @ centered) / t if sample_covariance is None else _as_covariance(sample_covariance, n)
+    sigma = (sigma + sigma.T) / 2.0
+    nu = float(np.trace(sigma) / n)
+    target = nu * np.eye(n)
+    distance_sq = float(np.sum((sigma - target) ** 2))
+    if distance_sq <= np.finfo(float).eps:
+        return sigma.copy(), 0.0
+    errors = np.einsum("ti,tj->tij", centered, centered) - sigma
+    numerator = float(np.sum(errors ** 2) / (t * t))
+    intensity = float(np.clip(numerator / distance_sq, 0.0, 1.0))
+    shrunk = (1.0 - intensity) * sigma + intensity * target
+    return (shrunk + shrunk.T) / 2.0, intensity
+
+
+def risky_only_two_fund_weights_with_covariance(mean_returns, sample_covariance,
+                                                 portfolio_covariance,
+                                                 risk_aversion=3.0,
+                                                 sample_size=None):
+    """KWZ optimal-combining weights using a supplied covariance estimator.
+
+    The combining coefficient is still estimated from the sample covariance
+    as specified in KWZ Eq. (43); only the GMV and zero-investment directions
+    use the Ledoit-Wolf covariance estimate.
+    """
+    mu = _as_vector(mean_returns, "mean_returns")
+    sample_sigma = _as_covariance(sample_covariance, mu.size)
+    sigma = _as_covariance(portfolio_covariance, mu.size)
+    t = int(sample_size if sample_size is not None else 0)
+    if t <= mu.size + 3:
+        raise ValueError("sample_size must satisfy T > N + 3")
+    ones = np.ones(mu.size, dtype=float)
+    inv_one = np.linalg.solve(sigma, ones)
+    denom = float(ones @ inv_one)
+    if denom <= 0 or not np.isfinite(denom):
+        raise ValueError("invalid GMV normalization")
+    w_g = inv_one / denom
+    mu_g = float(w_g @ mu)
+    inv_signal = np.linalg.solve(sigma, mu - mu_g * ones)
+    w_z = inv_signal - w_g * float(ones @ inv_signal)
+    psi_hat_sq = sample_psi_squared(mu, sample_sigma)
+    psi_a_sq = adjusted_psi_squared(psi_hat_sq, t, mu.size)
+    scale = optimal_combining_coefficient(t, mu.size, risk_aversion, psi_a_sq)
+    return pd.Series(w_g + scale * w_z, index=range(mu.size), name="weight")
+
+
+def rolling_ro2f_weights_lw2004(returns, window=120, risk_aversion=3.0):
+    """Causal rolling KWZ optimal-combining rule with LW(2004) covariance."""
+    if not isinstance(returns, pd.DataFrame) or returns.empty:
+        raise TypeError("returns must be a non-empty DataFrame")
+    if not returns.columns.is_unique or not returns.index.is_unique:
+        raise ValueError("returns must have unique columns and index")
+    if window <= returns.shape[1] + 3:
+        raise ValueError("window must exceed N + 3 for the paper coefficient")
+    values = returns.astype(float)
+    if not np.isfinite(values.to_numpy()).all():
+        raise ValueError("returns must be complete and finite; align data before calling")
+    out = np.full(values.shape, np.nan, dtype=float)
+    for i in range(window - 1, len(values)):
+        sample = values.iloc[i - window + 1 : i + 1].to_numpy(dtype=float)
+        mu = sample.mean(axis=0)
+        cov = np.cov(sample, rowvar=False, ddof=0)
+        shrunk, _ = ledoit_wolf_2004_covariance(sample, cov)
+        out[i, :] = risky_only_two_fund_weights_with_covariance(
+            mu, cov, shrunk, risk_aversion=risk_aversion,
+            sample_size=window
+        ).to_numpy()
+    return pd.DataFrame(out, index=values.index, columns=values.columns)
+
+
 def adjusted_psi_squared(psi_hat_sq, sample_size, n_assets):
     """Kan-Zhou adjusted estimator of psi^2 (paper Eq. 23).
 
