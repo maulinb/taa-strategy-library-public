@@ -9,6 +9,15 @@ and diversified returns are equal-weighted across constituent portfolios.
 from __future__ import annotations
 
 from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+# Direct execution (python research/sandbox/...) puts only this script's
+# directory at sys.path[0]. Prepend the repository root before importing the
+# local data package so an unrelated installed package named "data" cannot
+# shadow data/ensure_cache.py. This keeps the script Spyder/direct-run friendly.
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 import numpy as np
 import pandas as pd
@@ -17,7 +26,6 @@ from scipy.optimize import minimize
 from data.ensure_cache import ensure_cache
 from data.pull_french_6376479_monthly import DATASETS as FRENCH_DATASETS
 
-ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = ROOT / "data"
 RESULTS_DIR = Path(__file__).resolve().parent / "results"
 
