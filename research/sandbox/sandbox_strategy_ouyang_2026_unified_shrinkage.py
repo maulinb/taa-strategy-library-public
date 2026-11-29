@@ -1,0 +1,257 @@
+"""Ouyang et al. (2026) unified shrinkage portfolio construction.
+
+Paper: "Unified Shrinkage for High-Dimensional Portfolio Choice", SSRN 6959079.
+Implements the feasible covariance, Unified, and Unified-Cov rules in Sections
+5.2-5.3 (Eqs. 26-31). These are monthly mean-variance portfolio estimators,
+not market-timing signals. Returns passed to the estimator must be excess
+returns. The returned risky weights are scaled to the paper's 4% target
+volatility by default.
+
+Numerical convention: the paper states a one-dimensional maximization over
+lambda_1 > 0 but does not prescribe a finite search interval. We search a
+broad log-grid relative to average sample variance and refine around the best
+grid point. This search convention is exposed in diagnostics and is not
+claimed to be a paper-specified parameter.
+"""
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+from scipy.optimize import minimize_scalar
+
+
+def _validate_returns(sample_returns: pd.DataFrame | np.ndarray) -> np.ndarray:
+    x = np.asarray(sample_returns, dtype=float)
+    if x.ndim != 2 or x.shape[0] < 3 or x.shape[1] < 2:
+        raise ValueError("sample_returns must be a 2D T-by-N array with T>=3 and N>=2")
+    if not np.isfinite(x).all():
+        raise ValueError("sample_returns must contain only finite excess returns")
+    return x
+
+
+def _sample_moments(sample_returns: pd.DataFrame | np.ndarray):
+    x = _validate_returns(sample_returns)
+    mu = x.mean(axis=0)
+    centered = x - mu
+    sigma = centered.T @ centered / (len(x) - 1)
+    sigma = (sigma + sigma.T) / 2.0
+    return x, mu, sigma
+
+
+def _lambda_components(mu: np.ndarray, sigma: np.ndarray, lam: float, t: int):
+    """Return the paper's m-hat and K-hat matrices at a fixed lambda_1."""
+    n = len(mu)
+    if not np.isfinite(lam) or lam <= 0:
+        raise ValueError("covariance shrinkage lambda must be positive")
+    a = sigma + lam * np.eye(n)
+    try:
+        inv_mu = np.linalg.solve(a, mu)
+        inv_one = np.linalg.solve(a, np.ones(n))
+    except np.linalg.LinAlgError as exc:
+        raise ValueError("regularized covariance solve failed") from exc
+
+    zeta = float(np.trace(np.linalg.solve(a, sigma)) / t)
+    if not np.isfinite(zeta) or zeta >= 1.0:
+        raise ValueError("invalid finite-sample zeta; increase covariance shrinkage")
+    correction = 1.0 - zeta
+    s_inv_mu = sigma @ inv_mu
+    s_inv_one = sigma @ inv_one
+    inv_s_inv_mu = np.linalg.solve(a, s_inv_mu)
+    inv_s_inv_one = np.linalg.solve(a, s_inv_one)
+    one = np.ones(n)
+
+    m = np.array([
+        float(mu @ inv_mu - zeta / correction),
+        float(one @ inv_mu),
+        float(one @ mu / n),
+    ])
+    k11 = float(mu @ inv_s_inv_mu) / correction**2
+    k12 = float(one @ inv_s_inv_mu) / correction**2
+    k22 = float(one @ inv_s_inv_one) / correction**2
+    k13 = float(one @ s_inv_mu) / (n * correction)
+    k23 = float(one @ s_inv_one) / (n * correction)
+    k33 = float(one @ sigma @ one) / n**2
+    k = np.array([
+        [k11, k12, k13],
+        [k12, k22, k23],
+        [k13, k23, k33],
+    ])
+    k = (k + k.T) / 2.0
+    return m, k, zeta
+
+
+def _covariance_objective(mu: np.ndarray, sigma: np.ndarray, lam: float, t: int):
+    n = len(mu)
+    a = sigma + lam * np.eye(n)
+    inv_mu = np.linalg.solve(a, mu)
+    zeta = float(np.trace(np.linalg.solve(a, sigma)) / t)
+    if not np.isfinite(zeta) or zeta >= 1.0:
+        return -np.inf
+    correction = 1.0 - zeta
+    numerator = float(mu @ inv_mu - zeta / correction)
+    variance = float(mu @ sigma @ inv_mu) / correction**2
+    if variance <= 0.0 or not np.isfinite(variance):
+        return -np.inf
+    return numerator / np.sqrt(variance)
+
+
+def _select_covariance_lambda(mu, sigma, t, grid_size=121):
+    """Maximize the Eq. (28) sample analogue over positive ridge intensity."""
+    scale = float(np.trace(sigma) / len(mu))
+    if not np.isfinite(scale) or scale <= 0:
+        raise ValueError("sample covariance has non-positive average variance")
+    log_grid = np.linspace(np.log(scale * 1e-7), np.log(scale * 1e4), grid_size)
+    values = np.array([
+        _covariance_objective(mu, sigma, float(np.exp(v)), t) for v in log_grid
+    ])
+    if not np.isfinite(values).any():
+        raise ValueError("no finite covariance-shrinkage objective on search grid")
+    best = int(np.nanargmax(values))
+    lo = float(log_grid[max(0, best - 1)])
+    hi = float(log_grid[min(grid_size - 1, best + 1)])
+    if lo == hi:
+        log_lambda = float(log_grid[best])
+    else:
+        result = minimize_scalar(
+            lambda z: -_covariance_objective(mu, sigma, float(np.exp(z)), t),
+            bounds=(lo, hi),
+            method="bounded",
+            options={"xatol": 1e-8, "maxiter": 200},
+        )
+        log_lambda = float(result.x) if result.success else float(log_grid[best])
+    lam = float(np.exp(log_lambda))
+    return lam, _covariance_objective(mu, sigma, lam, t)
+
+
+def unified_shrinkage_weights(
+    sample_returns: pd.DataFrame | np.ndarray,
+    *,
+    method: str = "unified_cov",
+    target_volatility: float | None = 0.04,
+    covariance_grid_size: int = 121,
+    return_diagnostics: bool = False,
+):
+    """Estimate paper portfolio weights from a trailing window of excess returns.
+
+    Parameters
+    ----------
+    sample_returns:
+        T x N matrix of decimal excess returns, ending at the decision date.
+    method:
+        "covariance", "unified", "unified_cov", or corresponding *_raw variants.
+        The projected Unified and Unified-Cov methods impose lambda_2,lambda_3>=0.
+    target_volatility:
+        Scale the risky sleeve so w' Sigma_hat w equals target_volatility**2.
+        Use None to return the unscaled (scale-invariant) paper weights.
+    """
+    x, mu, sigma = _sample_moments(sample_returns)
+    t, n = x.shape
+    method = method.lower()
+    allowed = {"covariance", "unified", "unified_raw", "unified_cov", "unified_cov_raw"}
+    if method not in allowed:
+        raise ValueError(f"method must be one of {sorted(allowed)}")
+    if target_volatility is not None and (
+        not np.isfinite(target_volatility) or target_volatility <= 0
+    ):
+        raise ValueError("target_volatility must be positive or None")
+
+    lam1, covariance_score = _select_covariance_lambda(
+        mu, sigma, t, grid_size=covariance_grid_size
+    )
+    if method == "covariance":
+        lam2 = lam3 = 0.0
+    else:
+        if method in {"unified", "unified_raw"}:
+            # Eq. (29): choose lambda_1 by maximizing m' K^{-1} m.
+            scale = float(np.trace(sigma) / n)
+            log_grid = np.linspace(np.log(scale * 1e-7), np.log(scale * 1e4), covariance_grid_size)
+            scores = []
+            for log_lam in log_grid:
+                try:
+                    m, k, _ = _lambda_components(mu, sigma, float(np.exp(log_lam)), t)
+                    scores.append(float(m @ np.linalg.solve(k, m)))
+                except (ValueError, np.linalg.LinAlgError):
+                    scores.append(-np.inf)
+            if not np.isfinite(scores).any():
+                raise ValueError("unified shrinkage objective is not finite")
+            best = int(np.nanargmax(scores))
+            lo = float(log_grid[max(0, best - 1)])
+            hi = float(log_grid[min(len(log_grid) - 1, best + 1)])
+            if lo < hi:
+                result = minimize_scalar(
+                    lambda z: -_unified_score(mu, sigma, float(np.exp(z)), t),
+                    bounds=(lo, hi), method="bounded",
+                    options={"xatol": 1e-8, "maxiter": 200},
+                )
+                lam1 = float(np.exp(result.x)) if result.success else float(np.exp(log_grid[best]))
+            else:
+                lam1 = float(np.exp(log_grid[best]))
+        # Unified-Cov uses the covariance-only lambda selected by Eq. (28).
+        m, k, zeta = _lambda_components(mu, sigma, lam1, t)
+        try:
+            u = np.linalg.solve(k, m)
+        except np.linalg.LinAlgError as exc:
+            raise ValueError("unified component-combination matrix is singular") from exc
+        if not np.isfinite(u).all() or abs(float(u[0])) < 1e-12:
+            raise ValueError("unified first component is too close to zero")
+        lam2 = float(u[1] / u[0])
+        lam3 = float(u[2] / u[0])
+        if method in {"unified", "unified_cov"}:
+            lam2 = max(lam2, 0.0)
+            lam3 = max(lam3, 0.0)
+
+    a = sigma + lam1 * np.eye(n)
+    weights = np.linalg.solve(a, mu + lam2 * np.ones(n)) + lam3 / n
+    variance = float(weights @ sigma @ weights)
+    if not np.isfinite(variance) or variance <= 1e-16:
+        raise ValueError("estimated portfolio has non-positive or invalid variance")
+    scale = 1.0 if target_volatility is None else float(target_volatility / np.sqrt(variance))
+    weights = weights * scale
+    result = pd.Series(weights, index=(sample_returns.columns if isinstance(sample_returns, pd.DataFrame) else range(n)), dtype=float)
+    diagnostics = {
+        "method": method,
+        "lambda_1": lam1,
+        "lambda_2": lam2,
+        "lambda_3": lam3,
+        "covariance_objective": covariance_score,
+        "zeta": _lambda_components(mu, sigma, lam1, t)[2],
+        "sample_size": t,
+        "n_assets": n,
+        "n_over_t": n / t,
+        "target_volatility": target_volatility,
+        "estimated_volatility": float(np.sqrt(weights.to_numpy() @ sigma @ weights.to_numpy())),
+        "gross_exposure": float(np.abs(weights).sum()),
+        "net_risky_exposure": float(weights.sum()),
+        "max_short_weight": float(max(0.0, -weights.min())),
+    }
+    return (result, diagnostics) if return_diagnostics else result
+
+
+def _unified_score(mu, sigma, lam, t):
+    m, k, _ = _lambda_components(mu, sigma, lam, t)
+    return float(m @ np.linalg.solve(k, m))
+
+
+def rolling_unified_shrinkage_weights(
+    excess_returns: pd.DataFrame,
+    *,
+    window: int = 120,
+    method: str = "unified_cov",
+    target_volatility: float | None = 0.04,
+):
+    """Month-end decision weights from trailing data, with no forward inputs."""
+    if not isinstance(excess_returns, pd.DataFrame):
+        raise TypeError("excess_returns must be a DataFrame")
+    if window < 3 or len(excess_returns) < window:
+        raise ValueError("window must be >=3 and no longer than the return panel")
+    if excess_returns.isna().any().any():
+        raise ValueError("excess_returns must be complete; align/drop missing rows first")
+    rows = []
+    for end in range(window - 1, len(excess_returns)):
+        sample = excess_returns.iloc[end - window + 1 : end + 1]
+        rows.append(unified_shrinkage_weights(
+            sample, method=method, target_volatility=target_volatility
+        ))
+    out = pd.DataFrame(rows, index=excess_returns.index[window - 1 :], columns=excess_returns.columns)
+    out.index.name = excess_returns.index.name
+    return out
