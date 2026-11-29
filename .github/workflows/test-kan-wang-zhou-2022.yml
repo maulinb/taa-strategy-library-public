@@ -61,14 +61,17 @@ jobs:
         run: |
           python - <<'PY'
           from research.sandbox.kan_wang_zhou_2022_algo import KanWangZhou2022
-          for bps in (10, 20, 50):
-              result = KanWangZhou2022.from_registry(
-                  "kwz_ro2f_h120", transaction_cost_bps=bps
-              ).run()
-              x = result.excess_ret
-              cer = x.mean() - 1.5 * x.var()
-              sr = x.mean() / x.std()
-              print(f"{bps} bps: monthly CER={cer:.5f}, monthly SR={sr:.4f}")
+          for mode in ("kwz_ro2f_h120", "kwz_ro2f_h240"):
+              for bps in (10, 20, 50):
+                  result = KanWangZhou2022.from_registry(
+                      mode, transaction_cost_bps=bps
+                  ).run()
+                  assert (result.transaction_costs >= -1e-12).all()
+                  assert result.transaction_costs.sum() > 0
+                  x = result.excess_ret
+                  cer = x.mean() - 1.5 * x.var()
+                  sr = x.mean() / x.std()
+                  print(f"{mode}, {bps} bps: monthly CER={cer:.5f}, monthly SR={sr:.4f}")
           PY
 
       - name: Print paper-period performance diagnostics
