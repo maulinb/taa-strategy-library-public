@@ -11,9 +11,12 @@ from research.sandbox.ouyang_2026_unified_shrinkage_algo import (
     DATASETS,
     PAPER_COSTS_BPS,
     PAPER_WINDOWS,
+    PAPER_OOS_START,
+    PAPER_OOS_END,
     _apply_costs,
     load_returns,
     paper_turnover,
+    turnover_for_holding_returns,
 )
 from research.sandbox.sandbox_strategy_ouyang_2026_unified_shrinkage import (
     rolling_unified_shrinkage_weights,
@@ -107,11 +110,15 @@ def main() -> int:
             for method, weights in candidates.items():
                 applied = weights.shift(1)
                 gross_excess = (applied * excess).sum(axis=1, min_count=1).dropna()
+                gross_excess = gross_excess.loc[PAPER_OOS_START:PAPER_OOS_END]
                 gross_total = rf.loc[gross_excess.index] + gross_excess
                 turnover = paper_turnover(total, excess, weights, rf)
-                max_short = float((-weights.min(axis=1)).clip(lower=0.0).max())
-                mean_gross = float(weights.abs().sum(axis=1).mean())
-                max_gross = float(weights.abs().sum(axis=1).max())
+                applied_turnover = turnover_for_holding_returns(turnover, gross_total.index)
+                first_oos_decision = gross_total.index.min() - pd.offsets.MonthEnd(1)
+                oos_weights = weights.loc[first_oos_decision:PAPER_OOS_END]
+                max_short = float((-oos_weights.min(axis=1)).clip(lower=0.0).max())
+                mean_gross = float(oos_weights.abs().sum(axis=1).mean())
+                max_gross = float(oos_weights.abs().sum(axis=1).max())
                 for cost_bps in PAPER_COSTS_BPS:
                     net, costs = _apply_costs(gross_total, turnover, cost_bps)
                     metrics = _metrics(net, rf)
@@ -124,8 +131,8 @@ def main() -> int:
                         "oos_start": str(net.index.min().date()),
                         "oos_end": str(net.index.max().date()),
                         **metrics,
-                        "mean_l1_turnover": float(turnover.mean()),
-                        "annual_l1_turnover": float(turnover.mean() * 12.0),
+                        "mean_l1_turnover": float(applied_turnover.mean()),
+                        "annual_l1_turnover": float(applied_turnover.mean() * 12.0),
                         "max_short_weight": max_short,
                         "mean_gross_exposure": mean_gross,
                         "max_gross_exposure": max_gross,
