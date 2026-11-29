@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""Deterministic unit tests for Olympus signals and next-open timing."""
+import os
+import sys
+import unittest
+
+import numpy as np
+import pandas as pd
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+from strategy_olympus import Olympus
+
+
+class TestOlympus(unittest.TestCase):
+    def test_volatility_hysteresis(self):
+        rv = pd.Series([0.20, 0.36, 0.30, 0.26, 0.24, 0.30, 0.36])
+        got = Olympus._volatility_state(rv).tolist()
+        self.assertEqual(got, [False, True, True, True, False, False, True])
+
+    def test_core_weights_sum_and_no_short(self):
+        for trimmed in (False, True):
+            for high in (False, True):
+                w = Olympus._core_target(trimmed, high)
+                self.assertAlmostEqual(sum(w.values()), 1.0)
+                self.assertTrue(all(v >= 0 for v in w.values()))
+        self.assertAlmostEqual(Olympus._core_target(True, False)["TQQQ"], 0.20)
+        self.assertAlmostEqual(Olympus._core_target(True, False)["AVUV"], 0.25)
+
+    def test_r4_states(self):
+        normal = Olympus._r4_target(False, False)
+        high = Olympus._r4_target(True, True)  # high-vol priority
+        dip = Olympus._r4_target(False, True)
+        self.assertAlmostEqual(normal["TQQQ"], 1/3)
+        self.assertAlmostEqual(high["TQQQ"], 0.0)
+        self.assertAlmostEqual(high["IEF"], 1/3)
+        self.assertAlmostEqual(dip["TQQQ"], 0.5)
+        for w in (normal, high, dip):
+            self.assertAlmostEqual(sum(w.values()), 1.0)
+
+    def test_close_signal_applies_after_next_open(self):
+        idx = pd.bdate_range("2024-01-01", periods=230)
+        tickers = list(Olympus.ALL_ASSETS) + ["QQQ"]
+        cols = pd.MultiIndex.from_product([tickers, ["open", "high", "low", "close", "volume"]])
+        data = pd.DataFrame(index=idx, columns=cols, dtype=float)
+        for ticker in tickers:
+            base = 100.0 + np.arange(len(idx)) * 0.02
+            for field in ["open", "high", "low", "close"]:
+                data[(ticker, field)] = base
+            data[(ticker, "volume")] = 1_000_000
+        # Distinct opens prove X is open-to-open, not close-to-close.
+        for ticker in tickers:
+            data[(ticker, "open")] = data[(ticker, "close")] * 0.99
+        algo = Olympus()
+        res = algo.run_daily_direct(data)
+        expected = data[("TQQQ", "open")].shift(-1).div(data[("TQQQ", "open")]).iloc[:-1]
+        pd.testing.assert_series_equal(res.X["TQQQ"], expected, check_names=False)
+        self.assertEqual(res.execution, "signal_close_to_next_session_open; open_to_open_returns")
+        self.assertTrue(np.allclose(res.B.sum(axis=1), 1.0))
+
+
+if __name__ == "__main__":
+    unittest.main()
