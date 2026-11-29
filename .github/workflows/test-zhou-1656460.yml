@@ -9,7 +9,9 @@ on:
       - "research/sandbox/sandbox_strategy_zhou_ssrn1656460.py"
       - "research/sandbox/prepare_zhou_ssrn1656460_size_proxy.py"
       - "research/sandbox/prepare_zhou_ssrn1656460_crsp_volatility_deciles.py"
+      - "research/sandbox/prepare_zhou_ssrn1656460_conditional_factors.py"
       - "tests/test_zhou_ssrn1656460_sandbox.py"
+      - "tests/test_zhou_ssrn1656460_conditional_data.py"
       - "tests/test_zhou_ssrn1656460_size_proxy.py"
       - ".github/workflows/test-zhou-1656460.yml"
   pull_request:
@@ -19,7 +21,9 @@ on:
       - "research/sandbox/sandbox_strategy_zhou_ssrn1656460.py"
       - "research/sandbox/prepare_zhou_ssrn1656460_size_proxy.py"
       - "research/sandbox/prepare_zhou_ssrn1656460_crsp_volatility_deciles.py"
+      - "research/sandbox/prepare_zhou_ssrn1656460_conditional_factors.py"
       - "tests/test_zhou_ssrn1656460_sandbox.py"
+      - "tests/test_zhou_ssrn1656460_conditional_data.py"
       - "tests/test_zhou_ssrn1656460_size_proxy.py"
       - ".github/workflows/test-zhou-1656460.yml"
 
@@ -41,7 +45,11 @@ jobs:
       - name: Install focused dependencies
         run: python -m pip install --disable-pip-version-check numpy pandas pyarrow pytest statsmodels scipy cvxopt pandas_datareader tqdm
       - name: Run Zhou SSRN 1656460 tests
-        run: python -m pytest tests/test_zhou_ssrn1656460_sandbox.py tests/test_zhou_ssrn1656460_size_proxy.py -q
+        run: |
+          python -m pytest \
+            tests/test_zhou_ssrn1656460_sandbox.py \
+            tests/test_zhou_ssrn1656460_size_proxy.py \
+            tests/test_zhou_ssrn1656460_conditional_data.py -q
 
   build-size-proxy:
     runs-on: ubuntu-latest
@@ -63,6 +71,35 @@ jobs:
           path: research/sandbox/data/ssrn_1656460_size_proxy.csv
           if-no-files-found: error
 
+  build-conditional-predictors:
+    runs-on: ubuntu-latest
+    needs: [build-size-proxy, build-conditional-predictors]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download daily size-proxy calendar
+        uses: actions/download-artifact@v4
+        with:
+          name: zhou-1656460-french-size-proxy
+          path: research/sandbox/data
+      - name: Install public predictor dependencies
+        run: python -m pip install --disable-pip-version-check numpy pandas openpyxl pyarrow requests
+      - name: Download public predictors and align to daily calendar
+        env:
+          TAA_OFFLINE: "0"
+        run: python research/sandbox/prepare_zhou_ssrn1656460_conditional_factors.py
+      - name: Upload conditional predictor panel and provenance
+        uses: actions/upload-artifact@v4
+        with:
+          name: zhou-1656460-conditional-predictors
+          path: |
+            research/sandbox/data/zhou_1656460_conditional_predictors.csv
+            research/sandbox/data/zhou_1656460_conditional_predictors_metadata.json
+          if-no-files-found: error
+          retention-days: 90
+
   proxy-backtest:
     runs-on: ubuntu-latest
     needs: build-size-proxy
@@ -75,6 +112,11 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: zhou-1656460-french-size-proxy
+          path: research/sandbox/data
+      - name: Download conditional predictor panel
+        uses: actions/download-artifact@v4
+        with:
+          name: zhou-1656460-conditional-predictors
           path: research/sandbox/data
       - name: Install backtest dependencies
         run: python -m pip install --disable-pip-version-check numpy pandas statsmodels scipy cvxopt pandas_datareader tqdm
