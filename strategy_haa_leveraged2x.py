@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""BestFolio-style HAA Leveraged 2x ETF-substitution variant.
+
+The HAA G9/T4 signal is unchanged. Each selected holding is executed in its
+real 2x daily-reset ETF where one exists, at the same capital weight; assets
+without a suitable 2x product (notably DBC and cash BIL) remain 1x.
+No synthetic pre-inception leveraged returns are manufactured.
+"""
+import pandas as pd
+from strategy_haa3 import HybridAssetAllocation
+
+DATA_SOURCES = {
+    "yahoo": [
+        "BIL", "DBC", "EET", "EFO", "IEF", "IWM", "QQQ", "SPY", "SSO",
+        "TIP", "TLT", "UBT", "UWM", "URE", "UST", "VEA", "VNQ", "VWO",
+        "QLD",
+    ],
+    "fmp": [], "fred": [], "parquet": [], "csv": [],
+}
+
+HAA_2X_MAP = {
+    "SPY": "SSO",
+    "QQQ": "QLD",
+    "IWM": "UWM",
+    "VEA": "EFO",
+    "VWO": "EET",
+    "VNQ": "URE",
+    "IEF": "UST",
+    "TLT": "UBT",
+}
+
+HAA_LEVERAGED2X_MODE_REGISTRY = {
+    "haa_leveraged_2x": {
+        "label": "HAA Leveraged 2x (real ETF substitutions)",
+        "base_mode": "BestFolio HAA G9/T4",
+        "leverage": 2.0,
+    }
+}
+MODE_REGISTRY = HAA_LEVERAGED2X_MODE_REGISTRY
+MODES = {"HAALeveraged2x": list(HAA_LEVERAGED2X_MODE_REGISTRY)}
+
+
+def _execute_2x(base_weights, mapping=None):
+    """Replace each eligible 1x holding with its 2x ETF at the same weight."""
+    mapping = HAA_2X_MAP if mapping is None else mapping
+    out = {}
+    for asset, weight in base_weights.items():
+        if pd.isna(weight) or float(weight) <= 0:
+            continue
+        ticker = mapping.get(asset, asset)
+        out[ticker] = out.get(ticker, 0.0) + float(weight)
+    total = sum(out.values())
+    if total > 0 and abs(total - 1.0) > 1e-10:
+        raise RuntimeError(f"2x execution weights sum to {total}, not 1")
+    return out
+
+
+class HAALeveraged2x(HybridAssetAllocation):
+    """HAA G9/T4 with 2x ETF execution substitutions."""
+
+    @classmethod
+    def from_registry(cls, mode="haa_leveraged_2x", **kwargs):
+        key = mode.lower()
+        if key not in HAA_LEVERAGED2X_MODE_REGISTRY:
+            raise ValueError(f"Unknown HAA 2x mode: {mode}")
+        return cls(mode=key, **kwargs)
+
+    def __init__(self, mode="haa_leveraged_2x", **kwargs):
+        if mode not in HAA_LEVERAGED2X_MODE_REGISTRY:
+            raise ValueError(f"Unknown HAA 2x mode: {mode}")
+        self.base_offensive = [
+            "SPY", "QQQ", "IWM", "VEA", "VWO", "VNQ", "DBC", "IEF", "TLT"
+        ]
+        self.base_defensive = ["BIL", "IEF"]
+        super().__init__(
+            offensive_assets=self.base_offensive,
+            defensive_assets=self.base_defensive,
+            canary_assets=["TIP"],
+            non_investable_assets=["TIP"],
+            top_offensive=4,
+            mode=mode,
+            config={
+                "tickers": {"cash_like_preferred": "BIL"},
+                "citation": "BestFolio HAA standard G9/T4 with Leveraged 2x execution",
+            },
+            **kwargs,
+        )
+        self.investable = sorted(set(
+            [HAA_2X_MAP.get(a, a) for a in self.base_offensive + self.base_defensive]
+        ))
+        self.PANEL_UNIVERSE = set(self.full_universe) | set(self.investable)
+
+    def _compute_monthly_weights_haa(self, prices_daily):
+        base = super()._compute_monthly_weights_haa(prices_daily)
+        out = pd.DataFrame(0.0, index=base.index, columns=self.investable)
+        for date, row in base.iterrows():
+            for ticker, weight in _execute_2x(row).items():
+                out.loc[date, ticker] = weight
+        return out
+
+
+if __name__ == "__main__":
+    print("HAALeveraged2x:", HAALeveraged2x.from_registry())
