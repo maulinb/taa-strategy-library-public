@@ -25,11 +25,11 @@ The existing Kan–Wang–Zhou (2022) risky-only optimal-combining implementatio
 
 ## New implementation committed to main
 
-- `research/sandbox/sandbox_strategy_ouyang_2026_unified_shrinkage.py`: covariance, full Unified, Unified-Raw, Unified-Cov, and Unified-Cov-Raw estimators; target-volatility scaling; N>T support for covariance-regularized modes.
+- `research/sandbox/sandbox_strategy_ouyang_2026_unified_shrinkage.py`: mean-only, weight-only, covariance-only, full Unified, Unified-Raw, Unified-Cov, and Unified-Cov-Raw estimators; target-volatility scaling; N>T support for covariance-regularized modes. Mean-only and weight-only correctly require N<T.
 - `research/sandbox/ouyang_2026_unified_shrinkage_algo.py`: rolling monthly Algo wrapper; weights estimated through month t are applied to t+1; RF residual sleeve; drift-aware L1 turnover and transaction-cost accounting.
 - `data/pull_french_ouyang_2026.py`: downloads the 100 monthly U.S. Size/BM and Size/Investment portfolio panels from Ken French's Data Library.
 - `data/ensure_cache.py`: registers both source caches.
-- `tests/test_ouyang_2026_unified_shrinkage.py`: mathematical, N>T, target-volatility, projection, and no-lookahead tests.
+- `tests/test_ouyang_2026_unified_shrinkage.py`: equation-level m/K and one-channel tuning checks, N>T, target-volatility, projection, and no-lookahead tests.
 - `.github/workflows/test-ouyang-2026-unified-shrinkage.yml`: focused tests and strict changed-file Ruff checks.
 - `docs/research/ouyang_2026_unified_shrinkage_rule_sheet.md`: equation and empirical-design audit.
 
