@@ -3,7 +3,7 @@
 **Paper:** Jialin Ouyang, Han Tong, Ming Yuan, Guofu Zhou, and Jason Zhou, “Unified Shrinkage for High-Dimensional Portfolio Choice,” SSRN 6959079, 94 pages. Primary user-supplied PDF: `ssrn-6959079.pdf` (June 20, 2026 cover date).
 
 **Audit date:** 2026-11-29  
-**Status:** Primary source recovered; paper equations extracted; first sandbox estimator, rolling Algo wrapper, French 100-portfolio data builder, tests, and focused workflow committed. The first focused workflow reached Ruff and failed because formatting was not clean; subsequent changes fixed formatting and the data-builder import path. Further commits corrected the Eq. (25) numerator, added direct equation tests for mean/weight and m/K, enforced the 240-month common warm-up, added FF3 cache building, built a 36-case U.S. rolling backtest grid, and added drift-aware turnover/next-month-cost timing tests. As of the latest check, focused run `46285328164` and Code Quality run `46285328158` were still queued; no passing pytest/CI result or empirical performance claim is confirmed.
+**Status:** Primary source recovered; paper equations extracted; first sandbox estimator, rolling Algo wrapper, French 100-portfolio data builder, tests, and focused workflow committed. The first focused workflow reached Ruff and failed because formatting was not clean; subsequent changes fixed formatting and the data-builder import path. Further commits corrected the Eq. (25) numerator, added direct equation tests for mean/weight and m/K, enforced the 240-month common warm-up, added FF3 cache building, built a 72-case U.S. rolling backtest grid, and added drift-aware turnover/next-month-cost timing tests. As of the latest check, focused run `46285328164` and Code Quality run `46285328158` were still queued; no passing pytest/CI result or empirical performance claim is confirmed.
 
 ## Source recovery
 
@@ -41,7 +41,7 @@ The paper prescribes a positive one-dimensional `lambda_1` maximization but does
 
 ## Validation gate
 
-Focused workflow `46283709538` failed at `ruff format --check`; formatting fixes and follow-up equation corrections are committed on main. The latest focused run `46285328164` (commit `d56cefdb`) and Code Quality run `46285328158` were still queued at the latest poll. The focused workflow builds both 100-portfolio panels plus French FF3, smoke-tests the rolling Algo and costs, runs the estimator tests, runs the 36-case U.S. rolling grid, uploads the CSV artifact, and smoke-tests both 100-asset inputs. A later formatting-only commit `a78f9a63` and audit/progress updates were subsequently pushed; their CI runs also need to complete. Do not mark the estimator test-validated until a green focused run is observed. Remaining gates: validate the two archive URLs and panel shapes, run rolling paper-window backtests for both U.S. panels at 0/10/20 bps, reconcile the paper's Table 4 Sharpe ratios and Table 5 maximum shorts, inspect turnover/weight stability, and document any vintage/convention differences. Do not claim strict paper replication until published tables are matched.
+Focused workflow `46283709538` failed at `ruff format --check`; formatting fixes and follow-up equation corrections are committed on main. The latest focused run `46285328164` (commit `d56cefdb`) and Code Quality run `46285328158` were still queued at the latest poll. The focused workflow builds both 100-portfolio panels plus French FF3, smoke-tests the rolling Algo and costs, runs the estimator tests, runs the 72-case U.S. rolling grid, uploads the CSV artifact, and smoke-tests both 100-asset inputs. A later formatting-only commit `a78f9a63` and audit/progress updates were subsequently pushed; their CI runs also need to complete. Do not mark the estimator test-validated until a green focused run is observed. Remaining gates: validate the two archive URLs and panel shapes, run rolling paper-window backtests for both U.S. panels at 0/10/20 bps, reconcile the paper's Table 4 Sharpe ratios and Table 5 maximum shorts, inspect turnover/weight stability, and document any vintage/convention differences. Do not claim strict paper replication until published tables are matched.
 
 
 ## Source inconsistency to resolve before empirical replication
@@ -51,3 +51,8 @@ Section 7.1 (PDF p. 42) says all strategies use rolling windows 60/120/180/240 m
 Official source metadata:
 - Size/BM monthly history: https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/Data_Library/det_100_port_sz.html
 - Size/Investment monthly history: https://mba.tuck.dartmouth.edu/pages/faculty/Ken.french/Data_Library/det_100_port_szme_inv.html
+
+
+## Grid-count correction — 2026-11-29
+
+The executable runner iterates over 2 U.S. panels × 4 estimation windows × 3 methods (`covariance`, `unified`, `unified_cov`) × 3 transaction-cost levels (0/10/20 bps), for **72 combinations**. Earlier references to a 36-case grid were arithmetic/documentation errors; the runner itself already generated all 72 combinations.
