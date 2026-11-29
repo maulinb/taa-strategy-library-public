@@ -62,7 +62,7 @@ def fetch_shiller_monthly() -> pd.DataFrame:
     response.raise_for_status()
     raw = pd.read_excel(
         BytesIO(response.content),
-        sheet_name="Data",
+        sheet_name=0,
         header=7,
         engine="xlrd",
     )
