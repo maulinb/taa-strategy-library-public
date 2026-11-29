@@ -98,6 +98,9 @@ BUILDERS = {
     "french_49_industry_vw_monthly.parquet": "pull_french_49_monthly.py",
     "french_mom_monthly.parquet": "pull_french_mom.py",
     "french_10_mom_monthly.parquet": "pull_french_mom_deciles.py",
+    # --- Ouyang et al. (2026): 100 monthly portfolios sorted on size/BM and size/investment ---
+    "french_ouyang_2026_size_bm_100_monthly.parquet": "pull_french_ouyang_2026.py",
+    "french_ouyang_2026_size_investment_100_monthly.parquet": "pull_french_ouyang_2026.py",
     "cashoverlay_inputs.csv": "pull_cashoverlay.py",
     # --- CNN Fear & Greed daily index (2011->present) + SPY/SSO/SHY
     # --- total-return closes for the Fear & Greed momentum/contrarian
