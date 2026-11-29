@@ -35,7 +35,8 @@ DATASETS = {
     "size_beme_25": ("french_softmax_size_beme_25_vw_monthly.parquet", "25_Portfolios_5x5_CSV.zip", 25, "192607"),
     "size_short_reversal_25": ("french_softmax_size_strev_25_vw_monthly.parquet", "25_Portfolios_ME_Prior_1_0_CSV.zip", 25, "192602"),
     "size_long_reversal_25": ("french_softmax_size_ltrev_25_vw_monthly.parquet", "25_Portfolios_ME_Prior_60_13_CSV.zip", 25, "193101"),
-    "dividend_yield_10": ("french_softmax_dp_10_vw_monthly.parquet", "Portfolios_Formed_on_D-P_CSV.zip", 10, "192607"),
+    # French detail page: monthly returns begin July 1927 (annual returns 1928+).
+    "dividend_yield_10": ("french_softmax_dp_10_vw_monthly.parquet", "Portfolios_Formed_on_D-P_CSV.zip", 10, "192707"),
     "earnings_price_10": ("french_softmax_ep_10_vw_monthly.parquet", "Portfolios_Formed_on_E-P_CSV.zip", 10, "195107"),
     "cashflow_price_10": ("french_softmax_cfp_10_vw_monthly.parquet", "Portfolios_Formed_on_CF-P_TXT.zip", 10, "195107"),
     "net_share_issues_10": ("french_softmax_ni_10_vw_monthly.parquet", "Portfolios_Formed_on_NI_CSV.zip", 10, "196307"),
