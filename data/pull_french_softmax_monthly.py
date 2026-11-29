@@ -25,6 +25,7 @@ import pandas as pd
 BASE = "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/"
 HERE = Path(__file__).resolve().parent
 MONTH_RE = re.compile(r"^\s*(\d{6}),")
+WHITESPACE_MONTH_RE = re.compile(r"^\s*(\d{6})\s+(.+)$")
 
 # Archive names follow the official French Data Library download links.
 # Univariate files may include multiple portfolio partitions; select the
@@ -87,38 +88,90 @@ def parse_archive(payload: bytes, n_portfolios: int, expected_start: str, name: 
     lines = raw.replace("\r", "").splitlines()
 
     # French CSV and TXT versions label the monthly value-weighted table
-    # slightly differently; choose the monthly VW section, never EW.
-    markers = ("Average Value Weighted Returns -- Monthly",
-               "Average Value Weighted Returns -- Monthly (Annual rebalancing)")
-    start = next((i for i, line in enumerate(lines) if any(m in line for m in markers)), None)
+    # differently; select the monthly VW section, never the equal-weighted one.
+    monthly_vw_marker = re.compile(
+        r"^\s*(?:Average\s+)?Value\s+Weight(?:ed)?\s+Returns\s+--\s+Monthly\b",
+        re.IGNORECASE,
+    )
+    start = next(
+        (i for i, line in enumerate(lines) if monthly_vw_marker.match(line)),
+        None,
+    )
     if start is not None:
-        lines = lines[start + 1:]
-    header_idx = next((i for i, line in enumerate(lines)
-                       if line.strip() and line.lstrip().startswith(",")), None)
+        lines = lines[start + 1 :]
+
+    header_idx = next(
+        (
+            i
+            for i, line in enumerate(lines)
+            if line.strip() and line.lstrip().startswith(",")
+        ),
+        None,
+    )
+    whitespace_header = False
+    expected = str(expected_start)
     if header_idx is None:
-        # Legacy reversal TXT archives omit the prose table marker and may use
-        # a plain CSV header. Identify the header by the expected first data
-        # month, not by a broad "contains comma" heuristic that can select
-        # descriptive metadata or the wrong (equal-weighted) section.
-        expected = str(expected_start)
+        # Legacy reversal CSV archives omit the prose table marker and may use
+        # a plain CSV header. Identify it by the expected first data month.
         for i, line in enumerate(lines[:-1]):
             if not line.strip() or MONTH_RE.match(line) or "," not in line:
                 continue
             header_cells = [cell.strip() for cell in line.split(",")]
             if len(header_cells) - 1 != n_portfolios:
                 continue
-            next_data = next((candidate for candidate in lines[i + 1:]
-                              if candidate.strip()), "")
+            next_data = next(
+                (candidate for candidate in lines[i + 1 :] if candidate.strip()),
+                "",
+            )
             match = MONTH_RE.match(next_data)
             if match and match.group(1) == expected:
                 header_idx = i
                 break
+
     if header_idx is None:
-        preview = "\\n".join(lines[:35])
+        # The French CF/P TXT archive is fixed-width rather than comma-
+        # delimited. Its labels contain single spaces (e.g. "Lo 10"), while
+        # adjacent fields are separated by two or more spaces. Pair the
+        # candidate header with the exact expected first month to avoid
+        # mistaking descriptive text or an annual/equal-weighted section.
+        for i, line in enumerate(lines[:-1]):
+            if (
+                not line.strip()
+                or MONTH_RE.match(line)
+                or WHITESPACE_MONTH_RE.match(line)
+                or "," in line
+            ):
+                continue
+            header_cells = [
+                cell.strip() for cell in re.split(r"\s{2,}", line.strip())
+            ]
+            if len(header_cells) < n_portfolios:
+                continue
+            next_data = next(
+                (candidate for candidate in lines[i + 1 :] if candidate.strip()),
+                "",
+            )
+            match = WHITESPACE_MONTH_RE.match(next_data)
+            if not match or match.group(1) != expected:
+                continue
+            if len(match.group(2).split()) != len(header_cells):
+                continue
+            header_idx = i
+            whitespace_header = True
+            break
+
+    if header_idx is None:
+        preview = "\n".join(lines[:35])
         raise RuntimeError(
-            f"{name}: monthly value-weighted header not found; archive preview:\\n{preview}"
+            f"{name}: monthly value-weighted header not found; archive preview:\n{preview}"
         )
-    header = [x.strip() for x in lines[header_idx].split(",")[1:]]
+    if whitespace_header:
+        header = [
+            cell.strip()
+            for cell in re.split(r"\s{2,}", lines[header_idx].strip())
+        ]
+    else:
+        header = [x.strip() for x in lines[header_idx].split(",")[1:]]
     while header and not header[-1]:
         header.pop()
 
@@ -166,20 +219,26 @@ def parse_archive(payload: bytes, n_portfolios: int, expected_start: str, name: 
         raise RuntimeError(f"{name}: expected {n_portfolios} columns, got {len(columns)}: {columns}")
 
     dates, values = [], []
-    for line in lines[header_idx + 1:]:
+    for line in lines[header_idx + 1 :]:
         match = MONTH_RE.match(line)
-        if not match:
-            if dates:
-                break
-            continue
-        cells = line.split(",")[1:]
+        if match:
+            date = match.group(1)
+            cells = line.split(",")[1:]
+        else:
+            whitespace_match = WHITESPACE_MONTH_RE.match(line)
+            if not whitespace_match:
+                if dates:
+                    break
+                continue
+            date = whitespace_match.group(1)
+            cells = whitespace_match.group(2).split()
         if len(cells) < max(positions, default=-1) + 1:
-            raise RuntimeError(f"{name}: malformed row {match.group(1)}")
+            raise RuntimeError(f"{name}: malformed row {date}")
         try:
             row = [float(cells[j].strip()) for j in positions]
         except ValueError as exc:
-            raise RuntimeError(f"{name}: invalid numeric row {match.group(1)}") from exc
-        dates.append(match.group(1))
+            raise RuntimeError(f"{name}: invalid numeric row {date}") from exc
+        dates.append(date)
         values.append(row)
     if not dates:
         raise RuntimeError(f"{name}: parsed no monthly observations")
