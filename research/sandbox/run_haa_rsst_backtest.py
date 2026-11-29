@@ -23,7 +23,6 @@ import pandas as pd
 import yfinance as yf
 
 from research.sandbox.sandbox_strategy_haa_rsst import HAAReturnStacking
-from strategy_haa_simple2x import HAASimple2x, HAA_SIMPLE2X_MODE_REGISTRY
 
 TICKERS = ["SPY", "TIP", "IEF", "BIL", "RSST", "XS2D.L", "DBMF.L"]
 TURNOVER_FEE = 0.001
@@ -108,16 +107,16 @@ def download_prices(start: str) -> pd.DataFrame:
     return prices
 
 
-def baseline_haa() -> HAASimple2x:
-    # Reuse the repository's established HAA-Simple signal engine, but hold
-    # SPY itself rather than QLD. This is the unstacked comparison sleeve.
-    cfg = {
-        **HAA_SIMPLE2X_MODE_REGISTRY["haa_simple_2x_qld"],
-        "tickers": dict(HAA_SIMPLE2X_MODE_REGISTRY["haa_simple_2x_qld"]["tickers"]),
+def baseline_haa() -> HAAReturnStacking:
+    # Same HAA-Simple signal/defensive logic, holding unstacked SPY.
+    config = {
+        "holding_assets": ["SPY"],
+        "risk_on_weights": {"SPY": 1.0},
     }
-    cfg["tickers"]["hold"] = "SPY"
-    algo = HAASimple2x(mode="haa_simple_unstacked", config=cfg)
-    return algo
+    return HAAReturnStacking(
+        mode="haa_simple_unstacked",
+        config=config,
+    )
 
 
 def metrics(relative_returns: pd.Series) -> dict:
