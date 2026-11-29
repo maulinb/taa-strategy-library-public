@@ -185,6 +185,12 @@ def test_transaction_cost_is_applied_and_reduces_wealth():
         gross.asset_r["CASH"] - (gross.r - net.r),
         atol=1e-10,
     )
+    assert np.allclose(
+        net.fees["CASH"],
+        gross.r - net.r,
+        atol=1e-10,
+    )
+    assert np.allclose(net.fees.drop(columns="CASH"), 0.0, atol=1e-12)
     month_ends = set(panel.groupby(panel.index.to_period("M")).tail(1).index)
     non_month_end = [dt for dt in panel.index if dt not in month_ends]
     assert (net.transaction_costs.loc[non_month_end] <= 1e-12).all()
