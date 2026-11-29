@@ -281,10 +281,27 @@ class Olympus(Algo):
         B = self._daily_weights(opens, closes).reindex(X.index).fillna(0.0)
         if not np.allclose(B.sum(axis=1).values, 1.0, atol=1e-10):
             raise RuntimeError("Olympus daily weights do not sum to 1.")
-        result = AlgoResult(X, B, initial_wealth=initial_wealth)
-        result.fee = self.fee
+        # Compute turnover at the actual next-open execution point. The
+        # framework's generic fee helper assumes close-to-close timing, so
+        # apply next-open costs directly to X and disable its second fee pass.
+        held = B.shift(1)
+        asset_after_move = held * X
+        gross_portfolio_rel = asset_after_move.sum(axis=1)
+        drifted = asset_after_move.div(gross_portfolio_rel.replace(0.0, np.nan), axis=0)
+        turnover = (B - drifted).abs().sum(axis=1).fillna(0.0)
+        costs = turnover * self.fee
+        # The first target is established at Open[1]; charge initial
+        # one-way deployment cost on the first invested open-to-open period.
+        if len(costs) > 1:
+            costs.iloc[1] += self.fee * B.iloc[0].abs().sum()
+        X_net = X.sub(costs, axis=0)
+        result = AlgoResult(X_net, B, initial_wealth=initial_wealth)
+        result.fee = 0.0  # costs already embedded once in X_net
         result.mode = self.mode
         result.execution = "signal_close_to_next_session_open; open_to_open_returns"
+        result.gross_X = X
+        result.transaction_costs = costs
+        result.turnover_by_day = turnover
         result.assumptions = dict(self.ASSUMPTIONS)
         return result
 
