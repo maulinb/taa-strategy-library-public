@@ -196,14 +196,14 @@ def unified_shrinkage_weights(
         not np.isfinite(target_volatility) or target_volatility <= 0
     ):
         raise ValueError("target_volatility must be positive or None")
+
+    eta = n / t
+    scale = float(np.trace(sigma) / n)
     resolved_lambda_bounds = (
         _lambda_search_bounds(scale, n, t, lambda1_bounds)
         if method not in {"mean", "weight"}
         else (0.0, 0.0)
     )
-
-    eta = n / t
-    scale = float(np.trace(sigma) / n)
     lam1 = 0.0
     lam2 = 0.0
     lam3 = 0.0
