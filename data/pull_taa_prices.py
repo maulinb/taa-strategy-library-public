@@ -13,7 +13,8 @@ via ast — modules are never imported) from:
   - each strategy_*.py MODE_REGISTRY "tickers" dict (role -> actual ticker;
     per-algorithm ticker roles, per Maulin's standing convention), plus
     module-level _TICKERS dicts, UNIVERSE / INVESTABLE lists;
-  - portfolios.py "tickers" lists (the lazy portfolios).
+  - portfolios.py "tickers" lists (the lazy portfolios);
+  - research sandbox extras: RSST, XS2D.L and DBMF.L (BestFolio HAA return stacking).
 This mirrors how run_all_strategies.py assembles its union, without importing
 the whole library. The panel is a superset of any single run's need — each
 consumer slices its own tickers.
