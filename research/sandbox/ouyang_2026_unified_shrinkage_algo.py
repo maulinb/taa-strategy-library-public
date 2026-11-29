@@ -2,7 +2,7 @@
 
 This is a sandbox portfolio-construction estimator, not a timing signal.
 It follows the paper's rolling-window, next-month execution convention and
-4% target-volatility normalization. No production registry is modified.
+4% per-month target-volatility normalization. No production registry is modified.
 """
 from __future__ import annotations
 
