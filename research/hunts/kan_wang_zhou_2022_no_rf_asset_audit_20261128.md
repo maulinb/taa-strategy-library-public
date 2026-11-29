@@ -4,7 +4,7 @@ Date: 2026-11-28
 
 Paper: Raymond Kan, Xiaolu Wang & Guofu Zhou, “Optimal Portfolio Choice with Estimation Risk: No Risk-Free Asset Case,” Management Science 68(3), 2047–2068. DOI: 10.1287/mnsc.2021.3989.
 
-## Decision: distinct paper; not implemented
+## Decision: distinct paper; core sandbox implementation committed, full replication still incomplete
 
 The current repository has strategy_robustmarkowitz.py (Victoria-Feser, 2000). That method changes the mean/covariance estimators using robust reweighted-MVE and then solves a long-only Markowitz problem. It is not this paper.
 
@@ -64,15 +64,22 @@ The primary article PDF is not present in the current main tree or in the user's
 
 The repository has a monthly 7-ETF return panel used by strategy_robustmarkowitz.py. It can support a clearly labeled method-transplant smoke test after the exact formula is implemented, but it is not one of the paper's eight empirical datasets and cannot validate the published results.
 
-## Implementation plan
+## Implementation progress (2026-11-28)
 
-1. Add research/sandbox/sandbox_strategy_kan_wang_zhou_2022.py as a new paper-specific module; do not reuse the 2019 helper as the implementation.
-2. Implement GMV, zero-investment, sample psi-squared, the paper's adjusted psi-a-squared, and c-hat as separate pure functions.
-3. Keep a constant-c diagnostic separate from the paper's estimated-optimal-coefficient mode.
-4. Implement the risky-only portfolio exactly; do not normalize a risk-free-asset portfolio after the fact.
-5. Test full-investment weights, zero-sum zero-investment leg, finite-sample boundaries, no-lookahead, and future-data invariance.
-6. Reproduce the paper's 10 momentum portfolio design and published CER/Sharpe/turnover tables before any ETF transplant.
-7. Keep it in research sandbox until the paper-table comparison is complete.
+Committed to main:
+- research/sandbox/sandbox_strategy_kan_wang_zhou_2022.py — risky-only GMV plus zero-investment portfolio construction and the paper's kappa_2 h_2(psi_a^2) coefficient.
+- tests/test_kan_wang_zhou_2022_sandbox.py — focused mathematical, sample-size, causality, and execution-lag tests.
+- docs/research/kan_wang_zhou_2022_sandbox_status.md — implementation status and known gap.
+- .github/workflows/test-kan-wang-zhou-2022.yml — focused workflow.
+
+The implementation deliberately takes psi_a^2 as an explicit input. It does not substitute the ordinary plug-in psi-hat^2, because the exact finite-sample adjustment is not available in the primary article text currently indexed in the Library or repository. The full strategy and empirical replication therefore remain incomplete. The workflow was queued at the time of this log update.
+
+## Remaining implementation plan
+
+1. Obtain the primary article's exact definition of psi_a^2 and implement its finite-sample adjustment.
+2. Add the paper's specified portfolio variants (including shrinkage covariance and MacKinlay–Pastor single-factor covariance) only after formula-level extraction.
+3. Reproduce the paper's 10 momentum portfolio design and published CER/Sharpe/turnover tables before any ETF transplant.
+4. Keep the strategy in research sandbox until the paper-table comparison is complete.
 
 ## Sources
 
