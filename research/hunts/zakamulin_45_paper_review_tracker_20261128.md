@@ -319,3 +319,10 @@ The user explicitly clarified that the deliverable must be algorithms that can a
 
 - The final isolated-helper workflow `46265889941` on commit `27731dcb91fbdd77f16ea52c8cb725b1f9088e31` completed successfully: strategy compile passed and all five stop-market helper tests passed. The helper is now in `research/sandbox/stop_execution.py`, independent of the broad `algo.py` import graph. Earlier failures on missing `pandas_datareader` and `statsmodels` were avoided by isolating the unit under test rather than adding more unrelated packages.
 - Remaining validation: execute the full `slmom_longonly_15_stopmarket` backtest against the daily OHLC dataset, inspect gross/net results and stop-trigger counts, and compare against the existing ideal-threshold long-only mode. Until then, the execution primitive is unit-tested but the strategy mode is not performance-validated.
+
+
+### SLMOM full backtest automation added (2026-11-29)
+
+- The focused execution helper passed all five unit tests in run `46265889941`; CI and code quality passed on the subsequent documentation/tracker commits.
+- Added a full-run stage to `.github/workflows/test-slmom-stop-market.yml` in commit `27513e1eff38775ab5519d0486a836da3061f69d`: after the focused tests it installs the additional runtime dependencies, runs `research/sandbox/sandbox_strategy_slmom.py` across every registered mode using the daily OHLC/PIT membership cache, captures the complete report, and uploads it as a 90-day artifact. The run is triggered by this workflow change; wait for the artifact and inspect actual results before reporting strategy validation.
+- Execution model audit: the long-only stop-market mode is using daily Low trigger / Open gap-through fill / stop-price fill otherwise; symmetric High/Open buy-to-cover logic is also present and the primitive is unit-tested. It remains an OHLC approximation, not broker fills. Full mode comparison and cost-adjusted performance remain unvalidated pending the new run.
