@@ -84,3 +84,14 @@
 
 - Fee-ledger correction validation: focused workflow run `46280034075` reached the unit-test step and passed **13/13 tests** on the fee-ledger version. Code-quality run `46280034070` passed strict changed-file Ruff and formatting. The same focused job is continuing through the 25-cell baseline proxy rerun and Yahoo probe.
 - Cost-grid code-quality run `46280085533` passed strict changed-file Ruff and formatting. The 0/25/50/100bp backtest workflow `46280085517` is still running; do not record sensitivity results until its CSV output is available.
+
+
+## 2026-11-29 — final focused cost-grid validation
+
+- Fixed the proxy runner's zero-cost reporting path: gross portfolios intentionally do not receive a transaction-cost diagnostic, so the runner now treats absent turnover as zero. Fixed Ruff formatting on the follow-up commit.
+- Final focused workflow run `46281123188` on `a11a988` completed successfully: **13/13 tests passed**, all 25 (K,H) combinations ran at **0, 25, 50, and 100 bp** one-way turnover costs, the output CSV was produced, and the Yahoo history probe completed. Strict changed-file Ruff and the repository CI also passed on this commit.
+- For the paper's preferred (12,3) cell, across the 2007-05-30–2026-10-15 proxy sample (4,877 daily observations): 0 bp → terminal wealth **7.073x**, CAGR **10.62%**, excess Sharpe **0.609**, max drawdown **−34.10%**; 25 bp → **6.738x**, **10.35%**, **0.594**, **−34.10%**; 50 bp → **6.419x**, **10.07%**, **0.579**, **−34.10%**; 100 bp → **5.825x**, **9.52%**, **0.548**, **−34.10%**. The (12,3) cell remains the highest-terminal-wealth configuration at each tested cost level.
+- Same-window SPY buy-and-hold remains **5.029x**, **8.69% CAGR**, **0.450 excess Sharpe**, **−56.47% max drawdown**; BIL buy-and-hold **1.308x**, **1.40% CAGR**, **−0.78% max drawdown**.
+- Interpretation: the result is cost-resilient within the tested 0–100 bp range on this proxy dataset and has substantially lower drawdown than SPY buy-and-hold, but a **34.1% drawdown is still material**. This remains an in-sample historical proxy backtest, not a live result or exact replication. The metals input is DBB, not official GSCI-IND; cash is BIL, not the paper's exact Treasury-bill/bond return series; SPY close data also do not reproduce the paper's bid/ask execution experiment.
+- Yahoo's 2026-11-27 probe again returned only one daily row for each of `^SPGSIN`, `^SPGSINP`, and `^SPGSINTR`, and no history for `SPGSIN`; `^GSPC` and SPY histories were available. Licensed DataStream/Refinitiv/Bloomberg or author-supplied data are still required for exact replication.
+- Status: **implementation and proxy validation complete; exact paper replication remains data-blocked.** Do not spend more time trying the same Yahoo ticker endpoint. Move on to the next distinct Zhou paper, while leaving the exact-data limitation clearly documented.
