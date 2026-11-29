@@ -54,8 +54,8 @@ def download_bytes(url: str, timeout: int = 45) -> bytes:
 
 
 def _year_month_index(values: pd.Series) -> pd.DatetimeIndex:
-    text = values.astype(str).str.replace(r"\\.0$", "", regex=True).str.strip()
-    six_digit = text.str.fullmatch(r"\\d{6}")
+    text = values.astype(str).str.replace(r"\.0$", "", regex=True).str.strip()
+    six_digit = text.str.fullmatch(r"\d{6}")
     parsed = pd.Series(pd.NaT, index=text.index, dtype="datetime64[ns]")
     if six_digit.any():
         parsed.loc[six_digit] = pd.to_datetime(
@@ -76,7 +76,7 @@ def parse_baker_wurgler_sentiment(source: bytes | pd.DataFrame) -> pd.DataFrame:
         frame = pd.read_excel(io.BytesIO(source), sheet_name="DATA")
     frame.columns = [str(column).strip().upper() for column in frame.columns]
     date_column = next(
-        (name for name in ("YEARM0", "YEARMONTH", "YEARM", "DATE", "MONTH")
+        (name for name in ("YEARMO", "YEARMONTH", "YEARM", "DATE", "MONTH")
          if name in frame.columns),
         None,
     )
@@ -121,7 +121,7 @@ def parse_pastor_stambaugh_liquidity(
         text = source.decode("utf-8") if isinstance(source, bytes) else source
         frame = pd.read_csv(
             io.StringIO(text),
-            sep=r"\\s+",
+            sep=r"\s+",
             comment="%",
             header=None,
             names=[
