@@ -132,3 +132,33 @@ The corrected turnover figures supersede the earlier values in this document.
 - Reproduce the appendix's multivariate-normal, t(5), and 10-month block-bootstrap simulation designs (10,000 simulations) with seeded, repeatable tests and table-level summaries.
 - Add gross/net exposure and leverage-limit controls only as clearly separate risk-control variants; never silently alter the paper-faithful baseline.
 - Keep every new variant in sandbox until its table-level results and cost sensitivity are reconciled. Do not tune away the known 202609-vintage data difference or promote the family to the production registry prematurely.
+
+
+## New extension: Ledoit–Wolf (2004) optimal-combining variant
+
+Primary-paper Section 3.2 (Eqs. 33–37, 43) confirms:
+- Linear covariance shrinkage: `Sigma_LW = (1-rho) Sigma_hat + rho * nu * I`, with `nu = trace(Sigma_hat)/N`.
+- The paper's plug-in intensity is the ratio of the average squared Frobenius error of centered return outer products to the squared Frobenius distance from the spherical target, capped at one.
+- The optimal-combining LW portfolio uses the LW covariance for its GMV and zero-investment directions, but retains the implementable combining coefficient from Section 2.3, based on the sample covariance frontier-slope statistic.
+
+Implemented as a separate sandbox estimator and Algo modes:
+- `ledoit_wolf_2004_covariance`
+- `risky_only_two_fund_weights_with_covariance`
+- `rolling_ro2f_weights_lw2004`
+- `kwz_lw2004_q_h120` through `kwz_lw2004_q_h600`
+
+The original sample-covariance RO2F modes remain unchanged. Three focused tests now cover shrinkage construction/positive definiteness, full investment, and causal rolling estimation. The wrapper's Eq. 60 turnover input is also corrected to total risky-asset returns; the turnover helper now explicitly names and validates that input. Commit chain: `a4650ee` (turnover helper), `19c55d9` (wrapper total-return input), `79fd9ed` (LW2004 math), `e74ff08` (LW2004 modes), `3de7b11` (tests). Focused workflow run `46222369550` is pending; do not regard the LW2004 variant as validated until it passes and its empirical results are compared with the paper's tables.
+
+## Paper dataset design confirmed from primary PDF, Section 4
+
+The paper uses eight monthly excess-return panels:
+1. French 10 momentum portfolios: Jan 1927–Dec 2018.
+2. French 25 size/book-to-market portfolios: Jan 1927–Dec 2018.
+3. French 25 operating-profitability/investment portfolios: Jul 1963–Dec 2018.
+4. French 49 industry portfolios: Jul 1969–Dec 2018.
+5. Novy–Marx/Velikov low-turnover anomaly portfolios: eight anomaly strategies, long and short sides separately, Jul 1963–Dec 2013.
+6. Novy–Marx/Velikov all anomaly portfolios: 23 strategies, long and short sides separately, Jul 1973–Dec 2013.
+7. CRSP idiosyncratic-volatility deciles: 10 value-weighted portfolios, monthly rebalanced, with IVOL estimated from prior three months of daily data and NYSE breakpoints; Jan 1927–Dec 2018.
+8. 100 large S&P 500 stocks: March 1957–Dec 2018, universe refreshed annually at end-February using market value and availability of prior h monthly returns; membership may fall below 100 during a year.
+
+At the beginning of month t, portfolio weights use the previous h monthly observations (t-h through t-1), and are applied to month t. The paper's base case uses h=120 and gamma=3; h=240 appears in the online appendix. The current 10-momentum panel is only one of these eight tests. Full replication requires reconstructing the other seven panels and the CRSP daily-data panels, not simply re-running the optimizer on a different convenient proxy.
