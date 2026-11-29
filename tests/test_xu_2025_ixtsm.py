@@ -57,6 +57,36 @@ def test_skip_month_stock_signal_uses_prior_month_end_not_current_month():
     assert sig.loc[idx[3], "stock_momentum"] > 0
 
 
+def test_month_t_signal_is_invariant_to_current_month_price_changes():
+    idx = pd.date_range("2010-01-31", periods=50, freq="ME")
+    spy = 100.0 * np.exp(np.cumsum(np.sin(np.arange(len(idx))) * 0.01 + 0.002))
+    metals = 100.0 * np.exp(np.cumsum(np.cos(np.arange(len(idx))) * 0.01 + 0.001))
+    base = pd.DataFrame({"SPY": spy, "METALS": metals}, index=idx)
+    for lookback in (1, 3, 6, 12, 24):
+        original = monthly_regime_signals(base, lookback)
+        changed = base.copy()
+        # Mutate only the current month close: a close-t signal must not use it.
+        changed.iloc[-1, changed.columns.get_loc("SPY")] *= 7.0
+        changed.iloc[-1, changed.columns.get_loc("METALS")] *= 0.1
+        altered = monthly_regime_signals(changed, lookback)
+        assert original["stock_momentum"].iloc[-1] == altered["stock_momentum"].iloc[-1]
+        assert original["metals_momentum_1m"].iloc[-1] == altered["metals_momentum_1m"].iloc[-1]
+        assert original["signal"].iloc[-1] == altered["signal"].iloc[-1]
+
+
+def test_exact_zero_stock_momentum_maps_to_cash_not_short():
+    idx = pd.date_range("2021-01-31", periods=5, freq="ME")
+    # At the last formation date, the skipped-month stock return is exactly zero.
+    monthly = pd.DataFrame(
+        {"SPY": [100.0, 100.0, 100.0, 100.0, 90.0],
+         "METALS": [100.0, 101.0, 102.0, 103.0, 104.0]},
+        index=idx,
+    )
+    signal = monthly_regime_signals(monthly, 1)
+    assert signal["stock_momentum"].iloc[-1] == 0.0
+    assert signal["signal"].iloc[-1] == 0.0
+
+
 def test_overlapping_vintages_average_and_expire_after_h():
     signal = pd.Series([1.0, -1.0, 0.0, 1.0, -1.0], index=pd.date_range("2020-01-31", periods=5, freq="ME"))
     exposure = overlapping_exposure(signal, 3)
