@@ -104,9 +104,12 @@ def monthly_regime_signals(monthly: pd.DataFrame, lookback: int) -> pd.DataFrame
     spy = pd.to_numeric(monthly["SPY"], errors="coerce")
     metals = pd.to_numeric(monthly["METALS"], errors="coerce")
 
-    # At month t close, use stock return ending at t-1, not the latest month.
-    stock_momentum = spy.shift(1).div(spy.shift(lookback + 1)).sub(1.0)
-    # Fixed one-month cross-asset signal, also using only a completed month.
+    # At month t close, exclude the most recent completed month's stock return
+    # (month t-1), per paper footnote 2. The K-month stock lookback ends at
+    # t-2; for K=1 this is the single return from t-3 to t-2.
+    stock_momentum = spy.shift(2).div(spy.shift(lookback + 2)).sub(1.0)
+    # Unlike the stock lookback, the GSCI-IND cross-asset signal is explicitly
+    # the most recent completed one-month return (t-2 -> t-1).
     metals_momentum_1m = metals.pct_change().shift(1)
 
     signal = pd.Series(np.nan, index=monthly.index, dtype=float, name="signal")
