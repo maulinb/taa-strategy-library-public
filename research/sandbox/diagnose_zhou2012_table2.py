@@ -19,10 +19,7 @@ try:
         arithmetic_ma_signal,
     )
 except ModuleNotFoundError:
-    from sandbox_strategy_zhou_zhu_qiang_2012 import (
-        arithmetic_ma_signal,
-        log_excess_returns,
-    )
+    from sandbox_strategy_zhou_zhu_qiang_2012 import arithmetic_ma_signal
 
 
 PAPER_TABLE_2 = {
@@ -69,7 +66,7 @@ def conditional_return_statistics(
     rows = []
     for label, sample in (
         ("buy", paired.loc[paired["signal"] == 1.0, "market_return"]),
-        ("sell", paired.loc[paired["signal"] == 0.0, "excess"]),
+        ("sell", paired.loc[paired["signal"] == 0.0, "market_return"]),
         ("all", paired["market_return"]),
     ):
         if len(sample) < 2:
