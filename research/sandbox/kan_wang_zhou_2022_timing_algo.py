@@ -11,7 +11,6 @@ import numpy as np
 import pandas as pd
 
 from algo import Algo
-from result import AlgoResult
 from research.sandbox.kan_wang_zhou_2022_algo import load_paper_returns
 from research.sandbox.sandbox_strategy_kan_wang_zhou_2022 import (
     apply_next_period_weights,
@@ -23,6 +22,7 @@ from research.sandbox.sandbox_strategy_kan_wang_zhou_2022 import (
     rolling_carhart_betas,
     rolling_conditional_moments,
 )
+from result import AlgoResult
 
 TIMING_MODES = {
     f"kovt_eta{eta}": {"rule": "kovt", "eta": eta, "window": 120}
