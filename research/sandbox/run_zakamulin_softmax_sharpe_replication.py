@@ -210,13 +210,14 @@ def backtest_dataset(
     risk_free: pd.Series,
     market_excess: pd.Series,
     dataset_key: str,
+    window: int = ROLLING_WINDOW,
 ) -> tuple[pd.DataFrame, dict[str, pd.DataFrame]]:
     """Run all eight allocation rules on one monthly French universe."""
     panel = total_returns.astype(float).sort_index()
     rf = risk_free.reindex(panel.index).astype(float)
     market = market_excess.reindex(panel.index).astype(float)
     excess = panel.sub(rf, axis=0)
-    decisions = build_all_decision_weights(excess, market)
+    decisions = build_all_decision_weights(excess, market, window=window)
     rows = []
     oos_mask = (panel.index >= OOS_START) & (panel.index <= OOS_END)
     for name in STRATEGIES:
