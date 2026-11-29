@@ -11,12 +11,12 @@ import numpy as np
 import pandas as pd
 
 from algo import Algo
-from result import AlgoResult
 from research.sandbox.sandbox_strategy_kan_wang_zhou_2022 import (
     apply_next_period_weights,
     paper_rebalance_turnover,
     rolling_ro2f_weights,
 )
+from result import AlgoResult
 
 DATA_SOURCES = {
     "yahoo": [],
