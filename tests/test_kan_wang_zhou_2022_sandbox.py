@@ -222,7 +222,6 @@ def test_ledoit_wolf_2004_rolling_weights_are_causal():
     pd.testing.assert_frame_equal(weights.iloc[:40], changed_weights.iloc[:40])
 
 
-
 def test_pav_non_decreasing_pools_adjacent_violations():
     got = _pav_non_decreasing(np.array([1.0, 3.0, 2.0, 4.0]))
     assert got == pytest.approx([1.0, 2.5, 2.5, 4.0])
@@ -288,7 +287,7 @@ def test_mackinlay_pastor_rolling_weights_are_causal_and_fully_invested():
     first_valid = idx[119]
     assert weights.loc[first_valid].sum() == pytest.approx(1.0, abs=1e-8)
     changed = returns.copy()
-    changed.loc[idx[120]:] += 0.10
+    changed.loc[idx[120] :] += 0.10
     changed_weights = rolling_ro2f_weights_mp(changed, window=120)
     assert changed_weights.loc[first_valid].to_numpy() == pytest.approx(
         weights.loc[first_valid].to_numpy(), abs=1e-10
