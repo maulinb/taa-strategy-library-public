@@ -17,7 +17,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install focused test dependencies
-        run: python -m pip install --upgrade pip numpy pandas pytest
+        run: python -m pip install --upgrade pip numpy pandas scipy pytest
       - name: Extract primary-paper psi adjustment for implementation audit
         run: |
           sudo apt-get update -qq && sudo apt-get install -y poppler-utils tesseract-ocr
