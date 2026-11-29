@@ -26,6 +26,12 @@ class TestOlympus(unittest.TestCase):
         self.assertAlmostEqual(Olympus._core_target(False)["AVUV"], 0.20)
         self.assertAlmostEqual(Olympus._core_target(True)["TQQQ"], 0.0)
         self.assertAlmostEqual(Olympus._core_target(True)["KMLM"], 0.30)
+        actual = pd.Series({"TQQQ": 0.40, "AVUV": 0.10, "AVDV": 0.20, "KMLM": 0.15, "GLD": 0.15})
+        trimmed = Olympus._trim_core_weights(actual)
+        self.assertAlmostEqual(trimmed["TQQQ"], 0.20)
+        self.assertAlmostEqual(trimmed["AVUV"], 0.15)
+        self.assertAlmostEqual(trimmed["AVDV"], 0.25)
+        self.assertAlmostEqual(sum(trimmed.values()), 1.0)
 
     def test_r4_states(self):
         normal = Olympus._r4_target(False, False)
