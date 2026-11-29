@@ -7,8 +7,9 @@ Examples:
 
 The US RSST window begins only when RSST has live prices and HAA signals are
 warmed up. The UCITS window begins only when both London-listed USD share
-classes (XS2D.L and DBMF.L) have live prices. No synthetic pre-inception data
-is generated. This is a research script, not a production cache builder.
+classes (XS2D.L and DBMF.L) have live prices. It reuses the shared
+data/taa_prices.csv for existing signal/defensive prices and fetches missing
+ETF legs from Yahoo. No synthetic pre-inception data is generated.
 """
 
 from __future__ import annotations
