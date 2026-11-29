@@ -51,9 +51,9 @@ LOOKBACKS = (1, 3, 6, 12, 24)
 HOLDING_PERIODS = (1, 3, 6, 12, 24)
 
 DATA_SOURCES = {
-    "yahoo": ["SPY", "DBB"],
+    "yahoo": ["SPY", "^SPGSIN", "BIL"],
     "fmp": [],
-    "fred": ["DTB3"],
+    "fred": [],
     "parquet": [],
     "csv": [],
 }
@@ -61,6 +61,13 @@ DATA_SOURCES = {
 
 def validate_panel(panel: pd.DataFrame) -> pd.DataFrame:
     """Validate daily index levels; CASH must be a risk-free total-return index."""
+    panel = panel.copy()
+    if "METALS" not in panel.columns and "^SPGSIN" in panel.columns:
+        panel["METALS"] = panel["^SPGSIN"]
+    if "METALS" not in panel.columns and "DBB" in panel.columns:
+        panel["METALS"] = panel["DBB"]
+    if "CASH" not in panel.columns and "BIL" in panel.columns:
+        panel["CASH"] = panel["BIL"]
     required = ["SPY", "METALS", "CASH"]
     missing = [c for c in required if c not in panel.columns]
     if missing:
