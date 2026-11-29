@@ -96,3 +96,31 @@ The builder creates three distinct fields: `ASSET_TR` (dividend-inclusive portfo
 The builder does not upload or commit the raw source files or the derived panel. The Schwert file's author explicitly says not to pass the data to others; users must download it directly from the source for their own permitted academic research.
 
 Dedicated tests cover the constant-volatility closed form, the GARCH conditional-moment coefficients, positive point-in-time variance forecasts, future-data invariance, lagged signal pairing, separate ex-dividend signal prices, parser behavior, warm-up, bounds, and unshifted decision weights. Focused GitHub Actions tests are configured separately from full repository CI.
+
+## 2026-11-29 executable-strategy validation
+
+The causal implementation is an executable daily `Algo` strategy, not only a retrospective table calculator. It has two signal-estimation modes:
+- `constant`: expanding constant-conditional-variance moments.
+- `garch11`: point-in-time rolling GARCH(1,1), 1,260-session fit window, 21-session refits (engineering choices, not paper parameters).
+
+The dedicated workflow previously completed successfully at commit `9bf3ecf61227f50682d9fd7b9a4736dfcdbc281c`:
+- 21 focused strategy/data tests passed.
+- Public-data proxy panel rebuilt successfully: 22,441 daily observations, 1926-07-01 to 2011-03-31, with 22,242 nonmissing ex-dividend signal prices.
+- The complete GMA/GARCH, 200-day MA, buy-and-hold and risk-free comparison completed.
+
+Causal proxy results (gross, 1926-07-01 to 2011-03-31):
+| Variant | CAGR | Sharpe | MaxDD | Annual vol |
+|---|---:|---:|---:|---:|
+| Expanding constant-vol GMA | 7.15% | 0.552 | -24.90% | 7.05% |
+| Point-in-time GARCH GMA | 8.12% | 0.571 | -26.07% | 8.60% |
+| 200-day MA | 9.99% | 0.607 | -42.02% | 11.37% |
+| Buy and hold | 9.20% | 0.395 | -84.10% | 18.22% |
+| Risk-free | 3.31% | 0.000 | 0.00% | 0.20% |
+
+These are causal proxy results, not the paper's exact CRSP replication. The GMA variants materially reduce drawdown and volatility versus buy-and-hold, but also trail the 200-day MA on CAGR and Sharpe. They should not be described as a universally superior strategy.
+
+The full-sample retrospective Table 1 reconstruction is explicitly separate and uses full-sample moment estimates (not tradable). For the 200-day signal and gamma=4, its GMA row reports 10.17% CAGR, 0.608 Sharpe, -42.02% MaxDD and 7.58% annual CE, versus fixed allocation 6.19% CAGR, 0.395 Sharpe, -48.64% MaxDD and 5.09% CE. This is an indicative proxy comparison only.
+
+The live-strategy backtest now also reports 0/10/25/50 bps cost sensitivity. Costs are charged on one-way turnover after return-induced weight drift (not merely target-weight differences). A direct regression test checks this accounting. The latest focused run after adding this cost accounting is pending; do not treat the new cost sensitivity as validated until that run completes.
+
+Remaining paper-replication gaps: the proxy starts July 1926 rather than January 1926; early data splice Dow to S&P; daily post-1962 dividends are reconstructed from Shiller monthly data; and the source's CRSP-identical input series has not been established. The paper's full-sample estimates are retrospective by design, while the causal implementation is the appropriate version for live evaluation.
