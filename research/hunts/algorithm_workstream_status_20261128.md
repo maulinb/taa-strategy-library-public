@@ -53,3 +53,12 @@ This is an execution ledger, not a claim that every candidate is production-read
 - SSRN 4217513: the ESMSM theory and 100-lag constrained weight optimizer are implemented. The empirical U.S. path uses Schwert 1875-1925, instrumented pre-1920 RF, observed 1920-1933 Treasury yields, and French CRSP-based monthly market/RF data from July 1926. January-June 1926 remain a disclosed gap.
 - Schwert source data are restricted from redistribution. The builder writes a git-ignored local cache; no source data are included in workflow artifacts.
 - Latest focused CI, 7116239+4282126 full validation, and 4217513 empirical jobs are queued/pending as of this ledger update. Do not mark the new round validated until their runs complete.
+
+
+## Main-branch continuation — 2026-11-29
+
+- All work in this continuation was committed directly to `main`; no branches were created.
+- SSRN 5511318 (Han, Liu, Xu & Zhou): separated the paper's same-day monthly gate convention used for in-sample parameter scoring from the causal close-of-day convention used for next-session execution. Added a month-boundary regression test proving that the next month's gate does not retroactively alter the final return of the prior month. Commits: `31cabb7` (state-machine convention), `804ed88` (test formatting). The focused research-paper workflow was corrected to run from `main`; run 46227499151 was still in progress at the time of this update.
+- SSRN 5539560 (Zakamulin, entropy-regularized softmax Sharpe): tightened the monthly data contract. The allocator now rejects duplicate calendar months and duplicate asset columns instead of silently accepting ambiguous observations; added regression tests. Commits: `642cac8` (validation), `075d199` (tests).
+- Triggered the dedicated softmax unit-test workflow (run 46227523385) and 12-French-panel build/backtest workflow (run 46227523426). Both were still running at the time of this update; do not mark either as passed until their final conclusions and artifacts are inspected.
+- Next: inspect the French 12-panel builder output, then run the complete SSRN 5539560 backtest and reconcile each dataset, theta calibration, and global superiority tests against the paper. Separately inspect the 5511318 test run before accepting the month-gate fix.
