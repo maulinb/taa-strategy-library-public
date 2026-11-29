@@ -58,11 +58,7 @@ Official source metadata:
 The executable runner iterates over 2 U.S. panels × 4 estimation windows × 3 methods (`covariance`, `unified`, `unified_cov`) × 3 transaction-cost levels (0/10/20 bps), for **180 combinations**. Earlier references to a 36-case grid were arithmetic/documentation errors; the runner itself already generated all 180 combinations.
 
 
-## Equal-weight benchmark grid correction — 2026-11-29
+## Executable grid-count correction — 2026-11-29
 
-The runner now includes a fourth strategy, `naive_equal_weight`, in addition to Covariance, Unified, and Unified-Cov. It is volatility-targeted from the trailing sample covariance and uses the same common warm-up, next-month execution, drift-aware turnover, and transaction-cost assumptions. The resulting grid is 2 U.S. panels × 4 lookback windows × 4 strategies × 3 cost levels = **180 combinations**. The 72-combination count documented earlier referred to the pre-benchmark runner and is superseded.
+The current runner has seven estimator variants (`mean`, `weight`, `covariance`, `unified`, `unified_raw`, `unified_cov`, `unified_cov_raw`) plus `naive_equal_weight`. The two one-channel estimators require T>N and are omitted for 60- and 100-month windows with N=100. Therefore each dataset runs 6 methods at T=60, 6 at T=100, and 8 at T=180 and T=240, each at 0/10/20 bps: (6+6+8+8) × 3 = 84 cases per dataset, or **168 combinations across both U.S. panels**. Earlier 72- and 96-case counts describe superseded runner versions and are not the current executable grid.
 
-
-## Full feasible shrinkage-variant grid — 2026-11-29
-
-Expanded the backtest beyond the initial four-strategy subset to include all seven estimator variants implemented from the paper: Mean and Weight (only when T>N), Covariance, Unified, Unified-Raw, Unified-Cov, and Unified-Cov-Raw, plus the rolling 1/N benchmark. The runner omits Mean/Weight for T=60 because N=100 is not less than T. This yields 6 available strategies at T=60 and 8 at each of T=120/180/240, across 2 panels and 3 cost levels: (6 + 8 + 8 + 8) × 2 × 3 = **180 backtest cases**. Sample Tangency and GMV are not yet in this runner, so this is the full feasible shrinkage-family comparison plus naive benchmark, not a complete reproduction of every Table 4 row.
