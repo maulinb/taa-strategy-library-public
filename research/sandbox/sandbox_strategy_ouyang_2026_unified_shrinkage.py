@@ -100,8 +100,20 @@ def _covariance_objective(mu: np.ndarray, sigma: np.ndarray, lam: float, t: int)
     return numerator / np.sqrt(variance)
 
 
-def _lambda_search_bounds(scale: float, n: int, t: int) -> tuple[float, float]:
-    """Numerical compact domain; eta>1 requires lambda_1 bounded away from zero."""
+def _lambda_search_bounds(
+    scale: float,
+    n: int,
+    t: int,
+    override: tuple[float, float] | None = None,
+) -> tuple[float, float]:
+    """Return the numerical compact domain, optionally overridden for sensitivity tests."""
+    if override is not None:
+        if len(override) != 2:
+            raise ValueError("lambda1_bounds must contain exactly (lower, upper)")
+        lower, upper = map(float, override)
+        if not np.isfinite([lower, upper]).all() or lower <= 0 or upper <= lower:
+            raise ValueError("lambda1_bounds must be finite, positive, and increasing")
+        return lower, upper
     lower = max(scale * 1e-2, 1e-3) if n >= t else max(scale * 1e-7, 1e-6)
     upper = 1e-2
     if lower >= upper:
@@ -109,7 +121,7 @@ def _lambda_search_bounds(scale: float, n: int, t: int) -> tuple[float, float]:
     return lower, upper
 
 
-def _select_covariance_lambda(mu, sigma, t, grid_size=121):
+def _select_covariance_lambda(mu, sigma, t, grid_size=121, lambda1_bounds=None):
     """Maximize Eq. (28); diagonalize Sigma once for a fast scalar search."""
     scale = float(np.trace(sigma) / len(mu))
     if not np.isfinite(scale) or scale <= 0:
@@ -134,7 +146,7 @@ def _select_covariance_lambda(mu, sigma, t, grid_size=121):
             return -np.inf
         return numerator / np.sqrt(variance)
 
-    lower, upper = _lambda_search_bounds(scale, len(mu), t)
+    lower, upper = _lambda_search_bounds(scale, len(mu), t, lambda1_bounds)
     log_grid = np.linspace(np.log(lower), np.log(upper), grid_size)
     values = np.array([objective(value) for value in log_grid])
     if not np.isfinite(values).any():
@@ -162,6 +174,7 @@ def unified_shrinkage_weights(
     method: str = "unified_cov",
     target_volatility: float | None = 0.04,
     covariance_grid_size: int = 121,
+    lambda1_bounds: tuple[float, float] | None = None,
     return_diagnostics: bool = False,
 ):
     """Estimate paper portfolio weights from a trailing window of excess returns.
@@ -183,6 +196,11 @@ def unified_shrinkage_weights(
         not np.isfinite(target_volatility) or target_volatility <= 0
     ):
         raise ValueError("target_volatility must be positive or None")
+    resolved_lambda_bounds = (
+        _lambda_search_bounds(scale, n, t, lambda1_bounds)
+        if method not in {"mean", "weight"}
+        else (0.0, 0.0)
+    )
 
     eta = n / t
     lam1 = 0.0
@@ -235,7 +253,8 @@ def unified_shrinkage_weights(
     else:
         if method in {"covariance", "unified_cov", "unified_cov_raw"}:
             lam1, covariance_score = _select_covariance_lambda(
-                mu, sigma, t, grid_size=covariance_grid_size
+                mu, sigma, t, grid_size=covariance_grid_size,
+                lambda1_bounds=lambda1_bounds,
             )
         if method == "covariance":
             zeta = _lambda_components(mu, sigma, lam1, t)[2]
@@ -243,7 +262,7 @@ def unified_shrinkage_weights(
         else:
             if method in {"unified", "unified_raw"}:
                 # Eq. (29): choose lambda_1 by maximizing m' K^{-1} m.
-                lower, upper = _lambda_search_bounds(scale, n, t)
+                lower, upper = resolved_lambda_bounds
                 log_grid = np.linspace(
                     np.log(lower), np.log(upper), covariance_grid_size
                 )
@@ -313,7 +332,7 @@ def unified_shrinkage_weights(
     result = pd.Series(weights, index=columns, dtype=float)
     lambda_lower_bound, lambda_upper_bound = (0.0, 0.0)
     if method not in {"mean", "weight"}:
-        lambda_lower_bound, lambda_upper_bound = _lambda_search_bounds(scale, n, t)
+        lambda_lower_bound, lambda_upper_bound = resolved_lambda_bounds
     diagnostics = {
         "method": method,
         "lambda_1": lam1,
