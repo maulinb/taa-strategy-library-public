@@ -26,7 +26,8 @@ def test_four_state_regime_map_matches_table_two():
     metals = pd.Series([100, 101, 102, 101, 100, 101, 102, 103], index=idx)
     monthly = pd.DataFrame({"SPY": spy, "METALS": metals})
     sig = monthly_regime_signals(monthly, 1)
-    assert sig["signal"].iloc[3] == 1.0  # stock +, metals + or -
+    assert sig["signal"].iloc[3] == 1.0  # stock +, metals +
+    assert sig["signal"].iloc[4] == 1.0  # stock +, metals - still stays long
     assert sig["signal"].iloc[5] == -1.0  # stock -, metals -
     assert sig["signal"].iloc[6] == 0.0  # stock -, metals +
     assert sig["signal"].iloc[7] == 0.0  # stock flat? no positive stock return
@@ -105,3 +106,34 @@ def test_algo_run_returns_a_valid_result():
 def test_invalid_lookback_rejected():
     with pytest.raises(ValueError):
         IXTSM2025(lookback=2, holding_period=3)
+
+
+
+def test_daily_weights_drift_between_monthly_rebalances():
+    idx = pd.bdate_range("2017-01-02", periods=1100)
+    rng = np.random.default_rng(17)
+    spy = 100.0 * np.exp(np.cumsum(rng.normal(0.0003, 0.012, len(idx))))
+    metals = 100.0 * np.exp(np.cumsum(rng.normal(0.0001, 0.015, len(idx))))
+    cash = 100.0 * np.exp(np.cumsum(np.full(len(idx), 0.00003)))
+    panel = pd.DataFrame({"SPY": spy, "METALS": metals, "CASH": cash}, index=idx)
+    weights, _ = build_daily_weights(panel, 1, 3)
+    month_ends = set(panel.groupby(panel.index.to_period("M")).tail(1).index)
+    non_month_end = [dt for dt in weights.index[1:] if dt not in month_ends]
+    changes = weights.loc[non_month_end, "SPY"].diff().abs()
+    assert (changes > 1e-10).any()
+
+
+def test_transaction_cost_is_applied_and_reduces_wealth():
+    idx = pd.bdate_range("2015-01-01", periods=900)
+    t = np.arange(len(idx), dtype=float)
+    panel = pd.DataFrame(
+        {
+            "SPY": 100.0 * np.exp(0.0003 * t + 0.015 * np.sin(t / 22.0)),
+            "METALS": 100.0 * np.exp(0.0001 * t + 0.02 * np.sin(t / 31.0)),
+            "CASH": 100.0 * np.exp(0.00003 * t),
+        },
+        index=idx,
+    )
+    gross = IXTSM2025(lookback=1, holding_period=3).run(panel)
+    net = IXTSM2025(lookback=1, holding_period=3, transaction_cost=0.005).run(panel)
+    assert net.total_wealth < gross.total_wealth
