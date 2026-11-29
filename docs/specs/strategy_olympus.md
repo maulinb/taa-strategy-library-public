@@ -34,6 +34,15 @@ This differs from BestFolio's published same-day-close backtest. Its result must
 
 The initial mode uses actual histories only for TQQQ, AVUV, AVDV, KMLM, GLD, IEF and QQQ. It does not fabricate pre-inception returns. The common actual-ETF history begins when all seven assets have observations; the first portfolio return is delayed until the 20-day RV, RSI(14), and 200-day SMA signals are fully warmed up.
 
+Build the adjusted OHLC cache and run the reproducible report with:
+
+```bash
+python data/pull_olympus_ohlc.py
+python tools/run_olympus_backtest.py
+```
+
+The report prints CAGR, daily Sharpe (zero risk-free rate), annualized volatility, maximum drawdown, annualized two-sided turnover, compounded cost drag, and the exact live-data sample period. It reads the frozen local parquet cache and does not silently refresh data during a backtest.
+
 Build the adjusted OHLC cache with:
 
 ```bash
