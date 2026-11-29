@@ -193,3 +193,67 @@ A separate audit records that SSRN 6792618 and 6376479 already have production-p
 - Added `research/sandbox/zakamulin_optimal_ema_markov.py`, focused tests, a full specification, and dedicated focused-test workflow. State-label estimation requires caller-supplied bull/bear dates; it does not invent a substitute for the paper's Pagan-Sossounov dating procedure. The EMA's theoretical infinite history is approximated by a documented recursive implementation with explicit warm-up.
 - Formula-level reproduction is established; independent S&P 500 performance replication is not yet done. No production registry change.
 - Focused test workflow run currently queued: `46198850030` (later commits also triggered reruns).
+
+## Full 45-paper title verification and implementation triage (2026-11-28)
+
+All 45 unique extracted PDFs have now been matched to their visible titles. The following is a scope decision, not a claim that every paper has been fully reproduced. "No standalone strategy" means the paper contributes a model, test, or evaluation method but does not prescribe an investable signal/allocation/execution rule.
+
+| SSRN | Verified title | Classification | Decision / next action |
+|---:|---|---|---|
+| 3997837 | A Regime-Switching Model of Stock Returns with Momentum and Mean Reversion | Theoretical semi-Markov return model | No standalone strategy; retain as model background. |
+| 4217513 | Optimal Trend Following Rules in Two-State Regime-Switching Models | Direct trend-following rule | Implemented; U.S. OOS workflow now includes NB(4) table-calibrated reconstruction plus raw-ACF diagnostic. Verify new artifact before calling it replicated. |
+| 4282126 | Optimal Trend-Following With Transaction Costs | Direct transaction-cost-aware rule | Implemented and backtested; source-moment mismatch is under audit using both VW and EW French blocks. |
+| 6376479 | Rethinking Trend Following: Optimal Regime-Dependent Allocation | Direct regime-conditioned allocation | Full-text U.S. market and 48-industry extension implemented; Table 2/5 OOS Sharpe discrepancy remains. |
+| 6792618 | Industry Rotation Using Market-State Similarity | Direct cross-sectional rotation rule | Full-text implementation and 30-industry baseline exist; MDD and state/neighbor parity remain under audit. |
+| 6910478 | Does Momentum Time Risk Rather Than Returns? | Volatility/risk-timing model | Full-text specification exists; verify the log-GARCH-X implementation and OOS performance before promotion. |
+| 7116239 | Beyond Current News: A Momentum-Augmented Model of Future Volatility | Volatility forecasting model | Full 21-series recursive validation passed; forecast model only, not a paper-prescribed allocation rule. |
+| 7318318 | Rethinking Time-Series Momentum in Equity Portfolios: Common Signals, Long-Only Positioning, and No Need for Volatility Timing | Direct TSMOM portfolio rule | Full-text implementation and ten-dataset validation exist; retain common-signal, long-only, and long-short variants separately. |
+| 531362 | A Unified Approach to Portfolio Optimization with Linear Transaction Costs | Continuous-time portfolio-control framework | No discrete TAA rule; retain as optimizer theory. |
+| 5602050 | Expected Utility Loss in Mean-Variance Portfolios with Transaction Costs | Portfolio estimation-risk / cost analysis | No new timing signal; useful for optimizer sample-length and cost stress tests. |
+| 471701 | European Option Pricing and Hedging with Both Fixed and Proportional Transaction Costs | Option pricing and hedging | Out of TAA scope. |
+| 473681 | American Option Pricing and Exercising with Transaction Costs | American-option control/hedging | Out of TAA scope. |
+| 839106 | Yet Another Note on the Leland's Option Hedging Strategy with Transaction Costs | Option hedging | Out of TAA scope. |
+| 860205 | The Best Hedging Strategy in the Presence of Transaction Costs | Empirical option-hedging comparison | Out of TAA scope. |
+| 889563 | Efficient Analytic Approximation of the Optimal Hedging Strategy for a European Call Option with Transaction Costs | Option hedging approximation | Out of TAA scope. |
+| 938933 | Option Pricing and Hedging in the Presence of Transaction Costs and Nonlinear Partial Differential Equations | Option-pricing / PDE methods | Out of TAA scope. |
+| 1114771 | A Generalization of the Mean-Variance Analysis | Portfolio-selection theory | No standalone timing rule. |
+| 1138632 | The CARMA Interest Rate Model | Interest-rate model | Fixed-income modeling, not a TAA rule. |
+| 1403246 | The Choice of Performance Measure Does Influence the Evaluation of Hedge Funds | Performance measurement | Evaluation methodology, not a strategy. |
+| 1479495 | Sharpe (Ratio) Thinking about the Investment Opportunity Set and CAPM Relationship | Portfolio theory | No standalone timing rule. |
+| 1531094 | Portfolio Performance Evaluation with Loss Aversion | Behavioral performance measurement | No standalone timing rule. |
+| 1806447 | Block Bootstrap Methods and the Choice of Stocks for the Long Run | Bootstrap / long-horizon portfolio inference | No standalone timing rule; useful for robustness methodology. |
+| 1951931 | Forecasting the Size Premium Over Different Time Horizons | Predictive size-factor model | Implementable factor-timing candidate; extract exact macro predictors, horizon construction, and portfolio rule next. |
+| 2080404 | Predictable Dynamics in the Small Stock Premium | Predictive SMB-factor model | Implementable factor-timing candidate; extract January and lagged-market conditioning rules; compare with 1951931. |
+| 2209048 | Secular Mean Reversion and Long-Run Predictability of the Stock Market | 15–17-year return predictability | Long-horizon forecast, not a tactical strategy; do not convert to monthly timing. |
+| 2773134 | Abnormal Stock Market Returns Around Peaks in VIX | VIX-peak event study | Potential event-timing candidate; requires exact peak confirmation delay and post-event holding rule before implementation. |
+| 2786291 | Superiority of Optimized Portfolios to Naive Diversification: Fact or Fiction? | Portfolio-optimization evaluation | No standalone timing rule; useful benchmark/factor-exposure audit. |
+| 2847059 | Forecasting Stock Volatility: The Gains From Using Intraday Data | Intraday volatility forecast comparison | Forecasting research, not a prescribed allocation rule. |
+| 2854180 | Moving Averages for Market Timing | Moving-average survey/review | No distinct new rule established yet; compare surveyed variants with existing MA library before adding anything. |
+| 3126321 | Stock Earnings and Bond Yields in the US 1871–2017: The Story of a Changing Relationship | Valuation / bond-yield relationship | Long-horizon valuation research; no direct tactical allocation rule established. |
+| 3237746 | The Limits to Volatility Predictability: Quantifying Forecast Accuracy Across Horizons | Volatility forecast horizon study | Forecasting research, not a prescribed allocation rule. |
+| 3350362 | The Term Structure of Volatility Predictability | Volatility forecast horizon study | Forecasting research; overlaps 3237746, no standalone allocation rule. |
+| 3370828 | Stock Volatility Predictability in Bull and Bear Markets | State-dependent volatility forecast study | Forecasting research; possible later risk-sizing input, not a paper-prescribed strategy. |
+| 3585714 | Time Series Momentum in the US Stock Market: Empirical Evidence and Theoretical Analysis | TSMOM empirical/theoretical model | Directly relevant, but overlaps 4217513 and 7318318; compare exact horizons and AR assumptions before adding a duplicate. |
+| 3601611 | Revisiting the Duration Dependence in the US Stock Market Cycles | Bull/bear duration-hazard model | Regime-duration model, no explicit portfolio rule; possible input to a separately specified timing overlay. |
+| 3678004 | Not All Bull and Bear Markets Are Alike: Insights From a Five-State Hidden Semi-Markov Model | Five-state market regime classifier | Implementable state model, but no standalone exposure rule; candidate regime input only after model replication. |
+| 4092437 | Optimal Trend-Following in a Markov Switching Model | Analytical EMA rule | Formula-level implementation and focused tests pass; independent S&P performance replication remains open. |
+| 4418018 | Stock Price Overreaction: Evidence From Bull and Bear Markets | Bull/bear event-study / contrarian evidence | Potential contrarian research candidate; extract a causal signal and holding rule before coding. |
+| 4471421 | Can Loss Aversion Explain the Stylized Facts of Implied Volatility? | Behavioral option-pricing model | Out of TAA scope. |
+| 5519958 | A Global Test for Systematic Superiority | Multi-dataset statistical test | Evaluation methodology; use to test strategy families, not a strategy itself. |
+| 5527080 | Mean-Variance Strikes Back: Reassessing the Superiority of 1/N Diversification | Portfolio construction comparison | No timing signal; useful optimizer-versus-1/N benchmark. |
+| 5539560 | Entropy-Regularized Portfolio Selection via Softmax Sharpe Allocation | Direct portfolio allocator | Full-text allocator and data builder exist; twelve-universe empirical validation remains the completion gate. |
+| 5618712 | The Fragility of Optimization: How Estimation Risk Undermines Active Investing with Autoregressive Forecasts | Forecast-driven allocation / estimation-risk model | Important robustness candidate; compare its exact AR forecast and optimal sizing rules with 4217513 before coding. |
+| 6125726 | Calendar Anomalies: Real Patterns or Data-Mining Artifacts? | Calendar-effect inference | Paper finds pre-1990 anomalies but substantial post-1990 decay; no robust standalone modern timing rule. |
+| 6513421 | Reassessing the Predictive Power of P/E Ratios and the Bond-Stock Yield Differential for Market Crashes | Crash-prediction / data-snooping study | Paper concludes valuation signals have no economic usefulness for timing; do not implement as a crash-exit strategy. |
+
+### Remaining implementation priorities
+
+1. Finish paper-parity checks for 6376479, 4217513, and 4282126; passing tests alone is insufficient.
+2. Complete the 5539560 twelve-universe empirical validation.
+3. Finish the 6910478 log-GARCH-X implementation/validation.
+4. Extract and implement 1951931/2080404 as a separate size-premium factor-timing family if the exact out-of-sample portfolio rule and data can be reproduced.
+5. Consider 2773134, 3678004, and 4418018 only as separately specified event/regime research modules; do not invent an allocation rule from event-study results.
+6. Do not create duplicate implementations for 3585714 or 2854180 until their exact rules have been compared with the existing TSMOM/MA library.
+
+The option-pricing papers, portfolio-measurement papers, and pure statistical-method papers are retained in the literature inventory but are not counted as missing TAA algorithms.
+
