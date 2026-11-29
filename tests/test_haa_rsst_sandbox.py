@@ -71,9 +71,10 @@ def test_daily_result_uses_decision_date_weights_and_turnover_fee():
     assert not result.B.isna().any().any()
     assert np.allclose(result.B.sum(axis=1), 1.0)
     assert np.isclose(float(result.fee.iloc[0]), 0.001)
-    # First available allocation is on a month-end signal date, with no
-    # extra internal one-day shift.
-    assert result.B.index[0].is_month_end or result.B.index[0].weekday() < 5
+    # First available allocation is the first valid month-end signal date;
+    # the framework, not this strategy, applies the T+1 execution lag.
+    first_signal = algo._compute_monthly_weights(panel).dropna(how="all").index[0]
+    assert result.B.index[0] == first_signal
 
 
 def test_us_mode_matches_repository_haa_simple_signal_engine():
