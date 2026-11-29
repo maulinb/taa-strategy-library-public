@@ -94,6 +94,8 @@ jobs:
             research/sandbox/results/zakamulin_5539560_strategy_summary.csv
             research/sandbox/results/zakamulin_5539560_theta_calibration.csv
             research/sandbox/results/zakamulin_5539560_theta_calibration_summary.csv
+            research/sandbox/results/zakamulin_5539560_theta_oos_sensitivity.csv
+            research/sandbox/results/zakamulin_5539560_theta_oos_sensitivity_summary.csv
           if-no-files-found: error
           retention-days: 30
 
