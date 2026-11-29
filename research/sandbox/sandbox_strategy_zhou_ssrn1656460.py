@@ -282,6 +282,99 @@ def run_factor_sensitivity(
     return pd.DataFrame(rows).set_index(["asset", "lookback"])
 
 
+def run_subperiod_sensitivity(
+    panel: pd.DataFrame,
+    asset_col: str = "DECILE_10",
+    lookback: int = 10,
+    one_way_cost: float = 0.0,
+    hac_maxlags: int = 5,
+    price_col: str | None = None,
+) -> pd.DataFrame:
+    """Run the paper's equal-length and recent-period MAP diagnostics.
+
+    Signals are built once from the full available price history, then returns
+    are restricted to each evaluation window. This preserves the MA warm-up
+    and prior-close information at the 1986 and 2004 subperiod boundaries.
+    """
+    periods = {
+        "full": ("1963-07-01", "2009-12-31"),
+        "first": ("1963-07-01", "1986-09-30"),
+        "second": ("1986-10-01", "2009-12-31"),
+        "recent": ("2004-01-02", "2009-12-31"),
+    }
+    required = ["Mkt-RF", "SMB", "HML", "Mom"]
+    missing = [name for name in required if name not in panel.columns]
+    if missing:
+        raise ValueError(f"Panel missing subperiod factor columns: {missing}")
+
+    data = validate_price_panel(panel, asset_col, price_col)
+    full_frame = timing_strategy_frame(
+        data, asset_col, lookback, one_way_cost, price_col=price_col
+    )
+    rows = []
+    for label, (start, end) in periods.items():
+        sample = full_frame.loc[start:end].copy()
+        sample = sample.dropna(subset=["map_net", "rf_return", "asset_return"])
+        if sample.empty:
+            raise ValueError(f"No observations available for subperiod {label}.")
+        factors = panel.reindex(sample.index)
+        row = {
+            "period": label,
+            "start": str(sample.index[0].date()),
+            "end": str(sample.index[-1].date()),
+            "nobs": float(len(sample)),
+            "map_mean_ann": float(sample["map_net"].mean() * 252.0),
+            "map_vol_ann": float(sample["map_net"].std(ddof=1) * np.sqrt(252.0)),
+            "map_skew": float(sample["map_net"].skew()),
+            "success_rate": float(
+                (
+                    ((sample["position"] == 1.0) & (sample["asset_return"] > sample["rf_return"]))
+                    | ((sample["position"] == 0.0) & (sample["asset_return"] < sample["rf_return"]))
+                ).mean()
+            ),
+            "switches": float(sample["switch"].sum()),
+        }
+        regressions = {
+            "capm": ["Mkt-RF"],
+            "ff3": ["Mkt-RF", "SMB", "HML"],
+            "ff4_umd": ["Mkt-RF", "SMB", "HML", "Mom"],
+        }
+        for name, columns in regressions.items():
+            result = hac_alpha(
+                sample["map_net"], factors.loc[:, columns], maxlags=hac_maxlags
+            )
+            row[f"{name}_alpha_ann"] = result["alpha_ann"]
+            row[f"{name}_alpha_t"] = result["alpha_t"]
+            row[f"{name}_adj_r2"] = result["adj_r2"]
+
+        market = pd.to_numeric(factors["Mkt-RF"], errors="coerce")
+        tm = hac_alpha(
+            sample["map_net"],
+            pd.DataFrame(
+                {"Mkt-RF": market, "Mkt-RF-Squared": market.pow(2)},
+                index=sample.index,
+            ),
+            maxlags=hac_maxlags,
+        )
+        hm = hac_alpha(
+            sample["map_net"],
+            pd.DataFrame(
+                {
+                    "Mkt-RF": market,
+                    "Mkt-Up-Interaction": market * market.gt(0.0),
+                },
+                index=sample.index,
+            ),
+            maxlags=hac_maxlags,
+        )
+        row["tm_beta_mkt2"] = tm["Mkt-RF-Squared_beta"]
+        row["tm_beta_mkt2_t"] = tm["Mkt-RF-Squared_t"]
+        row["hm_gamma_mkt"] = hm["Mkt-Up-Interaction_beta"]
+        row["hm_gamma_mkt_t"] = hm["Mkt-Up-Interaction_t"]
+        rows.append(row)
+    return pd.DataFrame(rows).set_index("period")
+
+
 def performance(
     returns: pd.Series,
     risk_free_returns: pd.Series | None = None,
