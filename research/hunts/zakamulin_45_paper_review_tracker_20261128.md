@@ -332,3 +332,11 @@ The user explicitly clarified that the deliverable must be algorithms that can a
 
 - The newly added full-run workflow `46266773748` installed dependencies, compiled the strategy, and passed the five focused helper tests. It then failed inside `compute_mode_returns`: the loser-leg `_leg_realised(...)` call omitted the current formation-month index `f`, shifting every positional argument and causing an `IndexError` at `me.index[f]`. The job incorrectly appeared successful because `tee` masked the Python exit code; its uploaded 543-byte artifact was only a traceback, not a performance report.
 - Fixed the omitted `f` argument in commit `d9a3d1f69d100f7619ca3d054661b54a4b25d6e9` and enabled shell `pipefail` in the workflow in commit `2170fa2a24df640d4cad3d85b14f4964380a5173`. The corrected full backtest reruns automatically. Do not count the prior workflow as a successful backtest or quote its artifact as results.
+
+
+### SLMOM full backtest completed — preliminary result (2026-11-29)
+
+- Corrected full run `46266995710` (commit `2170fa2a24df640d4cad3d85b14f4964380a5173`) completed all six modes over 128 monthly observations, 2016-02-29 to 2026-09-30, using daily OHLC and point-in-time S&P 500 membership. Full report artifact: `slmom-stopmarket-full-backtest` (90-day retention).
+- Long-only 15% gap-aware stop-market: gross CAGR 9.10%, net CAGR 8.47%, gross/net Sharpe 0.616/0.580, gross MaxDD -21.51%, worst month -14.58%, net mean +0.79%/month, winner stop trigger 8.79%. Ideal-threshold long-only comparison: net CAGR 11.70%, net Sharpe 0.779, gross MaxDD -19.60%. Thus executable gap-aware fills cost about 3.23pp of annualized net CAGR relative to ideal fills.
+- 15% stop long-short: net CAGR 3.18%, net Sharpe 0.275, gross MaxDD -28.82%; plain control net CAGR -0.87%, net Sharpe 0.036, gross MaxDD -34.96%. The 20% and 30% LS modes were weaker (net CAGR 1.35% and -0.76%).
+- Preliminary conclusion: a promising US PIT long-only adaptation, but not evidence of the paper's Asian-market WML result and not production-ready. Sample only 128 months; price returns omit dividends; 0.1% one-way turnover slippage is only a proxy; no spread/impact, borrow, delisting or partial-fill modeling. Retain in sandbox and perform broader robustness / total-return tests before promotion. Full metrics and caveats added to `docs/specs/slmom.md`.
