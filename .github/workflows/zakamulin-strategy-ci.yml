@@ -26,6 +26,17 @@ on:
       - "data/pull_french_tsmom_daily.py"
       - "data/ensure_cache.py"
       - "tests/test_zakamulin_ten_dataset_tsmom.py"
+      - "research/sandbox/zakamulin_regime_optimal_market.py"
+      - "tests/test_zakamulin_regime_optimal_market.py"
+      - "research/sandbox/zakamulin_optimal_ema_markov.py"
+      - "tests/test_zakamulin_optimal_ema_markov.py"
+      - "research/sandbox/zakamulin_softmax_sharpe.py"
+      - "tests/test_zakamulin_softmax_sharpe.py"
+      - "data/pull_french_softmax_monthly.py"
+      - "tests/test_french_softmax_monthly.py"
+      - "research/sandbox/zakamulin_momentum_augmented_volatility.py"
+      - "tests/test_zakamulin_momentum_augmented_volatility.py"
+      - "data/pull_french_7116239_daily.py"
       - ".github/workflows/zakamulin-strategy-ci.yml"
   pull_request:
     branches: [main]
@@ -84,6 +95,12 @@ jobs:
           python -m py_compile data/pull_schwert_monthly.py
           python -m py_compile data/pull_historical_us_rf.py
           python -m py_compile research/sandbox/zakamulin_ten_dataset_tsmom.py
+          python -m py_compile research/sandbox/zakamulin_regime_optimal_market.py
+          python -m py_compile research/sandbox/zakamulin_optimal_ema_markov.py
+          python -m py_compile research/sandbox/zakamulin_softmax_sharpe.py
+          python -m py_compile research/sandbox/zakamulin_momentum_augmented_volatility.py
+          python -m py_compile data/pull_french_softmax_monthly.py
+          python -m py_compile data/pull_french_7116239_daily.py
           python -m py_compile data/pull_french_tsmom_daily.py
       - name: Run Zakamulin strategy unit tests
         run: |
