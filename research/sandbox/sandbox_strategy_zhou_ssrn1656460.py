@@ -174,12 +174,16 @@ def hac_alpha(
     fit = sm.OLS(aligned["y"], x).fit(
         cov_type="HAC", cov_kwds={"maxlags": maxlags}
     )
-    return {
+    result = {
         "alpha_ann": float(fit.params["const"] * 252.0),
         "alpha_t": float(fit.tvalues["const"]),
         "nobs": float(fit.nobs),
         "adj_r2": float(fit.rsquared_adj),
     }
+    for name in factors.columns:
+        result[f"{name}_beta"] = float(fit.params[name])
+        result[f"{name}_t"] = float(fit.tvalues[name])
+    return result
 
 
 def run_factor_sensitivity(
@@ -243,6 +247,37 @@ def run_factor_sensitivity(
             row[f"{label}_alpha_t"] = alpha["alpha_t"]
             row[f"{label}_adj_r2"] = alpha["adj_r2"]
             row[f"{label}_nobs"] = alpha["nobs"]
+
+        # Paper Section V.A, Eqs. (7)-(8): market-timing diagnostics.
+        # The quadratic and option-like terms are estimated separately.
+        market = pd.to_numeric(panel["Mkt-RF"], errors="coerce")
+        tm_factors = pd.DataFrame(
+            {"Mkt-RF": market, "Mkt-RF-Squared": market.pow(2)},
+            index=panel.index,
+        )
+        hm_factors = pd.DataFrame(
+            {
+                "Mkt-RF": market,
+                "Mkt-Up-Interaction": market * market.gt(0.0),
+            },
+            index=panel.index,
+        )
+        tm = hac_alpha(frame["map_net"], tm_factors, maxlags=hac_maxlags)
+        hm = hac_alpha(frame["map_net"], hm_factors, maxlags=hac_maxlags)
+        row["tm_alpha_ann"] = tm["alpha_ann"]
+        row["tm_alpha_t"] = tm["alpha_t"]
+        row["tm_beta_mkt"] = tm["Mkt-RF_beta"]
+        row["tm_beta_mkt_t"] = tm["Mkt-RF_t"]
+        row["tm_beta_mkt2"] = tm["Mkt-RF-Squared_beta"]
+        row["tm_beta_mkt2_t"] = tm["Mkt-RF-Squared_t"]
+        row["tm_adj_r2"] = tm["adj_r2"]
+        row["hm_alpha_ann"] = hm["alpha_ann"]
+        row["hm_alpha_t"] = hm["alpha_t"]
+        row["hm_beta_mkt"] = hm["Mkt-RF_beta"]
+        row["hm_beta_mkt_t"] = hm["Mkt-RF_t"]
+        row["hm_gamma_mkt"] = hm["Mkt-Up-Interaction_beta"]
+        row["hm_gamma_mkt_t"] = hm["Mkt-Up-Interaction_t"]
+        row["hm_adj_r2"] = hm["adj_r2"]
         rows.append(row)
     return pd.DataFrame(rows).set_index(["asset", "lookback"])
 
