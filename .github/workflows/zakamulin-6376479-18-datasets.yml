@@ -1,0 +1,47 @@
+name: Zakamulin 6376479 — 18 French portfolio datasets
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "data/pull_french_6376479_monthly.py"
+      - "data/pull_french_softmax_monthly.py"
+      - "data/ensure_cache.py"
+      - "research/sandbox/zakamulin_regime_optimal_18_datasets.py"
+      - "tests/test_zakamulin_regime_optimal_18_datasets.py"
+      - ".github/workflows/zakamulin-6376479-18-datasets.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  empirical-18-datasets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      TAA_OFFLINE: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install research dependencies
+        run: python -m pip install --disable-pip-version-check numpy pandas scipy pyarrow requests pytest
+      - name: Compile builder, implementation, and tests
+        run: |
+          python -m py_compile data/pull_french_softmax_monthly.py
+          python -m py_compile data/pull_french_6376479_monthly.py
+          python -m py_compile research/sandbox/zakamulin_regime_optimal_18_datasets.py
+      - name: Run focused mathematical and causality tests
+        run: python -m pytest -q tests/test_zakamulin_regime_optimal_18_datasets.py
+      - name: Build French data and run July 1963–December 2025 replication
+        run: python research/sandbox/zakamulin_regime_optimal_18_datasets.py
+      - name: Upload results and diagnostics only (no source data cache)
+        uses: actions/upload-artifact@v4
+        with:
+          name: zakamulin-6376479-18-dataset-replication
+          path: |
+            research/sandbox/results/zakamulin_6376479_*.csv
+          if-no-files-found: error
+          retention-days: 90
