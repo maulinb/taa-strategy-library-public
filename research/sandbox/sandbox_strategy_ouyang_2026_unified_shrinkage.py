@@ -100,11 +100,13 @@ def _covariance_objective(mu: np.ndarray, sigma: np.ndarray, lam: float, t: int)
     return numerator / np.sqrt(variance)
 
 
-def _lambda_lower_bound(scale: float, n: int, t: int) -> float:
-    """Compact-domain lower bound; eta>1 requires lambda_1 bounded away from zero."""
-    if n >= t:
-        return max(scale * 1e-2, 1e-3)
-    return scale * 1e-7
+def _lambda_search_bounds(scale: float, n: int, t: int) -> tuple[float, float]:
+    """Numerical compact domain; eta>1 requires lambda_1 bounded away from zero."""
+    lower = max(scale * 1e-2, 1e-3) if n >= t else max(scale * 1e-7, 1e-6)
+    upper = 1e-2
+    if lower >= upper:
+        upper = lower * 10.0
+    return lower, upper
 
 
 def _select_covariance_lambda(mu, sigma, t, grid_size=121):
@@ -132,8 +134,7 @@ def _select_covariance_lambda(mu, sigma, t, grid_size=121):
             return -np.inf
         return numerator / np.sqrt(variance)
 
-    lower = _lambda_lower_bound(scale, len(mu), t)
-    upper = scale * 1e4
+    lower, upper = _lambda_search_bounds(scale, len(mu), t)
     log_grid = np.linspace(np.log(lower), np.log(upper), grid_size)
     values = np.array([objective(value) for value in log_grid])
     if not np.isfinite(values).any():
@@ -241,8 +242,7 @@ def unified_shrinkage_weights(
         else:
             if method in {"unified", "unified_raw"}:
                 # Eq. (29): choose lambda_1 by maximizing m' K^{-1} m.
-                lower = _lambda_lower_bound(scale, n, t)
-                upper = scale * 1e4
+                lower, upper = _lambda_search_bounds(scale, n, t)
                 log_grid = np.linspace(
                     np.log(lower), np.log(upper), covariance_grid_size
                 )
@@ -307,15 +307,19 @@ def unified_shrinkage_weights(
         sample_returns.columns if isinstance(sample_returns, pd.DataFrame) else range(n)
     )
     result = pd.Series(weights, index=columns, dtype=float)
-    lambda_lower_bound = (
-        _lambda_lower_bound(scale, n, t) if method not in {"mean", "weight"} else 0.0
+    lambda_lower_bound, lambda_upper_bound = (
+        _lambda_search_bounds(scale, n, t) if method not in {"mean", "weight"} else (0.0, 0.0)
     )
     diagnostics = {
         "method": method,
         "lambda_1": lam1,
         "lambda_1_lower_bound": lambda_lower_bound,
+        "lambda_1_upper_bound": lambda_upper_bound,
         "lambda_1_at_lower_bound": bool(
             lambda_lower_bound > 0 and lam1 <= lambda_lower_bound * 1.01
+        ),
+        "lambda_1_at_upper_bound": bool(
+            lambda_upper_bound > 0 and lam1 >= lambda_upper_bound * 0.99
         ),
         "lambda_2": lam2,
         "lambda_3": lam3,
