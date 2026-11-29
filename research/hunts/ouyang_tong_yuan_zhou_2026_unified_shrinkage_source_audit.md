@@ -92,3 +92,13 @@ Table 7 Unified-Cov maximum short positions (T=60/120/180/240):
 The official Ken French Data Library lists regional 32-portfolio Size/BM/OP and Size/Investment/OP panels for the four named regions. However, the archive URLs and first-month metadata must be resolved and verified from the individual regional detail pages before adding a downloader. Do not infer archive filenames from the U.S. naming pattern or substitute a developed-markets aggregate for the four regional panels.
 
 Source: supplied SSRN 6959079 PDF, Section 7.3, Tables 6–7 (PDF pp. 46–48); official Ken French Data Library, International/Developed Markets returns listings: https://mba.tuck.dartmouth.edu/pages/faculty/Ken.French/data_library.html.
+
+## Regional French source links verified — 2026-11-29
+
+The official Ken French Data Library page lists the exact four regional 32-portfolio panels for each of the paper's two international constructions:
+- Size × Book-to-Market × Operating Profitability: European, Japanese, Asia Pacific ex Japan, North American.
+- Size × Operating Profitability × Investment: European, Japanese, Asia Pacific ex Japan, North American.
+
+The downloader resolves the TXT/ZIP URL by matching the named construction and region in the official library HTML table row. This deliberately avoids hard-coded or inferred archive filenames. It expects July 1990 as the first monthly observation, consistent with the paper's stated international OOS period; the CI data-build step will verify this assumption against the downloaded archive rather than silently shifting dates.
+
+Official source: Ken French Data Library, Developed Markets three-way sorts, regional panels: https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html (rows for 32 portfolios formed on Size/BM/OP and Size/OP/Investment).
