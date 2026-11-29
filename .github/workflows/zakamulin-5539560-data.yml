@@ -92,6 +92,8 @@ jobs:
           path: |
             research/sandbox/results/zakamulin_5539560_dataset_results.csv
             research/sandbox/results/zakamulin_5539560_strategy_summary.csv
+            research/sandbox/results/zakamulin_5539560_theta_calibration.csv
+            research/sandbox/results/zakamulin_5539560_theta_calibration_summary.csv
           if-no-files-found: error
           retention-days: 30
 
