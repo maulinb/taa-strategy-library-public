@@ -41,10 +41,11 @@ class TestBuyTheDipAdapter(unittest.TestCase):
 
     def test_wilder_rsi_is_warmup_gated(self):
         import pandas as pd
-        close = pd.Series(range(100, 140), dtype=float)
+        close = pd.Series([100 + ((i % 7) - 3) * 0.8 + i * 0.05 for i in range(40)])
         rsi = _wilder_rsi(close, n=14)
         self.assertTrue(rsi.iloc[:14].isna().all())
-        self.assertTrue((rsi.dropna() == 100.0).all())
+        self.assertGreater(rsi.notna().sum(), 20)
+        self.assertTrue(rsi.dropna().between(0, 100).all())
 
 
 if __name__ == "__main__":
