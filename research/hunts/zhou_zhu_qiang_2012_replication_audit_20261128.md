@@ -133,3 +133,11 @@ The remaining open item is narrower: **numerical replication of the paper's retr
 The previously verified causal-proxy baseline remains the one recorded above (constant-vol GMA CAGR 7.61%, Sharpe 0.561, MaxDD -28.85%; GARCH GMA CAGR 8.45%, Sharpe 0.589, MaxDD -29.32%). These values are distinct from the retrospective Table 1 diagnostic run and must not be mixed with it.
 
 Next work should preserve the existing algorithm and make only evidence-backed corrections: inspect the paper's GARCH estimation and annualization/weight conventions, test any sensitivity only where the paper is silent, then rerun the focused tests and compare Table 1 cell by cell. Do not label the 2012 work as unimplemented, do not replace the causal adaptation, and do not promote a numerically unreconciled variant as an exact replication.
+
+## 2026-11-29 implementation correction — retrospective excess-return convention
+
+The paper's Equation (1) defines the estimation input as continuously compounded excess return, `log(S[t+1]/S[t]) - Rf[t]`. The retrospective `full_sample_gma_weights` helper had been using the arithmetic difference of simple risky and risk-free returns, even though the main `full_sample_paper_backtest` and causal GMA paths already used `log_excess_returns`.
+
+Corrected `full_sample_gma_weights` to use the shared `log_excess_returns` helper. Added a regression assertion that its estimated `m1` equals the full-sample mean of the paper-defined log excess-return series. The focused Zhou 2012 Actions run is queued; do not mark this correction validated until the workflow passes.
+
+This removes an internal convention mismatch but does not resolve the retrospective Table 1 discrepancy. The data panel still starts July 1926 rather than January 1926, and the five-year GARCH window / 21-session refit cadence remain documented conventions because the paper only specifies rolling GARCH(1,1).
