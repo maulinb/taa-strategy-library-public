@@ -115,7 +115,8 @@ def main() -> int:
                 turnover = paper_turnover(total, excess, weights, rf)
                 applied_turnover = turnover_for_holding_returns(turnover, gross_total.index)
                 first_oos_decision = gross_total.index.min() - pd.offsets.MonthEnd(1)
-                oos_weights = weights.loc[first_oos_decision:PAPER_OOS_END]
+                last_oos_decision = gross_total.index.max() - pd.offsets.MonthEnd(1)
+                oos_weights = weights.loc[first_oos_decision:last_oos_decision]
                 max_short = float((-oos_weights.min(axis=1)).clip(lower=0.0).max())
                 mean_gross = float(oos_weights.abs().sum(axis=1).mean())
                 max_gross = float(oos_weights.abs().sum(axis=1).max())
