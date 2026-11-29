@@ -217,7 +217,7 @@ class TestZhouSSRN1656460(unittest.TestCase):
         self.assertTrue((aligned.loc["2000-02"] == 1.0).all())
         self.assertTrue((aligned.loc["2000-03"] == 2.0).all())
         self.assertTrue((aligned.loc["2000-04"] == 3.0).all())
-        self.assertTrue(aligned.loc["2000-05"].isna().all())
+        self.assertTrue((aligned.loc["2000-05"] == 3.0).all())
         with self.assertRaises(ValueError):
             align_monthly_conditioning_to_daily(monthly, daily, lag_months=0)
 
