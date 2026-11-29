@@ -39,13 +39,21 @@ jobs:
           python - <<'PY'
           import pandas as pd
           for name, start in (
-              ("french_ouyang_2026_size_bm_100_monthly.parquet", "1926-07-31"),
+              ("french_ouyang_2026_size_bm_100_monthly.parquet", "1943-07-31"),
               ("french_ouyang_2026_size_investment_100_monthly.parquet", "1963-07-31"),
           ):
               frame = pd.read_parquet("data/" + name)
               assert frame.shape[1] == 100, (name, frame.shape)
-              assert frame.index[0] == pd.Timestamp(start), (name, frame.index[0])
-              assert frame.index.is_monotonic_increasing
+              if name == "french_ouyang_2026_size_bm_100_monthly.parquet":
+                  assert pd.Timestamp("1926-07-31") <= frame.index[0] <= pd.Timestamp(start), (
+                      name,
+                      frame.index[0],
+                  )
+              else:
+                  assert frame.index[0] == pd.Timestamp(start), (name, frame.index[0])
+              assert frame.index.is_unique and frame.index.is_monotonic_increasing
+              assert frame.index.equals(pd.date_range(frame.index[0], frame.index[-1], freq="ME"))
+              assert frame.index[-1] >= pd.Timestamp("2025-12-31")
               assert not frame.isna().any().any()
               print(name, frame.shape, frame.index.min(), frame.index.max())
           ff3 = pd.read_parquet("data/french_ff3_monthly.parquet")

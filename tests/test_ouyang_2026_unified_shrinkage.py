@@ -453,3 +453,63 @@ def test_rolling_estimator_uses_window_relative_lambda_bounds():
     )
     assert weights.shape == (11, 8)
     assert np.isfinite(weights.to_numpy()).all()
+
+
+def test_size_bm_ingestion_trims_only_leading_incomplete_months():
+    from data.pull_french_ouyang_2026 import _validate_and_trim_panel
+
+    dates = pd.date_range("1926-07-31", periods=444, freq="ME")
+    panel = pd.DataFrame(
+        {"P1": np.linspace(0.001, 0.02, len(dates)), "P2": np.linspace(0.002, 0.03, len(dates))},
+        index=dates,
+    )
+    panel.iloc[:204, 0] = np.nan
+
+    trimmed = _validate_and_trim_panel(panel, "size_bm", "192607")
+
+    assert trimmed.index[0] == pd.Timestamp("1943-07-31")
+    assert len(trimmed.loc[:"1963-06-30"]) == 240
+    assert not trimmed.isna().any().any()
+
+
+def test_size_bm_ingestion_rejects_internal_missing_months():
+    from data.pull_french_ouyang_2026 import _validate_and_trim_panel
+
+    dates = pd.date_range("1926-07-31", periods=444, freq="ME")
+    panel = pd.DataFrame({"P1": 0.01, "P2": 0.02}, index=dates)
+    panel.iloc[:3, 0] = np.nan
+    panel.iloc[20, 1] = np.nan
+
+    with pytest.raises(RuntimeError, match="incomplete month remains"):
+        _validate_and_trim_panel(panel, "size_bm", "192607")
+
+
+def test_size_bm_ingestion_rejects_insufficient_240_month_warmup():
+    from data.pull_french_ouyang_2026 import _validate_and_trim_panel
+
+    dates = pd.date_range("1926-07-31", periods=444, freq="ME")
+    panel = pd.DataFrame({"P1": 0.01, "P2": 0.02}, index=dates)
+    panel.iloc[:205, 0] = np.nan
+
+    with pytest.raises(RuntimeError, match="fewer than 240 consecutive"):
+        _validate_and_trim_panel(panel, "size_bm", "192607")
+
+
+def test_french_panel_ingestion_rejects_missing_calendar_months():
+    from data.pull_french_ouyang_2026 import _validate_and_trim_panel
+
+    dates = pd.date_range("1926-07-31", periods=444, freq="ME").delete(100)
+    panel = pd.DataFrame({"P1": 0.01, "P2": 0.02}, index=dates)
+
+    with pytest.raises(RuntimeError, match="monthly index is not contiguous"):
+        _validate_and_trim_panel(panel, "size_bm", "192607")
+
+
+def test_size_investment_ingestion_does_not_trim_missing_values():
+    from data.pull_french_ouyang_2026 import _validate_and_trim_panel
+
+    dates = pd.date_range("1963-07-31", periods=3, freq="ME")
+    panel = pd.DataFrame({"P1": [np.nan, 0.01, 0.02], "P2": [0.01, 0.02, 0.03]}, index=dates)
+
+    with pytest.raises(RuntimeError, match="contains missing values"):
+        _validate_and_trim_panel(panel, "size_investment", "196307")
