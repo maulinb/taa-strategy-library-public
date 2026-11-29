@@ -55,10 +55,10 @@ Official source metadata:
 
 ## Grid-count correction — 2026-11-29
 
-The executable runner iterates over 2 U.S. panels × 4 estimation windows × 3 methods (`covariance`, `unified`, `unified_cov`) × 3 transaction-cost levels (0/10/20 bps), for **180 combinations**. Earlier references to a 36-case grid were arithmetic/documentation errors; the runner itself already generated all 180 combinations.
+The executable runner originally iterated over 2 U.S. panels × 4 estimation windows × 3 methods (`covariance`, `unified`, `unified_cov`) × 3 transaction-cost levels (0/10/20 bps), for 72 combinations. This count was superseded by the later benchmark and full-variant expansions.
 
 
 ## Executable grid-count correction — 2026-11-29
 
-The current runner has seven estimator variants (`mean`, `weight`, `covariance`, `unified`, `unified_raw`, `unified_cov`, `unified_cov_raw`) plus `naive_equal_weight`. The two one-channel estimators require T>N and are omitted for 60- and 100-month windows with N=100. Therefore each dataset runs 6 methods at T=60, 6 at T=100, and 8 at T=180 and T=240, each at 0/10/20 bps: (6+6+8+8) × 3 = 84 cases per dataset, or **168 combinations across both U.S. panels**. Earlier 72- and 96-case counts describe superseded runner versions and are not the current executable grid.
+The current runner has seven estimator variants (`mean`, `weight`, `covariance`, `unified`, `unified_raw`, `unified_cov`, `unified_cov_raw`) plus `naive_equal_weight`. The two one-channel estimators require T>N and are omitted for T=60 (N=100). With `PAPER_WINDOWS = (60, 120, 180, 240)`, each dataset runs 6 methods at T=60 and 8 methods at each of T=120/180/240, each at 0/10/20 bps: (6+8+8+8) × 3 = 90 cases per dataset, or **180 combinations across both U.S. panels**. Earlier 72- and 96-case counts describe superseded runner versions.
 
