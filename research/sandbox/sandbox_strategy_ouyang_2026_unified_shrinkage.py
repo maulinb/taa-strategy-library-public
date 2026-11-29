@@ -128,13 +128,17 @@ def _lambda_search_bounds(
         if (
             not np.isfinite([low_mult, high_mult]).all()
             or low_mult <= 0
-            or high_mult <= low_mult
+            or high_mult <= 0
         ):
             raise ValueError(
-                "lambda1_bound_multipliers must be finite, positive, and increasing"
+                "lambda1_bound_multipliers must be finite and positive"
             )
         lower *= low_mult
         upper *= high_mult
+        if lower >= upper:
+            raise ValueError(
+                "lambda1_bound_multipliers produce a collapsed search interval"
+            )
     return lower, upper
 
 
