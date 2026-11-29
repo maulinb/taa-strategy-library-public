@@ -33,7 +33,7 @@ DATASETS = {
     "size_bm": "french_ouyang_2026_size_bm_100_monthly.parquet",
     "size_investment": "french_ouyang_2026_size_investment_100_monthly.parquet",
 }
-METHODS = ("covariance", "unified", "unified_cov")
+METHODS = ("covariance", "unified", "unified_raw", "unified_cov", "unified_cov_raw")
 
 
 def _month_end(frame: pd.DataFrame) -> pd.DataFrame:
