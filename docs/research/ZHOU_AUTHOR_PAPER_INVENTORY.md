@@ -102,3 +102,12 @@ Status meanings:
 - Both focused workflows were triggered on the test commit: `46287750969` (conditional predictor data) and `46287750888` (full SSRN 1656460 sandbox). They were **queued** at the latest status check; no pytest pass or rebuilt predictor panel is claimed yet.
 - Source reference: Harvard Business School's Baker–Wurgler sentiment download (April 2019 vintage) documents both raw and macro-orthogonalized monthly sentiment series: https://www.hbs.edu/behavioral-finance-and-financial-stability/data/Pages/sentiment.aspx. The HBS workbook is a possible vintage fallback if the current NYU workbook does not expose a recognized alias; the exact downloaded schema must still be confirmed by the workflow's source-inspection step.
 - Next: inspect the actual downloaded workbook headers in hosted CI, confirm the monthly sample covers the paper's 1963–2009 window, rebuild the causal daily predictor panel, and rerun the MAP proxy regressions. Keep the CRSP primary volatility-decile panel distinct from the French size-decile robustness proxy.
+
+
+### 2026-11-29 continuation — NBER recession peak-month correction
+
+- Review of the Han–Yang–Zhou (2013) conditional predictor builder found an off-by-one-month error in the hand-built NBER state: it treated each peak month as the final expansion month and began recession in the following month.
+- Corrected the convention so the NBER peak month and trough month are both included in the recession state, consistent with the official peak/trough month dating (e.g. December 2007 is included as the first month of the Great Recession).
+- Added regression assertions for the 1969–70 and 2007–09 episodes.
+- Commits on `main`: `c19d86660d2bad7563afa4697537f58344a39f84` (builder) and `3c7cae3a9cb308e00f39c185beff5b6d170b6e42` (tests).
+- The commits trigger the predictor-data workflow again. No local pytest result or hosted CI pass is claimed yet; the previous workflow run remained pending without assigned jobs.
