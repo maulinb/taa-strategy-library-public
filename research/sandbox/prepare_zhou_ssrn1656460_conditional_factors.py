@@ -336,7 +336,15 @@ def main() -> None:
     liquidity = parse_pastor_stambaugh_liquidity(payloads["liquidity"])
     recession = parse_nber_recession(payloads["recession"])
     default_spread = parse_fred_default_spread(FRED_CACHE_PATH)
-    daily_index = _read_daily_calendar()
+    try:
+        daily_index = _read_daily_calendar()
+    except FileNotFoundError:
+        # Reuse the existing public Ken French cache builder for a daily
+        # calendar when no primary CRSP or prebuilt proxy panel is present.
+        from research.sandbox.prepare_zhou_ssrn1656460_size_proxy import main as build_size_proxy
+
+        build_size_proxy()
+        daily_index = _read_daily_calendar()
     panel = build_conditional_predictor_panel(
         daily_index, sentiment, liquidity, default_spread, recession
     )
