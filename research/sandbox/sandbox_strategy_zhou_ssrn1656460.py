@@ -708,7 +708,7 @@ def main() -> None:
             else decile
         )
         print(
-            "\\n%s\\n%s"
+            "\n%s\n%s"
             % (
                 decile,
                 run_sensitivity(
@@ -717,13 +717,13 @@ def main() -> None:
             )
         )
         if all(column in panel.columns for column in ["Mkt-RF", "SMB", "HML", "Mom"]):
-            print("\\nFACTOR / HAC / COST DIAGNOSTICS: %s" % decile)
+            print("\nFACTOR / HAC / COST DIAGNOSTICS: %s" % decile)
             print(
                 run_factor_sensitivity(
                     panel, decile, price_col=signal_price_col
                 ).round(4).to_string()
             )
-            print("\\nSUBPERIOD DIAGNOSTICS (10-day MAP): %s" % decile)
+            print("\nSUBPERIOD DIAGNOSTICS (10-day MAP): %s" % decile)
             print(
                 run_subperiod_sensitivity(
                     panel, decile, price_col=signal_price_col
@@ -743,7 +743,7 @@ def main() -> None:
             for label, columns in conditional_sets.items():
                 if all(column in panel.columns for column in columns):
                     print(
-                        "\\nCONDITIONAL FF3 %s: %s" % (label, decile)
+                        "\nCONDITIONAL FF3 %s: %s" % (label, decile)
                     )
                     print(
                         run_conditional_factor_sensitivity(
@@ -758,7 +758,7 @@ def main() -> None:
             if "UpMarket" not in state_columns:
                 panel["UpMarket"] = lagged_up_market_dummy(panel["Mkt-RF"])
                 state_columns.append("UpMarket")
-            print("\\nSTATE-DEPENDENT FF3 (TABLE X): %s" % decile)
+            print("\nSTATE-DEPENDENT FF3 (TABLE X): %s" % decile)
             print(
                 run_state_factor_sensitivity(
                     panel, state_columns, decile,
