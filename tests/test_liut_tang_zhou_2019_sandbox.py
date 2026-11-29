@@ -39,10 +39,14 @@ def test_l_estimate_matches_volatility_equalization_formula():
 def test_rolling_l_uses_only_completed_training_window_and_prior_rv():
     x, rv = _monthly(30)
     out = rolling_l_weights(x, rv, window_months=12, leverage_cap=None)
-    assert out.iloc[:12].isna().all().all()
-    expected_l = estimate_l(x.iloc[:12], rv.iloc[:12])
-    assert out.iloc[12]["L"] == pytest.approx(expected_l)
-    assert out.iloc[12]["risky_weight"] == pytest.approx(expected_l / rv.iloc[11])
+    assert out.iloc[:13].isna().all().all()
+    # At index 13, the 12 training returns are months 1..12 and their
+    # prior-month realized variances are months 0..11.
+    train_x = x.iloc[1:13]
+    train_g = train_x / rv.iloc[:12].set_axis(train_x.index)
+    expected_l = train_x.std() / train_g.std()
+    assert out.iloc[13]["L"] == pytest.approx(expected_l)
+    assert out.iloc[13]["risky_weight"] == pytest.approx(expected_l / rv.iloc[12])
 
 
 def test_future_observations_do_not_change_prior_weights():
