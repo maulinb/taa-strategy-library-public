@@ -4,6 +4,44 @@
 BestFolio tested this six-asset design but did not ship it. The 2x form
 uses real leveraged ETFs where available; DBC stays 1x because no suitable
 2x broad-commodity ETF is available. Defensive BIL/IEF remain unleveraged.
+
+
+SOURCE:
+  BestFolio-tested HAA top-three-of-six research design, retained
+  as a rejected/not-shipped comparison. The 2x variant uses real
+  leveraged ETFs only where a suitable fund mapping exists.
+
+ALGORITHM INTUITION:
+  TIP 13612U controls the risk-on/risk-off regime. In risk-on,
+  rank QQQ, IWM, VEA, VWO, GLD, and DBC and hold the top three.
+  In risk-off, use the defensive BIL/IEF selection. The optional
+  2x mode substitutes available real leveraged ETFs.
+
+WHEN IT WORKS / WHEN IT DOESN'T:
+  Concentrating in three leaders can improve participation in
+  strong trends but increases concentration and ranking turnover.
+  The partial 2x version has unequal leverage across asset classes.
+  No local performance claim is made here.
+
+PAPER-UNIQUE ITEMS:
+  The six-asset universe and three-position count distinguish
+  this from standard HAA G9/T4. DBC and defensive assets remain
+  1x in the partial 2x implementation.
+
+DRAWDOWN ANATOMY:
+  Not yet measured on the repository's official daily panel.
+  Treat the source's rejected status as research context, not a
+  locally reproduced drawdown result.
+
+WHERE TO FIND RESULTS:
+  Rules: docs/specs/strategy_haa_top3of6.md.
+  Implementation: strategy_haa_top3of6.py.
+  Unit tests: tests/test_haa_top3of6.py.
+
+MAINTENANCE NOTE:
+  Preserve the exact six-asset pool, top-three count, canary,
+  defensive logic, and explicit partial-2x mapping. Update this
+  docstring and spec together if any rule changes.
 """
 import pandas as pd
 from strategy_haa3 import HybridAssetAllocation
