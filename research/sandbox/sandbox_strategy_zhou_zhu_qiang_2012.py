@@ -598,13 +598,15 @@ def portfolio_returns_from_weights(
         raise ValueError("Target risky and RF weights must sum to one.")
 
     held = targets.shift(1)
-    returns = data[[asset_col, "RF"]].pct_change()
-    gross = returns.mul(held).sum(axis=1, min_count=2)
+    relatives = data[[asset_col, "RF"]].pct_change(fill_method=None) + 1.0
+    gross_relative = relatives.mul(held).sum(axis=1, min_count=2)
+    gross = gross_relative - 1.0
     if transaction_cost_bps:
-        executed = held.fillna(0.0)
-        turnover = executed.diff().abs().sum(axis=1) / 2.0
-        if len(turnover):
-            turnover.iloc[0] = executed.iloc[0].abs().sum() / 2.0
+        # At close t, the prior-close holdings have drifted through X[t].
+        # Rebalance from those drifted weights to today's target B[t].
+        drifted = held.mul(relatives).div(gross_relative, axis=0)
+        turnover = (targets - drifted).abs().sum(axis=1) / 2.0
+        turnover = turnover.where(gross_relative.notna(), 0.0)
         gross = gross - turnover * (transaction_cost_bps / 10000.0)
     return gross.rename("gma_return")
 
