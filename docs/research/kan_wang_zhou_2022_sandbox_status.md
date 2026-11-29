@@ -56,7 +56,8 @@ In code, `optimal_combining_coefficient` returns (	ilde c_t/gamma), i.e. the dir
 - `data/pull_french_mom_deciles.py` builds `data/french_10_mom_monthly.parquet` from the official French Data Library 10 portfolios formed monthly on prior (2–12) momentum.
 - `data/ensure_cache.py` registers the builder.
 - Monthly French `RF` is read from the existing `data/french_ff3_monthly.parquet`; weights are estimated on decile excess returns, while reported portfolio returns are total risky-portfolio returns.
-- `research/sandbox/kan_wang_zhou_2022_algo.py` provides an `Algo` wrapper with the paper's five window lengths and (gamma=3). It truncates the current French panel to January 1927–December 2018.
+- `research/sandbox/kan_wang_zhou_2022_algo.py` provides an `Algo` wrapper with the paper's five window lengths and (gamma=3).
+- `research/sandbox/kan_wang_zhou_2022_timing_algo.py` provides KOVT, KORT, and KOBT wrappers at eta=1,2,4 using 120-month rolling estimates. It truncates the current French panel to January 1927–December 2018.
 - Important vintage limitation: the current French Data Library reconstructs its history from the current CRSP files. Its return-construction methodology changed after 2024 (CIZ replaced FIZ), so this is not the exact historical data vintage used by the paper. Do not describe a current-vintage result as a numerical reproduction of the original tables.
 
 ## Validation
@@ -114,7 +115,7 @@ The paper's Section 3.6 comparator rules are also implemented as independent, pu
 - Generalized KORT, Eq. (58), with eta in {1, 2, 4}.
 - KOBT, Eq. (59): uses the positive cross-factor average beta in place of the conditional mean; the paper's empirical specification uses Carhart four-factor betas.
 
-These functions accept supplied conditional-mean/variance panels or factor-beta panels. They deliberately do not fabricate the paper's conditional-moment or beta estimation procedure. The paper identifies the mean as a maximum-likelihood conditional-mean estimate and the KOBT betas as Carhart four-factor betas; the exact estimation windows and time-varying conditional-moment construction still need to be extracted and implemented before these formula functions can be wrapped as fully paper-faithful Algo strategies. They are formula-level sandbox components, not complete empirical replications.
+The formula functions now have a separate Algo wrapper in research/sandbox/kan_wang_zhou_2022_timing_algo.py. It uses a trailing 120-month window (the Kirby–Ostdiek design) to compute Gaussian MLE conditional means and variances, and rolling OLS with an intercept for the Carhart four-factor betas. Signals at month-end t are applied to month t+1. The KOBT factor panel is assembled from the French Mkt-RF, SMB, HML, and Mom monthly series. These are explicit rolling-window implementations of the cited conditional-moment/beta estimators; they remain sandbox comparators until the workflow validates all nine eta/method combinations against the KWZ tables.
 
 No production registration is proposed. Strict focused tests, formatting, and code quality are still being rerun after the latest estimator and timing-rule additions.
 
@@ -150,7 +151,7 @@ The corrected turnover figures supersede the earlier values in this document.
 ## Next
 
 - Validate the LW2004, LW2017, and MacKinlay–Pastor modes against the paper's Tables 1–5 and appendix, including conditioning, optimizer convergence, and turnover/cost sensitivity.
-- Extract and implement the exact conditional-moment estimator for KORT and rolling Carhart four-factor beta estimator for KOBT, then wrap both in causal monthly Algo strategies.
+- Validate all nine KOVT/KORT/KOBT Algo modes on the paper's 10-momentum dataset and compare with the paper's Table 1–3 comparator rows.
 - Obtain and validate the other seven empirical datasets (size/B-M 25, IVOL 10, OP-Inv 25, NM-V 16, NM-V 46, Industry 49, and Stocks 100), reconstructing each paper universe and sample window before claiming coverage.
 - Reproduce the appendix's multivariate-normal, t(5), and 10-month block-bootstrap simulation designs (10,000 simulations) with seeded, repeatable tests and table-level summaries.
 - Add gross/net exposure and leverage-limit controls only as clearly separate risk-control variants; never silently alter the paper-faithful baseline.
