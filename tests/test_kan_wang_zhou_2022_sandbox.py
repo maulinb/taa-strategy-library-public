@@ -112,7 +112,7 @@ def test_adjusted_psi_rejects_invalid_inputs():
 
 def test_rolling_weights_are_causal_and_use_full_window():
     rng = np.random.default_rng(19)
-    idx = pd.period_range("2000-01", periods=150, freq="ME")
+    idx = pd.period_range("2000-01", periods=150, freq="M")
     r = pd.DataFrame(rng.normal(0.005, 0.04, (150, 4)), index=idx, columns=list("ABCD"))
     w = rolling_ro2f_weights(r, window=24, risk_aversion=3)
     assert w.iloc[:23].isna().all().all()
@@ -284,7 +284,7 @@ def test_mackinlay_pastor_mle_recovers_valid_positive_single_factor_covariance()
 
 def test_mackinlay_pastor_rolling_weights_are_causal_and_fully_invested():
     sample = _synthetic_mp_returns(seed=7, periods=150, assets=4)
-    idx = pd.date_range("2000-01-31", periods=len(sample), freq="M")
+    idx = pd.date_range("2000-01-31", periods=len(sample), freq="ME")
     returns = pd.DataFrame(sample, index=idx, columns=list("ABCD"))
     weights = rolling_ro2f_weights_mp(returns, window=120)
     first_valid = idx[119]
