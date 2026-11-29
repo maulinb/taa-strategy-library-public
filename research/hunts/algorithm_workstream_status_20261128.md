@@ -76,3 +76,10 @@ This is an execution ledger, not a claim that every candidate is production-read
 - SSRN 5511318 / SSRN 7681385 focused tests passed on main: 19 passed in 3.86s (run 46227499151; duplicate earlier run 46227491712 also passed). The added paper-exact month-boundary regression is included.
 - SSRN 5539560 softmax allocator focused tests passed: 13 passed in 0.59s (run 46227523385). The data workflow's parser/backtest unit-test stage also passed (run 46227523426, job `focused-parser-tests`).
 - The 12-dataset French panel builder and downstream 12-universe backtest remain in progress. No empirical replication result is claimed until the workflow artifacts are inspected.
+
+
+## French archive parser issue found and corrected — 2026-11-29 05:07 UTC
+
+- The first SSRN 5539560 data-build attempt exposed a real source-format mismatch: the current Ken French size archive labels deciles `2-Dec` through `9-Dec`, while the parser only recognized `Dec 2` through `Dec 9`. The parser failed closed rather than silently selecting the wrong columns.
+- Corrected the parser to recognize both published label conventions and to select the ten decile columns from the full 19-column size table. Added regression tests for the actual 19-column header and the alternate `Dec N` naming. Commits: `00f4647`, `a4d42b5`, `de27ec9`, `a65d2cd`.
+- The failed first build is recorded as a data-parser blocker, not a strategy-test failure. The latest parser/backtest workflow is run 46227727691; its parser test and panel build are pending. The full backtest remains gated on a successful 12-panel build.
