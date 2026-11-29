@@ -53,7 +53,7 @@ def test_expected_vol_forecast_excludes_current_month():
 
 
 def test_backtest_applies_previous_month_weight():
-    idx = pd.bdate_range("2010-01-01", periods=900)
+    idx = pd.bdate_range("2010-01-01", periods=1800)
     spy = 100 * np.cumprod(1 + .002 * np.sin(np.arange(len(idx)) / 7))
     bil = 100 * np.cumprod(1 + .00005 * np.ones(len(idx)))
     px = pd.DataFrame({"SPY": spy, "BIL": bil}, index=idx)
