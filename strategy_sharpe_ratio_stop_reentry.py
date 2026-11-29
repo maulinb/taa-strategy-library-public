@@ -476,14 +476,13 @@ class SharpeRatioStopReentry(Algo):
         self.mode = mode
         self.params = dict(SHARPESTOP_MODE_REGISTRY[mode])
         self.params.update(kwargs)
+        self.name = self.params.get("label", mode)
 
     @classmethod
     def from_registry(cls, mode: str, **kwargs):
         if mode not in SHARPESTOP_MODE_REGISTRY:
             raise ValueError(f"Unknown SharpeStop mode: {mode}")
-        params = dict(SHARPESTOP_MODE_REGISTRY[mode])
-        params.update(kwargs)
-        return cls(mode=mode, **{k: v for k, v in params.items() if k not in SHARPESTOP_MODE_REGISTRY[mode]})
+        return cls(mode=mode, **kwargs)
 
     def required_tickers(self):
         return ["^GSPC"]
