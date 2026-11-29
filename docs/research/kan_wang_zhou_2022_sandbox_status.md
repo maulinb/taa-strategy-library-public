@@ -79,7 +79,7 @@ For the paper's 10-momentum-portfolio, T=120, gamma=3, zero-cost baseline, the r
 
 ### Transaction-cost validation
 
-The official online appendix reports 10, 20, and 50 bps cases for the relevant 120- and 240-month windows. The implementation computes Eq. 60 turnover from drifted positions, charges the full L1 traded-weight amount at the specified bps rate, and deducts that cost from the following month's return.
+Section 4.3 explicitly defines the drift calculation using **gross asset returns** (R_t) in Eq. 60. The implementation therefore uses total returns for weight drift/turnover, while mean/covariance estimation and CER/Sharpe calculations use excess returns. The full L1 traded-weight amount is charged at the specified bps rate and the cost is deducted from the following month's return. The paper's base case is 20 bps; the online appendix also reports 10 and 50 bps cases for the 120- and 240-month windows.
 
 | Window | Cost | Monthly CER | Monthly Sharpe |
 |---:|---:|---:|---:|
@@ -90,7 +90,7 @@ The official online appendix reports 10, 20, and 50 bps cases for the relevant 1
 | 240 | 20 bps | 0.00796 | 0.2344 |
 | 240 | 50 bps | 0.00310 | 0.1897 |
 
-Official appendix checks: h=120, gamma=3, 10 bps reports CER 0.0078 and Sharpe 0.2335 (Tables IA.19 and IA.23); h=120, gamma=3, 50 bps reports CER -0.0003 (Table IA.27); h=240, gamma=3, 20 bps reports CER 0.0077 (Table IA.13). The implementation is close but not exact; the newer 202609 CRSP vintage is a known difference. See the [official online appendix](https://pubsonline.informs.org/doi/suppl/10.1287/mnsc.2021.3989/suppl_file/mnsc.2021.3989.sm1.pdf).
+Main-paper Table 4/5 base-case check: h=120, gamma=3, 20 bps reports CER 0.0058 and Sharpe 0.2148 for MOM10; our 0.00517 and 0.2069 are within about 11% and 4%. Appendix checks: h=120, gamma=3, 10 bps reports CER 0.0078 and Sharpe 0.2335 (Tables IA.19 and IA.23); h=120, gamma=3, 50 bps reports CER -0.0003 (Table IA.27); h=240, gamma=3, 20 bps reports CER 0.0077 (Table IA.13). The implementation is close but not exact; the newer 202609 CRSP vintage is a known difference. See the [official online appendix](https://pubsonline.informs.org/doi/suppl/10.1287/mnsc.2021.3989/suppl_file/mnsc.2021.3989.sm1.pdf).
 
 The strategy is an unconstrained, risky-only mean-variance allocation and can use substantial shorting/leverage. For h=120, mean gross leverage is 11.7x and the maximum is 36.1x; maximum drawdown is -68.24%. Longer windows also produce extreme drawdowns (down to -97.51%). This is **not** a low-drawdown tactical-allocation strategy in its current form. No production registration is proposed.
 
