@@ -55,6 +55,8 @@ from research.sandbox.sandbox_strategy_buythedip import (
 class BuyTheDip(Algo):
     """AlgoResult-compatible adapter for BestFolio Buy the Dip modes."""
 
+    SELF_LOADING = True
+
     def __init__(self, mode: str = "btd_standard", **kwargs):
         super().__init__(min_history_days=214, **kwargs)
         if mode not in BTD_MODE_REGISTRY:
@@ -65,11 +67,11 @@ class BuyTheDip(Algo):
     def run(self, price_df=None):
         """Run the audited daily state machine and return framework result.
 
-        The underlying implementation uses adjusted daily closes, computes
-        close-t targets, and applies B.shift(1) to next-session returns
-        (repository Convention A). The optional price_df is intentionally
-        not consumed because the sandbox engine loads its registered data
-        sources itself.
+        The underlying implementation uses adjusted daily closes and
+        returns the signal-date seed row. AlgoResult applies B.shift(1)
+        exactly once for next-session returns (repository Convention A).
+        The optional price_df is intentionally not consumed because the
+        sandbox engine loads its registered data sources itself.
         """
         raw = self.engine.run()
         result = AlgoResult(X=raw.X, B=raw.B, initial_wealth=1.0)
