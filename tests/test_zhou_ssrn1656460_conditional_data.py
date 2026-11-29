@@ -154,15 +154,13 @@ def test_conditional_panel_has_causal_predictors_and_retrospective_nber():
     assert (out.loc["2000-02", "NBER_Recession"] == 1).all()
     assert (out.loc["2000-03", "NBER_Recession"] == 0).all()
 
-def test_nber_recession_builder_includes_peak_and_trough_months():
+def test_nber_recession_builder_uses_peak_plus_one_month_through_trough():
     out = build_nber_recession("1969-12-01", "2009-07-01")
-    # NBER-dated peak month is the first recession month, not the last
-    # expansion month; the trough month is also included.
-    assert out.loc["1969-12-01"] == 1.0
+    assert out.loc["1969-12-01"] == 0.0
     assert out.loc["1970-01-01"] == 1.0
     assert out.loc["1970-11-01"] == 1.0
     assert out.loc["1970-12-01"] == 0.0
-    assert out.loc["2007-12-01"] == 1.0
+    assert out.loc["2007-12-01"] == 0.0
     assert out.loc["2008-01-01"] == 1.0
     assert out.loc["2009-06-01"] == 1.0
     assert out.loc["2009-07-01"] == 0.0
