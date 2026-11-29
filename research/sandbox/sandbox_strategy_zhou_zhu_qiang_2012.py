@@ -63,9 +63,7 @@ def arithmetic_ma_signal(prices: pd.Series, lookback: int = 200) -> pd.Series:
 
 
 
-def log_excess_returns(
-    asset_total_return_index: pd.Series, risk_free_total_return_index: pd.Series
-) -> pd.Series:
+def log_excess_returns(asset_total_return_index: pd.Series, risk_free_total_return_index: pd.Series) -> pd.Series:
     """Paper convention: log risky total return less log risk-free return."""
     asset = pd.to_numeric(asset_total_return_index, errors="coerce").astype(float)
     rf = pd.to_numeric(risk_free_total_return_index, errors="coerce").reindex(asset.index).astype(float)
@@ -521,6 +519,7 @@ def full_sample_paper_backtest(
                     }
                 )
     return pd.DataFrame(rows)
+
 
 def gma_weights(
     panel: pd.DataFrame,
