@@ -1,6 +1,6 @@
 # Literature Sources
 
-Complete bibliography for the strategy library — 129 distinct sources covering 130 algorithm mappings.
+Core bibliography for the strategy library — 129 distinct sources covering 130 algorithm mappings. Supplemental Guofu Zhou/coauthor research papers are listed separately below and tracked in `docs/research/ZHOU_AUTHOR_PAPER_INVENTORY.md`; the author-specific inventory is curated, not a review of all 169 SSRN records.
 Local PDFs (in `literature/`) are noted where available.
 
 | Authors | Year | Title | Algorithms | Status | Local PDF | Source |
@@ -173,3 +173,27 @@ Added from legal open-access sources. See `docs/LITERATURE_GAPS.md` for the full
 |---|---:|---|---|---|---|---|
 | Han, Liu, Xu & Zhou | 2026 | Sharpe Ratio Timing with Stop Loss and Reentry (SSRN 5511318) | `research/sandbox/sandbox_strategy_ssrn5511318.py` | rule reconstruction implemented; proxy Table 2 reconciliation incomplete; 19 focused tests passed | `docs/literature/ssrn-5511318.pdf` | https://ssrn.com/abstract=5511318 |
 | Feng, Huang & Li | 2026 | Momentum Timing and Leverage: Crash Signals, Exposure Caps, and Portfolio Performance (SSRN 7681385) | sandbox implementation pending source-rule extraction | PDF present; full exposure, warning, and cost rules to be verified before replication | `literature/ssrn-7681385.pdf` | https://ssrn.com/abstract=7681385 |
+
+## Supplemental Guofu Zhou / coauthor research stream
+
+These sources were added after the core bibliography snapshot. They are tracked separately so the existing 129-source count is not misrepresented. Implementation status and data gates are in [the Zhou author-paper inventory](research/ZHOU_AUTHOR_PAPER_INVENTORY.md).
+
+| Authors | Year | Title | Algorithms / code | Status | Local PDF | Source |
+|---|---:|---|---|---|---|---|
+| Zhu & Zhou | 2009 | Technical Analysis: An Asset Allocation Perspective on the Use of Moving Averages (JFE 92(3), 519–544; working-paper lineage SSRN 968216) | research/sandbox/sandbox_strategy_zhou_ssrn968216.py | partial rule reconstruction; monthly paper-calibrated utility replication outstanding | ssrn-968216.pdf | https://ssrn.com/abstract=968216 |
+| Zhou, Zhu & Qiang | 2012 | Asset Allocation: Can Technical Analysis Add Value? (IJPA&M 1(1), 43–58) | research/sandbox/sandbox_strategy_zhou_zhu_qiang_2012.py | partial GMA/GARCH reconstruction; source-panel and Table 1 reconciliation outstanding | primary PDF in user Library | https://www.inderscience.com/filter.php?aid=46908 |
+| Han, Yang & Zhou | 2013 | A New Anomaly: The Cross-Sectional Profitability of Technical Analysis (JFQA 48(5), 1433–1461; SSRN 1656460) | research/sandbox/sandbox_strategy_zhou_ssrn1656460.py | partial reconstruction; CRSP primary volatility-decile builder and conditional diagnostics under validation | ssrn-1656460.pdf | https://ssrn.com/abstract=1656460 |
+| Zhou & Zhu | 2014 | A Theory of Technical Trading Using Moving Averages (SSRN 2326650) | no standalone strategy | theory paper; do not invent a portfolio rule | ssrn-2326650.pdf | https://ssrn.com/abstract=2326650 |
+| Gao, Han, Li & Zhou | 2017/2020 | Market Intraday Momentum (SSRN 2440866) | not implemented | intraday-data blocked; first-half-hour to last-half-hour prediction | — | https://ssrn.com/abstract=2440866 |
+| Han, Zhou & Zhu | 2011/2016 | Taming Momentum Crashes: A Simple Stop-Loss Strategy (SSRN 2407199) | research/sandbox/sandbox_strategy_slmom.py; research/sandbox/sandbox_strategy_stoplossmom.py | stop-loss adaptation exists; original CRSP paper replication outstanding | ssrn-2407199.pdf | https://ssrn.com/abstract=2407199 |
+| Han, Zhou & Zhu | 2016 | A Trend Factor: Any Economic Gains from Using Information over Investment Horizons? (RFS; SSRN 2182667) | strategy_trendfactor.py | existing implementation; avoid duplicate MA-price/current-price trend factor | ssrn-2182667.pdf | https://ssrn.com/abstract=2182667 |
+| Liu, Tang & Zhou | 2019 | Volatility-Managed Portfolio: Does It Really Work? (JPM 46(1), 38–51; SSRN 3283395) | research/sandbox/sandbox_strategy_liut_tang_zhou_2019.py | partial reconstruction; exact realized-variance and CRSP-vintage reconciliation outstanding | — | https://ssrn.com/abstract=3283395 |
+| Han, Huang & Zhou | 2020 | Anomalies Enhanced: A Portfolio Rebalancing Approach (SSRN 2624650) | not implemented | dynamic monthly rebalancing of eight anomaly portfolios; source and constituent data required | — | https://ssrn.com/abstract=2624650 |
+| Detzel, Liu, Strauss, Zhou & Zhu | 2020 | Learning and Predictability via Technical Analysis: Evidence from Bitcoin and Stocks with Hard-to-Value Fundamentals (SSRN 3115846) | not implemented | distinct MA-price-ratio forecast; point-in-time daily stock/Bitcoin data required | — | https://ssrn.com/abstract=3115846 |
+| Huang, Li, Wang & Zhou | 2020 | Time-Series Momentum: Is It There? (JFE 135, 774–794; SSRN 3165284) | related generic TSMOM modules exist; no matched paper replication | empirical predictability/bootstrapping study, not a new standalone allocation rule | ssrn-3165284.pdf | https://ssrn.com/abstract=3165284 |
+| Kan, Wang & Zhou | 2022 | Optimal Portfolio Choice with Estimation Risk: No Risk-Free Asset Case (Management Science 68(3), 2047–2068; SSRN 2819254) | research/sandbox/kan_wang_zhou_2022_algo.py; research/sandbox/kan_wang_zhou_2022_timing_algo.py | sandbox implementation; eight-dataset paper replication incomplete | ssrn-2819254.pdf | https://ssrn.com/abstract=2819254 |
+| Li, Yuan & Zhou | 2025 | Systematic Momentum: A New Class of Price Patterns (Management Science, online 2025; SSRN 4062260) | not implemented | distinct systematic-component momentum; security-level decomposition required | — | https://ssrn.com/abstract=4062260 |
+| Li, Yuan & Zhou | 2026 | Episodic Factor Pricing (SSRN 6083826) | audit: research/hunts/li_yuan_zhou_2026_episodic_factor_pricing_audit.md | promising distinct factor-timing method; primary PDF and historical cross-sectional inputs blocked | — | https://ssrn.com/abstract=6083826 |
+| Gao, Li, Yuan & Zhou | 2026 | The Anatomy of Industry Momentum (SSRN 6371558) | audit: research/hunts/zhou_gao_li_yuan_zhou_2026_industry_momentum_audit.md | empirical decomposition; not a standalone TAA strategy; full paper and stock-level data required | — | https://ssrn.com/abstract=6371558 |
+| Han, Liu, Xu & Zhou | 2026 | Sharpe Ratio Timing with Stop Loss and Reentry (SSRN 5511318) | research/sandbox/sandbox_strategy_ssrn5511318.py | rule reconstruction; proxy Table 2 reconciliation incomplete | ssrn-5511318.pdf | https://ssrn.com/abstract=5511318 |
+
