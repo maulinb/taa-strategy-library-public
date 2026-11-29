@@ -29,8 +29,9 @@ jobs:
         run: python -m pytest -q tests/test_slmom_stop_market_execution.py
       - name: Run full SLMOM US point-in-time backtest (all modes)
         run: |
+          set -o pipefail
           mkdir -p research/sandbox/results
-          python research/sandbox/sandbox_strategy_slmom.py | tee research/sandbox/results/slmom_stopmarket_full_backtest.txt
+          python research/sandbox/sandbox_strategy_slmom.py 2>&1 | tee research/sandbox/results/slmom_stopmarket_full_backtest.txt
       - name: Upload full backtest report
         uses: actions/upload-artifact@v4
         with:
