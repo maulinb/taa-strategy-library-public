@@ -5,6 +5,42 @@ The HAA G9/T4 signal is unchanged. Each selected holding is executed in its
 real 2x daily-reset ETF where one exists, at the same capital weight; assets
 without a suitable 2x product (notably DBC and cash BIL) remain 1x.
 No synthetic pre-inception leveraged returns are manufactured.
+
+
+SOURCE:
+  BestFolio HAA 2x leveraged execution variant (2026), reconstructed
+  with real ETF substitutions. HAA signal rules are inherited from
+  strategy_haa3.py; no synthetic pre-inception returns are used.
+
+ALGORITHM INTUITION:
+  Run HAA G9/T4 on the unlevered signal universe, then substitute
+  mapped 2x ETFs for selected sleeves while retaining the same
+  fully-funded capital weights.
+
+WHEN IT WORKS / WHEN IT DOESN'T:
+  The mapped holdings amplify favorable trends and losses alike.
+  Daily-reset leverage introduces volatility drag and path
+  dependence. Actual fund inception dates limit the common window.
+  No local performance claim is made pending a full backtest.
+
+PAPER-UNIQUE ITEMS:
+  Signals are scored on the underlying assets; execution uses the
+  corresponding 2x products only where mappings exist. Defensive
+  assets without a mapping remain unleveraged.
+
+DRAWDOWN ANATOMY:
+  Not yet measured on the repository's official daily panel.
+  Do not substitute source-published or synthetic results.
+
+WHERE TO FIND RESULTS:
+  Rules: docs/specs/strategy_haa_leveraged2x.md.
+  Implementation: strategy_haa_leveraged2x.py.
+  Unit tests: tests/test_haa_leveraged2x.py.
+
+MAINTENANCE NOTE:
+  Preserve unlevered signal inputs, next-period execution, and
+  unit-sum capital weights. Update the spec and this docstring
+  whenever the substitution map changes.
 """
 import pandas as pd
 from strategy_haa3 import HybridAssetAllocation
