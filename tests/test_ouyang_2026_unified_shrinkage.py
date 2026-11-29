@@ -266,3 +266,26 @@ def test_unified_covariance_objective_diagnostic_uses_selected_lambda(method):
         expected, rel=1e-10, abs=1e-12
     )
 
+
+
+
+def test_turnover_drift_includes_residual_risk_free_sleeve():
+    dates = pd.date_range("2021-01-31", periods=2, freq="ME")
+    total = pd.DataFrame(
+        {"A": [0.0, 0.10], "B": [0.0, -0.05]}, index=dates
+    )
+    rf = pd.Series([0.0, 0.01], index=dates)
+    excess = total.sub(rf, axis=0)
+    prior = np.array([0.60, 0.20])
+    portfolio_return = 0.01 + float(prior @ excess.loc[dates[1]].to_numpy())
+    drifted = prior * (1.0 + total.loc[dates[1]].to_numpy()) / (
+        1.0 + portfolio_return
+    )
+    weights = pd.DataFrame(
+        [prior, drifted], index=dates, columns=["A", "B"]
+    )
+
+    turnover = paper_turnover(total, excess, weights, rf)
+
+    assert turnover.iloc[0] == pytest.approx(0.80)
+    assert turnover.iloc[1] == pytest.approx(0.0, abs=1e-12)
