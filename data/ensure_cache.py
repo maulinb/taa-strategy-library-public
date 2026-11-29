@@ -101,6 +101,14 @@ BUILDERS = {
     # --- Ouyang et al. (2026): 100 monthly portfolios sorted on size/BM and size/investment ---
     "french_ouyang_2026_size_bm_100_monthly.parquet": "pull_french_ouyang_2026.py",
     "french_ouyang_2026_size_investment_100_monthly.parquet": "pull_french_ouyang_2026.py",
+    "french_ouyang_2026_international_europe_size_bm_op_32_monthly.parquet": "pull_french_ouyang_2026_international.py",
+    "french_ouyang_2026_international_europe_size_op_inv_32_monthly.parquet": "pull_french_ouyang_2026_international.py",
+    "french_ouyang_2026_international_japan_size_bm_op_32_monthly.parquet": "pull_french_ouyang_2026_international.py",
+    "french_ouyang_2026_international_japan_size_op_inv_32_monthly.parquet": "pull_french_ouyang_2026_international.py",
+    "french_ouyang_2026_international_asia_pacific_ex_japan_size_bm_op_32_monthly.parquet": "pull_french_ouyang_2026_international.py",
+    "french_ouyang_2026_international_asia_pacific_ex_japan_size_op_inv_32_monthly.parquet": "pull_french_ouyang_2026_international.py",
+    "french_ouyang_2026_international_north_america_size_bm_op_32_monthly.parquet": "pull_french_ouyang_2026_international.py",
+    "french_ouyang_2026_international_north_america_size_op_inv_32_monthly.parquet": "pull_french_ouyang_2026_international.py",
     "cashoverlay_inputs.csv": "pull_cashoverlay.py",
     # --- CNN Fear & Greed daily index (2011->present) + SPY/SSO/SHY
     # --- total-return closes for the Fear & Greed momentum/contrarian
