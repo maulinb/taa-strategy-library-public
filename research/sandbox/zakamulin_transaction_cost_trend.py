@@ -351,7 +351,7 @@ def theoretical_smac_grid(
             rows.append(
                 {
                     "cost": tau,
-                    "fast_return_window": fast,
+                    "fast_price_window": fast,
                     "is_optimal": fast == selected,
                     **metrics,
                 }
