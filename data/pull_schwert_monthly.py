@@ -48,6 +48,7 @@ def parse_schwert_monthly_archive(payload: bytes) -> pd.DataFrame:
     frame.index.name = "date"
     frame = frame.drop(columns=["yyyymm"])
     frame = frame.apply(pd.to_numeric, errors="coerce")
+    frame = frame.replace([-99.99, -999.0, -99.9], float("nan"))
     frame = frame.loc["1875-01-31":"1925-12-31"]
     if len(frame) != 612:
         raise ValueError(
@@ -55,8 +56,16 @@ def parse_schwert_monthly_archive(payload: bytes) -> pd.DataFrame:
         )
     if frame.index.has_duplicates or not frame.index.is_monotonic_increasing:
         raise ValueError("Schwert monthly dates are duplicated or unsorted.")
-    if frame["market_return"].isna().any():
-        raise ValueError("Schwert total-return series contains missing observations.")
+    # Schwert documents four missing monthly observations when U.S. markets
+    # were closed in 1914 (August-November). Preserve these as NaN; do not
+    # interpolate or synthesize returns across the closure.
+    expected_missing = pd.date_range("1914-08-31", "1914-11-30", freq="ME")
+    missing = frame.index[frame["market_return"].isna()]
+    if not missing.equals(expected_missing):
+        raise ValueError(
+            "Schwert market-return missing dates differ from the documented "
+            f"1914 closure: {missing.astype(str).tolist()}"
+        )
     if frame["market_return"].abs().max() > 2.0:
         raise ValueError("Schwert returns do not appear to be decimal returns.")
     return frame
