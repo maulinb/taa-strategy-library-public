@@ -87,14 +87,18 @@ jobs:
               KirbyOstdiekTiming2022,
               TIMING_MODES,
           )
+          from taa_common.metrics import stats_monthly_excess
           for mode in TIMING_MODES:
               result = KirbyOstdiekTiming2022.from_registry(mode).run()
               assert len(result.port_ret) > 0
               assert (result.decision_weights.sum(axis=1) - 1.0).abs().max() < 1e-8
               assert result.decision_weights.min().min() >= -1e-10
               assert result.port_ret.index[0] > result.decision_weights.index[0]
+              stats = stats_monthly_excess(result.port_ret, result.rf)
               print(
                   f"{mode}: {len(result.port_ret)} OOS months, "
+                  f"CAGR={stats['cagr']:.2%}, Sharpe={stats['sharpe']:.3f}, "
+                  f"MaxDD={stats['maxdd']:.2%}, "
                   f"mean turnover={result.mean_turnover:.4f}, "
                   f"max weight={result.decision_weights.to_numpy().max():.4f}"
               )
