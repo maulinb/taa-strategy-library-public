@@ -63,8 +63,16 @@ def _simplex_weights(raw: np.ndarray) -> np.ndarray:
     return values / total
 
 
-def _solve_simplex(objective, n_assets: int) -> np.ndarray:
-    initial = np.full(n_assets, 1.0 / n_assets)
+def _solve_simplex(
+    objective,
+    n_assets: int,
+    initial_weights: np.ndarray | None = None,
+) -> np.ndarray:
+    initial = (
+        np.full(n_assets, 1.0 / n_assets)
+        if initial_weights is None
+        else _simplex_weights(np.asarray(initial_weights, dtype=float))
+    )
     fit = minimize(
         objective,
         initial,
@@ -83,6 +91,7 @@ def _weights_for_window(
     market_window: pd.Series,
     mean_variance_lambda: float = MEAN_VARIANCE_LAMBDA,
     eta: float = VT_RRT_ETA,
+    initial_weights: dict[str, np.ndarray] | None = None,
 ) -> dict[str, np.ndarray]:
     """All eight paper strategies using only the supplied trailing window."""
     x = window.to_numpy(dtype=float)
@@ -90,7 +99,7 @@ def _weights_for_window(
     mean = x.mean(axis=0)
     covariance = np.cov(x, rowvar=False, ddof=1)
     covariance = np.atleast_2d(covariance)
-    covariance = (covariance + covariance.T) / 2.0
+    covariance = (covariance + covariance.T) / 2.0 + np.eye(n_assets) * 1e-12
     variance = np.diag(covariance).clip(min=1e-14)
     volatility = np.sqrt(variance)
     inverse_vol = _simplex_weights(1.0 / volatility)
@@ -109,8 +118,11 @@ def _weights_for_window(
     vt = _simplex_weights(inverse_variance**eta)
     rrt = _simplex_weights(reward_risk**eta)
 
+    initial_weights = initial_weights or {}
     gmv = _solve_simplex(
-        lambda weights: 0.5 * float(weights @ covariance @ weights), n_assets
+        lambda weights: 0.5 * float(weights @ covariance @ weights),
+        n_assets,
+        initial_weights.get("GMV"),
     )
     meanvar = _solve_simplex(
         lambda weights: (
@@ -118,11 +130,13 @@ def _weights_for_window(
             - mean_variance_lambda * float(weights @ mean)
         ),
         n_assets,
+        initial_weights.get("MeanVar"),
     )
     max_div = _solve_simplex(
         lambda weights: -float(weights @ volatility)
         / np.sqrt(max(float(weights @ covariance @ weights), 1e-16)),
         n_assets,
+        initial_weights.get("MaxDiv"),
     )
 
     # Import locally so this runner remains directly executable from the repo.
@@ -159,16 +173,20 @@ def build_all_decision_weights(
         name: pd.DataFrame(np.nan, index=returns.index, columns=returns.columns)
         for name in STRATEGIES
     }
+    previous_weights: dict[str, np.ndarray] = {}
     for end in range(window - 1, len(returns)):
         start = end - window + 1
         sample = returns.iloc[start : end + 1]
         market_sample = market.iloc[start : end + 1]
         if not sample.notna().all().all() or not market_sample.notna().all():
             continue
-        weights = _weights_for_window(sample, market_sample)
+        weights = _weights_for_window(
+            sample, market_sample, initial_weights=previous_weights
+        )
         date = returns.index[end]
         for name, vector in weights.items():
             result[name].loc[date] = vector
+        previous_weights = weights
     return result
 
 
