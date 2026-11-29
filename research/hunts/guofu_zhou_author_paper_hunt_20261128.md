@@ -87,3 +87,28 @@ This closes the focused implementation/proxy-test gate, not the original CRSP re
 Added `research/sandbox/prepare_zhou_ssrn1656460_crsp_volatility_deciles.py`. It consumes a user-supplied licensed CRSP daily stock-file extract (permno/date/ret/retx/exchcd, optional shrcd/dlret) plus daily French factors; forms each year's deciles using prior-calendar-year daily-return volatility; reverses CRSP's high-to-low numbering so decile 1 is low volatility; builds separate equal-weighted total-return and ex-dividend price indices; and returns an auditable annual membership table. It never downloads or redistributes licensed CRSP data.
 
 Synthetic tests were added for annual formation, no-lookahead membership, equal-count deciles, delisting-return handling, factor scaling, case-insensitive factor headers, and missing factor values outside the sample. The focused workflow trigger has been updated to include the new builder. **These newest builder tests are not yet confirmed green**; the latest generic Ruff/syntax checks are queued. The licensed CRSP extract itself is still needed for a primary-paper replication.
+
+## 2026-11-29 continuation — expanded paper inventory and conditional models
+
+### Han, Yang & Zhou (2013), SSRN 1656460
+- Added the conditional FF3 model from Eq. (10): lagged Z variables and their interactions with the contemporaneous market excess return. The implementation is generic so it can accept the paper's monthly sentiment change, BAA-minus-AAA default spread, Pastor–Stambaugh liquidity factor, and combined specification.
+- Added conservative monthly-to-daily availability mapping: a monthly observation is only carried into the following calendar month, then the conditional regression applies the paper's additional one-trading-observation lag. This prevents same-month lookahead.
+- Added Table X state regressions: FF3 plus NBER recession dummy and prior-252-trading-day up-market dummy. The up-market state is built strictly from completed past returns; the recession dummy is a retrospective explanatory state, not a tradable signal.
+- Added synthetic tests for conditional coefficient recovery, lag integrity, monthly availability, and state-regression output. Focused Actions validation for these additions is queued under run [46228646462](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46228646462); do not call the new code validated until it completes.
+- The repository now also has a licensed-input CRSP builder at `research/sandbox/prepare_zhou_ssrn1656460_crsp_volatility_deciles.py`, with synthetic construction tests. It uses prior-year volatility, annual membership, equal-weighted daily returns, separate ex-dividend price-return indices, and daily factors. No licensed CRSP stock file has been supplied, so the actual primary-data replication is still blocked.
+- The French size-proxy backtest report remains available at `research/hunts/zhou_ssrn1656460_size_proxy_backtest_20261129.md`. Its results are a robustness proxy, not the primary CRSP replication.
+
+### Additional Guofu Zhou coauthor papers found
+The author-specific inventory now includes these distinct candidates and explicitly avoids treating adjacent existing strategies as their implementation:
+- Gao, Han, Li & Zhou, *Market Intraday Momentum* (SSRN 2440866): 30-minute data blocked.
+- Detzel, Liu, Strauss, Zhou & Zhu, *Learning and Predictability via Technical Analysis* (SSRN 3115846): daily Bitcoin/stock MA-ratio forecast; no dedicated code.
+- Han, Huang & Zhou, *Anomalies Enhanced* (SSRN 2624650): monthly anomaly-portfolio rebalancing; no dedicated code.
+- Huang, Li, Wang & Zhou, *Time-Series Momentum: Is It There?* (SSRN 3165284): bootstrap/predictability study; generic TSMOM strategies are not a replication.
+- Li, Yuan & Zhou, *Systematic Momentum* (SSRN 4062260): distinct systematic-component momentum; no dedicated code.
+- Li, Yuan & Zhou, *Episodic Factor Pricing* (SSRN 6083826): separate factor pricing-on/off classifier; full paper and historical cross-sectional data blocked.
+- Gao, Li, Yuan & Zhou, *The Anatomy of Industry Momentum* (SSRN 6371558): empirical reversal/decomposition study; not a standalone TAA rule.
+
+Updated documentation:
+- `docs/research/ZHOU_AUTHOR_PAPER_INVENTORY.md` is the curated paper/code/status matrix.
+- `docs/LITERATURE.md` now has a supplemental Zhou/coauthor bibliography section; the existing core bibliography count is deliberately not inflated.
+- The list is not a complete review of all 169 SSRN author records.
