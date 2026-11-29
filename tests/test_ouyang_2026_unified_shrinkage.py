@@ -372,3 +372,19 @@ def test_lambda1_bounds_reject_invalid_sensitivity_domains(bounds):
     x = _returns(t=120, n=8)
     with pytest.raises(ValueError, match="lambda1_bounds"):
         unified_shrinkage_weights(x, method="unified_cov", lambda1_bounds=bounds)
+
+
+def test_rolling_estimator_propagates_lambda1_sensitivity_domain():
+    x = _returns(t=70, n=8)
+    bounds = (0.002, 0.02)
+    weights = rolling_unified_shrinkage_weights(
+        x,
+        window=40,
+        min_history=60,
+        method="unified_cov",
+        target_volatility=0.04,
+        lambda1_bounds=bounds,
+    )
+    assert len(weights) == 11
+    assert np.isfinite(weights.to_numpy()).all()
+    assert weights.index[0] == x.index[59]
