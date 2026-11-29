@@ -31,6 +31,8 @@ DATA_SOURCES = {
 PAPER_WINDOWS = (60, 120, 180, 240)
 PAPER_MAX_WINDOW = max(PAPER_WINDOWS)
 PAPER_COSTS_BPS = (0, 10, 20)
+PAPER_OOS_START = "1963-07-31"
+PAPER_OOS_END = "2025-12-31"
 DATASETS = {
     "size_bm": "french_ouyang_2026_size_bm_100_monthly.parquet",
     "size_investment": "french_ouyang_2026_size_investment_100_monthly.parquet",
@@ -69,8 +71,10 @@ def load_returns(dataset: str):
     total = total.replace([-99.99, -999.0], np.nan)
     common = total.index.intersection(rf.dropna().index)
     total, rf = total.loc[common], rf.loc[common]
-    # The paper's U.S. empirical sample starts July 1963.
-    total, rf = total.loc["1963-07-31":"2025-12-31"], rf.loc["1963-07-31":"2025-12-31"]
+    # Preserve pre-July-1963 history for the 240-month estimation warm-up.
+    # The paper's OOS reporting period begins July 1963; datasets with a later
+    # archive start (notably Size/Investment) naturally begin OOS later.
+    total, rf = total.loc[:PAPER_OOS_END], rf.loc[:PAPER_OOS_END]
     panel = total.join(rf.rename("RF")).dropna(how="any")
     total = panel[total.columns]
     rf = panel["RF"]
@@ -109,6 +113,11 @@ def _apply_costs(gross_returns, turnover, cost_bps):
     # Rebalance at decision month-end t; charge the cost to the next holding month.
     net = gross_returns - costs.shift(1).reindex(gross_returns.index).fillna(0.0)
     return net, costs
+
+
+def turnover_for_holding_returns(turnover, return_index):
+    """Align decision-month L1 turnover with the following holding-month return."""
+    return turnover.shift(1).reindex(return_index).fillna(0.0).rename("applied_turnover")
 
 
 class OuyangUnifiedShrinkage2026(Algo):
@@ -153,31 +162,35 @@ class OuyangUnifiedShrinkage2026(Algo):
         )
         applied = weights.shift(1)
         gross_excess = (applied * excess).sum(axis=1, min_count=1).dropna()
+        gross_excess = gross_excess.loc[PAPER_OOS_START:PAPER_OOS_END]
         gross_total = (rf.loc[gross_excess.index] + gross_excess).rename("gross_total")
         turnover = paper_turnover(total, excess, weights, rf)
+        applied_turnover = turnover_for_holding_returns(turnover, gross_total.index)
         net_total, costs = _apply_costs(gross_total, turnover, self.transaction_cost_bps)
         net_total = net_total.dropna()
         net_rf = rf.loc[net_total.index]
         net_excess = net_total - net_rf
 
-        first_signal = weights.dropna(how="any").index[0]
+        first_signal = net_total.index.min() - pd.offsets.MonthEnd(1)
+        oos_decision_weights = weights.loc[first_signal:PAPER_OOS_END]
         x_index = pd.DatetimeIndex([first_signal]).append(net_total.index)
         x_values = np.r_[1.0, 1.0 + net_total.to_numpy(dtype=float)]
         column = f"OUYANG_{self.dataset}_{self.method}_T{self.window}"
         X = pd.DataFrame({column: x_values}, index=x_index)
         B = pd.DataFrame(1.0, index=x_index, columns=[column])
         result = AlgoResult(X, B, initial_wealth=1.0)
-        result.decision_weights = weights
+        result.decision_weights = oos_decision_weights
         result.gross_port_ret = gross_total.loc[net_total.index]
         result.port_ret = net_total
         result.excess_ret = net_excess
         result.rf = net_rf
-        result.paper_turnover = turnover
+        result.paper_turnover = turnover.loc[first_signal:PAPER_OOS_END]
+        result.applied_turnover = applied_turnover.loc[net_total.index]
         result.transaction_costs = costs.shift(1).reindex(net_total.index).fillna(0.0)
         result.transaction_cost_bps = self.transaction_cost_bps
         result.equity_curve = (1.0 + net_total).cumprod()
-        result.max_gross_exposure = float(weights.abs().sum(axis=1).max())
-        result.max_short_weight = float((-weights.min(axis=1)).clip(lower=0).max())
+        result.max_gross_exposure = float(oos_decision_weights.abs().sum(axis=1).max())
+        result.max_short_weight = float((-oos_decision_weights.min(axis=1)).clip(lower=0).max())
         self._last_result = result
         return result
 
