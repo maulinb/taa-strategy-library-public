@@ -279,7 +279,13 @@ class TestZhouSSRN1656460(unittest.TestCase):
         self.assertIn("z_mkt_SentimentChange_gamma", out.columns)
         self.assertTrue(np.isfinite(out["alpha_ann"]).all())
         self.assertTrue(np.isfinite(out["alpha_ann_pct"]).all())
-        self.assertTrue(np.isfinite(out["adj_r2_pct"]).all())
+        self.assertTrue(out["adj_r2_defined"].isin([True, False]).all())
+        self.assertTrue(
+            np.isfinite(out.loc[out["adj_r2_defined"], "adj_r2_pct"]).all()
+        )
+        self.assertTrue(
+            out.loc[~out["adj_r2_defined"], "adj_r2_pct"].isna().all()
+        )
         self.assertTrue((out["sample_start"] == p.index[300].date().isoformat()).all())
         self.assertTrue((out["sample_end"] == p.index[500].date().isoformat()).all())
 
