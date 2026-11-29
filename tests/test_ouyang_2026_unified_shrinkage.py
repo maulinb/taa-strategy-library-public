@@ -388,3 +388,51 @@ def test_rolling_estimator_propagates_lambda1_sensitivity_domain():
     assert len(weights) == 11
     assert np.isfinite(weights.to_numpy()).all()
     assert weights.index[0] == x.index[59]
+
+
+@pytest.mark.parametrize("multipliers", [(2.0, 0.5), (0.1, 10.0)])
+@pytest.mark.parametrize("method", ["covariance", "unified", "unified_cov"])
+def test_scale_relative_lambda_bound_sensitivity_is_applied(method, multipliers):
+    x = _returns(t=120, n=8)
+    _, diagnostics = unified_shrinkage_weights(
+        x,
+        method=method,
+        target_volatility=0.04,
+        lambda1_bound_multipliers=multipliers,
+        return_diagnostics=True,
+    )
+    average_variance = float(np.trace(x.cov().to_numpy()) / x.shape[1])
+    base_lower = max(average_variance * 1e-7, 1e-6)
+    assert diagnostics["lambda_1_lower_bound"] == pytest.approx(
+        base_lower * multipliers[0]
+    )
+    assert diagnostics["lambda_1_upper_bound"] == pytest.approx(
+        0.01 * multipliers[1]
+    )
+    assert diagnostics["lambda_1_lower_bound"] <= diagnostics["lambda_1"]
+    assert diagnostics["lambda_1"] <= diagnostics["lambda_1_upper_bound"]
+
+
+def test_lambda_bounds_cannot_mix_absolute_and_relative_overrides():
+    x = _returns(t=120, n=8)
+    with pytest.raises(ValueError, match="not both"):
+        unified_shrinkage_weights(
+            x,
+            method="unified_cov",
+            lambda1_bounds=(0.001, 0.02),
+            lambda1_bound_multipliers=(0.5, 2.0),
+        )
+
+
+def test_rolling_estimator_uses_window_relative_lambda_bounds():
+    x = _returns(t=70, n=8)
+    weights = rolling_unified_shrinkage_weights(
+        x,
+        window=40,
+        min_history=60,
+        method="unified_cov",
+        target_volatility=0.04,
+        lambda1_bound_multipliers=(2.0, 0.5),
+    )
+    assert weights.shape == (11, 8)
+    assert np.isfinite(weights.to_numpy()).all()
