@@ -329,7 +329,9 @@ def run_state_factor_sensitivity(
         frame = timing_strategy_frame(panel, asset_col, lookback, one_way_cost, price_col=price_col)
         row = {"asset": asset_col, "lookback": lookback}
         for name in state_columns:
-            result = state_dependent_ff3_hac(frame["map_net"], panel.loc[:, ["Mkt-RF", "SMB", "HML"]], panel[name], maxlags=hac_maxlags)
+            result = state_dependent_ff3_hac(
+                frame["map_net"], panel.loc[:, ["Mkt-RF", "SMB", "HML"]], panel[name], maxlags=hac_maxlags
+            )
             row[f"{name}_alpha_ann"] = result["alpha_ann"]
             row[f"{name}_alpha_ann_pct"] = result["alpha_ann_pct"]
             row[f"{name}_alpha_t"] = result["alpha_t"]
@@ -361,17 +363,12 @@ def run_conditional_factor_sensitivity(
     """
     if not conditioning_columns:
         raise ValueError("At least one conditioning column is required.")
-    missing = [
-        name for name in ["Mkt-RF", "SMB", "HML", *conditioning_columns]
-        if name not in panel.columns
-    ]
+    missing = [name for name in ["Mkt-RF", "SMB", "HML", *conditioning_columns] if name not in panel.columns]
     if missing:
         raise ValueError(f"Panel missing conditional FF3 inputs: {missing}")
     rows = []
     for lookback in PAPER_LOOKBACKS:
-        frame = timing_strategy_frame(
-            panel, asset_col, lookback, one_way_cost, price_col=price_col
-        )
+        frame = timing_strategy_frame(panel, asset_col, lookback, one_way_cost, price_col=price_col)
         if sample_start is not None:
             frame = frame.loc[sample_start:]
         if sample_end is not None:
@@ -444,14 +441,8 @@ def run_factor_sensitivity(
             "map_skew": float(frame["map_net"].skew()),
             "success_rate": float(
                 (
-                    (
-                        (frame["position"] == 1.0)
-                        & (frame["asset_return"] > frame["rf_return"])
-                    )
-                    | (
-                        (frame["position"] == 0.0)
-                        & (frame["asset_return"] < frame["rf_return"])
-                    )
+                    ((frame["position"] == 1.0) & (frame["asset_return"] > frame["rf_return"]))
+                    | ((frame["position"] == 0.0) & (frame["asset_return"] < frame["rf_return"]))
                 )
                 .loc[frame["asset_return"].notna() & frame["rf_return"].notna()]
                 .mean()
@@ -623,6 +614,7 @@ def performance(
     dd = wealth / wealth.cummax().clip(lower=1.0) - 1.0
     return {"cagr": cagr, "vol_ann": vol, "sharpe": sharpe, "maxdd": float(dd.min())}
 
+
 class VolatilityDecileMATiming(Algo):
     """One selected paper-style volatility decile versus the T-bill index."""
 
@@ -732,6 +724,7 @@ def main() -> None:
     else:
         if not os.path.exists(proxy_path):
             from research.sandbox.prepare_zhou_ssrn1656460_size_proxy import main as build_proxy
+
             build_proxy()
         path = proxy_path
         source_label = "Ken French value-weighted size-decile robustness proxy (not primary volatility deciles)"
