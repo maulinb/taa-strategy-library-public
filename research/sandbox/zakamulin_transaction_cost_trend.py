@@ -147,18 +147,27 @@ def load_daily_inputs() -> tuple[pd.Series, pd.Series]:
     return risky, risk_free
 
 
-def _daily_return_moments(returns: pd.Series) -> dict[str, float | int | str]:
-    values = pd.to_numeric(returns, errors="coerce").dropna()
-    if len(values) < 2:
-        raise ValueError("At least two valid daily observations are required.")
+def _monthly_return_moments_from_daily(
+    returns: pd.Series,
+) -> dict[str, float | int | str]:
+    """Aggregate daily simple returns to complete monthly returns for Table 1."""
+    values = pd.to_numeric(returns, errors="coerce").astype(float).sort_index()
+    periods = values.index.to_period("M")
+    complete = values.notna().groupby(periods, sort=True).all()
+    monthly = (1.0 + values).groupby(periods, sort=True).prod(min_count=1) - 1.0
+    monthly = monthly.where(complete).dropna()
+    if len(monthly) < 2:
+        raise ValueError("At least two complete monthly observations are required.")
+    monthly.index = monthly.index.to_timestamp("M")
     return {
-        "observations": int(len(values)),
-        "sample_start": str(values.index[0].date()),
-        "sample_end": str(values.index[-1].date()),
-        "annualized_mean_return": float(values.mean() * 252.0),
-        "annualized_volatility": float(values.std(ddof=1) * np.sqrt(252.0)),
-        "skewness": float(values.skew()),
-        "excess_kurtosis": float(values.kurt()),
+        "observations": int(len(monthly)),
+        "sample_start": str(monthly.index[0].date()),
+        "sample_end": str(monthly.index[-1].date()),
+        "annualized_mean_return": float(monthly.mean() * 12.0),
+        "annualized_volatility": float(monthly.std(ddof=1) * np.sqrt(12.0)),
+        "skewness": float(monthly.skew()),
+        "excess_kurtosis": float(monthly.kurt()),
+        "frequency": "monthly_compounded_from_daily",
     }
 
 
@@ -181,7 +190,7 @@ def build_input_data_audit(
         ("small_stocks_equal_weighted", ew.loc[common]),
         ("risk_free", risk_free.loc[common]),
     ):
-        row = {"series": name, **_daily_return_moments(series)}
+        row = {"series": name, **_monthly_return_moments_from_daily(series)}
         if name in ("small_stocks_value_weighted", "small_stocks_equal_weighted"):
             row.update(
                 {
