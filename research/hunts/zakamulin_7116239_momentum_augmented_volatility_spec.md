@@ -60,7 +60,17 @@ Only after the forecast model reproduces the paper's OOS comparisons should a se
 
 ## Status
 
-**Implementation in progress.** The 51-page PDF has been extracted and audited. The four-model forecast engine, French daily-data builder, and focused unit/no-look-ahead tests are in `research/sandbox/` and `tests/`. Full 21-series validation is queued on `main`; do not treat it as reproduced until its artifact reports the forecast tables and diagnostics.
+**Validated forecast-model replication.** The 51-page PDF, four-model forecast engine, French daily-data builder, focused no-look-ahead tests, and full 21-series recursive validation are complete on `main`. This paper specifies a volatility-forecasting model, not a portfolio allocation rule.
+
+- Workflow run: `46206542036` (commit `dd8212c451085a3442e2e90ca775c4db02d10eed`); focused tests and full validation passed.
+- Artifact: `zakamulin-7116239-volatility-forecast-results`; 21 series and 942 recursive OOS forecast origins per series.
+- MSFE selection wins: D-MARV 16, MARV 5, matching the paper.
+- MAFE selection wins: D-MARV 17, MARV 4, versus the paper's 16/5. The additional D-MARV win is Value Hi20 and is a very narrow ranking difference; retain it as a replication discrepancy.
+- Market D-MARV: adjusted R2 0.5511, RMSE 0.6936, OOS MSFE 0.4756, OOS MAFE 0.5223; paper references are 0.551, 0.6937, 0.4768, and 0.5229.
+- Market coefficients closely match: lagged log RV2 0.6164, log innovation squared 0.0217, downside term 12.5432, momentum -4.1887, momentum squared 232.6929.
+- The epsilon-squared floor sensitivity from 1e-10 to 1e-6 leaves the nonlinear momentum coefficients and turning point stable.
+
+Do not convert these forecasts into portfolio exposure as if the paper prescribed that action. Any risk-sizing overlay is a separate strategy and must be tested independently.
 
 
 ## Full-text audit (51-page PDF, extracted 2026-11-28)
@@ -113,4 +123,4 @@ The expected U-shaped momentum effect is eta1 < 0, eta2 > 0; its turning point i
 
 ### Main-branch implementation status
 
-The engine and French daily quintile/industry data builder are implemented at `research/sandbox/zakamulin_momentum_augmented_volatility.py` and `data/pull_french_7116239_daily.py`. The first 21-series Actions run completed 942 recursive OOS origins per series and reproduced the paper's 16/5 MSFE model-selection split. A follow-up run is being made after normalizing the French percentage inputs to decimal units, so the downside and momentum coefficients are directly comparable with the paper's published coefficient scale. The MAFE selection split in the first run was 17/4 rather than the paper's 16/5; the extra D-MARV win was the Value Hi20 portfolio, where the implementation's margin was only 0.0000407. This small ranking difference is retained as a replication discrepancy, not hidden by rounding.
+The full 21-series validation passed in workflow run `46206542036` (commit `dd8212c`). It produced 942 recursive OOS forecast origins per series. The MSFE selection split is 16/5 (D-MARV/MARV), matching the paper; MAFE is 17/4, with the extra D-MARV win on Value Hi20 and a very narrow margin. Market D-MARV results are close to the paper: adjusted R2 0.5511, RMSE 0.6936, OOS MSFE 0.4756, OOS MAFE 0.5223. The market coefficients also closely match the published values. The floor sensitivity check from 1e-10 to 1e-6 is stable. The exact workflow artifact is `zakamulin-7116239-volatility-forecast-results`.
