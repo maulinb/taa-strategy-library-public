@@ -1,32 +1,42 @@
-# Ouyang, Tong, Yuan, Zhou & Zhou (2026) — Unified Shrinkage source audit
+# Ouyang, Tong, Yuan, Zhou & Zhou (2026) — Unified Shrinkage source and implementation audit
 
-**Paper:** Jialin Ouyang, Han Tong, Ming Yuan, Guofu Zhou, and Jason Zhou, “Unified Shrinkage for High-Dimensional Portfolio Choice,” SSRN 6959079. Posted 25 June 2026; SSRN page reports last revision 29 July 2026. Date written 17 June 2026.
+**Paper:** Jialin Ouyang, Han Tong, Ming Yuan, Guofu Zhou, and Jason Zhou, “Unified Shrinkage for High-Dimensional Portfolio Choice,” SSRN 6959079, 94 pages. Primary user-supplied PDF: `ssrn-6959079.pdf` (June 20, 2026 cover date; SSRN author page later records revision July 29, 2026).
 
 **Audit date:** 2026-11-29  
-**Status:** DISTINCT PAPER CONFIRMED; implementation deliberately held pending primary-text access.
+**Status:** Primary source recovered; paper equations extracted; first sandbox estimator, rolling Algo wrapper, French 100-portfolio data builder, tests, and focused workflow committed. Validation is running; do not yet call the implementation fully validated or the empirical results replicated.
 
-## Contribution and implementation classification
+## Source recovery
 
-The authors describe a unified high-dimensional mean-variance portfolio framework that jointly regularizes expected-return estimates, the covariance matrix, and portfolio weights. It nests mean shrinkage, covariance shrinkage, shrinkage toward naive diversification, and combinations. It derives out-of-sample Sharpe expressions and oracle shrinkage parameters, then proposes feasible data-driven tuning rules. The abstract reports empirical applications to US, international, and anomaly portfolios, including transaction costs.
+The primary PDF was found in the user's conversation/library files (`turn51file0`), 94 pages / 5,165 extracted lines. This supersedes the prior HTTP 403 access blocker. The prior audit's abstract-only status is obsolete.
 
-This is a **portfolio estimator / construction method**, not a standalone tactical market-timing signal. A faithful implementation should be an estimator or Algo portfolio-construction wrapper, with no invented market regime rule.
+## Exact contribution and rule
 
-## Existing repository overlap
+This is a monthly mean-variance portfolio-construction estimator, not a tactical timing signal. Section 2.3 Eq. (12) jointly shrinks (i) covariance via ridge `lambda_1`, (ii) expected returns toward a common-return component via `lambda_2`, and (iii) portfolio weights toward equal weights via `lambda_3`:
 
-The main-branch tree contains the Kan–Wang–Zhou (2022) risky-only optimal-combining implementation and covariance variants in research/sandbox/sandbox_strategy_kan_wang_zhou_2022.py, plus its Algo wrappers. These are related estimation-risk portfolio methods, but the current paper's joint shrinkage framework is not identified as implemented in the inventory/tree. Do not treat the KWZ 2022 methods as this paper.
+`w_hat = (1/gamma) * [(Sigma_hat + lambda_1 I)^(-1)(mu_hat + lambda_2 1) + lambda_3 1/N]`.
 
-## Primary-source access and implementation gate
+Sections 5.2–5.3 Eqs. (26)–(31) supply feasible data-driven tuning. The covariance-only rule selects `lambda_1` by maximizing the sample deterministic-equivalent Sharpe ratio (Eq. 28). Fully Unified chooses `lambda_1` by maximizing `m_hat' K_hat^(-1) m_hat` (Eq. 29), then derives `lambda_2=u_2/u_1`, `lambda_3=u_3/u_1` where `u=K_hat^(-1)m_hat` (Eq. 30). Unified-Cov fixes `lambda_1` at the covariance-only optimum and conditionally computes the other two parameters (Eq. 31). The paper's projected variants replace `lambda_2` and `lambda_3` by positive parts.
 
-The SSRN abstract and bibliographic record are publicly indexed, but direct retrieval of the 94-page PDF returned HTTP 403 in this environment. The abstract is not sufficient to reconstruct the exact equations, parameter estimators, tuning/refinement procedure, target portfolios, sample windows, and portfolio constraints.
+Unified-Cov is the practical lead because the paper emphasizes finite-sample tuning error in the full three-dimensional optimization. Sections 7.1–7.3 use rolling windows 60/120/180/240 months, next-month application, 4% target volatility, and 0/10/20 bps proportional L1 trading costs. U.S. empirical sets include 100 size/BM and 100 size/investment portfolios; international sets contain 128 portfolios.
 
-Before implementation: (1) obtain the authors' 29 July 2026 revised PDF or author-hosted copy; (2) extract the general unified portfolio equation and each feasible tuning rule, including finite-sample refinements; (3) map nested special cases to existing repository estimators and isolate genuinely new modes; (4) recover empirical dataset definitions, formation/rebalance timing, transaction-cost convention, and benchmark tables; (5) implement only fully specified feasible rules and test N/T near or above one, singular covariance, constraints, turnover, and no-lookahead.
+## Existing-code overlap
 
-Do not substitute generic Ledoit–Wolf shrinkage, KWZ 2022, or an arbitrary convex combination and label it this paper. Do not report invented paper-period performance.
+The existing Kan–Wang–Zhou (2022) risky-only optimal-combining implementation is related but not equivalent. It combines GMV and zero-investment portfolios using a different estimator and objective. The new Ouyang code is separate; no existing module is relabeled.
 
-## Source records
+## New implementation committed to main
 
-- SSRN abstract and metadata: https://papers.ssrn.com/sol3/papers.cfm?abstract_id=6959079
-- SSRN indexed PDF landing result: https://papers.ssrn.com/sol3/Delivery.cfm/6959079.pdf?abstractid=6959079&mirid=1
-- Columbia author publication list: https://www.columbia.edu/~my2550/publication.html
+- `research/sandbox/sandbox_strategy_ouyang_2026_unified_shrinkage.py`: covariance, full Unified, Unified-Raw, Unified-Cov, and Unified-Cov-Raw estimators; target-volatility scaling; N>T support for covariance-regularized modes.
+- `research/sandbox/ouyang_2026_unified_shrinkage_algo.py`: rolling monthly Algo wrapper; weights estimated through month t are applied to t+1; RF residual sleeve; drift-aware L1 turnover and transaction-cost accounting.
+- `data/pull_french_ouyang_2026.py`: downloads the 100 monthly U.S. Size/BM and Size/Investment portfolio panels from Ken French's Data Library.
+- `data/ensure_cache.py`: registers both source caches.
+- `tests/test_ouyang_2026_unified_shrinkage.py`: mathematical, N>T, target-volatility, projection, and no-lookahead tests.
+- `.github/workflows/test-ouyang-2026-unified-shrinkage.yml`: focused tests and strict changed-file Ruff checks.
+- `docs/research/ouyang_2026_unified_shrinkage_rule_sheet.md`: equation and empirical-design audit.
 
-The abstract supports the contribution summary above; it does not support equation-level implementation. This audit is a source-access checkpoint, not a completed implementation.
+## Explicit numerical/data conventions
+
+The paper prescribes a positive one-dimensional `lambda_1` maximization but does not specify a finite numerical search interval. The implementation uses a broad logarithmic grid relative to average sample variance and refines around the best grid point. This is documented as an implementation convention, not a paper-specified parameter. The source data builder uses the current French Data Library return vintage; the authors' precise CRSP vintage and the full international/anomaly panels still need reconciliation. No production registry entry is added.
+
+## Validation gate
+
+Focused workflow `46283709538` is the first dedicated run. It must complete successfully before the estimator is marked test-validated. Remaining gates: validate the two archive URLs and panel shapes, run rolling paper-window backtests for both U.S. panels at 0/10/20 bps, reconcile the paper's Table 4 Sharpe ratios and Table 5 maximum shorts, inspect turnover/weight stability, and document any vintage/convention differences. Do not claim strict paper replication until published tables are matched.
