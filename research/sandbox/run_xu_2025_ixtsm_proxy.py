@@ -109,7 +109,9 @@ def main() -> int:
                     **metrics(net.r, cash_returns, start, end),
                     "gross_terminal_wealth": gross.total_wealth,
                     "transaction_cost_drag": gross.total_wealth - net.total_wealth,
-                    "one_way_turnover_total": float(getattr(net, "one_way_turnover", pd.Series(0.0, index=net.r.index)).sum()),
+                    "one_way_turnover_total": float(
+                        getattr(net, "one_way_turnover", pd.Series(0.0, index=net.r.index)).sum()
+                    ),
                 }
                 rows.append(row)
 
