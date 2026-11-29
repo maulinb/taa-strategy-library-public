@@ -120,14 +120,33 @@ def parse_baker_wurgler_sentiment(source: bytes | pd.DataFrame) -> pd.DataFrame:
             "Baker-Wurgler DATA sheet must contain year-month and SENT columns; "
             f"found {list(frame.columns)}"
         )
-    if "SENT_ORT" not in frame.columns:
-        raise ValueError("Baker-Wurgler DATA sheet is missing SENT_ORT.")
+    orthogonalized_column = next(
+        (
+            name
+            for name in (
+                "SENT_ORT",
+                "SENT_ORTH",
+                "SENTORTH",
+                "SENT_ORTHOGONAL",
+                "SENT_ORTHOGONALIZED",
+                "SENT⊥",
+            )
+            if name in frame.columns
+        ),
+        None,
+    )
+    if orthogonalized_column is None:
+        raise ValueError(
+            "Baker-Wurgler DATA sheet must contain an orthogonalized sentiment "
+            "series (SENT_ORT, SENT_ORTH, or SENT⊥); "
+            f"found {list(frame.columns)}"
+        )
     dates = _year_month_index(frame[date_column])
     result = pd.DataFrame(
         {
             "SENT": pd.to_numeric(frame["SENT"], errors="coerce").to_numpy(),
             "SENT_ORT": pd.to_numeric(
-                frame["SENT_ORT"], errors="coerce"
+                frame[orthogonalized_column], errors="coerce"
             ).to_numpy(),
         },
         index=dates,
