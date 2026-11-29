@@ -83,6 +83,7 @@ def test_allocation_variants_are_long_only_and_weights_sum_to_one():
         "zakamulin_3678004_bull_crash",
         "zakamulin_3678004_bull_only",
         "zakamulin_3678004_regular_bear_filter",
+        "zakamulin_3678004_two_state",
     ):
         weights, _ = build_decision_weights(
             returns, mode, initial_train_end="1984-12-31", min_train_months=120
