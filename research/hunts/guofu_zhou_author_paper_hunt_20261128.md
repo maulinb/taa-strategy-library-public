@@ -112,3 +112,22 @@ Updated documentation:
 - `docs/research/ZHOU_AUTHOR_PAPER_INVENTORY.md` is the curated paper/code/status matrix.
 - `docs/LITERATURE.md` now has a supplemental Zhou/coauthor bibliography section; the existing core bibliography count is deliberately not inflated.
 - The list is not a complete review of all 169 SSRN author records.
+
+### 2026-11-29 extended author-page sweep — additional strategy-relevant papers
+
+A second sweep of Guofu Zhou's current working-paper page found more distinct research beyond the first technical-analysis/asset-allocation list. These are inventoried separately; no strategy is claimed implemented merely because a related repository module exists.
+
+- Beckmeyer, Filippou & Zhou, *A New Option Momentum: The Role of the Systematic Component* (SSRN 4404190): latent option-return factor decomposition; systematic-component momentum; option/underlying characteristic data required.
+- Beckmeyer, Filippou, Zhou & Zhou, *Intraday Option Reversals* (SSRN 5081696): half-hour zero-delta straddle reversal; intraday option quote/trade data required.
+- Da et al., *Intraday Option Return Predictability* (SSRN 5018430): same half-hour straddle continuation across days plus within-day reversal; intraday option data required.
+- Tang, Zhou & Zhou, *Option Expected Hedging Demand* (SSRN 4729672): real-time option elasticity-of-delta / expected hedging demand predicts stock returns up to five days, then reverses; option-flow data required.
+- Liu, Mao, Tang & Zhou, *Ex-Ante Risk Premia on Earnings Announcements* (SSRN 4342267): option-implied earnings-event premia and a market-timing overlay; OptionMetrics and event calendar required.
+- Liu, Lu, Xu & Zhou, *Market Risk Premium Expectation* (SSRN 4310213): option-theoretic bound combined with traditional market predictors; potential market-timing signal.
+- Chen, Hao, Yu & Zhou, *Leading Stocks and the Stock Market Expected Returns* (SSRN 4768908): machine-identified negative leaders predict aggregate market returns; point-in-time stock panel required.
+- Gao, Li, Yuan & Zhou, *Systematic Momentum in Corporate Bond Returns* (SSRN 4374766): systematic-component bond momentum; bond-level data required.
+- Gao, Li, Yuan & Zhou, *Momentum and Factor Momentum: A Re-Examination* (SSRN 5057525): betting-against-systematic factor and factor-momentum spanning tests; empirical replication, not a standalone TAA rule.
+- Liu & Zhou, *Maximizing the Sharpe Ratio: A Genetic Programming Approach* (SSRN 3726609): direct GP optimization of spread portfolios and all-stock Sharpe.
+- Liu & Zhou, *Optimal Portfolio Choice with Economic Constraints: A Genetic Programming Approach* (SSRN 4674858): direct GP portfolio-weight mapping under economic constraints.
+- Filippou, He, Li & Zhou, *ETFs, Anomalies, and Market Efficiency* (SSRN 4056260): 200+ anomalies and Russell reconstitution design; empirical ownership/efficiency study rather than a direct allocation rule.
+
+These additions bring the curated Zhou/coauthor inventory to a wider research map, but it remains deliberately selective. Guofu Zhou's SSRN author page lists 169 records; a record-by-record review is still not complete.
