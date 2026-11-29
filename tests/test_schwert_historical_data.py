@@ -15,7 +15,7 @@ def make_schwert_zip():
         yyyymm = date.strftime("%Y%m")
         rows.append(
             f"{yyyymm:>6}"
-            f"{0.01:12.8f}"
+            f"{(float("nan") if date in pd.date_range("1914-08-31", "1914-11-30", freq="ME") else 0.01):12.8f}"
             f"{0.005:12.8f}"
             f"{0.002:12.8f}"
             f"{0.006:12.8f}"
@@ -32,6 +32,8 @@ def test_schwert_fixed_width_parser_extracts_exact_1875_to_1925_sample():
     assert frame.index[0] == pd.Timestamp("1875-01-31")
     assert frame.index[-1] == pd.Timestamp("1925-12-31")
     assert np.isclose(frame["market_return"].iloc[0], 0.01)
+    expected_missing = pd.date_range("1914-08-31", "1914-11-30", freq="ME")
+    assert frame.index[frame["market_return"].isna()].equals(expected_missing)
 
 
 def test_historical_rf_uses_welch_goyal_and_observed_treasury_rates(monkeypatch):
