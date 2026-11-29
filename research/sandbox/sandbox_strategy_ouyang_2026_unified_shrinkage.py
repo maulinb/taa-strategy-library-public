@@ -247,8 +247,11 @@ def unified_shrinkage_weights(
 
 
 def _unified_score(mu, sigma, lam, t):
-    m, k, _ = _lambda_components(mu, sigma, lam, t)
-    return float(m @ np.linalg.solve(k, m))
+    try:
+        m, k, _ = _lambda_components(mu, sigma, lam, t)
+        return float(m @ np.linalg.solve(k, m))
+    except (ValueError, np.linalg.LinAlgError):
+        return -np.inf
 
 
 def rolling_unified_shrinkage_weights(
