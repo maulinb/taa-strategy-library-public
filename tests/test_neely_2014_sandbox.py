@@ -39,7 +39,7 @@ class TestNeely2014Sandbox(unittest.TestCase):
         signals = technical_indicators(p, v).dropna()
         out = pc_tech_forecasts(p, v, rf, initial_train_months=120)
         self.assertGreater(len(out), 0)
-        self.assertEqual(out.index[0], signals.index[119])
+        self.assertEqual(out.index[0], signals.index[119].to_period("M"))
         self.assertTrue((out["equity_weight"] >= 0.0).all())
         self.assertTrue((out["equity_weight"] <= 1.5).all())
         np.testing.assert_allclose(out["equity_weight"] + out["cash_weight"], 1.0)
@@ -70,7 +70,7 @@ class TestNeely2014Sandbox(unittest.TestCase):
         algo = NeelyEquityPremiumTiming(mode="pc_tech", initial_train_months=120)
         result = algo.run_daily_direct(daily)
         np.testing.assert_allclose(result.B.sum(axis=1), 1.0)
-        self.assertEqual(result.B.index, result.X.index)
+        pd.testing.assert_index_equal(result.B.index, result.X.index)
         first_period = algo._forecasts.index[0]
         first_date = dates[period == first_period][-1]
         next_date = dates[dates.get_loc(first_date) + 1]
