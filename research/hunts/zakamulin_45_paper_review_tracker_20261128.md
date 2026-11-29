@@ -272,3 +272,15 @@ The option-pricing papers, portfolio-measurement papers, and pure statistical-me
 - Inspected queued data workflow run `46198340387`. The focused monthly parser tests passed; the data-build job failed on the live 19-column size archive before downloading the remaining 11 panels.
 - Root cause: the run checked out commit `f9e38ff5e8d59851daab6df0cb903095a69ac7b6`, whose parser still required canonical header spellings. The later alias fix was committed after that run (`de27ec9ed489aa78838a17cafe4c24b4095d6ebd`), so this was a stale workflow execution, not evidence that the updated parser fails. The exact 19-column header in the log contains `2-Dec` through `9-Dec`.
 - Added case/whitespace-normalized alias matching in `data/pull_french_softmax_monthly.py` (commit `9a0c50414423aa29ad04b9775243082306dfe2f5`). This also creates a fresh push-triggered run against the current main revision. Await that run and inspect its logs/artifacts before marking the 12-panel data acquisition successful.
+
+
+## User priority correction — build tradable algorithms, not only replication tooling (2026-11-28)
+
+The user explicitly clarified that the deliverable must be algorithms that can actually be traded. Data parsers, replication runners and paper comparisons are support work, not strategy deliverables. Prioritize complete strategy implementations with causal entry/exit signals, portfolio sizing, point-in-time universe, execution timing, realistic costs/fills, and equity-curve metrics. Do not present a paper-replication harness as a trading algorithm.
+
+### SLMOM tradable execution work
+- Existing Sadaqat et al. 2026 sandbox already had a long-only S&P 500 PIT winner portfolio, but its `slmom_longonly_15` mode assumed guaranteed fills at the stop threshold, including on gap-through bars. That is a research-mechanics sensitivity, not an executable stop order.
+- Added a separate `slmom_longonly_15_stopmarket` mode using daily OHLC: trigger long exits on Low <= stop; fill at the stop unless the Open has gapped below it, in which case fill at the Open. Added symmetric helper behavior for short cover tests. Preserved the ideal threshold-fill mode separately.
+- Updated `_load()` to retain Open/High/Low/Close panels and use daily OHLC for the new execution mode. Added focused tests for normal fills, down-gap sells, normal short-cover fills, up-gap covers, and invalid stops.
+- Added `.github/workflows/test-slmom-stop-market.yml` for compile + focused tests. Code/test/workflow commits: `faf8f6be`, `f219bb78`, `ece7d2c1`, `336a8cfe`, `5b2d3985` (plus docs `6a197757`, loader note `7d353ee6`).
+- This is a tradable strategy *simulation mode*, not a broker integration. It still needs a full backtest rerun with the gap-aware fills, execution cost/slippage sensitivity, and review of survivorship/data coverage before promotion. No test pass or performance claim is made yet.
