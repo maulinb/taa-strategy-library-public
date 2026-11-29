@@ -23,7 +23,7 @@ The simulator deliberately does not implement an Algo close-to-close weight stre
 
 simulate_position accepts one security's adjusted daily OHLC panel, the formation close, side, threshold, and optional daily risk-free returns. All OHLC fields must share the same adjustment convention.
 
-simulate_monthly_wml accepts a long-form daily OHLC panel and pre-formed winner/loser lists. The caller must construct the paper's CRSP 6-1 deciles, NYSE size breakpoints, price filter, exchange/share-code eligibility, and delisting treatment. Those portfolio-construction/data steps are not yet claimed as implemented.
+form_momentum_deciles constructs equal-count 6-1 deciles from monthly total returns when supplied point-in-time formation prices, market caps, share codes, exchanges, and the date-specific NYSE 10th-percentile size breakpoint. It applies the $5 price filter, CRSP share codes 10/11, exchange codes 1/2/3, and skips the formation month. simulate_monthly_wml then accepts the bottom and top decile constituents with daily OHLC. The caller must still supply correctly sourced, survivorship-free CRSP data, point-in-time characteristics, NYSE breakpoints, and delisting treatment; these data ingestion steps are not yet implemented.
 
 The repository currently has no verified CRSP security-level daily OHLC history with the fields required for a 1926–2013 replication. The existing S&P 500 OHLCV panel is not a substitute. This build is therefore an execution-rule implementation with synthetic unit tests, not a full paper replication or validated historical backtest.
 
