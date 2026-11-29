@@ -33,7 +33,7 @@
 2. Confirm both official French archive URLs and panel date/column contracts.
 3. Run rolling Unified-Cov backtests for both 100-asset panels at T=60/120/180/240 and costs 0/10/20 bps.
 4. Run full Unified as a comparison at selected windows, and compare covariance-only / naive / sample tangency baselines.
-5. Reconcile the paper's Table 4 Sharpe ratios and Table 5 maximum-short statistics. The current public French Size/Investment 100-portfolio panel begins July 1963; the paper's common 240-month warm-up means the first OOS return occurs after that initial window, so the start date is consistent.
+5. Reconcile the paper's Table 4 Sharpe ratios and Table 5 maximum-short statistics. Table 4 labels OOS July 1963–December 2025, but Section 7.1 requires a common 240-month warm-up. The public French Size/Investment panel starts July 1963, so it cannot produce a July 1963 OOS start without pre-1963 input data. The current public-data implementation follows Section 7.1 and begins OOS after the 240-month warm-up; matching Table 4's date label requires the authors' pre-1963 panel or clarification.
 6. Record current CRSP/French data-vintage differences and numerical search-bound sensitivity.
 7. Do not promote to production until the paper's empirical tables and implementation conventions are reconciled.
 
