@@ -7,6 +7,7 @@ on:
     paths:
       - "data/pull_french_softmax_monthly.py"
       - "tests/test_french_softmax_monthly.py"
+      - "tests/test_french_ni_expanded_archive.py"
       - "research/sandbox/run_zakamulin_softmax_sharpe_replication.py"
       - "research/sandbox/zakamulin_softmax_sharpe.py"
       - "tests/test_zakamulin_softmax_sharpe_backtest.py"
