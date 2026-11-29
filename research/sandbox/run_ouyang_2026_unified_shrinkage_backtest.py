@@ -21,7 +21,9 @@ from research.sandbox.sandbox_strategy_ouyang_2026_unified_shrinkage import (
 METHODS = ("covariance", "unified", "unified_cov")
 
 
-def rolling_equal_weight_benchmark(excess_returns, *, window, min_history, target_volatility=0.04):
+def rolling_equal_weight_benchmark(
+    excess_returns, *, window, min_history, target_volatility=0.04
+):
     """Equal-weight risky portfolio scaled to a trailing ex-ante volatility target."""
     if min_history < window or min_history > len(excess_returns):
         raise ValueError("min_history must be between window and panel length")
@@ -37,7 +39,11 @@ def rolling_equal_weight_benchmark(excess_returns, *, window, min_history, targe
         if not np.isfinite(variance) or variance <= 0:
             raise ValueError(f"invalid equal-weight variance at {excess_returns.index[end]}")
         rows.append(equal * (target_volatility / np.sqrt(variance)))
-    return pd.DataFrame(rows, index=excess_returns.index[min_history - 1 :], columns=excess_returns.columns)
+    return pd.DataFrame(
+        rows,
+        index=excess_returns.index[min_history - 1 :],
+        columns=excess_returns.columns,
+    )
 
 
 def _metrics(total_returns: pd.Series, rf: pd.Series) -> dict[str, float]:
@@ -74,7 +80,10 @@ def main() -> int:
                 for method in METHODS
             }
             candidates["naive_equal_weight"] = rolling_equal_weight_benchmark(
-                excess, window=window, min_history=max(PAPER_WINDOWS), target_volatility=0.04
+                excess,
+                window=window,
+                min_history=max(PAPER_WINDOWS),
+                target_volatility=0.04,
             )
             for method, weights in candidates.items():
                 applied = weights.shift(1)
