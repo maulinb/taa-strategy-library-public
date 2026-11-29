@@ -7,6 +7,7 @@ import pytest
 from research.sandbox.prepare_zhou_ssrn1656460_conditional_factors import (
     align_monthly_to_daily,
     build_conditional_predictor_panel,
+    build_nber_recession,
     parse_baker_wurgler_sentiment,
     parse_fred_default_spread,
     parse_nber_recession,
@@ -130,3 +131,15 @@ def test_conditional_panel_has_causal_predictors_and_retrospective_nber():
     assert (out.loc["2000-01", "NBER_Recession"] == 0).all()
     assert (out.loc["2000-02", "NBER_Recession"] == 1).all()
     assert (out.loc["2000-03", "NBER_Recession"] == 0).all()
+
+def test_nber_recession_builder_uses_peak_plus_one_month_through_trough():
+    out = build_nber_recession("1969-12-01", "2009-07-01")
+    assert out.loc["1969-12-01"] == 0.0
+    assert out.loc["1970-01-01"] == 1.0
+    assert out.loc["1970-11-01"] == 1.0
+    assert out.loc["1970-12-01"] == 0.0
+    assert out.loc["2007-12-01"] == 0.0
+    assert out.loc["2008-01-01"] == 1.0
+    assert out.loc["2009-06-01"] == 1.0
+    assert out.loc["2009-07-01"] == 0.0
+
