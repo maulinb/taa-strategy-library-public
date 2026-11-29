@@ -253,7 +253,18 @@ def conditional_ff3_hac(
             raise ValueError(f"Conditioning variable duplicates factor name: {name}")
         design[f"Z:{name}"] = z[name]
         design[f"ZxMkt:{name}"] = z[name] * factors["Mkt-RF"]
-    result = hac_alpha(dependent, design, maxlags=maxlags)
+    aligned = pd.concat(
+        [pd.to_numeric(dependent, errors="coerce").rename("dependent"), design],
+        axis=1,
+    ).dropna()
+    result = hac_alpha(
+        aligned["dependent"], aligned.drop(columns="dependent"), maxlags=maxlags
+    )
+    dependent_variance = float(aligned["dependent"].var(ddof=1))
+    result["dependent_variance"] = dependent_variance
+    result["adj_r2_defined"] = bool(
+        np.isfinite(dependent_variance) and dependent_variance > 0.0
+    )
     result["conditioning_lag_observations"] = 1.0
     result["alpha_ann_pct"] = result["alpha_ann"] * 100.0
     result["adj_r2_pct"] = result["adj_r2"] * 100.0
@@ -406,6 +417,8 @@ def run_conditional_factor_sensitivity(
             "alpha_t": result["alpha_t"],
             "adj_r2": result["adj_r2"],
             "adj_r2_pct": result["adj_r2_pct"],
+            "adj_r2_defined": result["adj_r2_defined"],
+            "dependent_variance": result["dependent_variance"],
             "nobs": result["nobs"],
         }
         for name in conditioning_columns:
