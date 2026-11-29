@@ -92,6 +92,10 @@ jobs:
         run: python3 -m pytest tests/test_litscan_20261108.py -v
       - name: HAA + return-stacking sandbox tests
         run: python3 -m pytest tests/test_haa_rsst_sandbox.py -v
+      - name: HAA Quartet allocation and timing tests
+        run: python3 -m pytest tests/test_haa_quartet.py -v
+      - name: Sadek timer and out-of-market variants
+        run: python3 tests/test_sadekoom.py
       - name: Olympus allocation and next-open tests
         run: python3 -m pytest tests/test_olympus.py -v
       - name: Buy the Dip state-machine and adapter tests
