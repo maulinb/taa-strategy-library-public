@@ -23,7 +23,7 @@ The paper emphasizes that the MA should augment a fixed allocation rather than b
 
 ## Estimated GMA under model uncertainty
 
-In Section 6, equations (55)–(59), the authors show that the GMA parameters can be estimated from sample moments without specifying the full return-predictability model.
+In Section 6, equations (55)–(59), the authors show that the GMA parameters can be estimated from expanding sample moments without specifying the full return-predictability model.
 
 Let r[t] be the risk-free return, R[t] the stock return, and eta[t] the MA signal. Define:
 
@@ -54,11 +54,11 @@ The paper uses S&P 500 monthly data from December 1926 to December 2004 and thre
 
 ## Status and next implementation
 
-**Rule reconstruction implemented in the sandbox; not a numerical replication.** Module: `research/sandbox/sandbox_strategy_zhou_ssrn968216.py`. Tests: `tests/test_zhou_ssrn968216_sandbox.py`. The implementation uses expanding moments, pairs each completed return with the prior close's MA signal, remains in RF during warm-up, and leaves the theoretical allocation unconstrained by default. Implemented features include:
+**Rule reconstruction implemented in the sandbox; not a numerical replication.** Module: `research/sandbox/sandbox_strategy_zhou_ssrn968216.py`. Tests: `tests/test_zhou_ssrn968216_sandbox.py`. The implementation uses expanding moments, pairs each completed return with the prior close's MA signal, remains in RF during warm-up, and leaves the theoretical allocation unconstrained. It does not currently implement a leverage cap or rolling-window estimator. The daily-frequency application is a discrete-time rule reconstruction of a paper whose calibrated utility comparisons are primarily monthly; it is not a matched numerical replication. Implemented features include:
 1. Geometric MA signal and configurable L.
 2. Expanding or rolling moment estimates b0, b1, b2, sigma2 using only prior completed returns/signals.
 3. GMA target weight and an optional, clearly separate exposure-cap overlay.
-4. Tests for no-lookahead, warm-up, degeneracy, leverage/cap behavior, and the repository's one-session lag.
+4. Tests for no-lookahead, warm-up, degeneracy, and the repository's one-session lag.
 5. A report distinguishing unconstrained paper rule from any long-only adaptation.
 
 Do not present an ETF proxy run as a replication of the paper's calibrated-model utility tables.
