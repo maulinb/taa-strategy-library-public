@@ -257,3 +257,22 @@ For L=200 and gamma=10, the paper lists 15 bear markets:
 4. Reproduce Table 3 twice if necessary using the two competing start dates (July 10 and October 10, 2007) and label them explicitly.
 5. Reproduce Table 4 with the published peak/trough chronology and annualized CE calculation. Do not infer the paper's CE from the raw price drawdown.
 6. Keep the public historical panel labelled as a proxy: it starts 1926-07-01, uses an early Dow-to-S&P splice, and reconstructs later daily dividends from monthly Shiller data. A mismatch against the paper is not evidence of a strategy-code defect until the data-vintage difference is isolated.
+
+### 2026-11-29 Table 1 artifact audit — unresolved GMA collapse
+
+The latest successful workflow artifact (`46234777447`, artifact `zhou-zhu-qiang-2012-gma-proxy-backtest`) exposes a material mismatch:
+
+- For the 200-day, gamma=4 row, the proxy's full-sample unconstrained state weights are approximately sell=-0.1276 and buy=1.0595.
+- The exact [0,1] constrained optimizer therefore selects sell=0 and buy=1, making GMA identical to pure MA. The same collapse occurs at gamma=4 for the 20- and 250-day windows.
+- Published Table 1 does not show this equivalence: at gamma=4 and L=200, GMA mean/std are 8.57%/9.28%, while pure MA mean/std are 10.16%/11.58%.
+
+This is not a cosmetic reporting issue. The proxy's constrained optimum does not reproduce the paper's GMA construction. The source's statement that leverage and short sales are not allowed does not, by itself, document the precise numerical constraint procedure used to transform the unconstrained first-order solution into the reported portfolio weights.
+
+Do not silently change the optimizer or loosen the [0,1] constraint. Next diagnostic work must isolate, one at a time:
+
+1. Whether the original authors apply the [0,1] constraint to the final portfolio weight, to the two GMA coefficients, or solve the constrained mean-variance problem directly.
+2. Whether the full-sample unconditional moments use excess returns exactly as in equations (1), (9) and (10), and whether the risk-free rate is subtracted in both m1 and m2 in the empirical implementation.
+3. Whether the GARCH conditional variance is estimated from one full-sample GARCH fit, an expanding fit, or a rolling fit. The paper only says GARCH(1,1) rolling estimates; the current 1,260-session window and 21-session refit are not source-specified.
+4. Whether using the proxy panel's July 1926 start, Dow/S&P splice, and reconstructed dividend series changes the sign/magnitude of m1-m2 enough to explain the boundary solution.
+
+The successful artifact's causal proxy results and live SPY results remain valid for their explicitly described inputs, but the full-sample GMA-vs-pure-MA comparison must be marked **not replicated** until this is resolved. The Table 1 target values above are benchmark values, not a claim that the current implementation has reproduced them.
