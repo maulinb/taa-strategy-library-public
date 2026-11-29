@@ -141,3 +141,22 @@ def test_transaction_cost_is_applied_and_reduces_wealth():
     month_ends = set(panel.groupby(panel.index.to_period("M")).tail(1).index)
     non_month_end = [dt for dt in panel.index if dt not in month_ends]
     assert (net.transaction_costs.loc[non_month_end] <= 1e-12).all()
+
+
+
+def test_official_yahoo_gsci_ticker_and_bil_cash_aliases_are_accepted():
+    from research.sandbox.sandbox_strategy_xu_2025_ixtsm import validate_panel
+
+    idx = pd.bdate_range("2024-01-02", periods=10)
+    raw = pd.DataFrame(
+        {
+            "SPY": np.linspace(100.0, 101.0, len(idx)),
+            "^SPGSIN": np.linspace(100.0, 99.0, len(idx)),
+            "BIL": np.linspace(100.0, 100.01, len(idx)),
+        },
+        index=idx,
+    )
+    prepared = validate_panel(raw)
+    assert {"SPY", "METALS", "CASH"}.issubset(prepared.columns)
+    assert prepared["METALS"].equals(raw["^SPGSIN"])
+    assert prepared["CASH"].equals(raw["BIL"])
