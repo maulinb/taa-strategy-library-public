@@ -243,33 +243,7 @@ def fit_poisson_hsmm(
         "transition": transition.copy(),
         "path": path,
         "runs": _runs(path),
-        "loglik_viterbi": _segmental_viterbi_score(
-            x, means, sigmas, lambdas, transition, max_duration
-        ),
     }
-
-
-def _segmental_viterbi_score(x, means, sigmas, lambdas, transition, max_duration):
-    """Return best terminal segment score (diagnostic, not marginal likelihood)."""
-    n, k = len(x), len(means)
-    loge = -0.5 * np.log(2 * np.pi) - np.log(sigmas)[None, :] - 0.5 * (
-        (x[:, None] - means[None, :]) / sigmas[None, :]
-    ) ** 2
-    prefix = np.vstack([np.zeros(k), np.cumsum(loge, axis=0)])
-    dp = np.full((n, k), -np.inf)
-    lt = np.where(transition > 0.0, np.log(np.maximum(transition, 1e-300)), -np.inf)
-    for end in range(n):
-        for state in range(k):
-            for d in range(1, min(max_duration, end + 1) + 1):
-                start = end - d + 1
-                emission = prefix[end + 1, state] - prefix[start, state]
-                dur = _log_duration_pmf(d, lambdas[state])
-                if start == 0:
-                    candidate = -np.log(k) + dur + emission
-                else:
-                    candidate = np.max(dp[start - 1] + lt[:, state]) + dur + emission
-                dp[end, state] = max(dp[end, state], candidate)
-    return float(np.max(dp[-1]))
 
 
 def filter_poisson_hsmm(x: np.ndarray, model: dict, max_duration: int = MAX_DURATION) -> np.ndarray:
