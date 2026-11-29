@@ -382,10 +382,12 @@ def rolling_unified_shrinkage_weights(
     method: str = "unified_cov",
     target_volatility: float | None = 0.04,
     min_history: int | None = None,
+    lambda1_bounds: tuple[float, float] | None = None,
 ):
     """Month-end decision weights from trailing data, with no forward inputs.
 
     min_history enforces a common initial warm-up across window lengths.
+    lambda1_bounds optionally overrides the numerical lambda_1 search domain.
     """
     if not isinstance(excess_returns, pd.DataFrame):
         raise TypeError("excess_returns must be a DataFrame")
@@ -405,7 +407,10 @@ def rolling_unified_shrinkage_weights(
         sample = excess_returns.iloc[end - window + 1 : end + 1]
         rows.append(
             unified_shrinkage_weights(
-                sample, method=method, target_volatility=target_volatility
+                sample,
+                method=method,
+                target_volatility=target_volatility,
+                lambda1_bounds=lambda1_bounds,
             )
         )
     out = pd.DataFrame(
