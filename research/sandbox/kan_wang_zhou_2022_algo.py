@@ -14,6 +14,7 @@ from algo import Algo
 from result import AlgoResult
 from research.sandbox.sandbox_strategy_kan_wang_zhou_2022 import (
     apply_next_period_weights,
+    paper_rebalance_turnover,
     rolling_ro2f_weights,
 )
 
@@ -119,9 +120,9 @@ class KanWangZhou2022(Algo):
         result.excess_ret = excess_ret
         result.rf = port_rf
         result.equity_curve = (1.0 + port_ret).cumprod()
+        result.turnover = paper_rebalance_turnover(excess, weights)
         result.mean_turnover = (
-            float(result.decision_weights.diff().abs().sum(axis=1).mean())
-            if len(result.decision_weights) > 1 else 0.0
+            float(result.turnover.mean()) if not result.turnover.empty else float("nan")
         )
         self._last_result = result
         return result
@@ -133,8 +134,13 @@ if __name__ == "__main__":
     for mode in MODE_REGISTRY:
         result = KanWangZhou2022.from_registry(mode).run()
         stats = stats_monthly_excess(result.port_ret, result.rf)
+        excess = result.excess_ret
+        gamma = MODE_REGISTRY[mode]["risk_aversion"]
+        cer_monthly = float(excess.mean() - (gamma / 2.0) * excess.var())
+        sharpe_monthly = float(excess.mean() / excess.std()) if excess.std() > 0 else 0.0
         print(
             f"{mode}: {stats['cagr']:.2%} CAGR | {stats['vol']:.2%} vol | "
-            f"{stats['sharpe']:.2f} Sharpe | {stats['maxdd']:.2%} MaxDD | "
-            f"turnover={result.mean_turnover:.3f} | n={len(result.port_ret)}"
+            f"{stats['sharpe']:.2f} annual Sharpe | {stats['maxdd']:.2%} MaxDD | "
+            f"CER_m={cer_monthly:.5f} | SR_m={sharpe_monthly:.4f} | "
+            f"Eq60 turnover={result.mean_turnover:.4f} | n={len(result.port_ret)}"
         )
