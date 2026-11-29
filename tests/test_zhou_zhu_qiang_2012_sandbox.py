@@ -22,6 +22,7 @@ from research.sandbox.sandbox_strategy_zhou_zhu_qiang_2012 import (
     gma_weights,
     log_excess_returns,
     performance,
+    portfolio_returns_from_weights,
     validate_panel,
 )
 
@@ -311,6 +312,24 @@ class TestZhouZhuQiang2012(unittest.TestCase):
             float((1.0 + net.loc[valid]).prod()),
             float((1.0 + gross.loc[valid]).prod()),
         )
+
+
+    def test_turnover_cost_uses_return_drifted_holdings(self):
+        panel = sample_panel(650)
+        weights = gma_weights(
+            panel, "SPY", lookback=50, min_observations=100, gamma=4.0
+        )
+        gross = portfolio_returns_from_weights(panel, weights, "SPY", 0.0)
+        net = portfolio_returns_from_weights(panel, weights, "SPY", 25.0)
+
+        held = weights.shift(1)
+        relatives = panel[["SPY", "RF"]].pct_change(fill_method=None) + 1.0
+        gross_relative = relatives.mul(held).sum(axis=1, min_count=2)
+        drifted = held.mul(relatives).div(gross_relative, axis=0)
+        turnover = (weights - drifted).abs().sum(axis=1) / 2.0
+        turnover = turnover.where(gross_relative.notna(), 0.0)
+        expected = gross - turnover * 0.0025
+        pd.testing.assert_series_equal(net, expected.rename("gma_return"))
 
 
 if __name__ == "__main__":
