@@ -20,6 +20,7 @@ def _returns(seed=17, t=100, n=6):
         columns=[f"A{i}" for i in range(n)],
     )
 
+
 def test_m_and_k_match_paper_equations_26_to_31():
     x = _returns(t=120, n=8)
     mu = x.mean().to_numpy()
@@ -56,6 +57,8 @@ def test_m_and_k_match_paper_equations_26_to_31():
     np.testing.assert_allclose(k, k_expected, rtol=1e-10, atol=1e-12)
     assert got_zeta == pytest.approx(zeta, rel=1e-12)
 
+
+
 def test_unified_component_moments_are_finite_and_symmetric():
     x = _returns(t=120, n=8)
     mu = x.mean().to_numpy()
@@ -67,9 +70,18 @@ def test_unified_component_moments_are_finite_and_symmetric():
     assert np.isfinite(m).all() and np.isfinite(k).all()
     assert 0 <= zeta < 1
 
+
 @pytest.mark.parametrize(
     "method",
-    ["mean", "weight", "covariance", "unified", "unified_raw", "unified_cov", "unified_cov_raw"],
+    [
+        "mean",
+        "weight",
+        "covariance",
+        "unified",
+        "unified_raw",
+        "unified_cov",
+        "unified_cov_raw",
+    ],
 )
 def test_feasible_rules_return_finite_weights_at_target_vol(method):
     x = _returns(t=120, n=8)
@@ -85,6 +97,8 @@ def test_feasible_rules_return_finite_weights_at_target_vol(method):
         assert diagnostics["lambda_1"] > 0
     assert diagnostics["estimated_volatility"] == pytest.approx(0.04, rel=1e-8)
 
+
+
 def test_projected_unified_cov_has_nonnegative_mean_and_weight_shrinkage():
     x = _returns(t=120, n=8)
     _, diagnostics = unified_shrinkage_weights(
@@ -93,12 +107,16 @@ def test_projected_unified_cov_has_nonnegative_mean_and_weight_shrinkage():
     assert diagnostics["lambda_2"] >= 0
     assert diagnostics["lambda_3"] >= 0
 
+
+
 def test_raw_unified_cov_preserves_unrestricted_parameters():
     x = _returns(t=120, n=8)
     _, diagnostics = unified_shrinkage_weights(
         x, method="unified_cov_raw", target_volatility=None, return_diagnostics=True
     )
     assert np.isfinite([diagnostics["lambda_2"], diagnostics["lambda_3"]]).all()
+
+
 
 def test_covariance_and_unified_cov_work_when_assets_exceed_observations():
     x = _returns(t=24, n=32)
@@ -111,6 +129,7 @@ def test_covariance_and_unified_cov_work_when_assets_exceed_observations():
     assert np.isfinite(weights.to_numpy()).all()
     assert diagnostics["estimated_volatility"] == pytest.approx(0.04, rel=1e-8)
     assert diagnostics["gross_exposure"] < 50
+
 
 def test_rolling_weights_use_only_trailing_window_and_are_decision_date_weights():
     x = _returns(t=70, n=5)
@@ -126,6 +145,7 @@ def test_rolling_weights_use_only_trailing_window_and_are_decision_date_weights(
     )
     pd.testing.assert_frame_equal(weights.iloc[:11], weights_changed.iloc[:11])
 
+
 def test_mean_and_weight_shrinkage_lambdas_match_equations_23_and_25():
     x = _returns(t=120, n=8)
     mu = x.mean().to_numpy()
@@ -136,7 +156,12 @@ def test_mean_and_weight_shrinkage_lambdas_match_equations_23_and_25():
     sigma_inv_mu = np.linalg.solve(sigma, mu)
     sigma_inv_one = np.linalg.solve(sigma, one)
     mu_g = float(one @ sigma_inv_mu / (one @ sigma_inv_one))
-    psi2 = float((1.0 - eta) * (mu - mu_g * one) @ np.linalg.solve(sigma, mu - mu_g * one) - eta)
+    psi2 = float(
+        (1.0 - eta)
+        * (mu - mu_g * one)
+        @ np.linalg.solve(sigma, mu - mu_g * one)
+        - eta
+    )
     expected_mean = eta * mu_g / psi2
     theta2 = float((1.0 - eta) * (mu @ sigma_inv_mu) - eta)
     one_mu = float(one @ mu)
@@ -156,11 +181,13 @@ def test_mean_and_weight_shrinkage_lambdas_match_equations_23_and_25():
         expected_weight, rel=1e-10, abs=1e-12
     )
 
+
 @pytest.mark.parametrize("method", ["mean", "weight"])
 def test_one_channel_mean_and_weight_rules_require_n_less_than_t(method):
     x = _returns(t=24, n=32)
     with pytest.raises(ValueError, match="requires N < T"):
         unified_shrinkage_weights(x, method=method, target_volatility=None)
+
 
 def test_common_min_history_starts_each_window_at_same_oos_date():
     x = _returns(t=70, n=5)
@@ -170,6 +197,7 @@ def test_common_min_history_starts_each_window_at_same_oos_date():
     assert len(weights) == 11
     assert weights.index[0] == x.index[59]
 
+
 def test_rolling_weights_can_enforce_paper_common_warmup():
     x = _returns(t=70, n=5)
     weights = rolling_unified_shrinkage_weights(
@@ -177,6 +205,7 @@ def test_rolling_weights_can_enforce_paper_common_warmup():
     )
     assert len(weights) == 21
     assert weights.index[0] == x.index[49]
+
 
 def test_rejects_invalid_data_and_method():
     x = _returns(t=30, n=4)
