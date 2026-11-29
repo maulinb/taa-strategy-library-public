@@ -1,8 +1,9 @@
-"""Algo wrappers for Kirby-Ostdiek timing comparators in Kan-Wang-Zhou (2022).
+"""Paper-period Algo wrappers for the Kirby-Ostdiek timing comparators.
 
-The paper's Section 3.6 compares KOVT, KORT, and KOBT. This sandbox uses
-120-month rolling Gaussian MLE moments for KOVT/KORT and rolling Carhart
-four-factor OLS betas for KOBT, with month-end signals applied next month.
+The three rules are included in Kan, Wang & Zhou (2022), Section 3.6.
+The implementation uses a 120-month rolling Gaussian MLE for conditional
+means/variances and rolling Carhart four-factor OLS betas. Signals formed at
+month-end t are applied to the next month's total portfolio returns.
 """
 from __future__ import annotations
 
@@ -24,43 +25,25 @@ from research.sandbox.sandbox_strategy_kan_wang_zhou_2022 import (
 )
 
 TIMING_MODES = {
-    f"kovt_eta{eta}": {
-        "rule": "kovt",
-        "eta": eta,
-        "window": 120,
-        "citation": "Kan, Wang & Zhou (2022), Eq. (55)-(56); Kirby & Ostdiek (2012).",
-    }
+    f"kovt_eta{eta}": {"rule": "kovt", "eta": eta, "window": 120}
     for eta in (1, 2, 4)
 }
 TIMING_MODES.update(
     {
-        f"kort_eta{eta}": {
-            "rule": "kort",
-            "eta": eta,
-            "window": 120,
-            "citation": "Kan, Wang & Zhou (2022), Eq. (57)-(58); Kirby & Ostdiek (2012).",
-        }
+        f"kort_eta{eta}": {"rule": "kort", "eta": eta, "window": 120}
         for eta in (1, 2, 4)
     }
 )
 TIMING_MODES.update(
     {
-        f"kobt_eta{eta}": {
-            "rule": "kobt",
-            "eta": eta,
-            "window": 120,
-            "citation": (
-                "Kan, Wang & Zhou (2022), Eq. (59); Kirby & Ostdiek (2012), "
-                "Carhart four-factor beta specification."
-            ),
-        }
+        f"kobt_eta{eta}": {"rule": "kobt", "eta": eta, "window": 120}
         for eta in (1, 2, 4)
     }
 )
 
 
 def load_carhart_factor_returns(index):
-    """Load monthly Carhart four factors in decimal units on the target index."""
+    """Load French Mkt-RF, SMB, HML, and Mom factors in decimal units."""
     from data.ensure_cache import ensure_cache
 
     ff3_path = ensure_cache("french_ff3_monthly.parquet")
@@ -82,7 +65,7 @@ def load_carhart_factor_returns(index):
 
 
 class KirbyOstdiekTiming2022(Algo):
-    """Long-only timing comparators used in KWZ (2022), Section 3.6."""
+    """KOVT, KORT, and KOBT comparator strategies from KWZ (2022)."""
 
     SELF_LOADING = True
 
@@ -125,7 +108,6 @@ class KirbyOstdiekTiming2022(Algo):
                 list(betas), variance, eta=self.config["eta"]
             )
 
-        weights = weights.dropna(how="any")
         gross_returns = apply_next_period_weights(total, weights).dropna()
         turnover = paper_rebalance_turnover(total, weights)
         net_returns = apply_transaction_costs(
@@ -136,16 +118,17 @@ class KirbyOstdiekTiming2022(Algo):
         if net_returns.empty:
             raise ValueError("No out-of-sample returns; check timing window and data")
 
-        signal_date = weights.index[0]
-        result_index = pd.DatetimeIndex([signal_date]).append(net_returns.index)
-        wealth = np.r_[1.0, 1.0 + net_returns.to_numpy(dtype=float)]
-        col = self.mode.upper()
+        decision_weights = weights.dropna(how="any")
+        first_signal = decision_weights.index[0]
+        result_index = pd.DatetimeIndex([first_signal]).append(net_returns.index)
+        return_factors = np.r_[1.0, 1.0 + net_returns.to_numpy(dtype=float)]
+        column = self.mode.upper()
         result = AlgoResult(
-            pd.DataFrame({col: wealth}, index=result_index),
-            pd.DataFrame(1.0, index=result_index, columns=[col]),
+            pd.DataFrame({column: return_factors}, index=result_index),
+            pd.DataFrame(1.0, index=result_index, columns=[column]),
             initial_wealth=1.0,
         )
-        result.decision_weights = weights
+        result.decision_weights = decision_weights
         result.port_ret = net_returns
         result.gross_port_ret = gross_returns
         result.excess_ret = excess_returns
