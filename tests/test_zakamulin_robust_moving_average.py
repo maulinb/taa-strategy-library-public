@@ -13,8 +13,8 @@ def test_convex_ema_uses_current_and_prior_price_changes_with_paper_weights():
     idx = pd.date_range("2000-01-31", periods=6, freq="ME")
     prices = pd.Series([100, 101, 103, 102, 106, 107], index=idx, dtype=float)
     indicator = convex_ema_price_change_indicator(prices, window=3, decay=0.5)
-    # At t=3, changes are [-?] ordered latest-to-oldest: +1, +2, -1.
-    expected = (1.0 * 1.0 + 0.5 * 2.0 + 0.25 * -1.0) / 1.75
+    # At t=3, changes ordered latest-to-oldest are -1, +2, +1.
+    expected = (1.0 * -1.0 + 0.5 * 2.0 + 0.25 * 1.0) / 1.75
     assert np.isclose(indicator.iloc[3], expected)
     assert indicator.iloc[:3].isna().all()
 
