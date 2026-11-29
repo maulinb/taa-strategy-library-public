@@ -120,9 +120,10 @@ class KanWangZhou2022(Algo):
         result.excess_ret = excess_ret
         result.rf = port_rf
         result.equity_curve = (1.0 + port_ret).cumprod()
-        result.turnover = paper_rebalance_turnover(excess, weights)
+        result.paper_turnover = paper_rebalance_turnover(excess, weights)
         result.mean_turnover = (
-            float(result.turnover.mean()) if not result.turnover.empty else float("nan")
+            float(result.paper_turnover.mean())
+            if not result.paper_turnover.empty else float("nan")
         )
         self._last_result = result
         return result
