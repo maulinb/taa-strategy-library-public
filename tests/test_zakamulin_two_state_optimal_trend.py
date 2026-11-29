@@ -11,6 +11,8 @@ from research.sandbox.zakamulin_two_state_optimal_trend import (
     stationary_distribution,
     trend_following_performance,
     yule_walker_ar_coefficients,
+    monthly_performance_stats,
+    regime_return_autocorrelations,
 )
 
 
@@ -146,11 +148,43 @@ def test_paper_empirical_nb4_parameters_reproduce_table_three_transition_probabi
     assert np.isclose(params.annual_bear_mean, -0.2400)
 
 
-def test_empirical_nb4_model_weights_are_finite_and_sum_to_one():
-    weights, phi, rho, stats = build_empirical_nb4_weights(ar_order=20)
-    assert len(weights) == len(phi) == 20
-    assert len(rho) == 21
-    assert np.isclose(weights.sum(), 1.0, atol=1e-6)
+def test_empirical_nb4_uses_first_30_model_implied_ar_weights():
+    weights, phi, rho, stats = build_empirical_nb4_weights(ar_order=100, n_weights=30)
+    assert len(weights) == 30
+    assert len(phi) == 100
+    assert len(rho) == 101
+    assert np.isclose(weights.sum(), 1.0, atol=1e-10)
+    assert np.allclose(weights, phi[:30] / phi[:30].sum())
     assert np.isfinite(weights).all()
     assert np.isfinite(stats["sharpe"])
     assert np.isfinite(stats["alpha"])
+
+
+def test_empirical_nb4_preserves_table_two_state_specific_volatilities():
+    params = PAPER_EMPIRICAL_NB4_PARAMETERS
+    assert np.isclose(params.annual_bull_volatility, 0.1627)
+    assert np.isclose(params.annual_bear_volatility, 0.1786)
+    rho_heteroskedastic, _ = regime_return_autocorrelations(4, 4, 30, params)
+    common = RegimeParameters(
+        annual_bull_mean=params.annual_bull_mean,
+        annual_bear_mean=params.annual_bear_mean,
+        annual_state_volatility=(0.1627 + 0.1786) / 2.0,
+        annual_risk_free=params.annual_risk_free,
+        mean_bull_duration_months=params.mean_bull_duration_months,
+        mean_bear_duration_months=params.mean_bear_duration_months,
+    )
+    rho_common, _ = regime_return_autocorrelations(4, 4, 30, common)
+    assert not np.allclose(rho_heteroskedastic[1:], rho_common[1:])
+
+
+def test_paper_sharpe_denominator_is_total_strategy_volatility():
+    idx = pd.date_range("2020-01-31", periods=36, freq="ME")
+    returns = pd.Series(
+        0.01 + 0.03 * np.sin(np.arange(36) / 2.0), index=idx
+    )
+    rf = pd.Series(np.linspace(0.001, 0.006, 36), index=idx)
+    stats = monthly_performance_stats(returns, rf)
+    expected = (returns.mean() - rf.mean()) * 12.0 / (
+        returns.std(ddof=1) * np.sqrt(12.0)
+    )
+    assert np.isclose(stats["excess_sharpe"], expected)
