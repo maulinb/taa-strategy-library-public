@@ -149,7 +149,9 @@ class OuyangUnifiedShrinkage2026(Algo):
         gross_excess = (applied * excess).sum(axis=1, min_count=1).dropna()
         gross_total = (rf.loc[gross_excess.index] + gross_excess).rename("gross_total")
         turnover = paper_turnover(total, excess, weights, rf)
-        net_total, costs = _apply_costs(gross_total, turnover, self.transaction_cost_bps)
+        net_total, costs = _apply_costs(
+            gross_total, turnover, self.transaction_cost_bps
+        )
         net_total = net_total.dropna()
         net_rf = rf.loc[net_total.index]
         net_excess = net_total - net_rf
