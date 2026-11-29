@@ -19,6 +19,12 @@ For a T-observation, N-risky-asset sample of excess returns, let μ-hat be the s
 
 Because Sharpe ratio is invariant to positive rescaling, the implementation's 4% volatility normalization sets the portfolio scale separately from the shrinkage shape.
 
+### One-channel feasible estimators — Section 5.1, Eqs. (23) and (25), PDF pp. 23–25
+
+- Mean shrinkage (Eq. 23): for `eta=N/T<1`, compute `mu_g = (1' Sigma_hat^-1 mu_hat)/(1' Sigma_hat^-1 1)` and `psi_hat^2=(1-eta)(mu_hat-mu_g 1)' Sigma_hat^-1 (mu_hat-mu_g 1)-eta`. Then `lambda_2=eta*mu_g/psi_hat^2`, with `lambda_1=lambda_3=0`.
+- Weight shrinkage (Eq. 25): estimate `theta_hat_*^2=(1-eta)mu_hat' Sigma_hat^-1 mu_hat-eta`, then `lambda_3=N*eta*[theta_hat_*^2*(1' mu_hat)+1' mu_hat]/[(1-eta)*theta_hat_*^2*(1' Sigma_hat 1)-(1' mu_hat)^2]`, with `lambda_1=lambda_2=0`.
+- Both require `N<T` and an invertible sample covariance; the paper's Table 4 leaves these methods blank at `T=60` for `N=100`.
+
 ### Feasible tuning — Section 5, Eqs. (26)–(31), PDF pp. 26–31
 
 Define `A(λ1)=Σ-hat+λ1 I` and `zeta(λ1)=tr[Σ-hat A(λ1)^(-1)]/T`.
@@ -56,7 +62,7 @@ The empirical tables distinguish unrestricted Raw variants from projected varian
 
 - Primary estimator uses sample covariance with denominator T-1, matching the paper's definition.
 - We use a broad logarithmic positive-λ1 search relative to average sample variance and refine around the best grid point. The paper specifies the maximization but does not prescribe a finite numerical search interval; this is an explicit numerical convention, not a paper-specified hyperparameter.
-- For `N >= T`, the covariance and Unified-Cov modes remain usable because λ1 > 0; mean-only and weight-only modes are not used.
+- For `N >= T`, covariance and unified covariance-regularized modes remain usable because λ1 > 0; mean-only and weight-only modes correctly raise because they require an invertible sample covariance.
 - Weights are applied one month after their decision date.
 - Risky asset weights may be negative and net risky exposure need not equal one; the residual is the risk-free sleeve.
 - Transaction costs use drifted pre-trade risky weights, total asset returns, and the paper's L1 convention. Initial deployment is treated as a cash-to-target rebalance.
