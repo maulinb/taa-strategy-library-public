@@ -154,7 +154,11 @@ class HAAReturnStacking(Algo):
         panel.index = pd.to_datetime(panel.index)
         if panel.index.has_duplicates:
             raise ValueError("Price panel contains duplicate dates.")
-        return panel
+        # Match run_all_strategies._prepare_panel_for_mode: the mode's own
+        # declared holdings + signals define the common valid start. Forward
+        # fill only past observations (never backfill), then trim leading rows
+        # until every required series has a real observation.
+        return panel.ffill().dropna(subset=required)
 
     def _compute_monthly_weights(self, prices_daily: pd.DataFrame) -> pd.DataFrame:
         panel = self._required_panel(prices_daily)
