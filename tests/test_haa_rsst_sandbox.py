@@ -150,3 +150,14 @@ def test_live_holdings_inception_controls_common_warmup_window():
 
 def test_shared_price_cache_builder_includes_return_stacking_etfs():
     assert {"RSST", "XS2D.L", "DBMF.L"}.issubset(set(collect_tickers()))
+
+
+def test_ucits_daily_result_has_complete_weights_and_turnover_fee():
+    panel = _synthetic_panel()
+    algo = HAAReturnStacking.from_registry("haa_rsst_ucits")
+    result = algo.run_daily_direct(panel)
+
+    assert result.B.index.equals(result.X.index)
+    assert not result.B.isna().any().any()
+    assert np.allclose(result.B.sum(axis=1), 1.0)
+    assert np.isclose(float(result.fee.iloc[0]), 0.001)
