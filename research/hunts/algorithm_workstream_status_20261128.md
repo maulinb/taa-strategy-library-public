@@ -69,3 +69,10 @@ This is an execution ledger, not a claim that every candidate is production-read
 - SSRN 5539560 focused unit/parser/backtest tests passed on main (run 46227523426, job `focused-parser-tests`; and focused allocator run 46227523385). This includes the new duplicate-calendar-month and duplicate-asset-column rejection tests.
 - The 12-panel monthly French data builder is now running as the next job in run 46227523426. Its final cache coverage and the downstream full backtest are not yet available.
 - SSRN 5511318 / 7681385 research-paper tests remain in progress in runs 46227491712 and 46227499151. The latter was triggered after the workflow path cleanup.
+
+
+## Focused-test completion — 2026-11-29 05:06 UTC
+
+- SSRN 5511318 / SSRN 7681385 focused tests passed on main: 19 passed in 3.86s (run 46227499151; duplicate earlier run 46227491712 also passed). The added paper-exact month-boundary regression is included.
+- SSRN 5539560 softmax allocator focused tests passed: 13 passed in 0.59s (run 46227523385). The data workflow's parser/backtest unit-test stage also passed (run 46227523426, job `focused-parser-tests`).
+- The 12-dataset French panel builder and downstream 12-universe backtest remain in progress. No empirical replication result is claimed until the workflow artifacts are inspected.
