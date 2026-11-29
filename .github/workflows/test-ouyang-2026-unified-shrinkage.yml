@@ -8,6 +8,7 @@ on:
       - "tests/test_ouyang_2026_unified_shrinkage.py"
       - "research/sandbox/ouyang_2026_unified_shrinkage_algo.py"
       - "research/sandbox/run_ouyang_2026_unified_shrinkage_backtest.py"
+      - "research/sandbox/run_ouyang_2026_unified_shrinkage_international_backtest.py"
       - "research/sandbox/run_ouyang_2026_lambda_sensitivity.py"
       - "data/pull_french_ouyang_2026.py"
       - "data/pull_french_ouyang_2026_international.py"
@@ -104,6 +105,14 @@ jobs:
         with:
           name: ouyang-2026-unified-shrinkage-us-results
           path: research/hunts/ouyang_2026_unified_shrinkage_us_results.csv
+          if-no-files-found: error
+      - name: Run Ouyang international 128-portfolio grid
+        run: python research/sandbox/run_ouyang_2026_unified_shrinkage_international_backtest.py
+      - name: Upload Ouyang international results
+        uses: actions/upload-artifact@v4
+        with:
+          name: ouyang-2026-unified-shrinkage-international-results
+          path: research/hunts/ouyang_2026_unified_shrinkage_international_results.csv
           if-no-files-found: error
       - name: Run Unified-Cov lambda-bound sensitivity grid
         run: python research/sandbox/run_ouyang_2026_lambda_sensitivity.py
