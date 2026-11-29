@@ -152,8 +152,10 @@ def active_size_decile_returns(
         raise KeyError(f"Missing small-stock deciles: {missing}")
     forecast = forecasts["forecast_smb"].reindex(size_decile_returns.index)
     active = {}
+    forecast_available = forecast.notna()
     for decile in small_deciles:
-        active[f"{decile}_switch"] = size_decile_returns[decile].where(
+        switched = size_decile_returns[decile].where(
             forecast > 0.0, size_decile_returns[large_decile]
         )
+        active[f"{decile}_switch"] = switched.where(forecast_available)
     return pd.DataFrame(active, index=size_decile_returns.index)
