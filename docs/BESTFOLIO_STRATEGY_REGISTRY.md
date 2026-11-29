@@ -1,0 +1,106 @@
+# BestFolio Strategy Registry
+
+**Purpose:** one canonical work queue for reconciling BestFolio strategy cards and variants with this repository. This is a coverage/implementation register, not an endorsement of any strategy or a claim that local results match BestFolio.
+
+**Catalogue snapshot:** BestFolio's public strategy catalogue reported 114 strategies when checked on 2026-11-29. The New Research section and recent November 2026 additions are explicitly tracked below. This first registry pass is seeded from the repository's existing hunt log, literature map, HAA family index, current strategy tree, and BestFolio's current public pages. It is not yet a row-by-row reconciliation of all 114 cards.
+
+## Status definitions
+
+- **Implemented — validated:** local implementation exists and has a documented, reproducible validation result. This does not imply identical data or execution assumptions to BestFolio.
+- **Implemented — reconstruction:** local code exists, but one or more universes, lookbacks, data histories, or other rules are inferred.
+- **Implemented — review:** code exists; exact rule parity, tests, or current performance validation still needs review.
+- **Research only:** prototype/sandbox exists, not a production strategy implementation.
+- **Missing — rules available:** no production module found; source rules appear sufficiently disclosed to begin a faithful implementation.
+- **Blocked — rules incomplete:** exact rules or required data are unavailable; do not invent them.
+- **Covered — verify:** prior coverage ledger says covered, but this pass has not audited the module's implementation and tests.
+
+## Current November 2026 / New Research queue
+
+| Priority | BestFolio strategy / variant | Local module(s) | Current status | Main gap / next action |
+|---|---|---|---|---|
+| P1 | Olympus (GPA OG + R4) | None found | Missing — rules available | Implement daily core and dip sleeve as separate components; verify exact volatility hysteresis, trim, RSI dip, 200-day gate, rebalance timing, and ETF histories from source page. Do not use the short catalogue blurb as a complete spec. |
+| P1 | Buy the Dip (Volatility Switch) | `research/sandbox/sandbox_strategy_buythedip.py` | Research only | Promote only after full rule audit, exact daily execution, and focused tests. Keep distinct from Olympus R4 sleeve. |
+| P1 | Sadek Diversified Momentum (S2) | `strategy_sadekdivmom.py` | Implemented — validated (per module header) | Re-run local test/backtest and independently verify reported parity; retain source universe, 40/30/20/10 score, top-four weights, 6-month-average cash gate. |
+| P1 | HAA-Gated Triplet | `strategy_haa_gated_triplet.py` | Implemented — reconstruction | Audit the ten-asset universe and TIP canary against captured page; document ETF proxy deviations and verify tests/backtest. |
+| P1 | HAA Simple Upgrade | `strategy_haasimpleupgrade.py` | Implemented — review | Audit the captured source, BAA four-canary condition, SPY/QQQ/EEM selection and A1 assumption; run focused tests and report actual local metrics. |
+| P1 | SPY Band Timer + Out-of-Market (Sadek) | `strategy_sadekoom.py` | Implemented — review | Verify daily 3-day/200-day +3%/-5% hysteresis separately from monthly OOM top-three rotation; confirm T+1 execution and tests. |
+| P1 | SPY 200MA Band Timer (Sadek), timer-only | Check `strategy_sadekoom.py` modes / source inventory | Implemented or missing — resolve | Confirm a distinct timer-only mode exists and is registered; do not treat it as identical to the OOM variant. |
+| P2 | Holy Grail Dual Momentum (Schwoerer) | Check production tree and `docs/literature/web/bestfolio-holy-grail/` | Covered / missing — resolve | Audit both variants: Schwoerer cash fallback and Hentea long-Treasury fallback. Compare rules, not just shared name. |
+| P2 | GGCEM As Published (first-release OECD data) | Check production tree and literature sources | Covered / missing — resolve | Verify point-in-time OECD release data is used; revised history is not a faithful substitute. |
+| P2 | Weird Portfolio | Check production tree | Covered / missing — resolve | Static allocation; verify weights and rebalance convention before marking covered. |
+| P2 | The 12% Solution (Carter) — new variant | Check `docs/literature/web/bestfolio-carter12-2026/` and production tree | Covered / missing — resolve | Record the new variant separately from the original strategy; compare exact rule changes. |
+| P2 | HAA-Gated Triplet / HAA Simple Upgrade source variants | Same modules as above | Implemented — review | Keep each as a distinct BestFolio card/variant even where they reuse shared HAA or triplet components. |
+
+## Existing BestFolio coverage reported by prior repository sweep
+
+These were listed as covered in `research/new_algo_hunt/bestfolio_portfoliodb_log.md` or the coverage ledgers. They are **not certified by this registry pass** until module, spec, focused test, and timing are checked.
+
+| Strategy / family | Local module or mapping | Status |
+|---|---|---|
+| GPM | `strategy_gpm.py` | Covered — verify |
+| GPMv | `strategy_gpmv.py` | Covered — verify; variant/reconstruction distinctions matter |
+| PAA | `strategy_paa2.py` | Implemented — review; prior notes flag paper-rule deviations |
+| DAA | `strategy_daa3.py` | Implemented — review; prior notes document deviations |
+| EAA | `strategy_eaa.py` | Covered — verify |
+| FAA | `strategy_faabestfolio.py` | Covered — verify |
+| VAA | `strategy_vaa8.py` | Implemented — reconstruction |
+| Momentum-Correlation Triplet | `strategy_mctriplet.py` | Implemented — reconstruction |
+| Composite Momentum | `strategy_compositemomentum.py` | Implemented — reconstruction |
+| Split-Lookback Momentum Pair | `strategy_splitlookback.py` | Implemented — reconstruction |
+| HAA Gold | `strategy_haa_gold.py` | Covered — verify |
+| HAA Leveraged 2x Gold | `strategy_haa_gold2x.py` | Covered — verify |
+| HAA-Simple Leveraged 2x | `strategy_haa_simple2x.py` | Covered — verify |
+| Triplet SmartLeverage 1.5x | `strategy_haa_smartleverage.py` / `strategy_triplet15x.py` | Covered — verify |
+| Defensive Rotation | `strategy_defensiverotation.py` or related registered module | Covered — verify |
+| VIX Adaptive Momentum | `strategy_vixadaptive.py` | Covered — verify |
+| Five-Asset Momentum Rotation | `strategy_fiveasset.py` | Covered — verify |
+| Chimeric Asset Allocation | `strategy_chimeric.py` | Covered — verify |
+| AWEA | `strategy_awea.py` | Covered — verify |
+| TQQQ/QQQ 200MA Band | `strategy_tqqqband.py` | Covered — verify |
+| TQQQ Quadrant Stack | `strategy_quadrantstack.py` | Covered — verify |
+| Trinity | `strategy_trinity.py` | Covered — verify |
+| Permanent Portfolio (Gave) | `strategy_permgave.py` | Covered — verify |
+| Permanent Portfolio (Lequeux) | `strategy_permlequeux.py` | Covered — verify |
+| Inflation Compass | `strategy_inflationcompass.py` | Covered — verify |
+| Piard Annual Seasonality | `strategy_piardseasonality.py` | Covered — verify |
+| Faber Tactical Yield | `strategy_tacticalyield.py` | Covered — verify |
+| Multi-Asset Momentum | `strategy_zambranomomentum.py` | Covered — verify |
+| Tactical Permanent Portfolio | `strategy_tacticalpp.py` | Covered — verify |
+| TQQQ/UPRO Trend SMA | `strategy_tqqquptrend.py` | Covered — verify |
+| VIX Shield | `strategy_vixshield.py` | Covered — verify |
+| Equity + Managed Futures | `strategy_equitymanagedfutures.py` | Covered — verify |
+| Century Momentum | `strategy_centurymomentum.py` | Covered — verify |
+| Risk Parity Momentum | `strategy_rpmomentum.py` | Covered — verify |
+| Robust Asset Allocation | `strategy_robustaa.py` | Covered — verify |
+| Weird Portfolio | To resolve from tree | Covered / missing — resolve |
+
+## Blocked / do not implement without more source detail
+
+| Strategy / variant | Why blocked | Revisit condition |
+|---|---|---|
+| Dynamic Macro Allocation (Sadek) | Prior source sweep says full construction rules are withheld/not public. | Full holdings, signals, weights, rebalance and fallback rules become available. |
+| Low Initiative LETF V2 (Dual SMA + TIP) | Name/descriptor only; detailed rules behind Pro gate. | Full rule text and instrument mapping available. |
+| 4-3-2-1 Dragon | Exact allocation not published. | Exact sleeves and weights published. |
+| ADM SmartStack (Gold+MF) | Variant name only; construction not established. | Exact rule page or source supplied. |
+| EAA Golden Offensive | Variant name only; rules not established. | Exact rule page or source supplied. |
+| KISS 70/30 SmartLeverage | Variant name only; leverage and rebalance rules not established. | Exact rules published. |
+| VIX Shield Leveraged | Variant name only; leverage mapping not established. | Exact rules published. |
+| CDM (scoreboard label) | Ambiguous acronym; cannot safely map to an algorithm. | BestFolio defines the acronym and rules. |
+
+## Required validation gates before a row can be marked validated
+
+1. **Source fidelity:** capture the exact strategy page, variant, publication date, author, rule text, universe, lookbacks, thresholds, and fallback behavior.
+2. **Implementation identity:** production module and registry entry exist; shared components do not collapse distinct variants into one strategy.
+3. **Timing:** signal timestamp and execution timestamp are explicit. Preserve repository T+1 conventions unless the source explicitly requires a different execution assumption; never introduce a second shift.
+4. **Data integrity:** point-in-time data where required; no look-ahead, survivorship leakage, or synthetic pre-inception ETF returns presented as live ETF history.
+5. **Costs:** disclose transaction-cost/slippage assumptions and match source conventions only when possible.
+6. **Tests:** focused deterministic unit tests for signals, weights, fallback states, rebalance dates, and edge cases; then smoke/import/registry/docs gates.
+7. **Backtest report:** local CAGR, Sharpe, Sortino, MaxDD, Calmar, turnover, start/end dates, frequency, cost assumptions, and matched-window comparison. Separate local results from BestFolio's published figures.
+8. **Status discipline:** no row becomes “validated” merely because the module imports or CI is queued.
+
+## Maintenance
+
+- Update this file whenever a BestFolio card or variant is discovered, implemented, materially corrected, or revalidated.
+- Add source captures under `docs/literature/web/` and implementation specifications under `docs/specs/`.
+- Keep `research/new_algo_hunt/bestfolio_portfoliodb_log.md` as the dated discovery log; this file is the current registry and work queue.
+- The first follow-up task is to reconcile the complete 114-card catalogue row by row, then close P1 review items before creating more variants.
