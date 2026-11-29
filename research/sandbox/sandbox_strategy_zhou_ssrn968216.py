@@ -152,6 +152,18 @@ def gma_weights(
     return pd.DataFrame({asset_col: risky, "RF": 1.0 - risky}, index=data.index)
 
 
+def apply_limited_liability(returns: pd.Series) -> pd.Series:
+    """Stop a leveraged backtest at -100% equity; no post-ruin recovery."""
+    result = pd.to_numeric(returns, errors="coerce").copy()
+    values = result.to_numpy(dtype=float)
+    ruin = np.flatnonzero(np.isfinite(values) & (values <= -1.0))
+    if len(ruin):
+        first = int(ruin[0])
+        result.iloc[first] = -1.0
+        result.iloc[first + 1 :] = 0.0
+    return result
+
+
 def daily_strategy_returns(
     panel: pd.DataFrame,
     asset_col: str = "SPY",
@@ -182,14 +194,16 @@ def daily_strategy_returns(
         turnover = (targets - drifted).abs().sum(axis=1) / 2.0
         turnover = turnover.where(gross_relative.notna(), 0.0)
         gross = gross - turnover * (transaction_cost_bps / 10000.0)
-    return gross.rename("gma_return")
+    return apply_limited_liability(gross).rename("gma_return")
 
 
 def performance(
     returns: pd.Series, risk_free_returns: pd.Series | None = None
 ) -> dict[str, float]:
     """CAGR, volatility, excess-return Sharpe, and initial-wealth drawdown."""
-    r = pd.to_numeric(returns, errors="coerce").dropna()
+    r = apply_limited_liability(
+        pd.to_numeric(returns, errors="coerce").dropna()
+    )
     if r.empty:
         return {"cagr": np.nan, "vol_ann": np.nan, "sharpe": np.nan, "maxdd": np.nan}
     wealth = (1.0 + r).cumprod()
