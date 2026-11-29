@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 from pathlib import Path
 
 import numpy as np
@@ -83,10 +84,14 @@ def _metrics(total_returns: pd.Series, rf: pd.Series) -> dict[str, float]:
     }
 
 
-def main() -> int:
+def main(dataset_names: list[str] | None = None) -> int:
+    selected_datasets = tuple(DATASETS if dataset_names is None else dataset_names)
+    unknown = set(selected_datasets).difference(DATASETS)
+    if unknown:
+        raise ValueError(f"unknown datasets: {sorted(unknown)}")
     rows = []
     asset_counts = {}
-    for dataset in DATASETS:
+    for dataset in selected_datasets:
         total, excess, rf = load_returns(dataset)
         asset_counts[dataset] = excess.shape[1]
         for window in PAPER_WINDOWS:
@@ -154,7 +159,7 @@ def main() -> int:
     expected_cases = sum(
         (len([method for method in METHODS if method not in {"mean", "weight"} or window > asset_counts[_dataset]]) + 1)
         * len(PAPER_COSTS_BPS)
-        for _dataset in DATASETS
+        for _dataset in selected_datasets
         for window in PAPER_WINDOWS
     )
     if len(results) != expected_cases:
@@ -167,4 +172,12 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--dataset",
+        action="append",
+        choices=tuple(DATASETS),
+        help="Run only the named dataset; may be supplied more than once.",
+    )
+    args = parser.parse_args()
+    raise SystemExit(main(args.dataset))
