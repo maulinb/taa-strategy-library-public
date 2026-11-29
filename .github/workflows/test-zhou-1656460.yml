@@ -25,7 +25,7 @@ on:
 
 concurrency:
   group: zhou-1656460-main
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
