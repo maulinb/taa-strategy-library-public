@@ -32,6 +32,9 @@ The public page says BestFolio fills at the signal-day close. The production lib
 
 ## 4. Data contract — blocking requirement
 
+OECD's current Data Explorer catalogue identifies the revisions flow as version 4.0 and exposes seven dimensions: economic activity, reference area, frequency, measure, unit of measure, edition and time period. The catalogue reports approximately 77.5 million unfiltered observations, so the full flow must not be requested as one unrestricted payload. The OECD API also explicitly blocks `firstNObservations` and `lastNObservations` for this flow; partition by actual dimension codes (especially measure, country, and edition) and bounded time windows instead. Resolve the exact positional key and codelists from the dataflow structure before building any downloader.
+
+
 Required artifact: a reproducible, versioned monthly table of first-release CLI observations, including at minimum:
 - release/edition publication date;
 - observation month;
