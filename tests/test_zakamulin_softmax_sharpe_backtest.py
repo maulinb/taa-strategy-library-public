@@ -7,6 +7,8 @@ from research.sandbox.run_zakamulin_softmax_sharpe_replication import (
     build_all_decision_weights,
     build_softmax_decision_weights,
     backtest_softmax_calibration,
+    global_superiority_bootstrap,
+    stationary_bootstrap_indices,
     one_way_turnover_for_next_month,
 )
 
@@ -116,3 +118,35 @@ def test_pre_1963_theta_calibration_uses_only_requested_evaluation_window():
     assert metrics["observations"] == 24
     assert np.isfinite(metrics["annualized_sharpe"])
     assert np.isfinite(metrics["average_monthly_one_way_turnover_pct"])
+
+
+def test_stationary_bootstrap_is_reproducible_and_circular():
+    first = stationary_bootstrap_indices(120, 9, np.random.default_rng(5539560))
+    second = stationary_bootstrap_indices(120, 9, np.random.default_rng(5539560))
+    assert np.array_equal(first, second)
+    assert first.shape == (120,)
+    assert first.min() >= 0
+    assert first.max() < 120
+
+
+def test_global_superiority_bootstrap_uses_aligned_multidataset_returns():
+    index = pd.date_range("1973-07-31", periods=120, freq="ME")
+    rng = np.random.default_rng(5539561)
+    datasets = {}
+    for dataset in ("size", "book_to_market", "size_beme"):
+        common = rng.normal(0.004, 0.025, len(index))
+        frame = pd.DataFrame(index=index)
+        frame["Softmax"] = common + 0.002 + rng.normal(0.0, 0.004, len(index))
+        for name in STRATEGIES[1:]:
+            frame[name] = common + rng.normal(0.0, 0.004, len(index))
+        datasets[dataset] = frame
+    result = global_superiority_bootstrap(
+        datasets,
+        average_block_length=8,
+        replicates=100,
+        seed=5539562,
+    )
+    assert result["benchmark"].tolist() == list(STRATEGIES[1:])
+    assert result["datasets"].eq(3).all()
+    assert result["observations"].eq(120).all()
+    assert result["p_value_one_sided_recentered"].between(0.0, 1.0).all()
