@@ -62,3 +62,13 @@ The executable runner originally iterated over 2 U.S. panels × 4 estimation win
 
 The current runner has seven estimator variants (`mean`, `weight`, `covariance`, `unified`, `unified_raw`, `unified_cov`, `unified_cov_raw`) plus `naive_equal_weight`. The two one-channel estimators require T>N and are omitted for T=60 (N=100). With `PAPER_WINDOWS = (60, 120, 180, 240)`, each dataset runs 6 methods at T=60 and 8 methods at each of T=120/180/240, each at 0/10/20 bps: (6+8+8+8) × 3 = 90 cases per dataset, or **180 combinations across both U.S. panels**. Earlier 72- and 96-case counts describe superseded runner versions.
 
+
+## Table 4 baseline coverage and high-dimensional ambiguity — 2026-11-29
+
+The source's Table 4 (PDF p. 44) includes three conventional baselines in addition to the shrinkage estimators: sample Tangency, sample GMV, and naive 1/N. The current runner implements only the 1/N baseline. Table 4 reports Tangency and GMV even for T=60 with N=100, where the ordinary sample covariance matrix is singular (rank at most 59). The empirical-design discussion on PDF pp. 42–43 does not, in the material inspected for this audit, specify the singular-covariance convention used to construct those two sample baselines. A Moore–Penrose inverse, ridge regularization, or another convention can materially change their weights, turnover, and net Sharpe. Do not silently choose one and call it a paper replication; add these baselines only after locating the paper's explicit implementation convention or clearly label a documented sensitivity analysis.
+
+The paper's Table 4 Unified-Cov reference Sharpe ratios (ordered T=60/120/180/240) remain the main replication target:
+- Size/BM, 0/10/20 bps: 0.928/1.181/1.393/1.333; 0.851/0.956/1.257/1.242; 0.774/0.707/1.118/1.151.
+- Size/Investment, 0/10/20 bps: 0.897/0.589/0.909/1.012; 0.799/0.306/0.828/0.948; 0.700/0.025/0.746/0.884.
+
+These are source targets, not current run results. The public-data 240-month warm-up versus July 1963 OOS start conflict remains unresolved.
