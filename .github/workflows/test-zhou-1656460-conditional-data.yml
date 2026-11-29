@@ -10,6 +10,10 @@ on:
       - "tests/test_zhou_ssrn1656460_conditional_data.py"
       - ".github/workflows/test-zhou-1656460-conditional-data.yml"
 
+concurrency:
+  group: zhou-1656460-conditional-data-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
 
@@ -27,7 +31,6 @@ jobs:
         run: python -m pytest tests/test_zhou_ssrn1656460_conditional_data.py -q
 
   build-public-predictors:
-    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -35,8 +38,10 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install data dependencies
-        run: python -m pip install --disable-pip-version-check numpy pandas openpyxl
+        run: python -m pip install --disable-pip-version-check numpy pandas openpyxl pyarrow requests
       - name: Download public predictors and build daily panel
+        env:
+          TAA_OFFLINE: "0"
         run: python research/sandbox/prepare_zhou_ssrn1656460_conditional_factors.py
       - name: Upload source-provenance predictor panel
         uses: actions/upload-artifact@v4
