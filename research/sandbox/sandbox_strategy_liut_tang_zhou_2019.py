@@ -86,7 +86,19 @@ def rolling_l_weights(
         if len(train_x.dropna()) < window_months:
             rows.append((np.nan, np.nan))
             continue
-        L = estimate_l(train_x, train_rv)
+        # Compute the training scaled returns against the globally lagged
+        # RV series so the first return in a rolling window can use the
+        # realized variance from the month immediately before that window.
+        train_g = train_x.div(lag_rv.iloc[start:i])
+        valid = train_x.notna() & train_g.notna() & np.isfinite(train_g)
+        if valid.sum() < window_months:
+            rows.append((np.nan, np.nan))
+            continue
+        denom = float(train_g.loc[valid].std(ddof=1))
+        if not np.isfinite(denom) or denom <= 0:
+            rows.append((np.nan, np.nan))
+            continue
+        L = float(train_x.loc[valid].std(ddof=1) / denom)
         sigma2 = float(lag_rv.iloc[i]) if pd.notna(lag_rv.iloc[i]) else np.nan
         w = L / sigma2 if np.isfinite(sigma2) and sigma2 > 0 else np.nan
         if leverage_cap is not None and np.isfinite(w):
