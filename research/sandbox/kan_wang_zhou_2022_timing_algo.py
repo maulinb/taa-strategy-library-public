@@ -11,11 +11,7 @@ import pandas as pd
 
 from algo import Algo
 from result import AlgoResult
-from research.sandbox.kan_wang_zhou_2022_algo import (
-    PAPER_END,
-    PAPER_START,
-    load_paper_returns,
-)
+from research.sandbox.kan_wang_zhou_2022_algo import load_paper_returns
 from research.sandbox.sandbox_strategy_kan_wang_zhou_2022 import (
     apply_next_period_weights,
     apply_transaction_costs,
