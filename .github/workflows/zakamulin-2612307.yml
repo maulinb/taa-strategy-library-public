@@ -21,6 +21,7 @@ jobs:
     timeout-minutes: 45
     env:
       TAA_OFFLINE: "0"
+      PYTHONPATH: ${{ github.workspace }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
