@@ -15,9 +15,9 @@ Research reconstruction, not an exact replication:
   deterministic Gaussian-mixture initialization plus segmental hard-EM is
   used because the R package is not part of this Python repository.
 - The paper's regime sample is Jan-1957 to May-2020. Shiller monthly S&P
-  price/dividend/rate data are used as a transparent proxy; price returns
-  drive the HSMM, while dividend-inclusive total returns and the Shiller rate
-  are used for portfolio accounting.
+  price/dividend data are used as a transparent proxy; price returns drive
+  the HSMM and dividend-inclusive total returns drive market accounting.
+  Cash is a zero-return placeholder because Shiller's Rate is not a T-bill.
 - The paper's full-sample state parameters are not reused. Parameters are
   re-estimated on expanding history once per year; filtered probabilities
   are updated each month.
