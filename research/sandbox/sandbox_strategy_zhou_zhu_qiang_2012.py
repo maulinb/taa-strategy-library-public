@@ -10,7 +10,12 @@ CRSP-identical replication.
 
 At close t, estimates use completed return/signal observations. The close-t
 signal sets the unshifted next-session decision weight; Algo.run applies the
-single execution lag. The empirical equity constraint [0,1] is the default.
+single execution lag. The empirical equity constraint [0,1] is the default. With a binary MA
+signal, the conditional-moment identity v12=v2 makes the objective separable
+in the two signal-state weights, so clipping each state weight is the exact
+box-constrained solution. Backtest helpers also support one-way turnover
+transaction costs; paper-style tables remain gross because the source ignores
+trading costs.
 """
 
 from __future__ import annotations
