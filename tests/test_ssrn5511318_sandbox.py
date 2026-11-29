@@ -127,7 +127,7 @@ class TestSSRN5511318(unittest.TestCase):
         pd.testing.assert_frame_equal(base.loc[:cutoff], changed_weights.loc[:cutoff])
 
     def test_reentry_keeps_month_to_date_cumulative_return_during_cash_days(self):
-        excess = np.array([0.10, -0.20, 0.80, 0.10, -0.10], dtype=np.float64)
+        excess = np.array([0.60, -0.80, 1.40, -0.10, -0.10], dtype=np.float64)
         codes = np.zeros(len(excess), dtype=np.int64)
         market, cash = _state_machine_arrays(
             excess, codes, np.array([1.0]), np.array([1.0]),
