@@ -57,11 +57,7 @@ def metrics(
     cagr = terminal ** (1.0 / years) - 1.0
     excess = r - 1.0 - cash_returns.reindex(r.index).fillna(0.0)
     vol_excess = float(excess.std(ddof=1) * np.sqrt(252.0))
-    sharpe = (
-        float(excess.mean() / excess.std(ddof=1) * np.sqrt(252.0))
-        if excess.std(ddof=1) > 0
-        else np.nan
-    )
+    sharpe = float(excess.mean() / excess.std(ddof=1) * np.sqrt(252.0)) if excess.std(ddof=1) > 0 else np.nan
     maxdd = float((wealth / wealth.cummax() - 1.0).min())
     return {
         "terminal_wealth": terminal,
@@ -96,9 +92,7 @@ def main() -> int:
 
     for lookback in LOOKBACKS:
         for holding in HOLDING_PERIODS:
-            gross = IXTSM2025(
-                lookback=lookback, holding_period=holding, transaction_cost=0.0
-            ).run(panel)
+            gross = IXTSM2025(lookback=lookback, holding_period=holding, transaction_cost=0.0).run(panel)
             net = IXTSM2025(
                 lookback=lookback,
                 holding_period=holding,
