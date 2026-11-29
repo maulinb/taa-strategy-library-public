@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -137,8 +138,9 @@ def _cached_panel_is_valid(
     )
 
 
-def main() -> int:
-    for key, (filename, archive, first_month) in DATASETS.items():
+def main(dataset_keys: list[str] | None = None) -> int:
+    selected = DATASETS if dataset_keys is None else {key: DATASETS[key] for key in dataset_keys}
+    for key, (filename, archive, first_month) in selected.items():
         destination = HERE / filename
         if destination.exists() and destination.stat().st_size:
             try:
@@ -166,4 +168,12 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--dataset",
+        action="append",
+        choices=tuple(DATASETS),
+        help="Build only the named dataset; may be supplied more than once.",
+    )
+    args = parser.parse_args()
+    raise SystemExit(main(args.dataset))
