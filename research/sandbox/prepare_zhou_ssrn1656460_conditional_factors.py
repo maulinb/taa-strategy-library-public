@@ -9,8 +9,10 @@ Source data are downloaded at run time and kept outside version control:
 The script emits both traded and non-traded Pastor–Stambaugh liquidity
 series because the paper text says "aggregate liquidity" while Table XI's
 note says "liquidity tradable factor". The main "Liquidity" column uses the
-traded LIQ_V series named in the Table XI note; LiquidityAggregate is retained
-as an explicit robustness alternative.
+current Wharton traded LIQ_V series named in the table note. Its source-file
+header warns that it uses a historical-beta sort, not the original paper's
+predicted-beta traded-factor construction; treat it as a proxy until that
+original series is recovered. LiquidityAggregate is retained as an alternative.
 """
 from __future__ import annotations
 
@@ -266,6 +268,7 @@ def build_conditional_predictor_panel(
     result["Liquidity"] = align_monthly_to_daily(
         liquidity["Liquidity"], daily, lag_months=1
     )
+    result["LiquidityTradedProxy"] = result["Liquidity"]
     result["LiquidityAggregate"] = align_monthly_to_daily(
         liquidity["LiquidityAggregate"], daily, lag_months=1
     )
@@ -365,13 +368,15 @@ def main() -> None:
             },
             "default_spread_source": "data/fred_cache.csv; BAA minus AAA",
             "liquidity_choice": (
-                "Liquidity is traded LIQ_V (Wharton file column 4), following "
-                "the Table XI note; LiquidityAggregate (column 3) is preserved "
-                "as a non-traded robustness alternative."
+                "Liquidity is the current Wharton traded LIQ_V series (file column 4), "
+                "matching the Table XI note but using the source file's "
+                "historical-beta proxy rather than the original predicted-beta "
+                "traded-factor construction. LiquidityAggregate (column 3) is "
+                "preserved as the non-traded Eq. 8 alternative."
             ),
         }
     )
-    METADATA_PATH.write_text(json.dumps(metadata, indent=2) + "\\n")
+    METADATA_PATH.write_text(json.dumps(metadata, indent=2) + "\n")
     print(f"Wrote {OUTPUT_PATH} ({len(panel)} daily rows)")
     print(f"Wrote {METADATA_PATH}")
     print(panel.notna().sum().to_string())
