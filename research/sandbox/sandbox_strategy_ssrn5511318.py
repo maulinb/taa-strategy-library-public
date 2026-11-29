@@ -214,17 +214,20 @@ def _state_machine_arrays(
         if not np.isfinite(day_excess):
             day_excess = 0.0
 
-        if entered_this_month and active:
+        # Month-to-date stop statistic includes market days spent in cash.
+        # Recovery is tracked separately from the stop day (inclusive).
+        if entered_this_month:
             month_cumulative += day_excess
-            if stop and np.isfinite(sigma) and sigma > 0.0 and month_cumulative / sigma < b:
-                active = False
-                stopped = True
-                recovery_cumulative = day_excess
-        elif entered_this_month and stopped and reentry:
-            recovery_cumulative += day_excess
-            if np.isfinite(sigma) and sigma > 0.0 and recovery_cumulative / sigma >= c:
-                active = True
-                stopped = False
+            if active:
+                if stop and np.isfinite(sigma) and sigma > 0.0 and month_cumulative / sigma < b:
+                    active = False
+                    stopped = True
+                    recovery_cumulative = day_excess
+            elif stopped and reentry:
+                recovery_cumulative += day_excess
+                if np.isfinite(sigma) and sigma > 0.0 and recovery_cumulative / sigma >= c:
+                    active = True
+                    stopped = False
 
         if i + 1 < n and period_codes[i + 1] != code:
             next_code = period_codes[i + 1]
