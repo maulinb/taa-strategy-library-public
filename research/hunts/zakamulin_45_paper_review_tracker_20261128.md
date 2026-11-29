@@ -251,7 +251,7 @@ All 45 unique extracted PDFs have now been matched to their visible titles. The 
 1. Finish paper-parity checks for 6376479, 4217513, and 4282126; passing tests alone is insufficient.
 2. Complete the 5539560 twelve-universe empirical validation.
 3. Finish the 6910478 log-GARCH-X implementation/validation.
-4. Extract and implement 1951931/2080404 as a separate size-premium factor-timing family if the exact out-of-sample portfolio rule and data can be reproduced.
+4. Implement 1951931 as the direct recursive size-premium factor-timing strategy; keep 2080404 as a predictive-regression research module unless an explicit OOS portfolio rule is justified.
 5. Consider 2773134, 3678004, and 4418018 only as separately specified event/regime research modules; do not invent an allocation rule from event-study results.
 6. Do not create duplicate implementations for 3585714 or 2854180 until their exact rules have been compared with the existing TSMOM/MA library.
 
