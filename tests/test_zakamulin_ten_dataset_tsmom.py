@@ -100,7 +100,10 @@ def test_monthly_input_builder_uses_daily_excess_returns_for_ewma(monkeypatch):
     )
     assert len(total) == len(excess) == len(market) == len(rf) == len(vol) == 2
     assert np.isclose(excess.iloc[0, 0], total.iloc[0, 0] - rf.iloc[0])
-    assert np.isclose(market.iloc[0], (1 + daily_market.iloc[:2]).prod() - 1)
+    market_total = (1.0 + daily_market.iloc[:2] + daily_rf.iloc[:2]).prod() - 1.0
+    monthly_rf = (1.0 + daily_rf.iloc[:2]).prod() - 1.0
+    assert np.isclose(market.iloc[0], market_total - monthly_rf)
+    assert not np.isclose(market.iloc[0], (1.0 + daily_market.iloc[:2]).prod() - 1.0)
 
 
 def test_buy_and_hold_variants_do_not_require_momentum_warmup_and_volatility_scaling_is_uncapped():
