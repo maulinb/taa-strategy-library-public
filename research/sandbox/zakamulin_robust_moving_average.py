@@ -28,9 +28,11 @@ from result import AlgoResult
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA_PATH = ROOT / "data" / "shiller_sp500_price_monthly.csv"
+RF_PATH = ROOT / "data" / "historical_us_rf_monthly.parquet"
 ROBUST_DECAY = 0.87
 WINDOWS = tuple(range(4, 19))
-OOS_START = "1871-01-31"
+OOS_START = "1875-01-31"
+OOS_END = "2014-12-31"
 
 MODE_REGISTRY = {
     **{f"zakamulin_2612307_robust_k{k}": f"Robust convex EMA, k={k}" for k in WINDOWS},
@@ -112,6 +114,78 @@ def build_decision_weights(
     return weights
 
 
+def align_historical_risk_free(
+    monthly_index: pd.DatetimeIndex,
+    historical_rf: pd.DataFrame,
+) -> pd.Series:
+    """Align the paper's short-term Treasury-bill return proxy to month ends."""
+    if "risk_free_return" not in historical_rf.columns:
+        raise ValueError("Historical RF panel must contain risk_free_return.")
+    rf = pd.to_numeric(historical_rf["risk_free_return"], errors="coerce").reindex(monthly_index)
+    if rf.isna().any():
+        missing = rf.index[rf.isna()]
+        raise ValueError(
+            f"Historical Treasury-bill returns are missing for {len(missing)} months; "
+            f"first={missing[0]}."
+        )
+    return rf.rename("RF")
+
+
+def apply_one_way_turnover_cost(
+    decision_weights: pd.DataFrame,
+    market_total_returns: pd.Series,
+    risk_free_returns: pd.Series,
+    one_way_cost: float = 0.0,
+) -> pd.DataFrame:
+    """Apply binary market/cash decisions to t+1 and charge costs on signal flips."""
+    if not np.isfinite(one_way_cost) or not 0.0 <= one_way_cost < 1.0:
+        raise ValueError("one_way_cost must be finite and lie in [0, 1).")
+    weights = decision_weights.reindex(market_total_returns.index)
+    market = pd.to_numeric(market_total_returns, errors="coerce").astype(float)
+    rf = pd.to_numeric(risk_free_returns, errors="coerce").reindex(market.index).astype(float)
+    held_market = weights["MARKET"].shift(1)
+    gross = held_market * market + (1.0 - held_market) * rf
+    # A binary 0/1 market-vs-cash portfolio has no intra-position weight drift.
+    # Charge the one-way notional only when the month-end decision changes.
+    turnover_at_decision = weights["MARKET"].sub(weights["MARKET"].shift(1).fillna(0.0)).abs()
+    turnover_for_return = turnover_at_decision.shift(1)
+    net = gross - float(one_way_cost) * turnover_for_return
+    return pd.DataFrame(
+        {
+            "gross_return": gross,
+            "turnover": turnover_for_return,
+            "cost_fraction": float(one_way_cost) * turnover_for_return,
+            "net_return": net,
+            "excess_return": net - rf,
+        },
+        index=market.index,
+    )
+
+
+def monthly_performance_stats(backtest: pd.DataFrame) -> dict[str, float | int]:
+    """CAGR, annualized excess Sharpe, drawdown and turnover for monthly returns."""
+    data = backtest.dropna(subset=["net_return", "excess_return"])
+    if data.empty:
+        raise ValueError("No valid monthly strategy returns.")
+    wealth = (1.0 + data["net_return"]).cumprod()
+    years = len(data) / 12.0
+    cagr = float(wealth.iloc[-1] ** (1.0 / years) - 1.0) if years > 0 else np.nan
+    excess_vol = float(data["excess_return"].std(ddof=1) * np.sqrt(12.0))
+    sharpe = (
+        float(data["excess_return"].mean() * np.sqrt(12.0) / data["excess_return"].std(ddof=1))
+        if data["excess_return"].std(ddof=1) > 0 else np.nan
+    )
+    drawdown = wealth / wealth.cummax() - 1.0
+    return {
+        "observations": int(len(data)),
+        "cagr": cagr,
+        "annualized_excess_volatility": excess_vol,
+        "sharpe": sharpe,
+        "max_drawdown": float(drawdown.min()),
+        "average_monthly_one_way_turnover_pct": float(data["turnover"].mean() * 100.0),
+    }
+
+
 class ZakamulinRobustMovingAverage(Algo):
     """Research-sandbox monthly implementation of SSRN 2612307."""
 
@@ -127,6 +201,7 @@ class ZakamulinRobustMovingAverage(Algo):
     @staticmethod
     def load_monthly_inputs() -> tuple[pd.DataFrame, pd.Series, pd.Series]:
         ensure_cache("shiller_sp500_price_monthly.csv")
+        ensure_cache("historical_us_rf_monthly.parquet")
         frame = pd.read_csv(DATA_PATH, parse_dates=["Date"]).set_index("Date").sort_index()
         required = {"P", "D"}
         missing = required.difference(frame.columns)
@@ -135,15 +210,19 @@ class ZakamulinRobustMovingAverage(Algo):
         prices = pd.to_numeric(frame["P"], errors="coerce")
         dividends = pd.to_numeric(frame["D"], errors="coerce")
         # Shiller D is an annualized dividend series; D/12 is the monthly
-        # dividend cash flow used in the total-return proxy.
+        # dividend cash flow used in this public total-return proxy.
         market_total = (prices + dividends / 12.0).div(prices.shift(1)) - 1.0
-        if "Rate" in frame.columns:
-            rf = pd.to_numeric(frame["Rate"], errors="coerce") / 1200.0
-        else:
-            rf = pd.Series(0.0, index=frame.index, name="RF")
-        rf = rf.fillna(0.0).rename("RF")
+        historical_rf = pd.read_parquet(RF_PATH).sort_index()
+        rf = align_historical_risk_free(frame.index, historical_rf)
         inputs = pd.DataFrame({"P": prices, "D": dividends}, index=frame.index)
-        keep = (inputs.index >= pd.Timestamp(OOS_START)) & market_total.notna()
+        keep = (
+            (inputs.index >= pd.Timestamp(OOS_START))
+            & (inputs.index <= pd.Timestamp(OOS_END))
+            & market_total.notna()
+            & rf.notna()
+        )
+        if not keep.any():
+            raise ValueError("No overlapping Shiller equity and historical Treasury-bill data in the paper sample.")
         return inputs.loc[keep], market_total.loc[keep], rf.loc[keep]
 
     def run_daily_direct(self, prices_daily=None):
@@ -166,19 +245,32 @@ class ZakamulinRobustMovingAverage(Algo):
 
 
 def main():
-    """Spyder-friendly runner; compares the full 4-18 month robust family."""
-    from taa_common.metrics import monthly_stats_v2
-
-    print("Zakamulin (2015) SSRN 2612307 — fixed robust convex EMA lambda=0.87.")
+    """Spyder-friendly runner with the paper's 0%-0.5% one-way cost sensitivity."""
+    inputs, market_total, rf = ZakamulinRobustMovingAverage.load_monthly_inputs()
+    cost_grid = (0.0, 0.001, 0.0025, 0.005)
+    rows = []
+    print(
+        "Zakamulin (2015) SSRN 2612307 — fixed robust convex EMA lambda=0.87; "
+        f"sample {inputs.index.min().date()} to {inputs.index.max().date()}."
+    )
     for mode, label in MODE_REGISTRY.items():
-        result = ZakamulinRobustMovingAverage(mode=mode).run(
-            pd.DataFrame(), log_progress=False
-        )
-        stats = monthly_stats_v2(result.equity)
-        print(
-            f"{label:52s} CAGR={stats['CAGR']:.2%} "
-            f"Sharpe={stats['Sharpe']:.3f} MaxDD={stats['MaxDD']:.2%}"
-        )
+        decisions = build_decision_weights(inputs["P"], mode)
+        for cost in cost_grid:
+            backtest = apply_one_way_turnover_cost(
+                decisions, market_total, rf, one_way_cost=cost
+            )
+            stats = monthly_performance_stats(backtest)
+            rows.append({"mode": mode, "label": label, "one_way_cost": cost, **stats})
+            print(
+                f"{label:52s} cost={cost:.2%} CAGR={stats['cagr']:.2%} "
+                f"Sharpe={stats['sharpe']:.3f} MaxDD={stats['max_drawdown']:.2%} "
+                f"turnover={stats['average_monthly_one_way_turnover_pct']:.2f}%"
+            )
+    output = pd.DataFrame(rows)
+    results_path = Path(__file__).resolve().parent / "results" / "zakamulin_2612307_robust_moving_average_metrics.csv"
+    results_path.parent.mkdir(parents=True, exist_ok=True)
+    output.to_csv(results_path, index=False)
+    print(f"Wrote {results_path}")
 
 
 if __name__ == "__main__":
