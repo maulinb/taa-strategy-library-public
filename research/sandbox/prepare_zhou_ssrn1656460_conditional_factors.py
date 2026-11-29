@@ -341,7 +341,9 @@ def main() -> None:
     except FileNotFoundError:
         # Reuse the existing public Ken French cache builder for a daily
         # calendar when no primary CRSP or prebuilt proxy panel is present.
-        from research.sandbox.prepare_zhou_ssrn1656460_size_proxy import main as build_size_proxy
+        from research.sandbox.prepare_zhou_ssrn1656460_size_proxy import (
+            main as build_size_proxy,
+        )
 
         build_size_proxy()
         daily_index = _read_daily_calendar()
