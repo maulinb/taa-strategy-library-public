@@ -8,11 +8,14 @@ from research.sandbox.sandbox_strategy_kan_wang_zhou_2022 import (
     adjusted_psi_squared,
     apply_next_period_weights,
     apply_transaction_costs,
+    factor_reward_to_risk_timing_weights,
     ledoit_wolf_2004_covariance,
     ledoit_wolf_2017_covariance,
     mackinlay_pastor_mle,
     optimal_combining_coefficient,
+    panel_reward_to_risk_timing_weights,
     paper_rebalance_turnover,
+    reward_to_risk_timing_weights,
     risky_only_two_fund_weights,
     risky_only_two_fund_weights_with_covariance,
     rolling_ro2f_weights,
@@ -292,3 +295,48 @@ def test_mackinlay_pastor_rolling_weights_are_causal_and_fully_invested():
     assert changed_weights.loc[first_valid].to_numpy() == pytest.approx(
         weights.loc[first_valid].to_numpy(), abs=1e-10
     )
+
+
+def test_kort_reward_to_risk_weights_match_equation_57_and_eta_power():
+    mean = np.array([0.02, 0.01, -0.01])
+    variance = np.array([0.04, 0.01, 0.02])
+    raw = np.array([0.5, 1.0, 0.0])
+    expected = raw / raw.sum()
+    assert reward_to_risk_timing_weights(mean, variance, eta=1) == pytest.approx(
+        expected
+    )
+    powered = raw**2
+    assert reward_to_risk_timing_weights(mean, variance, eta=2) == pytest.approx(
+        powered / powered.sum()
+    )
+
+
+def test_kort_panel_weights_are_fully_invested_and_reject_all_nonpositive_means():
+    idx = pd.date_range("2000-01-31", periods=2, freq="ME")
+    means = pd.DataFrame([[0.02, 0.01], [0.01, 0.03]], index=idx, columns=["A", "B"])
+    variances = pd.DataFrame(
+        [[0.04, 0.01], [0.02, 0.03]], index=idx, columns=["A", "B"]
+    )
+    weights = panel_reward_to_risk_timing_weights(means, variances, eta=2)
+    assert weights.sum(axis=1).to_numpy() == pytest.approx([1.0, 1.0])
+    with pytest.raises(ValueError, match="every positive-mean"):
+        reward_to_risk_timing_weights([-0.01, 0.0], [0.1, 0.2], eta=1)
+
+
+def test_kobt_uses_positive_average_factor_beta_and_conditional_variance():
+    idx = pd.date_range("2000-01-31", periods=2, freq="ME")
+    columns = ["A", "B", "C"]
+    betas = [
+        pd.DataFrame([[0.3, 0.1, -0.2], [0.1, 0.4, -0.1]], index=idx, columns=columns),
+        pd.DataFrame([[0.1, 0.3, -0.1], [0.3, 0.2, -0.2]], index=idx, columns=columns),
+        pd.DataFrame([[0.2, 0.2, -0.3], [0.2, 0.3, -0.1]], index=idx, columns=columns),
+        pd.DataFrame([[0.2, 0.2, -0.2], [0.2, 0.3, -0.2]], index=idx, columns=columns),
+    ]
+    variance = pd.DataFrame(
+        [[0.04, 0.01, 0.02], [0.02, 0.03, 0.04]], index=idx, columns=columns
+    )
+    weights = factor_reward_to_risk_timing_weights(betas, variance, eta=1)
+    expected_first = np.array([0.2 / 0.04, 0.2 / 0.01, 0.0])
+    expected_first /= expected_first.sum()
+    assert weights.iloc[0].to_numpy() == pytest.approx(expected_first)
+    assert weights.sum(axis=1).to_numpy() == pytest.approx([1.0, 1.0])
