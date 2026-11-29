@@ -340,6 +340,17 @@ def backtest_dataset(
         "paper_OPT_4state_sharpe": paper[4],
         "paper_DIF_4state_sharpe": paper[5],
     }
+    for metric in (
+        "TSM_2state",
+        "OPT_2state",
+        "DIF_2state",
+        "DSM_4state",
+        "OPT_4state",
+        "DIF_4state",
+    ):
+        result[f"replication_error_{metric}"] = (
+            float(result[f"{metric}_sharpe"]) - float(result[f"paper_{metric}_sharpe"])
+        )
     diagnostics = {
         "opt_2state_weights": weights2,
         "opt_2state_counts": counts2,
@@ -351,7 +362,9 @@ def backtest_dataset(
     return result, diagnostics, strategy_returns
 
 
-def run_all_datasets() -> tuple[pd.DataFrame, pd.DataFrame, dict[str, pd.DataFrame]]:
+def run_all_datasets() -> tuple[
+    pd.DataFrame, pd.DataFrame, dict[str, pd.DataFrame], dict[str, pd.DataFrame]
+]:
     panels, risk_free = load_monthly_inputs()
     rows = []
     diagnostics: dict[str, pd.DataFrame] = {}
