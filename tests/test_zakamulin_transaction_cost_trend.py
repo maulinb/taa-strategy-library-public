@@ -8,6 +8,11 @@ from research.sandbox.zakamulin_transaction_cost_trend import (
     run_backtest_grid,
     sma_crossover_position,
     sma_position,
+    ar25_model,
+    smac_return_weights,
+    theoretical_smac_grid,
+    theoretical_trend_metrics,
+    _indicator_covariance_matrices,
 )
 
 
@@ -97,7 +102,7 @@ def test_performance_sharpe_uses_total_return_volatility():
     returns = pd.Series([0.02, -0.01, 0.015, 0.005, -0.02, 0.01], index=idx)
     rf = pd.Series(0.001, index=idx)
     stats = performance_stats(returns, rf)
-    expected = (returns.mean() - rf.mean()) * 252.0 / (returns.std(ddof=1) * np.sqrt(252.0))
+    expected = (returns.mean() - rf.mean()) * 250.0 / (returns.std(ddof=1) * np.sqrt(250.0))
     assert np.isclose(stats["excess_sharpe"], expected)
     assert np.isclose(stats["annualized_mean_return"], returns.mean() * 252.0)
 
@@ -118,8 +123,8 @@ def test_daily_return_moments_match_table_one_annualization():
     moments = _daily_return_moments_from_daily(values)
     assert moments["observations"] == len(values)
     assert moments["frequency"] == "daily"
-    assert np.isclose(moments["annualized_mean_return"], values.mean() * 252.0)
-    assert np.isclose(moments["annualized_volatility"], values.std(ddof=1) * np.sqrt(252.0))
+    assert np.isclose(moments["annualized_mean_return"], values.mean() * 250.0)
+    assert np.isclose(moments["annualized_volatility"], values.std(ddof=1) * np.sqrt(250.0))
     assert np.isclose(moments["skewness"], values.skew())
     assert np.isclose(moments["excess_kurtosis"], values.kurt())
 
@@ -141,3 +146,51 @@ def test_one_way_transaction_cost_is_subtracted_additively_on_reversal():
     result = apply_position_and_costs(risky, rf, signal, one_way_cost=0.005)
     assert result["turnover"].tolist() == [0.0, 0.0, 1.0]
     assert np.isclose(result["net_return"].iloc[2], rf.iloc[2] - 0.005)
+
+
+def test_ar25_model_uses_paper_linear_coefficients_and_trend_strength():
+    phi, acf = ar25_model(kappa=0.35, order=25)
+    assert len(phi) == 25
+    assert len(acf) == 26
+    assert np.isclose(phi.sum(), 0.35)
+    assert np.all(phi > 0.0)
+    assert np.all(np.diff(phi) < 0.0)
+    assert np.isclose(acf[0], 1.0)
+
+
+def test_sine_weights_are_analytical_minimum_cost_solution_for_iid_returns():
+    n = 25
+    acf = np.r_[1.0, np.zeros(n)]
+    p_nn, q_nn, _ = _indicator_covariance_matrices(acf, n, n)
+    weights = np.sin(np.pi * np.arange(1, n + 1) / (n + 1))
+    weights /= weights.sum()
+    gamma = float(weights @ q_nn @ weights / (weights @ p_nn @ weights))
+    assert np.isclose(gamma, np.cos(np.pi / (n + 1)), atol=1e-10)
+
+
+def test_smac_return_weights_match_paper_return_weight_equation():
+    weights = smac_return_weights(fast=7, slow=25)
+    lags = np.arange(25, dtype=float)
+    expected = (25.0 - lags) / 26.0
+    expected[:7] -= (7.0 - lags[:7]) / 8.0
+    expected /= expected.sum()
+    assert np.allclose(weights, expected)
+    assert np.isclose(weights.sum(), 1.0)
+
+
+def test_theoretical_cost_metrics_include_reversal_probability_and_cost_variance():
+    phi, acf = ar25_model()
+    weights = phi / phi.sum()
+    no_cost = theoretical_trend_metrics(weights, phi, acf, tau=0.0)
+    with_cost = theoretical_trend_metrics(weights, phi, acf, tau=0.0025)
+    expected_p = 0.5 - np.arcsin(no_cost["indicator_autocorrelation"]) / np.pi
+    assert np.isclose(no_cost["reversal_probability"], expected_p)
+    assert np.isclose(with_cost["expected_cost_annualized"], 0.0025 * expected_p * 250.0)
+    assert with_cost["sharpe_after_cost"] < no_cost["sharpe_after_cost"]
+
+
+def test_theoretical_smac_search_reports_one_selected_fast_window_per_cost():
+    grid = theoretical_smac_grid(costs=(0.0, 0.0025, 0.01))
+    assert set(grid["fast_return_window"]) == set(range(14))
+    selected = grid.loc[grid["is_optimal"]].groupby("cost").size()
+    assert selected.eq(1).all()
