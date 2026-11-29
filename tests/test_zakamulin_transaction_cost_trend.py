@@ -94,14 +94,25 @@ def test_performance_sharpe_uses_total_return_volatility():
     assert np.isclose(stats["annualized_mean_return"], returns.mean() * 252.0)
 
 
-def test_daily_return_moments_match_annualized_table_one_convention():
-    from research.sandbox.zakamulin_transaction_cost_trend import _daily_return_moments
+def test_monthly_return_moments_match_table_one_annualization():
+    from research.sandbox.zakamulin_transaction_cost_trend import (
+        _monthly_return_moments_from_daily,
+    )
 
-    idx = pd.date_range("2020-01-01", periods=5, freq="B")
-    values = pd.Series([0.01, -0.02, 0.03, 0.015, -0.005], index=idx)
-    moments = _daily_return_moments(values)
-    assert moments["observations"] == 5
-    assert np.isclose(moments["annualized_mean_return"], values.mean() * 252.0)
-    assert np.isclose(moments["annualized_volatility"], values.std(ddof=1) * np.sqrt(252.0))
-    assert np.isclose(moments["skewness"], values.skew())
-    assert np.isclose(moments["excess_kurtosis"], values.kurt())
+    idx = pd.DatetimeIndex(
+        [
+            pd.Timestamp(year=2020, month=month, day=day)
+            for month in range(1, 7)
+            for day in (2, 3, 4, 5, 6)
+        ]
+    )
+    values = pd.Series(np.linspace(-0.01, 0.02, len(idx)), index=idx)
+    periods = values.index.to_period("M")
+    monthly = (1.0 + values).groupby(periods).prod() - 1.0
+    moments = _monthly_return_moments_from_daily(values)
+    assert moments["observations"] == 6
+    assert moments["frequency"] == "monthly_compounded_from_daily"
+    assert np.isclose(moments["annualized_mean_return"], monthly.mean() * 12.0)
+    assert np.isclose(moments["annualized_volatility"], monthly.std(ddof=1) * np.sqrt(12.0))
+    assert np.isclose(moments["skewness"], monthly.skew())
+    assert np.isclose(moments["excess_kurtosis"], monthly.kurt())
