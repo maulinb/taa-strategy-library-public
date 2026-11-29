@@ -62,3 +62,7 @@ The backtest runner now distinguishes two separate paper procedures:
 2. **Figure 1 sensitivity:** July 1973-December 2024, all 12 datasets, same rolling 120-month window and theta grid; reports average/median Sharpe and average one-way turnover.
 
 Both paths use only prior 120-month observations and apply decisions to the following month. The calibration runner truncates its input panel at its evaluation end date, so it does not even calculate post-June-1963 decisions during calibration. The workflow artifact now includes the two calibration CSVs and two OOS sensitivity CSVs.
+
+### Risk-free source discrepancy to retain in the audit
+
+The paper's data section calls the U.S. risk-free series a 90-day nominal Treasury-bill rate and says it comes from the Kenneth French library. The runner currently uses the `RF` column of the French FF3 monthly factor file, which is the standard one-month Treasury-bill return. These are not the same maturity. The paper's wording and named source are therefore not fully consistent with the readily available French FF3 field. Do not silently label the FF3 RF as a 90-day return. Keep it identified as the one-month French RF in results; compare a FRED/CRSP 3-month alternative separately if the exact 90-day series can be sourced for the full calibration period.
