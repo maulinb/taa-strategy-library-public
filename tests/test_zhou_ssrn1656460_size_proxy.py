@@ -103,6 +103,7 @@ def test_crsp_builder_forms_annual_equal_weighted_volatility_deciles():
     assert mean_vol.loc[1] < mean_vol.loc[10]
     assert panel.index[0] == pd.Timestamp("1963-07-01")
     assert panel.index[-1] == pd.Timestamp("1964-12-31")
+    assert panel.index.name == "Date"
     assert "DECILE_1_PRICE" in panel
     assert "DECILE_10" in panel
     assert np.isclose(panel["Mkt-RF"].iloc[0], 0.0005)
