@@ -28,6 +28,42 @@ LIMITATIONS:
   1987 history. The funds are relatively recent; the backtest window is
   therefore short and must be reported explicitly. The canary is monthly
   and is not a fast intramonth crash detector.
+ 
+ALGORITHM INTUITION:
+  A broad inflation-sensitive bond canary gates a diversified return-stacked
+  equity/managed-futures/long-duration quartet. Risk-off moves fully to
+  T-bills rather than retaining partial risk-on exposure.
+
+WHEN IT WORKS / WHEN IT DOESN'T:
+  It can participate when TIP's blended momentum is positive and diversify
+  equity risk through managed futures and duration. It can exit late in abrupt
+  crashes, whipsaw around zero momentum, and suffer losses from duration and
+  the stacked funds. Its short live history cannot establish full-cycle value.
+
+PAPER-UNIQUE ITEMS:
+  TIP 13612U is the arithmetic mean of 1/3/6/12-month returns. Risk-on is
+  exactly 20% NTSX, 20% GDE, 30% RSST and 30% ZROZ; risk-off is 100% BIL.
+  Only common live ETF history is used. Decisions are monthly and the
+  framework applies the single T+1 execution lag.
+
+DRAWDOWN ANATOMY:
+  No strategy-specific drawdown attribution has yet been measured. Structural
+  risks include delayed monthly exits, false switches near zero, long-duration
+  ZROZ drawdowns and the embedded equity/managed-futures risks of the funds.
+  Do not infer 1987-era behavior from the live-only ETF window.
+
+WHERE TO FIND RESULTS:
+  Production implementation: strategy_haa_quartet.py
+  Focused tests: tests/test_haa_quartet.py
+  BestFolio source: https://bestfolio.app/blog/may-2026-five-ways-to-survive-everything
+  No validated local performance report is currently published.
+
+MAINTENANCE NOTE:
+  Preserve the published risk-on weights, TIP 13612U threshold, 100% BIL
+  defensive state, monthly frequency and live-only history. Any proxy
+  extension, altered canary or execution change must be a separate variant
+  with updated tests and no-look-ahead validation.
+
 """
 
 import numpy as np
