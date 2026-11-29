@@ -1,5 +1,8 @@
 import numpy as np
 import pandas as pd
+import pytest
+
+import research.sandbox.zakamulin_robust_moving_average as module
 
 from research.sandbox.zakamulin_robust_moving_average import (
     ROBUST_DECAY,
@@ -7,6 +10,9 @@ from research.sandbox.zakamulin_robust_moving_average import (
     build_decision_weights,
     convex_ema_price_change_indicator,
     price_change_indicator,
+    align_historical_risk_free,
+    apply_one_way_turnover_cost,
+    monthly_performance_stats,
 )
 
 
@@ -69,3 +75,74 @@ def test_modes_create_long_cash_decision_weights_and_exactly_one_framework_lag(m
     execution_date = idx[13]
     assert np.isclose(result.B.loc[decision_date, "MARKET"], 1.0)
     assert np.isclose(result.r.loc[execution_date], 1.01)
+
+
+
+def test_historical_rf_alignment_requires_complete_short_term_bill_series():
+    idx = pd.date_range("1875-01-31", periods=3, freq="ME")
+    source = pd.DataFrame(
+        {"risk_free_return": [0.001, 0.002, 0.003]},
+        index=idx,
+    )
+    got = align_historical_risk_free(idx, source)
+    np.testing.assert_allclose(got.to_numpy(), [0.001, 0.002, 0.003])
+    with pytest.raises(ValueError, match="risk_free_return"):
+        align_historical_risk_free(idx, pd.DataFrame({"Rate": [3.0] * 3}, index=idx))
+
+
+def test_monthly_loader_uses_historical_tbill_not_shiller_long_rate_and_stops_2014(monkeypatch):
+    idx = pd.date_range("1874-12-31", "2015-01-31", freq="ME")
+    frame = pd.DataFrame(
+        {
+            "Date": idx,
+            "P": np.linspace(10.0, 100.0, len(idx)),
+            "D": np.full(len(idx), 1.0),
+            # Deliberately very different: Shiller Rate is a long-term rate,
+            # not the short-term Treasury-bill return used by the paper.
+            "Rate": np.full(len(idx), 12.0),
+        }
+    )
+    rf_idx = pd.date_range("1875-01-31", "2014-12-31", freq="ME")
+    rf_frame = pd.DataFrame({"risk_free_return": np.full(len(rf_idx), 0.001)}, index=rf_idx)
+    monkeypatch.setattr(module, "ensure_cache", lambda _name: None)
+    monkeypatch.setattr(module.pd, "read_csv", lambda *args, **kwargs: frame.copy())
+    monkeypatch.setattr(module.pd, "read_parquet", lambda *args, **kwargs: rf_frame.copy())
+
+    inputs, market, rf = module.ZakamulinRobustMovingAverage.load_monthly_inputs()
+    assert inputs.index.min() == pd.Timestamp("1875-01-31")
+    assert inputs.index.max() == pd.Timestamp("2014-12-31")
+    assert market.index.equals(inputs.index)
+    np.testing.assert_allclose(rf.to_numpy(), 0.001)
+    assert not np.isclose(rf.iloc[0], 12.0 / 1200.0)
+
+
+def test_one_way_cost_is_charged_on_following_month_signal_flip_only():
+    idx = pd.date_range("2020-01-31", periods=4, freq="ME")
+    weights = pd.DataFrame(
+        {"MARKET": [0.0, 1.0, 1.0, 0.0], "CASH": [1.0, 0.0, 0.0, 1.0]},
+        index=idx,
+    )
+    market = pd.Series([0.10, 0.20, -0.10, 0.05], index=idx)
+    rf = pd.Series(0.001, index=idx)
+    result = apply_one_way_turnover_cost(weights, market, rf, one_way_cost=0.005)
+    assert np.isnan(result["net_return"].iloc[0])
+    assert result["turnover"].iloc[1] == 0.0
+    assert result["turnover"].iloc[2] == 1.0
+    assert np.isclose(result["net_return"].iloc[2], market.iloc[2] - 0.005)
+    assert result["turnover"].iloc[3] == 0.0
+
+
+def test_cost_sensitivity_stats_report_monthly_turnover_and_excess_sharpe():
+    idx = pd.date_range("2020-01-31", periods=5, freq="ME")
+    backtest = pd.DataFrame(
+        {
+            "net_return": [0.01, 0.02, -0.01, 0.015, 0.005],
+            "excess_return": [0.009, 0.019, -0.011, 0.014, 0.004],
+            "turnover": [0.0, 1.0, 0.0, 1.0, 0.0],
+        },
+        index=idx,
+    )
+    stats = monthly_performance_stats(backtest)
+    assert stats["observations"] == 5
+    assert np.isfinite(stats["sharpe"])
+    assert np.isclose(stats["average_monthly_one_way_turnover_pct"], 40.0)
