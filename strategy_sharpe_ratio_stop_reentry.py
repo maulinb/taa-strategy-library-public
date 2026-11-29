@@ -71,6 +71,8 @@ relies on the base runner's single next-session lag. Never shift B internally.
 
 from __future__ import annotations
 
+from itertools import product
+
 import numpy as np
 import pandas as pd
 
