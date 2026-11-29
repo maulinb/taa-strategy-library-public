@@ -90,7 +90,11 @@ def main() -> int:
                     )
 
     results = pd.DataFrame(rows)
-    output = Path(__file__).resolve().parents[1] / "hunts" / "ouyang_2026_unified_shrinkage_us_results.csv"
+    output = (
+        Path(__file__).resolve().parents[1]
+        / "hunts"
+        / "ouyang_2026_unified_shrinkage_us_results.csv"
+    )
     output.parent.mkdir(parents=True, exist_ok=True)
     results.to_csv(output, index=False)
     print(f"Saved {len(results)} rows to {output}", flush=True)
