@@ -78,3 +78,9 @@ These regressions are now included in `run_factor_sensitivity` for each decile a
 The primary paper identifies Newey–West (1987) robust t-statistics in the table notes but the inspected text does not pin down the truncation lag. The implementation keeps `hac_maxlags=5` as a transparent configurable convention; it is not asserted to be the paper's exact bandwidth. The primary paper's Table VIII remains a comparison target once the exact CRSP volatility-decile panel is available.
 
 Source anchors: Section V.A, PDF pp. 15–16 (printed pages), Eqs. (7)–(8); Table VIII, printed pp. 36–37.
+
+## Subperiod diagnostics — Table V and Table VII
+
+Added `run_subperiod_sensitivity` for the 10-day MAP. It reports the full 1963–2009 sample, the paper's two equal-length subperiods (1963-07-01–1986-09-30 and 1986-10-01–2009-12-31), and the recent size-decile period (2004-01-02–2009-12-31). The MA signal is constructed once from the full available price history before restricting returns to each evaluation window, so the second/recent period does not lose its prior-close moving-average history at the boundary. Outputs include MAP mean/volatility/skew, success rate, switches, CAPM/FF3/FF3+UMD HAC alphas, and TM/HM market-timing coefficients/t-statistics.
+
+The main sandbox report now prints these subperiod diagnostics for each decile. These remain proxy results when run on the French value-weighted size deciles; Table V and VII comparisons against the paper's original portfolios are not claimed until the CRSP primary volatility-decile panel is available.
