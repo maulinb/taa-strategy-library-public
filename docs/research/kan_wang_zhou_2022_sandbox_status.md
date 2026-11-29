@@ -63,12 +63,23 @@ In code, `optimal_combining_coefficient` returns (	ilde c_t/gamma), i.e. the dir
 
 **Latest focused workflow: passed.** The French source build succeeded with 1,197 monthly observations (January 1927–September 2026), ten columns, and zero sentinel cells. The source identifies its vintage as the 202609 CRSP database.
 
-- 14/14 mathematical tests passed, including the adjusted incomplete-beta estimator, GMV limit, full-investment identity, sample-size restrictions, causal trailing window, and one-month execution lag.
-- The Algo wrapper passed for all five paper windows. Out-of-sample periods/counts were: h=120, Jan 1937–Dec 2018 (984 months); h=240, Jan 1947–Dec 2018 (864); h=360, Jan 1957–Dec 2018 (744); h=480, Jan 1967–Dec 2018 (624); h=600, Jan 1977–Dec 2018 (504).
-- Every out-of-sample weight vector summed to one within 1e-8, and each signal was applied to the following month.
-- Diagnostic gross turnover (sum of absolute weight changes) declined from 1.1858 at h=120 to 0.3504 at h=600. This is a diagnostic convention, not yet asserted to match the paper's reported turnover convention.
+- 15/15 mathematical tests passed, including Eq. 23's incomplete-beta adjustment, the GMV limit, full-investment identity, sample-size restrictions, causal trailing window, one-month execution lag, and Eq. 60 drift-adjusted turnover.
+- The Algo wrapper passed for all five paper windows. Every OOS weight vector summed to one within 1e-8, and each signal was applied to the following month.
+- OOS results on the 202609-vintage French data, Jan 1927–Dec 2018:
 
-This validates the implementation mechanics, source-data builder, and Algo integration. It does **not** reproduce all eight empirical datasets, simulation designs, or the paper's CER/Sharpe/transaction-cost tables. The 202609 CRSP data vintage differs from the original paper vintage. Performance metrics and table-level comparison remain the next validation step. No production registration or full-CI promotion is being claimed.
+| Window | OOS months | Monthly CER | Monthly Sharpe | Eq. 60 turnover | CAGR | MaxDD |
+|---:|---:|---:|---:|---:|---:|---:|
+| 120 | 984 | 0.00914 | 0.2446 | 1.9941 | 31.75% | -68.24% |
+| 240 | 864 | 0.01113 | 0.2641 | 1.5496 | 35.37% | -75.98% |
+| 360 | 744 | 0.00751 | 0.2330 | 1.3715 | 30.19% | -93.48% |
+| 480 | 624 | 0.00469 | 0.2121 | 1.2328 | 27.30% | -95.22% |
+| 600 | 504 | 0.00359 | 0.2046 | 1.2387 | 23.81% | -97.51% |
+
+For the paper's 10-momentum-portfolio, T=120, gamma=3, zero-cost baseline, the reported KWZ row targets are monthly CER 0.0098, monthly Sharpe 0.2521, and Eq. 60 turnover 2.0157. These values are transcribed from the paper's Tables 1–3 in an [independent reproducibility notebook](https://rstudio-pubs-static.s3.amazonaws.com/989323_3776e6dc46024c6bad3f49c0740eee44.html); treat that page as a secondary table transcription, not as the implementation source. Our corresponding results (0.00914, 0.2446, 1.9941) are within approximately 6.7%, 3.0%, and 1.1%, respectively. The current 202609 CRSP vintage differs from the original paper vintage, so this is a close validation, not an exact historical-vintage replication.
+
+The strategy is an unconstrained, risky-only mean-variance allocation and can use substantial shorting/leverage. The very large drawdowns above make clear that it is **not** a low-drawdown tactical-allocation strategy in its current form. No production registration is proposed.
+
+This validates the implementable rule, source-data builder, and Algo integration on the 10 momentum-decile sample. It does **not** reproduce all eight empirical datasets, simulation designs, or transaction-cost sensitivity tables. Full-paper replication remains outstanding; no full-CI promotion gate is being claimed.
 
 ## Files
 
