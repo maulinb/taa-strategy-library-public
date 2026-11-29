@@ -3,9 +3,10 @@ name: Research paper sandbox tests
 on:
   push:
     branches:
-      - research/new-paper-algorithms-2026-11-28
+      - main
     paths:
       - research/sandbox/sandbox_strategy_ssrn5511318.py
+      - research/sandbox/sandbox_strategy_ssrn7681385.py
       - research/sandbox/sandbox_strategy_ssrn7681385.py
       - tests/test_ssrn5511318_sandbox.py
       - tests/test_ssrn7681385_sandbox.py
@@ -20,8 +21,6 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: research/new-paper-algorithms-2026-11-28
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
