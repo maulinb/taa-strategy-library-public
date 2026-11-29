@@ -1,61 +1,77 @@
-# Olympus — implementation specification (BestFolio, November 2026)
+# Olympus implementation specification — next-open execution
 
-**Status:** implementation design / source audit; not yet a validated replication.  
-**Source:** Manuel Bravo (u/hillionman), “Olympus (GPA OG + R4),” r/LETFs, November 2026; BestFolio strategy page: https://bestfolio.app/strategies/olympus. Rules frozen 2026-11-11.
+**Module:** `strategy_olympus.py`  
+**Mode:** `olympus_live_etf_next_open`  
+**Status:** implemented partial reconstruction; automated CI and local data backtest pending.
 
-## Execution convention for this repository
+**Source:** Manuel Bravo (u/hillionman), “Olympus (GPA OG + R4),” r/LETFs, November 2026; BestFolio: https://bestfolio.app/strategies/olympus. Rules frozen 2026-11-11.
 
-Use **next-trading-day OPEN execution**, not BestFolio's same-day-close fill:
+## Source-confirmed rules
 
-1. At close of session *t*, calculate all signals using information available through that close.
-2. Form the target weights after the close.
-3. Execute the rebalance at the open of the next trading session, *t+1*.
-4. Attribute portfolio returns from that execution open to the following execution open (or equivalently model overnight and intraday segments explicitly). Do not let the target decided at close *t* earn any part of session *t*.
-5. If the required adjusted-open data is unavailable, do not silently substitute close-to-close returns and label them next-open. Mark the run unavailable until the price source is resolved.
+- Portfolio sleeves: 70% GPA OG core and 30% R4.
+- Core baseline: 20% each of TQQQ, AVUV, AVDV, KMLM and GLD.
+- Core TQQQ trim: when TQQQ reaches 40% of core, reduce it to 20% and distribute the excess equally over the other four assets. The implementation adds one quarter of the excess to each asset's actual pre-trim weight.
+- QQQ 20-day realized-volatility hysteresis: ON above 35%; OFF below 25%.
+- Core full rebalance every other December.
+- R4 normal state: one-third each TQQQ, KMLM and GLD.
+- R4 high-volatility state: one-third each KMLM, GLD and IEF.
+- R4 dip condition: RSI(14) below 30 while QQQ is above its 200-day average; 50% of R4 goes to TQQQ.
+- No short positions; signals evaluated daily.
 
-This differs from BestFolio's published backtest, which fills at the signal-day close; BestFolio says followers trade at the next open and points to a delayed-execution sensitivity line. Therefore repository results must be reported separately and not expected to match its headline CAGR exactly.
+## Execution and drift accounting
 
-## Source-confirmed structure
+The repository uses next-session OPEN execution:
 
-- Total portfolio: 70% GPA OG core + 30% R4 sleeve.
-- Core baseline: five equal 20%-of-core legs: TQQQ, AVUV, AVDV, KMLM, GLD.
-- Core TQQQ trim: when TQQQ reaches 40% of the core, cut it to 20% of the core and spread the excess equally over the other four core assets.
-- Core volatility state: QQQ 20-day realized volatility turns ON above 35% and turns OFF below 25%. In the high-volatility state the core moves away from TQQQ toward managed futures and gold. The public text does not state the precise split or whether other core legs are adjusted.
-- Core full rebalance: every other December.
-- R4 normal state: one-third each TQQQ, managed futures, and gold.
-- R4 high-volatility state: one-third each managed futures, gold, and intermediate Treasuries (IEF).
-- R4 dip: RSI(14) below 30 while QQQ is above its 200-day average; the public description says “50% TQQQ.”
-- No short positions.
+1. Calculate signals using the close of session *t* only.
+2. Execute any resulting rebalance at the open of session *t+1*.
+3. Measure returns open-to-open. A close-*t* signal cannot earn the return before the next open.
+4. Core and R4 are tracked as separate sleeves. A sleeve drifts between its own signal flips; a flip rebalances that sleeve only.
+5. Turnover is calculated at the next open from prior holdings, the open-to-open price move, and the new target. The 10 bps cost is applied once, multiplicatively, to portfolio returns, including initial deployment.
 
-## Publicly disclosed history substitutions
+This differs from BestFolio's published same-day-close backtest. Its result must not be used as the expected return of this next-open implementation.
 
-- KMLM uses DBMF before 2020-12-02.
-- AVUV uses DFSVX before 2019-09-26.
-- AVDV uses DISVX before 2019-09-26.
-- TQQQ uses simulated 3x QQQ before 2010-02-11.
-- IEF uses VFITX before 2002-07-26.
+## Live-ETF history mode
 
-These are backtest stand-ins, not actual fund returns. Keep them explicitly identified in all historical results. Do not invent an undisclosed GLD proxy or other substitution.
+The initial mode uses actual histories only for TQQQ, AVUV, AVDV, KMLM, GLD, IEF and QQQ. It does not fabricate pre-inception returns. The common actual-ETF history begins when all seven assets have observations; the first portfolio return is delayed until the 20-day RV, RSI(14), and 200-day SMA signals are fully warmed up.
 
-## Items still requiring source confirmation (do not silently guess)
+Build the adjusted OHLC cache with:
 
-1. Exact core weights while the QQQ volatility gate is ON (the page says managed futures and gold, but not the split).
-2. Exact allocation of the R4 remainder after “50% TQQQ” in the RSI dip state.
-3. Priority when R4 RSI dip and high-volatility conditions are simultaneously true.
-4. Exact RV annualization/return sampling convention and RSI implementation details.
-5. Whether the core TQQQ trim is a persistent target until the next scheduled full rebalance, and how it interacts with the high-volatility state.
-6. Whether “every other December” means a fixed even/odd-year schedule or a 24-month interval anchored to the rule-freeze date.
+```bash
+python data/pull_olympus_ohlc.py
+```
 
-Implement source-confirmed components independently and expose unresolved branches as explicit configuration/assumptions. Do not describe the combined strategy as a faithful replication until these points are resolved.
+The builder writes `data/olympus_ohlc.parquet` with ticker/field columns. Adjusted OHLC is required; a close-only panel is rejected.
 
-## Benchmark context (not a target to fit)
+BestFolio's separate historical proxy chain is disclosed as:
+- KMLM: DBMF before 2020-12-02.
+- AVUV: DFSVX before 2019-09-26.
+- AVDV: DISVX before 2019-09-26.
+- TQQQ: simulated 3x QQQ before 2010-02-11.
+- IEF: VFITX before 2002-07-26.
 
-BestFolio page data through 2026-11-27: 17.0% CAGR, 0.85 Sharpe, -35.9% max drawdown, 17.9% volatility, 1995-10-16 to 2026-11-27. BestFolio models one-way costs of 10 bps, scaled up to 3x under stress; taxes, expense drift, and market impact are excluded. Its result is a same-day-close execution benchmark, not the next-open repository result.
+Those proxy histories are not included in the current live-ETF mode. A later historical reconstruction must be a separately labeled mode and independently validate each total-return chain.
 
-## Required validation before promotion
+## Explicit assumptions (not source-confirmed)
 
-- Unit tests for volatility hysteresis (35% ON / 25% OFF), 40%-to-20% TQQQ core trim, every-other-December full rebalance, R4 RSI/200-day gate, simultaneous-state priority, and no short weights.
-- A causality test proving a close-*t* signal cannot affect returns before open *t+1*.
-- A price-timing test using distinct open and close paths; close-only input must not be mislabeled as next-open.
-- Weight-sum and turnover/cost tests, including the 10 bps base cost and an explicitly documented stress multiplier.
-- Report next-open metrics separately from BestFolio's close-fill metrics, on matching dates and with the same disclosed proxy chain where data is available.
+1. Core high-volatility state: replace the baseline 20% core TQQQ allocation with 10% KMLM and 10% GLD.
+2. R4 dip state: after allocating 50% to TQQQ, split the remaining 50% equally between KMLM and GLD.
+3. R4 priority: high volatility overrides the RSI dip condition.
+4. “Every other December” is anchored to even calendar years, using the last trading session of December.
+5. QQQ 20-day realized volatility uses daily close returns, sample standard deviation, and `sqrt(252)` annualization; RSI uses Wilder-style exponential smoothing.
+6. Core trim is tested on the core sleeve's actual drifted weights at the close and takes effect at the next open. The rule is re-evaluated whenever TQQQ again reaches 40%.
+
+These assumptions are centralized in `Olympus.ASSUMPTIONS`. Do not describe this as a fully faithful BestFolio replication until the source gaps are resolved.
+
+## Costs
+
+The current implementation uses the published 10 bps base transaction cost. BestFolio says costs scale up to 3x under stress but the public page does not define the stress trigger; this implementation does not invent one. Taxes, expense drift, and market impact are not modeled.
+
+## Benchmark context (not a fitting target)
+
+BestFolio reports 17.0% CAGR, 0.85 Sharpe, -35.9% maximum drawdown and 17.9% volatility through 2026-11-27, on 1995-10-16 to 2026-11-27. Its published benchmark uses simulated/stand-in histories and signal-day-close fills. These are source figures, not results from this repository implementation.
+
+## Validation gates
+
+- Unit tests cover RV hysteresis, core weight arithmetic, actual excess redistribution on TQQQ trim, R4 allocations, no shorts, adjusted open-to-open timing, indicator warmup and initial transaction cost.
+- GitHub CI is configured to run `tests/test_olympus.py`; do not report pass until the run completes.
+- Next-open CAGR/Sharpe/MaxDD are pending generation of the local adjusted-OHLC cache and an actual backtest.
