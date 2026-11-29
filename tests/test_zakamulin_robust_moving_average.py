@@ -168,3 +168,51 @@ def test_shiller_csv_mirror_maps_fields_and_excludes_price_only_extension():
     assert parsed.loc["2023-06-30", "P"] == pytest.approx(4200.0)
     assert parsed.loc["2023-06-30", "D"] == pytest.approx(59.0)
     assert parsed.loc["2023-06-30", "Rate"] == pytest.approx(3.70)
+
+
+
+def test_paper_weighting_families_match_their_limiting_shapes():
+    from research.sandbox.zakamulin_robust_moving_average import paper_weighting_scheme
+
+    np.testing.assert_allclose(paper_weighting_scheme(6, 0.0, "convex"), [1, 0, 0, 0, 0, 0])
+    np.testing.assert_allclose(paper_weighting_scheme(6, 0.0, "concave"), np.full(6, 1 / 6))
+    np.testing.assert_allclose(
+        paper_weighting_scheme(6, 0.99, "concave"),
+        np.arange(6, 0, -1) / 21,
+        atol=1e-12,
+    )
+
+
+def test_hump_ema_has_its_peak_at_short_window_lag():
+    from research.sandbox.zakamulin_robust_moving_average import paper_weighting_scheme
+
+    weights = paper_weighting_scheme(8, 0.8, "hump")
+    assert np.isclose(weights.sum(), 1.0)
+    assert int(np.argmax(weights)) == 2  # s=floor(8/4)=2; peak at lag s+1
+
+
+def test_robust_selection_ranks_all_300_shapes_for_each_window_and_block():
+    from research.sandbox.zakamulin_robust_moving_average import robust_selection_rankings
+
+    price_idx = pd.date_range("1980-01-31", "2009-12-31", freq="ME")
+    rng = np.random.default_rng(2612307)
+    prices = pd.Series(
+        100.0 + np.cumsum(rng.normal(0.5, 2.0, len(price_idx))),
+        index=price_idx,
+    )
+    return_idx = pd.date_range("2000-01-31", "2009-12-31", freq="ME")
+    market = pd.Series(rng.normal(0.008, 0.04, len(return_idx)), index=return_idx)
+    rf = pd.Series(0.001, index=return_idx)
+
+    detail, summary = robust_selection_rankings(
+        prices,
+        market,
+        rf,
+        first_block_year=2000,
+        last_block_year=2000,
+    )
+    assert detail.shape[0] == 15 * 300
+    assert summary.shape[0] == 300
+    assert (summary["rank_observations"] == 15).all()
+    assert detail.groupby(["window", "block_start_year"]).size().eq(300).all()
+    assert summary.iloc[0]["family"] in {"convex", "concave", "hump"}
