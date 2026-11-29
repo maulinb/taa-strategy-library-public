@@ -43,7 +43,10 @@ def download_prices(start: str) -> pd.DataFrame:
     if isinstance(close, pd.Series):
         close = close.to_frame(name=TICKERS[0])
     if isinstance(close.columns, pd.MultiIndex):
-        levels = [list(close.columns.get_level_values(i)) for i in range(close.columns.nlevels)]
+        levels = [
+            list(close.columns.get_level_values(i))
+            for i in range(close.columns.nlevels)
+        ]
         for level in range(close.columns.nlevels):
             if set(TICKERS).issubset(set(levels[level])):
                 close.columns = close.columns.get_level_values(level)
@@ -83,7 +86,9 @@ def metrics(relative_returns: pd.Series) -> dict:
     elapsed_days = max((r.index[-1] - r.index[0]).days, 1)
     cagr = float(equity.iloc[-1] ** (365.25 / elapsed_days) - 1.0)
     vol = float(daily.std(ddof=1))
-    sharpe_daily = float(daily.mean() / vol * np.sqrt(252.0)) if vol > 0 else float("nan")
+    sharpe_daily = (
+        float(daily.mean() / vol * np.sqrt(252.0)) if vol > 0 else float("nan")
+    )
     monthly_relative = r.groupby(r.index.to_period("M")).prod()
     monthly_returns = monthly_relative - 1.0
     monthly_vol = float(monthly_returns.std(ddof=1))
@@ -94,7 +99,9 @@ def metrics(relative_returns: pd.Series) -> dict:
     )
     month_end_equity = equity.groupby(equity.index.to_period("M")).last()
     max_dd_daily = float((equity / equity.cummax() - 1.0).min())
-    max_dd_month_end = float((month_end_equity / month_end_equity.cummax() - 1.0).min())
+    max_dd_month_end = float(
+        (month_end_equity / month_end_equity.cummax() - 1.0).min()
+    )
     return {
         "start": str(r.index[0].date()),
         "end": str(r.index[-1].date()),
@@ -136,7 +143,12 @@ def main() -> int:
         start = result.r.index[0]
 
         rows.append({"strategy": mode, **metrics(result.r)})
-        rows.append({"strategy": "haa_simple_unstacked", **metrics(align_returns(base_result, start))})
+        rows.append(
+            {
+                "strategy": "haa_simple_unstacked",
+                **metrics(align_returns(base_result, start)),
+            }
+        )
 
         spy = prices["SPY"].pct_change(fill_method=None).add(1.0).loc[start:].copy()
         if not spy.empty:
