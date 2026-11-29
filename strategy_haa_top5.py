@@ -65,6 +65,11 @@ class HAATop5of10(HAAGold):
     @classmethod
     def from_registry(cls, mode="haa_top5_of10", **kwargs):
         key = mode.lower()
+        # The discovery smoke runner can supply the inherited HAA Gold source
+        # mode. This class has exactly one top-5 configuration, so accept that
+        # source key as an alias while retaining its own public registry key.
+        if key == "haa_gold_standard":
+            key = "haa_top5_of10"
         if key not in HAA_TOP5_MODE_REGISTRY:
             raise ValueError(f"Unknown HAA top-5 mode: {mode}")
         cfg = HAA_GOLD_MODE_REGISTRY["haa_gold_standard"].copy()
