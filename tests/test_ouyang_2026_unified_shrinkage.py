@@ -255,6 +255,7 @@ def test_rejects_invalid_data_and_method():
     with pytest.raises(ValueError, match="window"):
         rolling_unified_shrinkage_weights(x, window=31)
 
+
 @pytest.mark.parametrize("method", ["unified", "unified_raw"])
 def test_unified_covariance_objective_diagnostic_uses_selected_lambda(method):
     x = _returns(t=120, n=8)
@@ -270,7 +271,6 @@ def test_unified_covariance_objective_diagnostic_uses_selected_lambda(method):
     assert diagnostics["covariance_objective"] == pytest.approx(
         expected, rel=1e-10, abs=1e-12
     )
-
 
 
 def test_turnover_drift_includes_residual_risk_free_sleeve():
@@ -294,6 +294,7 @@ def test_turnover_drift_includes_residual_risk_free_sleeve():
     assert turnover.iloc[0] == pytest.approx(0.80)
     assert turnover.iloc[1] == pytest.approx(0.0, abs=1e-12)
 
+
 def test_equal_weight_benchmark_is_volatility_targeted_and_causal():
     x = _returns(t=70, n=8)
     weights = rolling_equal_weight_benchmark(
@@ -310,6 +311,8 @@ def test_equal_weight_benchmark_is_volatility_targeted_and_causal():
     )
     pd.testing.assert_frame_equal(weights.iloc[:1], changed.iloc[:1])
     covariance = x.iloc[20:60].cov().to_numpy()
-    actual_vol = float(np.sqrt(weights.iloc[0].to_numpy() @ covariance @ weights.iloc[0].to_numpy()))
+    actual_vol = float(
+        np.sqrt(weights.iloc[0].to_numpy() @ covariance @ weights.iloc[0].to_numpy())
+    )
     assert actual_vol == pytest.approx(0.04, rel=1e-10)
 
