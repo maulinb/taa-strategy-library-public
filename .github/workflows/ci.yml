@@ -94,6 +94,10 @@ jobs:
         run: python3 -m pytest tests/test_haa_rsst_sandbox.py -v
       - name: HAA Quartet allocation and timing tests
         run: python3 -m pytest tests/test_haa_quartet.py -v
+      - name: HAA-Gated Triplet signal and no-look-ahead tests
+        run: python3 -m pytest tests/test_haa_gated_triplet.py -v
+      - name: HAA Simple Upgrade independent rule and runner tests
+        run: python3 tests/test_haasimpleupgrade.py
       - name: Sadek timer and out-of-market variants
         run: python3 tests/test_sadekoom.py
       - name: Olympus allocation and next-open tests
