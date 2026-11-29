@@ -67,6 +67,26 @@ def main():
     assert -0.6 < maxdd < 0, f"MaxDD out of sane range: {maxdd:.2%}"
     print(f"sadekoom run OK: CAGR={cagr:.2%} Sharpe={sharpe:.2f} MaxDD={maxdd:.2%}")
 
+    # 6. Timer-only is a separate end-to-end variant. It must preserve
+    #    the daily hysteresis engine while using only the T-bill sleeve
+    #    when out of SPY (no monthly OOM funds in this mode).
+    timer = sad.SadekOomAlgo.from_registry("sadektimer")
+    timer_res = timer.run(None)
+    timer_eq = timer_res.equity.dropna()
+    assert timer_res.mode == "sadektimer"
+    assert len(timer_eq) > 1000
+    assert (timer_eq > 0).all()
+    timer_cagr = (timer_eq.iloc[-1] / timer_eq.iloc[0]) ** (252 / len(timer_eq)) - 1
+    timer_rets = timer_eq.pct_change().dropna()
+    timer_sharpe = timer_rets.mean() / timer_rets.std() * (252**0.5)
+    timer_maxdd = (timer_eq / timer_eq.cummax() - 1).min()
+    assert 0.05 < timer_cagr < 0.20, f"timer-only CAGR out of sane range: {timer_cagr:.2%}"
+    assert 0.3 < timer_sharpe < 2.5, f"timer-only Sharpe out of sane range: {timer_sharpe:.2f}"
+    assert -0.6 < timer_maxdd < 0, f"timer-only MaxDD out of sane range: {timer_maxdd:.2%}"
+    assert timer_res.in_spy_frac > 0.0 and timer_res.in_spy_frac <= 1.0
+    assert timer_res.flips >= 1
+    print(f"sadektimer run OK: CAGR={timer_cagr:.2%} Sharpe={timer_sharpe:.2f} MaxDD={timer_maxdd:.2%}")
+
     print("ALL SADEKOOM TESTS PASSED")
     return 0
 
