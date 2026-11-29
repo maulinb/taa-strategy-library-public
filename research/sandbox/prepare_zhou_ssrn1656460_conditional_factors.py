@@ -19,9 +19,12 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import time
 import urllib.request
 from pathlib import Path
+from urllib.error import HTTPError, URLError
 
+import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -43,15 +46,32 @@ METADATA_PATH = (
 FRED_CACHE_PATH = ROOT / "data" / "fred_cache.csv"
 
 
-def download_bytes(url: str, timeout: int = 45) -> bytes:
+def download_bytes(url: str, timeout: int = 120, retries: int = 3) -> bytes:
+    """Download public research data with bounded retries for slow source hosts."""
+    if retries < 1:
+        raise ValueError("retries must be at least one.")
     request = urllib.request.Request(
         url, headers={"User-Agent": "TAA-Strategy-Library research replication"}
     )
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        payload = response.read()
-    if not payload:
-        raise ValueError(f"Empty download from {url}")
-    return payload
+    last_error = None
+    for attempt in range(retries):
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                payload = response.read()
+            if not payload:
+                raise ValueError(f"Empty download from {url}")
+            return payload
+        except HTTPError as exc:
+            if exc.code not in {408, 429, 500, 502, 503, 504}:
+                raise
+            last_error = exc
+        except (TimeoutError, URLError, OSError) as exc:
+            last_error = exc
+        if attempt + 1 < retries:
+            time.sleep(2 ** (attempt + 1))
+    raise RuntimeError(
+        f"Could not download {url} after {retries} attempts."
+    ) from last_error
 
 
 def _year_month_index(values: pd.Series) -> pd.DatetimeIndex:
