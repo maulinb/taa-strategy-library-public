@@ -9,6 +9,7 @@ from research.sandbox.zakamulin_optimal_ema_markov import (
     ema_return_indicator,
     estimate_parameters_from_states,
     optimal_ema_parameters,
+    states_from_turning_points,
 )
 
 
@@ -95,3 +96,37 @@ def test_signal_is_positive_vs_negative_and_executes_next_period():
 def test_invalid_model_parameters_fail_closed(args):
     with pytest.raises(ValueError):
         optimal_ema_parameters(*args)
+
+
+def test_states_from_pagan_sossounov_turns_label_each_phase_in_return_time():
+    idx = pd.date_range("1926-01-31", periods=10, freq="ME")
+    returns = pd.Series(np.linspace(-0.02, 0.02, len(idx)), index=idx)
+    turns = pd.DataFrame(
+        {
+            "position": [1, 5, 8],
+            "date": [idx[1], idx[5], idx[8]],
+            "turn": ["trough", "peak", "trough"],
+            "price_index": [90.0, 110.0, 95.0],
+        }
+    )
+    states = states_from_turning_points(returns, turns)
+    assert states.iloc[:2].isna().all()
+    assert states.iloc[2:6].eq("bull").all()
+    assert states.iloc[6:9].eq("bear").all()
+    assert pd.isna(states.iloc[9])
+
+
+def test_shiller_month_parser_preserves_month_end_price_and_dividend():
+    from data.pull_shiller_sp500_price_monthly import parse_shiller_monthly_frame
+
+    raw = pd.DataFrame(
+        {
+            "Date": [1926.01, 1926.02, 1926.03],
+            "P": [12.0, 12.5, 12.2],
+            "D": [0.4, 0.4, 0.4],
+        }
+    )
+    parsed = parse_shiller_monthly_frame(raw)
+    assert list(parsed.index) == list(pd.date_range("1926-01-31", periods=3, freq="ME"))
+    assert parsed["P"].tolist() == [12.0, 12.5, 12.2]
+    assert parsed["D"].tolist() == [0.4, 0.4, 0.4]
