@@ -138,3 +138,7 @@ Further sweep of the current author working-paper page identified three addition
 - Jiang, Li, Tong & Zhou, *Market Risk Premium: Best Linear Predictor in High Dimension* (SSRN 4995238): high-dimensional single optimal factor for market risk-premium prediction.
 
 These were added to the curated author inventory and supplemental bibliography. They remain unimplemented until the full papers, appendices, and required point-in-time datasets are recovered.
+
+### Focused-test correction after first 2013 run
+
+The first focused run, [46228646462](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46228646462), reported 26 passed and one failure. The only failure was in the monthly-to-daily alignment test: it incorrectly expected the final monthly observation to disappear in May. The implementation correctly forward-fills the last available monthly observation until a newer observation arrives. Corrected the test expectation (May remains at the March observation's value); rerun is triggered by commit `c6acee05a7902fe4b64025ad0647e076a0fd01f1`. This is a test expectation correction, not a change to the alignment algorithm.
