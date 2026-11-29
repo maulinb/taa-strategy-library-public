@@ -160,3 +160,11 @@ Expanded the backtest beyond the initial four-strategy subset to include all sev
 - Fixed the international runner to normalize the RF index to month-end before slicing and joining. Added a regression test for July–September 1990 month-start to month-end conversion.
 - Commits: `82df491` (date alignment), `5a73f88` (regression test).
 - This is a code-review fix, not an executed result. GitHub Actions remains queued; no CAGR/Sharpe/drawdown is yet verified.
+
+
+## 2026-11-29 — Focused workflow failure triage and lint repair
+
+- Retrieved the complete job log for focused run 46288998309. It completed with failure at the Ruff step; the French-data build, estimator tests, and backtest grid were skipped. The log identified import-order violations in the Algo wrapper and test module, plus an undefined/late-bound `scale` reference in the estimator version used by that run.
+- The current main-branch estimator source was re-read and now computes the covariance scale before constructing the lambda search bounds; no unsafe lint auto-fix was applied to that numerical path.
+- Fixed the two remaining import-order violations directly on main: `research/sandbox/ouyang_2026_unified_shrinkage_algo.py` (commit `0d4f2157`) and `tests/test_ouyang_2026_unified_shrinkage.py` (commit `f5825b67`). These code/test-path changes should retrigger the dedicated workflow, which now includes the international downloader and runner in its lint/format scope.
+- **Validation status:** the earlier run is a confirmed failure, not a queue-only status. The new commits have been pushed, but no result for their triggered run is yet verifiable. Do not claim pytest, archive builds, or U.S./international backtest metrics until a new run completes and its artifact is inspected.
