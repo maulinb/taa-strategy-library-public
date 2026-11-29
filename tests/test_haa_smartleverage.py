@@ -1,6 +1,7 @@
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import numpy as np
+import pandas as pd
 from strategy_haa_smartleverage import (
     HAASmartLeverage, _capital_weights
 )
@@ -46,3 +47,15 @@ if __name__ == "__main__":
     test_unleverable_weight_caps_dial()
     test_registry_constructs()
     print("HAA SmartLeverage tests passed")
+
+
+def test_missing_optional_execution_ticker_falls_back_to_underlying():
+    algo = HAASmartLeverage.from_registry()
+    required = sorted(set(algo.base_offensive + algo.base_defensive + ["TIP"]))
+    dates = pd.bdate_range("2020-01-01", periods=20)
+    prices = pd.DataFrame(100.0, index=dates, columns=required)
+    # Exercise run()'s panel normalization without invoking the full engine.
+    algo.run_daily_direct = lambda panel: panel
+    normalized = algo.run(prices)
+    assert "UPRO" in normalized.columns
+    assert normalized["UPRO"].isna().all()
