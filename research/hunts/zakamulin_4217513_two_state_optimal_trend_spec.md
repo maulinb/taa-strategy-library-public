@@ -53,3 +53,20 @@ The U.S. OOS runner now reports exactly the four Table 4 strategies: buy-and-hol
 **Reference U.S. Table 4 values:** B&H Sharpe 0.44; NB(4) 0.52 (p=0.27); MOM(12) 0.50 (p=0.25); SMA(10) 0.51 (p=0.26). The earlier published-parameter run using a common midpoint volatility gave NB(4) 0.6096, SMA(10) 0.5784, MOM(12) 0.5600, and B&H 0.5703; that output is superseded because it averaged the state volatilities despite Eq. (14)'s state-specific formulation. Do not report those as the final paper-equivalent results.
 
 **Remaining calibration caveat:** the OOS runner uses the paper's published NB(4) Table 2/3 parameter estimates; it does not independently reproduce Pagan–Sossounov turning-point dating and the NB duration MLE from raw 1875–1974 observations. The current Schwert/French source splice and Jan–Jun 1926 missing interval are disclosed. The latest focused/OOS workflow must pass and its four Sharpe ratios plus six p-values must be checked against Tables 4–6 before claiming a close replication.
+
+## Latest U.S. paper-table run — 2026-11-29
+
+Workflow [46267535489](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46267535489) completed successfully on main. All 21 focused tests passed; the theoretical and frozen-weight U.S. OOS run completed; results artifact `zakamulin-4217513-us-oos-results` was uploaded. The Schwert source cache remained local-only and was not uploaded.
+
+Using the paper's fixed Table 2/3 NB(4) parameters and frozen OOS 1975–2020 (552 monthly observations), the U.S. results were:
+
+| Strategy | CAGR | Annual vol | Excess Sharpe | MaxDD |
+|---|---:|---:|---:|---:|
+| Buy-and-hold | 12.67% | 15.55% | 0.571 | -50.31% |
+| 10-month SMA | 11.11% | 12.04% | 0.581 | -24.33% |
+| 12-month momentum | 11.33% | 13.04% | 0.561 | -29.85% |
+| Paper NB(4) optimal | 10.40% | 11.34% | 0.552 | -24.33% |
+
+The separate raw empirical-ACF optimizer is diagnostic only: optimal-Sharpe 10.17% CAGR / 10.47% vol / 0.568 excess Sharpe / -34.19% MaxDD; optimal-alpha 9.53% / 10.10% / 0.528 / -26.93%. Do not confuse these with the paper's NB(4) rule.
+
+The NB(4) U.S. result has lower volatility and drawdown than buy-and-hold, but does not improve excess Sharpe in this frozen OOS window; the 10-month SMA has the highest Sharpe of the four. Pagan–Sossounov calibration on 1875–1974 was also run: bull mean duration 29.24 months vs paper 23.56; bear 11.96 vs paper 16.07, so the historical state chronology is not a close numerical match. This is a transparent U.S. diagnostic, not a successful paper replication. The missing Jan–Jun 1926 French factor gap and the source splice remain disclosed.
