@@ -43,12 +43,6 @@ python tools/run_olympus_backtest.py
 
 The report prints CAGR, daily Sharpe (zero risk-free rate), annualized volatility, maximum drawdown, annualized two-sided turnover, compounded cost drag, and the exact live-data sample period. It reads the frozen local parquet cache and does not silently refresh data during a backtest.
 
-Build the adjusted OHLC cache with:
-
-```bash
-python data/pull_olympus_ohlc.py
-```
-
 The builder writes `data/olympus_ohlc.parquet` with ticker/field columns. Adjusted OHLC is required; a close-only panel is rejected.
 
 BestFolio's separate historical proxy chain is disclosed as:
