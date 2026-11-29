@@ -13,3 +13,5 @@
 
 - Follow-up audit corrected an important execution detail before validation: daily target weights are now drifted between month-end rebalances, rather than reset to targets every day. The strategy updates the target at month-end close and holds it for the next session onward, matching the framework's close-t / next-session convention.
 - Added an optional `transaction_cost=0.005` rate for the paper's 0.5%-per-trade cost test; default remains gross. Added regressions for the mixed (+ stock, − metals) state, drift between monthly rebalances, and lower net wealth after costs. Commits: `3534873`, `f5e5b48`, and spec update `a63bdf4`.
+
+- Cost-accounting review found the repository's generic fee helper uses an older turnover alignment. The paper engine now computes post-return drifted weights, charges 50bp × one-way turnover only at the month-end close when the target changes, and stores daily cost/turnover diagnostics. A regression asserts non-month-end drift incurs no transaction costs. Commits: `112d741`, `29d6f3b`.
