@@ -60,22 +60,26 @@ def _lambda_components(mu: np.ndarray, sigma: np.ndarray, lam: float, t: int):
     inv_s_inv_one = np.linalg.solve(a, s_inv_one)
     one = np.ones(n)
 
-    m = np.array([
-        float(mu @ inv_mu - zeta / correction),
-        float(one @ inv_mu),
-        float(one @ mu / n),
-    ])
+    m = np.array(
+        [
+            float(mu @ inv_mu - zeta / correction),
+            float(one @ inv_mu),
+            float(one @ mu / n),
+        ]
+    )
     k11 = float(mu @ inv_s_inv_mu) / correction**2
     k12 = float(one @ inv_s_inv_mu) / correction**2
     k22 = float(one @ inv_s_inv_one) / correction**2
     k13 = float(one @ s_inv_mu) / (n * correction)
     k23 = float(one @ s_inv_one) / (n * correction)
     k33 = float(one @ sigma @ one) / n**2
-    k = np.array([
-        [k11, k12, k13],
-        [k12, k22, k23],
-        [k13, k23, k33],
-    ])
+    k = np.array(
+        [
+            [k11, k12, k13],
+            [k12, k22, k23],
+            [k13, k23, k33],
+        ]
+    )
     k = (k + k.T) / 2.0
     return m, k, zeta
 
@@ -101,9 +105,7 @@ def _select_covariance_lambda(mu, sigma, t, grid_size=121):
     if not np.isfinite(scale) or scale <= 0:
         raise ValueError("sample covariance has non-positive average variance")
     log_grid = np.linspace(np.log(scale * 1e-7), np.log(scale * 1e4), grid_size)
-    values = np.array([
-        _covariance_objective(mu, sigma, float(np.exp(v)), t) for v in log_grid
-    ])
+    values = np.array([_covariance_objective(mu, sigma, float(np.exp(v)), t) for v in log_grid])
     if not np.isfinite(values).any():
         raise ValueError("no finite covariance-shrinkage objective on search grid")
     best = int(np.nanargmax(values))
@@ -150,14 +152,10 @@ def unified_shrinkage_weights(
     allowed = {"covariance", "unified", "unified_raw", "unified_cov", "unified_cov_raw"}
     if method not in allowed:
         raise ValueError(f"method must be one of {sorted(allowed)}")
-    if target_volatility is not None and (
-        not np.isfinite(target_volatility) or target_volatility <= 0
-    ):
+    if target_volatility is not None and (not np.isfinite(target_volatility) or target_volatility <= 0):
         raise ValueError("target_volatility must be positive or None")
 
-    lam1, covariance_score = _select_covariance_lambda(
-        mu, sigma, t, grid_size=covariance_grid_size
-    )
+    lam1, covariance_score = _select_covariance_lambda(mu, sigma, t, grid_size=covariance_grid_size)
     if method == "covariance":
         lam2 = lam3 = 0.0
     else:
@@ -180,7 +178,8 @@ def unified_shrinkage_weights(
             if lo < hi:
                 result = minimize_scalar(
                     lambda z: -_unified_score(mu, sigma, float(np.exp(z)), t),
-                    bounds=(lo, hi), method="bounded",
+                    bounds=(lo, hi),
+                    method="bounded",
                     options={"xatol": 1e-8, "maxiter": 200},
                 )
                 lam1 = float(np.exp(result.x)) if result.success else float(np.exp(log_grid[best]))
@@ -207,7 +206,9 @@ def unified_shrinkage_weights(
         raise ValueError("estimated portfolio has non-positive or invalid variance")
     scale = 1.0 if target_volatility is None else float(target_volatility / np.sqrt(variance))
     weights = weights * scale
-    result = pd.Series(weights, index=(sample_returns.columns if isinstance(sample_returns, pd.DataFrame) else range(n)), dtype=float)
+    result = pd.Series(
+        weights, index=(sample_returns.columns if isinstance(sample_returns, pd.DataFrame) else range(n)), dtype=float
+    )
     diagnostics = {
         "method": method,
         "lambda_1": lam1,
@@ -249,9 +250,7 @@ def rolling_unified_shrinkage_weights(
     rows = []
     for end in range(window - 1, len(excess_returns)):
         sample = excess_returns.iloc[end - window + 1 : end + 1]
-        rows.append(unified_shrinkage_weights(
-            sample, method=method, target_volatility=target_volatility
-        ))
+        rows.append(unified_shrinkage_weights(sample, method=method, target_volatility=target_volatility))
     out = pd.DataFrame(rows, index=excess_returns.index[window - 1 :], columns=excess_returns.columns)
     out.index.name = excess_returns.index.name
     return out
