@@ -401,13 +401,13 @@ def test_international_replication_grid_has_168_feasible_cases():
 
 
 def test_us_replication_grid_has_180_feasible_cases():
-    from research.sandbox.run_ouyang_2026_unified_shrinkage_backtest import (
-        available_methods_for_window,
-    )
     from research.sandbox.ouyang_2026_unified_shrinkage_algo import (
         DATASETS,
         PAPER_COSTS_BPS,
         PAPER_WINDOWS,
+    )
+    from research.sandbox.run_ouyang_2026_unified_shrinkage_backtest import (
+        available_methods_for_window,
     )
 
     cases_per_dataset = sum(
