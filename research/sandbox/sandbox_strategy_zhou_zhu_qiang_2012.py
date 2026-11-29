@@ -478,11 +478,13 @@ def full_sample_paper_backtest(
                 allocation["xi_fix"] + allocation["xi_mv"] * signal
             ).where(signal.notna(), 0.0).shift(1)
             gma_returns = gma_weight * asset_ret + (1.0 - gma_weight) * rf_ret
-            for strategy, returns in (
-                ("GMA", gma_returns),
-                ("Pure MA", pure_ma_returns),
-                ("Fixed", fixed_returns),
-            ):
+            strategy_rows = (
+                ("GMA", gma_returns, allocation["xi_fix"], allocation["xi_mv"],
+                 allocation["sell_weight"], allocation["buy_weight"]),
+                ("Pure MA", pure_ma_returns, 0.0, 1.0, 0.0, 1.0),
+                ("Fixed", fixed_returns, fixed_weight, 0.0, fixed_weight, fixed_weight),
+            )
+            for strategy, returns, row_xi_fix, row_xi_mv, sell_weight, buy_weight in strategy_rows:
                 stats = performance(returns, risk_free_returns=rf_ret)
                 valid = pd.concat([returns, rf_ret], axis=1).dropna()
                 mean_ann = float(valid.iloc[:, 0].mean() * 252.0)
@@ -507,12 +509,20 @@ def full_sample_paper_backtest(
                                 else pd.Series(fixed_weight, index=data.index)
                             ).mean()
                         ),
-                        "xi_fix": allocation["xi_fix"],
-                        "xi_mv": allocation["xi_mv"],
-                        "sell_state_weight": allocation["sell_weight"],
-                        "buy_state_weight": allocation["buy_weight"],
+                        "xi_fix": row_xi_fix,
+                        "xi_mv": row_xi_mv,
+                        "sell_state_weight": sell_weight,
+                        "buy_state_weight": buy_weight,
                         "fixed_weight": fixed_weight,
                         "moment_observations": coeff["observations"],
+                        "moment_m1": coeff["m1"],
+                        "moment_m2": coeff["m2"],
+                        "moment_v1": coeff["v1"],
+                        "moment_v2": coeff["v2"],
+                        "moment_v12": coeff["v12"],
+                        "buy_signal_fraction": coeff["p"],
+                        "unconstrained_xi_fix": coeff["xi_fix_unit_gamma"] / gamma,
+                        "unconstrained_xi_mv": coeff["xi_mv_unit_gamma"] / gamma,
                     }
                 )
     return pd.DataFrame(rows)
