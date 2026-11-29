@@ -86,7 +86,7 @@ def load_monthly_inputs() -> tuple[dict[str, pd.DataFrame], pd.Series]:
     risk_free = risk_free.replace([-99.99, -999.0, -99.0], np.nan) / 100.0
     # FF3 dates are month-start; French portfolio archives are month-end.
     risk_free.index = risk_free.index.to_period("M").to_timestamp("M")
-    risk_free = risk_free.loc[TRAIN_START:OOS_END]
+    risk_free = risk_free.loc[:OOS_END]
     return panels, risk_free
 
 
