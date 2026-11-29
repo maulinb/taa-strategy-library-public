@@ -71,6 +71,11 @@ MAINTENANCE NOTE
 from __future__ import annotations
 
 from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 import numpy as np
 import pandas as pd
@@ -79,7 +84,6 @@ from algo import Algo
 from data.ensure_cache import ensure_cache
 from result import AlgoResult
 
-ROOT = Path(__file__).resolve().parents[2]
 INDUSTRY_PATH = ROOT / "data" / "french_30_industry_vw_daily.parquet"
 MARKET_PATH = ROOT / "data" / "french_mkt_rf_daily.parquet"
 RF_PATH = ROOT / "data" / "french_rf_daily.parquet"
