@@ -1,0 +1,29 @@
+name: SLMOM executable stop-market tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "research/sandbox/sandbox_strategy_slmom.py"
+      - "tests/test_slmom_stop_market_execution.py"
+      - ".github/workflows/test-slmom-stop-market.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  focused-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install focused dependencies
+        run: python -m pip install --disable-pip-version-check numpy pandas pyarrow pytest tqdm
+      - name: Compile strategy
+        run: python -m py_compile research/sandbox/sandbox_strategy_slmom.py
+      - name: Test stop-market fill behavior
+        run: python -m pytest -q tests/test_slmom_stop_market_execution.py
