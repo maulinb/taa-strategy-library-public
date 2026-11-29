@@ -15,7 +15,9 @@ from research.sandbox.sandbox_strategy_kan_wang_zhou_2022 import (
     optimal_combining_coefficient,
     panel_reward_to_risk_timing_weights,
     paper_rebalance_turnover,
+    panel_volatility_timing_weights,
     reward_to_risk_timing_weights,
+    volatility_timing_weights,
     risky_only_two_fund_weights,
     risky_only_two_fund_weights_with_covariance,
     rolling_ro2f_weights,
@@ -314,3 +316,27 @@ def test_kobt_uses_positive_average_factor_beta_and_conditional_variance():
     expected_first /= expected_first.sum()
     assert weights.iloc[0].to_numpy() == pytest.approx(expected_first)
     assert weights.sum(axis=1).to_numpy() == pytest.approx([1.0, 1.0])
+
+
+def test_kovt_volatility_timing_weights_match_equations_55_and_56():
+    variance = np.array([0.04, 0.01, 0.02])
+    raw = 1.0 / variance
+    assert volatility_timing_weights(variance, eta=1) == pytest.approx(
+        raw / raw.sum()
+    )
+    powered = raw**2
+    assert volatility_timing_weights(variance, eta=2) == pytest.approx(
+        powered / powered.sum()
+    )
+
+
+def test_kovt_panel_weights_are_fully_invested():
+    idx = pd.date_range("2000-01-31", periods=2, freq="ME")
+    variance = pd.DataFrame(
+        [[0.04, 0.01, 0.02], [0.02, 0.03, 0.04]],
+        index=idx,
+        columns=["A", "B", "C"],
+    )
+    weights = panel_volatility_timing_weights(variance, eta=4)
+    assert weights.sum(axis=1).to_numpy() == pytest.approx([1.0, 1.0])
+    assert (weights >= 0.0).all().all()
