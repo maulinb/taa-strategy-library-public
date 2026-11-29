@@ -6,7 +6,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from research.sandbox.sandbox_strategy_buythedip import (
+from strategy_buythedip import BuyTheDip as ProductionBuyTheDip\nfrom result import AlgoResult\nfrom research.sandbox.sandbox_strategy_buythedip import (
     BTD_MODE_REGISTRY,
     _state_machine,
     _targets,
@@ -15,7 +15,7 @@ from research.sandbox.sandbox_strategy_buythedip import (
 
 
 class TestBuyTheDipAdapter(unittest.TestCase):
-    def test_registry_modes_are_distinct_and_labeled(self):
+    def test_production_adapter_constructs_framework_algo(self):\n        algo = ProductionBuyTheDip(mode="btd_standard")\n        self.assertEqual(algo.mode, "btd_standard")\n        self.assertIsInstance(algo, __import__("algo").Algo)\n\n    def test_registry_modes_are_distinct_and_labeled(self):
         self.assertEqual(set(BTD_MODE_REGISTRY), {"btd_standard", "btd_sim_ext"})
         self.assertFalse(BTD_MODE_REGISTRY["btd_standard"]["simulated"])
         self.assertTrue(BTD_MODE_REGISTRY["btd_sim_ext"]["simulated"])
