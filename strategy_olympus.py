@@ -291,13 +291,9 @@ class Olympus(Algo):
     def run(self, S=None, n_jobs=1, log_progress=True):
         # SELF_LOADING: the runner's close-only price panel is intentionally
         # ignored. The dedicated adjusted-OHLC cache is required.
-        path = self.ohlc_path
-        if not path.exists():
-            raise FileNotFoundError(
-                f"Olympus requires adjusted daily OHLC cache at {path}. "
-                "Build it with data/pull_olympus_ohlc.py; close-only panels "
-                "cannot support next-open execution."
-            )
+        from data.ensure_cache import ensure_cache
+
+        path = Path(ensure_cache("olympus_ohlc.parquet"))
         panel = pd.read_parquet(path)
         return self.run_daily_direct(panel)
 
