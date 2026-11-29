@@ -223,4 +223,5 @@ def test_robust_selection_ranks_all_300_shapes_for_each_window_and_block():
     assert grouped.size().eq(300).all()
     assert grouped["rank"].min().eq(1.0).all()
     assert grouped["rank"].max().eq(300.0).all()
+    assert grouped["rank"].nunique().eq(300).all()
     assert summary.iloc[0]["family"] in {"convex", "concave", "hump"}
