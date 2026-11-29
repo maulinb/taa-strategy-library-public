@@ -69,3 +69,16 @@ The current S&P implementation is a **rule reconstruction using Yahoo/French pub
 - Remaining for this paper: run the new diagnostics on the available French size-decile proxy; add the two equal-length subperiod outputs and compare Tables VII–VIII; retain the CRSP equal-weighted NYSE/Amex volatility-decile sample as the main replication blocker.
 
 All changes above were committed directly to `main`. No new branches were created.
+
+### Han–Yang–Zhou (2013) proxy workflow completed — 2026-11-29
+
+Focused Actions run [46227863307](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46227863307) completed successfully:
+- Focused tests passed.
+- French value-weighted size-decile proxy build passed (11,707 daily observations, 1963-07-01 to 2009-12-31).
+- Full five-lookback MA timing, MAP factor/HAC, TM/HM and subperiod proxy backtest passed; report artifact uploaded.
+
+Key 10-day results on size deciles: timing CAGR ranged from 9.63% (smallest decile) to 36.28% (largest); MAP mean ranged from -0.23% to 18.92%. For the largest size decile, CAPM alpha was 21.06% (t=13.94), FF3 alpha 22.98% (t=17.87), TM squared-market coefficient 1.112 (t=2.64), and HM up-market interaction 0.170 (t=4.14). These are strong proxy diagnostics but not paper results: the paper's primary portfolios are equal-weighted CRSP idiosyncratic-volatility deciles, not French value-weighted size deciles.
+
+The highest size-decile 10-day MAP mean falls from 22.82% in 1963–1986 to 15.04% in 1986–2009 and 5.97% in 2004–2009; its HM interaction is no longer significant in the recent period. The detailed summary is committed at `research/hunts/zhou_ssrn1656460_size_proxy_backtest_20261129.md`; the full 66 KB output remains as an Actions artifact.
+
+This closes the focused implementation/proxy-test gate, not the original CRSP replication gate. Next priority is sourcing/reconstructing the paper's actual volatility-sorted portfolios and matching Tables I–VIII.
