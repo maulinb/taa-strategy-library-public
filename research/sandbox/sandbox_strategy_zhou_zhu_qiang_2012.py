@@ -805,6 +805,72 @@ def main() -> None:
                 )
             )
 
+    live_candidates = [
+        os.path.join(ROOT, "research", "sandbox", "data", "zhou_zhu_qiang_2012_spy_live.csv"),
+        os.path.join(ROOT, "data", "zhou_zhu_qiang_2012_spy_live.csv"),
+    ]
+    live_path = next((candidate for candidate in live_candidates if os.path.exists(candidate)), None)
+    if live_path:
+        live_panel = pd.read_csv(live_path, parse_dates=["Date"]).set_index("Date")
+        live_rf = live_panel["RF"].pct_change(fill_method=None)
+        live_asset = live_panel["ASSET_TR"].pct_change(fill_method=None)
+        live_ma_signal = arithmetic_ma_signal(live_panel["PRICE"], lookback=200).shift(1).fillna(0.0)
+        live_ma_returns = live_ma_signal * live_asset + (1.0 - live_ma_signal) * live_rf
+        print(
+            "\\nLIVE SPY BACKTEST (%s -> %s; adjusted-close total returns, raw-close MA signal)"
+            % (live_panel.index.min().date(), live_panel.index.max().date())
+        )
+        print("strategy,cost_bps,CAGR,Sharpe,MaxDD,Volatility")
+        for name, method in (("GMA constant-vol", "constant"), ("GMA GARCH(1,1)", "garch11")):
+            live_result = ZhouZhuQiang2012GMA(
+                asset_col="ASSET_TR",
+                price_col="PRICE",
+                lookback=200,
+                min_observations=252,
+                gamma=4.0,
+                volatility_method=method,
+                garch_window=1260,
+                garch_refit_every=21,
+            ).run(live_panel, log_progress=False)
+            for cost_bps in (0.0, 10.0, 25.0, 50.0):
+                net = portfolio_returns_from_weights(
+                    live_panel,
+                    live_result.B,
+                    asset_col="ASSET_TR",
+                    transaction_cost_bps=cost_bps,
+                )
+                stats = performance(net, risk_free_returns=live_rf)
+                print(
+                    "{},{:.0f},{:.2%},{:.3f},{:.2%},{:.2%}".format(
+                        name,
+                        cost_bps,
+                        stats["cagr"],
+                        stats["sharpe"],
+                        stats["maxdd"],
+                        stats["vol_ann"],
+                    )
+                )
+        for name, returns in (
+            ("200-day MA", live_ma_returns),
+            ("Buy and hold", live_asset),
+            ("Risk-free", live_rf),
+        ):
+            stats = performance(returns, risk_free_returns=live_rf)
+            print(
+                "{},0,{:.2%},{:.3f},{:.2%},{:.2%}".format(
+                    name,
+                    stats["cagr"],
+                    stats["sharpe"],
+                    stats["maxdd"],
+                    stats["vol_ann"],
+                )
+            )
+    else:
+        print(
+            "\\nNo live SPY panel found; run prepare_zhou_zhu_qiang_2012_data.py "
+            "to build the adjusted-close/raw-close/RF input."
+        )
+
     print("\\nPAPER-STYLE FULL-SAMPLE TABLE 1 RECONSTRUCTION")
     print("WARNING: coefficients use the full 1926-2011 sample, as in the paper; this is retrospective, not OOS.")
     paper_table = full_sample_paper_backtest(panel)
