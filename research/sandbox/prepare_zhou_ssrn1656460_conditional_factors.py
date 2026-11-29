@@ -36,7 +36,18 @@ LIQUIDITY_URL = (
     "https://faculty.chicagobooth.edu/-/media/faculty/lubos-pastor/data/"
     "liq_data_1962_2025.txt"
 )
-USREC_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=USREC"
+NBER_URL = "https://www.nber.org/research/data/us-business-cycle-expansions-and-contractions"
+NBER_PEAK_TROUGH = (
+    ("1960-04-01", "1961-02-01"),
+    ("1969-12-01", "1970-11-01"),
+    ("1973-11-01", "1975-03-01"),
+    ("1980-01-01", "1980-07-01"),
+    ("1981-07-01", "1982-11-01"),
+    ("1990-07-01", "1991-03-01"),
+    ("2001-03-01", "2001-11-01"),
+    ("2007-12-01", "2009-06-01"),
+    ("2020-02-01", "2020-04-01"),
+)
 CACHE_DIR = ROOT / "research" / "sandbox" / "data" / "conditional_source_cache"
 OUTPUT_PATH = (
     ROOT / "research" / "sandbox" / "data"
@@ -237,6 +248,28 @@ def parse_nber_recession(source: bytes | str | pd.DataFrame) -> pd.Series:
     return result
 
 
+def build_nber_recession(
+    start_date: str = "1960-01-01",
+    end_date: str = "2026-12-01",
+) -> pd.Series:
+    """Construct monthly recession states from official NBER peak/trough months.
+
+    The peak month is the final expansion month; recession begins the following
+    month and ends in the trough month, inclusive. This is retrospective, not
+    a real-time tradable predictor.
+    """
+    index = pd.date_range(start_date, end_date, freq="MS")
+    state = pd.Series(0.0, index=index, name="NBER_Recession")
+    for peak, trough in NBER_PEAK_TROUGH:
+        first_recession_month = pd.Timestamp(peak) + pd.offsets.MonthBegin(1)
+        last_recession_month = pd.Timestamp(trough)
+        state.loc[
+            (state.index >= first_recession_month)
+            & (state.index <= last_recession_month)
+        ] = 1.0
+    return state
+
+
 def align_monthly_to_daily(
     monthly: pd.Series,
     daily_index: pd.Index,
@@ -331,7 +364,6 @@ def main() -> None:
     sources = {
         "sentiment": (SENTIMENT_URL, CACHE_DIR / "SENTIMENT.xlsx"),
         "liquidity": (LIQUIDITY_URL, CACHE_DIR / "liq_data_1962_2025.txt"),
-        "recession": (USREC_URL, CACHE_DIR / "USREC.csv"),
     }
     payloads: dict[str, bytes] = {}
     metadata = {"sources": {}, "alignment": {
@@ -357,7 +389,15 @@ def main() -> None:
 
     sentiment = parse_baker_wurgler_sentiment(payloads["sentiment"])
     liquidity = parse_pastor_stambaugh_liquidity(payloads["liquidity"])
-    recession = parse_nber_recession(payloads["recession"])
+    recession = build_nber_recession()
+    metadata["sources"]["recession"] = {
+        "url": NBER_URL,
+        "method": (
+            "official NBER peak/trough months; recession starts the month "
+            "after the peak and ends in the trough month"
+        ),
+        "peak_trough_months": list(NBER_PEAK_TROUGH),
+    }
     default_spread = parse_fred_default_spread(FRED_CACHE_PATH)
     try:
         daily_index = _read_daily_calendar()
