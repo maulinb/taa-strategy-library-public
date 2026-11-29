@@ -82,3 +82,13 @@ def test_backtest_grid_selects_only_allowed_fast_windows_and_reports_holdout():
         actual_training = holdout.loc[holdout["cost"] == tau, "training_selected_fast_window"].iloc[0]
         assert actual_full == expected_full
         assert actual_training == expected_training
+
+
+def test_performance_sharpe_uses_total_return_volatility():
+    idx = pd.date_range("2020-01-01", periods=6, freq="B")
+    returns = pd.Series([0.02, -0.01, 0.015, 0.005, -0.02, 0.01], index=idx)
+    rf = pd.Series(0.001, index=idx)
+    stats = performance_stats(returns, rf)
+    expected = (returns.mean() - rf.mean()) * 252.0 / (returns.std(ddof=1) * np.sqrt(252.0))
+    assert np.isclose(stats["excess_sharpe"], expected)
+    assert np.isclose(stats["annualized_mean_return"], returns.mean() * 252.0)
