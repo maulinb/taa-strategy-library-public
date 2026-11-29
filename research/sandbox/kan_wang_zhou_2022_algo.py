@@ -13,6 +13,7 @@ import pandas as pd
 from algo import Algo
 from research.sandbox.sandbox_strategy_kan_wang_zhou_2022 import (
     apply_next_period_weights,
+    apply_transaction_costs,
     paper_rebalance_turnover,
     rolling_ro2f_weights,
 )
@@ -82,10 +83,13 @@ class KanWangZhou2022(Algo):
 
     SELF_LOADING = True
 
-    def __init__(self, mode="kwz_ro2f_h120", **kwargs):
+    def __init__(self, mode="kwz_ro2f_h120", transaction_cost_bps=0.0, **kwargs):
         cfg = MODE_REGISTRY.get(mode.lower())
         if cfg is None:
             raise ValueError(f"Unknown Kan-Wang-Zhou 2022 mode: {mode}")
+        self.transaction_cost_bps = float(transaction_cost_bps)
+        if not np.isfinite(self.transaction_cost_bps) or self.transaction_cost_bps < 0.0:
+            raise ValueError("transaction_cost_bps must be finite and non-negative")
         super().__init__(min_history_months=cfg["window"], **kwargs)
         self.mode = mode.lower()
         self.config = dict(cfg)
@@ -102,7 +106,11 @@ class KanWangZhou2022(Algo):
             window=self.config["window"],
             risk_aversion=self.config["risk_aversion"],
         )
-        port_ret = apply_next_period_weights(total, weights).dropna()
+        gross_port_ret = apply_next_period_weights(total, weights).dropna()
+        turnover = paper_rebalance_turnover(excess, weights)
+        port_ret = apply_transaction_costs(
+            gross_port_ret, turnover, self.transaction_cost_bps
+        )
         port_rf = rf.loc[port_ret.index]
         excess_ret = port_ret - port_rf
         if port_ret.empty:
@@ -117,10 +125,13 @@ class KanWangZhou2022(Algo):
         result = AlgoResult(X, B, initial_wealth=1.0)
         result.decision_weights = weights.dropna(how="any")
         result.port_ret = port_ret
+        result.gross_port_ret = gross_port_ret
         result.excess_ret = excess_ret
         result.rf = port_rf
+        result.transaction_costs = gross_port_ret - port_ret
+        result.transaction_cost_bps = self.transaction_cost_bps
         result.equity_curve = (1.0 + port_ret).cumprod()
-        result.paper_turnover = paper_rebalance_turnover(excess, weights)
+        result.paper_turnover = turnover
         result.mean_turnover = (
             float(result.paper_turnover.mean())
             if not result.paper_turnover.empty else float("nan")
