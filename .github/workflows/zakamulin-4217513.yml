@@ -47,6 +47,8 @@ jobs:
             research/sandbox/results/zakamulin_4217513_us_oos.csv
             research/sandbox/results/zakamulin_4217513_us_oos_weights.csv
             research/sandbox/results/zakamulin_4217513_us_oos_sharpe_tests.csv
+            research/sandbox/results/zakamulin_4217513_pagan_sossounov_summary.csv
+            research/sandbox/results/zakamulin_4217513_pagan_sossounov_nb_fits.csv
             research/sandbox/results/zakamulin_4217513_us_oos_returns.csv
             research/sandbox/results/zakamulin_4217513_us_acf_diagnostic.csv
             research/sandbox/results/zakamulin_4217513_us_acf_diagnostic_weights.csv
