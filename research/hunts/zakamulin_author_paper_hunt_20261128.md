@@ -55,3 +55,8 @@ The author page itself lists 60 papers and identifies Valeriy Zakamulin, Univers
 ## Status
 
 Research queue is maintained directly on `main` per user instruction; no research branches are to be created. SSRN 2612307 and SSRN 3678004 are the first additional distinct strategies implemented from this queue. Other entries remain candidates until the full text and repository overlap are audited.
+
+
+### Additional candidate: Zakamulin (2023) lag-5 monthly predictability
+
+The paper is “A New Predictability Pattern in the US Stock Market Returns,” *The Journal of Portfolio Management* 49(3), 169–183, DOI 10.3905/jpm.2022.1.437. The public abstract states that monthly market returns are predicted by market returns five months earlier and that the predictive effect varies by calendar month. The repository now contains an explicitly labeled paper-inspired SPY/BIL long-only adaptation with pooled and calendar-month expanding OLS forecasts, tests, and a full limitation/spec note. The exact journal article trading rule was not accessible, so do not call it a replication or promote it. Files: `research/sandbox/zakamulin_lag5_predictability.py`, `tests/test_zakamulin_lag5_predictability.py`, `research/hunts/zakamulin_lag5_predictability_spec.md`.
