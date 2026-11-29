@@ -30,7 +30,7 @@ The accessible 2020 preprint presents qualitative allocation implications. The 2
 - Live signals use an age-expanded forward filter, calculating `P(state_t | returns through t)`; no backward smoothing.
 - Expanding training sample, refit once per year using only data through the prior December. Current month-end filtered state probabilities determine next month's target weight.
 - Five latent roles are mapped by fitted return means and volatility: lowest-mean/highest-severity state = crash/correction; second-lowest = regular bear; highest-mean = bubble; remaining positive-mean states ordered by volatility = low/high-volatility bull.
-- Source data: existing Shiller monthly S&P price/dividend/rate cache. Price log returns drive the HSMM; portfolio accounting uses `(P_t + D_t/12)/P_(t-1)-1` and cash uses annualized Shiller Rate / 1200. This is a transparent historical proxy, not the paper's Yahoo ^GSPC price series and reconstructed total-return leg.
+- Source data: existing Shiller monthly S&P price/dividend/rate cache. Price log returns drive the HSMM; portfolio accounting uses `(P_t + D_t/12)/P_(t-1)-1`. Cash is a zero-return placeholder: Shiller's `Rate` is a long-rate series, not a T-bill return, so it is deliberately not misused as cash. This is a transparent historical proxy, not the paper's Yahoo ^GSPC price series and reconstructed total-return leg.
 
 ### Tradable allocation adaptations
 
@@ -40,7 +40,7 @@ The accessible 2020 preprint presents qualitative allocation implications. The 2
 4. `zakamulin_3678004_two_state`: two-state Poisson HSMM with the posterior probability of the higher-mean state as market exposure, included as a simple two-state comparison.
 5. Buy-and-hold benchmark.
 
-All modes are long-only, unlevered, fully allocated between market and cash. Cash uses the Shiller annualized interest rate divided by 1200; missing observations are set to zero. No transaction costs are applied yet.
+All modes are long-only, unlevered, fully allocated between market and cash. Cash is set to a zero-return placeholder pending a matched monthly T-bill series. No transaction costs are applied yet.
 
 ## Deviations / limitations
 
