@@ -12,10 +12,15 @@ SOURCE:
   positive momentum.
   UCITS mode: 50% Xtrackers S&P 500 2x (XS2D.L) + 50% DBMF.L risk-on;
   same HAA-Simple defensive selection and BIL fallback.
-  Deviations: DBMF.L is the London USD listing of the iMGP DBi Managed Futures UCITS ETF.
-  No synthetic pre-inception RSST history is fabricated. Source article reports
-  10 bps per side turnover cost; applied here as AlgoResult fee=0.001.
-  Validation: synthetic unit tests only at sandbox stage; no performance claim.
+  Deviations: DBMF.L is the London USD listing of the iMGP DBi Managed Futures
+  UCITS ETF; its LSE listing began 2025-04-22. XS2D.L is the USD-traded London
+  listing of the Xtrackers 2x S&P 500 UCITS ETF.
+  BestFolio reports reconstructed 1987-2026 results of ~16% CAGR / -19% MaxDD /
+  1.1 Sharpe for US RSST and ~13% / -17% / 1.1 for UCITS; these are source
+  claims, not results from this code. Its "live since 2019" window is not fully
+  live RSST/UCITS ETF history. No synthetic pre-inception history is fabricated.
+  Source article reports 10 bps per side turnover cost; applied here as
+  AlgoResult fee=0.001. Validation: synthetic tests only; no performance claim.
 
 ALGORITHM INTUITION:
   Keep HAA-Simple's two-part monthly exit (TIP canary and SPY's own momentum),
