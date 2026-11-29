@@ -180,6 +180,47 @@ def build_daily_weights(
     return weights, diagnostics
 
 
+def apply_one_way_transaction_costs(
+    result: AlgoResult,
+    weights: pd.DataFrame,
+    relatives: pd.DataFrame,
+    cost_rate: float,
+) -> AlgoResult:
+    """Apply costs to actual close-time rebalance turnover.
+
+    One-way turnover is half the sum of absolute target-minus-drifted weights.
+    Costs are charged after the session return on the close when the new
+    target is established. This avoids the base AlgoResult fee helper's
+    legacy turnover alignment and avoids charging daily drift as trading.
+    """
+    if not np.isfinite(cost_rate) or cost_rate < 0.0:
+        raise ValueError("cost_rate must be a finite non-negative rate")
+    costs = pd.Series(0.0, index=weights.index, name="transaction_cost")
+    turnover = pd.Series(0.0, index=weights.index, name="one_way_turnover")
+    gross = result.r.copy()
+
+    for i in range(1, len(weights)):
+        held = weights.iloc[i - 1].to_numpy(dtype=float)
+        day_rel = relatives.iloc[i].to_numpy(dtype=float)
+        gross_factor = float(1.0 + np.sum(held * (day_rel - 1.0)))
+        if not np.isfinite(gross_factor) or gross_factor <= 0.0:
+            raise ValueError(f"non-positive gross return on {weights.index[i]}")
+        drifted = held * day_rel / gross_factor
+        target = weights.iloc[i].to_numpy(dtype=float)
+        traded = 0.5 * float(np.abs(target - drifted).sum())
+        turnover.iloc[i] = traded
+        costs.iloc[i] = cost_rate * traded
+
+    net = gross * (1.0 - costs)
+    net = net.clip(lower=1e-10)
+    result.r = net
+    result.r_log = np.log(net)
+    result.transaction_costs = costs
+    result.one_way_turnover = turnover
+    result.cost_rate = float(cost_rate)
+    return result
+
+
 class IXTSM2025(Algo):
     """Xu, Li, Singh & Park (2025) four-state cross-asset momentum rule."""
 
@@ -214,7 +255,9 @@ class IXTSM2025(Algo):
         weights, relatives = self.align_weights_returns(weights, relatives)
         result = AlgoResult(relatives, weights, initial_wealth=1.0)
         if self.transaction_cost:
-            result.fee = self.transaction_cost
+            result = apply_one_way_transaction_costs(
+                result, weights, relatives, self.transaction_cost
+            )
         result.mode = f"ixtsm_{self.lookback}_{self.holding_period}"
         result.paper = "Xu, Li, Singh & Park (2025), DOI 10.1111/acfi.70001"
         return result
