@@ -52,6 +52,10 @@ jobs:
           assert len(result.port_ret) > 0
           assert result.port_ret.index[0] > result.decision_weights.index[0]
           assert result.transaction_costs.sum() > 0
+          import numpy as np
+          np.testing.assert_allclose(
+              result.gross_port_ret - result.port_ret, result.transaction_costs, atol=1e-12
+          )
           print(
               f"Ouyang Unified-Cov T=60: {len(result.port_ret)} months; "
               f"mean turnover={result.paper_turnover.mean():.4f}; "
