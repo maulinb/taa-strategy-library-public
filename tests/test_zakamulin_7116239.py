@@ -4,7 +4,10 @@ import zipfile
 import numpy as np
 import pandas as pd
 
-from data.pull_french_7116239_daily import parse_value_weighted_daily_archive
+from data.pull_french_7116239_daily import (
+    parse_equal_weighted_daily_archive,
+    parse_value_weighted_daily_archive,
+)
 from research.sandbox.zakamulin_momentum_augmented_volatility import (
     MODEL_COLUMNS,
     build_monthly_series,
@@ -177,3 +180,23 @@ def test_oos_scoring_counts_and_orders_four_nested_models():
     assert (scores["observations"] == 2).all()
     assert (scores["msfe"] >= 0.0).all()
     assert (scores["mafe"] >= 0.0).all()
+
+
+def test_french_parser_distinguishes_value_and_equal_weighted_daily_blocks():
+    csv_text = (
+        "French daily test file\\n"
+        "Average Value Weighted Returns -- Daily\\n"
+        ",Lo 20,Qnt 2\\n"
+        "20200102,1.0,2.0\\n"
+        "Average Equal Weighted Returns -- Daily\\n"
+        ",Lo 20,Qnt 2\\n"
+        "20200102,3.0,4.0\\n"
+    )
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("sample.csv", csv_text)
+    payload = buffer.getvalue()
+    vw = parse_value_weighted_daily_archive(payload, ["Lo 20", "Qnt 2"])
+    ew = parse_equal_weighted_daily_archive(payload, ["Lo 20", "Qnt 2"])
+    assert vw.iloc[0].tolist() == [1.0, 2.0]
+    assert ew.iloc[0].tolist() == [3.0, 4.0]
