@@ -99,7 +99,8 @@ def test_feasible_rules_return_finite_weights_at_target_vol(method):
     else:
         assert diagnostics["lambda_1"] > 0
         assert diagnostics["lambda_1_upper_bound"] == pytest.approx(0.01)
-        expected_lower = max(float(np.trace(x.cov().to_numpy()) / x.shape[1]) * 1e-7, 1e-6)
+        average_variance = float(np.trace(x.cov().to_numpy()) / x.shape[1])
+        expected_lower = max(average_variance * 1e-7, 1e-6)
         assert diagnostics["lambda_1_lower_bound"] == pytest.approx(expected_lower)
     assert diagnostics["estimated_volatility"] == pytest.approx(0.04, rel=1e-8)
 
