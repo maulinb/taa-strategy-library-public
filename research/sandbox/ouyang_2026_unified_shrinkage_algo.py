@@ -10,10 +10,10 @@ import numpy as np
 import pandas as pd
 
 from algo import Algo
-from result import AlgoResult
 from research.sandbox.sandbox_strategy_ouyang_2026_unified_shrinkage import (
     rolling_unified_shrinkage_weights,
 )
+from result import AlgoResult
 
 DATA_SOURCES = {
     "yahoo": [],
