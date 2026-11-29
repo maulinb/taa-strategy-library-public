@@ -2,7 +2,9 @@ import numpy as np
 import pandas as pd
 
 from research.sandbox.zakamulin_two_state_optimal_trend import (
+    PAPER_EMPIRICAL_NB4_PARAMETERS,
     RegimeParameters,
+    build_empirical_nb4_weights,
     expanded_state_transition_matrix,
     macro_transition_probabilities,
     regime_return_autocorrelations,
@@ -134,3 +136,21 @@ def test_monthly_weight_rule_applies_signal_to_following_month():
     assert np.isclose(result.iloc[1], 0.1)
     assert np.isclose(result.iloc[2], -0.1)
     assert np.isclose(result.iloc[3], 0.0)
+
+
+def test_paper_empirical_nb4_parameters_reproduce_table_three_transition_probabilities():
+    params = PAPER_EMPIRICAL_NB4_PARAMETERS
+    assert np.isclose(4.0 / params.mean_bull_duration_months, 0.143)
+    assert np.isclose(4.0 / params.mean_bear_duration_months, 0.192)
+    assert np.isclose(params.annual_bull_mean, 0.2511)
+    assert np.isclose(params.annual_bear_mean, -0.2400)
+
+
+def test_empirical_nb4_model_weights_are_finite_and_sum_to_one():
+    weights, phi, rho, stats = build_empirical_nb4_weights(ar_order=20)
+    assert len(weights) == len(phi) == 20
+    assert len(rho) == 21
+    assert np.isclose(weights.sum(), 1.0, atol=1e-6)
+    assert np.isfinite(weights).all()
+    assert np.isfinite(stats["sharpe"])
+    assert np.isfinite(stats["alpha"])
