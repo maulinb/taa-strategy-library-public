@@ -112,7 +112,6 @@ def parse_schwert_file(path: Path) -> pd.DataFrame:
     return parse_schwert_text(_zip_text(path))
 
 
-
 def load_cached_french_factors(data_dir: Path) -> pd.DataFrame:
     """Reuse the repository's daily French Mkt-RF and RF parquet caches.
 
@@ -430,9 +429,7 @@ def build_live_spy_panel(
     daily_dividends = div.reindex(joined.index).fillna(0.0)
     if (daily_dividends < 0.0).any():
         raise ValueError("SPY cash dividends must be non-negative.")
-    total_returns = (
-        (joined["raw_close"] + daily_dividends) / joined["raw_close"].shift(1) - 1.0
-    )
+    total_returns = (joined["raw_close"] + daily_dividends) / joined["raw_close"].shift(1) - 1.0
     total_returns.iloc[0] = 0.0
 
     panel = pd.DataFrame(index=joined.index)
