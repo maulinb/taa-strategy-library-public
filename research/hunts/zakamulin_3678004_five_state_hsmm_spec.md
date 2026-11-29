@@ -37,9 +37,10 @@ The accessible 2020 preprint presents qualitative allocation implications. The 2
 1. `zakamulin_3678004_bull_crash`: exposure = P(low-vol bull) + P(high-vol bull) + 0.5 P(bubble) + P(crash/correction). The half-weight on bubble is a conservative overlay; full exposure during crash/correction encodes the paper's “buy the dips” implication.
 2. `zakamulin_3678004_bull_only`: exposure = P(low-vol bull) + P(high-vol bull) + P(bubble); cash in both bear states.
 3. `zakamulin_3678004_regular_bear_filter`: exposure = 1 - P(regular bear); remains invested during crash/correction to test the short-lived rebound implication.
-4. `zakamulin_3678004_two_state`: two-state Poisson HSMM with the posterior probability of the higher-mean state as market exposure, included as a simple two-state comparison.\n5. Buy-and-hold benchmark.
+4. `zakamulin_3678004_two_state`: two-state Poisson HSMM with the posterior probability of the higher-mean state as market exposure, included as a simple two-state comparison.
+5. Buy-and-hold benchmark.
 
-All modes are long-only, unlevered, fully allocated between market and cash. Cash uses the Shiller annualized interest rate divided by 1200; missing observations are set to zero. No transaction costs are applied yet. No transaction costs are applied yet.
+All modes are long-only, unlevered, fully allocated between market and cash. Cash uses the Shiller annualized interest rate divided by 1200; missing observations are set to zero. No transaction costs are applied yet.
 
 ## Deviations / limitations
 
