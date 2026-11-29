@@ -18,7 +18,15 @@ from research.sandbox.sandbox_strategy_ouyang_2026_unified_shrinkage import (
     rolling_unified_shrinkage_weights,
 )
 
-METHODS = ("mean", "weight", "covariance", "unified", "unified_raw", "unified_cov", "unified_cov_raw")
+METHODS = (
+    "mean",
+    "weight",
+    "covariance",
+    "unified",
+    "unified_raw",
+    "unified_cov",
+    "unified_cov_raw",
+)
 
 
 def rolling_equal_weight_benchmark(
@@ -37,7 +45,9 @@ def rolling_equal_weight_benchmark(
         covariance = sample.cov().to_numpy(dtype=float)
         variance = float(equal @ covariance @ equal)
         if not np.isfinite(variance) or variance <= 0:
-            raise ValueError(f"invalid equal-weight variance at {excess_returns.index[end]}")
+            raise ValueError(
+                f"invalid equal-weight variance at {excess_returns.index[end]}"
+            )
         rows.append(equal * (target_volatility / np.sqrt(variance)))
     return pd.DataFrame(
         rows,
@@ -70,7 +80,8 @@ def main() -> int:
         total, excess, rf = load_returns(dataset)
         for window in PAPER_WINDOWS:
             available_methods = [
-                method for method in METHODS
+                method
+                for method in METHODS
                 if method not in {"mean", "weight"} or window > 100
             ]
             candidates = {
