@@ -20,9 +20,11 @@ def test_adjusted_psi_squared_matches_paper_equation_23():
     a, b = (n - 1) / 2, (t - n + 1) / 2
     x = psi / (1 + psi)
     incomplete_beta = np.exp(betaln(a, b)) * betainc(a, b, x)
-    expected = (((t - n - 1) * psi - (n - 1)) / t
-                + 2 * psi ** ((n - 1) / 2) * (1 + psi) ** (-(t - 2) / 2)
-                / (t * incomplete_beta))
+    expected = (
+        ((t - n - 1) * psi - (n - 1)) / t
+        + 2 * psi ** ((n - 1) / 2) * (1 + psi) ** (-(t - 2) / 2)
+        / (t * incomplete_beta)
+    )
     assert adjusted_psi_squared(psi, t, n) == pytest.approx(expected)
 
 
