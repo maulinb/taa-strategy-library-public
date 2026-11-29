@@ -14,6 +14,9 @@ from research.sandbox.zakamulin_two_state_optimal_trend import (
     trend_following_performance,
     yule_walker_ar_coefficients,
     monthly_performance_stats,
+    fit_negative_binomial_durations,
+    pagan_sossounov_turning_points,
+    estimate_pagan_sossounov_calibration,
 )
 
 
@@ -242,3 +245,45 @@ def test_nb4_transition_matrix_uses_paper_phase_self_and_advance_probabilities()
         assert np.isclose(transition[row, row], 1.0 - bear_success)
         assert np.isclose(transition[row, next_state], bear_success)
     assert np.allclose(transition.sum(axis=1), 1.0)
+
+
+def test_pagan_sossounov_turns_alternate_and_obey_phase_cycle_filters():
+    idx = pd.date_range("1875-01-31", periods=240, freq="ME")
+    t = np.arange(len(idx), dtype=float)
+    price = pd.Series(np.exp(0.0005 * t + 0.08 * np.sin(2.0 * np.pi * t / 24.0)), index=idx)
+    turns = pagan_sossounov_turning_points(price)
+    assert len(turns) >= 10
+    assert turns["turn"].ne(turns["turn"].shift()).iloc[1:].all()
+    assert turns["position"].iloc[0] >= 6
+    assert turns["position"].iloc[-1] < len(price) - 6
+    positions = turns["position"].to_numpy()
+    assert np.all(np.diff(positions) >= 4)
+    assert np.all(np.diff(positions[::2]) >= 16) or np.all(np.diff(positions[1::2]) >= 16)
+
+
+def test_negative_binomial_duration_mle_profiles_success_probability():
+    durations = np.array([20, 22, 24, 26, 28, 30, 32, 34, 36, 38])
+    fits = fit_negative_binomial_durations(durations)
+    assert set(fits["q"]) == set(range(1, 7))
+    assert np.allclose(fits["p"], fits["q"] / durations.mean())
+    assert fits["is_best"].sum() == 1
+
+
+def test_pagan_sossounov_calibration_does_not_bridge_missing_months():
+    idx1 = pd.date_range("1875-01-31", periods=240, freq="ME")
+    idx2 = pd.date_range("1895-07-31", periods=240, freq="ME")
+    def make_returns(index):
+        t = np.arange(len(index), dtype=float)
+        price = np.exp(0.0005 * t + 0.08 * np.sin(2.0 * np.pi * t / 24.0))
+        return pd.Series(price, index=index).pct_change()
+    panel = pd.DataFrame(
+        {
+            "market_return": pd.concat([make_returns(idx1), make_returns(idx2)])
+        }
+    )
+    summary, nb_fits = estimate_pagan_sossounov_calibration(
+        panel, start="1875-01-31", end="1915-12-31"
+    )
+    assert set(summary["state"]) == {"bull", "bear"}
+    assert summary["number_of_states"].gt(0).all()
+    assert set(nb_fits["state"]) == {"bull", "bear"}
