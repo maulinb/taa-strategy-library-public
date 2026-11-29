@@ -13,6 +13,7 @@ from research.sandbox.ouyang_2026_unified_shrinkage_algo import (
     PAPER_WINDOWS,
     _apply_costs,
     paper_turnover,
+    turnover_for_holding_returns,
 )
 from research.sandbox.run_ouyang_2026_unified_shrinkage_backtest import (
     _metrics,
@@ -112,7 +113,10 @@ def main() -> int:
                 gross_excess = (weights.shift(1) * excess).sum(axis=1, min_count=1).dropna()
                 gross_total = rf.loc[gross_excess.index] + gross_excess
                 turnover = paper_turnover(total, excess, weights, rf)
-                max_short = float((-weights.min(axis=1)).clip(lower=0.0).max())
+                applied_turnover = turnover_for_holding_returns(turnover, gross_total.index)
+                first_oos_decision = gross_total.index.min() - pd.offsets.MonthEnd(1)
+                oos_weights = weights.loc[first_oos_decision:]
+                max_short = float((-oos_weights.min(axis=1)).clip(lower=0.0).max())
                 for cost_bps in PAPER_COSTS_BPS:
                     net, costs = _apply_costs(gross_total, turnover, cost_bps)
                     metrics = _metrics(net, rf)
@@ -125,11 +129,11 @@ def main() -> int:
                         "oos_start": str(net.index.min().date()),
                         "oos_end": str(net.index.max().date()),
                         **metrics,
-                        "mean_l1_turnover": float(turnover.mean()),
-                        "annual_l1_turnover": float(turnover.mean() * 12.0),
+                        "mean_l1_turnover": float(applied_turnover.mean()),
+                        "annual_l1_turnover": float(applied_turnover.mean() * 12.0),
                         "max_short_weight": max_short,
-                        "mean_gross_exposure": float(weights.abs().sum(axis=1).mean()),
-                        "max_gross_exposure": float(weights.abs().sum(axis=1).max()),
+                        "mean_gross_exposure": float(oos_weights.abs().sum(axis=1).mean()),
+                        "max_gross_exposure": float(oos_weights.abs().sum(axis=1).max()),
                         "total_cost_fraction": float(applied_costs.sum()),
                     }
                     rows.append(row)
