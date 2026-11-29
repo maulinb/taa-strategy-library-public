@@ -29,3 +29,8 @@
 - Accounting audit found the strategy-specific transaction-cost layer changed `r` and `r_log` but left `r_ex_cash` and asset-level attribution gross. It now subtracts the same net return drag from excess return and the CASH attribution bucket. New tests cover those consistency rules.
 - Commits: `c746c99` (net cost attribution), `12165a6` (stress and accounting tests), `acc4444` (test semantics correction).
 - The above code/test changes have triggered a new focused workflow run; do not treat these newest additions as CI-certified until that run completes.
+
+
+- Follow-up completed: expanded I-XTSM run `46269235131` passed **11 tests in 2.17s**; strict changed-file Ruff lint and format checks passed. Main CI run `46269245042` passed syntax, import gate, tier-2 builder smoke, strategy smoke, unit tests, secret scan, and dependency audit.
+- The main CI's non-blocking `prices_daily` scanner reported one Tier-1 and six Tier-2 findings in unrelated existing strategies (`strategy_sharpe_ratio_stop_reentry.py`, `strategy_kumarmargin.py`, `strategy_overnight.py`, `strategy_sector_graph.py`, `strategy_stockmom.py`, `strategy_ttmsqueeze.py`, `strategy_vixbackreentry.py`). This is not an I-XTSM failure; it flags broader runner/data-injection concerns and is left untouched to avoid changing unrelated algorithms.
+- Added two more causality/edge-case regressions: mutating the current month prices cannot alter the already-formed month-t signal across all five K values; exactly zero stock momentum maps to cash, not short. Commit `e3797f9`.
