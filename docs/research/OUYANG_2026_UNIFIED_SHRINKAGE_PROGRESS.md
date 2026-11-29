@@ -134,3 +134,9 @@ Expanded the backtest beyond the initial four-strategy subset to include all sev
 - Registered all eight regional parquet caches with `data/ensure_cache.py`.
 - Added the international runner and output artifact to the focused GitHub Actions workflow, plus a regression test for the 180-case international grid.
 - This is implementation only. The regional downloader's live archive discovery, parser compatibility, exact 1990-07 start and end-of-2025 coverage, and the resulting performance metrics still require CI execution. GitHub Actions has continued to queue jobs without runners in this session.
+
+## International grid-count correction and OOS-date caveat — 2026-11-29
+
+- Corrected the international runner/test case count: with N=128, both Mean and Weight require T>N, so they are omitted at T=60 and T=120. Each construction therefore has (6 + 6 + 8 + 8) × 3 = 84 cases, or **168 total** across the two constructions. The U.S. N=100 grid remains 180 cases.
+- Important timing caveat: the regional French portfolios' stated history begins July 1990, while the paper's common 240-month warm-up means the first tradable OOS month in this implementation cannot be earlier than July 2010. The paper's July 1990–December 2025 investment-period label therefore conflicts with a 240-month warm-up unless an earlier estimation sample or different window-specific evaluation convention is used. The runner reports actual OOS dates and does not relabel July 2010 as July 1990.
+- The international pipeline remains unvalidated until Actions runs the downloader and grid. No Table 6 performance replication is claimed at this stage.
