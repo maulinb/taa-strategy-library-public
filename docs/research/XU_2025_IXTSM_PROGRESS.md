@@ -19,3 +19,13 @@
 - New data-source lead: Yahoo Finance lists the official S&P GSCI Industrial Metals spot index under ticker `^SPGSIN`; S&P identifies the series as the GSCI Industrial Metals index, with a 1991 launch date and historical first value date in 1976. The module now accepts `^SPGSIN` directly and retains DBB only as an explicitly labeled fallback. This may remove the 2007 proxy start limitation, but the Yahoo historical start date has not yet been verified. BIL is accepted as a tradable cash proxy, not as the paper's exact risk-free series. Source references: Yahoo `^SPGSIN` quote page and S&P DJI index factsheet.
 
 - CI result: first focused run `46267988552` completed successfully with **7 tests passed** for the initial implementation. Subsequent changes added drift-aware holdings, explicit close-time costs, and official Yahoo ticker aliases; the expanded test run `46268285792` is queued, so those newer changes are not yet certified.
+
+
+## 2026-11-29 independent stress checks and accounting correction
+
+- Confirmed focused GitHub Actions run `46268285792` completed successfully: **10 passed in 2.04s**. The workflow is running; the earlier queued state was stale.
+- Ran an independent local formula-level stress harness over 1,500 synthetic business-day observations. Signal values stayed in the three permitted states, overlapping vintages expired as expected, weights remained fully invested, and transaction costs reduced terminal wealth (gross 1.101611 vs net 1.001177 in this synthetic path).
+- The stress path exposed an important interpretation: between monthly rebalances, a drifted short notional can exceed 100% of NAV (minimum SPY weight -1.0373 in the local path). This is a natural consequence of self-financing weight drift, not an extra target leverage instruction. The prior bounded-weight test used a smoother path and did not cover this case; a dedicated regression now protects the intended drift behavior.
+- Accounting audit found the strategy-specific transaction-cost layer changed `r` and `r_log` but left `r_ex_cash` and asset-level attribution gross. It now subtracts the same net return drag from excess return and the CASH attribution bucket. New tests cover those consistency rules.
+- Commits: `c746c99` (net cost attribution), `12165a6` (stress and accounting tests), `acc4444` (test semantics correction).
+- The above code/test changes have triggered a new focused workflow run; do not treat these newest additions as CI-certified until that run completes.
