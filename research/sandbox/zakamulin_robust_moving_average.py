@@ -302,7 +302,7 @@ def robust_selection_rankings(
     if detail.empty:
         raise ValueError("No complete 120-month blocks are available for robust selection.")
     detail["rank"] = detail.groupby(["window", "block_start_year"])["sharpe"].rank(
-        method="average", ascending=False
+        method="first", ascending=False
     )
     summary = (
         detail.groupby(["family", "decay"], as_index=False)
