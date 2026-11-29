@@ -82,6 +82,32 @@ Annualized Sharpe ratios for Unified-Cov, ordered by T = 60/120/180/240:
 
 Table 5 (PDF p. 45) reports Size/BM maximum short magnitudes for Unified-Cov of 0.162/0.449/0.451/0.455 and for Unified of 0.027/0.116/0.284/0.389 at T = 60/120/180/240. These are direct replication targets, not expected outcomes from the current-vintage public data until sample dates and return vintages are reconciled.
 
+## U.S. empirical replication targets — Tables 4 and 5, PDF pp. 43–44
+
+Annualized Sharpe ratios in Table 4, ordered by T = 60/120/180/240:
+
+| Panel / rule | 0 bps | 10 bps | 20 bps |
+|---|---|---|---|
+| Size/BM — Unified | 0.723 / 0.929 / 1.082 / 1.248 | 0.696 / 0.812 / 0.926 / 1.120 | 0.668 / 0.685 / 0.766 / 0.987 |
+| Size/BM — Unified-Cov | 0.928 / 1.181 / 1.393 / 1.333 | 0.851 / 0.956 / 1.257 / 1.242 | 0.774 / 0.707 / 1.118 / 1.151 |
+| Size/BM — Covariance | 1.081 / 1.116 / 1.336 / 1.332 | 0.995 / 0.846 / 1.180 / 1.230 | 0.909 / 0.548 / 1.020 / 1.126 |
+| Size/BM — Naive | 0.538 / 0.568 / 0.589 / 0.580 | 0.536 / 0.566 / 0.588 / 0.579 | 0.534 / 0.564 / 0.586 / 0.577 |
+| Size/Investment — Unified | 0.746 / 0.666 / 0.730 / 1.005 | 0.724 / 0.598 / 0.678 / 0.899 | 0.701 / 0.519 / 0.624 / 0.792 |
+| Size/Investment — Unified-Cov | 0.897 / 0.589 / 0.909 / 1.012 | 0.799 / 0.306 / 0.828 / 0.948 | 0.700 / 0.025 / 0.746 / 0.884 |
+| Size/Investment — Covariance | 0.833 / 0.335 / 0.805 / 0.924 | 0.719 / -0.110 / 0.708 / 0.845 | 0.603 / -0.347 / 0.609 / 0.765 |
+| Size/Investment — Naive | 0.577 / 0.605 / 0.625 / 0.615 | 0.575 / 0.603 / 0.624 / 0.614 | 0.573 / 0.601 / 0.622 / 0.612 |
+
+Table 5 maximum short positions (absolute negative weight):
+
+| Panel / rule | T=60 | T=120 | T=180 | T=240 |
+|---|---:|---:|---:|---:|
+| Size/BM — Unified | 0.027 | 0.116 | 0.284 | 0.389 |
+| Size/BM — Unified-Cov | 0.162 | 0.449 | 0.451 | 0.455 |
+| Size/Investment — Unified | 0.015 | 0.090 | 0.092 | 0.212 |
+| Size/Investment — Unified-Cov | 0.282 | 0.422 | 0.274 | 0.290 |
+
+These are primary-paper targets, not results from our implementation. The sample-start discrepancy between Section 7.1's Tmax=240 rule and Table 4's July 1963 OOS label must be resolved before comparing the levels directly.
+
 ## Implementation notes and deliberate conventions
 
 - Primary estimator uses sample covariance with denominator T-1, matching the paper's definition.
