@@ -217,6 +217,6 @@ if __name__ == "__main__":
                         f"{dataset} {method} T={window} cost={cost}bps: "
                         f"n={len(result.port_ret)} CAGR={stats['cagr']:.2%} "
                         f"Sharpe={stats['sharpe']:.3f} MaxDD={stats['maxdd']:.2%} "
-                        f"turnover={result.paper_turnover.mean():.3f} "
+                        f"turnover={result.applied_turnover.mean():.3f} "
                         f"gross={result.decision_weights.abs().sum(axis=1).mean():.2f}"
                     )
