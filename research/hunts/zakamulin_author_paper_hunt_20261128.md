@@ -19,7 +19,7 @@ Repository conventions: follow docs/AGENT_PROCEDURES.md; build new candidates un
 | 5 | Optimal Trend-Following With Transaction Costs (2023), Zakamulin & Giner | https://ssrn.com/abstract=4282126 | **High priority;** derive optimal MA/crossover rule under explicit transaction costs. Audit opttrend, trendvoltarget, MA and trend strategies; implement only genuinely distinct optimal rule. |
 | 6 | Optimal Trend Following Rules in Two-State Regime-Switching Models (2023 revision), Zakamulin & Giner | Search title on SSRN author page | **High priority;** two-state regime model; may overlap regime models / optregime. |
 | 7 | Optimal Trend-Following in a Markov Switching Model (2022), Zakamulin & Giner | https://ssrn.com/abstract=4092437 | **Potentially overlaps #6**; compare versions and don't implement twice. |
-| 8 | Market Timing with a Robust Moving Average (2015), Zakamulin | Search title on SSRN author page | **Medium-high;** robust MA estimator/rule; compare with existing MA timing strategies. |
+| 8 | Market Timing with a Robust Moving Average (2015), Zakamulin | https://ssrn.com/abstract=2612307 | **Implemented in sandbox on main** as fixed convex EMA(ΔP), lambda=0.87, windows 4–18; Shiller public-data proxy, tests added, no empirical validation yet. |
 | 9 | Market Timing with Moving Averages: Anatomy and Performance of Trading Rules (2015/2016), Zakamulin | Search title on SSRN author page | **Research/benchmark source**; broad family of rules; likely overlaps current MA strategies, useful for missing variants and robustness tests. |
 | 10 | Time Series Momentum in the US Stock Market: Empirical Evidence and Theoretical Analysis (2020/2022), Zakamulin & Giner | Search title on SSRN author page | **Research/benchmark**; check for new TSMOM variants, regime dependence, statistical power. |
 | 11 | Not All Bull and Bear Markets Are Alike: Insights From a Five-State Hidden Semi-Markov Model (2020), Zakamulin | Search title on SSRN author page | **Potentially novel regime model**; compare with existing HMM/HSMM models, especially regime_models.py. |
@@ -54,4 +54,4 @@ The author page itself lists 60 papers and identifies Valeriy Zakamulin, Univers
 
 ## Status
 
-Research branch created. This document records candidates and overlap audit only; no strategy has been implemented or performance-tested yet.
+Research queue is maintained directly on `main` per user instruction; no research branches are to be created. SSRN 2612307 is the first additional distinct strategy implemented from this queue. Other entries remain candidates until the full text and repository overlap are audited.
