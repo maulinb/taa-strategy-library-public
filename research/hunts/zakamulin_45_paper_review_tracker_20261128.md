@@ -257,3 +257,11 @@ All 45 unique extracted PDFs have now been matched to their visible titles. The 
 
 The option-pricing papers, portfolio-measurement papers, and pure statistical-method papers are retained in the literature inventory but are not counted as missing TAA algorithms.
 
+
+
+## Latest 7318318 continuation — 2026-11-28
+
+- Recovered the ten-dataset work from the prior session; the paper-faithful implementation is `research/sandbox/zakamulin_ten_dataset_tsmom.py` with ten variants across four 10-portfolio and six 25-portfolio French datasets.
+- Confirmed the reported 19-column French univariate archive issue is addressed on `main` by commit `a6df576b2b965c133c603fabf745d59a60005a57`: exact decile columns are selected by their header labels. Regression coverage is in `tests/test_zakamulin_ten_dataset_tsmom.py`.
+- Added a dedicated end-to-end main-branch workflow in commit `e0066e9b742f6b4531c83a9515f25288ad2d5f8d`. It compiles the builder and implementation, runs the ten-dataset and common-signal focused tests, downloads all French panels and factor data via registered builders, runs the 10-dataset × 10-variant main/full-sample replication, and uploads the result CSV.
+- The spec and this tracker now explicitly distinguish code-complete from empirically validated. No historical performance result or passing workflow is claimed until the GitHub Actions artifact is inspected. Next action: inspect the dedicated workflow run, fix any data/parser/runtime issue, and compare the ten-dataset arithmetic averages with the paper's tables.
