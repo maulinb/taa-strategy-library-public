@@ -1,7 +1,7 @@
 """Build public monthly predictors for Han, Yang & Zhou (2013), Tables X–XI.
 
 Source data are downloaded at run time and kept outside version control:
-- Baker–Wurgler monthly sentiment (NYU Stern)
+- Baker–Wurgler historical monthly sentiment (HBS April 2019 workbook)
 - Pastor–Stambaugh monthly liquidity series (Wharton)
 - FRED USREC monthly recession indicator
 - Existing repository FRED cache for BAA and AAA yields
@@ -126,9 +126,13 @@ def parse_baker_wurgler_sentiment(source: bytes | pd.DataFrame) -> pd.DataFrame:
                 str(value).strip().upper()
                 for value in raw.iloc[row_number].dropna().tolist()
             }
-            has_month = bool(labels.intersection({"YEARMO", "YEARMONTH", "DATE", "MONTH"}))
+            has_month = bool(
+                labels.intersection({"YEARMO", "YEARMONTH", "DATE", "MONTH"})
+            )
             has_sentiment = "SENT" in labels
-            has_orthogonalized = bool(labels.intersection({"SENT^", "SENT_ORTH", "SENT⊥"}))
+            has_orthogonalized = bool(
+                labels.intersection({"SENT^", "SENT_ORTH", "SENT⊥"})
+            )
             if has_month and has_sentiment and has_orthogonalized:
                 header_row = row_number
                 break
@@ -150,8 +154,14 @@ def parse_baker_wurgler_sentiment(source: bytes | pd.DataFrame) -> pd.DataFrame:
             f"found {list(frame.columns)}"
         )
 
-    def monthly_change(change_names: tuple[str, ...], level_names: tuple[str, ...], label: str) -> pd.Series:
-        change_column = next((name for name in change_names if name in frame.columns), None)
+    def monthly_change(
+        change_names: tuple[str, ...],
+        level_names: tuple[str, ...],
+        label: str,
+    ) -> pd.Series:
+        change_column = next(
+            (name for name in change_names if name in frame.columns), None
+        )
         if change_column is not None:
             return pd.to_numeric(frame[change_column], errors="coerce")
         level_column = next((name for name in level_names if name in frame.columns), None)
@@ -441,7 +451,10 @@ def main() -> None:
     metadata["sources"]["sentiment"].update(
         {
             "status": "historical_hbs_april_2019_vintage",
-            "method": "ΔSent is the first difference of monthly composite SENT; orthogonalized ΔSent is the first difference of SENT^",
+            "method": (
+                "ΔSent is the first difference of monthly composite SENT; "
+                "orthogonalized ΔSent is the first difference of SENT^"
+            ),
             "sheet": "Investor Sentiment Monthly",
             "date_range": [
                 str(sentiment.index.min().date()),
