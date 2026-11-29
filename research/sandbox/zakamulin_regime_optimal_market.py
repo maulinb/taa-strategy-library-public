@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """Zakamulin (2026), SSRN 6376479: paper-faithful U.S. market replication.
 
-Uses the Kenneth French monthly market excess return and RF series from
+Uses the Kenneth French FF3 monthly market excess return and RF series from
 July 1926 through December 2025. Reproduces the paper's fixed-training,
 expanding-cutoff Table 2 (two-state OPT vs TSM) and Table 5 (four-state OPT
 vs DSM). The separate 48-industry extension remains in
@@ -23,7 +23,7 @@ sys.path.insert(0, str(ROOT))
 TRAIN_START = "1926-07-01"
 TRAIN_ENDS = tuple(f"{year}-12-31" for year in range(1968, 2004, 5))
 
-FACTOR_PATH = ROOT / "data" / "french_ff5_monthly.parquet"
+FACTOR_PATH = ROOT / "data" / "french_ff3_monthly.parquet"
 SAMPLE_END = "2025-12-31"
 
 
@@ -31,7 +31,7 @@ def load_us_market_panel() -> pd.DataFrame:
     """Load CRSP-based French market total return, Mkt-RF, and RF in decimals."""
     from data.ensure_cache import ensure_cache
 
-    ensure_cache("french_ff5_monthly.parquet")
+    ensure_cache("french_ff3_monthly.parquet")
     factors = pd.read_parquet(FACTOR_PATH).copy()
     factors.index = pd.to_datetime(factors.index).to_period("M").to_timestamp("M")
     factors = factors.sort_index()
