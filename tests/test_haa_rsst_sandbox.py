@@ -86,9 +86,8 @@ def test_us_mode_matches_repository_haa_simple_signal_engine():
     config["tickers"]["hold"] = "RSST"
     baseline = HAASimple2x(mode="haa_rsst_us", config=config)
 
-    actual = (
-        HAAReturnStacking.from_registry("haa_rsst_us")._compute_monthly_weights(panel)
-    )
+    us_algo = HAAReturnStacking.from_registry("haa_rsst_us")
+    actual = us_algo._compute_monthly_weights(panel)
     actual = actual.dropna(how="all")
     expected = baseline._compute_monthly_weights_haa(panel).loc[actual.index]
     assert_frame_equal(actual[expected.columns], expected, check_freq=False)
@@ -103,9 +102,8 @@ def test_ucits_risk_on_split_preserves_haa_simple_signal_and_defense():
     config["tickers"]["hold"] = "XS2D.L"
     baseline = HAASimple2x(mode="haa_rsst_ucits", config=config)
 
-    actual = (
-        HAAReturnStacking.from_registry("haa_rsst_ucits")._compute_monthly_weights(panel)
-    )
+    ucits_algo = HAAReturnStacking.from_registry("haa_rsst_ucits")
+    actual = ucits_algo._compute_monthly_weights(panel)
     actual = actual.dropna(how="all")
     expected = baseline._compute_monthly_weights_haa(panel).loc[actual.index]
 
@@ -126,9 +124,8 @@ def test_negative_defensive_momentum_falls_back_to_bil():
         panel.loc[mask, "TIP"].iloc[0] * (0.995 ** np.arange(mask.sum()))
     )
 
-    weights = (
-        HAAReturnStacking.from_registry("haa_rsst_us")._compute_monthly_weights(panel)
-    )
+    algo = HAAReturnStacking.from_registry("haa_rsst_us")
+    weights = algo._compute_monthly_weights(panel)
     defensive = weights.dropna(how="all").loc[lambda x: x["RSST"].isna()]
 
     assert len(defensive) > 0
