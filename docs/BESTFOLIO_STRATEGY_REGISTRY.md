@@ -18,7 +18,7 @@
 
 | Priority | BestFolio strategy / variant | Local module(s) | Current status | Main gap / next action |
 |---|---|---|---|---|
-| P1 | Olympus (GPA OG + R4) | None found | Missing — rules available | Implement daily core and dip sleeve as separate components; verify exact volatility hysteresis, trim, RSI dip, 200-day gate, rebalance timing, and ETF histories from source page. Do not use the short catalogue blurb as a complete spec. |
+| P1 | Olympus (GPA OG + R4) | `strategy_olympus.py` (planned; not yet present) | Source audit / implementation design | Use close-t signals with next-trading-day OPEN execution; do not use BestFolio's same-day-close fill. See `docs/specs/strategy_olympus.md`. Implement confirmed rules; keep unresolved sleeve allocations and state priority explicit, not guessed. |
 | P1 | Buy the Dip (Volatility Switch) | `research/sandbox/sandbox_strategy_buythedip.py` | Research only | Promote only after full rule audit, exact daily execution, and focused tests. Keep distinct from Olympus R4 sleeve. |
 | P1 | Sadek Diversified Momentum (S2) | `strategy_sadekdivmom.py` | Implemented — validated (per module header) | Re-run local test/backtest and independently verify reported parity; retain source universe, 40/30/20/10 score, top-four weights, 6-month-average cash gate. |
 | P1 | HAA-Gated Triplet | `strategy_haa_gated_triplet.py` | Implemented — reconstruction | Audit the ten-asset universe and TIP canary against captured page; document ETF proxy deviations and verify tests/backtest. |
