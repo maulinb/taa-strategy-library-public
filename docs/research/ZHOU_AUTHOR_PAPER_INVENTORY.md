@@ -53,3 +53,11 @@ Status meanings:
 3. Reconcile Han–Liu–Xu–Zhou (2026) Table 2 with the original data and exact daily stop/reentry return attribution.
 4. Keep Zhu–Zhou (2009) and Liu–Tang–Zhou (2019) as rule reconstructions until their paper-specific data/utility or CRSP comparisons are complete.
 5. Keep all new research code on `main`, in the sandbox, with a progress note and tests. No new branches.
+
+
+### 2026-11-29 continuation log — Zhou 2012 replication blocker
+
+- Primary-paper Tables 1–4 have been transcribed into `docs/research/zhou_zhu_qiang_2012_gma_rule_sheet.md` (commit `e6b0f27`).
+- Table 3 contains an internal crisis-start discrepancy: the prose says 2007-07-10; its table note and Table 4 peak use 2007-10-10.
+- The successful backtest artifact for run `46234777447` shows the constrained 200-day gamma-4 GMA collapses to pure MA (sell/buy weights 0/1), unlike published Table 1. The rule sheet now records this as a hard replication blocker (commit `0176cb8`).
+- No production promotion and no silent relaxation of the [0,1] allocation constraint. Next work: isolate the exact source constraint convention, moment definitions, GARCH estimation method, and proxy-data effects before modifying the algorithm.
