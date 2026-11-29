@@ -49,4 +49,4 @@ jobs:
                     f"mean turnover={result.mean_turnover:.4f}")
           PY
       - name: Print paper-period performance diagnostics
-        run: python research/sandbox/kan_wang_zhou_2022_algo.py
+        run: python -m research.sandbox.kan_wang_zhou_2022_algo
