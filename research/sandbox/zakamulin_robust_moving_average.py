@@ -18,15 +18,19 @@ risk-free proxy therefore do not constitute an exact replication.
 from __future__ import annotations
 
 from pathlib import Path
+import sys
 
 import numpy as np
 import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 from algo import Algo
 from data.ensure_cache import ensure_cache
 from result import AlgoResult
 
-ROOT = Path(__file__).resolve().parents[2]
 DATA_PATH = ROOT / "data" / "shiller_sp500_price_monthly.csv"
 RF_PATH = ROOT / "data" / "historical_us_rf_monthly.parquet"
 ROBUST_DECAY = 0.87
