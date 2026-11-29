@@ -22,7 +22,7 @@ from research.sandbox.sandbox_strategy_xu_2025_ixtsm import (  # noqa: E402
 def test_four_state_regime_map_matches_table_two():
     idx = pd.date_range("2020-01-31", periods=8, freq="ME")
     # The signals at the final rows use the prior completed month.
-    spy = pd.Series([100, 101, 102, 103, 102, 101, 100, 99], index=idx)
+    spy = pd.Series([100, 101, 102, 101, 100, 99, 98, 97], index=idx)
     metals = pd.Series([100, 101, 102, 101, 100, 101, 102, 103], index=idx)
     monthly = pd.DataFrame({"SPY": spy, "METALS": metals})
     sig = monthly_regime_signals(monthly, 1)
