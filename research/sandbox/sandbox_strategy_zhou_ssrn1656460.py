@@ -255,6 +255,14 @@ def conditional_ff3_hac(
         design[f"ZxMkt:{name}"] = z[name] * factors["Mkt-RF"]
     result = hac_alpha(dependent, design, maxlags=maxlags)
     result["conditioning_lag_observations"] = 1.0
+    result["alpha_ann_pct"] = result["alpha_ann"] * 100.0
+    result["adj_r2_pct"] = result["adj_r2"] * 100.0
+    # Table XI scales the conditioning-variable coefficients by 100.
+    for name in conditioning.columns:
+        result[f"Z:{name}_beta_x100"] = result[f"Z:{name}_beta"] * 100.0
+        result[f"ZxMkt:{name}_beta_x100"] = (
+            result[f"ZxMkt:{name}_beta"] * 100.0
+        )
     return result
 
 
@@ -295,6 +303,11 @@ def state_dependent_ff3_hac(
     result = hac_alpha(dependent, design, maxlags=maxlags)
     # Table X reports dummy coefficients annualized, like the intercept.
     result["StateDummy_beta_ann"] = result["StateDummy_beta"] * 252.0
+    result["alpha_ann_pct"] = result["alpha_ann"] * 100.0
+    result["StateDummy_beta_ann_pct"] = (
+        result["StateDummy_beta_ann"] * 100.0
+    )
+    result["adj_r2_pct"] = result["adj_r2"] * 100.0
     return result
 
 
@@ -327,11 +340,16 @@ def run_state_factor_sensitivity(
                 panel[name], maxlags=hac_maxlags
             )
             row[f"{name}_alpha_ann"] = result["alpha_ann"]
+            row[f"{name}_alpha_ann_pct"] = result["alpha_ann_pct"]
             row[f"{name}_alpha_t"] = result["alpha_t"]
             row[f"{name}_state_beta"] = result["StateDummy_beta"]
             row[f"{name}_state_beta_ann"] = result["StateDummy_beta_ann"]
+            row[f"{name}_state_beta_ann_pct"] = (
+                result["StateDummy_beta_ann_pct"]
+            )
             row[f"{name}_state_t"] = result["StateDummy_t"]
             row[f"{name}_adj_r2"] = result["adj_r2"]
+            row[f"{name}_adj_r2_pct"] = result["adj_r2_pct"]
         rows.append(row)
     return pd.DataFrame(rows).set_index(["asset", "lookback"])
 
@@ -384,14 +402,20 @@ def run_conditional_factor_sensitivity(
             "sample_start": str(frame.index[0].date()),
             "sample_end": str(frame.index[-1].date()),
             "alpha_ann": result["alpha_ann"],
+            "alpha_ann_pct": result["alpha_ann_pct"],
             "alpha_t": result["alpha_t"],
             "adj_r2": result["adj_r2"],
+            "adj_r2_pct": result["adj_r2_pct"],
             "nobs": result["nobs"],
         }
         for name in conditioning_columns:
             row[f"z_{name}_beta"] = result[f"Z:{name}_beta"]
+            row[f"z_{name}_beta_x100"] = result[f"Z:{name}_beta_x100"]
             row[f"z_{name}_t"] = result[f"Z:{name}_t"]
             row[f"z_mkt_{name}_gamma"] = result[f"ZxMkt:{name}_beta"]
+            row[f"z_mkt_{name}_gamma_x100"] = (
+                result[f"ZxMkt:{name}_beta_x100"]
+            )
             row[f"z_mkt_{name}_t"] = result[f"ZxMkt:{name}_t"]
         rows.append(row)
     return pd.DataFrame(rows).set_index(["asset", "lookback"])
@@ -672,6 +696,25 @@ def run_sensitivity(
     return pd.DataFrame(rows).set_index(["asset", "lookback"])
 
 
+def merge_conditional_predictors(
+    panel: pd.DataFrame,
+    predictors: pd.DataFrame,
+) -> pd.DataFrame:
+    """Left-join daily macro predictors without overwriting existing columns."""
+    if panel.index.has_duplicates or predictors.index.has_duplicates:
+        raise ValueError("Daily panels must have unique date indexes.")
+    left = panel.copy()
+    right = predictors.copy()
+    left.index = pd.to_datetime(left.index)
+    right.index = pd.to_datetime(right.index)
+    overlap = sorted(set(left.columns).intersection(right.columns))
+    if overlap:
+        raise ValueError(
+            f"Conditional predictor columns would overwrite panel columns: {overlap}"
+        )
+    return left.join(right, how="left").sort_index()
+
+
 def main() -> None:
     crsp_candidates = [
         os.path.join(ROOT, "data", "zhou_1656460_crsp_volatility_deciles.csv"),
@@ -710,6 +753,28 @@ def main() -> None:
             "(not primary volatility deciles)"
         )
     panel = pd.read_csv(path, parse_dates=["Date"]).set_index("Date")
+    predictor_path = os.path.join(
+        ROOT,
+        "research",
+        "sandbox",
+        "data",
+        "zhou_1656460_conditional_predictors.csv",
+    )
+    if os.path.exists(predictor_path):
+        predictors = pd.read_csv(
+            predictor_path, parse_dates=["Date"]
+        ).set_index("Date")
+        panel = merge_conditional_predictors(panel, predictors)
+        print(
+            "Loaded conditional predictors from %s; nonmissing counts:\\n%s"
+            % (predictor_path, predictors.notna().sum().to_string())
+        )
+    else:
+        print(
+            "Conditional predictor panel not found at %s; run "
+            "prepare_zhou_ssrn1656460_conditional_factors.py to enable "
+            "Tables X–XI macro regressions." % predictor_path
+        )
     print("Loaded %s (%s rows)" % (path, len(panel)))
     print("SOURCE CLASSIFICATION: %s" % source_label)
     for decile in PAPER_DECILES:
@@ -748,17 +813,35 @@ def main() -> None:
                 "sentiment": (
                     ["SentimentChange"], "1965-07-01", "2007-12-31"
                 ),
+                "sentiment_orthogonalized": (
+                    ["SentimentChangeOrthogonalized"],
+                    "1965-07-01",
+                    "2007-12-31",
+                ),
                 "default": (
                     ["DefaultSpread"], "1963-07-01", "2009-12-31"
                 ),
-                "liquidity": (
+                "liquidity_traded_proxy": (
                     ["Liquidity"], "1968-07-01", "2009-12-31"
                 ),
-                "combined": (
+                "liquidity_aggregate": (
+                    ["LiquidityAggregate"], "1968-07-01", "2009-12-31"
+                ),
+                "combined_traded_proxy": (
                     [
                         "SentimentChange",
                         "DefaultSpread",
                         "Liquidity",
+                        "NBER_Recession",
+                    ],
+                    "1968-07-01",
+                    "2007-12-31",
+                ),
+                "combined_aggregate": (
+                    [
+                        "SentimentChange",
+                        "DefaultSpread",
+                        "LiquidityAggregate",
                         "NBER_Recession",
                     ],
                     "1968-07-01",
