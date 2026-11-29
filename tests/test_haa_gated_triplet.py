@@ -1,0 +1,51 @@
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+import numpy as np
+import pandas as pd
+from strategy_haa_gated_triplet import HAAGatedTriplet
+
+
+def _panel(n=60):
+    dates = pd.date_range("2018-01-31", periods=n, freq="ME")
+    rng = np.random.default_rng(7)
+    cols = ["BIL", "EEM", "GLDM", "IEF", "IEFA", "IWM", "PDBC", "QQQ",
+            "SPY", "TIP", "TLT", "VNQ"]
+    # Smooth positive prices with distinct returns/correlations.
+    rets = rng.normal(0.006, 0.025, (n, len(cols)))
+    p = pd.DataFrame(100 * np.cumprod(1 + rets, axis=0), index=dates, columns=cols)
+    return p
+
+
+def test_registry_constructs():
+    a = HAAGatedTriplet.from_registry()
+    assert a.canary == "TIP" and a.config["group_n"] == 3
+
+
+def test_monthly_weights_are_valid():
+    p = _panel()
+    a = HAAGatedTriplet.from_registry()
+    w = a._compute_monthly_weights(p)
+    active = w.notna().any(axis=1)
+    assert active.any()
+    sums = w.loc[active].fillna(0).sum(axis=1)
+    assert np.allclose(sums, 1.0)
+    assert set(w.columns) == set(a.investable)
+
+
+def test_risk_off_uses_best_defensive():
+    p = _panel()
+    # Force TIP negative across all horizons; make IEF outperform BIL.
+    p["TIP"] = np.linspace(150, 80, len(p))
+    p["IEF"] = np.linspace(80, 130, len(p))
+    p["BIL"] = np.linspace(100, 102, len(p))
+    a = HAAGatedTriplet.from_registry()
+    w = a._compute_monthly_weights(p)
+    last = w.iloc[-1].dropna()
+    assert len(last) == 1 and last.index[0] == "IEF"
+
+
+if __name__ == "__main__":
+    test_registry_constructs()
+    test_monthly_weights_are_valid()
+    test_risk_off_uses_best_defensive()
+    print("HAA-Gated Triplet tests passed")
