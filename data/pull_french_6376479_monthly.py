@@ -31,8 +31,8 @@ DATASETS = {
     "beme_op": ("french_6376479_beme_op_25_vw_monthly.parquet", "25_Portfolios_BEME_OP_5x5_CSV.zip", 25, "196307"),
     "beme_investment": ("french_6376479_beme_inv_25_vw_monthly.parquet", "25_Portfolios_BEME_INV_5x5_CSV.zip", 25, "196307"),
     "industry": ("french_6376479_industry_30_vw_monthly.parquet", "30_Industry_Portfolios_CSV.zip", 30, "192607"),
-    "size_beme_investment": ("french_6376479_size_beme_inv_32_vw_monthly.parquet", "32_Portfolios_ME_BE-ME_INV_2x4x4_CSV.zip", 32, "196307"),
-    "size_beme_op": ("french_6376479_size_beme_op_32_vw_monthly.parquet", "32_Portfolios_ME_BE-ME_OP_2x4x4_CSV.zip", 32, "196307"),
+    "size_beme_investment": ("french_6376479_size_beme_inv_32_vw_monthly.parquet", "32_Portfolios_ME_BEME_INV_2x4x4_CSV.zip", 32, "196307"),
+    "size_beme_op": ("french_6376479_size_beme_op_32_vw_monthly.parquet", "32_Portfolios_ME_BEME_OP_2x4x4_CSV.zip", 32, "196307"),
     "size_op_investment": ("french_6376479_size_op_inv_32_vw_monthly.parquet", "32_Portfolios_ME_OP_INV_2x4x4_CSV.zip", 32, "196307"),
 }
 
