@@ -571,6 +571,8 @@ def rolling_conditional_moments(excess_returns, window=120):
         raise TypeError("excess_returns must be a non-empty DataFrame")
     if not excess_returns.columns.is_unique or not excess_returns.index.is_unique:
         raise ValueError("returns must have unique columns and index")
+    if not excess_returns.index.is_monotonic_increasing:
+        raise ValueError("returns index must be chronological")
     if int(window) != window or window < 2 or window > len(excess_returns):
         raise ValueError("window must be an integer between 2 and sample length")
     values = excess_returns.astype(float).to_numpy()
@@ -605,6 +607,8 @@ def rolling_carhart_betas(excess_returns, factor_returns, window=120):
         raise ValueError("asset and factor returns must have identical indexes")
     if not excess_returns.index.is_unique or not excess_returns.columns.is_unique:
         raise ValueError("asset return axes must be unique")
+    if not excess_returns.index.is_monotonic_increasing:
+        raise ValueError("asset and factor return indexes must be chronological")
     if not factor_returns.columns.is_unique or not set(required).issubset(factor_returns.columns):
         raise ValueError("factor_returns must contain unique Carhart factor columns")
     if int(window) != window or window <= len(required) + 1 or window > len(excess_returns):
