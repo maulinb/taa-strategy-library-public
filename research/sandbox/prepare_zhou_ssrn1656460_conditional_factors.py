@@ -118,7 +118,7 @@ def parse_baker_wurgler_sentiment(source: bytes | pd.DataFrame) -> pd.DataFrame:
         frame = pd.read_excel(
             io.BytesIO(source),
             sheet_name="Investor Sentiment Monthly",
-            header=1,
+            header=0,
         )
     frame.columns = [str(column).strip().upper() for column in frame.columns]
     date_column = next(
