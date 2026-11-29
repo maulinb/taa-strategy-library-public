@@ -171,7 +171,9 @@ def _initialize_gaussian_mixture(x: np.ndarray, n_states: int, seed: int):
     sigmas = np.sqrt(np.maximum(model.covariances_.ravel(), 1e-7))
     order = np.argsort(means)
     means, sigmas = means[order], sigmas[order]
-    labels = order[model.predict(x.reshape(-1, 1))]
+    # Convert original mixture component IDs to the sorted-mean state IDs.
+    inverse_order = np.argsort(order)
+    labels = inverse_order[model.predict(x.reshape(-1, 1))]
     return labels, means, sigmas
 
 
@@ -237,11 +239,9 @@ def fit_poisson_hsmm(
         "transition": transition.copy(),
         "path": path,
         "runs": _runs(path),
-        "loglik_viterbi": float(np.max([
-            _segmental_viterbi_score(
-                x, means, sigmas, lambdas, transition, max_duration
-            )
-        ])),
+        "loglik_viterbi": _segmental_viterbi_score(
+            x, means, sigmas, lambdas, transition, max_duration
+        ),
     }
 
 
