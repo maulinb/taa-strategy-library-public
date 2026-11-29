@@ -56,7 +56,11 @@ def _download_yahoo(tickers: list[str], start: str) -> pd.DataFrame:
     missing = [ticker for ticker in tickers if ticker not in close.columns]
     if missing:
         raise RuntimeError(f"Yahoo Finance did not return required tickers: {missing}")
-    return close[tickers].copy()
+    close = close[tickers].copy()
+    close.index = pd.to_datetime(close.index)
+    if close.index.tz is not None:
+        close.index = close.index.tz_localize(None)
+    return close
 
 
 def download_prices(start: str) -> pd.DataFrame:
