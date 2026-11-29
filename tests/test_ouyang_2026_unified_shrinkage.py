@@ -120,6 +120,32 @@ def test_rolling_weights_use_only_trailing_window_and_are_decision_date_weights(
 
 
 
+
+def test_mean_and_weight_shrinkage_lambdas_match_equations_23_and_25():
+    x = _returns(t=120, n=8)
+    mu = x.mean().to_numpy()
+    sigma = x.cov().to_numpy()
+    n, t = x.shape[1], x.shape[0]
+    eta = n / t
+    one = np.ones(n)
+    sigma_inv_mu = np.linalg.solve(sigma, mu)
+    sigma_inv_one = np.linalg.solve(sigma, one)
+    mu_g = float(one @ sigma_inv_mu / (one @ sigma_inv_one))
+    psi2 = float((1.0 - eta) * (mu - mu_g * one) @ np.linalg.solve(sigma, mu - mu_g * one) - eta)
+    expected_mean = eta * mu_g / psi2
+    theta2 = float((1.0 - eta) * (mu @ sigma_inv_mu) - eta)
+    one_mu = float(one @ mu)
+    one_sigma_one = float(one @ sigma @ one)
+    expected_weight = (
+        n * eta * (theta2 * one_mu + one_mu)
+        / ((1.0 - eta) * theta2 * one_sigma_one - one_mu**2)
+    )
+    _, mean_diag = unified_shrinkage_weights(x, method="mean", target_volatility=None, return_diagnostics=True)
+    _, weight_diag = unified_shrinkage_weights(x, method="weight", target_volatility=None, return_diagnostics=True)
+    assert mean_diag["lambda_2"] == pytest.approx(expected_mean, rel=1e-10, abs=1e-12)
+    assert weight_diag["lambda_3"] == pytest.approx(expected_weight, rel=1e-10, abs=1e-12)
+
+
 @pytest.mark.parametrize("method", ["mean", "weight"])
 def test_one_channel_mean_and_weight_rules_require_n_less_than_t(method):
     x = _returns(t=24, n=32)
