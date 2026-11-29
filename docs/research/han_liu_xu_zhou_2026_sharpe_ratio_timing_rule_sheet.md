@@ -148,3 +148,30 @@ Commits on `main`:
 - `804ed8884becfb7838b0e8d078d7473796ce6941` — format the test to repository Ruff rules.
 
 This corrects a timing mismatch in the paper-scoring path; it does not change the causal strategy's execution convention or claim Table 2 numerical replication. Await the focused Actions result before marking the fix validated.
+
+## 2026-11-29 main-branch boundary fix and backtest result
+
+The monthly gate timing was split into two explicit state-machine modes, with a regression test for the final trading day of a month. The paper-equation selector now scores the current month's gate from the first trading day of that month; the causal Algo path still sets the next month's gate at the prior close for next-session execution.
+
+Focused validation completed successfully in Actions run [46227322553](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46227322553):
+- 19 production and sandbox tests passed.
+- Yahoo S&P 500 / French daily RF panel built.
+- Rolling five-year walk-forward backtest completed and artifact uploaded.
+- Ruff strict and Python syntax checks passed on the subsequent main commit.
+
+The local proxy results are:
+
+| Strategy | Paper Table 2 mean / vol / Sharpe / MaxDD | Local paper-equation mean / vol / Sharpe / MaxDD | Local causal-next mean / vol / Sharpe / MaxDD |
+|---|---:|---:|---:|
+| Market | 3.10% / 15.5% / 0.20 / -66% | 3.20% / 15.48% / 0.207 / -65.85% | — |
+| Monthly Sharpe timing | 2.11% / 8.45% / 0.25 / -38% | 1.63% / 8.52% / 0.191 / -38.10% | 1.69% / 8.45% / 0.200 / -35.45% |
+| Stop | 1.26% / 2.67% / 0.47 / -9% | 7.65% / 5.73% / 1.335 / -5.23% | 2.12% / 5.93% / 0.358 / -13.50% |
+| Stop + reentry | 2.06% / 3.61% / 0.57 / -15% | 18.69% / 7.38% / 2.534 / -5.03% | 2.42% / 7.09% / 0.341 / -24.13% |
+
+Interpretation:
+- The market benchmark and monthly-only strategy are reasonably close on volatility and drawdown, but the monthly strategy's mean/Sharpe remain below the paper.
+- The paper-equation same-day stop/reentry interpretation produces dramatically higher mean and Sharpe than the published table. It must not be treated as a validated numerical replication or a tradable result.
+- The causal-next-session results are materially less inflated and closer in mean, but volatility, Sharpe and drawdown still do not match the paper. The Yahoo price proxy and unverified original S&P/RF source series remain material limitations.
+- The remaining discrepancy requires a line-by-line interpretation of the paper's stop-day/reentry-day return attribution in Eqs. (37)–(40), plus verification of the original index/RF inputs. Do not tune thresholds or shift returns merely to force Table 2 parity.
+
+The boundary fix is committed on `main`: code `36e6cc99f47a55b97a31464f3a34b72c597155bd`, regression test `31cabb7de82603a93bdb32dac09cf8d0b1f186d5`, formatting cleanup `d765145dcc74fa025d9fed8768ec385f5e1d29da`, and this audit update. The code/test changes are direct commits to `main`; no branch or PR was created.
