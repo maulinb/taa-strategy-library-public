@@ -109,7 +109,7 @@ class Olympus(Algo):
         "alternate_december_schedule": "even_calendar_years",
         "core_trim_rebalance": "TQQQ_to_20pct_core_add_excess_equally_to_other_four",
         "core_volatility_gate": "replace_baseline_20pct_TQQQ_with_10pct_KMLM_and_10pct_GLD",
-        "core_trim_weight_drift": "close_to_close_core_sleeve_estimate",
+        "core_trim_weight_drift": "OHLC_open_close_and_overnight_mark_to_market",
     }
 
     @classmethod
