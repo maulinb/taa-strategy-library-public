@@ -10,6 +10,7 @@ from research.sandbox.sandbox_strategy_kan_wang_zhou_2022 import (
     apply_transaction_costs,
     ledoit_wolf_2004_covariance,
     ledoit_wolf_2017_covariance,
+    mackinlay_pastor_mle,
     optimal_combining_coefficient,
     paper_rebalance_turnover,
     risky_only_two_fund_weights,
@@ -17,6 +18,7 @@ from research.sandbox.sandbox_strategy_kan_wang_zhou_2022 import (
     rolling_ro2f_weights,
     rolling_ro2f_weights_lw2004,
     rolling_ro2f_weights_lw2017,
+    rolling_ro2f_weights_mp,
     sample_psi_squared,
 )
 
@@ -246,4 +248,40 @@ def test_lw2017_rolling_weights_are_causal_and_fully_invested():
     weights_changed = rolling_ro2f_weights_lw2017(changed, window=60)
     assert weights_changed.loc[check_date].to_numpy() == pytest.approx(
         weights.loc[check_date].to_numpy(), abs=1e-10
+    )
+
+
+def _synthetic_mp_returns(seed=123, periods=150, assets=4):
+    rng = np.random.default_rng(seed)
+    mean = np.linspace(0.01, 0.025, assets)
+    factor = rng.normal(size=periods)
+    idiosyncratic = rng.normal(size=(periods, assets))
+    return (
+        mean
+        + np.sqrt(8.0) * factor[:, None] * mean
+        + 0.004 * idiosyncratic
+    )
+
+
+def test_mackinlay_pastor_mle_recovers_valid_positive_single_factor_covariance():
+    sample = _synthetic_mp_returns(seed=123, periods=180, assets=5)
+    fitted = mackinlay_pastor_mle(sample)
+    assert fitted["a"] > 0.0
+    assert fitted["sigma2"] > 0.0
+    assert np.isfinite(fitted["mean"]).all()
+    assert np.all(np.linalg.eigvalsh(fitted["covariance"]) > 0.0)
+
+
+def test_mackinlay_pastor_rolling_weights_are_causal_and_fully_invested():
+    sample = _synthetic_mp_returns(seed=7, periods=150, assets=4)
+    idx = pd.date_range("2000-01-31", periods=len(sample), freq="M")
+    returns = pd.DataFrame(sample, index=idx, columns=list("ABCD"))
+    weights = rolling_ro2f_weights_mp(returns, window=120)
+    first_valid = idx[119]
+    assert weights.loc[first_valid].sum() == pytest.approx(1.0, abs=1e-8)
+    changed = returns.copy()
+    changed.loc[idx[120]:] += 0.10
+    changed_weights = rolling_ro2f_weights_mp(changed, window=120)
+    assert changed_weights.loc[first_valid].to_numpy() == pytest.approx(
+        weights.loc[first_valid].to_numpy(), abs=1e-10
     )
