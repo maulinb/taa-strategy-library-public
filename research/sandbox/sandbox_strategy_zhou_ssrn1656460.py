@@ -658,43 +658,111 @@ def run_sensitivity(
 
 
 def main() -> None:
-    exact_candidates = [
+    crsp_candidates = [
+        os.path.join(ROOT, "data", "zhou_1656460_crsp_volatility_deciles.csv"),
+        os.path.join(
+            ROOT, "research", "sandbox", "data",
+            "zhou_1656460_crsp_volatility_deciles.csv",
+        ),
+    ]
+    supplied_candidates = [
         os.path.join(ROOT, "research", "sandbox", "data", "ssrn_1656460_daily.csv"),
         os.path.join(ROOT, "data", "ssrn_1656460_daily.csv"),
     ]
-    exact_path = next((p for p in exact_candidates if os.path.exists(p)), None)
-    proxy_path = os.path.join(ROOT, "research", "sandbox", "data", "ssrn_1656460_size_proxy.csv")
-    if exact_path is not None:
-        path = exact_path
-        source_label = "CRSP volatility-decile input supplied by user"
+    crsp_path = next((p for p in crsp_candidates if os.path.exists(p)), None)
+    supplied_path = next(
+        (p for p in supplied_candidates if os.path.exists(p)), None
+    )
+    proxy_path = os.path.join(
+        ROOT, "research", "sandbox", "data", "ssrn_1656460_size_proxy.csv"
+    )
+    if crsp_path is not None:
+        path = crsp_path
+        source_label = (
+            "CRSP equal-weighted NYSE/Amex volatility deciles; "
+            "licensed user-supplied stock extract"
+        )
+    elif supplied_path is not None:
+        path = supplied_path
+        source_label = "User-supplied primary volatility-decile panel"
     else:
         if not os.path.exists(proxy_path):
             from research.sandbox.prepare_zhou_ssrn1656460_size_proxy import main as build_proxy
             build_proxy()
         path = proxy_path
-        source_label = "Ken French value-weighted size-decile robustness proxy (not primary volatility deciles)"
+        source_label = (
+            "Ken French value-weighted size-decile robustness proxy "
+            "(not primary volatility deciles)"
+        )
     panel = pd.read_csv(path, parse_dates=["Date"]).set_index("Date")
     print("Loaded %s (%s rows)" % (path, len(panel)))
     print("SOURCE CLASSIFICATION: %s" % source_label)
     for decile in PAPER_DECILES:
+        crsp_price_col = f"{decile}_PRICE"
+        supplied_price_col = f"PRICE_{decile}"
         signal_price_col = (
-            f"PRICE_{decile}" if f"PRICE_{decile}" in panel.columns else decile
+            crsp_price_col
+            if crsp_price_col in panel.columns
+            else supplied_price_col
+            if supplied_price_col in panel.columns
+            else decile
         )
         print(
-            "\n%s\n%s"
-            % (decile, run_sensitivity(panel, decile, price_col=signal_price_col).round(4).to_string())
+            "\\n%s\\n%s"
+            % (
+                decile,
+                run_sensitivity(
+                    panel, decile, price_col=signal_price_col
+                ).round(4).to_string(),
+            )
         )
         if all(column in panel.columns for column in ["Mkt-RF", "SMB", "HML", "Mom"]):
-            print("\nFACTOR / HAC / COST DIAGNOSTICS: %s" % decile)
+            print("\\nFACTOR / HAC / COST DIAGNOSTICS: %s" % decile)
             print(
                 run_factor_sensitivity(
                     panel, decile, price_col=signal_price_col
                 ).round(4).to_string()
             )
-            print("\nSUBPERIOD DIAGNOSTICS (10-day MAP): %s" % decile)
+            print("\\nSUBPERIOD DIAGNOSTICS (10-day MAP): %s" % decile)
             print(
                 run_subperiod_sensitivity(
                     panel, decile, price_col=signal_price_col
+                ).round(4).to_string()
+            )
+            conditional_sets = {
+                "sentiment": ["SentimentChange"],
+                "default": ["DefaultSpread"],
+                "liquidity": ["Liquidity"],
+                "combined": [
+                    "SentimentChange",
+                    "DefaultSpread",
+                    "Liquidity",
+                    "NBER_Recession",
+                ],
+            }
+            for label, columns in conditional_sets.items():
+                if all(column in panel.columns for column in columns):
+                    print(
+                        "\\nCONDITIONAL FF3 %s: %s" % (label, decile)
+                    )
+                    print(
+                        run_conditional_factor_sensitivity(
+                            panel, columns, decile,
+                            price_col=signal_price_col,
+                        ).round(4).to_string()
+                    )
+            state_columns = [
+                column for column in ["NBER_Recession", "UpMarket"]
+                if column in panel.columns
+            ]
+            if "UpMarket" not in state_columns:
+                panel["UpMarket"] = lagged_up_market_dummy(panel["Mkt-RF"])
+                state_columns.append("UpMarket")
+            print("\\nSTATE-DEPENDENT FF3 (TABLE X): %s" % decile)
+            print(
+                run_state_factor_sensitivity(
+                    panel, state_columns, decile,
+                    price_col=signal_price_col,
                 ).round(4).to_string()
             )
 
