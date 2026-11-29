@@ -5,6 +5,9 @@ from research.sandbox.prepare_zhou_ssrn1656460_size_proxy import (
     PAPER_SIZE_RANK_TO_FRENCH_COLUMN,
     build_size_decile_proxy,
 )
+from research.sandbox.prepare_zhou_ssrn1656460_crsp_volatility_deciles import (
+    build_crsp_volatility_decile_panel,
+)
 
 
 def test_french_size_proxy_maps_largest_to_rank_one_and_smallest_to_rank_ten():
@@ -48,3 +51,114 @@ def test_size_proxy_rejects_missing_required_decile_column():
         assert "Missing size columns" in str(exc)
     else:
         raise AssertionError("Expected missing size-decile columns to fail loudly.")
+
+
+def _synthetic_crsp_inputs():
+    dates = pd.bdate_range("1962-07-02", "1964-12-31")
+    rng = np.arange(len(dates), dtype=float)
+    stock_rows = []
+    for stock_number in range(20):
+        permno = 10000 + stock_number
+        amplitude = 0.0005 * (stock_number + 1)
+        returns = amplitude * np.sin(0.37 * rng + stock_number * 0.1)
+        for date, ret in zip(dates, returns):
+            stock_rows.append(
+                {
+                    "permno": permno,
+                    "date": date,
+                    "ret": ret,
+                    "retx": ret - 0.00001,
+                    "exchcd": 1 if stock_number % 2 == 0 else 2,
+                    "shrcd": 10,
+                }
+            )
+    stocks = pd.DataFrame(stock_rows)
+    factor_dates = dates[dates >= pd.Timestamp("1963-07-01")]
+    factors = pd.DataFrame(
+        {
+            "RF": 0.01,
+            "Mkt-RF": 0.05,
+            "SMB": 0.02,
+            "HML": -0.01,
+            "Mom": 0.03,
+        },
+        index=factor_dates,
+    )
+    return stocks, factors
+
+
+def test_crsp_builder_forms_annual_equal_weighted_volatility_deciles():
+    stocks, factors = _synthetic_crsp_inputs()
+    panel, membership = build_crsp_volatility_decile_panel(
+        stocks,
+        factors,
+        start_date="1963-07-01",
+        end_date="1964-12-31",
+    )
+
+    first_year = membership.loc[membership["portfolio_year"] == 1963]
+    counts = first_year.groupby("decile")["permno"].count()
+    assert counts.to_dict() == {decile: 2 for decile in range(1, 11)}
+    mean_vol = first_year.groupby("decile")["volatility"].mean()
+    assert mean_vol.loc[1] < mean_vol.loc[10]
+    assert panel.index[0] == pd.Timestamp("1963-07-01")
+    assert panel.index[-1] == pd.Timestamp("1964-12-31")
+    assert "DECILE_1_PRICE" in panel
+    assert "DECILE_10" in panel
+    assert np.isclose(panel["Mkt-RF"].iloc[0], 0.0005)
+    assert np.isclose(panel["RF"].iloc[0], 1.0001)
+
+
+def test_crsp_builder_uses_prior_calendar_year_for_membership():
+    stocks, factors = _synthetic_crsp_inputs()
+    baseline, baseline_membership = build_crsp_volatility_decile_panel(
+        stocks,
+        factors,
+        start_date="1963-07-01",
+        end_date="1964-12-31",
+    )
+    changed = stocks.copy()
+    current_1963 = changed["date"].dt.year == 1963
+    changed.loc[current_1963, "ret"] = (
+        changed.loc[current_1963, "ret"] * 20.0
+    )
+    _, changed_membership = build_crsp_volatility_decile_panel(
+        changed,
+        factors,
+        start_date="1963-07-01",
+        end_date="1964-12-31",
+    )
+    base_1963 = baseline_membership.loc[
+        baseline_membership["portfolio_year"] == 1963,
+        ["permno", "decile"],
+    ].sort_values("permno")
+    changed_1963 = changed_membership.loc[
+        changed_membership["portfolio_year"] == 1963,
+        ["permno", "decile"],
+    ].sort_values("permno")
+    pd.testing.assert_frame_equal(base_1963.reset_index(drop=True), changed_1963.reset_index(drop=True))
+    assert not baseline.empty
+
+
+def test_crsp_builder_combines_delisting_returns_when_available():
+    stocks, factors = _synthetic_crsp_inputs()
+    date = pd.Timestamp("1963-07-02")
+    stock = stocks.loc[
+        (stocks["permno"] == 10000) & (stocks["date"] == date)
+    ].index[0]
+    stocks["dlret"] = np.nan
+    stocks.loc[stock, "dlret"] = -0.5
+    panel, membership = build_crsp_volatility_decile_panel(
+        stocks,
+        factors,
+        start_date="1963-07-01",
+        end_date="1963-07-10",
+    )
+    decile = int(
+        membership.loc[
+            (membership["portfolio_year"] == 1963)
+            & (membership["permno"] == 10000),
+            "decile",
+        ].iloc[0]
+    )
+    assert panel[f"DECILE_{decile}"].iloc[1] < panel[f"DECILE_{decile}_PRICE"].iloc[1]
