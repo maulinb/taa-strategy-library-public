@@ -1,0 +1,69 @@
+import numpy as np
+import pandas as pd
+
+from research.sandbox.run_zakamulin_softmax_sharpe_replication import (
+    STRATEGIES,
+    backtest_dataset,
+    build_all_decision_weights,
+)
+
+
+def _synthetic_monthly_data():
+    index = pd.date_range("1972-01-31", periods=48, freq="ME")
+    rng = np.random.default_rng(5539560)
+    market = pd.Series(rng.normal(0.006, 0.035, len(index)), index=index)
+    noise = rng.normal(0.0, 0.012, (len(index), 4))
+    excess = pd.DataFrame(
+        {
+            "A": 0.003 + 0.9 * market.to_numpy() + noise[:, 0],
+            "B": 0.002 + 0.7 * market.to_numpy() + noise[:, 1],
+            "C": 0.004 + 1.1 * market.to_numpy() + noise[:, 2],
+            "D": 0.001 + 0.5 * market.to_numpy() + noise[:, 3],
+        },
+        index=index,
+    )
+    risk_free = pd.Series(0.001, index=index)
+    return excess, market, risk_free
+
+
+def test_all_eight_rolling_allocators_are_long_only_and_fully_invested():
+    excess, market, _ = _synthetic_monthly_data()
+    weights = build_all_decision_weights(excess, market, window=12)
+    assert set(weights) == set(STRATEGIES)
+    for name, frame in weights.items():
+        valid = frame.dropna()
+        assert len(valid) == len(excess) - 11
+        assert np.all(valid.to_numpy() >= -1e-9), name
+        assert np.allclose(valid.sum(axis=1), 1.0, atol=1e-7), name
+
+
+def test_future_returns_do_not_change_prior_softmax_or_benchmark_decisions():
+    excess, market, _ = _synthetic_monthly_data()
+    original = build_all_decision_weights(excess, market, window=12)
+    cutoff = excess.index[30]
+    changed_excess = excess.copy()
+    changed_market = market.copy()
+    changed_excess.loc[cutoff:] = changed_excess.loc[cutoff:] + 0.25
+    changed_market.loc[cutoff:] = changed_market.loc[cutoff:] - 0.15
+    changed = build_all_decision_weights(changed_excess, changed_market, window=12)
+    for name in STRATEGIES:
+        pd.testing.assert_frame_equal(
+            original[name].loc[: excess.index[29]],
+            changed[name].loc[: excess.index[29]],
+        )
+
+
+def test_full_backtest_applies_decisions_one_month_later_and_reports_oos():
+    excess, market, risk_free = _synthetic_monthly_data()
+    total = excess.add(risk_free, axis=0)
+    results, decisions = backtest_dataset(
+        total,
+        risk_free,
+        market,
+        dataset_key="synthetic",
+        window=12,
+    )
+    assert set(results["strategy"]) == set(STRATEGIES)
+    assert results["observations"].eq(18).all()
+    assert np.isfinite(results["annualized_sharpe"]).all()
+    assert all(frame.loc["1973-06-30"].notna().all() for frame in decisions.values())
