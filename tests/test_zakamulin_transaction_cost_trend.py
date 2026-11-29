@@ -21,7 +21,7 @@ def test_sma_crossover_matches_fast_minus_slow_price_averages():
     idx = pd.date_range("2020-01-01", periods=40, freq="B")
     price = pd.Series(np.linspace(100.0, 120.0, len(idx)), index=idx)
     signal = sma_crossover_position(price, fast=5, slow=25)
-    expected = price.rolling(6).mean() > price.rolling(26).mean()
+    expected = price.rolling(5).mean() > price.rolling(25).mean()
     pd.testing.assert_series_equal(
         signal.dropna(), expected.loc[signal.notna()].astype(float).rename("position_signal")
     )
@@ -31,8 +31,8 @@ def test_sma_25_is_close_price_above_trailing_average():
     idx = pd.date_range("2020-01-01", periods=35, freq="B")
     price = pd.Series(np.linspace(100.0, 110.0, len(idx)), index=idx)
     signal = sma_position(price, 25)
-    assert signal.iloc[:25].isna().all()
-    assert signal.iloc[25:].eq(1.0).all()
+    assert signal.iloc[:24].isna().all()
+    assert signal.iloc[24:].eq(1.0).all()
 
 
 def test_execution_uses_prior_close_signal_and_charges_only_position_changes():
@@ -64,35 +64,28 @@ def test_backtest_grid_selects_only_allowed_fast_windows_and_reports_holdout():
     risky = pd.Series(0.0002 + 0.01 * np.sin(t / 17.0) + 0.004 * np.cos(t / 41.0), index=idx)
     rf = pd.Series(0.00005, index=idx)
     full, holdout = run_backtest_grid(risky, rf, costs=(0.0, 0.0025))
-    assert 4 <= len(full) <= 6
+    assert len(full) == 6
     assert len(holdout) == 2
     selected = full.loc[full["strategy"].str.startswith("sma_crossover"), "selected_fast_window"]
-    assert selected.isin(range(0, 14)).all()
-    assert holdout["training_selected_fast_window"].isin(range(0, 14)).all()
+    assert selected.isin(range(1, 14)).all()
+    assert holdout["training_selected_fast_window"].isin(range(1, 14)).all()
 
     price = build_price_index(risky)
     for tau in (0.0, 0.0025):
         full_scores = {}
         training_scores = {}
-        for fast in range(0, 14):
+        for fast in range(1, 14):
             result = apply_position_and_costs(risky, rf, sma_crossover_position(price, fast, 25), tau)
             full_scores[fast] = performance_stats(result["net_return"], rf)["excess_sharpe"]
             training = result.loc[:"1986-12-31", "net_return"]
             training_scores[fast] = performance_stats(training, rf.reindex(training.index))["excess_sharpe"]
         expected_full = max(full_scores, key=full_scores.get)
         expected_training = max(training_scores, key=training_scores.get)
-        selected_row = full.loc[
+        actual_full = full.loc[
             (full["cost"] == tau)
-            & full["strategy"].isin(["sma_25", "sma_crossover_1_25", "sma_crossover_2_25",
-                                     "sma_crossover_3_25", "sma_crossover_4_25",
-                                     "sma_crossover_5_25", "sma_crossover_6_25",
-                                     "sma_crossover_7_25", "sma_crossover_8_25",
-                                     "sma_crossover_9_25", "sma_crossover_10_25",
-                                     "sma_crossover_11_25", "sma_crossover_12_25",
-                                     "sma_crossover_13_25"])
-            & full["selection_sample"].eq("full_1952_2021")
-        ]
-        actual_full = int(selected_row["selected_fast_window"].dropna().iloc[0])
+            & full["strategy"].str.startswith("sma_crossover"),
+            "selected_fast_window",
+        ].iloc[0]
         actual_training = holdout.loc[holdout["cost"] == tau, "training_selected_fast_window"].iloc[0]
         assert actual_full == expected_full
         assert actual_training == expected_training
@@ -130,13 +123,14 @@ def test_daily_return_moments_match_table_one_annualization():
     assert np.isclose(moments["excess_kurtosis"], values.kurt())
 
 
-def test_s_zero_crossover_is_exactly_the_25_return_sma():
-    idx = pd.date_range("2020-01-01", periods=40, freq="B")
-    price = pd.Series(np.linspace(100.0, 120.0, len(idx)), index=idx)
-    pd.testing.assert_series_equal(
-        sma_crossover_position(price, fast=0, slow=25),
-        sma_position(price, window=25),
-    )
+def test_smac_1_25_is_the_25_day_sma_and_smac_7_25_peaks_at_lag_six():
+    baseline = smac_return_weights(fast=1, slow=25)
+    lags = np.arange(24, dtype=float)
+    expected = (24.0 - lags) / 25.0
+    expected /= expected.sum()
+    assert np.allclose(baseline, expected)
+    crossover = smac_return_weights(fast=7, slow=25)
+    assert int(np.argmax(crossover)) == 6
 
 
 def test_one_way_transaction_cost_is_subtracted_additively_on_reversal():
@@ -171,9 +165,9 @@ def test_sine_weights_are_analytical_minimum_cost_solution_for_iid_returns():
 
 def test_smac_return_weights_match_paper_return_weight_equation():
     weights = smac_return_weights(fast=7, slow=25)
-    lags = np.arange(25, dtype=float)
-    expected = (25.0 - lags) / 26.0
-    expected[:7] -= (7.0 - lags[:7]) / 8.0
+    lags = np.arange(24, dtype=float)
+    expected = (24.0 - lags) / 25.0
+    expected[:6] -= (6.0 - lags[:6]) / 7.0
     expected /= expected.sum()
     assert np.allclose(weights, expected)
     assert np.isclose(weights.sum(), 1.0)
@@ -192,7 +186,7 @@ def test_theoretical_cost_metrics_include_reversal_probability_and_cost_variance
 
 def test_theoretical_smac_search_reports_one_selected_fast_window_per_cost():
     grid = theoretical_smac_grid(costs=(0.0, 0.0025, 0.01))
-    assert set(grid["fast_return_window"]) == set(range(14))
+    assert set(grid["fast_return_window"]) == set(range(1, 14))
     selected = grid.loc[grid["is_optimal"]].groupby("cost").size()
     assert selected.eq(1).all()
 
