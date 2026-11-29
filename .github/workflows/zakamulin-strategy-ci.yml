@@ -35,7 +35,7 @@ on:
       - "data/pull_french_softmax_monthly.py"
       - "tests/test_french_softmax_monthly.py"
       - "research/sandbox/zakamulin_momentum_augmented_volatility.py"
-      - "tests/test_zakamulin_momentum_augmented_volatility.py"
+      - "tests/test_zakamulin_7116239.py"
       - "data/pull_french_7116239_daily.py"
       - ".github/workflows/zakamulin-strategy-ci.yml"
   pull_request:
@@ -71,7 +71,7 @@ on:
       - "data/pull_french_softmax_monthly.py"
       - "tests/test_french_softmax_monthly.py"
       - "research/sandbox/zakamulin_momentum_augmented_volatility.py"
-      - "tests/test_zakamulin_momentum_augmented_volatility.py"
+      - "tests/test_zakamulin_7116239.py"
       - "data/pull_french_7116239_daily.py"
       - ".github/workflows/zakamulin-strategy-ci.yml"
 
@@ -129,4 +129,4 @@ jobs:
             tests/test_zakamulin_optimal_ema_markov.py \
             tests/test_zakamulin_softmax_sharpe.py \
             tests/test_french_softmax_monthly.py \
-            tests/test_zakamulin_momentum_augmented_volatility.py
+            tests/test_zakamulin_7116239.py
