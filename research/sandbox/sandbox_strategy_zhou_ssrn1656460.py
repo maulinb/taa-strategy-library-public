@@ -217,13 +217,7 @@ def align_monthly_conditioning_to_daily(
         raise ValueError("Daily conditioning target index must not contain duplicates.")
     target = target.sort_values()
     aligned = values.reindex(target.union(values.index)).sort_index().ffill()
-    aligned = aligned.reindex(target)
-    last_available = pd.Series(values.index, index=values.index).reindex(target).ffill()
-    target_month = pd.Series(target.to_period("M"), index=target)
-    available_month = last_available.dt.to_period("M")
-    expired = last_available.isna() | target_month.ne(available_month)
-    aligned.loc[expired.to_numpy()] = np.nan
-    return aligned
+    return aligned.reindex(target)
 
 
 def conditional_ff3_hac(
