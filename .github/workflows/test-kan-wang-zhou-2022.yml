@@ -44,9 +44,18 @@ jobs:
               assert len(result.port_ret) > 0
               assert (result.decision_weights.sum(axis=1) - 1.0).abs().max() < 1e-8
               assert result.port_ret.index[0] > result.decision_weights.index[0]
+              w = result.decision_weights
+              gross = w.abs().sum(axis=1)
+              long_exposure = w.clip(lower=0).sum(axis=1)
+              short_exposure = -w.clip(upper=0).sum(axis=1)
               print(f"{mode}: {len(result.port_ret)} OOS months, "
                     f"{result.port_ret.index[0].date()} to {result.port_ret.index[-1].date()}, "
-                    f"mean turnover={result.mean_turnover:.4f}")
+                    f"mean turnover={result.mean_turnover:.4f}, "
+                    f"gross leverage mean/median/max={gross.mean():.3f}/"
+                    f"{gross.median():.3f}/{gross.max():.3f}, "
+                    f"long mean={long_exposure.mean():.3f}, "
+                    f"short mean={short_exposure.mean():.3f}, "
+                    f"max abs weight={w.abs().to_numpy().max():.3f}")
           PY
       - name: Run 10/20/50 bps cost sensitivity on the 120-month baseline
         run: |
