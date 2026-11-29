@@ -183,7 +183,7 @@ def unified_shrinkage_weights(
 
     if method in {"mean", "weight"}:
         if t <= n:
-            raise ValueError(f"{method} shrinkage requires T>N because it uses the unregularized sample covariance")
+            raise ValueError(f"{method} shrinkage requires N < T because it uses the unregularized sample covariance")
         one = np.ones(n)
         try:
             inv_mu = np.linalg.solve(sigma, mu)
