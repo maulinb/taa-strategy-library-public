@@ -581,7 +581,7 @@ def build_empirical_nb4_weights(
     return weights, phi, rho, stats
 
 
-def run_us_paper_nb4_oos() -> tuple[pd.DataFrame, pd.DataFrame]:
+def run_us_paper_nb4_oos() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Apply paper-table-calibrated NB(4) weights, frozen over U.S. 1975-2020 OOS."""
     panel = load_us_monthly_market_history()
     oos = panel.loc["1975-01-31":"2020-12-31"]
@@ -603,15 +603,23 @@ def run_us_paper_nb4_oos() -> tuple[pd.DataFrame, pd.DataFrame]:
 
     for objective in ("sharpe", "alpha"):
         weights, phi, _, fit_stats = build_empirical_nb4_weights(objective=objective)
+        # The scale of the linear trend indicator is immaterial. Normalize its
+        # first weight to the first AR coefficient so the plotted shape is comparable.
+        scale = float(phi[0] / weights[0]) if abs(weights[0]) > 1e-14 else 1.0
+        normalized_weights = weights * scale
         strategies[f"NB4_optimal_{objective}"] = apply_monthly_weight_rule(
-            panel["market_return"], panel["risk_free_return"], weights[:30]
+            panel["market_return"], panel["risk_free_return"], normalized_weights[:30]
         ).reindex(oos.index)
-        for lag, (weight, coefficient) in enumerate(zip(weights[:30], phi[:30], strict=True)):
+        for lag, (weight, raw_weight, coefficient) in enumerate(
+            zip(normalized_weights[:30], weights[:30], phi[:30], strict=True)
+        ):
             weight_rows.append(
                 {
                     "objective": objective,
                     "lag": lag,
                     "optimal_weight": float(weight),
+                    "raw_optimizer_weight": float(raw_weight),
+                    "normalization_scale": scale,
                     "ar_coefficient": float(coefficient),
                     "theoretical_training_sharpe": fit_stats["sharpe"],
                     "theoretical_training_alpha": fit_stats["alpha"],
@@ -619,11 +627,12 @@ def run_us_paper_nb4_oos() -> tuple[pd.DataFrame, pd.DataFrame]:
                 }
             )
 
+    returns_frame = pd.DataFrame(strategies).reindex(oos.index)
     rows = [
         {"strategy": name, **monthly_performance_stats(values, oos["risk_free_return"])}
         for name, values in strategies.items()
     ]
-    return pd.DataFrame(rows), pd.DataFrame(weight_rows)
+    return pd.DataFrame(rows), pd.DataFrame(weight_rows), returns_frame
 
 
 def build_paper_variants(
@@ -658,6 +667,72 @@ def build_paper_variants(
     return pd.DataFrame(rows)
 
 
+def jobson_korkie_memmel_test(
+    strategy_returns: pd.Series,
+    benchmark_returns: pd.Series,
+    risk_free: pd.Series,
+) -> dict[str, float | int]:
+    """One-sided Jobson-Korkie Sharpe test with Memmel correction."""
+    from scipy.stats import norm
+
+    paired = pd.concat(
+        [
+            strategy_returns.rename("strategy"),
+            benchmark_returns.rename("benchmark"),
+            risk_free.rename("rf"),
+        ],
+        axis=1,
+    ).dropna()
+    n = len(paired)
+    if n < 3:
+        raise ValueError("At least three paired monthly returns are required.")
+    s1 = float((paired["strategy"] - paired["rf"]).mean() / paired["strategy"].std(ddof=1))
+    s2 = float((paired["benchmark"] - paired["rf"]).mean() / paired["benchmark"].std(ddof=1))
+    rho = float(paired["strategy"].corr(paired["benchmark"]))
+    variance = (
+        2.0 * (1.0 - rho)
+        + 0.5 * (s1**2 + s2**2 - 2.0 * rho**2 * s1 * s2)
+    ) / n
+    z_stat = (s1 - s2) / np.sqrt(variance) if variance > 0 else float("nan")
+    return {
+        "observations": n,
+        "strategy_monthly_sharpe": s1,
+        "benchmark_monthly_sharpe": s2,
+        "return_correlation": rho,
+        "z_statistic": float(z_stat),
+        "one_sided_p_value": float(norm.sf(z_stat)),
+    }
+
+
+def run_us_paper_nb4_sharpe_tests(
+    strategy_returns: pd.DataFrame,
+    risk_free: pd.Series,
+) -> pd.DataFrame:
+    """Reproduce the U.S. individual/pairwise Sharpe tests in Tables 5-6."""
+    comparisons = [
+        ("NB4_optimal_sharpe", "buy_hold"),
+        ("10_month_SMA", "buy_hold"),
+        ("12_month_momentum", "buy_hold"),
+        ("NB4_optimal_sharpe", "12_month_momentum"),
+        ("NB4_optimal_sharpe", "10_month_SMA"),
+        ("10_month_SMA", "12_month_momentum"),
+    ]
+    rows = []
+    for strategy, benchmark in comparisons:
+        rows.append(
+            {
+                "strategy": strategy,
+                "benchmark": benchmark,
+                **jobson_korkie_memmel_test(
+                    strategy_returns[strategy],
+                    strategy_returns[benchmark],
+                    risk_free,
+                ),
+            }
+        )
+    return pd.DataFrame(rows)
+
+
 def main() -> None:
     """Run theoretical variants and the frozen-weight U.S. empirical OOS test."""
     output = build_paper_variants()
@@ -676,9 +751,13 @@ def main() -> None:
     acf_scores.to_csv(results_dir / "zakamulin_4217513_us_acf_diagnostic.csv", index=False)
     acf_weights.to_csv(results_dir / "zakamulin_4217513_us_acf_diagnostic_weights.csv", index=False)
 
-    us_scores, us_weights = run_us_paper_nb4_oos()
+    us_scores, us_weights, us_returns = run_us_paper_nb4_oos()
     us_scores.to_csv(results_dir / "zakamulin_4217513_us_oos.csv", index=False)
     us_weights.to_csv(results_dir / "zakamulin_4217513_us_oos_weights.csv", index=False)
+    us_returns.to_csv(results_dir / "zakamulin_4217513_us_oos_returns.csv", index_label="Date")
+    rf_oos = load_us_monthly_market_history().loc[us_returns.index, "risk_free_return"]
+    sharpe_tests = run_us_paper_nb4_sharpe_tests(us_returns, rf_oos)
+    sharpe_tests.to_csv(results_dir / "zakamulin_4217513_us_oos_sharpe_tests.csv", index=False)
     print("U.S. paper-table NB(4) reconstruction: fixed Table 2/3 parameters, frozen OOS 1975-2020")
     print(us_scores.to_string(index=False, float_format=lambda value: f"{value:.6f}"))
     print("Raw empirical-ACF optimizer retained as a diagnostic, not the paper's NB(4) model")
