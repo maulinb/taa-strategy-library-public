@@ -74,3 +74,28 @@ High-priority second candidate. Full-text formulas and timing are verified. A sa
 ## Full-text correction (2026-11-28)
 
 The actual 33-page PDF has now been extracted and read. The paper's exact Sharpe-optimal regime score is `m_s/q_s`, where `m_s=E[r|s]` and `q_s=E[r^2|s]` is the conditional second moment (not standard deviation or variance). Normalize scores by the largest positive score and lower-clip the normalized result at -1: `w_s=max((mhat_s/qhat_s)/max_j(mhat_j/qhat_j), -1)`. The 2-state detector is the sign of trailing 12-month cumulative excess return. The 4-state detector combines trailing 12-month sign (slow) and trailing 1-month sign (fast). Reported experiments estimate weights in fixed training windows and hold them fixed OOS; e.g. U.S. market training 1926-07 through 1968-12, OOS from 1969-01. The existing library's `abs(mean)/std` score and monthly expanding update are not the paper's reported estimator/protocol. See [four-paper full-text audit](zakamulin_four_papers_fulltext_audit_20261128.md).
+
+
+## Paper-faithful U.S. market replication — 2026-11-28
+
+A separate single-market replication now targets the paper's principal U.S. market experiments (Tables 2 and 5), rather than relying only on the 48-industry extension above.
+
+- Implementation: `research/sandbox/zakamulin_regime_optimal_market.py`; tests: `tests/test_zakamulin_regime_optimal_market.py`; workflow: `.github/workflows/zakamulin-6376479-market.yml`.
+- Data: Kenneth French **FF3** monthly market excess return and RF, July 1926–December 2025. FF5 was initially used, but its history begins too late for the paper's training window; both 6376479 and 4217513 were switched to FF3.
+- Method: the paper's 12-month cumulative excess-return two-state detector; four-state detector combining 12-month and 1-month signs; regime exposures from conditional mean / conditional second moment; training cutoffs every five years from 1968 through 2003; weights held fixed out of sample.
+- Sharpe convention: the paper defines the strategy return as a weighted **excess return**, so its Sharpe denominator is the standard deviation of that excess return. The DSM fit and reported Sharpe were corrected to use this convention.
+- Focused tests and empirical backtest passed in workflow run `46207035421` (commit `f60be9160205344bffdb4586c4e2e510926a9f44`); artifact `zakamulin-6376479-us-market-results`.
+
+**1968 training-cutoff comparison (paper vs current replication):**
+
+| Metric | Paper 2-state | Current 2-state | Paper 4-state | Current 4-state |
+|---|---:|---:|---:|---:|
+| OPT Bull weight | 1.00 | 1.00 | 1.00 | 1.00 |
+| OPT Correction weight | — | — | 0.61 | 0.633 |
+| OPT Bear weight | 0.05 | 0.100 | 0.01 | -0.012 |
+| OPT Rebound weight | — | — | 0.09 | 0.175 |
+| OPT OOS Sharpe | 0.559 | 0.502 | 0.625 | 0.572 |
+| Benchmark | TSM 0.413 | TSM 0.300 | DSM 0.504 | DSM 0.449 |
+
+The four-state exposure estimates are directionally close to the paper's reported weights, but the OOS Sharpe ratios are materially lower; the two-state Bear exposure also differs. This is **not yet an exact empirical replication**. Next checks are the precise market-data vintage/series, trailing-return convention and date alignment, and the paper's exact benchmark/Sharpe calculation. Do not tune weights to force the published table.
+
