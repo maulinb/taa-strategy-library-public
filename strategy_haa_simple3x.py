@@ -4,6 +4,41 @@
 Signal on unlevered SPY and TIP; hold UPRO only when both 13612U scores
 are positive. Defensive holdings remain unleveraged IEF/BIL. No synthetic
 UPRO history is added.
+
+
+SOURCE:
+  BestFolio HAA-Simple 3x implementation (2026): TIP and SPY
+  13612U momentum gates, UPRO risk-on execution, and unleveraged
+  IEF/BIL defense. Uses actual UPRO history only.
+
+ALGORITHM INTUITION:
+  When both TIP and SPY 13612U momentum are positive, hold UPRO.
+  Otherwise hold the stronger positive-momentum defensive asset,
+  falling back to BIL when neither defensive asset is positive.
+
+WHEN IT WORKS / WHEN IT DOESN'T:
+  The rule can magnify sustained S&P 500 advances, but UPRO also
+  magnifies rapid equity losses and daily-reset volatility drag.
+  Its inception date limits the honest live-ETF backtest window.
+  No local performance claim is made here.
+
+PAPER-UNIQUE ITEMS:
+  SPY remains the signal asset while UPRO is the execution asset.
+  Defensive IEF/BIL holdings are not leveraged. Do not use UPRO
+  itself to calculate the momentum gate.
+
+DRAWDOWN ANATOMY:
+  Not yet measured on the repository's official daily panel.
+  Use actual UPRO adjusted closes; do not create synthetic history.
+
+WHERE TO FIND RESULTS:
+  Rules: docs/specs/strategy_haa_simple3x.md.
+  Implementation: strategy_haa_simple3x.py.
+  Unit tests: tests/test_haa_simple3x.py.
+
+MAINTENANCE NOTE:
+  Keep signal and holding tickers separate, preserve the month-end
+  gate and next-period execution, and update docs with any changes.
 """
 from strategy_haa3 import HybridAssetAllocation
 
