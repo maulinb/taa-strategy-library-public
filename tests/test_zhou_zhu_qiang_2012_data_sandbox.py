@@ -1,4 +1,6 @@
 import tempfile
+
+import numpy as np
 import unittest
 from pathlib import Path
 
