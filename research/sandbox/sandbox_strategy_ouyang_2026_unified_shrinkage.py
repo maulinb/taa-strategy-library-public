@@ -233,9 +233,10 @@ def unified_shrinkage_weights(
             )
             weights = inv_mu + lam3 / n
     else:
-        lam1, covariance_score = _select_covariance_lambda(
-            mu, sigma, t, grid_size=covariance_grid_size
-        )
+        if method in {"covariance", "unified_cov", "unified_cov_raw"}:
+            lam1, covariance_score = _select_covariance_lambda(
+                mu, sigma, t, grid_size=covariance_grid_size
+            )
         if method == "covariance":
             zeta = _lambda_components(mu, sigma, lam1, t)[2]
             weights = np.linalg.solve(sigma + lam1 * np.eye(n), mu)
@@ -274,6 +275,9 @@ def unified_shrinkage_weights(
                     )
                 else:
                     lam1 = float(np.exp(log_grid[best]))
+                # Keep the covariance-only diagnostic tied to the lambda_1
+                # actually selected by the full Unified objective.
+                covariance_score = _covariance_objective(mu, sigma, lam1, t)
             # Unified-Cov uses the covariance-only lambda selected by Eq. (28).
             m, k, zeta = _lambda_components(mu, sigma, lam1, t)
             try:
