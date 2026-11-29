@@ -16,6 +16,7 @@ from research.sandbox.sandbox_strategy_kan_wang_zhou_2022 import (
     apply_transaction_costs,
     paper_rebalance_turnover,
     rolling_ro2f_weights,
+    rolling_ro2f_weights_lw2004,
 )
 from result import AlgoResult
 
@@ -42,6 +43,17 @@ KAN_WANG_ZHOU_2022_MODES = {
     }
     for window in (120, 240, 360, 480, 600)
 }
+for _window in (120, 240, 360, 480, 600):
+    KAN_WANG_ZHOU_2022_MODES[f"kwz_lw2004_q_h{_window}"] = {
+        "label": f"Kan-Wang-Zhou (2022) optimal combining + Ledoit-Wolf 2004, h={_window}",
+        "window": _window,
+        "risk_aversion": 3.0,
+        "covariance_estimator": "lw2004",
+        "citation": (
+            "Kan, Wang & Zhou (2022), Eqs. (33)-(37), (43); Ledoit-Wolf (2004) "
+            "linear shrinkage covariance with KWZ optimal combining coefficient."
+        ),
+    }
 MODE_REGISTRY = KAN_WANG_ZHOU_2022_MODES
 MODES = {"KanWangZhou2022": list(MODE_REGISTRY)}
 
@@ -101,7 +113,12 @@ class KanWangZhou2022(Algo):
 
     def run(self, price_df=None):
         total, excess, rf = load_paper_returns()
-        weights = rolling_ro2f_weights(
+        weight_builder = (
+            rolling_ro2f_weights_lw2004
+            if self.config.get("covariance_estimator") == "lw2004"
+            else rolling_ro2f_weights
+        )
+        weights = weight_builder(
             excess,
             window=self.config["window"],
             risk_aversion=self.config["risk_aversion"],
