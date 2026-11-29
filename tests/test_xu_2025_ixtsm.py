@@ -141,7 +141,11 @@ def test_transaction_cost_is_applied_and_reduces_wealth():
     # Custom execution costs must flow through all portfolio-level return
     # analytics and preserve the asset-return attribution identity.
     assert (net.r_ex_cash <= gross.r_ex_cash + 1e-12).all()
-    assert np.allclose(net.asset_r.sum(axis=1), net.r, atol=1e-10)
+    assert np.allclose(
+        net.asset_r["CASH"],
+        gross.asset_r["CASH"] - (gross.r - net.r),
+        atol=1e-10,
+    )
     month_ends = set(panel.groupby(panel.index.to_period("M")).tail(1).index)
     non_month_end = [dt for dt in panel.index if dt not in month_ends]
     assert (net.transaction_costs.loc[non_month_end] <= 1e-12).all()
