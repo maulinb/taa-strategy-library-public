@@ -52,6 +52,8 @@ DRAWDOWN ANATOMY:
 WHERE TO FIND RESULTS:
   Sandbox implementation: research/sandbox/sandbox_strategy_haa_rsst.py
   Sandbox tests: tests/test_haa_rsst_sandbox.py
+  Live comparison runner: research/sandbox/run_haa_rsst_backtest.py
+  Live metrics output (generated locally): research/sandbox/haa_rsst_live_metrics.json
   Performance validation and paper-map entry are pending promotion review.
 
 MAINTENANCE NOTE FOR AI AGENTS:
