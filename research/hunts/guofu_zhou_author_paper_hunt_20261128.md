@@ -34,22 +34,21 @@ This is not Valeriy Zakamulin. Do not attribute Zakamulin's moving-average paper
 - Label each result as strict replication, close replication, or rule reconstruction. Never call a proxy-data result a paper replication without matching the paper's data and published tables.
 - For every candidate, first extract exact rules and data requirements, then implement, test timing/no-lookahead, run paper-period validation, and only then run broader SPY/ETF robustness experiments.
 
-## First implementation sequence
-1. Recheck SSRN 5511318 implementation and its unresolved validation items; do not duplicate it.
-2. Review SSRN 2407199 and SSRN 1656460 for the next two implementable candidates.
-3. Implement the highest-fidelity candidate first in `research/sandbox/sandbox_strategy_zhou_*.py`, with a dedicated test file and report.
-4. Add the remaining papers incrementally, committing each completed source/rule-sheet/code/test/report unit to `main`.
+## Current implementation sequence
+
+1. **SSRN 5511318:** source rules and code audit complete; 19 focused tests and the proxy backtest passed. Table 2 replication remains unresolved because same-day equation scoring is much too strong and causal-next results still differ from the paper.
+2. **SSRN 1656460:** TM/HM regressions and subperiod diagnostics implemented; 19 focused tests, French size-proxy build, and proxy backtest passed. The primary CRSP volatility-decile dataset is still the blocker.
+3. **SSRN 2407199:** the 15% stop-loss adaptation is already represented in the SLMOM sandbox; only pursue a separate implementation if the original CRSP portfolio construction can be matched.
+4. Continue the remaining distinct candidates only after source PDF, exact rule sheet, data requirements, and implementation status are reconciled. Keep all new work on `main`.
 
 ## Current SSRN 5511318 audit status
 
-- The 64-page November 2026 paper text is present at `research/paper_text/ssrn-5511318.txt`; the PDF is `docs/literature/ssrn-5511318.pdf`.
-- The S&P 500 sandbox implementation and tests are already on `main`: `research/sandbox/sandbox_strategy_ssrn5511318.py` and `tests/test_ssrn5511318_sandbox.py`.
-- An equation-referenced rule sheet is now at `docs/research/han_liu_xu_zhou_2026_sharpe_ratio_timing_rule_sheet.md`.
-- The backtest workflow now runs from `main`, not the stale research branch.
-- The implementation now includes the December 31, 1964 anchor close plus full January–December 1965 lookback history for the first January 1966 training signal, filters incomplete training months, and reports both the paper's same-day equation convention and the repository's causal next-session convention.
-- Remaining validation: original S&P return-series match, maximum-drawdown definition, volatility-timing benchmark threshold, and CRSP/French portfolio robustness. No new performance results are claimed until the main-branch backtest completes.
-
-The current S&P implementation is a **rule reconstruction using Yahoo/French public data**, not yet a verified paper replication. Continue auditing it before moving to the next candidate paper.
+- Source PDF: `docs/literature/ssrn-5511318.pdf`; extracted text: `research/paper_text/ssrn-5511318.txt`.
+- Code/tests: `research/sandbox/sandbox_strategy_ssrn5511318.py`, `tests/test_ssrn5511318_sandbox.py`; equation-referenced rule sheet: `docs/research/han_liu_xu_zhou_2026_sharpe_ratio_timing_rule_sheet.md`.
+- Focused workflow [46227322553](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46227322553) passed 19 tests and completed the five-year walk-forward proxy backtest.
+- A monthly boundary timing fix now separates paper-equation same-day scoring from causal next-session execution. The paper-equation path changes the gate on the first trading day of the new month; the causal close-decision path sets it at the prior close.
+- Table 2 is not reproduced. On the proxy, same-day equation stop/stop-reentry Sharpe ratios are 1.335/2.534, while causal-next Sharpe ratios are 0.358/0.341. Neither matches the paper's 0.47/0.57. Do not present either as a verified paper result.
+- Remaining: obtain the original S&P/RF return series and resolve stop-day/reentry-day return attribution from Eqs. (37)–(40). The current implementation remains a rule reconstruction, not a numerical replication.
 
 ## 2026-11-29 continuation log — direct commits to main
 
