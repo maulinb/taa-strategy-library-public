@@ -553,7 +553,6 @@ def run_us_empirical_oos() -> tuple[pd.DataFrame, pd.DataFrame]:
 
 
 def build_empirical_nb4_weights(
-    objective: str = "sharpe",
     ar_order: int = 100,
     n_weights: int = 30,
     parameters: RegimeParameters = PAPER_EMPIRICAL_NB4_PARAMETERS,
@@ -601,31 +600,29 @@ def run_us_paper_nb4_oos() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
         + (1.0 - mom_signal.shift(1).reindex(oos.index)) * oos["risk_free_return"]
     )
 
-    for objective in ("sharpe", "alpha"):
-        weights, phi, _, fit_stats = build_empirical_nb4_weights(objective=objective)
-        # The scale of the linear trend indicator is immaterial. Normalize its
-        # first weight to the first AR coefficient so the plotted shape is comparable.
-        scale = float(phi[0] / weights[0]) if abs(weights[0]) > 1e-14 else 1.0
-        normalized_weights = weights * scale
-        strategies[f"NB4_optimal_{objective}"] = apply_monthly_weight_rule(
-            panel["market_return"], panel["risk_free_return"], normalized_weights[:30]
-        ).reindex(oos.index)
-        for lag, (weight, raw_weight, coefficient) in enumerate(
-            zip(normalized_weights[:30], weights[:30], phi[:30], strict=True)
-        ):
-            weight_rows.append(
-                {
-                    "objective": objective,
-                    "lag": lag,
-                    "optimal_weight": float(weight),
-                    "raw_optimizer_weight": float(raw_weight),
-                    "normalization_scale": scale,
-                    "ar_coefficient": float(coefficient),
-                    "theoretical_training_sharpe": fit_stats["sharpe"],
-                    "theoretical_training_alpha": fit_stats["alpha"],
-                    "parameter_source": "paper_tables_2_and_3",
-                }
-            )
+    weights, phi, _, fit_stats = build_empirical_nb4_weights()
+    # The paper's empirical NB(4) indicator uses the first 30 implied AR
+    # coefficients. Positive scaling does not change the long/cash sign rule.
+    scale = float(phi[0] / weights[0]) if abs(weights[0]) > 1e-14 else 1.0
+    normalized_weights = weights * scale
+    strategies["NB4_optimal"] = apply_monthly_weight_rule(
+        panel["market_return"], panel["risk_free_return"], normalized_weights[:30]
+    ).reindex(oos.index)
+    for lag, (weight, coefficient) in enumerate(
+        zip(normalized_weights[:30], phi[:30], strict=True)
+    ):
+        weight_rows.append(
+            {
+                "objective": "model_implied_AR",
+                "lag": lag,
+                "optimal_weight": float(weight),
+                "ar_coefficient": float(coefficient),
+                "normalization_scale": scale,
+                "theoretical_training_sharpe": fit_stats["sharpe"],
+                "theoretical_training_alpha": fit_stats["alpha"],
+                "parameter_source": "paper_tables_2_and_3",
+            }
+        )
 
     returns_frame = pd.DataFrame(strategies).reindex(oos.index)
     rows = [
