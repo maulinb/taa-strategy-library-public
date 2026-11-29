@@ -7,7 +7,7 @@
 ## Data and method
 
 - 11,707 daily observations, July 1, 1963–December 31, 2009 (11,706 usable MAP returns).
-- Ten Ken French **value-weighted size deciles**, not the paper's equal-weighted NYSE/Amex CRSP idiosyncratic-volatility deciles.
+- Ten Ken French **value-weighted size deciles**, not the paper's equal-weighted NYSE/Amex CRSP idiosyncratic-volatility deciles. Rank 1 maps to French Hi 10 (largest firms); rank 10 maps to Lo 10 (smallest firms).
 - Five MA lookbacks: 10, 20, 50, 100, 200 trading days.
 - Signals use prior-close information and the repository's single next-session execution lag.
 - MAP is the strategy's return difference from buy-and-hold for the relevant decile.
@@ -29,7 +29,7 @@
 | 9 | 30.46% | -60.56% | 2.031 | 15.02% | 13.14% | 1.143 |
 | 10 | 36.28% | -38.08% | 3.073 | 18.92% | 10.73% | 1.763 |
 
-The size-decile proxy displays a strong cross-sectional gradient: the MAP mean rises from -0.23% in the smallest size decile to 18.92% in the largest. This is not evidence that the paper's volatility-decile result has been reproduced; the sort variable and weighting scheme differ.
+The size-decile proxy displays a strong cross-sectional gradient: the MAP mean rises from -0.23% in the largest size decile (rank 1) to 18.92% in the smallest size decile (rank 10). This is not evidence that the paper's volatility-decile result has been reproduced; the sort variable and weighting scheme differ.
 
 ## 10-day factor and market-timing diagnostics
 
@@ -52,7 +52,7 @@ On this proxy, the HM up-market interaction is positive and statistically strong
 
 For the 10-day MAP, the highest size decile's annualized MAP mean was 22.82% in 1963–1986, 15.04% in 1986–2009, and 5.97% in 2004–2009. Its HM interaction was 0.314 (t=6.05), 0.132 (t=2.48), and -0.029 (t=-0.29), respectively. The recent subperiod does not show the earlier positive market-timing result.
 
-For the smallest size decile, the 10-day MAP mean was 6.15% in 1963–1986, -6.59% in 1986–2009, and -8.80% in 2004–2009. Again, this is a size-sorted proxy, not the source paper's volatility sort.
+For decile 1 (the largest firms), the 10-day MAP mean was 6.15% in 1963–1986, -6.59% in 1986–2009, and -8.80% in 2004–2009. Again, this is a size-sorted proxy, not the source paper's volatility sort.
 
 ## Interpretation and next gate
 
