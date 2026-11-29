@@ -636,9 +636,7 @@ def daily_strategy_returns(
         garch_refit_every,
         price_col=price_col,
     )
-    return portfolio_returns_from_weights(
-        data, targets, asset_col, transaction_cost_bps
-    )
+    return portfolio_returns_from_weights(data, targets, asset_col, transaction_cost_bps)
 
 
 def performance(
