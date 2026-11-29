@@ -425,8 +425,10 @@ def main() -> None:
         ),
         "status": "withheld_unverified_vintage",
         "reason": (
-            "Current NYU 2026 workbook is a revised low-frequency level "
-            "indicator; source README warns against computing changes from it."
+            "The published monthly change index is a principal component of "
+            "changes in six orthogonalized proxies, not a first difference of "
+            "the composite SENT/SENT_ORTH level. The current NYU workbook does "
+            "not provide a verified historical change-index vintage."
         ),
     }
     liquidity = parse_pastor_stambaugh_liquidity(payloads["liquidity"])
