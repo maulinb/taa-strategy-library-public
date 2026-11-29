@@ -3,7 +3,7 @@
 **Paper:** Jialin Ouyang, Han Tong, Ming Yuan, Guofu Zhou, and Jason Zhou, “Unified Shrinkage for High-Dimensional Portfolio Choice,” SSRN 6959079, 94 pages. Primary user-supplied PDF: `ssrn-6959079.pdf` (June 20, 2026 cover date; SSRN author page later records revision July 29, 2026).
 
 **Audit date:** 2026-11-29  
-**Status:** Primary source recovered; paper equations extracted; first sandbox estimator, rolling Algo wrapper, French 100-portfolio data builder, tests, and focused workflow committed. Validation is running; do not yet call the implementation fully validated or the empirical results replicated.
+**Status:** Primary source recovered; paper equations extracted; first sandbox estimator, rolling Algo wrapper, French 100-portfolio data builder, tests, and focused workflow committed. The first focused workflow reached Ruff and failed only because two files were not formatted; lint checks passed. Formatting has since been corrected and committed to main. The rerun triggered by those pushes is not yet confirmed; do not call the implementation test-validated or the empirical results replicated.
 
 ## Source recovery
 
@@ -39,4 +39,4 @@ The paper prescribes a positive one-dimensional `lambda_1` maximization but does
 
 ## Validation gate
 
-Focused workflow `46283709538` is the first dedicated run. It must complete successfully before the estimator is marked test-validated. Remaining gates: validate the two archive URLs and panel shapes, run rolling paper-window backtests for both U.S. panels at 0/10/20 bps, reconcile the paper's Table 4 Sharpe ratios and Table 5 maximum shorts, inspect turnover/weight stability, and document any vintage/convention differences. Do not claim strict paper replication until published tables are matched.
+Focused workflow `46283709538` failed at `ruff format --check` (both estimator and test file needed formatting); the actual `ruff check` step passed, and pytest was skipped. Formatting fixes are committed on main (`e5956781` estimator, `205ececd` tests). Confirm the new push-triggered workflow passes before marking the estimator test-validated. Remaining gates: validate the two archive URLs and panel shapes, run rolling paper-window backtests for both U.S. panels at 0/10/20 bps, reconcile the paper's Table 4 Sharpe ratios and Table 5 maximum shorts, inspect turnover/weight stability, and document any vintage/convention differences. Do not claim strict paper replication until published tables are matched.
