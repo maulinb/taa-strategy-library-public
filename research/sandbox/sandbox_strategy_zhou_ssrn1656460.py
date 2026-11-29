@@ -186,6 +186,37 @@ def hac_alpha(
     return result
 
 
+def align_monthly_conditioning_to_daily(
+    monthly: pd.Series | pd.DataFrame,
+    daily_index: pd.Index,
+    lag_months: int = 1,
+) -> pd.Series | pd.DataFrame:
+    """Make monthly predictors available only from a later calendar month.
+
+    Each monthly observation is assigned to the first calendar day of the
+    month after its observation month (or later, per lag_months), then
+    forward-filled onto the daily trading calendar. This conservative
+    availability mapping avoids using a month-end value during that same
+    month. The conditional regression helper subsequently applies its
+    additional one-trading-observation Z_(t-1) lag.
+    """
+    if not isinstance(lag_months, int) or lag_months < 1:
+        raise ValueError("lag_months must be an integer >= 1.")
+    values = monthly.copy()
+    values.index = pd.to_datetime(values.index)
+    if values.index.has_duplicates:
+        raise ValueError("Monthly conditioning index must not contain duplicates.")
+    if not values.index.is_monotonic_increasing:
+        values = values.sort_index()
+    available = values.index.to_period("M").to_timestamp(how="start")
+    available = available + pd.offsets.MonthBegin(lag_months)
+    values.index = available
+    values = values[~values.index.duplicated(keep="last")]
+    target = pd.DatetimeIndex(pd.to_datetime(daily_index)).sort_values()
+    aligned = values.reindex(target.union(values.index)).sort_index().ffill()
+    return aligned.reindex(target)
+
+
 def conditional_ff3_hac(
     dependent: pd.Series,
     ff3_factors: pd.DataFrame,
