@@ -120,3 +120,10 @@ Expanded the backtest beyond the initial four-strategy subset to include all sev
 - Extended the focused GitHub Actions workflow to run this experiment and upload `ouyang-2026-lambda-sensitivity` separately from the main U.S. grid artifact.
 - Commits: `5e4849c`, `6daf3a3`, `24fb295`, `1103a79`, `47bf946`, `7723509`.
 - This is an implementation and test-coverage extension only. The workflow must complete before claiming tests or empirical sensitivity results.
+
+## 2026-11-29 — International source discovery and downloader
+
+- The official Ken French Data Library now confirms all four regional 32-portfolio files for both constructions needed by the paper: Size/BM/OP and Size/OP/Investment. The page lists European, Japanese, Asia Pacific ex Japan, and North American panels under each construction. This resolves the earlier uncertainty about whether the exact regional panels are publicly listed.
+- Added `data/pull_french_ouyang_2026_international.py`. It discovers archive ZIP URLs dynamically from the official library's table rows (no guessed archive filenames), requires a unique matching ZIP, parses 32 monthly value-weighted portfolios, and validates the July 1990 start, date integrity, and missing values before writing caches.
+- Added a mocked HTML regression test for region/construction archive discovery and wired the eight-panel build plus 128-column assembly smoke checks into the focused Ouyang workflow.
+- The international downloader and workflow have not yet executed in CI. The archive parser assumptions (one ZIP link per matching table row and the shared monthly archive layout) remain pending live validation. No international performance statistics are claimed.
