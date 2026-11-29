@@ -260,13 +260,19 @@ class TestZhouSSRN1656460(unittest.TestCase):
         p["HML"] = rng.normal(0.0, 0.005, len(p))
         p["SentimentChange"] = rng.normal(0.0, 1.0, len(p))
         out = run_conditional_factor_sensitivity(
-            p, ["SentimentChange"], asset_col="DECILE_10"
+            p,
+            ["SentimentChange"],
+            asset_col="DECILE_10",
+            sample_start=str(p.index[300].date()),
+            sample_end=str(p.index[500].date()),
         )
         self.assertEqual(
             list(out.index.get_level_values("lookback")), list(PAPER_LOOKBACKS)
         )
         self.assertIn("z_mkt_SentimentChange_gamma", out.columns)
         self.assertTrue(np.isfinite(out["alpha_ann"]).all())
+        self.assertTrue((out["sample_start"] == p.index[300].date().isoformat()).all())
+        self.assertTrue((out["sample_end"] == p.index[500].date().isoformat()).all())
 
     def test_up_market_state_uses_only_prior_year_returns(self):
         idx = pd.bdate_range("2000-01-03", periods=600)
