@@ -90,6 +90,8 @@ jobs:
         run: python3 -m pytest tests/test_indicators.py -v
       - name: Literature-scan sandbox checks (PR #76)
         run: python3 -m pytest tests/test_litscan_20261108.py -v
+      - name: HAA + return-stacking sandbox tests
+        run: python3 -m pytest tests/test_haa_rsst_sandbox.py -v
 
   secrets:
     name: Secret scan (Gitleaks)
