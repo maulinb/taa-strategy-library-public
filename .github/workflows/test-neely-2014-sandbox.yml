@@ -1,0 +1,22 @@
+name: Neely 2014 PC-TECH sandbox
+on:
+  push:
+    paths:
+      - "research/sandbox/sandbox_strategy_neely_2014.py"
+      - "research/sandbox/prepare_neely_2014_data.py"
+      - "tests/test_neely_2014_sandbox.py"
+      - ".github/workflows/test-neely-2014-sandbox.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  focused-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install --upgrade pip
+      - run: python -m pip install numpy pandas scipy yfinance pyarrow tqdm numba
+      - run: python -m unittest tests.test_neely_2014_sandbox -v
