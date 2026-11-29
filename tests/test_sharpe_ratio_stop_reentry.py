@@ -73,6 +73,16 @@ def test_production_runner_uses_runner_prices_and_french_rf(monkeypatch):
     assert np.isclose(result.X.iloc[1]["CASH"], 1.001)
 
 
+def test_french_rf_cache_percent_values_are_converted_to_decimals(monkeypatch):
+    idx = pd.date_range("2021-01-04", periods=2, freq="B")
+    frame = pd.DataFrame({"RF": [0.10, -0.20]}, index=idx)
+    monkeypatch.setattr(m, "ensure_cache", lambda name: "mock-rf-cache.parquet")
+    monkeypatch.setattr(pd, "read_parquet", lambda path: frame)
+    rf = m._load_french_rf()
+    np.testing.assert_allclose(rf.to_numpy(), [0.001, -0.002])
+    assert rf.index.equals(idx)
+
+
 def test_required_data_is_declared():
     assert "^GSPC" in m.DATA_SOURCES["yahoo"]
     assert "french_rf_daily.parquet" in m.DATA_SOURCES["parquet"]
@@ -80,14 +90,6 @@ def test_required_data_is_declared():
 
 
 if __name__ == "__main__":
-    tests = [
-        test_registry_and_parameter_grids,
-        test_reentry_keeps_month_to_date_cumulative_return_during_cash_days,
-        test_daily_excess_returns_use_log_rf_and_market_returns,
-        test_production_runner_uses_runner_prices_and_french_rf,
-        test_required_data_is_declared,
-    ]
-    for test in tests:
-        test()
-        print(f"PASS {test.__name__}")
-    print("ALL SSRN 5511318 PRODUCTION TESTS PASSED")
+    import pytest
+
+    raise SystemExit(pytest.main([__file__, "-q"]))
