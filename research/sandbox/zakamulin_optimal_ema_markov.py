@@ -120,22 +120,24 @@ def estimate_parameters_from_states(
     if ddof not in (0, 1):
         raise ValueError("ddof must be 0 or 1.")
     r = pd.to_numeric(returns, errors="coerce").astype(float)
-    s = states.reindex(r.index)
-    valid = r.notna() & s.isin([bull_label, bear_label])
-    r, s = r.loc[valid], s.loc[valid]
-    if len(r) < 3:
+    state_labels = states.reindex(r.index)
+    valid = r.notna() & state_labels.isin([bull_label, bear_label])
+    if int(valid.sum()) < 3:
         raise ValueError("At least three valid labeled returns are required.")
-    if not s.isin([bull_label, bear_label]).all():
-        raise ValueError("States must use only the configured bull/bear labels.")
 
-    # Count only adjacent valid observations; never bridge missing months.
+    # Count only adjacent observations on the original calendar index; never
+    # bridge missing months when estimating state transitions.
     pair_mask = valid.iloc[:-1].to_numpy() & valid.iloc[1:].to_numpy()
     if isinstance(r.index, pd.DatetimeIndex):
         periods = r.index.to_period("M")
         consecutive = np.diff(periods.asi8) == 1
         pair_mask &= consecutive
-    prior_states = s.iloc[:-1].to_numpy()[pair_mask]
-    next_states = s.iloc[1:].to_numpy()[pair_mask]
+    prior_states = state_labels.iloc[:-1].to_numpy()[pair_mask]
+    next_states = state_labels.iloc[1:].to_numpy()[pair_mask]
+
+    # State moments use every valid return/label pair, while transition
+    # probabilities use only consecutive valid calendar observations.
+    r, s = r.loc[valid], state_labels.loc[valid]
     if len(prior_states) == 0:
         raise ValueError("No adjacent valid state observations for transition estimation.")
     transitions = pd.crosstab(prior_states, next_states).reindex(
