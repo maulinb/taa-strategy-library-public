@@ -14,19 +14,19 @@ from research.sandbox.sandbox_strategy_kan_wang_zhou_2022 import (
     mackinlay_pastor_mle,
     optimal_combining_coefficient,
     panel_reward_to_risk_timing_weights,
-    paper_rebalance_turnover,
     panel_volatility_timing_weights,
+    paper_rebalance_turnover,
     reward_to_risk_timing_weights,
-    volatility_timing_weights,
     risky_only_two_fund_weights,
     risky_only_two_fund_weights_with_covariance,
+    rolling_carhart_betas,
+    rolling_conditional_moments,
     rolling_ro2f_weights,
     rolling_ro2f_weights_lw2004,
     rolling_ro2f_weights_lw2017,
     rolling_ro2f_weights_mp,
-    rolling_carhart_betas,
-    rolling_conditional_moments,
     sample_psi_squared,
+    volatility_timing_weights,
 )
 
 
@@ -386,7 +386,7 @@ def test_rolling_carhart_betas_recover_known_factor_loadings_and_are_causal():
     changed_betas = rolling_carhart_betas(
         changed_returns, changed_factors, window=120
     )
-    for original, changed in zip(betas, changed_betas):
+    for original, changed in zip(betas, changed_betas, strict=True):
         assert changed.iloc[119].to_numpy() == pytest.approx(
             original.iloc[119].to_numpy(), abs=1e-12
         )
