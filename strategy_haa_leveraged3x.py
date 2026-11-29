@@ -111,7 +111,8 @@ class HAALeveraged3x(HybridAssetAllocation):
             **kwargs,
         )
         self.investable = sorted(set(
-            [HAA_3X_MAP.get(a, a) for a in self.base_offensive + self.base_defensive]
+            self.base_offensive + self.base_defensive
+            + [HAA_3X_MAP.get(a, a) for a in self.base_offensive + self.base_defensive]
         ))
         self.PANEL_UNIVERSE = set(self.full_universe) | set(self.investable)
 
@@ -119,9 +120,27 @@ class HAALeveraged3x(HybridAssetAllocation):
         base = super()._compute_monthly_weights_haa(prices_daily)
         out = pd.DataFrame(0.0, index=base.index, columns=self.investable)
         for date, row in base.iterrows():
-            for ticker, weight in _execute_3x(row).items():
+            available_map = {
+                asset: ticker for asset, ticker in HAA_3X_MAP.items()
+                if ticker in prices_daily.columns
+                and date in prices_daily.index
+                and pd.notna(prices_daily.at[date, ticker])
+            }
+            for ticker, weight in _execute_3x(row, available_map).items():
                 out.loc[date, ticker] = weight
         return out
+
+    def run(self, S, n_jobs=1, log_progress=True):
+        # Keep the full underlying HAA signal history. Use 1x assets until a
+        # mapped 3x ETF has an actual price at the month-end decision.
+        required = sorted(set(self.base_offensive + self.base_defensive + ["TIP"]))
+        missing = [ticker for ticker in required if ticker not in S.columns]
+        if missing:
+            raise ValueError(f"Missing HAA signal prices: {missing}")
+        mask = S[required].notna().all(axis=1)
+        if not mask.any():
+            raise ValueError("No date has a complete HAA signal panel.")
+        return self.run_daily_direct(S.loc[mask.idxmax():].copy())
 
 
 if __name__ == "__main__":
