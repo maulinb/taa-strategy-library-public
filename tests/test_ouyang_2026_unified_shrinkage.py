@@ -519,7 +519,6 @@ def test_size_investment_ingestion_does_not_trim_missing_values():
         _validate_and_trim_panel(panel, "size_investment", "196307")
 
 
-
 def test_load_returns_preserves_pre_oos_size_bm_history_for_estimation(monkeypatch):
     import data.ensure_cache as cache_module
 
