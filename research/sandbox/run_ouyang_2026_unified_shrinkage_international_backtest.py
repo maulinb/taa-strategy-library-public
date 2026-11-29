@@ -29,6 +29,11 @@ FIRST_MONTH = "1990-07-31"
 LAST_MONTH = "2025-12-31"
 
 
+def month_end_index(index):
+    """Normalize French YYYYMM timestamps (month-start) to month-end dates."""
+    return pd.DatetimeIndex(index) + pd.offsets.MonthEnd(0)
+
+
 def namespace_regional_panels(panels):
     """Prefix regional portfolio labels so repeated French names stay distinct."""
     namespaced = [
@@ -67,6 +72,9 @@ def load_international_returns(construction: str):
     if "RF" not in ff3:
         raise ValueError("French FF3 monthly panel is missing RF")
     rf = ff3["RF"].astype(float).replace([-99.99, -999.0], np.nan) / 100.0
+    # The shared FF3 parser stores monthly RF on the first calendar day;
+    # the portfolio parser stores returns at month-end. Align before joining.
+    rf.index = month_end_index(rf.index)
     total = total.loc[FIRST_MONTH:LAST_MONTH]
     rf = rf.loc[FIRST_MONTH:LAST_MONTH]
     common = total.index.intersection(rf.dropna().index)
