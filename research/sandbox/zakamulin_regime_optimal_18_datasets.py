@@ -80,11 +80,11 @@ def load_monthly_inputs() -> tuple[dict[str, pd.DataFrame], pd.Series]:
     ff3 = pd.read_parquet(rf_path).sort_index()
     if "RF" not in ff3:
         raise ValueError("French FF3 monthly file has no RF column.")
-    risk_free = pd.to_numeric(ff3["RF"], errors="coerce").loc[TRAIN_START:OOS_END]
-    # French factor returns are stored in percent; portfolio builder converts
-    # portfolio returns to decimal units.
-    if risk_free.abs().median() > 0.05:
-        risk_free = risk_free / 100.0
+    risk_free = pd.to_numeric(ff3["RF"], errors="coerce").copy()
+    risk_free = risk_free.replace([-99.99, -999.0, -99.0], np.nan) / 100.0
+    # FF3 dates are month-start; French portfolio archives are month-end.
+    risk_free.index = risk_free.index.to_period("M").to_timestamp("M")
+    risk_free = risk_free.loc[TRAIN_START:OOS_END]
     return panels, risk_free
 
 
