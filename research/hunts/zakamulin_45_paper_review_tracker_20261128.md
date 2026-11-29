@@ -289,3 +289,11 @@ The user explicitly clarified that the deliverable must be algorithms that can a
 ### SLMOM follow-up correction (2026-11-28, latest)
 - Audit found the earlier mode-registry insertion had not landed even though the OHLC loader, fill helper, and stop-market branch had. The docs therefore described a mode that was not yet selectable. Corrected by adding `slmom_longonly_15_stopmarket` to `MODE_REGISTRY` in commit `db81234b06df4ed7368da02da7a0804225f60f7f`.
 - The focused workflow `.github/workflows/test-slmom-stop-market.yml` was observed queued as run `46232745675` on that exact commit. No pass/fail result yet. Next check job `141251961993`, then run the full strategy backtest in a supported environment and capture net/gross metrics before making any performance claim.
+
+
+## Autonomous continuation — 2026-11-29
+
+- Resumed from the recorded main-branch state without waiting for a new task.
+- Inspected SLMOM focused workflow run `46232745675` on commit `db81234b`. Strategy compilation passed; test collection failed before executing tests because importing the strategy loads the shared `algo.py` / `utils.py` stack, which requires SciPy. The workflow omitted SciPy from its install step. This is a test-environment dependency failure, not a failing stop-fill assertion.
+- Fixed the workflow dependency list to install `scipy` in commit `0da7a02a290799028e3b272a1fd42ff91672490f` on `main`. The push should trigger a clean rerun. Await and inspect the rerun before marking focused tests passed.
+- Next autonomous priorities: (1) finish SLMOM focused tests and run its full daily-OHLC strategy backtest; (2) inspect and complete the 7318318 ten-dataset workflow and 5539560 twelve-universe workflow; (3) select the next distinct fully specified tradable rule from the reviewed PDFs, rather than spending the cycle on another parser-only task.
