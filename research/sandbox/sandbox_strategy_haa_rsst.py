@@ -7,9 +7,11 @@ SOURCE:
   Status: labeled reconstruction / live-ETF implementation; not a verified
   replication of the article's synthetic 1987 history.
   US mode: HAA-Simple signals (SPY 13612U and TIP 13612U) hold 100% RSST
-  risk-on; otherwise choose the stronger of IEF/BIL.
+  risk-on; otherwise choose the higher-momentum defensive asset only if its
+  momentum is positive, falling back to BIL when neither defensive asset has
+  positive momentum.
   UCITS mode: 50% Xtrackers S&P 500 2x (XS2D.L) + 50% DBMF.L risk-on;
-  otherwise choose the stronger of IEF/BIL.
+  same HAA-Simple defensive selection and BIL fallback.
   Deviations: DBMF.L is the London USD listing of the iMGP DBi Managed Futures UCITS ETF.
   No synthetic pre-inception RSST history is fabricated. Source article reports
   10 bps per side turnover cost; applied here as AlgoResult fee=0.001.
