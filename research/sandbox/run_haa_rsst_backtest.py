@@ -83,15 +83,27 @@ def metrics(relative_returns: pd.Series) -> dict:
     elapsed_days = max((r.index[-1] - r.index[0]).days, 1)
     cagr = float(equity.iloc[-1] ** (365.25 / elapsed_days) - 1.0)
     vol = float(daily.std(ddof=1))
-    sharpe = float(daily.mean() / vol * np.sqrt(252.0)) if vol > 0 else float("nan")
-    max_dd = float((equity / equity.cummax() - 1.0).min())
+    sharpe_daily = float(daily.mean() / vol * np.sqrt(252.0)) if vol > 0 else float("nan")
+    monthly_relative = r.groupby(r.index.to_period("M")).prod()
+    monthly_returns = monthly_relative - 1.0
+    monthly_vol = float(monthly_returns.std(ddof=1))
+    sharpe_monthly = (
+        float(monthly_returns.mean() / monthly_vol * np.sqrt(12.0))
+        if monthly_vol > 0
+        else float("nan")
+    )
+    month_end_equity = equity.groupby(equity.index.to_period("M")).last()
+    max_dd_daily = float((equity / equity.cummax() - 1.0).min())
+    max_dd_month_end = float((month_end_equity / month_end_equity.cummax() - 1.0).min())
     return {
         "start": str(r.index[0].date()),
         "end": str(r.index[-1].date()),
         "observations": int(len(r)),
         "CAGR": cagr,
-        "Sharpe_rf0": sharpe,
-        "MaxDD": max_dd,
+        "Sharpe_daily_rf0": sharpe_daily,
+        "Sharpe_monthly_rf0": sharpe_monthly,
+        "MaxDD_daily": max_dd_daily,
+        "MaxDD_month_end": max_dd_month_end,
         "final_growth_of_1": float(equity.iloc[-1]),
     }
 
