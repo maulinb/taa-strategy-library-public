@@ -161,6 +161,59 @@ def simulate_position(
                           None if limit_price is None else float(limit_price), 1.0)
 
 
+def form_momentum_deciles(
+    monthly_returns: pd.DataFrame,
+    formation_month,
+    formation_prices: pd.Series,
+    market_caps: pd.Series,
+    share_codes: pd.Series,
+    exchanges: pd.Series,
+    nyse_size_10pct: float,
+) -> dict[int, list[str]]:
+    """Form equal-count 6-1 momentum deciles using point-in-time inputs.
+
+    formation_month is the month-end immediately before the holding month.
+    The signal compounds the six completed monthly total returns before
+    formation_month, skipping formation_month itself. Eligible stocks are
+    CRSP common shares 10/11 on NYSE/AMEX/Nasdaq (1/2/3), price >= $5,
+    and outside the smallest NYSE size decile.
+    """
+    r = monthly_returns.copy()
+    r.index = pd.to_datetime(r.index)
+    formation_month = pd.Timestamp(formation_month)
+    if formation_month not in r.index:
+        raise ValueError("formation_month must be an exact monthly-return index")
+    pos = r.index.get_loc(formation_month)
+    if not isinstance(pos, (int, np.integer)) or pos < 6:
+        raise ValueError("Need six completed signal months before formation_month")
+    window = r.iloc[pos - 6:pos]
+    if len(window) != 6:
+        raise ValueError("Momentum signal requires exactly six prior months")
+    signal = (1.0 + window).prod(axis=0, min_count=6) - 1.0
+    common = signal.index.intersection(formation_prices.index)
+    common = common.intersection(market_caps.index)
+    common = common.intersection(share_codes.index)
+    common = common.intersection(exchanges.index)
+    eligible = []
+    for ticker in common:
+        if pd.isna(signal[ticker]) or pd.isna(formation_prices[ticker]) or pd.isna(market_caps[ticker]):
+            continue
+        if int(share_codes[ticker]) not in (10, 11):
+            continue
+        if int(exchanges[ticker]) not in (1, 2, 3):
+            continue
+        if float(formation_prices[ticker]) < 5.0:
+            continue
+        if float(market_caps[ticker]) < float(nyse_size_10pct):
+            continue
+        eligible.append(ticker)
+    if len(eligible) < 10:
+        raise ValueError("At least 10 eligible securities are required for deciles")
+    ranked = signal.loc[eligible].sort_values(kind="mergesort")
+    groups = np.array_split(ranked.index.to_numpy(), 10)
+    return {i + 1: list(group) for i, group in enumerate(groups)}
+
+
 def simulate_monthly_wml(
     daily_ohlc: pd.DataFrame,
     formation_prices: pd.Series,
