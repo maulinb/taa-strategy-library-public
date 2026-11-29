@@ -5,6 +5,7 @@ from research.sandbox.run_zakamulin_softmax_sharpe_replication import (
     STRATEGIES,
     backtest_dataset,
     build_all_decision_weights,
+    one_way_turnover_for_next_month,
 )
 
 
@@ -66,4 +67,15 @@ def test_full_backtest_applies_decisions_one_month_later_and_reports_oos():
     assert set(results["strategy"]) == set(STRATEGIES)
     assert results["observations"].eq(18).all()
     assert np.isfinite(results["annualized_sharpe"]).all()
+    naive_turnover = results.loc[results["strategy"] == "Naive", "average_monthly_one_way_turnover_pct"].iloc[0]
+    assert naive_turnover > 0.0
     assert all(frame.loc["1973-06-30"].notna().all() for frame in decisions.values())
+
+
+def test_turnover_uses_drifted_holdings_and_is_aligned_to_next_month():
+    index = pd.date_range("2020-01-31", periods=3, freq="ME")
+    decisions = pd.DataFrame({"A": [0.5, 0.5, 0.5], "B": [0.5, 0.5, 0.5]}, index=index)
+    returns = pd.DataFrame({"A": [0.0, 0.10, 0.0], "B": [0.0, -0.10, 0.0]}, index=index)
+    turnover = one_way_turnover_for_next_month(decisions, returns)
+    assert np.isnan(turnover.iloc[1])
+    assert np.isclose(turnover.iloc[2], 0.05)
