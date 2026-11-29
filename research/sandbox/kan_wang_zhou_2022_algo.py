@@ -18,6 +18,7 @@ from research.sandbox.sandbox_strategy_kan_wang_zhou_2022 import (
     rolling_ro2f_weights,
     rolling_ro2f_weights_lw2004,
     rolling_ro2f_weights_lw2017,
+    rolling_ro2f_weights_mp,
 )
 from result import AlgoResult
 
@@ -63,6 +64,16 @@ for _window in (120, 240, 360, 480, 600):
         "citation": (
             "Kan, Wang & Zhou (2022), Eqs. (38)-(44); Ledoit-Wolf (2017), "
             "direct nonlinear shrinkage, Eqs. (4.3)-(4.6), (5.2)-(5.4)."
+        ),
+    }
+    KAN_WANG_ZHOU_2022_MODES[f"kwz_mp_q_h{_window}"] = {
+        "label": f"Kan-Wang-Zhou (2022) optimal combining + MacKinlay-Pastor, h={_window}",
+        "window": _window,
+        "risk_aversion": 3.0,
+        "covariance_estimator": "mp",
+        "citation": (
+            "Kan, Wang & Zhou (2022), Eqs. (45)-(51); Tu & Zhou (2011), "
+            "Appendix C semi-analytical MacKinlay-Pastor MLE."
         ),
     }
 MODE_REGISTRY = KAN_WANG_ZHOU_2022_MODES
@@ -129,6 +140,8 @@ class KanWangZhou2022(Algo):
             weight_builder = rolling_ro2f_weights_lw2004
         elif estimator == "lw2017":
             weight_builder = rolling_ro2f_weights_lw2017
+        elif estimator == "mp":
+            weight_builder = rolling_ro2f_weights_mp
         else:
             weight_builder = rolling_ro2f_weights
         weights = weight_builder(
