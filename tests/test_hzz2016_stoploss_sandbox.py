@@ -20,7 +20,7 @@ class TestHanZhouZhu2016StopLoss(unittest.TestCase):
         self.assertAlmostEqual(simulate_position(x, 100, "short").return_, -.05)
 
     def test_long_trigger_does_not_execute_same_day(self):
-        x = bars([[100, 101, 84, 86], [86, 88, 80, 82]])
+        x = bars([[100, 101, 84, 86], [80, 82, 77, 79]])
         r = simulate_position(x, 100, "long")
         self.assertTrue(r.stopped)
         self.assertEqual(r.trigger_date, x.index[0])
@@ -53,7 +53,7 @@ class TestHanZhouZhu2016StopLoss(unittest.TestCase):
         self.assertAlmostEqual(r.exit_price, 123.625)
 
     def test_short_limit_cross_executes_at_limit(self):
-        x = bars([[100, 116, 99, 114], [120, 125, 122, 124]])
+        x = bars([[100, 116, 99, 114], [124, 126, 122, 125]])
         r = simulate_position(x, 100, "short")
         self.assertAlmostEqual(r.exit_price, 123.625)
 
