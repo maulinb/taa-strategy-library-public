@@ -707,11 +707,11 @@ def run_us_paper_nb4_sharpe_tests(
 ) -> pd.DataFrame:
     """Reproduce the U.S. individual/pairwise Sharpe tests in Tables 5-6."""
     comparisons = [
-        ("NB4_optimal_sharpe", "buy_hold"),
+        ("NB4_optimal", "buy_hold"),
         ("10_month_SMA", "buy_hold"),
         ("12_month_momentum", "buy_hold"),
-        ("NB4_optimal_sharpe", "12_month_momentum"),
-        ("NB4_optimal_sharpe", "10_month_SMA"),
+        ("NB4_optimal", "12_month_momentum"),
+        ("NB4_optimal", "10_month_SMA"),
         ("10_month_SMA", "12_month_momentum"),
     ]
     rows = []
