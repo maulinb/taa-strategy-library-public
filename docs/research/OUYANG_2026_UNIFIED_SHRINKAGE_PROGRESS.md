@@ -62,3 +62,11 @@ The executable runner iterates over 2 U.S. panels × 4 estimation windows × 3 m
 
 - Added a synthetic test in `tests/test_ouyang_2026_unified_shrinkage.py` that includes a nonzero risk-free return and a residual risk-free sleeve. It verifies that when the next target risky weights equal the correctly drifted pre-trade risky weights, Eq. (35) turnover is zero. This checks the denominator against the full portfolio return, not just the risky sleeve.
 - The paper's Eq. (35) sums over the N risky portfolios; the implementation's residual risk-free allocation is implicit and is not separately charged as an extra risky asset. The test exercises this interpretation.
+
+## 2026-11-29 — Diagnostic correctness and redundant-search cleanup
+
+- Code review found that the full Unified and Unified-Raw methods selected `lambda_1` using Eq. (29), but the exposed `covariance_objective` diagnostic still reflected a separate covariance-only optimum from Eq. (28). This was misleading because the diagnostic and reported `lambda_1` referred to different parameter values.
+- Corrected the estimator so full Unified methods do not run the unnecessary covariance-only optimizer first, and the covariance-objective diagnostic is evaluated at the full-Unified selected `lambda_1`.
+- Added a regression test for both Unified and Unified-Raw to verify that the diagnostic matches the objective evaluated at the returned `lambda_1`.
+- Commits: `37a299c` (estimator correction), `bd9844d` (regression test).
+- Validation remains pending because GitHub Actions is queued; no pytest or empirical-grid pass is claimed.
