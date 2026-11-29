@@ -138,6 +138,13 @@ def build_crsp_volatility_decile_panel(
         or sample_dates.max() > stocks["date"].max()
     ):
         raise ValueError("CRSP extract does not cover the requested factor sample dates.")
+    stock_dates = pd.DatetimeIndex(stocks["date"].unique()).sort_values()
+    missing_stock_dates = sample_dates.difference(stock_dates)
+    if len(missing_stock_dates):
+        raise ValueError(
+            "CRSP extract is missing trading dates from the factor calendar: "
+            f"{missing_stock_dates[:5].strftime('%Y-%m-%d').tolist()}"
+        )
     sample_factors = factors.loc[sample_dates]
     if sample_factors.isna().any().any():
         raise ValueError("Daily factor data contains missing/non-numeric sample values.")
