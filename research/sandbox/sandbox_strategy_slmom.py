@@ -233,6 +233,7 @@ if _ROOT not in sys.path:
 from algo import Algo  # noqa: E402
 from data.ensure_cache import ensure_cache  # noqa: E402
 from data.investable_universe import members_on  # noqa: E402
+from research.sandbox.stop_execution import stop_market_fill  # noqa: E402
 
 COST_ONE_WAY = 0.001  # 0.1% one-way slippage, applied to turnover
 
@@ -285,15 +286,6 @@ def _formation_signal(me, f):
     if f < 12:
         return pd.Series(dtype=float)
     return me.iloc[f - 1] / me.iloc[f - 12] - 1
-
-
-def stop_market_fill(stop_price, open_price, is_sell):
-    """Daily OHLC stop-market fill: gap-through fills at the open, otherwise at stop."""
-    if not np.isfinite(stop_price) or stop_price <= 0:
-        raise ValueError("stop_price must be finite and positive")
-    if not np.isfinite(open_price) or open_price <= 0:
-        return float(stop_price)
-    return float(min(stop_price, open_price) if is_sell else max(stop_price, open_price))
 
 
 def _leg_realised(open_px, high_px, low_px, close, me, f, tickers, theta, is_winner, fill_model="threshold"):
