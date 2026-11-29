@@ -95,7 +95,7 @@ def build_crsp_volatility_decile_panel(
     start_date: str = "1963-07-01",
     end_date: str = "2009-12-31",
     exchange_codes: Sequence[int] = (1, 2),
-    share_codes: Sequence[int] | None = None,
+    share_codes: Sequence[int] | None = (10, 11),
     min_observations: int = 2,
     factor_scale: float = 100.0,
     n_deciles: int = 10,
