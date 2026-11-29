@@ -424,3 +424,14 @@ The user explicitly clarified that the deliverable must be algorithms that can a
 
 
 - **Cash proxy correction:** Shiller's `Rate` field is a long-term interest-rate series, not a 3-month T-bill return. The strategy no longer uses it as cash. Cash is currently a zero-return placeholder, explicitly documented; a matched monthly T-bill series is required before risk-free-relative conclusions.
+
+
+## New candidate: SSRN 2357881 — unexpected-volatility allocation (2026-11-29)
+
+- Verified title and DOI: Valeriy Zakamulin, “Dynamic Asset Allocation Strategies Based on Unexpected Volatility,” *Journal of Alternative Investments* 16(4), 37–50 (2014), DOI 10.3905/jai.2014.16.4.037.
+- Full-text hunt: SSRN marks the article unavailable for download. The University of Agder author page links a research-archive record, but its handle redirects to a current NVA record inaccessible to this retrieval environment. A 2015 UiA master's thesis supervised by Zakamulin documents a related GARCH(1,1)/normal-CDF reconstruction; this is secondary evidence, not the original article.
+- CFA Institute digest gives two investable rules: (i) continuous equity weight 50% at mean unexpected volatility, 16% at +1 SD, 84% at -1 SD; (ii) 100% equity when unexpected volatility is below its historical average, otherwise cash. The linear mapping is clip(0.50 - 0.34*z, 0, 1).
+- Overlap audit: distinct from strategy_targetvol.py, strategy_fko_voltime.py, and strategy_volmanaged.py. Those scale exposure using total/conditional volatility; this paper conditions on the unexpected component (realized minus expected volatility).
+- Added research/sandbox/zakamulin_unexpected_volatility.py with linear and switching digest policies plus a separately labeled thesis-related normal-CDF variant. Expected volatility is currently a 60-month trailing realized-volatility proxy, not the unverified original forecast estimator. Signals are month-end and applied next month; 5bp one-way turnover cost.
+- Added tests/test_zakamulin_unexpected_volatility.py for signal arithmetic, monthly realized volatility, bounded weights, causality, current-month exclusion, and next-month execution. Tests have not been run; no performance claim is made.
+- Full spec: research/hunts/zakamulin_2357881_unexpected_volatility_spec.md. Candidate remains sandbox-only pending original article access and validation.
