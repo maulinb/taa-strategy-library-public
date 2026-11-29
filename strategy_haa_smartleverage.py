@@ -7,7 +7,8 @@ priority rule: upgrade the largest exposures to 2x first, then use 3x
 only if 2x capacity is insufficient. Cash remains in its 1x fund.
 
 This is an ETF-era reconstruction. No synthetic leveraged history is
-created; the common valid window is constrained by the execution funds.
+created. Each mapped fund is optional until its actual price is available;
+otherwise the sleeve stays 1x and the achievable leverage dial is capped.
 
 
 SOURCE:
