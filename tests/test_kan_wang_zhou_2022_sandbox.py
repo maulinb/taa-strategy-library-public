@@ -31,10 +31,8 @@ def test_adjusted_psi_squared_matches_paper_equation_23():
     a, b = (n - 1) / 2, (t - n + 1) / 2
     x = psi / (1 + psi)
     incomplete_beta = np.exp(betaln(a, b)) * betainc(a, b, x)
-    expected = (
-        ((t - n - 1) * psi - (n - 1)) / t
-        + 2 * psi ** ((n - 1) / 2) * (1 + psi) ** (-(t - 2) / 2)
-        / (t * incomplete_beta)
+    expected = ((t - n - 1) * psi - (n - 1)) / t + 2 * psi ** ((n - 1) / 2) * (1 + psi) ** (-(t - 2) / 2) / (
+        t * incomplete_beta
     )
     assert adjusted_psi_squared(psi, t, n) == pytest.approx(expected)
 
@@ -75,7 +73,7 @@ def test_combining_weight_is_inversely_proportional_to_risk_aversion():
 
 
 def test_zero_signal_strength_reduces_to_sample_gmv():
-    mu = np.array([.01, .01, .01])
+    mu = np.array([0.01, 0.01, 0.01])
     cov = np.array([[0.04, 0.01, 0.005], [0.01, 0.05, 0.008], [0.005, 0.008, 0.03]])
     got = risky_only_two_fund_weights(mu, cov, risk_aversion=3.0, sample_size=30)
     v = np.linalg.solve(cov, np.ones(3))
@@ -84,7 +82,7 @@ def test_zero_signal_strength_reduces_to_sample_gmv():
 
 
 def test_risky_only_weights_fully_invested():
-    mu = np.array([.01, .02, .015, .012])
+    mu = np.array([0.01, 0.02, 0.015, 0.012])
     cov = np.array(
         [
             [0.04, 0.01, 0.005, 0.002],
@@ -100,14 +98,14 @@ def test_risky_only_weights_fully_invested():
 @pytest.mark.parametrize("t,n", [(13, 10), (20, 17), (10, 10)])
 def test_coefficient_rejects_invalid_small_sample(t, n):
     with pytest.raises(ValueError, match="T > N"):
-        optimal_combining_coefficient(t, n, 3.0, .2)
+        optimal_combining_coefficient(t, n, 3.0, 0.2)
 
 
 def test_adjusted_psi_rejects_invalid_inputs():
     with pytest.raises(ValueError):
-        adjusted_psi_squared(-.1, 120, 10)
+        adjusted_psi_squared(-0.1, 120, 10)
     with pytest.raises(ValueError):
-        adjusted_psi_squared(.2, 13, 10)
+        adjusted_psi_squared(0.2, 13, 10)
 
 
 def test_rolling_weights_are_causal_and_use_full_window():
@@ -125,11 +123,11 @@ def test_rolling_weights_are_causal_and_use_full_window():
 
 def test_application_lags_weights_one_period():
     idx = pd.period_range("2000-01", periods=5, freq="M")
-    r = pd.DataFrame({"A": [.1, .2, -.1, 0, .05], "B": [0, .1, .1, -.1, .02]}, index=idx)
-    w = pd.DataFrame({"A": [.5] * 5, "B": [.5] * 5}, index=idx)
+    r = pd.DataFrame({"A": [0.1, 0.2, -0.1, 0, 0.05], "B": [0, 0.1, 0.1, -0.1, 0.02]}, index=idx)
+    w = pd.DataFrame({"A": [0.5] * 5, "B": [0.5] * 5}, index=idx)
     got = apply_next_period_weights(r, w)
     assert np.isnan(got.iloc[0])
-    assert got.iloc[1] == pytest.approx(.15)
+    assert got.iloc[1] == pytest.approx(0.15)
     assert got.iloc[2] == pytest.approx(0.0)
 
 
@@ -151,12 +149,8 @@ def test_paper_turnover_accounts_for_return_drift_and_omits_final_rebalance():
 
 def test_turnover_drift_uses_total_returns_not_excess_returns():
     idx = pd.period_range("2000-01", periods=3, freq="M")
-    weights = pd.DataFrame(
-        {"A": [0.5, 0.5, 0.6], "B": [0.5, 0.5, 0.4]}, index=idx
-    )
-    total = pd.DataFrame(
-        {"A": [0.0, 0.10, 0.0], "B": [0.0, 0.00, 0.0]}, index=idx
-    )
+    weights = pd.DataFrame({"A": [0.5, 0.5, 0.6], "B": [0.5, 0.5, 0.4]}, index=idx)
+    total = pd.DataFrame({"A": [0.0, 0.10, 0.0], "B": [0.0, 0.00, 0.0]}, index=idx)
     rf = 0.02
     excess = total.sub(rf)
     got_total = paper_rebalance_turnover(total, weights)
@@ -187,16 +181,14 @@ def test_transaction_cost_rejects_negative_bps():
 
 def test_ledoit_wolf_2004_shrinkage_is_symmetric_positive_definite_and_bounded():
     rng = np.random.default_rng(41)
-    sample = rng.normal(size=(80, 5)) @ np.diag([.02, .03, .04, .05, .06])
+    sample = rng.normal(size=(80, 5)) @ np.diag([0.02, 0.03, 0.04, 0.05, 0.06])
     cov = np.cov(sample, rowvar=False, ddof=0)
     shrunk, intensity = ledoit_wolf_2004_covariance(sample, cov)
     assert 0.0 <= intensity <= 1.0
     np.testing.assert_allclose(shrunk, shrunk.T, atol=1e-12)
     assert np.linalg.eigvalsh(shrunk).min() > 0.0
     target = np.trace(cov) / cov.shape[0] * np.eye(cov.shape[0])
-    np.testing.assert_allclose(
-        shrunk, (1.0 - intensity) * cov + intensity * target, atol=1e-12
-    )
+    np.testing.assert_allclose(shrunk, (1.0 - intensity) * cov + intensity * target, atol=1e-12)
 
 
 def test_ledoit_wolf_2004_kwz_weights_remain_fully_invested():
@@ -213,9 +205,7 @@ def test_ledoit_wolf_2004_kwz_weights_remain_fully_invested():
 def test_ledoit_wolf_2004_rolling_weights_are_causal():
     rng = np.random.default_rng(43)
     idx = pd.period_range("2000-01", periods=80, freq="M")
-    returns = pd.DataFrame(
-        rng.normal(0.004, 0.03, (80, 4)), index=idx, columns=list("ABCD")
-    )
+    returns = pd.DataFrame(rng.normal(0.004, 0.03, (80, 4)), index=idx, columns=list("ABCD"))
     weights = rolling_ro2f_weights_lw2004(returns, window=24)
     assert weights.iloc[:23].isna().all().all()
     assert np.isfinite(weights.iloc[23:].to_numpy()).all()
@@ -256,9 +246,7 @@ def test_lw2017_rolling_weights_are_causal_and_fully_invested():
     changed = returns.copy()
     changed.loc[idx[81] :] += 0.10
     weights_changed = rolling_ro2f_weights_lw2017(changed, window=60)
-    assert weights_changed.loc[check_date].to_numpy() == pytest.approx(
-        weights.loc[check_date].to_numpy(), abs=1e-10
-    )
+    assert weights_changed.loc[check_date].to_numpy() == pytest.approx(weights.loc[check_date].to_numpy(), abs=1e-10)
 
 
 def _synthetic_mp_returns(seed=123, periods=150, assets=4):
@@ -266,11 +254,7 @@ def _synthetic_mp_returns(seed=123, periods=150, assets=4):
     mean = np.linspace(0.01, 0.025, assets)
     factor = rng.normal(size=periods)
     idiosyncratic = rng.normal(size=(periods, assets))
-    return (
-        mean
-        + np.sqrt(8.0) * factor[:, None] * mean
-        + 0.004 * idiosyncratic
-    )
+    return mean + np.sqrt(8.0) * factor[:, None] * mean + 0.004 * idiosyncratic
 
 
 def test_mackinlay_pastor_mle_recovers_valid_positive_single_factor_covariance():
@@ -292,9 +276,7 @@ def test_mackinlay_pastor_rolling_weights_are_causal_and_fully_invested():
     changed = returns.copy()
     changed.loc[idx[120] :] += 0.10
     changed_weights = rolling_ro2f_weights_mp(changed, window=120)
-    assert changed_weights.loc[first_valid].to_numpy() == pytest.approx(
-        weights.loc[first_valid].to_numpy(), abs=1e-10
-    )
+    assert changed_weights.loc[first_valid].to_numpy() == pytest.approx(weights.loc[first_valid].to_numpy(), abs=1e-10)
 
 
 def test_kort_reward_to_risk_weights_match_equation_57_and_eta_power():
@@ -302,21 +284,15 @@ def test_kort_reward_to_risk_weights_match_equation_57_and_eta_power():
     variance = np.array([0.04, 0.01, 0.02])
     raw = np.array([0.5, 1.0, 0.0])
     expected = raw / raw.sum()
-    assert reward_to_risk_timing_weights(mean, variance, eta=1) == pytest.approx(
-        expected
-    )
+    assert reward_to_risk_timing_weights(mean, variance, eta=1) == pytest.approx(expected)
     powered = raw**2
-    assert reward_to_risk_timing_weights(mean, variance, eta=2) == pytest.approx(
-        powered / powered.sum()
-    )
+    assert reward_to_risk_timing_weights(mean, variance, eta=2) == pytest.approx(powered / powered.sum())
 
 
 def test_kort_panel_weights_are_fully_invested_and_reject_all_nonpositive_means():
     idx = pd.date_range("2000-01-31", periods=2, freq="ME")
     means = pd.DataFrame([[0.02, 0.01], [0.01, 0.03]], index=idx, columns=["A", "B"])
-    variances = pd.DataFrame(
-        [[0.04, 0.01], [0.02, 0.03]], index=idx, columns=["A", "B"]
-    )
+    variances = pd.DataFrame([[0.04, 0.01], [0.02, 0.03]], index=idx, columns=["A", "B"])
     weights = panel_reward_to_risk_timing_weights(means, variances, eta=2)
     assert weights.sum(axis=1).to_numpy() == pytest.approx([1.0, 1.0])
     with pytest.raises(ValueError, match="every positive-mean"):
@@ -332,9 +308,7 @@ def test_kobt_uses_positive_average_factor_beta_and_conditional_variance():
         pd.DataFrame([[0.2, 0.2, -0.3], [0.2, 0.3, -0.1]], index=idx, columns=columns),
         pd.DataFrame([[0.2, 0.2, -0.2], [0.2, 0.3, -0.2]], index=idx, columns=columns),
     ]
-    variance = pd.DataFrame(
-        [[0.04, 0.01, 0.02], [0.02, 0.03, 0.04]], index=idx, columns=columns
-    )
+    variance = pd.DataFrame([[0.04, 0.01, 0.02], [0.02, 0.03, 0.04]], index=idx, columns=columns)
     weights = factor_reward_to_risk_timing_weights(betas, variance, eta=1)
     expected_first = np.array([0.2 / 0.04, 0.2 / 0.01, 0.0])
     expected_first /= expected_first.sum()
