@@ -130,10 +130,11 @@ def _load_sp500_daily() -> pd.Series:
     close = pd.to_numeric(frame["SP500"], errors="coerce")
     close.index = index
     close = close.dropna().sort_index()
-    if close.empty or close.index[0] > pd.Timestamp("1964-12-31"):
+    anchor = pd.Timestamp("1964-12-31")
+    if close.empty or anchor not in close.index:
         raise ValueError(
-            "SSRN 5511318 requires the 1964-12-31 S&P 500 anchor close "
-            "to construct the full 1965 training lookback."
+            "SSRN 5511318 requires the exact 1964-12-31 S&P 500 anchor close "
+            "to construct the full January-December 1965 training lookback."
         )
     return close.rename("SP500")
 

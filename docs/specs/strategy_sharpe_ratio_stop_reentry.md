@@ -10,6 +10,7 @@ The implementation follows the three S&P 500 strategies in Sections 4.1–4.2 an
 
 - Risky asset: S&P 500 price index, Yahoo Finance ticker `^GSPC`.
 - Defensive asset: daily risk-free asset derived from the Kenneth French daily factor file.
+- S&P 500 price cache: `data/ssrn_5511318_sp500_daily.parquet`, loaded through `ensure_cache()` and built by `data/pull_ssrn_5511318_sp500_daily.py`. It preserves the exact 1964-12-31 anchor close needed to construct the 1965 warm-up returns.
 - RF cache: `data/french_rf_daily.parquet`, loaded through `ensure_cache("french_rf_daily.parquet")`. The existing builder is `data/pull_french_industry_daily.py`.
 - The cache's `RF` column is in percent per day; production divides by 100 before use.
 - Align price and RF observations by trading date and drop dates without both values.

@@ -36,9 +36,9 @@ def main():
     close.index = pd.to_datetime(close.index).tz_localize(None)
     frame = pd.DataFrame({"SP500": pd.to_numeric(close, errors="coerce")}).dropna()
     frame = frame.loc[START:"2023-12-31"].sort_index()
-    if frame.empty or frame.index[0] > pd.Timestamp("1964-12-31"):
+    if frame.empty or pd.Timestamp("1964-12-31") not in frame.index:
         raise RuntimeError(
-            "Downloaded S&P 500 history lacks the 1964-12-31 anchor close."
+            "Downloaded S&P 500 history lacks the exact 1964-12-31 anchor close."
         )
     from atomic_io import atomic_write_parquet
 

@@ -91,7 +91,19 @@ def test_sp500_cache_requires_paper_warmup_anchor(monkeypatch):
     monkeypatch.setattr(pd, "read_parquet", lambda path: frame)
     close = m._load_sp500_daily()
     assert close.index[0] == pd.Timestamp("1964-12-30")
+    assert pd.Timestamp("1964-12-31") in close.index
     assert close.iloc[1] == 84.0
+
+
+def test_sp500_cache_rejects_missing_exact_anchor(monkeypatch):
+    idx = pd.to_datetime(["1964-12-30", "1965-01-04"])
+    frame = pd.DataFrame({"SP500": [83.0, 84.5]}, index=idx)
+    monkeypatch.setattr(m, "ensure_cache", lambda name: "mock-sp500-cache.parquet")
+    monkeypatch.setattr(pd, "read_parquet", lambda path: frame)
+    import pytest
+
+    with pytest.raises(ValueError, match="exact 1964-12-31"):
+        m._load_sp500_daily()
 
 
 def test_required_data_is_declared():
