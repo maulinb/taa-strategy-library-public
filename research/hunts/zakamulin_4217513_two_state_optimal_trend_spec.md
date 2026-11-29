@@ -42,4 +42,8 @@ The paper estimates the optimal return weights using U.S. monthly market data fr
 
 ## Status
 
-Full PDF audited; theory module and empirical U.S. frozen-weight pipeline implemented. Local-only Schwert and Welch-Goyal RF builders, tests, and a dedicated workflow are committed. Empirical replication is pending successful cache generation and backtest validation. No Schwert data are committed or redistributed.
+Full PDF audited; theory module, local-only Schwert/RF builders, focused tests, and the U.S. frozen-weight backtest workflow are committed. Workflow run `46206900212` passed on main using the French FF3 monthly market/RF source from July 1926 onward and the local-only Schwert history for 1875–1925. No Schwert data are committed or redistributed.
+
+The resulting U.S. 1975–2020 OOS diagnostic reports: optimized Sharpe rule CAGR 7.96%, volatility 8.12%, Sharpe 0.569, max drawdown -18.95%; 10-month SMA Sharpe 0.578; 12-month momentum / buy-and-hold Sharpe 0.570. The first 30 optimized return weights are highly correlated with the sample AR coefficients (0.95–0.97), with scale differences that do not change the sign signal.
+
+**Important remaining paper-parity issue:** the current OOS runner estimates the 100-lag AR structure directly from the historical sample and optimizes weights from those empirical autocorrelations. The paper's empirical section instead estimates the NB(4) extended semi-Markov model from bull/bear turning points and uses its implied AR structure. The theoretical NB(1)–NB(4) functions are implemented, but the paper's full data-driven turning-point/NB(4) calibration is not yet wired into the OOS runner. Treat the current OOS result as a validated empirical-ACF proxy, not a complete NB(4) paper replication. Next step: implement the paper's Pagan–Sossounov turning-point dating and NB(4) duration fit, then rerun the frozen-weight OOS test.
