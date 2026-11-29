@@ -265,3 +265,10 @@ The option-pricing papers, portfolio-measurement papers, and pure statistical-me
 - Confirmed the reported 19-column French univariate archive issue is addressed on `main` by commit `a6df576b2b965c133c603fabf745d59a60005a57`: exact decile columns are selected by their header labels. Regression coverage is in `tests/test_zakamulin_ten_dataset_tsmom.py`.
 - Added a dedicated end-to-end main-branch workflow in commit `e0066e9b742f6b4531c83a9515f25288ad2d5f8d`. It compiles the builder and implementation, runs the ten-dataset and common-signal focused tests, downloads all French panels and factor data via registered builders, runs the 10-dataset × 10-variant main/full-sample replication, and uploads the result CSV.
 - The spec and this tracker now explicitly distinguish code-complete from empirically validated. No historical performance result or passing workflow is claimed until the GitHub Actions artifact is inspected. Next action: inspect the dedicated workflow run, fix any data/parser/runtime issue, and compare the ten-dataset arithmetic averages with the paper's tables.
+
+
+## SSRN 5539560 workflow failure diagnosis and correction — 2026-11-28
+
+- Inspected queued data workflow run `46198340387`. The focused monthly parser tests passed; the data-build job failed on the live 19-column size archive before downloading the remaining 11 panels.
+- Root cause: the run checked out commit `f9e38ff5e8d59851daab6df0cb903095a69ac7b6`, whose parser still required canonical header spellings. The later alias fix was committed after that run (`de27ec9ed489aa78838a17cafe4c24b4095d6ebd`), so this was a stale workflow execution, not evidence that the updated parser fails. The exact 19-column header in the log contains `2-Dec` through `9-Dec`.
+- Added case/whitespace-normalized alias matching in `data/pull_french_softmax_monthly.py` (commit `9a0c50414423aa29ad04b9775243082306dfe2f5`). This also creates a fresh push-triggered run against the current main revision. Await that run and inspect its logs/artifacts before marking the 12-panel data acquisition successful.
