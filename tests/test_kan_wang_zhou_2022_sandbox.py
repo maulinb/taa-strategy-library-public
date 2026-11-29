@@ -12,6 +12,9 @@ from research.sandbox.sandbox_strategy_kan_wang_zhou_2022 import (
     risky_only_two_fund_weights,
     rolling_ro2f_weights,
     sample_psi_squared,
+    ledoit_wolf_2004_covariance,
+    risky_only_two_fund_weights_with_covariance,
+    rolling_ro2f_weights_lw2004,
 )
 
 
@@ -166,3 +169,42 @@ def test_transaction_cost_rejects_negative_bps():
     turnover = pd.Series([.5], index=idx[:1])
     with pytest.raises(ValueError, match="cost_bps"):
         apply_transaction_costs(gross, turnover, -1)
+
+def test_ledoit_wolf_2004_shrinkage_is_symmetric_positive_definite_and_bounded():
+    rng = np.random.default_rng(41)
+    sample = rng.normal(size=(80, 5)) @ np.diag([.02, .03, .04, .05, .06])
+    cov = np.cov(sample, rowvar=False, ddof=0)
+    shrunk, intensity = ledoit_wolf_2004_covariance(sample, cov)
+    assert 0.0 <= intensity <= 1.0
+    np.testing.assert_allclose(shrunk, shrunk.T, atol=1e-12)
+    assert np.linalg.eigvalsh(shrunk).min() > 0.0
+    target = np.trace(cov) / cov.shape[0] * np.eye(cov.shape[0])
+    np.testing.assert_allclose(
+        shrunk, (1.0 - intensity) * cov + intensity * target, atol=1e-12
+    )
+
+
+def test_ledoit_wolf_2004_kwz_weights_remain_fully_invested():
+    rng = np.random.default_rng(42)
+    sample = rng.normal(.005, .03, size=(60, 4))
+    cov = np.cov(sample, rowvar=False, ddof=0)
+    shrunk, _ = ledoit_wolf_2004_covariance(sample, cov)
+    weights = risky_only_two_fund_weights_with_covariance(
+        sample.mean(axis=0), cov, shrunk, risk_aversion=3.0, sample_size=60
+    )
+    assert weights.sum() == pytest.approx(1.0, abs=1e-10)
+
+
+def test_ledoit_wolf_2004_rolling_weights_are_causal():
+    rng = np.random.default_rng(43)
+    idx = pd.period_range("2000-01", periods=80, freq="M")
+    returns = pd.DataFrame(rng.normal(.004, .03, (80, 4)), index=idx,
+                           columns=list("ABCD"))
+    weights = rolling_ro2f_weights_lw2004(returns, window=24)
+    assert weights.iloc[:23].isna().all().all()
+    assert np.isfinite(weights.iloc[23:].to_numpy()).all()
+    changed = returns.copy()
+    changed.iloc[40:] += 2.0
+    changed_weights = rolling_ro2f_weights_lw2004(changed, window=24)
+    pd.testing.assert_frame_equal(weights.iloc[:40], changed_weights.iloc[:40])
+
