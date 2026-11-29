@@ -70,4 +70,22 @@ A separate mode, `slmom_longonly_15_stopmarket`, now uses daily OHLC:
 - The stop is evaluated using daily OHLC, and the fill is a standard stop-market approximation. Intraday queueing, halts, spread, market impact and partial fills are not modeled.
 - The existing 0.1% one-way slippage haircut still applies to portfolio turnover.
 
-This is a more realistic, long-only strategy mode, but it remains a research backtest rather than a broker-connected trading system. Its performance has **not yet been rerun** after the execution change. The focused gap-fill unit tests are in `tests/test_slmom_stop_market_execution.py`; all five passed in GitHub Actions run `46265889941` (commit `27731dcb`). The helper is isolated in `research/sandbox/stop_execution.py` so these tests do not import the full strategy dependency stack. No post-change performance claim is made.
+This is a more realistic, long-only strategy mode, but it remains a research backtest rather than a broker-connected trading system. Its full performance run is recorded below. The focused gap-fill unit tests are in `tests/test_slmom_stop_market_execution.py`; all five passed in GitHub Actions run `46265889941` (commit `27731dcb`). The helper is isolated in `research/sandbox/stop_execution.py` so these tests do not import the full strategy dependency stack. No post-change performance claim is made.
+
+
+## Full gap-aware execution backtest — 2026-11-29
+
+GitHub Actions run [46266995710](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46266995710), commit `2170fa2a24df640d4cad3d85b14f4964380a5173`, completed the full six-mode run using daily OHLC and point-in-time S&P 500 membership. Sample: 128 monthly observations, 2016-02-29 through 2026-09-30. The report artifact is `slmom-stopmarket-full-backtest`.
+
+| Mode | Net CAGR | Net Sharpe | Gross MaxDD | Net mean/month |
+|---|---:|---:|---:|---:|
+| Plain 12-2 LS control | -0.87% | 0.036 | -34.96% | +0.05% |
+| 15% stop LS, ideal threshold fill | 3.18% | 0.275 | -28.82% | +0.36% |
+| 20% stop LS, ideal threshold fill | 1.35% | 0.163 | -32.30% | +0.22% |
+| 30% stop LS, ideal threshold fill | -0.76% | 0.039 | -36.96% | +0.06% |
+| Long-only 15%, ideal threshold fill | 11.70% | 0.779 | -19.60% | +1.03% |
+| Long-only 15%, gap-aware stop-market | 8.47% | 0.580 | -21.51% | +0.79% |
+
+The executable gap-aware long-only mode produced 9.10% gross CAGR, 8.47% net CAGR, 0.616 gross Sharpe, 0.580 net Sharpe, -21.51% gross MaxDD, and -14.58% worst month. It triggered on 8.79% of winner positions (the paper reports 9.72% for its different Asian universe). Compared with the ideal threshold-fill long-only variant, realistic daily OHLC gap handling reduced net CAGR from 11.70% to 8.47% and worsened gross MaxDD from -19.60% to -21.51%.
+
+Interpretation: encouraging but preliminary US point-in-time adaptation, not a paper replication or a production-ready result. The long-only result is substantially exposed to the equity winner leg; the original paper's central WML result is much weaker in this US panel (15% stop LS net CAGR 3.18%, net Sharpe 0.275). The 128-month sample is short, price returns omit dividends, and 0.1% one-way turnover slippage is a simple cost proxy; no borrow fees, spread/impact, delisting proceeds, or intraday path/partial fills are modeled. The daily-bar stop-market simulation is conservative on opening gaps but cannot establish exact intraday execution. Do not promote solely on this run; next steps are robustness across start dates/universes, total-return data, and independent comparison against the sibling stop-loss implementation.
