@@ -7,8 +7,8 @@ Build the adjusted OHLC cache first with:
 Then run:
     python tools/run_olympus_backtest.py
 """
-from pathlib import Path
 import sys
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
