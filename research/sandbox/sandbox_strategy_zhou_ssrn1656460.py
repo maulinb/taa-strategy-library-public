@@ -339,6 +339,8 @@ def run_conditional_factor_sensitivity(
     one_way_cost: float = 0.0,
     hac_maxlags: int = 5,
     price_col: str | None = None,
+    sample_start: str | None = None,
+    sample_end: str | None = None,
 ) -> pd.DataFrame:
     """Run conditional FF3 regressions for all paper MA horizons.
 
@@ -359,15 +361,24 @@ def run_conditional_factor_sensitivity(
         frame = timing_strategy_frame(
             panel, asset_col, lookback, one_way_cost, price_col=price_col
         )
+        if sample_start is not None:
+            frame = frame.loc[sample_start:]
+        if sample_end is not None:
+            frame = frame.loc[:sample_end]
+        if frame.empty:
+            raise ValueError("No observations remain in conditional FF3 sample window.")
+        sample_panel = panel.reindex(frame.index)
         result = conditional_ff3_hac(
             frame["map_net"],
-            panel.loc[:, ["Mkt-RF", "SMB", "HML"]],
-            panel.loc[:, conditioning_columns],
+            sample_panel.loc[:, ["Mkt-RF", "SMB", "HML"]],
+            sample_panel.loc[:, conditioning_columns],
             maxlags=hac_maxlags,
         )
         row = {
             "asset": asset_col,
             "lookback": lookback,
+            "sample_start": str(frame.index[0].date()),
+            "sample_end": str(frame.index[-1].date()),
             "alpha_ann": result["alpha_ann"],
             "alpha_t": result["alpha_t"],
             "adj_r2": result["adj_r2"],
