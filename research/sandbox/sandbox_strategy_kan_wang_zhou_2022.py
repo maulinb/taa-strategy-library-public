@@ -93,7 +93,7 @@ def _pav_non_decreasing(values):
             block_means[-2:] = [mean]
             block_counts[-2:] = [count]
     return np.concatenate(
-        [np.full(count, mean, dtype=float) for mean, count in zip(block_means, block_counts)]
+        [np.full(count, mean, dtype=float) for mean, count in zip(block_means, block_counts, strict=True)]
     )
 
 
