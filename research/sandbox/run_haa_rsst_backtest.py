@@ -89,15 +89,14 @@ def metrics(relative_returns: pd.Series) -> dict:
     sharpe_daily = (
         float(daily.mean() / vol * np.sqrt(252.0)) if vol > 0 else float("nan")
     )
-    monthly_relative = r.groupby(r.index.to_period("M")).prod()
-    monthly_returns = monthly_relative - 1.0
+    month_end_equity = equity.groupby(equity.index.to_period("M")).last()
+    monthly_returns = month_end_equity.pct_change(fill_method=None).dropna()
     monthly_vol = float(monthly_returns.std(ddof=1))
     sharpe_monthly = (
         float(monthly_returns.mean() / monthly_vol * np.sqrt(12.0))
         if monthly_vol > 0
         else float("nan")
     )
-    month_end_equity = equity.groupby(equity.index.to_period("M")).last()
     max_dd_daily = float((equity / equity.cummax() - 1.0).min())
     max_dd_month_end = float(
         (month_end_equity / month_end_equity.cummax() - 1.0).min()
