@@ -6,12 +6,14 @@ pure portfolio-construction functions with deterministic synthetic panels.
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from strategy_smartstack import (
     SMARTSTACK_MODE_REGISTRY,
     _base_haa_g9,
     _base_vaa_g4,
     apply_smartstack_ladder,
+    _valid_return_mask,
 )
 
 
@@ -105,4 +107,16 @@ def test_vaa_g4_reconstruction_uses_breadth_four_rule():
     assert held.index[0] in {"SHY", "IEF", "LQD"}
 
 
-import pytest
+
+def test_valid_return_gate_uses_previous_month_signal():
+    dates = pd.date_range("2025-01-31", periods=4, freq="ME")
+    base = pd.DataFrame({"SPY": [1.0, 0.0, 0.0, 1.0]}, index=dates)
+    chains = pd.DataFrame(
+        {
+            "GOLD": [np.nan, 0.01, 0.02, 0.03],
+            "MF": [np.nan, 0.02, 0.01, 0.04],
+        },
+        index=dates,
+    )
+    valid = _valid_return_mask(base, chains)
+    assert valid.tolist() == [False, True, False, False]
