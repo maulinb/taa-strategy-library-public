@@ -98,7 +98,11 @@ class HAAGatedTriplet(Algo):
 
     @staticmethod
     def _score(prices, months):
-        return sum(prices.pct_change(m) for m in months) / len(months)
+        # Missing observations remain missing. Do not let pandas' implicit
+        # pct_change fill policy manufacture returns across data gaps.
+        return sum(
+            prices.pct_change(m, fill_method=None) for m in months
+        ) / len(months)
 
     def compute_valid_start_date(self, prices_daily):
         missing = [a for a in self.investable if a not in prices_daily.columns]
@@ -122,7 +126,8 @@ class HAAGatedTriplet(Algo):
         canary_score = self._score(pm[self.canary], self.config["canary_months"])
         score_cols = self.funds + [self.cash]
         score = self._score(pm[score_cols], self.config["score_months"])
-        returns = pm[self.funds].pct_change()
+        # Correlation inputs use explicit no-fill monthly returns too.
+        returns = pm[self.funds].pct_change(fill_method=None)
         B = pd.DataFrame(np.nan, index=pm.index, columns=self.investable)
 
         for date in pm.index:
