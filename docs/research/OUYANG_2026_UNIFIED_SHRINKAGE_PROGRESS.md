@@ -15,12 +15,12 @@
 - Added synthetic tests for the equations' matrix structure, projected parameters, target-vol scaling, N>T operation, and causality.
 - Added a dedicated workflow that builds the two public 100-asset panels, runs tests, and smoke-tests Unified-Cov on both panels.
 - Added the equation-level rule sheet with Table 4/5 replication targets, updated the Guofu Zhou paper inventory, and added `research/sandbox/run_ouyang_2026_unified_shrinkage_backtest.py` to run the U.S. 100-portfolio rolling cost grid and save a CSV artifact.
-- First dedicated CI attempt failed only because Ruff formatting was not clean; formatting was corrected. The next focused run is in progress.
+- Early focused runs failed before pytest because of Ruff formatting and a data-builder import-path issue; formatting and import-path issues have been corrected. A full 36-case empirical grid and artifact upload were added to the focused workflow.
 
 ## Exact implementation conventions
 
 - Sample covariance uses denominator T-1 as in Eq. (6).
-- Positive ridge lambda_1 is selected on a broad logarithmic grid scaled to average sample variance, followed by local scalar refinement. The paper does not prescribe finite numerical search bounds; this is explicitly an implementation convention.
+- Positive ridge lambda_1 is selected on a logarithmic grid followed by local scalar refinement. The compact numerical interval is `[max(0.01*average_variance, 0.001), 0.01]` for N>=T and `[max(1e-7*average_variance, 1e-6), 0.01]` for N<T (upper bound expanded only if needed). The paper requires a compact positive domain in the high-dimensional case but does not prescribe these numeric endpoints; boundary-hit diagnostics and sensitivity checks remain required.
 - Unified-Cov uses the covariance-only lambda_1 from Eq. (28), then computes lambda_2/lambda_3 conditionally from the paper's 3x3 K^{-1}m system in Eq. (31).
 - Projected variants apply positive-part projection to lambda_2 and lambda_3.
 - Risky weights are scaled to 4% estimated volatility. The residual allocation is the risk-free sleeve.
@@ -39,14 +39,14 @@
 
 ## Current validation status
 
-- Early dedicated workflow attempts failed before tests due Ruff formatting and then a data-builder import-path error; both issues have been corrected in later commits. The latest dedicated workflow (run 46285090013, commit `27d169c`) is queued, as are repository CI and Code Quality runs. No passing pytest/CI result or empirical performance claim is confirmed yet.
+- Early dedicated workflow attempts failed before tests due Ruff formatting and then a data-builder import-path error; both issues have been corrected in later commits. The latest focused workflow (run `46285328164`, commit `d56cefdb`) and Code Quality run are queued. The GitHub Actions queue is not advancing; no passing pytest/CI result or empirical performance claim is confirmed yet.
 
 ## 2026-11-29 — Primary equations and high-dimensional domain corrections
 
 - Added the paper's closed-form mean-shrinkage and weight-shrinkage estimators (Eqs. 23 and 25); they are available only when T>N, as in the paper.
 - Corrected the empirical timing convention: the paper uses a common Tmax=240-month warm-up for every T in {60,120,180,240}. The Algo now begins all four OOS streams after the 240th observation and applies weights to the following month.
 - Enforced a compact lambda_1 search interval: lower bound max(1% of average sample variance, 0.001) when N>=T, or max(1e-7 of average variance, 1e-6) when N<T; upper bound 0.01 (expanded if needed). The positive N>=T lower bound follows Theorem 5.3's compact-domain condition. These numeric endpoints are explicit conventions, not paper-specified values; sensitivity testing remains required.
-- Added regression tests for the Eq. 23/25 closed-form lambdas, common OOS warm-up, and N>T regularization/leverage.
+- Added regression tests for the Eq. 23/25 closed-form lambdas, common OOS warm-up, N>T regularization/leverage, drift-aware L1 turnover, and next-month cost timing.
 
 ## 2026-11-29 — Backtest harness
 
