@@ -106,7 +106,7 @@ def _lambda_search_bounds(
     t: int,
     override: tuple[float, float] | None = None,
 ) -> tuple[float, float]:
-    """Return the numerical compact domain, optionally overridden for sensitivity tests."""
+    """Return the compact domain, optionally overridden for sensitivity tests."""
     if override is not None:
         if len(override) != 2:
             raise ValueError("lambda1_bounds must contain exactly (lower, upper)")
@@ -203,6 +203,7 @@ def unified_shrinkage_weights(
     )
 
     eta = n / t
+    scale = float(np.trace(sigma) / n)
     lam1 = 0.0
     lam2 = 0.0
     lam3 = 0.0
@@ -210,7 +211,6 @@ def unified_shrinkage_weights(
     zeta = np.nan
     mean_psi_squared = np.nan
     weight_theta_squared = np.nan
-    scale = float(np.trace(sigma) / n)
 
     if method in {"mean", "weight"}:
         if t <= n:
@@ -253,7 +253,10 @@ def unified_shrinkage_weights(
     else:
         if method in {"covariance", "unified_cov", "unified_cov_raw"}:
             lam1, covariance_score = _select_covariance_lambda(
-                mu, sigma, t, grid_size=covariance_grid_size,
+                mu,
+                sigma,
+                t,
+                grid_size=covariance_grid_size,
                 lambda1_bounds=lambda1_bounds,
             )
         if method == "covariance":
