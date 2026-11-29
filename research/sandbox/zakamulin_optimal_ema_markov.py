@@ -63,11 +63,7 @@ def optimal_ema_parameters(
 
     pi_bull = beta / (alpha + beta)
     pi_bear = alpha / (alpha + beta)
-    variance = (
-        pi_bull * sigma_bull**2
-        + pi_bear * sigma_bear**2
-        + pi_bull * pi_bear * (mu_bull - mu_bear) ** 2
-    )
+    variance = pi_bull * sigma_bull**2 + pi_bear * sigma_bear**2 + pi_bull * pi_bear * (mu_bull - mu_bear) ** 2
     if not np.isfinite(variance) or variance <= 0.0:
         raise ValueError("Unconditional return variance must be positive.")
 
@@ -79,9 +75,7 @@ def optimal_ema_parameters(
     d = (1.0 + phi**2 * (1.0 - 2.0 * c)) / denominator
     discriminant = d**2 - 1.0
     if d <= 1.0 or discriminant < 0.0:
-        raise ValueError(
-            "No real stationary EMA root: paper requires d>1; inspect model parameters."
-        )
+        raise ValueError("No real stationary EMA root: paper requires d>1; inspect model parameters.")
     decay = d - np.sqrt(discriminant)
     if not 0.0 < decay < 1.0:
         raise ValueError(f"Closed-form decay is outside (0,1): {decay}")
