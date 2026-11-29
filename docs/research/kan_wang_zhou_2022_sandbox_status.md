@@ -202,3 +202,12 @@ The paper uses eight monthly excess-return panels:
 8. 100 large S&P 500 stocks: March 1957–Dec 2018, universe refreshed annually at end-February using market value and availability of prior h monthly returns; membership may fall below 100 during a year.
 
 At the beginning of month t, portfolio weights use the previous h monthly observations (t-h through t-1), and are applied to month t. The paper's base case uses h=120 and gamma=3; h=240 appears in the online appendix. The current 10-momentum panel is only one of these eight tests. Full replication requires reconstructing the other seven panels and the CRSP daily-data panels, not simply re-running the optimizer on a different convenient proxy.
+
+
+## 2026-11-29 follow-up audit (all work directly on main)
+
+- Located the active KWZ work on `main` of `maulinb/taa-strategy-library-public`. The MacKinlay–Pastor coefficient correction is commit `fef925c2680d319d369ef07edf1135e0649946a3`; the KORT/KOBT timing layer and focused workflow were already present on main.
+- Confirmed prior focused Actions run `46224713641` completed successfully: French 10-momentum panel build, mathematical tests (33 passed), five RO2F windows, all nine KOVT/KORT/KOBT modes, and 10/20/50 bps cost sensitivity. Each timing mode produced 984 OOS months. This is a successful smoke/structural validation, not a full eight-dataset/table replication.
+- Code audit found the MP optimal-combining coefficient was applied with an extra division by risk aversion. `optimal_combining_coefficient` already returns `c_tilde / gamma`; the MP weight builder now applies that value once. Regression coverage independently reconstructs the MP GMV and zero-investment directions at gamma=3 and 6. Commits on main: `c6951864dec1ceebf6b1ab2c983969d37a38a889` (fix), `30b28da43aef3b1fe57107a4922bf25e9217ac47` (test).
+- Hardened the KORT rolling conditional-moment and KOBT rolling Carhart-beta estimators to reject non-chronological indexes, preventing row-order windows from being mistaken for time-ordered windows. Added regression coverage. Commits on main: `2ab740166c6ac52be010ca1c53e6d6973f571f10` (guard), `b2a48c9b1bd59db44ad9fa8db57b148b18b09b21` (test).
+- Re-validation of the new MP scaling and chronology regression tests is pending; do not mark the new fixes validated until the focused workflow completes. No new branches were created.
