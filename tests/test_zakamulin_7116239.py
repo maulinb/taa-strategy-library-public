@@ -184,13 +184,13 @@ def test_oos_scoring_counts_and_orders_four_nested_models():
 
 def test_french_parser_distinguishes_value_and_equal_weighted_daily_blocks():
     csv_text = (
-        "French daily test file\\n"
-        "Average Value Weighted Returns -- Daily\\n"
-        ",Lo 20,Qnt 2\\n"
-        "20200102,1.0,2.0\\n"
-        "Average Equal Weighted Returns -- Daily\\n"
-        ",Lo 20,Qnt 2\\n"
-        "20200102,3.0,4.0\\n"
+        "French daily test file\n"
+        "Average Value Weighted Returns -- Daily\n"
+        ",Lo 20,Qnt 2\n"
+        "20200102,1.0,2.0\n"
+        "Average Equal Weighted Returns -- Daily\n"
+        ",Lo 20,Qnt 2\n"
+        "20200102,3.0,4.0\n"
     )
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
