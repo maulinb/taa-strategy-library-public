@@ -5,6 +5,8 @@ from research.sandbox.zakamulin_two_state_optimal_trend import (
     PAPER_EMPIRICAL_NB4_PARAMETERS,
     RegimeParameters,
     build_empirical_nb4_weights,
+    jobson_korkie_memmel_test,
+    run_us_paper_nb4_sharpe_tests,
     expanded_state_transition_matrix,
     macro_transition_probabilities,
     regime_return_autocorrelations,
@@ -187,3 +189,36 @@ def test_paper_sharpe_denominator_is_total_strategy_volatility():
         returns.std(ddof=1) * np.sqrt(12.0)
     )
     assert np.isclose(stats["excess_sharpe"], expected)
+
+
+def test_jobson_korkie_memmel_test_reports_one_sided_superiority():
+    index = pd.date_range("2000-01-31", periods=120, freq="ME")
+    rng = np.random.default_rng(4217513)
+    benchmark = pd.Series(rng.normal(0.006, 0.04, len(index)), index=index)
+    strategy = benchmark + 0.002 + rng.normal(0.0, 0.005, len(index))
+    risk_free = pd.Series(0.001, index=index)
+    result = jobson_korkie_memmel_test(strategy, benchmark, risk_free)
+    assert result["observations"] == 120
+    assert result["z_statistic"] > 0.0
+    assert result["one_sided_p_value"] < 0.5
+
+
+def test_us_paper_sharpe_test_table_has_the_six_paper_comparisons():
+    index = pd.date_range("2000-01-31", periods=120, freq="ME")
+    rng = np.random.default_rng(4217514)
+    benchmark = pd.Series(rng.normal(0.006, 0.04, len(index)), index=index)
+    returns = pd.DataFrame(
+        {
+            "buy_hold": benchmark,
+            "10_month_SMA": benchmark + rng.normal(0.0002, 0.005, len(index)),
+            "12_month_momentum": benchmark + rng.normal(0.0001, 0.006, len(index)),
+            "NB4_optimal_sharpe": benchmark + 0.001 + rng.normal(0.0, 0.004, len(index)),
+            "NB4_optimal_alpha": benchmark + 0.0005 + rng.normal(0.0, 0.004, len(index)),
+        },
+        index=index,
+    )
+    rf = pd.Series(0.001, index=index)
+    table = run_us_paper_nb4_sharpe_tests(returns, rf)
+    assert len(table) == 6
+    assert table["observations"].eq(120).all()
+    assert table["one_sided_p_value"].between(0.0, 1.0).all()
