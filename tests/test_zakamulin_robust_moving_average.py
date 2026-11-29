@@ -146,3 +146,25 @@ def test_cost_sensitivity_stats_report_monthly_turnover_and_excess_sharpe():
     assert stats["observations"] == 5
     assert np.isfinite(stats["sharpe"])
     assert np.isclose(stats["average_monthly_one_way_turnover_pct"], 40.0)
+
+
+
+def test_shiller_csv_mirror_maps_fields_and_excludes_price_only_extension():
+    from data.pull_shiller_sp500_price_monthly import parse_shiller_csv_mirror
+
+    csv_content = (
+        "Date,SP500,Dividend,Earnings,Consumer Price Index,Long Interest Rate,"
+        "Real Price,Real Dividend,Real Earnings,PE10\n"
+        "2023-05-01,4100,58,170,302,3.60,100,1.4,4.1,30\n"
+        "2023-06-01,4200,59,175,303,3.70,101,1.4,4.2,31\n"
+        "2023-07-01,4300,0,0,304,3.80,102,0,0,32\n"
+    ).encode("utf-8")
+    parsed = parse_shiller_csv_mirror(csv_content)
+
+    assert parsed.index.tolist() == [
+        pd.Timestamp("2023-05-31"),
+        pd.Timestamp("2023-06-30"),
+    ]
+    assert parsed.loc["2023-06-30", "P"] == pytest.approx(4200.0)
+    assert parsed.loc["2023-06-30", "D"] == pytest.approx(59.0)
+    assert parsed.loc["2023-06-30", "Rate"] == pytest.approx(3.70)
