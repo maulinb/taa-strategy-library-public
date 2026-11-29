@@ -54,12 +54,14 @@ def load_us_market_panel() -> pd.DataFrame:
     return panel
 
 
-def _annualized_paper_sharpe(excess: pd.Series, total: pd.Series) -> float:
-    paired = pd.concat([excess.rename("excess"), total.rename("total")], axis=1).dropna()
-    if len(paired) < 2:
+def _annualized_paper_sharpe(excess: pd.Series, total: pd.Series | None = None) -> float:
+    # SSRN 6376479 defines R_t as the strategy's excess return and uses
+    # E[R_t] / sqrt(Var[R_t]); RF is not added back in the denominator.
+    values = pd.to_numeric(excess, errors="coerce").dropna()
+    if len(values) < 2:
         return float("nan")
-    vol = float(paired["total"].std(ddof=1))
-    return float(paired["excess"].mean() * np.sqrt(12.0) / vol) if vol > 0 else float("nan")
+    vol = float(values.std(ddof=1))
+    return float(values.mean() * np.sqrt(12.0) / vol) if vol > 0 else float("nan")
 
 
 def _regime_weight_series(regimes: pd.Series, weights: dict[int, float]) -> pd.Series:
@@ -88,7 +90,6 @@ def fit_dsm_weights(
         & prior_state.notna().to_numpy()
     )
     x = market_excess.loc[mask].astype(float)
-    cash = rf.loc[mask].astype(float)
     state = prior_state.loc[mask].astype(int)
     if set(state.unique()) != {0, 1, 2, 3}:
         raise ValueError("DSM training sample must contain all four regimes.")
@@ -98,8 +99,7 @@ def fit_dsm_weights(
         mapping = {0: 1.0, 1: w_corr, 2: -1.0, 3: w_rebound}
         exposure = state.map(mapping).to_numpy(dtype=float)
         excess_strategy = exposure * x.to_numpy(dtype=float)
-        total_strategy = cash.to_numpy(dtype=float) + excess_strategy
-        vol = float(np.std(total_strategy, ddof=1))
+        vol = float(np.std(excess_strategy, ddof=1))
         if vol <= 0 or not np.isfinite(vol):
             return -1e6
         return float(np.mean(excess_strategy) / vol)
@@ -176,6 +176,7 @@ def run_market_replication(panel: pd.DataFrame | None = None) -> tuple[pd.DataFr
                         "strategy": name,
                         "annualized_sharpe": _annualized_paper_sharpe(excess, total),
                         "annualized_mean_excess": float(excess.mean() * 12.0),
+                        "annualized_excess_volatility": float(excess.std(ddof=1) * np.sqrt(12.0)),
                         "annualized_total_volatility": float(total.std(ddof=1) * np.sqrt(12.0)),
                     }
                 )
