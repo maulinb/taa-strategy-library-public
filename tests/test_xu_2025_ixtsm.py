@@ -18,7 +18,6 @@ from research.sandbox.sandbox_strategy_xu_2025_ixtsm import (  # noqa: E402
     overlapping_exposure,
 )
 
-
 def test_four_state_regime_map_matches_table_two():
     idx = pd.date_range("2020-01-31", periods=8, freq="ME")
     # The signals at the final rows use the prior completed month.
@@ -32,7 +31,6 @@ def test_four_state_regime_map_matches_table_two():
     assert sig["signal"].iloc[6] == 0.0  # stock -, metals +
     assert sig["signal"].iloc[7] == 0.0  # stock flat? no positive stock return
 
-
 def test_metals_signal_is_fixed_one_month_for_all_stock_lookbacks():
     idx = pd.date_range("2018-01-31", periods=40, freq="ME")
     spy = pd.Series(np.linspace(100, 140, len(idx)), index=idx)
@@ -41,7 +39,6 @@ def test_metals_signal_is_fixed_one_month_for_all_stock_lookbacks():
     a = monthly_regime_signals(monthly, 1)
     b = monthly_regime_signals(monthly, 12)
     pd.testing.assert_series_equal(a["metals_momentum_1m"], b["metals_momentum_1m"])
-
 
 def test_stock_signal_skips_most_recent_completed_month():
     idx = pd.date_range("2020-01-31", periods=6, freq="ME")
@@ -56,7 +53,6 @@ def test_stock_signal_skips_most_recent_completed_month():
     # At May formation (idx[4]), April's collapse is skipped. The one-month
     # stock lookback is March (Feb -> Mar), not April (Mar -> Apr).
     assert sig.loc[idx[4], "stock_momentum"] == pytest.approx(0.10)
-
 
 def test_stock_signal_skips_latest_month_but_metals_uses_it():
     idx = pd.date_range("2010-01-31", periods=50, freq="ME")
@@ -83,19 +79,16 @@ def test_stock_signal_skips_latest_month_but_metals_uses_it():
         assert original["stock_momentum"].iloc[-1] == prior_altered["stock_momentum"].iloc[-1]
         assert original["metals_momentum_1m"].iloc[-1] != prior_altered["metals_momentum_1m"].iloc[-1]
 
-
 def test_exact_zero_stock_momentum_maps_to_cash_not_short():
     idx = pd.date_range("2021-01-31", periods=5, freq="ME")
     # At the last formation date, the skipped-month stock return is exactly zero.
     monthly = pd.DataFrame(
-        {"SPY": [100.0, 100.0, 100.0, 100.0, 90.0],
-         "METALS": [100.0, 101.0, 102.0, 103.0, 104.0]},
+        {"SPY": [100.0, 100.0, 100.0, 100.0, 90.0], "METALS": [100.0, 101.0, 102.0, 103.0, 104.0]},
         index=idx,
     )
     signal = monthly_regime_signals(monthly, 1)
     assert signal["stock_momentum"].iloc[-1] == 0.0
     assert signal["signal"].iloc[-1] == 0.0
-
 
 def test_overlapping_vintages_average_and_expire_after_h():
     signal = pd.Series([1.0, -1.0, 0.0, 1.0, -1.0], index=pd.date_range("2020-01-31", periods=5, freq="ME"))
@@ -105,7 +98,6 @@ def test_overlapping_vintages_average_and_expire_after_h():
     assert exposure.iloc[2] == 0.0
     assert exposure.iloc[3] == 0.0
     assert exposure.iloc[4] == 0.0
-
 
 def test_daily_weights_are_fully_invested_and_use_only_long_short_cash():
     idx = pd.bdate_range("2019-01-01", periods=900)
@@ -125,7 +117,6 @@ def test_daily_weights_are_fully_invested_and_use_only_long_short_cash():
     assert (weights["CASH"] >= 0.0).all()
     assert diagnostics["signal"].dropna().isin([-1.0, 0.0, 1.0]).all()
 
-
 def test_algo_run_returns_a_valid_result():
     idx = pd.bdate_range("2015-01-01", periods=900)
     t = np.arange(len(idx), dtype=float)
@@ -142,12 +133,9 @@ def test_algo_run_returns_a_valid_result():
     assert list(result.B.columns) == ["SPY", "CASH"]
     assert np.allclose(result.B.sum(axis=1), 1.0)
 
-
 def test_invalid_lookback_rejected():
     with pytest.raises(ValueError):
         IXTSM2025(lookback=2, holding_period=3)
-
-
 
 def test_daily_weights_drift_between_monthly_rebalances():
     idx = pd.bdate_range("2017-01-02", periods=1100)
@@ -161,7 +149,6 @@ def test_daily_weights_drift_between_monthly_rebalances():
     non_month_end = [dt for dt in weights.index[1:] if dt not in month_ends]
     changes = weights.loc[non_month_end, "SPY"].diff().abs()
     assert (changes > 1e-10).any()
-
 
 def test_transaction_cost_is_applied_and_reduces_wealth():
     idx = pd.bdate_range("2015-01-01", periods=900)
@@ -190,8 +177,6 @@ def test_transaction_cost_is_applied_and_reduces_wealth():
     non_month_end = [dt for dt in panel.index if dt not in month_ends]
     assert (net.transaction_costs.loc[non_month_end] <= 1e-12).all()
 
-
-
 def test_official_yahoo_gsci_ticker_and_bil_cash_aliases_are_accepted():
     from research.sandbox.sandbox_strategy_xu_2025_ixtsm import validate_panel
 
@@ -208,8 +193,6 @@ def test_official_yahoo_gsci_ticker_and_bil_cash_aliases_are_accepted():
     assert {"SPY", "METALS", "CASH"}.issubset(prepared.columns)
     assert prepared["METALS"].equals(raw["^SPGSIN"])
     assert prepared["CASH"].equals(raw["BIL"])
-
-
 
 def test_short_weight_can_drift_beyond_one_between_monthly_rebalances():
     # A short's notional as a fraction of NAV can exceed 100% after adverse
