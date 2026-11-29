@@ -20,6 +20,8 @@ jobs:
   empirical-us:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      TAA_OFFLINE: "0"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
