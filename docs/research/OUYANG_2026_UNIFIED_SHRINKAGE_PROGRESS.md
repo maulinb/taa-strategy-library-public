@@ -15,7 +15,7 @@
 - Added synthetic tests for the equations' matrix structure, projected parameters, target-vol scaling, N>T operation, and causality.
 - Added a dedicated workflow that builds the two public 100-asset panels, runs tests, and smoke-tests Unified-Cov on both panels.
 - Added the equation-level rule sheet with Table 4/5 replication targets, updated the Guofu Zhou paper inventory, and added `research/sandbox/run_ouyang_2026_unified_shrinkage_backtest.py` to run the U.S. 100-portfolio rolling cost grid and save a CSV artifact.
-- Early focused runs failed before pytest because of Ruff formatting and a data-builder import-path issue; formatting and import-path issues have been corrected. A full 36-case empirical grid and artifact upload were added to the focused workflow.
+- Early focused runs failed before pytest because of Ruff formatting and a data-builder import-path issue; formatting and import-path issues have been corrected. A full 72-case empirical grid and artifact upload were added to the focused workflow.
 
 ## Exact implementation conventions
 
@@ -52,3 +52,8 @@
 
 - Added a repeatable U.S. 100-portfolio runner for Covariance, Unified, and Unified-Cov across both Size/BM and Size/Investment panels, T=60/120/180/240, and costs 0/10/20 bps. It reuses the exact rolling Algo helpers and saves a CSV plus workflow artifact.
 - The runner follows the Section 7.1 common 240-month warm-up, so the public-data OOS starts after that warm-up; the Table 4 July 1963 label remains an unresolved data-source discrepancy.
+
+
+## Grid-count correction — 2026-11-29
+
+The executable runner iterates over 2 U.S. panels × 4 estimation windows × 3 methods (`covariance`, `unified`, `unified_cov`) × 3 transaction-cost levels (0/10/20 bps), for **72 combinations**. Earlier references to a 36-case grid were arithmetic/documentation errors; the runner itself already generated all 72 combinations.
