@@ -14,6 +14,7 @@ from research.sandbox.sandbox_strategy_ssrn5511318 import (  # noqa: E402
     B_GRID,
     C_GRID,
     _parameter_grid,
+    _state_machine_arrays,
     daily_excess_log_returns,
     performance,
     walk_forward_weights,
@@ -124,6 +125,16 @@ class TestSSRN5511318(unittest.TestCase):
         changed.loc[changed.index > cutoff, "SP500"] *= 1.75
         changed_weights = weights_for_thresholds(changed, a=0.01, b=0.0, c=0.1)
         pd.testing.assert_frame_equal(base.loc[:cutoff], changed_weights.loc[:cutoff])
+
+    def test_reentry_keeps_month_to_date_cumulative_return_during_cash_days(self):
+        excess = np.array([0.10, -0.20, 0.80, 0.10, -0.10], dtype=np.float64)
+        codes = np.zeros(len(excess), dtype=np.int64)
+        market, cash = _state_machine_arrays(
+            excess, codes, np.array([1.0]), np.array([1.0]),
+            0.0, 0.5, 0.5, True, True,
+        )
+        np.testing.assert_array_equal(market, [1.0, 0.0, 1.0, 1.0, 1.0])
+        np.testing.assert_array_equal(cash, [0.0, 1.0, 0.0, 0.0, 0.0])
 
     def test_daily_excess_returns_are_log_returns(self):
         panel = _daily_panel()
