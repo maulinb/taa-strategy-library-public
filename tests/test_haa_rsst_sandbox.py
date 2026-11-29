@@ -24,7 +24,7 @@ def _synthetic_panel():
             "IEF": 100 * (1.0002 ** t),
             "BIL": 100 * (1.00005 ** t),
             "RSST": 100 * (1.0018 ** t),
-            "DBPG.DE": 100 * (1.0020 ** t),
+            "XS2D.L": 100 * (1.0020 ** t),
             "DBMF.L": 100 * (1.0007 ** t),
         },
         index=idx,
@@ -43,7 +43,7 @@ def test_registry_modes_and_risk_on_weights():
 
     eu = HAAReturnStacking.from_registry("haa_rsst_ucits")
     eu_w = eu._compute_monthly_weights(panel).dropna(how="all")
-    assert np.allclose(eu_w["DBPG.DE"], 0.5)
+    assert np.allclose(eu_w["XS2D.L"], 0.5)
     assert np.allclose(eu_w["DBMF.L"], 0.5)
 
 
@@ -96,15 +96,15 @@ def test_ucits_risk_on_split_preserves_haa_simple_signal_and_defense():
         **HAA_SIMPLE2X_MODE_REGISTRY["haa_simple_2x_qld"],
         "tickers": dict(HAA_SIMPLE2X_MODE_REGISTRY["haa_simple_2x_qld"]["tickers"]),
     }
-    config["tickers"]["hold"] = "DBPG.DE"
+    config["tickers"]["hold"] = "XS2D.L"
     baseline = HAASimple2x(mode="haa_rsst_ucits", config=config)
 
     actual = HAAReturnStacking.from_registry("haa_rsst_ucits")._compute_monthly_weights(panel)
     actual = actual.dropna(how="all")
     expected = baseline._compute_monthly_weights_haa(panel).loc[actual.index]
 
-    assert np.allclose(actual["DBPG.DE"], expected["DBPG.DE"] * 0.5)
-    assert np.allclose(actual["DBMF.L"], expected["DBPG.DE"] * 0.5)
+    assert np.allclose(actual["XS2D.L"], expected["XS2D.L"] * 0.5)
+    assert np.allclose(actual["DBMF.L"], expected["XS2D.L"] * 0.5)
     assert np.allclose(actual["IEF"], expected["IEF"])
     assert np.allclose(actual["BIL"], expected["BIL"])
 
