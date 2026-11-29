@@ -127,3 +127,8 @@ These are primary-paper targets, not results from our implementation. The sample
 - Focused workflow: `.github/workflows/test-ouyang-2026-unified-shrinkage.yml`
 
 No production registry entry is added.
+
+
+## Target-volatility unit clarification — PDF page 42
+
+Section 7.1 uses monthly return panels and explicitly sets \(w^\top \hat{\Sigma} w = 0.04^2\). The 4% target is therefore a **per-month portfolio standard deviation**, not an annualized 4% target. The implementation's `target_volatility=0.04` is on the same monthly scale as the sample covariance; annualization is applied separately when reporting Sharpe ratios. Existing equation-level tests assert the resulting monthly estimated volatility equals 0.04.
