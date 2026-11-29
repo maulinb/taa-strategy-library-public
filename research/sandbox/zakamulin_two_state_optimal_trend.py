@@ -32,18 +32,21 @@ class RegimeParameters:
     annual_risk_free: float = 0.04
     mean_bull_duration_months: float = 28.0
     mean_bear_duration_months: float = 14.0
+    annual_bull_volatility: float | None = None
+    annual_bear_volatility: float | None = None
 
-# Table 2/3 calibration reported for the paper's 1875-1974 U.S. sample.
-# For an NB(4) duration, E[D] = q/p; the common volatility uses the
-# midpoint of the reported 16.27% bull and 17.86% bear standard deviations,
-# because the paper's theoretical performance formulas assume common sigma.
+# Empirical US calibration from Tables 2 and 3 (1875-1974). For NB(4),
+# the MLE mean duration is q/p; state-specific volatilities are retained
+# rather than averaged into one artificial common volatility.
 PAPER_EMPIRICAL_NB4_PARAMETERS = RegimeParameters(
     annual_bull_mean=0.2511,
     annual_bear_mean=-0.2400,
-    annual_state_volatility=(0.1627 + 0.1786) / 2.0,
+    annual_state_volatility=0.18,
     annual_risk_free=0.0414,
     mean_bull_duration_months=4.0 / 0.143,
     mean_bear_duration_months=4.0 / 0.192,
+    annual_bull_volatility=0.1627,
+    annual_bear_volatility=0.1786,
 )
 
 
@@ -124,8 +127,18 @@ def regime_return_autocorrelations(
     pi_b = float(stationary[q:].sum())
     mu_a = parameters.annual_bull_mean / 12.0
     mu_b = parameters.annual_bear_mean / 12.0
-    sigma_a = parameters.annual_state_volatility / np.sqrt(12.0)
-    sigma_b = parameters.annual_state_volatility / np.sqrt(12.0)
+    annual_sigma_a = (
+        parameters.annual_bull_volatility
+        if parameters.annual_bull_volatility is not None
+        else parameters.annual_state_volatility
+    )
+    annual_sigma_b = (
+        parameters.annual_bear_volatility
+        if parameters.annual_bear_volatility is not None
+        else parameters.annual_state_volatility
+    )
+    sigma_a = annual_sigma_a / np.sqrt(12.0)
+    sigma_b = annual_sigma_b / np.sqrt(12.0)
     variance = (
         pi_a * sigma_a**2
         + pi_b * sigma_b**2
@@ -200,10 +213,20 @@ def trend_following_performance(
     pi_b = 1.0 - pi_a
     mu_a = parameters.annual_bull_mean / 12.0
     mu_b = parameters.annual_bear_mean / 12.0
-    state_variance = (parameters.annual_state_volatility / np.sqrt(12.0)) ** 2
+    sigma_a = (
+        parameters.annual_bull_volatility
+        if parameters.annual_bull_volatility is not None
+        else parameters.annual_state_volatility
+    ) / np.sqrt(12.0)
+    sigma_b = (
+        parameters.annual_bear_volatility
+        if parameters.annual_bear_volatility is not None
+        else parameters.annual_state_volatility
+    ) / np.sqrt(12.0)
     mu = pi_a * mu_a + pi_b * mu_b
     variance = (
-        state_variance
+        pi_a * sigma_a**2
+        + pi_b * sigma_b**2
         + pi_a * pi_b * (mu_a - mu_b) ** 2
     )
     sigma = np.sqrt(variance)
@@ -466,7 +489,8 @@ def monthly_performance_stats(returns: pd.Series, rf: pd.Series) -> dict[str, fl
     excess = r - paired["rf"]
     vol = float(r.std(ddof=1) * np.sqrt(12.0))
     excess_vol = float(excess.std(ddof=1) * np.sqrt(12.0))
-    sharpe = float(excess.mean() * 12.0 / excess_vol) if excess_vol > 0.0 else np.nan
+    # Paper equation (37): excess mean divided by total strategy-return SD.
+    sharpe = float(excess.mean() * 12.0 / vol) if vol > 0.0 else np.nan
     maxdd = float((wealth / wealth.cummax() - 1.0).min())
     return {
         "observations": int(len(r)),
@@ -531,17 +555,28 @@ def run_us_empirical_oos() -> tuple[pd.DataFrame, pd.DataFrame]:
 def build_empirical_nb4_weights(
     objective: str = "sharpe",
     ar_order: int = 100,
+    n_weights: int = 30,
     parameters: RegimeParameters = PAPER_EMPIRICAL_NB4_PARAMETERS,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict[str, float]]:
-    """Build NB(4) weights from the empirical Table 2/3 parameter calibration."""
+    """Build the empirical NB(4) rule from model-implied AR weights.
+
+    The paper computes 100 theoretical AR coefficients but implements the
+    trading indicator with the first 30 return lags. It reports only marginal
+    differences between the numerically optimized weights and AR coefficients,
+    and uses the AR-coefficient shape as the practical optimal rule. The
+    numerical optimizer remains available separately via optimize_trend_weights.
+    """
+    if n_weights < 1 or n_weights > ar_order:
+        raise ValueError("n_weights must be between 1 and ar_order.")
     rho, _ = regime_return_autocorrelations(4, 4, ar_order, parameters)
     phi = yule_walker_ar_coefficients(rho, ar_order)
-    weights, stats = optimize_trend_weights(
-        phi,
-        rho,
-        n_weights=ar_order,
-        objective=objective,
-        parameters=parameters,
+    weights = phi[:n_weights].copy()
+    total = float(weights.sum())
+    if not np.isfinite(total) or abs(total) < 1e-12:
+        raise ValueError("The first n_weights model-implied AR coefficients cannot be normalized.")
+    weights /= total
+    stats = trend_following_performance(
+        weights, phi, rho, parameters
     )
     return weights, phi, rho, stats
 
