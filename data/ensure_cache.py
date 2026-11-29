@@ -154,6 +154,8 @@ BUILDERS = {
     "french_mkt_rf_daily.parquet": "pull_french_industry_daily.py",
     # --- Shiller monthly S&P price index (capital-gain returns; not total returns) ---
     "shiller_sp500_price_monthly.csv": "pull_shiller_sp500_price_monthly.py",
+    "french_1951931_size_total_monthly.parquet": "pull_french_1951931_monthly.py",
+    "french_1951931_size_exdiv_monthly.parquet": "pull_french_1951931_monthly.py",
     "french_6376479_size_beme_25_vw_monthly.parquet": "pull_french_6376479_monthly.py",
     "french_6376479_size_accruals_25_vw_monthly.parquet": "pull_french_6376479_monthly.py",
     "french_6376479_size_beta_25_vw_monthly.parquet": "pull_french_6376479_monthly.py",
