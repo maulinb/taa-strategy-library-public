@@ -212,7 +212,7 @@ def performance(
 
 
 class EstimatedGeneralizedMATiming(Algo):
-    """Rolling estimated GMA from Zhu & Zhou (2009), Section 6."""
+    """Rolling estimated GMA; optional bounds are a separate trading overlay."""
 
     PRICE_TYPE = "absolute"
     REPLACE_MISSING = False
@@ -265,7 +265,6 @@ def main() -> None:
         os.path.join(ROOT, "data", "ssrn_968216_daily.csv"),
     ]
     path = next((p for p in live_candidates if os.path.exists(p)), None)
-    is_live = path is not None
     if path is None:
         path = next((p for p in historical_candidates if os.path.exists(p)), None)
     if path is None:
@@ -285,7 +284,7 @@ def main() -> None:
         ("paper-unconstrained", None),
         ("long-only-overlay", (0.0, 1.0)),
     ):
-        result = EstimatedGeneralizedMATiming(
+        EstimatedGeneralizedMATiming(
             asset_col=asset_col,
             lookback=200,
             min_observations=252,
