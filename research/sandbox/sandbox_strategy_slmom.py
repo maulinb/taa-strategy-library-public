@@ -242,6 +242,7 @@ MODE_REGISTRY = {
     "slmom_20_ew": {"label": "12-2 quintile LS, EW, 20% stop (paper robustness)", "theta": 0.20, "long_only": False},
     "slmom_30_ew": {"label": "12-2 quintile LS, EW, 30% stop (paper robustness)", "theta": 0.30, "long_only": False},
     "slmom_longonly_15": {"label": "Winners-only, EW, 15% stop (investable)", "theta": 0.15, "long_only": True},
+    "slmom_longonly_15_stopmarket": {"label": "Winners-only, EW, 15% gap-aware stop-market", "theta": 0.15, "long_only": True, "fill_model": "stop_market"},
 }
 
 _CACHE = {}
