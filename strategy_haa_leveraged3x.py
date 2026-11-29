@@ -5,6 +5,42 @@ HAA signals are unchanged. Where BestFolio documents a 3x product mapping,
 the selected holding is executed in that fund: SPY->UPRO, QQQ->TQQQ,
 TLT->TMF. Other offensive assets and the defensive sleeve remain unleveraged.
 Only real ETF price history is used; no synthetic pre-inception returns.
+
+
+SOURCE:
+  BestFolio HAA 3x leveraged execution variant (2026), reconstructed
+  using real UPRO/TQQQ/TMF price histories. HAA signals inherit
+  strategy_haa3.py. No synthetic history is added.
+
+ALGORITHM INTUITION:
+  Run HAA G9/T4 on unlevered signals and route selected SPY, QQQ,
+  and TLT exposures into their corresponding 3x ETFs. Other
+  offensive holdings and the defensive sleeve stay at 1x.
+
+WHEN IT WORKS / WHEN IT DOESN'T:
+  3x daily-reset products magnify both gains and losses and can
+  suffer substantial volatility drag. Their shorter real histories
+  constrain the backtest window. No local performance claim is
+  made before a data-backed run.
+
+PAPER-UNIQUE ITEMS:
+  This is selective substitution, not 3x leverage of the whole
+  portfolio. Unmapped holdings remain unleveraged; signal scoring
+  remains on the underlying unlevered assets.
+
+DRAWDOWN ANATOMY:
+  Not yet measured on the repository's official daily panel.
+  Measure from actual adjusted closes only.
+
+WHERE TO FIND RESULTS:
+  Rules: docs/specs/strategy_haa_leveraged3x.md.
+  Implementation: strategy_haa_leveraged3x.py.
+  Unit tests: tests/test_haa_leveraged3x.py.
+
+MAINTENANCE NOTE:
+  Preserve underlying signal assets, the documented mapping, and
+  unit-sum capital weights. Update docs if any mapping or execution
+  timing changes.
 """
 import pandas as pd
 from strategy_haa3 import HybridAssetAllocation
