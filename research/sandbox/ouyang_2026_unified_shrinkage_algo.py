@@ -56,7 +56,7 @@ def load_returns(dataset: str):
     if "RF" not in ff3:
         raise ValueError("French FF3 monthly panel is missing RF")
     rf = ff3["RF"].astype(float).replace([-99.99, -999.0], np.nan) / 100.0
-    total = total.replace([-99.99, -999.0], np.nan) / 100.0
+    total = total.replace([-99.99, -999.0], np.nan)
     common = total.index.intersection(rf.dropna().index)
     total, rf = total.loc[common], rf.loc[common]
     # The paper's U.S. empirical sample starts July 1963.
