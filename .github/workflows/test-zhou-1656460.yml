@@ -8,6 +8,7 @@ on:
     paths:
       - "research/sandbox/sandbox_strategy_zhou_ssrn1656460.py"
       - "research/sandbox/prepare_zhou_ssrn1656460_size_proxy.py"
+      - "research/sandbox/prepare_zhou_ssrn1656460_crsp_volatility_deciles.py"
       - "tests/test_zhou_ssrn1656460_sandbox.py"
       - "tests/test_zhou_ssrn1656460_size_proxy.py"
       - ".github/workflows/test-zhou-1656460.yml"
@@ -17,6 +18,7 @@ on:
     paths:
       - "research/sandbox/sandbox_strategy_zhou_ssrn1656460.py"
       - "research/sandbox/prepare_zhou_ssrn1656460_size_proxy.py"
+      - "research/sandbox/prepare_zhou_ssrn1656460_crsp_volatility_deciles.py"
       - "tests/test_zhou_ssrn1656460_sandbox.py"
       - "tests/test_zhou_ssrn1656460_size_proxy.py"
       - ".github/workflows/test-zhou-1656460.yml"
