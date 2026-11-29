@@ -16,6 +16,7 @@ from research.sandbox.sandbox_strategy_zhou_ssrn1656460 import (
     run_subperiod_sensitivity, conditional_ff3_hac,
     run_conditional_factor_sensitivity, lagged_up_market_dummy,
     state_dependent_ff3_hac, run_state_factor_sensitivity,
+    align_monthly_conditioning_to_daily,
 )
 
 
@@ -203,6 +204,22 @@ class TestZhouSSRN1656460(unittest.TestCase):
         self.assertEqual(out.loc["recent", "start"], "2004-01-02")
         self.assertTrue(np.isfinite(out["ff3_alpha_ann"]).all())
         self.assertTrue(np.isfinite(out["hm_gamma_mkt_t"]).all())
+
+    def test_monthly_conditioning_is_not_available_in_its_own_month(self):
+        monthly = pd.Series(
+            [1.0, 2.0, 3.0],
+            index=pd.to_datetime(["2000-01-31", "2000-02-29", "2000-03-31"]),
+            name="SentimentChange",
+        )
+        daily = pd.bdate_range("2000-01-03", "2000-05-05")
+        aligned = align_monthly_conditioning_to_daily(monthly, daily)
+        self.assertTrue(aligned.loc["2000-01"].isna().all())
+        self.assertTrue(aligned.loc["2000-02"].isna().all())
+        self.assertTrue((aligned.loc["2000-03"] == 1.0).all())
+        self.assertTrue((aligned.loc["2000-04"] == 2.0).all())
+        self.assertTrue((aligned.loc["2000-05"] == 3.0).all())
+        with self.assertRaises(ValueError):
+            align_monthly_conditioning_to_daily(monthly, daily, lag_months=0)
 
     def test_conditional_ff3_uses_prior_observation_only(self):
         rng = np.random.default_rng(1656460)
