@@ -1,0 +1,73 @@
+# Ouyang et al. (2026) — Unified Shrinkage rule sheet
+
+**Paper:** Jialin Ouyang, Han Tong, Ming Yuan, Guofu Zhou & Jason Zhou, “Unified Shrinkage for High-Dimensional Portfolio Choice,” SSRN 6959079, 94 pages, June 2026. Primary PDF supplied by the user: `ssrn-6959079.pdf`.
+
+**Classification:** Monthly mean-variance portfolio-construction estimator. This is not a trend, momentum, or regime-timing signal.
+
+## Primary-paper rules
+
+### Unified portfolio family — Section 2.3, Eq. (12), PDF pp. 8–9
+
+For a T-observation, N-risky-asset sample of excess returns, let μ-hat be the sample mean and Σ-hat the sample covariance. The risky-asset weight vector is
+
+`w_hat(λ1,λ2,λ3) = (1/γ) [(Σ-hat+λ1 I)^(-1)(μ-hat+λ2 1) + λ3 1/N]`.
+
+- λ1 > 0: ridge covariance regularization.
+- λ2: common-return mean shrinkage.
+- λ3: direct weight shrinkage toward equal weights.
+- Restrictions recover the sample tangency, mean-only, covariance-only, weight-only, and two-channel variants (Table 1).
+
+Because Sharpe ratio is invariant to positive rescaling, the implementation's 4% volatility normalization sets the portfolio scale separately from the shrinkage shape.
+
+### Feasible tuning — Section 5, Eqs. (26)–(31), PDF pp. 26–31
+
+Define `A(λ1)=Σ-hat+λ1 I` and `zeta(λ1)=tr[Σ-hat A(λ1)^(-1)]/T`.
+
+The paper constructs a sample analogue of the deterministic-equivalent Sharpe ratio from:
+- Bias-corrected numerator `mu_inf_hat` in Eq. (26).
+- Variance expression `sigma_inf_hat^2` in Eq. (27).
+- Covariance-only λ1 selected by maximizing `mu_inf_hat/sigma_inf_hat` over positive λ1 (Eq. 28).
+
+For the full unified rule, Eq. (29) reduces the tuning search to one dimension. At each λ1, construct the three-vector `m_hat(λ1)` and symmetric 3x3 matrix `K_hat(λ1)`; set `u_hat=K_hat^(-1)m_hat`. The implied parameters are λ2 = u2/u1 and λ3 = u3/u1 (Eq. 30). Unified chooses λ1 by maximizing `m_hat' K_hat^(-1) m_hat`.
+
+**Unified-Cov (Eq. 31):** use the covariance-only λ1 from Eq. (28), then compute the conditional λ2 and λ3 from the same 3x3 system. This is the paper's parsimonious alternative intended to reduce finite-sample tuning error.
+
+The empirical tables distinguish unrestricted Raw variants from projected variants. Projected Unified and Unified-Cov replace λ2 and λ3 by their positive parts while leaving λ1 unchanged (Section 5.2.3 / 5.3, PDF pp. 29–32).
+
+## Empirical design — Section 7.1, PDF p. 42
+
+- Rolling estimation windows T = 60, 120, 180, 240 months.
+- At each month-end t, estimate using t-T+1 through t, then apply weights to t+1.
+- Scale portfolios to 4% target volatility using the estimated covariance.
+- Proportional transaction cost: c times the L1 distance between target and pre-trade weights; c = 0, 10, 20 bps.
+- Report maximum short position as an implementability diagnostic.
+- U.S. panels: 100 portfolios sorted on size/book-to-market and size/investment.
+- International panels: 128 portfolios across Europe, Japan, Asia-Pacific ex Japan, and North America.
+- Long-short anomaly panels: Chen & Zimmermann (2022).
+
+## Empirical findings transcribed from the paper
+
+- Table 4 (U.S. 100 portfolios): covariance shrinkage is a strong baseline; Unified-Cov is often the strongest feasible compromise across windows and costs. Tangency and GMV Sharpe ratios deteriorate sharply with transaction costs.
+- Table 5: unified methods reduce maximum short exposure materially versus tangency. For size/BM, maximum shorts for Unified are 0.027, 0.116, 0.284, 0.389 at T=60,120,180,240; Unified-Cov: 0.162,0.449,0.451,0.455.
+- Tables 6–7 (international 128 portfolios): same broad pattern; Unified-Cov is generally competitive and reduces shorting relative to raw optimized portfolios.
+- Authors' central conclusion: unified shrinkage is the oracle benchmark, but Unified-Cov can perform better in finite samples because it estimates the most important covariance parameter using a stable one-dimensional criterion.
+
+## Implementation notes and deliberate conventions
+
+- Primary estimator uses sample covariance with denominator T-1, matching the paper's definition.
+- We use a broad logarithmic positive-λ1 search relative to average sample variance and refine around the best grid point. The paper specifies the maximization but does not prescribe a finite numerical search interval; this is an explicit numerical convention, not a paper-specified hyperparameter.
+- For `N >= T`, the covariance and Unified-Cov modes remain usable because λ1 > 0; mean-only and weight-only modes are not used.
+- Weights are applied one month after their decision date.
+- Risky asset weights may be negative and net risky exposure need not equal one; the residual is the risk-free sleeve.
+- Transaction costs use drifted pre-trade risky weights, total asset returns, and the paper's L1 convention. Initial deployment is treated as a cash-to-target rebalance.
+- Data vintage is the current Ken French Data Library CRSP vintage, not necessarily the vintage available to the authors. Results are a close methodological replication only if sample, portfolio panel, and return vintage are reconciled.
+
+## Repository implementation
+
+- Estimator: `research/sandbox/sandbox_strategy_ouyang_2026_unified_shrinkage.py`
+- Rolling Algo wrapper: `research/sandbox/ouyang_2026_unified_shrinkage_algo.py`
+- French 100-portfolio builder: `data/pull_french_ouyang_2026.py`
+- Tests: `tests/test_ouyang_2026_unified_shrinkage.py`
+- Focused workflow: `.github/workflows/test-ouyang-2026-unified-shrinkage.yml`
+
+No production registry entry is added.
