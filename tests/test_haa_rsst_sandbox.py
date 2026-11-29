@@ -59,7 +59,7 @@ def test_canary_flip_moves_to_best_defensive_asset():
     )
     algo = HAAReturnStacking.from_registry("haa_rsst_us")
     weights = algo._compute_monthly_weights(panel).dropna(how="all")
-    defensive_rows = weights.loc[weights["RSST"].isna()]
+    defensive_rows = weights.loc[weights["RSST"].fillna(0.0) == 0.0]
     assert len(defensive_rows) > 0
     assert (defensive_rows["IEF"].fillna(0) == 1.0).all()
 
@@ -127,7 +127,7 @@ def test_negative_defensive_momentum_falls_back_to_bil():
 
     algo = HAAReturnStacking.from_registry("haa_rsst_us")
     weights = algo._compute_monthly_weights(panel)
-    defensive = weights.dropna(how="all").loc[lambda x: x["RSST"].isna()]
+    defensive = weights.dropna(how="all").loc[lambda x: x["RSST"].fillna(0.0) == 0.0]
 
     assert len(defensive) > 0
     assert (defensive["BIL"] == 1.0).all()
