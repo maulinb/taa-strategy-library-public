@@ -301,6 +301,10 @@ class TestZhouSSRN1656460(unittest.TestCase):
         )
         result = state_dependent_ff3_hac(y, factors, state, maxlags=5)
         self.assertGreater(result["StateDummy_beta"], 0.0)
+        self.assertAlmostEqual(
+            result["StateDummy_beta_ann"],
+            result["StateDummy_beta"] * 252.0,
+        )
         self.assertTrue(np.isfinite(result["StateDummy_t"]))
 
         p = panel(700)
