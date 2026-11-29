@@ -13,6 +13,7 @@ from research.sandbox.sandbox_strategy_zhou_zhu_qiang_2012 import (
     ZhouZhuQiang2012GMA,
     arithmetic_ma_signal,
     constrained_gma_allocation,
+    constrained_gma_weight_series,
     daily_strategy_returns,
     estimate_constant_vol_coefficients,
     estimate_full_sample_gma_coefficients,
@@ -259,6 +260,72 @@ class TestZhouZhuQiang2012(unittest.TestCase):
         out = estimate_constant_vol_coefficients(r, eta, min_observations=5)
         self.assertTrue((out.loc[5:, "xi_mv"] == 0.0).all())
         self.assertTrue(out.loc[5:, "xi_fix"].notna().all())
+
+
+    def test_causal_constrained_weights_use_joint_box_optimum_not_clipping(self):
+        index = pd.RangeIndex(2)
+        coefficients = pd.DataFrame(
+            {
+                "m1": [0.08, 0.08],
+                "m2": [0.06, 0.06],
+                "p": [0.75, 0.75],
+                "variance": [0.04, 0.04],
+                "xi_fix": [-0.25, -0.25],
+                "xi_mv": [0.75, 0.75],
+            },
+            index=index,
+        )
+        signal = pd.Series([0.0, 1.0], index=index)
+        actual = constrained_gma_weight_series(
+            coefficients, signal, gamma=4.0, volatility_method="constant"
+        )
+        moments = {
+            "m1": 0.08,
+            "m2": 0.06,
+            "v1": 0.04,
+            "v2": 0.03,
+            "v12": 0.03,
+        }
+        expected = constrained_gma_allocation(moments, gamma=4.0)
+        np.testing.assert_allclose(
+            actual.to_numpy(),
+            [expected["sell_weight"], expected["buy_weight"]],
+            atol=1e-12,
+        )
+        self.assertFalse(
+            np.allclose(actual.to_numpy(), [0.0, 0.5], atol=1e-12)
+        )
+
+    def test_garch_constrained_weights_are_future_invariant(self):
+        panel = sample_panel(650)
+        base = gma_weights(
+            panel,
+            "SPY",
+            lookback=50,
+            min_observations=100,
+            gamma=4.0,
+            constrain=True,
+            volatility_method="garch11",
+            garch_window=250,
+            garch_refit_every=21,
+        )
+        cutoff = panel.index[500]
+        changed = panel.copy()
+        changed.loc[changed.index > cutoff, "SPY"] *= 1.7
+        revised = gma_weights(
+            changed,
+            "SPY",
+            lookback=50,
+            min_observations=100,
+            gamma=4.0,
+            constrain=True,
+            volatility_method="garch11",
+            garch_window=250,
+            garch_refit_every=21,
+        )
+        pd.testing.assert_frame_equal(base.loc[:cutoff], revised.loc[:cutoff])
+        self.assertTrue(base["SPY"].between(0.0, 1.0).all())
+        np.testing.assert_allclose(base.sum(axis=1), 1.0)
 
 
 if __name__ == "__main__":
