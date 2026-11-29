@@ -13,8 +13,9 @@ SOURCE:
   UCITS mode: 50% Xtrackers S&P 500 2x (XS2D.L) + 50% DBMF.L risk-on;
   same HAA-Simple defensive selection and BIL fallback.
   Deviations: DBMF.L is the London USD listing of the iMGP DBi Managed Futures
-  UCITS ETF; its LSE listing began 2025-04-22. XS2D.L is the USD-traded London
-  listing of the Xtrackers 2x S&P 500 UCITS ETF.
+  UCITS ETF (ISIN LU2951555585; LSE listing 2025-04-22). XS2D.L is the USD-traded
+  London listing of the Xtrackers 2x S&P 500 UCITS ETF (ISIN LU0411078552), the
+  same fund as the Xetra EUR listing DBPG.DE.
   BestFolio reports reconstructed 1987-2026 results of ~16% CAGR / -19% MaxDD /
   1.1 Sharpe for US RSST and ~13% / -17% / 1.1 for UCITS; these are source
   claims, not results from this code. Its "live since 2019" window is not fully
