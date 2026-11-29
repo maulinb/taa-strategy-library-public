@@ -155,7 +155,7 @@ def simulate_position(
         total_return = final_price / p0 - 1.0
     else:
         total_return = 1.0 - final_price / p0
-    return PositionResult(side, float(total_return), trigger_date is not None,
+    return PositionResult(side, float(total_return), False,
                           trigger_date, None, None,
                           None if trigger_price is None else float(trigger_price),
                           None if limit_price is None else float(limit_price), 1.0)
