@@ -20,6 +20,7 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import minimize_scalar
 
+
 def _validate_returns(sample_returns: pd.DataFrame | np.ndarray) -> np.ndarray:
     x = np.asarray(sample_returns, dtype=float)
     if x.ndim != 2 or x.shape[0] < 3 or x.shape[1] < 2:
@@ -28,6 +29,7 @@ def _validate_returns(sample_returns: pd.DataFrame | np.ndarray) -> np.ndarray:
         raise ValueError("sample_returns must contain only finite excess returns")
     return x
 
+
 def _sample_moments(sample_returns: pd.DataFrame | np.ndarray):
     x = _validate_returns(sample_returns)
     mu = x.mean(axis=0)
@@ -35,6 +37,7 @@ def _sample_moments(sample_returns: pd.DataFrame | np.ndarray):
     sigma = centered.T @ centered / (len(x) - 1)
     sigma = (sigma + sigma.T) / 2.0
     return x, mu, sigma
+
 
 def _lambda_components(mu: np.ndarray, sigma: np.ndarray, lam: float, t: int):
     """Return the paper's m-hat and K-hat matrices at a fixed lambda_1."""
@@ -81,6 +84,7 @@ def _lambda_components(mu: np.ndarray, sigma: np.ndarray, lam: float, t: int):
     k = (k + k.T) / 2.0
     return m, k, zeta
 
+
 def _covariance_objective(mu: np.ndarray, sigma: np.ndarray, lam: float, t: int):
     n = len(mu)
     a = sigma + lam * np.eye(n)
@@ -95,11 +99,13 @@ def _covariance_objective(mu: np.ndarray, sigma: np.ndarray, lam: float, t: int)
         return -np.inf
     return numerator / np.sqrt(variance)
 
+
 def _lambda_lower_bound(scale: float, n: int, t: int) -> float:
     """Compact-domain lower bound; eta>1 requires lambda_1 bounded away from zero."""
     if n >= t:
         return max(scale * 1e-2, 1e-3)
     return scale * 1e-7
+
 
 def _select_covariance_lambda(mu, sigma, t, grid_size=121):
     """Maximize Eq. (28); diagonalize Sigma once for a fast scalar search."""
@@ -148,6 +154,7 @@ def _select_covariance_lambda(mu, sigma, t, grid_size=121):
     lam = float(np.exp(log_lambda))
     return lam, objective(log_lambda)
 
+
 def unified_shrinkage_weights(
     sample_returns: pd.DataFrame | np.ndarray,
     *,
@@ -189,7 +196,8 @@ def unified_shrinkage_weights(
     if method in {"mean", "weight"}:
         if t <= n:
             raise ValueError(
-                f"{method} shrinkage requires N < T because it uses the unregularized sample covariance"
+                f"{method} shrinkage requires N < T because it uses the "
+                "unregularized sample covariance"
             )
         one = np.ones(n)
         try:
@@ -290,7 +298,9 @@ def unified_shrinkage_weights(
     if not np.isfinite(variance) or variance <= 1e-16:
         raise ValueError("estimated portfolio has non-positive or invalid variance")
     scale_factor = (
-        1.0 if target_volatility is None else float(target_volatility / np.sqrt(variance))
+        1.0
+        if target_volatility is None
+        else float(target_volatility / np.sqrt(variance))
     )
     weights = weights * scale_factor
     columns = (
@@ -326,12 +336,14 @@ def unified_shrinkage_weights(
     }
     return (result, diagnostics) if return_diagnostics else result
 
+
 def _unified_score(mu, sigma, lam, t):
     try:
         m, k, _ = _lambda_components(mu, sigma, lam, t)
         return float(m @ np.linalg.solve(k, m))
     except (ValueError, np.linalg.LinAlgError):
         return -np.inf
+
 
 def rolling_unified_shrinkage_weights(
     excess_returns: pd.DataFrame,
