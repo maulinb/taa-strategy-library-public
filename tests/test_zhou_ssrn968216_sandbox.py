@@ -31,18 +31,18 @@ def panel(n=700):
 
 class TestZhouSSRN968216(unittest.TestCase):
     def test_geometric_ma_signal_warmup(self):
-        s = geometric_ma_signal(pd.Series([10., 11., 12., 13.]), 3)
+        s = geometric_ma_signal(pd.Series([10.0, 11.0, 12.0, 13.0]), 3)
         self.assertTrue(s.iloc[:2].isna().all())
         self.assertEqual(s.iloc[2], 1.0)
 
     def test_moment_estimator_uses_lagged_signal(self):
         idx = pd.RangeIndex(8)
-        r = pd.Series([.01, .02, .03, .04, .05, .06, .07, .08], index=idx)
-        eta = pd.Series([0., 1., 0., 1., 0., 1., 0., 1.], index=idx)
+        r = pd.Series([0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08], index=idx)
+        eta = pd.Series([0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0], index=idx)
         out = estimate_gma_coefficients(r, eta, min_observations=3)
         # At t=3, the pair for return 3 uses signal 2, not signal 3.
-        self.assertAlmostEqual(out.loc[3, "b2"], np.mean([0., 1., 0.]))
-        self.assertAlmostEqual(out.loc[3, "b1"], np.mean([.02 * 0., .03 * 1., .04 * 0.]))
+        self.assertAlmostEqual(out.loc[3, "b2"], np.mean([0.0, 1.0, 0.0]))
+        self.assertAlmostEqual(out.loc[3, "b1"], np.mean([0.02 * 0.0, 0.03 * 1.0, 0.04 * 0.0]))
 
     def test_future_data_does_not_change_prior_weights(self):
         p = panel()
@@ -64,7 +64,7 @@ class TestZhouSSRN968216(unittest.TestCase):
 
     def test_degenerate_signal_falls_back_to_fixed_rule(self):
         idx = pd.RangeIndex(20)
-        r = pd.Series(np.linspace(.001, .02, 20), index=idx)
+        r = pd.Series(np.linspace(0.001, 0.02, 20), index=idx)
         eta = pd.Series(1.0, index=idx)
         out = estimate_gma_coefficients(r, eta, min_observations=5)
         self.assertTrue((out.loc[5:, "xi_mv"] == 0.0).all())
@@ -73,9 +73,7 @@ class TestZhouSSRN968216(unittest.TestCase):
 
     def test_ex_dividend_price_is_used_for_signal_and_missing_prices_are_cash(self):
         p = panel()
-        p["PRICE"] = 100.0 * np.exp(
-            np.arange(len(p)) * 0.0001 + 0.12 * np.sin(np.arange(len(p)) / 17.0)
-        )
+        p["PRICE"] = 100.0 * np.exp(np.arange(len(p)) * 0.0001 + 0.12 * np.sin(np.arange(len(p)) / 17.0))
         p.loc[p.index[400], "PRICE"] = np.nan
         weights = gma_weights(p, "SPY", 50, 100, price_col="PRICE")
         self.assertEqual(weights.loc[p.index[400], "SPY"], 0.0)
@@ -87,9 +85,7 @@ class TestZhouSSRN968216(unittest.TestCase):
     def test_live_exposure_bounds_are_an_explicit_overlay(self):
         p = panel()
         paper_weights = gma_weights(p, "SPY", 50, 100)
-        bounded_weights = gma_weights(
-            p, "SPY", 50, 100, weight_bounds=(0.0, 1.0)
-        )
+        bounded_weights = gma_weights(p, "SPY", 50, 100, weight_bounds=(0.0, 1.0))
         np.testing.assert_allclose(
             bounded_weights["SPY"],
             paper_weights["SPY"].clip(0.0, 1.0),
@@ -102,19 +98,15 @@ class TestZhouSSRN968216(unittest.TestCase):
         p["PRICE"] = 100.0 * np.exp(
             np.arange(len(p)) * 0.0001 + 0.12 * np.sin(np.arange(len(p)) / 17.0)
         )
-        expected = gma_weights(
-            p, "SPY", 50, 100, price_col="PRICE", weight_bounds=(0.0, 1.0)
+        expected = gma_weights(p, "SPY", 50, 100, price_col="PRICE", weight_bounds=(0.0, 1.0))
+        result = EstimatedGeneralizedMATiming("SPY", 50, 100, price_col="PRICE", weight_bounds=(0.0, 1.0)).run(
+            p, log_progress=False
         )
-        result = EstimatedGeneralizedMATiming(
-            "SPY", 50, 100, price_col="PRICE", weight_bounds=(0.0, 1.0)
-        ).run(p, log_progress=False)
         pd.testing.assert_frame_equal(result.B, expected)
 
     def test_transaction_costs_reduce_bounded_gma_returns(self):
         p = panel()
-        gross = daily_strategy_returns(
-            p, "SPY", 50, 100, weight_bounds=(0.0, 1.0)
-        )
+        gross = daily_strategy_returns(p, "SPY", 50, 100, weight_bounds=(0.0, 1.0))
         net = daily_strategy_returns(
             p,
             "SPY",
@@ -139,9 +131,7 @@ class TestZhouSSRN968216(unittest.TestCase):
         cutoff = p.index[500]
         changed = p.copy()
         changed.loc[changed.index > cutoff, "PRICE"] *= 1.5
-        revised = gma_weights(
-            changed, "SPY", 50, 100, price_col="PRICE", weight_bounds=(0.0, 1.0)
-        )
+        revised = gma_weights(changed, "SPY", 50, 100, price_col="PRICE", weight_bounds=(0.0, 1.0))
         pd.testing.assert_frame_equal(base.loc[:cutoff], revised.loc[:cutoff])
 
 
