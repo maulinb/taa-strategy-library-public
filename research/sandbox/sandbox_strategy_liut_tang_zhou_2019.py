@@ -133,12 +133,14 @@ def kan_zhou_estimation_risk_weights(
     weights = []
     for i in range(len(x)):
         hist = x.iloc[max(0, i - window_months):i].dropna()
-        hist_rv = monthly_var.iloc[max(0, i - window_months):i].dropna()
-        if len(hist) < window_months or len(hist_rv) < window_months:
+        if len(hist) < window_months or i == 0:
             weights.append(np.nan)
             continue
         mu = float(hist.mean())
-        sigma2 = float(hist_rv.mean())
+        # Liu et al. assume volatility is known and equal to the most
+        # recently observed realized variance, rather than estimating it
+        # from the same 120-month mean-return window.
+        sigma2 = float(monthly_var.iloc[i - 1])
         if sigma2 <= 0 or not np.isfinite(sigma2):
             weights.append(np.nan)
             continue
