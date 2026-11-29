@@ -95,3 +95,10 @@ Expanded the backtest beyond the initial four-strategy subset to include all sev
 - Inspected the paper's Table 4 directly (PDF p. 44): it includes sample Tangency, sample GMV, and naive 1/N in addition to all shrinkage variants. Our runner currently includes naive 1/N but not Tangency/GMV.
 - Table 4 reports Tangency and GMV at T=60 despite N=100, when the ordinary sample covariance is singular. The source pages inspected do not state the convention used for these baselines. We will not invent a pseudoinverse/ridge rule and claim an exact replication; the ambiguity is recorded in the source audit.
 - No empirical metrics are available yet. GitHub Actions remains queued without runner assignment, so the updated test and the 180-case grid remain unvalidated.
+
+## 2026-11-29 — Dimension-aware runner and cache integrity checks
+
+- Removed the U.S.-specific N=100 assumption from the estimator-feasibility helper. The runner now passes each loaded panel's actual asset count, and its expected-row assertion reuses those loaded dimensions rather than reloading the same parquet files.
+- Added tests for N=100 and N=128 feasibility boundaries, including the T>N requirement for Mean and Weight.
+- Hardened the French-data downloader: cached panels are reused only if they have 100 columns, a nonempty sample, unique increasing dates, the expected first month, and no missing values. Freshly parsed archives are checked against the same structural requirements before being written.
+- Latest Ouyang workflow triggered on commit `37fb9861` and remains queued; the repository's general CI and Code Quality jobs are also queued. No local test run or empirical result has been produced in this environment, so validation remains pending.
