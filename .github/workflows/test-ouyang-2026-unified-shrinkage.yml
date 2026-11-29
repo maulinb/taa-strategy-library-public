@@ -20,7 +20,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install focused dependencies
-        run: python -m pip install --upgrade pip numpy pandas scipy pytest ruff
+        run: python -m pip install --upgrade pip numpy pandas scipy pytest ruff pyarrow requests tqdm cvxopt pandas-datareader statsmodels
       - name: Ruff checks
         run: |
           ruff check research/sandbox/sandbox_strategy_ouyang_2026_unified_shrinkage.py tests/test_ouyang_2026_unified_shrinkage.py
@@ -41,6 +41,23 @@ jobs:
               assert frame.index.is_monotonic_increasing
               assert not frame.isna().any().any()
               print(name, frame.shape, frame.index.min(), frame.index.max())
+          PY
+      - name: Smoke-test rolling Algo and transaction costs
+        run: |
+          python - <<'PY'
+          from research.sandbox.ouyang_2026_unified_shrinkage_algo import OuyangUnifiedShrinkage2026
+          result = OuyangUnifiedShrinkage2026(
+              dataset="size_bm", window=60, method="unified_cov", transaction_cost_bps=10
+          ).run()
+          assert len(result.port_ret) > 0
+          assert result.port_ret.index[0] > result.decision_weights.index[0]
+          assert result.transaction_costs.sum() > 0
+          print(
+              f"Ouyang Unified-Cov T=60: {len(result.port_ret)} months; "
+              f"mean turnover={result.paper_turnover.mean():.4f}; "
+              f"mean gross exposure={result.decision_weights.abs().sum(axis=1).mean():.3f}; "
+              f"costs={result.transaction_costs.sum():.4f}"
+          )
           PY
       - name: Run focused tests
         run: python -m pytest -q tests/test_ouyang_2026_unified_shrinkage.py
