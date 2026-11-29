@@ -91,6 +91,17 @@ This validates the implementable rule, source-data builder, and Algo integration
 - Focused tests: `tests/test_kan_wang_zhou_2022_sandbox.py`
 - Workflow: `.github/workflows/test-kan-wang-zhou-2022.yml`
 
+## Return-pipeline audit (in progress)
+
+Initial source inspection confirms:
+- French momentum decile returns are supplied in percent and divided by 100 once.
+- French RF is independently converted from percent to decimals and subtracted once to form the excess-return estimation panel.
+- The optimizer estimates on excess returns; the fully-invested risky weights are applied to the following month's **total** decile returns, then RF is subtracted once only for excess-return performance statistics.
+- The wrapper overrides `run()` and directly uses `apply_next_period_weights`; it does not call the base runner, so there is no hidden second runner shift in this path.
+- The weights are unconstrained. A sum of weights equal to one does not constrain gross exposure or short exposure, so it is not sufficient evidence that leverage is modest.
+
+The focused workflow now prints mean/median/maximum gross leverage, mean long and short exposure, and maximum absolute constituent weight for each of the five estimation windows. These diagnostics are intended to determine whether the large CAGR and drawdowns are a genuine consequence of the paper's unconstrained risky-only portfolio rather than a units/timing error. Awaiting the new workflow run before drawing that conclusion.
+
 ## Next
 
 - Record CAGR, volatility, Sharpe, and drawdown for all five windows and compare the matching 10-momentum-portfolio results with the paper's table.
