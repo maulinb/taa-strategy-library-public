@@ -10,7 +10,7 @@ contract (prepare_panel -> run -> returns rebuilt from res.B /
 res.X with the runner's own formula must equal the mode's
 returns), and the blend identities / screen claims.
 
-Run: python3 research/sandbox/test_haa_baa_hybrid.py
+Run: python3 -m pytest tests/test_haa_baa_hybrid.py
 Exit 0 = pass.
 """
 
