@@ -24,6 +24,8 @@ from research.sandbox.sandbox_strategy_kan_wang_zhou_2022 import (
     rolling_ro2f_weights_lw2004,
     rolling_ro2f_weights_lw2017,
     rolling_ro2f_weights_mp,
+    rolling_carhart_betas,
+    rolling_conditional_moments,
     sample_psi_squared,
 )
 
@@ -340,3 +342,51 @@ def test_kovt_panel_weights_are_fully_invested():
     weights = panel_volatility_timing_weights(variance, eta=4)
     assert weights.sum(axis=1).to_numpy() == pytest.approx([1.0, 1.0])
     assert (weights >= 0.0).all().all()
+
+
+def test_rolling_conditional_moments_use_mle_window_and_are_causal():
+    idx = pd.date_range("2000-01-31", periods=8, freq="ME")
+    values = np.arange(16, dtype=float).reshape(8, 2) / 100.0
+    returns = pd.DataFrame(values, index=idx, columns=["A", "B"])
+    means, variances = rolling_conditional_moments(returns, window=4)
+    expected = values[:4].mean(axis=0)
+    expected_var = values[:4].var(axis=0, ddof=0)
+    assert means.iloc[3].to_numpy() == pytest.approx(expected)
+    assert variances.iloc[3].to_numpy() == pytest.approx(expected_var)
+    changed = returns.copy()
+    changed.iloc[4:] += 1.0
+    means_changed, vars_changed = rolling_conditional_moments(changed, window=4)
+    assert means_changed.iloc[3].to_numpy() == pytest.approx(expected)
+    assert vars_changed.iloc[3].to_numpy() == pytest.approx(expected_var)
+
+
+def test_rolling_carhart_betas_recover_known_factor_loadings_and_are_causal():
+    rng = np.random.default_rng(44)
+    idx = pd.date_range("2000-01-31", periods=150, freq="ME")
+    factors = pd.DataFrame(
+        rng.normal(0.0, 0.02, size=(150, 4)),
+        index=idx,
+        columns=["Mkt-RF", "SMB", "HML", "Mom"],
+    )
+    true_betas = np.array([[0.8, 0.2, -0.1, 0.4], [1.1, -0.2, 0.3, 0.1]])
+    noise = rng.normal(0.0, 0.0001, size=(150, 2))
+    returns = pd.DataFrame(
+        0.001 + factors.to_numpy() @ true_betas.T + noise,
+        index=idx,
+        columns=["A", "B"],
+    )
+    betas = rolling_carhart_betas(returns, factors, window=120)
+    assert np.vstack([beta.iloc[119].to_numpy() for beta in betas]).T == pytest.approx(
+        true_betas, abs=0.02
+    )
+    changed_returns = returns.copy()
+    changed_returns.iloc[120:] += 0.5
+    changed_factors = factors.copy()
+    changed_factors.iloc[120:] += 0.5
+    changed_betas = rolling_carhart_betas(
+        changed_returns, changed_factors, window=120
+    )
+    for original, changed in zip(betas, changed_betas):
+        assert changed.iloc[119].to_numpy() == pytest.approx(
+            original.iloc[119].to_numpy(), abs=1e-12
+        )
