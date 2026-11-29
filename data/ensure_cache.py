@@ -155,6 +155,9 @@ BUILDERS = {
     # --- 11-13 -> 11-17 between runs). The panel file is TRACKED in git
     # --- (sgtrend_etf_ohlc.parquet precedent) so the vintage is pinned;
     # --- the builder tops it up on demand.
+    # --- Olympus: adjusted daily OHLC for TQQQ/AVUV/AVDV/KMLM/GLD/IEF/QQQ;
+    # --- next-session-open execution, live ETF history only. ---
+    "olympus_ohlc.parquet": "pull_olympus_ohlc.py",
     "overnight_ohlc.parquet": "pull_overnight_ohlc.py",
     # --- Extended-vintage twin (1993+, lowdd _ext batch E2, Nov 2026):
     # --- separate builder/file so the _ext modes' earlier windows do not
