@@ -118,7 +118,10 @@ def _select_covariance_lambda(mu, sigma, t, grid_size=121):
             return -np.inf
         correction = 1.0 - zeta
         numerator = float(np.sum(projected_mean**2 / denominator) - zeta / correction)
-        variance = float(np.sum(eigenvalues * projected_mean**2 / denominator**2)) / correction**2
+        variance = (
+            float(np.sum(eigenvalues * projected_mean**2 / denominator**2))
+            / correction**2
+        )
         if variance <= 0.0 or not np.isfinite(variance):
             return -np.inf
         return numerator / np.sqrt(variance)
@@ -168,7 +171,9 @@ def unified_shrinkage_weights(
     }
     if method not in allowed:
         raise ValueError(f"method must be one of {sorted(allowed)}")
-    if target_volatility is not None and (not np.isfinite(target_volatility) or target_volatility <= 0):
+    if target_volatility is not None and (
+        not np.isfinite(target_volatility) or target_volatility <= 0
+    ):
         raise ValueError("target_volatility must be positive or None")
 
     eta = n / t
@@ -183,18 +188,24 @@ def unified_shrinkage_weights(
 
     if method in {"mean", "weight"}:
         if t <= n:
-            raise ValueError(f"{method} shrinkage requires N < T because it uses the unregularized sample covariance")
+            raise ValueError(
+                f"{method} shrinkage requires N < T because it uses the unregularized sample covariance"
+            )
         one = np.ones(n)
         try:
             inv_mu = np.linalg.solve(sigma, mu)
             inv_one = np.linalg.solve(sigma, one)
         except np.linalg.LinAlgError as exc:
-            raise ValueError("sample covariance is singular for one-channel shrinkage") from exc
+            raise ValueError(
+                "sample covariance is singular for one-channel shrinkage"
+            ) from exc
 
         if method == "mean":
             mu_g = float(one @ inv_mu) / float(one @ inv_one)
             demeaned = mu - mu_g * one
-            mean_psi_squared = float((1.0 - eta) * (demeaned @ np.linalg.solve(sigma, demeaned)) - eta)
+            mean_psi_squared = float(
+                (1.0 - eta) * (demeaned @ np.linalg.solve(sigma, demeaned)) - eta
+            )
             if abs(mean_psi_squared) < 1e-12:
                 raise ValueError("mean-shrinkage psi estimate is too close to zero")
             lam2 = float(eta * mu_g / mean_psi_squared)
@@ -202,15 +213,20 @@ def unified_shrinkage_weights(
         else:
             weight_theta_squared = float((1.0 - eta) * (mu @ inv_mu) - eta)
             denominator = float(
-                (1.0 - eta) * weight_theta_squared * (one @ sigma @ one) - (one @ mu) ** 2
+                (1.0 - eta) * weight_theta_squared * (one @ sigma @ one)
+                - (one @ mu) ** 2
             )
             if abs(denominator) < 1e-12:
                 raise ValueError("weight-shrinkage denominator is too close to zero")
             one_mu = float(one @ mu)
-            lam3 = float(n * eta * (weight_theta_squared * one_mu + one_mu) / denominator)
+            lam3 = float(
+                n * eta * (weight_theta_squared * one_mu + one_mu) / denominator
+            )
             weights = inv_mu + lam3 / n
     else:
-        lam1, covariance_score = _select_covariance_lambda(mu, sigma, t, grid_size=covariance_grid_size)
+        lam1, covariance_score = _select_covariance_lambda(
+            mu, sigma, t, grid_size=covariance_grid_size
+        )
         if method == "covariance":
             zeta = _lambda_components(mu, sigma, lam1, t)[2]
             weights = np.linalg.solve(sigma + lam1 * np.eye(n), mu)
@@ -219,11 +235,15 @@ def unified_shrinkage_weights(
                 # Eq. (29): choose lambda_1 by maximizing m' K^{-1} m.
                 lower = _lambda_lower_bound(scale, n, t)
                 upper = scale * 1e4
-                log_grid = np.linspace(np.log(lower), np.log(upper), covariance_grid_size)
+                log_grid = np.linspace(
+                    np.log(lower), np.log(upper), covariance_grid_size
+                )
                 scores = []
                 for log_lam in log_grid:
                     try:
-                        m, k, _ = _lambda_components(mu, sigma, float(np.exp(log_lam)), t)
+                        m, k, _ = _lambda_components(
+                            mu, sigma, float(np.exp(log_lam)), t
+                        )
                         scores.append(float(m @ np.linalg.solve(k, m)))
                     except (ValueError, np.linalg.LinAlgError):
                         scores.append(-np.inf)
@@ -239,7 +259,11 @@ def unified_shrinkage_weights(
                         method="bounded",
                         options={"xatol": 1e-8, "maxiter": 200},
                     )
-                    lam1 = float(np.exp(result.x)) if result.success else float(np.exp(log_grid[best]))
+                    lam1 = (
+                        float(np.exp(result.x))
+                        if result.success
+                        else float(np.exp(log_grid[best]))
+                    )
                 else:
                     lam1 = float(np.exp(log_grid[best]))
             # Unified-Cov uses the covariance-only lambda selected by Eq. (28).
@@ -247,7 +271,9 @@ def unified_shrinkage_weights(
             try:
                 u = np.linalg.solve(k, m)
             except np.linalg.LinAlgError as exc:
-                raise ValueError("unified component-combination matrix is singular") from exc
+                raise ValueError(
+                    "unified component-combination matrix is singular"
+                ) from exc
             if not np.isfinite(u).all() or abs(float(u[0])) < 1e-12:
                 raise ValueError("unified first component is too close to zero")
             lam2 = float(u[1] / u[0])
@@ -263,9 +289,13 @@ def unified_shrinkage_weights(
     variance = float(weights @ sigma @ weights)
     if not np.isfinite(variance) or variance <= 1e-16:
         raise ValueError("estimated portfolio has non-positive or invalid variance")
-    scale_factor = 1.0 if target_volatility is None else float(target_volatility / np.sqrt(variance))
+    scale_factor = (
+        1.0 if target_volatility is None else float(target_volatility / np.sqrt(variance))
+    )
     weights = weights * scale_factor
-    columns = sample_returns.columns if isinstance(sample_returns, pd.DataFrame) else range(n)
+    columns = (
+        sample_returns.columns if isinstance(sample_returns, pd.DataFrame) else range(n)
+    )
     result = pd.Series(weights, index=columns, dtype=float)
     lambda_lower_bound = (
         _lambda_lower_bound(scale, n, t) if method not in {"mean", "weight"} else 0.0
@@ -287,7 +317,9 @@ def unified_shrinkage_weights(
         "n_assets": n,
         "n_over_t": eta,
         "target_volatility": target_volatility,
-        "estimated_volatility": float(np.sqrt(result.to_numpy() @ sigma @ result.to_numpy())),
+        "estimated_volatility": float(
+            np.sqrt(result.to_numpy() @ sigma @ result.to_numpy())
+        ),
         "gross_exposure": float(np.abs(result).sum()),
         "net_risky_exposure": float(result.sum()),
         "max_short_weight": float(max(0.0, -result.min())),
@@ -322,14 +354,20 @@ def rolling_unified_shrinkage_weights(
     if min_history < window or min_history > len(excess_returns):
         raise ValueError("min_history must be between window and panel length")
     if excess_returns.isna().any().any():
-        raise ValueError("excess_returns must be complete; align/drop missing rows first")
+        raise ValueError(
+            "excess_returns must be complete; align/drop missing rows first"
+        )
     rows = []
     first_end = min_history - 1
     for end in range(first_end, len(excess_returns)):
         sample = excess_returns.iloc[end - window + 1 : end + 1]
         rows.append(
-            unified_shrinkage_weights(sample, method=method, target_volatility=target_volatility)
+            unified_shrinkage_weights(
+                sample, method=method, target_volatility=target_volatility
+            )
         )
-    out = pd.DataFrame(rows, index=excess_returns.index[first_end:], columns=excess_returns.columns)
+    out = pd.DataFrame(
+        rows, index=excess_returns.index[first_end:], columns=excess_returns.columns
+    )
     out.index.name = excess_returns.index.name
     return out
