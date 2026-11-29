@@ -71,6 +71,7 @@ def log_excess_returns(asset_total_return_index: pd.Series, risk_free_total_retu
         raise ValueError("Total-return indices must be positive for log returns.")
     return (np.log(asset).diff() - np.log(rf).diff()).rename("log_excess_return")
 
+
 def estimate_constant_vol_coefficients(
     excess_returns: pd.Series,
     signal: pd.Series,
