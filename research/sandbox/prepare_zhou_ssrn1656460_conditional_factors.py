@@ -319,7 +319,7 @@ def align_monthly_to_daily(
 
 def build_conditional_predictor_panel(
     daily_index: pd.Index,
-    sentiment: pd.DataFrame,
+    sentiment: pd.DataFrame | None,
     liquidity: pd.DataFrame,
     default_spread: pd.Series,
     recession: pd.Series,
@@ -330,12 +330,18 @@ def build_conditional_predictor_panel(
         raise ValueError("Daily target calendar contains duplicate dates.")
     daily = daily.sort_values()
     result = pd.DataFrame(index=daily)
-    result["SentimentChange"] = align_monthly_to_daily(
-        sentiment["SentimentChange"], daily, lag_months=1
-    )
-    result["SentimentChangeOrthogonalized"] = align_monthly_to_daily(
-        sentiment["SentimentChangeOrthogonalized"], daily, lag_months=1
-    )
+    if sentiment is None:
+        # Current NYU 2026 levels are not a verified vintage for monthly
+        # changes; preserve schema but do not manufacture this predictor.
+        result["SentimentChange"] = np.nan
+        result["SentimentChangeOrthogonalized"] = np.nan
+    else:
+        result["SentimentChange"] = align_monthly_to_daily(
+            sentiment["SentimentChange"], daily, lag_months=1
+        )
+        result["SentimentChangeOrthogonalized"] = align_monthly_to_daily(
+            sentiment["SentimentChangeOrthogonalized"], daily, lag_months=1
+        )
     result["DefaultSpread"] = align_monthly_to_daily(
         default_spread, daily, lag_months=1
     )
@@ -380,8 +386,10 @@ def _read_daily_calendar() -> pd.DatetimeIndex:
 def main() -> None:
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
+    # The live NYU 2026 workbook is a revised low-frequency level indicator.
+    # Its README warns against calculating changes from it. Withhold sentiment
+    # until a verified historical vintage is recovered.
     sources = {
-        "sentiment": (SENTIMENT_URL, CACHE_DIR / "SENTIMENT.xlsx"),
         "liquidity": (LIQUIDITY_URL, CACHE_DIR / "liq_data_1962_2025.txt"),
     }
     payloads: dict[str, bytes] = {}
@@ -406,7 +414,15 @@ def main() -> None:
             "bytes": len(payload),
         }
 
-    sentiment = parse_baker_wurgler_sentiment(payloads["sentiment"])
+    sentiment = None
+    metadata["sources"]["sentiment"] = {
+        "url": SENTIMENT_URL,
+        "status": "withheld_unverified_vintage",
+        "reason": (
+            "Current NYU 2026 workbook is a revised low-frequency level "
+            "indicator; source README warns against computing changes from it."
+        ),
+    }
     liquidity = parse_pastor_stambaugh_liquidity(payloads["liquidity"])
     recession = build_nber_recession()
     metadata["sources"]["recession"] = {
@@ -440,10 +456,7 @@ def main() -> None:
             "daily_rows": int(len(panel)),
             "columns": list(panel.columns),
             "source_ranges": {
-                "sentiment": [
-                    str(sentiment.index.min().date()),
-                    str(sentiment.index.max().date()),
-                ],
+                "sentiment": None,
                 "liquidity": [
                     str(liquidity.index.min().date()),
                     str(liquidity.index.max().date()),
