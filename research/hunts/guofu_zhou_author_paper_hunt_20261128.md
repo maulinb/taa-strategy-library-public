@@ -168,3 +168,6 @@ All work remains committed directly to \`main\`; no branches or PRs were created
 
 ### 2013 conditional-data download reliability — 2026-11-29 follow-up
 The Pastor–Stambaugh liquidity input now uses Lubos Pastor's Chicago Booth faculty mirror rather than the older Wharton URL, which was stalling in hosted CI. The Chicago Booth mirror is also referenced by the current public tidyfinance downloader. The new focused workflow will validate the revised source alongside the Baker–Wurgler and FRED inputs.
+
+### 2013 NBER input reliability — 2026-11-29
+The hosted FRED `USREC` CSV endpoint repeatedly timed out. Replaced that network dependency with a deterministic monthly series built from the official NBER peak/trough chronology: the peak month remains expansion, recession begins the following month, and the trough month is included. Added regression tests for the 1969–70 and 2007–09 cycles. This is the same retrospective NBER state concept used in the paper; the state remains explicitly non-tradable because the dates are announced after the fact.
