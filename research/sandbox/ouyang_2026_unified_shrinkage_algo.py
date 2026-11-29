@@ -34,15 +34,21 @@ DATASETS = {
     "size_bm": "french_ouyang_2026_size_bm_100_monthly.parquet",
     "size_investment": "french_ouyang_2026_size_investment_100_monthly.parquet",
 }
-METHODS = ("mean", "weight", "covariance", "unified", "unified_raw", "unified_cov", "unified_cov_raw")
-
+METHODS = (
+    "mean",
+    "weight",
+    "covariance",
+    "unified",
+    "unified_raw",
+    "unified_cov",
+    "unified_cov_raw",
+)
 
 def _month_end(frame: pd.DataFrame) -> pd.DataFrame:
     out = frame.copy()
     out.index = pd.DatetimeIndex(out.index) + pd.offsets.MonthEnd(0)
     out.index.name = "Date"
     return out
-
 
 def load_returns(dataset: str):
     """Return total portfolio returns, excess returns, and RF in decimals."""
@@ -70,7 +76,6 @@ def load_returns(dataset: str):
         raise ValueError(f"expected 100 French portfolios, got {total.shape[1]}")
     return total, excess, rf
 
-
 def paper_turnover(total_returns, excess_returns, weights, rf):
     """Eq. (35) L1 turnover after drift in total-wealth portfolio weights."""
     aligned = weights.dropna(how="any")
@@ -92,7 +97,6 @@ def paper_turnover(total_returns, excess_returns, weights, rf):
         turnover.iloc[i] = float(np.abs(aligned.iloc[i].to_numpy() - drifted).sum())
     return turnover
 
-
 def _apply_costs(gross_returns, turnover, cost_bps):
     if cost_bps < 0 or not np.isfinite(cost_bps):
         raise ValueError("cost_bps must be finite and non-negative")
@@ -100,7 +104,6 @@ def _apply_costs(gross_returns, turnover, cost_bps):
     # Rebalance at decision month-end t; charge the cost to the next holding month.
     net = gross_returns - costs.shift(1).reindex(gross_returns.index).fillna(0.0)
     return net, costs
-
 
 class OuyangUnifiedShrinkage2026(Algo):
     """Rolling monthly implementation of Ouyang et al. (2026)."""
@@ -171,7 +174,6 @@ class OuyangUnifiedShrinkage2026(Algo):
         result.max_short_weight = float((-weights.min(axis=1)).clip(lower=0).max())
         self._last_result = result
         return result
-
 
 if __name__ == "__main__":
     from taa_common.metrics import stats_monthly_excess
