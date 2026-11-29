@@ -84,10 +84,18 @@ jobs:
         run: |
           mkdir -p research/sandbox/results
           python research/sandbox/sandbox_strategy_zhou_zhu_qiang_2012.py | tee research/sandbox/results/zhou_2012_gma_proxy_backtest.txt
-      - name: Upload proxy backtest report
+      - name: Run rolling-GARCH window sensitivity audit
+        run: |
+          python research/sandbox/diagnose_zhou2012_garch_sensitivity.py \
+            --windows 756,1260,1890 \
+            --refit-every 21 \
+            --output research/sandbox/results/zhou_2012_garch_sensitivity.csv
+      - name: Upload proxy backtest and GARCH sensitivity reports
         uses: actions/upload-artifact@v4
         with:
           name: zhou-zhu-qiang-2012-gma-proxy-backtest
-          path: research/sandbox/results/zhou_2012_gma_proxy_backtest.txt
+          path: |
+            research/sandbox/results/zhou_2012_gma_proxy_backtest.txt
+            research/sandbox/results/zhou_2012_garch_sensitivity.csv
           if-no-files-found: error
           retention-days: 90
