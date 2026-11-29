@@ -73,7 +73,9 @@ class TestHanZhouZhu2016StopLoss(unittest.TestCase):
         x = bars([[100, 101, 84, 86], [80, 82, 79, 81],
                   [82, 84, 80, 83]])
         r = simulate_position(x, 100, "long")
+        self.assertIsNotNone(r.trigger_date)
         self.assertIsNone(r.exit_date)
+        self.assertFalse(r.stopped)
         self.assertAlmostEqual(r.return_, -.17)
 
     def test_cash_reinvestment_after_long_exit(self):
