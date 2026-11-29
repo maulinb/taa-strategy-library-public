@@ -1,0 +1,55 @@
+name: Zakamulin 7318318 ten-dataset paper replication
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "data/pull_french_tsmom_daily.py"
+      - "data/pull_french_industry_daily.py"
+      - "data/pull_french_panels.py"
+      - "data/pull_french_mom.py"
+      - "data/ensure_cache.py"
+      - "research/sandbox/zakamulin_ten_dataset_tsmom.py"
+      - "research/sandbox/zakamulin_common_signal_tsmom.py"
+      - "tests/test_zakamulin_ten_dataset_tsmom.py"
+      - ".github/workflows/zakamulin-7318318-ten-dataset.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zakamulin-7318318-ten-dataset-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  paper-replication:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      TAA_OFFLINE: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install focused research dependencies
+        run: python -m pip install --disable-pip-version-check numpy pandas scipy cvxopt pandas-datareader statsmodels pytest tqdm matplotlib requests pyarrow
+      - name: Compile builder, implementation, and tests
+        run: |
+          python -m py_compile data/pull_french_tsmom_daily.py
+          python -m py_compile research/sandbox/zakamulin_common_signal_tsmom.py
+          python -m py_compile research/sandbox/zakamulin_ten_dataset_tsmom.py
+      - name: Run focused mathematical and causality tests
+        run: python -m pytest -q tests/test_zakamulin_ten_dataset_tsmom.py tests/test_zakamulin_common_signal_tsmom.py
+      - name: Download French daily panels and run all ten datasets
+        run: python research/sandbox/zakamulin_ten_dataset_tsmom.py
+      - name: Upload per-dataset and aggregate results
+        uses: actions/upload-artifact@v4
+        with:
+          name: zakamulin-7318318-ten-dataset-results
+          path: research/sandbox/results/zakamulin_7318318_ten_dataset_backtest.csv
+          if-no-files-found: error
+          retention-days: 90
