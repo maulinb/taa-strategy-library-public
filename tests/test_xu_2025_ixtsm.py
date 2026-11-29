@@ -43,7 +43,7 @@ def test_metals_signal_is_fixed_one_month_for_all_stock_lookbacks():
     pd.testing.assert_series_equal(a["metals_momentum_1m"], b["metals_momentum_1m"])
 
 
-def test_skip_month_stock_signal_uses_prior_month_end_not_current_month():
+def test_stock_signal_skips_most_recent_completed_month():
     idx = pd.date_range("2020-01-31", periods=6, freq="ME")
     monthly = pd.DataFrame(
         {
@@ -53,11 +53,12 @@ def test_skip_month_stock_signal_uses_prior_month_end_not_current_month():
         index=idx,
     )
     sig = monthly_regime_signals(monthly, 1)
-    # The collapse in March is not included in the March formation signal.
-    assert sig.loc[idx[3], "stock_momentum"] > 0
+    # At May formation (idx[4]), April's collapse is skipped. The one-month
+    # stock lookback is February (Jan -> Feb), not April (Mar -> Apr).
+    assert sig.loc[idx[4], "stock_momentum"] == pytest.approx(0.10)
 
 
-def test_month_t_signal_is_invariant_to_current_month_price_changes():
+def test_stock_signal_skips_latest_month_but_metals_uses_it():
     idx = pd.date_range("2010-01-31", periods=50, freq="ME")
     spy = 100.0 * np.exp(np.cumsum(np.sin(np.arange(len(idx))) * 0.01 + 0.002))
     metals = 100.0 * np.exp(np.cumsum(np.cos(np.arange(len(idx))) * 0.01 + 0.001))
@@ -65,13 +66,22 @@ def test_month_t_signal_is_invariant_to_current_month_price_changes():
     for lookback in (1, 3, 6, 12, 24):
         original = monthly_regime_signals(base, lookback)
         changed = base.copy()
-        # Mutate only the current month close: a close-t signal must not use it.
+        # Formation-month close is unavailable until the close and cannot
+        # alter either signal already formed for this month.
         changed.iloc[-1, changed.columns.get_loc("SPY")] *= 7.0
         changed.iloc[-1, changed.columns.get_loc("METALS")] *= 0.1
         altered = monthly_regime_signals(changed, lookback)
         assert original["stock_momentum"].iloc[-1] == altered["stock_momentum"].iloc[-1]
         assert original["metals_momentum_1m"].iloc[-1] == altered["metals_momentum_1m"].iloc[-1]
-        assert original["signal"].iloc[-1] == altered["signal"].iloc[-1]
+
+        # The prior completed month is excluded from stock momentum but is
+        # exactly the one-month GSCI-IND cross-asset signal.
+        prior_changed = base.copy()
+        prior_changed.iloc[-2, prior_changed.columns.get_loc("SPY")] *= 5.0
+        prior_changed.iloc[-2, prior_changed.columns.get_loc("METALS")] *= 0.5
+        prior_altered = monthly_regime_signals(prior_changed, lookback)
+        assert original["stock_momentum"].iloc[-1] == prior_altered["stock_momentum"].iloc[-1]
+        assert original["metals_momentum_1m"].iloc[-1] != prior_altered["metals_momentum_1m"].iloc[-1]
 
 
 def test_exact_zero_stock_momentum_maps_to_cash_not_short():
