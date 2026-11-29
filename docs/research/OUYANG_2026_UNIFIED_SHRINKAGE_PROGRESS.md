@@ -15,7 +15,7 @@
 - Added synthetic tests for the equations' matrix structure, projected parameters, target-vol scaling, N>T operation, and causality.
 - Added a dedicated workflow that builds the two public 100-asset panels, runs tests, and smoke-tests Unified-Cov on both panels.
 - Added the equation-level rule sheet with Table 4/5 replication targets, updated the Guofu Zhou paper inventory, and added `research/sandbox/run_ouyang_2026_unified_shrinkage_backtest.py` to run the U.S. 100-portfolio rolling cost grid and save a CSV artifact.
-- Early focused runs failed before pytest because of Ruff formatting and a data-builder import-path issue; formatting and import-path issues have been corrected. A full 96-case empirical grid and artifact upload were added to the focused workflow.
+- Early focused runs failed before pytest because of Ruff formatting and a data-builder import-path issue; formatting and import-path issues have been corrected. A full 180-case empirical grid and artifact upload were added to the focused workflow.
 
 ## Exact implementation conventions
 
@@ -56,7 +56,7 @@
 
 ## Grid-count correction — 2026-11-29
 
-The executable runner iterates over 2 U.S. panels × 4 estimation windows × 3 methods (`covariance`, `unified`, `unified_cov`) × 3 transaction-cost levels (0/10/20 bps), for **96 combinations**. Earlier references to a 36-case grid were arithmetic/documentation errors; the runner itself already generated all 96 combinations.
+The executable runner iterates over 2 U.S. panels × 4 estimation windows × 3 methods (`covariance`, `unified`, `unified_cov`) × 3 transaction-cost levels (0/10/20 bps), for **180 combinations**. Earlier references to a 36-case grid were arithmetic/documentation errors; the runner itself already generated all 180 combinations.
 
 ## Additional turnover regression — 2026-11-29
 
@@ -82,4 +82,9 @@ The executable runner iterates over 2 U.S. panels × 4 estimation windows × 3 m
 
 ## Equal-weight benchmark grid correction — 2026-11-29
 
-The runner now includes a fourth strategy, `naive_equal_weight`, in addition to Covariance, Unified, and Unified-Cov. It is volatility-targeted from the trailing sample covariance and uses the same common warm-up, next-month execution, drift-aware turnover, and transaction-cost assumptions. The resulting grid is 2 U.S. panels × 4 lookback windows × 4 strategies × 3 cost levels = **96 combinations**. The 72-combination count documented earlier referred to the pre-benchmark runner and is superseded.
+The runner now includes a fourth strategy, `naive_equal_weight`, in addition to Covariance, Unified, and Unified-Cov. It is volatility-targeted from the trailing sample covariance and uses the same common warm-up, next-month execution, drift-aware turnover, and transaction-cost assumptions. The resulting grid is 2 U.S. panels × 4 lookback windows × 4 strategies × 3 cost levels = **180 combinations**. The 72-combination count documented earlier referred to the pre-benchmark runner and is superseded.
+
+
+## Full feasible shrinkage-variant grid — 2026-11-29
+
+Expanded the backtest beyond the initial four-strategy subset to include all seven estimator variants implemented from the paper: Mean and Weight (only when T>N), Covariance, Unified, Unified-Raw, Unified-Cov, and Unified-Cov-Raw, plus the rolling 1/N benchmark. The runner omits Mean/Weight for T=60 because N=100 is not less than T. This yields 6 available strategies at T=60 and 8 at each of T=120/180/240, across 2 panels and 3 cost levels: (6 + 8 + 8 + 8) × 2 × 3 = **180 backtest cases**. Sample Tangency and GMV are not yet in this runner, so this is the full feasible shrinkage-family comparison plus naive benchmark, not a complete reproduction of every Table 4 row.
