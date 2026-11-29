@@ -29,8 +29,11 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
 SENTIMENT_URL = "https://pages.stern.nyu.edu/~jwurgler/data/SENTIMENT.xlsx"
+# Lubos Pastor's Chicago Booth faculty mirror of the Pastor–Stambaugh file.
+# The older Wharton URL intermittently stalls in hosted CI; tidyfinance's
+# current public downloader also references this Chicago Booth mirror.
 LIQUIDITY_URL = (
-    "https://faculty.wharton.upenn.edu/wp-content/uploads/2016/11/"
+    "https://faculty.chicagobooth.edu/-/media/faculty/lubos-pastor/data/"
     "liq_data_1962_2025.txt"
 )
 USREC_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=USREC"
