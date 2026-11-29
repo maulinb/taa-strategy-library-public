@@ -141,3 +141,10 @@ The paper's Equation (1) defines the estimation input as continuously compounded
 Corrected `full_sample_gma_weights` to use the shared `log_excess_returns` helper. Added a regression assertion that its estimated `m1` equals the full-sample mean of the paper-defined log excess-return series. Focused tests and the 22,441-row proxy-data rebuild passed in Actions run [46229117268](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46229117268); the proxy-backtest job is queued. The log-excess correction is therefore unit-tested, while the updated full-sample Table 1 results remain pending the backtest job.
 
 This removes an internal convention mismatch but does not resolve the retrospective Table 1 discrepancy. The data panel still starts July 1926 rather than January 1926, and the five-year GARCH window / 21-session refit cadence remain documented conventions because the paper only specifies rolling GARCH(1,1).
+
+
+## Table 2 diagnostic convention correction — 2026-11-29
+
+A code audit found that the standalone Table 2 diagnostic script was passing the GMA estimation series (daily log excess return) into a table that the paper explicitly labels **market returns**. Table 2's market-return means, standard deviations, skewness and kurtosis must be computed from the dividend-inclusive simple total-return series, conditional on the prior-close ex-dividend MA signal. This is distinct from Equation (1)'s continuously compounded excess-return input used to estimate GMA coefficients.
+
+Corrected `diagnose_zhou2012_table2.py` to convert `ASSET_TR` to simple daily total returns before computing Table 2 statistics. Added a regression test for the exact index-to-simple-return conversion. The correction was committed to main in `bfa323d72e9c4a6beae8c429a24189e6f3e09597`; the focused workflow is queued, so corrected proxy values are not yet validated. Any Table 2 numbers previously attributed to the standalone script should be regenerated from the corrected artifact before being treated as authoritative. The GMA equation's log-excess-return convention is unchanged.
