@@ -27,7 +27,7 @@ from result import AlgoResult
 
 TIMING_MODES = {f"kovt_eta{eta}": {"rule": "kovt", "eta": eta, "window": 120} for eta in (1, 2, 4)}
 TIMING_MODES.update({f"kort_eta{eta}": {"rule": "kort", "eta": eta, "window": 120} for eta in (1, 2, 4)})
-TIMING_MODES.update({f"kobt_eta{eta}": {"rule": "kobt", "eta": eta, "window": 120})
+TIMING_MODES.update({f"kobt_eta{eta}": {"rule": "kobt", "eta": eta, "window": 120} for eta in (1, 2, 4)})
 
 
 def load_carhart_factor_returns(index):
