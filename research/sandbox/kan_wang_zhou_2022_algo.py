@@ -107,7 +107,7 @@ class KanWangZhou2022(Algo):
             risk_aversion=self.config["risk_aversion"],
         )
         gross_port_ret = apply_next_period_weights(total, weights).dropna()
-        turnover = paper_rebalance_turnover(excess, weights)
+        turnover = paper_rebalance_turnover(total, weights)
         port_ret = apply_transaction_costs(
             gross_port_ret, turnover, self.transaction_cost_bps
         )
