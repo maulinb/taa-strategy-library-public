@@ -22,7 +22,7 @@ The paper's estimated transition matrix is documented in the source paper. A not
 
 Module: `research/sandbox/zakamulin_five_state_hsmm.py`
 
-This is a causal trading adaptation, not an exact reproduction of the paper's allocation strategy (the paper does not specify portfolio weights).
+The accessible 2020 preprint presents qualitative allocation implications. The 2023 published abstract confirms an OOS five-state asset-allocation strategy benchmarked against a two-state model and buy-and-hold, but the exact 2023 portfolio weights are not visible in the accessible preprint or publisher preview. This is therefore a causal allocation adaptation, not an exact reproduction of the published allocation rule.
 
 - Five-state Gaussian explicit-duration HSMM with zero-truncated Poisson duration probabilities.
 - Gaussian mixture initialization followed by segmental hard-EM updates for means, volatilities, duration means, and off-diagonal transition probabilities.
