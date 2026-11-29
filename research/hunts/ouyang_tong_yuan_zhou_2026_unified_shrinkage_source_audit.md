@@ -26,7 +26,8 @@ The existing Kan–Wang–Zhou (2022) risky-only optimal-combining implementatio
 ## New implementation committed to main
 
 - `research/sandbox/sandbox_strategy_ouyang_2026_unified_shrinkage.py`: mean-only, weight-only, covariance-only, full Unified, Unified-Raw, Unified-Cov, and Unified-Cov-Raw estimators; target-volatility scaling; N>T support for covariance-regularized modes. Mean-only and weight-only correctly require N<T. The Eq. (25) weight-shrinkage numerator was independently checked against the PDF and corrected to `N*eta*(theta2*(1' mu)+1' mu)`.
-- `research/sandbox/ouyang_2026_unified_shrinkage_algo.py`: rolling monthly Algo wrapper; weights estimated through month t are applied to t+1; RF residual sleeve; drift-aware L1 turnover and transaction-cost accounting.
+- `research/sandbox/ouyang_2026_unified_shrinkage_algo.py`: rolling monthly Algo wrapper; weights estimated through month t are applied to t+1; common 240-month warm-up; RF residual sleeve; drift-aware L1 turnover and transaction-cost accounting.
+- `research/sandbox/run_ouyang_2026_unified_shrinkage_backtest.py`: repeatable two-panel, four-window, three-method, three-cost U.S. backtest grid; writes a CSV result artifact.
 - `data/pull_french_ouyang_2026.py`: downloads the 100 monthly U.S. Size/BM and Size/Investment portfolio panels from Ken French's Data Library.
 - `data/pull_french_ff3_monthly.py`: downloads the long-history RF series; the focused workflow now builds this cache explicitly before the Algo smoke test.
 - `data/ensure_cache.py`: registers both source caches.
