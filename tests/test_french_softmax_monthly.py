@@ -18,7 +18,7 @@ def make_zip(text, member="test.csv"):
 def test_parse_monthly_value_weighted_and_decile_selection():
     text = """Description
 Average Value Weighted Returns -- Monthly
-,Lo 10,Dec 2,Dec 3,Dec 4,Dec 5,Dec 6,Dec 7,Dec 8,Dec 9,Hi 10,Lo 5,Hi 5
+,Lo 10,2-Dec,3-Dec,4-Dec,5-Dec,6-Dec,7-Dec,8-Dec,9-Dec,Hi 10,Lo 5,Hi 5
 192607,1,2,3,4,5,6,7,8,9,10,11,12
 192608,2,3,4,5,6,7,8,9,10,11,12,13
 
