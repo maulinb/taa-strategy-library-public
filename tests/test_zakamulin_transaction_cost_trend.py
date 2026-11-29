@@ -92,3 +92,16 @@ def test_performance_sharpe_uses_total_return_volatility():
     expected = (returns.mean() - rf.mean()) * 252.0 / (returns.std(ddof=1) * np.sqrt(252.0))
     assert np.isclose(stats["excess_sharpe"], expected)
     assert np.isclose(stats["annualized_mean_return"], returns.mean() * 252.0)
+
+
+def test_daily_return_moments_match_annualized_table_one_convention():
+    from research.sandbox.zakamulin_transaction_cost_trend import _daily_return_moments
+
+    idx = pd.date_range("2020-01-01", periods=5, freq="B")
+    values = pd.Series([0.01, -0.02, 0.03, 0.015, -0.005], index=idx)
+    moments = _daily_return_moments(values)
+    assert moments["observations"] == 5
+    assert np.isclose(moments["annualized_mean_return"], values.mean() * 252.0)
+    assert np.isclose(moments["annualized_volatility"], values.std(ddof=1) * np.sqrt(252.0))
+    assert np.isclose(moments["skewness"], values.skew())
+    assert np.isclose(moments["excess_kurtosis"], values.kurt())
