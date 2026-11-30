@@ -84,3 +84,14 @@ def test_vams_past_weights_are_invariant_to_future_price_changes():
     pd.testing.assert_frame_equal(
         original_weights.loc[:cutoff], altered_weights.loc[:cutoff]
     )
+
+
+def test_vams_rejects_nonpositive_risk_adjusted_threshold():
+    try:
+        VAMSIndependentProxy.from_registry(
+            risk_adjusted_momentum_threshold=0.0
+        )
+    except ValueError as exc:
+        assert "threshold must be positive" in str(exc)
+    else:
+        raise AssertionError("Expected invalid momentum threshold to be rejected")
