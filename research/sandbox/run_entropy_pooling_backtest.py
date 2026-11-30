@@ -8,10 +8,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from algo import Algo
 import numpy as np
 import pandas as pd
 
-from algo import Algo
 from research.sandbox.sandbox_strategy_entropy_pooling import EntropyPooling
 
 
