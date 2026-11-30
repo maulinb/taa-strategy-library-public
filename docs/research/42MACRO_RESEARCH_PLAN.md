@@ -408,3 +408,21 @@ The focused run [46512305978](https://github.com/maulinb/taa-strategy-library-pu
 The 3-day filter improves all three return/risk metrics versus the unfiltered Risk Matrix proxy and reduces total turnover by approximately 57%. The 5-day filter reduces turnover by approximately 69% and gives the highest CAGR in this small grid, but has a deeper drawdown and slightly lower Sharpe than the 3-day setting. These settings are research variants, not published 42 Macro parameters, and must not be described as exact vendor rules.
 
 **Disposition:** retain the unfiltered version as the transparent baseline and keep 3-day / 5-day confirmation as candidate research variants. Neither replaces KISS as the current primary public-rule proxy: KISS remains at 11.66% net CAGR, -12.14% MaxDD, and 1.31 Sharpe on the same sample. The Risk Matrix filter's improvement is encouraging, but all choices have been evaluated on the same historical data; freeze one candidate before any prospective validation.
+
+
+## 18. KISS / 3-day Risk Matrix blend test (2026-11-30)
+
+A common-universe blend test was added to determine whether the 3-day-confirmed Risk Matrix adds diversification value to KISS. The runner loads the same public-rule macro cache, calculates KISS and 3-day-confirmed Risk Matrix close-of-day weights on the shared VT / GLDM / BTC-USD / USFR sleeve, and tests fixed KISS shares of 25%, 50%, and 75%. Blended weights are shifted once for next-session holdings and charged 10 bp per dollar of L1 target-weight change.
+
+Results from successful run [46514239379](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46514239379):
+
+| KISS share | 3-day Risk Matrix share | Net CAGR | Net MaxDD | Net Sharpe | Avg daily L1 turnover |
+|---:|---:|---:|---:|---:|---:|
+| 25% | 75% | 11.35% | -13.47% | 1.21 | 2.44% |
+| 50% | 50% | 11.46% | -11.84% | 1.26 | 2.23% |
+| 75% | 25% | 11.57% | -11.78% | 1.30 | 2.02% |
+| KISS alone | 0% | 11.66% | -12.14% | 1.31 | 1.83% |
+
+The 75% KISS / 25% Risk Matrix blend modestly improves historical MaxDD by about 0.36 percentage points, but gives up about 0.09 percentage points of CAGR and has a slightly lower Sharpe. It also increases average daily turnover relative to KISS alone. The 50/50 and 25/75 blends are weaker on all three headline return/risk metrics than KISS alone.
+
+**Disposition:** the simple static blend does not demonstrate sufficient incremental value to replace or augment KISS as the primary proxy. Keep it as a documented negative/neutral result rather than tuning blend weights further on the same full sample. A more principled combination would need an independently motivated regime-dependent allocation rule and a frozen prospective test before consideration.
