@@ -36,7 +36,16 @@ def _trend_cash_overlay(base_curve, prices, sma_window=200):
     risk_on = trend_signal.shift(1).fillna(False)
     cash_returns = prices["BIL"].pct_change(fill_method=None).fillna(0.0)
     overlay_returns = base_returns.where(risk_on, cash_returns)
-    return (1.0 + overlay_returns).cumprod()
+    curve = (1.0 + overlay_returns).cumprod()
+    years = max(len(prices) / 252.0, 1e-9)
+    diagnostics = {
+        "sma_window": int(sma_window),
+        "risk_on_pct": float(risk_on.mean() * 100.0),
+        "switches_per_year": float(
+            risk_on.astype(int).diff().abs().sum() / years
+        ),
+    }
+    return curve, diagnostics
 
 
 def _stats_row(name, curve, common_start, common_end, **extra):
@@ -95,13 +104,23 @@ def main():
     equal_returns = (equal_decisions.shift(1) * daily_rets).sum(axis=1)
     curves["equal_weight_8_monthly"] = (1.0 + equal_returns.fillna(0.0)).cumprod()
 
-    # Defensive overlays use the previous day's SPY-vs-200DMA signal; when
+    # Defensive overlays use the previous day's SPY-vs-SMA signal; when
     # risk-off, they hold BIL rather than earning a synthetic zero cash return.
-    for base_mode in ("bcz_l2_rwpi_95", "bcz_l2_target10_control"):
-        if base_mode in curves:
-            curves[f"{base_mode}_sma200_bil"] = _trend_cash_overlay(
-                curves[base_mode], prices, sma_window=200
+    overlay_diagnostics = {}
+    for base_mode in (
+        "bcz_l2_rwpi_90",
+        "bcz_l2_rwpi_95",
+        "bcz_l2_target10_control",
+    ):
+        if base_mode not in curves:
+            continue
+        for window in (100, 150, 200, 250):
+            name = f"{base_mode}_sma{window}_bil"
+            curve, diagnostics = _trend_cash_overlay(
+                curves[base_mode], prices, sma_window=window
             )
+            curves[name] = curve
+            overlay_diagnostics[name] = diagnostics
 
     if not curves:
         raise RuntimeError("No strategy or benchmark produced an equity curve")
@@ -124,7 +143,7 @@ def main():
     common_end = min(curve.last_valid_index() for curve in curves.values())
     rows = []
     for name, curve in curves.items():
-        extra = {}
+        extra = overlay_diagnostics.get(name, {})
         if name in WASSDRO_BCZ_MODE_REGISTRY:
             params = WASSDRO_BCZ_MODE_REGISTRY[name]["params"]
             extra = {
