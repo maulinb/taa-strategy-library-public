@@ -11,6 +11,7 @@ sys.path.insert(0, ROOT)
 from research.sandbox.sandbox_strategy_42macro_risk_matrix import (
     GlobalMacroRiskMatrixProxy,
     bayesian_regime_probabilities,
+    update_confirmed_state,
 )
 
 
@@ -89,3 +90,42 @@ def test_risk_matrix_past_weights_are_invariant_to_future_price_changes():
     pd.testing.assert_frame_equal(
         original_weights.loc[:cutoff], altered_weights.loc[:cutoff]
     )
+
+
+
+def test_state_confirmation_requires_consecutive_identical_states():
+    candidates, counts, confirmed = {}, {}, {}
+    sequence = ["BULLISH", "BEARISH", "BULLISH", "BULLISH", "BULLISH"]
+    outputs = [
+        update_confirmed_state(
+            "VT", state, candidates, counts, confirmed, confirmation_days=3
+        )
+        for state in sequence
+    ]
+    assert outputs == [None, None, None, None, "BULLISH"]
+
+
+def test_state_confirmation_holds_last_confirmed_state_through_missing_signal():
+    candidates, counts, confirmed = {}, {}, {}
+    for state in ["BULLISH", "BULLISH"]:
+        update_confirmed_state(
+            "VT", state, candidates, counts, confirmed, confirmation_days=2
+        )
+    assert update_confirmed_state(
+        "VT", None, candidates, counts, confirmed, confirmation_days=2
+    ) == "BULLISH"
+    assert update_confirmed_state(
+        "VT", "BEARISH", candidates, counts, confirmed, confirmation_days=2
+    ) == "BULLISH"
+    assert update_confirmed_state(
+        "VT", "BEARISH", candidates, counts, confirmed, confirmation_days=2
+    ) == "BEARISH"
+
+
+def test_state_confirmation_rejects_zero_days():
+    try:
+        update_confirmed_state("VT", "BULLISH", {}, {}, {}, confirmation_days=0)
+    except ValueError as exc:
+        assert "at least 1" in str(exc)
+    else:
+        raise AssertionError("Expected invalid confirmation period to be rejected")
