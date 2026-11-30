@@ -147,8 +147,9 @@ class GlobalMacroRiskMatrixProxy(Algo):
                 posterior = bayesian_regime_probabilities(states, self.match_probability)
                 regime = max(REGIME_ORDER, key=lambda r: posterior[r])
                 asset_states = {
-                    asset: states[asset]
-                    for asset in self.risk_assets
+                    "VT": states["VT"],
+                    "GLDM": states["GLDM"],
+                    "FBTC": states["BTC-USD"],
                 }
                 if all(v is not None for v in asset_states.values()):
                     target = target_allocations(regime, asset_states, bitcoin_ticker="BTC-USD")
