@@ -199,7 +199,7 @@ Do not create empty placeholder strategies or add speculative entries to the liv
 | 1 | Verify public KISS rules and source provenance | Complete | Official KISS FAQ and education pages recorded; exact top-down GRID/VAMS formulas marked proprietary/undisclosed |
 | 2 | Implement KISS disclosed baseline in sandbox | Implemented — BTC spot variant; first historical proxy backtest completed (11.21% net CAGR, -9.61% net MaxDD); broader validation pending | `research/sandbox/sandbox_strategy_42macro_kiss.py`; disclosed target map + independently labeled macro/VAMS proxies; `tests/test_42macro_kiss.py`; run CI and historical backtest before promotion |
 | 3 | Build independent VAMS candidates | First standalone proxy implemented; synthetic tests passed; historical validation pending | Compare states, exposure scaling, turnover, and out-of-sample behavior |
-| 4 | Build independent Macro Risk Matrix | Not started | Point-in-time regime history and transition tests |
+| 4 | Build independent Macro Risk Matrix | First 8-market Bayesian-style proxy implemented in research/sandbox/sandbox_strategy_42macro_risk_matrix.py; synthetic validation pending | Expand market coverage, calibrate likelihoods without leakage, and validate daily regime transitions |
 | 5 | Build Dispersion model | Not started | Defined universe, signal, and validated backtest |
 | 6 | Build Crowding proxy model | Not started | Data provenance, lag controls, and validated backtest |
 | 7 | Compare standalone and combined results | Not started | Out-of-sample comparison with existing library strategies |
@@ -233,3 +233,20 @@ A successful GitHub Actions run (workflow run 46354079191) completed the BTC spo
 - Run: https://github.com/maulinb/taa-strategy-library-public/actions/runs/46354079191
 
 - 2026-11-29: First reproducible KISS BTC spot backtest completed in Actions run 46354079191: 11.73% gross / 11.21% net CAGR; -9.15% gross / -9.61% net MaxDD. Recorded full metrics and limitations in §10.
+
+## 11. Independent Global Macro Risk Matrix proxy
+
+The official education material describes the proprietary Global Macro Risk Matrix as a daily Bayesian inference process over dozens of markets spanning equities, fixed income, currencies, and commodities. Each indicator is assessed with VAMS; indicators consistent with a GRID regime contribute to that regime's confirming-market share. The exact market universe, likelihoods, priors, and transformations are not public.
+
+Our first candidate (`sandbox_strategy_42macro_risk_matrix.py`) is deliberately narrower and transparent:
+
+- Eight public-market proxies: VT, HYG, DBC, GLDM, TLT, UUP, BTC-USD, and VIXY.
+- Each market gets an independent VAMS-style state from 126-day momentum / volatility and a 200-day trend filter.
+- A hand-specified regime/market direction matrix maps each bullish or bearish state to confirmation or contradiction.
+- Equal prior probabilities and a fixed 0.65 match likelihood produce a normalized four-regime posterior; this is Bayesian arithmetic with heuristic likelihood assumptions, not a calibrated replication.
+- The selected regime drives the disclosed KISS target map; asset-level VAMS scales the VT/GLDM/BTC target weights, with USFR receiving the residual.
+- The market-direction matrix and likelihood are research assumptions. They must be sensitivity-tested and must not be attributed to 42 Macro.
+
+Official description: https://www.42macro.com/education (Chapter 3, Market Regime Confirmation).
+
+- 2026-11-29: Added the first eight-market Bayesian-style risk matrix proxy and synthetic tests. It is a transparent independent reconstruction; exact vendor universe and likelihood model remain proprietary. Historical validation pending.
