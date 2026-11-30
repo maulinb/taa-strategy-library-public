@@ -79,6 +79,7 @@ def main() -> None:
     panel, archive = load_author_data(args.data_dir)
     target_dates = panel.index[PAPER_FIRST_OOS_ORIGIN_INDEX + 1 :]
     results = {
+        "comparison_schema_version": 2,
         "path_comparison": {
             "linear": {},
             "pcr_centered_diagnostic": {},
