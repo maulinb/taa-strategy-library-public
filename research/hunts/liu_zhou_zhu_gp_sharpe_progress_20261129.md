@@ -134,3 +134,5 @@ These are gross, short-sample S&P 500 proxy figures—not CRSP replication resul
 ## Spread-GP baseline comparison — 2026-11-30
 
 The expanded proxy workflow 46443350089 completed successfully and added simple one-characteristic decile-spread diagnostics on the same validation/OOS windows. OOS size baseline: 10.18% compounded spread-wealth CAGR, 0.606 Sharpe, -12.59% drawdown. OOS momentum (12-2): 3.94% CAGR, 0.280 Sharpe, -31.44% drawdown. OOS GP ensemble: 3.30% CAGR, 0.374 Sharpe, -9.76% drawdown. Long-term reversal: 1.04% CAGR, 0.160 Sharpe, -26.34% drawdown. The GP had the smallest drawdown among these six simple comparisons but lagged the size baseline on both CAGR and Sharpe; it is not a compelling standalone proxy result. Do not retune against this 22-month OOS sample.
+
+- `46444121942` — expanded focused suite passed **29 tests in 15.12s**, including the new all-stock GP objective, gross-weight normalization, excess-return requirements, and proxy RF alignment. A further CRSP SICCD/REIT and CRSP RF-label test was added afterward; its latest run is queued.
