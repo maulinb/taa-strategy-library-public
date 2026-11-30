@@ -65,6 +65,12 @@ SOURCE:
          the post itself warns the strategy is path-dependent and
          start dates change return paths. We do NOT re-seed at each
          window start.
+      A6 (data integrity): missing closes are never forward-filled
+         into synthetic flat returns. Daily percentage changes use
+         fill_method=None; if any required tradable leg has a missing
+         return after the common tradable start, validation stops with
+         an explicit error rather than treating the missing session as
+         zero or silently shifting the next return.
   - Our deviations:
       D1 (real-data window): the published 1985 start predates every
          leg (QQQ 1999, TQQQ/SQQQ 2010, DBMF 2019-05-08 is binding).
