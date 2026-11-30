@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """Diagnostic-only audit of 12-month regime-return conventions for SSRN 6376479.
 
-The paper's text says trailing 12-month cumulative market excess return. The
-current implementation compounds simple monthly excess returns. This script
-compares that baseline with arithmetic-sum and log-compounded conventions to
-see whether the remaining U.S. table gaps are caused by this interpretation.
-No alternative is promoted as paper-faithful absent source confirmation.
+The U.S. Table 2/5 parity audit establishes that the paper's trailing
+12-month cumulative market excess-return signal is an arithmetic sum. This
+script retains compound-simple and compound-log as diagnostics, with the
+arithmetic-sum convention as the canonical paper implementation.
 """
 from __future__ import annotations
 
