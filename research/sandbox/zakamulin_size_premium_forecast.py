@@ -84,17 +84,30 @@ def recursive_aic_forecasts(
     predictors: pd.DataFrame,
     smb: pd.Series,
     initial_window: int = INITIAL_ESTIMATION_MONTHS,
+    min_train_observations: int | None = None,
 ) -> pd.DataFrame:
     """Expanding-window, one-month-ahead SMB forecasts with recursive AIC selection.
 
     Predictors must be lag-aligned to the target month: X[t] contains only
     information observed by the end of t-1. At forecast date t, training targets
     and their lagged predictors are used only through t-1.
+
+    initial_window fixes the first calendar-month forecast origin.
+    min_train_observations optionally permits a documented number of complete
+    cases below that calendar-window length when a source series has a known
+    boundary gap. It never changes the forecast origin or fills data.
     """
     x = predictors.astype(float).sort_index()
     y = smb.astype(float).reindex(x.index)
     if initial_window < 10:
         raise ValueError("initial_window must be at least 10 observations.")
+    minimum = (
+        initial_window
+        if min_train_observations is None
+        else int(min_train_observations)
+    )
+    if not 1 <= minimum <= initial_window:
+        raise ValueError("min_train_observations must be between 1 and initial_window.")
     if x.columns.has_duplicates:
         raise ValueError("Predictor column names must be unique.")
 
@@ -106,7 +119,7 @@ def recursive_aic_forecasts(
         train_x = train_x.loc[complete]
         train_y = train_y.loc[complete]
         current_x = x.iloc[forecast_position]
-        if len(train_y) < initial_window or not current_x.notna().all():
+        if len(train_y) < minimum or not current_x.notna().all():
             continue
         if not np.isfinite(train_x.to_numpy()).all() or not np.isfinite(train_y.to_numpy()).all():
             continue
