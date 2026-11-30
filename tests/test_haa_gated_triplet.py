@@ -97,6 +97,19 @@ def test_daily_returns_do_not_forward_fill_missing_prices():
     assert result.X.iloc[-1]["SPY"] == pytest.approx(1.0)
 
 
+def test_risk_on_falls_back_to_bil_when_fewer_than_three_beat_cash():
+    p = _panel(n=72)
+    t = np.arange(len(p), dtype=float)
+    p["TIP"] = 100.0 * (1.012 ** t)
+    p["BIL"] = 100.0 * (1.002 ** t)
+    for asset in ["SPY", "QQQ", "IWM", "VNQ", "IEF", "TLT",
+                  "IEFA", "EEM", "PDBC", "GLDM"]:
+        p[asset] = 100.0 * (1.001 ** t)
+    w = HAAGatedTriplet.from_registry()._compute_monthly_weights(p)
+    selected = w.iloc[-1].dropna()
+    assert selected.to_dict() == {"BIL": 1.0}
+
+
 def test_risk_on_selects_three_equal_weight_assets():
     p = _panel(n=72)
     t = np.arange(len(p), dtype=float)
@@ -120,5 +133,6 @@ if __name__ == "__main__":
     test_score_does_not_fill_missing_months()
     test_risk_off_uses_best_defensive()
     test_run_uses_month_end_decision_for_following_period_once()
+    test_risk_on_falls_back_to_bil_when_fewer_than_three_beat_cash()
     test_risk_on_selects_three_equal_weight_assets()
     print("HAA-Gated Triplet tests passed")
