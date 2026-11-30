@@ -454,12 +454,11 @@ Tests cover valid fully funded weights, cash residuals, warmup behavior, future-
 
 ### Remaining public-model queue
 
-1. **Macro Weather Model** — next. Build a separate multi-cycle, three-month asset-class nowcast. Publicly named components include growth, inflation, employment, corporate profits, fiscal policy, liquidity, credit, interest rates, fear, and greed. Begin with transparent public series and a regularized/standardized composite; do not claim to reproduce proprietary principal components.
-2. **Probable Range Model** — build an independent empirical range estimator and event-study harness. Public sample reports display upper/lower probable-range boundaries and conditional five-session forward returns after price crosses those boundaries, but do not publish the boundary formula. Freeze the quantile/volatility alternatives before evaluating.
-3. **Four Horsemen of Economic Risk** — research as a macro diagnostic dashboard (demographics, leverage, politics, balance of payments), not initially a trading strategy.
-4. **Global Liquidity Monitor** — research after Macro Weather; public descriptions identify global liquidity as a leading macro cycle but do not disclose a complete model formula.
+1. **Probable Range Model** — next. Build an independent empirical range estimator and event-study harness. Public sample reports display upper/lower probable-range boundaries and conditional five-session forward returns after price crosses those boundaries, but do not publish the boundary formula. Freeze the quantile/volatility alternatives before evaluating.
+2. **Four Horsemen of Economic Risk** — research as a macro diagnostic dashboard (demographics, leverage, politics, balance of payments), not initially a trading strategy.
+3. **Global Liquidity Monitor** — public descriptions identify global liquidity as a leading macro cycle but do not disclose a complete model formula.
 
-Do not combine these modules into KISS until each passes standalone data-quality, timing, and out-of-sample validation. Keep KISS configuration frozen during this research phase.
+Macro Weather is now implemented and entering standalone validation. Do not combine it or the remaining modules into KISS until each passes standalone data-quality, timing, and out-of-sample validation. Keep KISS configuration frozen during this research phase.
 
 
 ## 20. Positioning Model independent public-data proxy (2026-11-30)
