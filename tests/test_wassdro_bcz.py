@@ -12,12 +12,14 @@ from research.sandbox.wassdro_bcz_core import (
 
 def test_bcz_weights_are_long_only_and_fully_invested():
     mean = np.array([0.10, 0.07, 0.05, 0.03])
-    cov = np.array([
-        [0.040, 0.008, 0.004, 0.002],
-        [0.008, 0.025, 0.006, 0.003],
-        [0.004, 0.006, 0.018, 0.004],
-        [0.002, 0.003, 0.004, 0.010],
-    ])
+    cov = np.array(
+        [
+            [0.040, 0.008, 0.004, 0.002],
+            [0.008, 0.025, 0.006, 0.003],
+            [0.004, 0.006, 0.018, 0.004],
+            [0.002, 0.003, 0.004, 0.010],
+        ]
+    )
     w = solve_bcz_weights(mean, cov, delta=1e-4, alpha_bar=0.02)
     assert np.isfinite(w).all()
     assert w.min() >= -1e-8
@@ -39,8 +41,9 @@ def test_bcz_rejects_negative_delta_and_non_psd_covariance():
     with pytest.raises(ValueError, match="delta"):
         solve_bcz_weights(mu, np.eye(2), delta=-1e-3, alpha_bar=0.01)
     with pytest.raises(ValueError, match="not PSD"):
-        solve_bcz_weights(mu, np.array([[1.0, 2.0], [2.0, 1.0]]),
-                          delta=0.0, alpha_bar=0.01)
+        solve_bcz_weights(
+            mu, np.array([[1.0, 2.0], [2.0, 1.0]]), delta=0.0, alpha_bar=0.01
+        )
 
 
 def test_bcz_raises_instead_of_relaxing_infeasible_return_floor():
@@ -53,20 +56,27 @@ def test_bcz_raises_instead_of_relaxing_infeasible_return_floor():
 def test_rwpi_calibration_returns_positive_radius_and_finite_target():
     rng = np.random.default_rng(8)
     mean = np.array([0.009, 0.008, 0.007, 0.006])
-    covariance = np.array([
-        [0.020, 0.003, 0.002, 0.001],
-        [0.003, 0.015, 0.004, 0.002],
-        [0.002, 0.004, 0.012, 0.003],
-        [0.001, 0.002, 0.003, 0.010],
-    ])
+    covariance = np.array(
+        [
+            [0.020, 0.003, 0.002, 0.001],
+            [0.003, 0.015, 0.004, 0.002],
+            [0.002, 0.004, 0.012, 0.003],
+            [0.001, 0.002, 0.003, 0.010],
+        ]
+    )
     returns = rng.multivariate_normal(mean, covariance, size=240)
     result = calibrate_bcz_rwpi(
-        returns, target_return=0.0065, confidence=0.95,
-        simulations=3000, seed=17,
+        returns,
+        target_return=0.0065,
+        confidence=0.95,
+        simulations=3000,
+        seed=17,
     )
     assert result["delta"] > 0
     assert result["v0"] > 1.0
-    assert result["alpha_bar"] < (0.0065 - np.sqrt(result["delta"]) * np.linalg.norm(result["classical_weights"]))
+    assert result["alpha_bar"] < (
+        0.0065 - np.sqrt(result["delta"]) * np.linalg.norm(result["classical_weights"])
+    )
     assert np.isfinite(result["alpha_bar"])
     assert np.isfinite(result["lambda_1"])
     assert len(result["classical_weights"]) == 4
@@ -78,8 +88,7 @@ def test_rwpi_rejects_infeasible_classical_target_return():
     returns = rng.normal(0.002, 0.01, size=(180, 4))
     with pytest.raises(RuntimeError, match="infeasible"):
         calibrate_bcz_rwpi(
-            returns, target_return=0.50, confidence=0.95,
-            simulations=3000,
+            returns, target_return=0.50, confidence=0.95, simulations=3000
         )
 
 
@@ -98,7 +107,6 @@ def test_top_momentum_selector_uses_only_prior_months():
     prices.iloc[13] = [1.0, 1000.0, 2000.0]
     assert select_top_momentum_assets(prices, 13, 2) == selected
     assert select_top_momentum_assets(prices, 12, 2) == []
-
 
 
 def test_transaction_cost_turnover_is_charged_only_on_rebalance_dates():
