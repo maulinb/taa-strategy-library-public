@@ -108,3 +108,11 @@ The separate tracker remains `research/hunts/zakamulin_45_paper_review_tracker_2
 - `f2e7d2b` — added repository-root path setup for the sparse-checkout proxy runner after its first execution could not import the `research` namespace.
 
 - `46442494356` — corrected full focused CI suite passed **23 tests in 18.15s** (core GP, CRSP panel builder, and S&P 500 proxy panel builder). The next sparse-checkout run is queued to confirm the updated workflow itself.
+
+## First S&P 500 proxy result — 2026-11-30
+
+Workflow 46442632951 completed successfully. The builder produced 37,741 monthly security rows across 81 formation months, with 439–489 eligible S&P 500 names per month. Usable formations run 2020-01-31 to 2026-09-30. Split sizes: 15,848 training rows (labels through 2022-12-30), 11,275 validation rows (labels through 2024-12-31), and 10,618 OOS rows (labels through 2026-10-09). The split guards passed.
+
+Reduced GP feasibility configuration: Pop=100, Gen=10, two runs, top-five ensemble, seed 42. Validation: 0.1484% mean monthly spread, 0.1301 annualized Sharpe, 0.8763% compounded spread-wealth CAGR, -16.61% max drawdown (24 months). OOS: 0.3098% mean monthly spread, 0.3738 annualized Sharpe, 3.3038% compounded spread-wealth CAGR, -9.76% max drawdown (22 months), ending spread-wealth multiple 1.0614.
+
+These are gross, short-sample S&P 500 proxy figures—not CRSP replication results, not an investable fully funded portfolio CAGR, and not evidence of a robust edge. The OOS window is only 22 months, the universe is an S&P 500 subset, market equity uses lagged FMP diluted shares, and Yahoo/FMP corporate-action/delisting handling differs from CRSP. The result is modest and does not justify production promotion. A diagnostic run adding single-characteristic baselines is underway; do not tune against this OOS window.
