@@ -35,12 +35,6 @@ def _trend_cash_overlay(base_curve, prices, sma_window=200):
     cash_returns = prices["BIL"].pct_change(fill_method=None).fillna(0.0)
     overlay_returns = base_returns.where(risk_on, cash_returns)
     curve = (1.0 + overlay_returns).cumprod()
-    years = max(len(prices) / 252.0, 1e-9)
-    diagnostics = {
-        "sma_window": int(sma_window),
-        "risk_on_pct": float(risk_on.mean() * 100.0),
-        "switches_per_year": float(risk_on.astype(int).diff().abs().sum() / years),
-    }
     return curve, risk_on
 
 
@@ -57,9 +51,7 @@ def _cost_metrics(result, prices, common_start, common_end, cost_bps=10, sma_win
     else:
         effective_weights = held_weights.copy()
         effective_weights["BIL"] = 0.0
-        trend_signal = prices["SPY"] > prices["SPY"].rolling(
-            sma_window, min_periods=sma_window
-        ).mean()
+        trend_signal = prices["SPY"] > prices["SPY"].rolling(sma_window, min_periods=sma_window).mean()
         risk_on = trend_signal.shift(1).fillna(False).astype(bool)
         risk_off = ~risk_on
         effective_weights.loc[risk_off, universe] = 0.0
