@@ -56,7 +56,9 @@ def pull_bis_cbta():
     if not csv_names:
         raise RuntimeError("BIS CBTA bulk ZIP contains no CSV file")
     frame = pd.read_csv(archive.open(csv_names[0]))
-    frame.columns = [str(column).strip().lower() for column in frame.columns]
+    frame.columns = [
+        str(column).split(":")[0].strip().lower() for column in frame.columns
+    ]
     print(f"BIS_CBTA_COLUMNS={list(frame.columns)}", flush=True)
     if "series_key" in frame.columns:
         keys = frame["series_key"].dropna().astype(str)
@@ -88,9 +90,9 @@ def pull_bis_cbta():
         ]
     selected = selected[selected["iso2"].isin(G6_BIS)]
     dimension_filters = {
-        "unit_measure": {"B"},
-        "currency": {"XDC"},
-        "denomination": {"USD"},
+        "comp_method": {"B"},
+        "unit_measure": {"XDC"},
+        "currency": {"USD"},
         "transformation": {"B"},
     }
     for column, allowed in dimension_filters.items():
