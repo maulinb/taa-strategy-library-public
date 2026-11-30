@@ -7,7 +7,9 @@ import numpy as np
 import pandas as pd
 
 PAPER_PREDICTORS = ("DP","DY","EP","DE","BM","NTIS","TBL","LTY","LTR","TMS","DFY","DFR","INFL","SVAR")
-PAPER_FIRST_OOS_INDEX = 457
+PAPER_FIRST_OOS_ORIGIN_INDEX = 456
+# Backwards-compatible alias; this is the signal/origin row, not target row.
+PAPER_FIRST_OOS_INDEX = PAPER_FIRST_OOS_ORIGIN_INDEX
 
 
 def validate_panel(panel, predictors=PAPER_PREDICTORS, target="y"):
@@ -35,8 +37,12 @@ def moving_average_features(panel, max_lag=12, predictors=PAPER_PREDICTORS):
     return pd.concat(blocks, axis=1)
 
 
-def expanding_univariate_combination(features, target, first_oos_index=PAPER_FIRST_OOS_INDEX):
-    """At origin t, train on (x_s,y_s+1), s<t; predict y_t+1."""
+def expanding_univariate_combination(features, target, first_oos_index=PAPER_FIRST_OOS_ORIGIN_INDEX):
+    """At origin t, train on (x_s,y_s+1), s<t; predict y_t+1.
+
+    first_oos_index is the origin row. For January 1965, the origin is
+    December 1964 (row 456), and the target is row 457.
+    """
     if not features.index.equals(target.index):
         raise ValueError("Feature and target indices must match.")
     if first_oos_index < 2 or first_oos_index >= len(target):
@@ -58,7 +64,7 @@ def expanding_univariate_combination(features, target, first_oos_index=PAPER_FIR
     return pd.concat([combined, individual.add_prefix("forecast__")], axis=1)
 
 
-def historical_mean_forecast(target, first_oos_index=PAPER_FIRST_OOS_INDEX):
+def historical_mean_forecast(target, first_oos_index=PAPER_FIRST_OOS_ORIGIN_INDEX):
     out = pd.Series(np.nan, index=target.index, name="historical_mean")
     for t in range(first_oos_index, len(target)-1):
         out.iloc[t+1] = target.iloc[:t+1].mean()
@@ -75,7 +81,7 @@ def out_of_sample_r2(actual, forecast, benchmark):
     return float(1.0 - np.square(frame.y-frame.f).sum()/denom)
 
 
-def run_linear_trend_forecast(panel, max_lag=12, first_oos_index=PAPER_FIRST_OOS_INDEX):
+def run_linear_trend_forecast(panel, max_lag=12, first_oos_index=PAPER_FIRST_OOS_ORIGIN_INDEX):
     data = validate_panel(panel)
     features = moving_average_features(data, max_lag=max_lag)
     forecasts = expanding_univariate_combination(features, data["y"], first_oos_index)
