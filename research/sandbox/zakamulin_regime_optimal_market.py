@@ -77,7 +77,7 @@ def fit_dsm_weights(
     """Fit paper's four-state DSM mixing coefficients in the training window.
 
     Bull and Bear exposures are fixed at +1 and -1. In Correction and Rebound,
-    the paper's convex slow/fast mixture implies exposures in [-1, 1]. The two
+    the paper's convex slow/fast mixture coefficients are constrained to [0, 1]. The two
     free exposures are jointly selected to maximize the unconditional Sharpe
     ratio over the training sample.
     """
@@ -110,7 +110,7 @@ def fit_dsm_weights(
             lambda value: -score(value),
             np.asarray(initial, dtype=float),
             method="SLSQP",
-            bounds=[(-1.0, 1.0), (-1.0, 1.0)],
+            bounds=[(0.0, 1.0), (0.0, 1.0)],
             options={"maxiter": 1000, "ftol": 1e-12},
         )
         if fit.success and np.isfinite(fit.fun):
