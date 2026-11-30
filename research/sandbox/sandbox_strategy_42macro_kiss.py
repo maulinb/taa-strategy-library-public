@@ -175,8 +175,12 @@ class KISSIndependentProxy(Algo):
         if mode not in KISS_REGISTRY:
             raise ValueError(f"Unknown 42 Macro KISS mode: {mode}")
         cfg = KISS_REGISTRY[mode].copy()
+        # macro_data is runtime input, not a serializable registry setting.
+        # Pop it before building the config and pass it to __init__ directly;
+        # otherwise synthetic/offline callers accidentally trigger ensure_cache.
+        macro_data = kwargs.pop("macro_data", None)
         cfg.update(kwargs)
-        return cls(config=cfg)
+        return cls(config=cfg, macro_data=macro_data)
 
     def __init__(self, config=None, macro_data=None, **kwargs):
         cfg = dict(config or {})
