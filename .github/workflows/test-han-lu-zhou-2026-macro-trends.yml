@@ -1,0 +1,26 @@
+name: Han Lu Zhou 2026 Macro Financial Trends
+on:
+  push:
+    branches: [main]
+    paths:
+      - "research/sandbox/sandbox_strategy_han_lu_zhou_2026_macro_trends.py"
+      - "tests/test_han_lu_zhou_2026_macro_trends.py"
+      - ".github/workflows/test-han-lu-zhou-2026-macro-trends.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "research/sandbox/sandbox_strategy_han_lu_zhou_2026_macro_trends.py"
+      - "tests/test_han_lu_zhou_2026_macro_trends.py"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  focused-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --disable-pip-version-check numpy pandas pytest
+      - run: python -m pytest tests/test_han_lu_zhou_2026_macro_trends.py -q
