@@ -222,8 +222,10 @@ def test_kiss_past_weights_are_invariant_to_future_prices_and_macro_regimes():
     )
     altered_macro = macro.copy()
     altered_macro.loc[altered_macro.index > cutoff, "regime"] = "DEFLATION"
-    original = MODULE.KISSIndependentProxy(macro_data=macro).run(prices).B
-    changed = MODULE.KISSIndependentProxy(macro_data=altered_macro).run(
-        altered_prices
-    ).B
+    original = MODULE.KISSIndependentProxy.from_registry(
+        "kiss_btc_proxy", macro_data=macro
+    ).run(prices).B
+    changed = MODULE.KISSIndependentProxy.from_registry(
+        "kiss_btc_proxy", macro_data=altered_macro
+    ).run(altered_prices).B
     pd.testing.assert_frame_equal(original.loc[:cutoff], changed.loc[:cutoff])
