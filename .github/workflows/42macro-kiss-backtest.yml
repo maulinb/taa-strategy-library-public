@@ -1,6 +1,20 @@
 name: 42 Macro KISS and proxy model backtests
 
 on:
+  push:
+    branches: [42macro-kiss-baseline]
+    paths:
+      - "research/sandbox/run_42macro_kiss_backtest.py"
+      - "research/sandbox/run_42macro_proxy_validation.py"
+      - "research/sandbox/sandbox_strategy_42macro_vams.py"
+      - "research/sandbox/sandbox_strategy_42macro_risk_matrix.py"
+      - "research/sandbox/sandbox_strategy_42macro_dispersion.py"
+      - "research/sandbox/sandbox_strategy_42macro_crowding.py"
+      - "tests/test_42macro_vams.py"
+      - "tests/test_42macro_risk_matrix.py"
+      - "tests/test_42macro_dispersion.py"
+      - "tests/test_42macro_crowding.py"
+      - ".github/workflows/42macro-kiss-backtest.yml"
   pull_request:
     branches: [main]
     paths:
