@@ -15,6 +15,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from research.sandbox.wassdro_bcz_core import select_top_momentum_assets
 from research.sandbox.sandbox_strategy_wassdro_bcz import (
     TAA_PRICES,
     WASSDRO_BCZ_MODE_REGISTRY,
@@ -121,6 +122,29 @@ def _stats_row(name, curve, common_start, common_end, **extra):
     }
 
 
+def _momentum_top4_equalweight(prices, universe, warmup_months=120, top_n=4, momentum_months=6):
+    """Monthly equal-weight top-N momentum control with the same warm-up."""
+    panel = prices[universe].dropna(how="any")
+    monthly_prices = panel.groupby(panel.index.to_period("M")).tail(1).ffill()
+    monthly_weights = pd.DataFrame(
+        np.nan, index=monthly_prices.index, columns=universe
+    )
+    for i in range(warmup_months, len(monthly_prices)):
+        selected = select_top_momentum_assets(
+            monthly_prices, i, top_n, momentum_months
+        )
+        if len(selected) < top_n:
+            continue
+        monthly_weights.iloc[i] = 0.0
+        monthly_weights.loc[monthly_weights.index[i], selected] = 1.0 / top_n
+
+    combined_index = monthly_weights.index.union(prices.index).sort_values()
+    daily_weights = monthly_weights.reindex(combined_index).ffill().reindex(prices.index)
+    daily_returns = prices[universe].pct_change(fill_method=None).fillna(0.0)
+    returns = (daily_weights.shift(1) * daily_returns).sum(axis=1).fillna(0.0)
+    return (1.0 + returns).cumprod(), daily_weights, daily_returns
+
+
 def main():
     prices = pd.read_csv(TAA_PRICES, index_col=0, parse_dates=True).sort_index()
     curves = {}
@@ -157,6 +181,11 @@ def main():
     equal_decisions = equal_decisions.ffill()
     equal_returns = (equal_decisions.shift(1) * daily_rets).sum(axis=1)
     curves["equal_weight_8_monthly"] = (1.0 + equal_returns.fillna(0.0)).cumprod()
+    (
+        curves["momentum_top4_equalweight_6m"],
+        top4_equal_decisions,
+        top4_equal_returns,
+    ) = _momentum_top4_equalweight(prices, list(px.columns))
 
     # Defensive overlays use the previous day's SPY-vs-SMA signal; when
     # risk-off, they hold BIL rather than earning a synthetic zero cash return.
@@ -172,6 +201,7 @@ def main():
         "bcz_l2_rwpi_top4_95",
         "bcz_l2_rwpi_top4_6m_95",
         "bcz_l2_rwpi_top5_95",
+        "bcz_l2_top4_6m_classical10",
         "bcz_l2_target10_control",
     ):
         if base_mode not in curves:
@@ -233,9 +263,31 @@ def main():
                     extra["calibration_delta_max"] = log["delta"].max()
                 if "alpha_bar" in log:
                     extra["calibration_alpha_median"] = log["alpha_bar"].median()
+        if name == "momentum_top4_equalweight_6m":
+            extra = {
+                "lookback_months": 120,
+                "momentum_top_n": 4,
+                "momentum_lookback_months": 6,
+            }
         row = _stats_row(name, curve, common_start, common_end, **extra)
         if name in results:
             row.update(_cost_metrics(results[name], prices, common_start, common_end))
+        elif name == "equal_weight_8_monthly":
+            row.update(
+                _cost_metrics_from_weights(
+                    equal_decisions, daily_rets, prices, common_start, common_end
+                )
+            )
+        elif name == "momentum_top4_equalweight_6m":
+            row.update(
+                _cost_metrics_from_weights(
+                    top4_equal_decisions,
+                    top4_equal_returns,
+                    prices,
+                    common_start,
+                    common_end,
+                )
+            )
         elif name in overlay_diagnostics:
             base_mode = next(mode for mode in results if name.startswith(mode + "_sma"))
             row.update(
