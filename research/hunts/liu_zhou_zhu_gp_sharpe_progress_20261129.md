@@ -138,3 +138,5 @@ The expanded proxy workflow 46443350089 completed successfully and added simple 
 - `46444121942` — expanded focused suite passed **29 tests in 15.12s**, including the new all-stock GP objective, gross-weight normalization, excess-return requirements, and proxy RF alignment. A further CRSP SICCD/REIT and CRSP RF-label test was added afterward; its latest run is queued.
 
 - The first all-stock proxy run completed model training but failed while serializing diagnostics: weights were indexed in sorted/reset order and were grouped against the OOS panel's non-contiguous original index, producing NaN net-exposure summaries. `4ad2e03` maps weights back to the caller's original row index/order; `4bf3069` adds a shuffled/non-contiguous-index regression test. Corrected all-stock proxy workflow is queued.
+
+- `46444603919` — expanded focused suite passed **30 tests in 11.91s**, including CRSP SICCD/REIT filtering and optional French RF excess-return labels. The new shuffled-index weight-alignment test is added afterward and awaits its next focused run.
