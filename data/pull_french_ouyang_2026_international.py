@@ -68,15 +68,10 @@ def discover_archive(region: str, construction: str, html: str) -> str:
     expected = ARCHIVE_PREFIXES[region] + ARCHIVE_SUFFIXES[construction]
     parser = _Links()
     parser.feed(html)
-    matches = [
-        link
-        for link in parser.links
-        if link.split("?", 1)[0].rsplit("/", 1)[-1] == expected
-    ]
+    matches = [link for link in parser.links if link.split("?", 1)[0].rsplit("/", 1)[-1] == expected]
     if len(matches) != 1:
         raise RuntimeError(
-            f"Expected exactly one official ZIP link {expected!r} for "
-            f"{region}/{construction}; found {matches!r}"
+            f"Expected exactly one official ZIP link {expected!r} for {region}/{construction}; found {matches!r}"
         )
     return urljoin(LIBRARY_URL, matches[0])
 
