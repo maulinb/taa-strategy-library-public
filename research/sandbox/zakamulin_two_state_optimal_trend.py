@@ -790,6 +790,7 @@ def estimate_pagan_sossounov_calibration(
 
     phase_rows: list[dict[str, object]] = []
     return_rows: list[dict[str, object]] = []
+    excess_return_rows: list[dict[str, object]] = []
     price_return_rows: list[dict[str, object]] = []
     price_returns = (
         dating.pct_change() if price_index is not None else pd.Series(dtype=float)
@@ -843,6 +844,21 @@ def estimate_pagan_sossounov_calibration(
                         "dating_price_source": dating_source,
                     }
                 )
+            if has_risk_free:
+                phase_rf = sample["risk_free_return"].reindex(phase_dates).dropna()
+                observed_excess = observed_returns.reindex(phase_rf.index) - phase_rf
+                for date, value in observed_excess.items():
+                    excess_return_rows.append(
+                        {
+                            "segment": segment_id,
+                            "phase_id": phase_id,
+                            "state": state,
+                            "date": date,
+                            "return": float(value),
+                            "duration": duration,
+                            "dating_price_source": dating_source,
+                        }
+                    )
             observed_price_returns = price_returns.reindex(phase_dates).dropna()
             for date, value in observed_price_returns.items():
                 price_return_rows.append(
@@ -858,6 +874,7 @@ def estimate_pagan_sossounov_calibration(
                 )
     phases = pd.DataFrame(phase_rows)
     observed = pd.DataFrame(return_rows)
+    observed_excess = pd.DataFrame(excess_return_rows)
     observed_price = pd.DataFrame(price_return_rows)
     if phases.empty:
         raise ValueError("No completed Pagan-Sossounov phases were identified.")
@@ -867,6 +884,10 @@ def estimate_pagan_sossounov_calibration(
         state_phases = phases.loc[phases["state"].eq(state)]
         durations = state_phases["duration"].astype(int).to_numpy()
         state_returns = observed.loc[observed["state"].eq(state), "return"].astype(float)
+        state_excess_returns = (
+            observed_excess.loc[observed_excess["state"].eq(state), "return"].astype(float)
+            if not observed_excess.empty else pd.Series(dtype=float)
+        )
         state_price_returns = (
             observed_price.loc[observed_price["state"].eq(state), "return"].astype(float)
             if not observed_price.empty else pd.Series(dtype=float)
@@ -884,6 +905,15 @@ def estimate_pagan_sossounov_calibration(
                 "annualized_mean_return": float(state_returns.mean() * 12.0),
                 "annualized_volatility": float(state_returns.std(ddof=1) * np.sqrt(12.0)),
                 "observed_return_months": int(len(state_returns)),
+                "excess_annualized_mean_return": (
+                    float(state_excess_returns.mean() * 12.0)
+                    if len(state_excess_returns) else np.nan
+                ),
+                "excess_annualized_volatility": (
+                    float(state_excess_returns.std(ddof=1) * np.sqrt(12.0))
+                    if len(state_excess_returns) > 1 else np.nan
+                ),
+                "excess_observed_return_months": int(len(state_excess_returns)),
                 "price_only_annualized_mean_return": (
                     float(state_price_returns.mean() * 12.0) if len(state_price_returns) else np.nan
                 ),
