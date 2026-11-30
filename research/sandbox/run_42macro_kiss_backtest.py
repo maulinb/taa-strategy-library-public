@@ -52,7 +52,7 @@ def extract_close_series(raw, ticker):
 
 def download_prices():
     """Download sequentially to avoid yfinance's shared SQLite cache lock."""
-    tickers = ["VT", "GLDM", "BTC-USD", "USFR"]
+    tickers = ["VT", "GLDM", "BTC-USD", "USFR", "HYG", "DBC", "TLT", "UUP", "VIXY", "SPY", "QQQ"]
     series = {}
     errors = {}
     for ticker in tickers:
