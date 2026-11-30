@@ -426,3 +426,38 @@ Results from successful run [46514239379](https://github.com/maulinb/taa-strateg
 The 75% KISS / 25% Risk Matrix blend modestly improves historical MaxDD by about 0.36 percentage points, but gives up about 0.09 percentage points of CAGR and has a slightly lower Sharpe. It also increases average daily turnover relative to KISS alone. The 50/50 and 25/75 blends are weaker on all three headline return/risk metrics than KISS alone.
 
 **Disposition:** the simple static blend does not demonstrate sufficient incremental value to replace or augment KISS as the primary proxy. Keep it as a documented negative/neutral result rather than tuning blend weights further on the same full sample. A more principled combination would need an independently motivated regime-dependent allocation rule and a frozen prospective test before consideration.
+
+
+## 19. Dr. Mo and next-generation 42 Macro research modules (2026-11-30)
+
+Official public sources distinguish KISS (a systematic trend-following portfolio for retail investors) from the 42 Discretionary Risk Management Overlay ("Dr. Mo"), described as a risk-management signaling tool for opportunistic trades and investments across global markets, sectors, and style factors. The public education material also identifies the VAMS, Crowding, Positioning, and Dispersion models, and a Macro Weather Model that produces a three-month outlook across major asset classes. Public sample reports show asset-level VAMS states and Probable Range boundaries, but do not disclose their full formulas.
+
+Sources:
+- https://42macro.com/faq (KISS vs. Dr. Mo distinction and research products)
+- https://42macro.com/education (six macro cycles, GRID, VAMS, Crowding, Positioning, Dispersion, Macro Weather)
+- https://42macro.com/a-glimpse-into-how-42-macro-models-work (Macro Weather components and three-month outlook)
+- https://42macro.com/sample_reports/2024-10-26_Slides.pdf (public examples of VAMS and Probable Range outputs)
+- https://42macro.com/how-to-navigate-the-fourth-turning (Positioning Model uses 14 indices relative to historical time series and thresholds associated with major bull/bear peaks and troughs)
+
+### Dr. Mo independent proxy — first implementation
+
+Added `research/sandbox/sandbox_strategy_42macro_drmo.py` and `tests/test_42macro_drmo.py`. This is explicitly an independent asset-level overlay, not a replication of discretionary vendor calls. It uses:
+- 126-session momentum divided by 126-session annualized volatility;
+- a 200-session trend filter to classify bullish / neutral / bearish states;
+- equal-weighted opportunity sleeves with 100% / 50% / 0% multipliers;
+- an empirical lower-tail boundary for trailing 5-session returns, calibrated from the preceding 252 sessions (current observation excluded); a breach halves that asset's trend-derived weight, with the residual held in USFR;
+- close-timestamped signals and next-session execution through the existing validation convention.
+
+The default universe is SPY, QQQ, HYG, TLT, GLDM, DBC, and UUP, with USFR as cash. All parameters are independent research assumptions. No fees are embedded in the strategy; the shared comparison runner reports the standard gross and 10 bp sensitivity.
+
+Tests cover valid fully funded weights, cash residuals, warmup behavior, future-perturbation causality, and invalid configurations. The shared historical validation runner and GitHub Actions workflow now include this candidate.
+
+### Remaining public-model queue
+
+1. **Positioning Model** — implement next. Public descriptions indicate 14 indices compared with their own historical time series and threshold breaches associated with cyclical equity peaks/troughs. Use only reproducible public surveys, CFTC positioning, valuation, volatility, and flow series; preserve publication lags and distinguish direct positioning data from market proxies.
+2. **Macro Weather Model** — build a separate multi-cycle, three-month asset-class nowcast. Publicly named components include growth, inflation, employment, corporate profits, fiscal policy, liquidity, credit, interest rates, fear, and greed. Begin with transparent public series and a regularized/standardized composite; do not claim to reproduce proprietary principal components.
+3. **Probable Range Model** — build an independent empirical range estimator and event-study harness. Public sample reports display upper/lower probable-range boundaries and conditional five-session forward returns after price crosses those boundaries, but do not publish the boundary formula. Freeze the quantile/volatility alternatives before evaluating.
+4. **Four Horsemen of Economic Risk** — research as a macro diagnostic dashboard (demographics, leverage, politics, balance of payments), not initially a trading strategy.
+5. **Global Liquidity Monitor** — research after Macro Weather; public descriptions identify global liquidity as a leading macro cycle but do not disclose a complete model formula.
+
+Do not combine these modules into KISS until each passes standalone data-quality, timing, and out-of-sample validation. Keep KISS configuration frozen during this research phase.
