@@ -99,3 +99,31 @@ The validation uses the existing paper-faithful FF3 market excess-return/RF pane
 - [Default CI](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46355595205)
 
 Do not promote 6376479 until the new artifact is inspected, the cost grid is reconciled, and the previously documented 2-state TSM baseline gap (replicated Sharpe 0.300 vs paper 0.413 at the 1968 cutoff) is explained. The cost overlay is an explicit implementation assumption; it does not alter the paper's published gross replication.
+
+
+### Cost-aware U.S. market results — completed 2026-11-29
+
+The dedicated workflow [46355595191](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46355595191) completed successfully: compile, focused tests, original U.S. Tables 2/5 run, cost grid, and artifact upload all passed. Artifact: [zakamulin-6376479-us-market-results](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46355595191).
+
+The cost grid covers all eight fixed U.S. training cutoffs (1968 through 2003), two-/four-state OPT, and the matching TSM/DSM benchmark at 0/5/10/25/50 bps one-way. These are medians of cutoff-level results, not pooled returns and not directly comparable across different OOS start dates.
+
+| Model | One-way cost | Median net CAGR | Median net excess Sharpe | Median MaxDD | Median annual one-way turnover |
+|---|---:|---:|---:|---:|---:|
+| 2-state OPT | 0 bp | 10.23% | 0.599 | -23.10% | 0.75x |
+| 2-state OPT | 5 bp | 10.19% | 0.596 | -23.18% | 0.75x |
+| 2-state OPT | 25 bp | 10.02% | 0.584 | -23.53% | 0.75x |
+| 2-state OPT | 50 bp | 9.81% | 0.570 | -23.97% | 0.75x |
+| 4-state OPT | 0 bp | 8.99% | 0.641 | -17.93% | 3.24x |
+| 4-state OPT | 5 bp | 8.80% | 0.622 | -18.17% | 3.24x |
+| 4-state OPT | 25 bp | 8.06% | 0.540 | -19.17% | 3.24x |
+| 4-state OPT | 50 bp | 7.13% | 0.456 | -20.58% | 3.24x |
+| 2-state TSM | 0 bp | 7.99% | 0.365 | -46.46% | 1.90x |
+| 2-state TSM | 25 bp | 7.47% | 0.335 | -47.86% | 1.90x |
+| 4-state DSM | 0 bp | 9.29% | 0.481 | -36.39% | 3.41x |
+| 4-state DSM | 25 bp | 8.24% | 0.407 | -38.09% | 3.41x |
+
+At the paper's 1968 training cutoff (1969-01 through 2025-12), 2-state OPT is 10.11% CAGR / 0.502 net excess Sharpe / -24.56% MaxDD at zero cost, and 9.90% / 0.486 / -24.73% at 25 bp. Four-state OPT is 9.92% / 0.572 / -18.20% at zero cost, and 9.30% / 0.514 / -19.52% at 25 bp. The same cutoff's paper-faithful gross Sharpe replication remains: 2-state OPT 0.502 vs paper 0.559; TSM 0.300 vs 0.413; 4-state OPT 0.572 vs 0.625; DSM 0.449 vs 0.504.
+
+**Interpretation:** the optimized exposure rules retain positive risk-adjusted performance under the modeled 5–25 bp cost range. The 4-state OPT incurs materially higher turnover (about 3.24x annually) than 2-state OPT (0.75x), so it is more sensitive to costs. The benchmark gap is not fixed by the cost overlay: all four paper-table Sharpe values remain below the published values at the 1968 cutoff.
+
+**Remaining blockers:** explain the persistent gross benchmark/OPT Sharpe shortfall and data-vintage / return-convention differences; inspect all cutoff-level outputs and regime weights; validate the cost assumption against actual market implementation (spread, impact, financing/borrow and rebalance timing); add alternate market-data vintages and subperiod robustness. Status remains **NEEDS_REPLICATION / NEEDS_COST_VALIDATION**, not READY.
