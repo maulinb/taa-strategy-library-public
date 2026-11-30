@@ -6,6 +6,7 @@ inputs. Reports gross and 10 bp-per-dollar-traded net CAGR, volatility,
 Sharpe, max drawdown, and turnover. This is a short live-ETF-history test,
 not a claim to reproduce 42 Macro's proprietary signals.
 """
+import argparse
 import os
 import subprocess
 import sys
@@ -86,6 +87,12 @@ def download_prices():
     return prices.sort_index()
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--fee-bps", type=float, default=10.0,
+                        help="Transaction cost in basis points per dollar of one-way traded notional (0 disables fees; default: 10).")
+    args = parser.parse_args()
+    if args.fee_bps < 0:
+        parser.error("--fee-bps must be non-negative")
     os.environ["TAA_OFFLINE"] = "0"
     macro_path = os.path.join(ROOT, "data", "42macro_kiss_macro.csv")
     if not os.path.exists(macro_path):
@@ -105,7 +112,8 @@ def main():
     gross_daily = (weights * asset_returns).sum(axis=1)
     turnover = result.B.diff().abs().sum(axis=1).fillna(0.0)
     # 10 bp transaction cost per dollar of one-way traded notional.
-    net_daily = gross_daily - 0.001 * turnover
+    fee_rate = args.fee_bps / 10000.0
+    net_daily = gross_daily - fee_rate * turnover
     gross_wealth = (1.0 + gross_daily).cumprod()
     net_wealth = (1.0 + net_daily).cumprod()
     years = (gross_daily.index[-1] - gross_daily.index[0]).days / 365.25
@@ -132,8 +140,22 @@ def main():
     print("BITCOIN_SERIES=BTC-USD (spot; not FBTC ETF)")
     print(f"AVG_DAILY_TURNOVER={turnover.mean():.6f}")
     print(f"TOTAL_TURNOVER={turnover.sum():.4f}")
+    print(f"FEE_BPS={args.fee_bps:g}")
     print(f"GROSS={metrics(gross_daily, gross_wealth)}")
-    print(f"NET_10BP={metrics(net_daily, net_wealth)}")
+    print(f"NET_{args.fee_bps:g}BP={metrics(net_daily, net_wealth)}")
+
+    # Buy-and-hold benchmarks on the exact same common-history dates.
+    aligned_returns = asset_returns.reindex(gross_daily.index).fillna(0.0)
+    vt_wealth = (1.0 + aligned_returns["VT"]).cumprod()
+    static_mix_wealth = (
+        0.60 * (1.0 + aligned_returns["VT"]).cumprod()
+        + 0.30 * (1.0 + aligned_returns["GLDM"]).cumprod()
+        + 0.10 * (1.0 + aligned_returns["BTC-USD"]).cumprod()
+    )
+    cash_wealth = (1.0 + aligned_returns["USFR"]).cumprod()
+    print(f"BENCHMARK_VT_BUY_HOLD={metrics(vt_wealth.pct_change().fillna(0.0), vt_wealth)}")
+    print(f"BENCHMARK_60_30_10_BUY_HOLD={metrics(static_mix_wealth.pct_change().fillna(0.0), static_mix_wealth)}")
+    print(f"BENCHMARK_USFR_BUY_HOLD={metrics(cash_wealth.pct_change().fillna(0.0), cash_wealth)}")
 
 
 if __name__ == "__main__":
