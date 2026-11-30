@@ -11,6 +11,15 @@ Fourteen Welch–Goyal predictors: DP, DY, EP, DE, BM, NTIS, TBL, LTY, LTR, TMS,
 Timing: train only on (x_s, y_{s+1}) pairs with s<t; signal x_t forecasts y_{t+1}. The code has explicit date/index checks and no missing-value imputation.
 
 ## Data and replication
+The authors' archive is available from Harvard Dataverse under CC0 1.0. Retrieve it with:
+
+```bash
+python scripts/replication/han_lu_zhou_2026/download_author_archive.py
+```
+
+The downloader resolves the file ID from Dataverse metadata and verifies the published MD5 `b490831db8e9d266ce5b50eeeb92ed7e` before accepting the 7z archive. It does not silently substitute a third-party data mirror.
+
+For the paper's summary-statistics units, scale the ratio/log-ratio predictors DP, DY, EP, DE, BM, NTIS and SVAR by 100; keep TBL, LTY, LTR, TMS, DFY, DFR and INFL in their supplied percentage units. Do not rescale the entire predictor panel uniformly.
 Authors' Harvard Dataverse replication archive: DOI 10.7910/DVN/7APSCU, CC0 1.0. It contains the 14-predictor monthly panel (1926-12 to 2022-12) and author code. Paper OOS window: 696 months, 1965-01 to 2022-12. The first forecast target is row 457 (January 1965); its signal/estimation origin is row 456 (December 1964). The implementation parameter denotes the origin row. This distinction is covered by a regression test. Use this panel for exact replication rather than revised predictor series.
 
 ## Limitations
