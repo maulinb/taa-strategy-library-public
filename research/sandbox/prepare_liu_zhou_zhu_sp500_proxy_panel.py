@@ -1,7 +1,7 @@
 """Build a clearly labeled S&P 500 proxy panel for Liu-Zhou-Zhu GP.
 
 This is NOT a CRSP replication. It combines FMP split-adjusted daily prices,
-Yahoo auto-adjusted total-return closes, FMP point-in-time diluted shares, and
+Yahoo auto-adjusted total-return closes, one-month-lagged FMP point-in-time diluted shares, and
 the repository's historical S&P 500 membership spells. Coverage is limited
 by the tracked OHLCV panel (2015 onward); after the 1000-day and 60-month
 lookbacks, usable formation months begin around 2020.
@@ -123,7 +123,7 @@ def build_sp500_proxy_panel(
         )
         raw_month = raw.groupby(raw.index.to_period("M")).last().reindex(periods)
         tr_month = tr.groupby(tr.index.to_period("M")).last().reindex(periods)
-        shares_month = sh.groupby(sh.index.to_period("M")).last().reindex(periods)
+        shares_month = sh.groupby(sh.index.to_period("M")).last().reindex(periods).shift(1)
         month_ret = tr_month.pct_change(fill_method=None)
         data = pd.DataFrame(index=periods)
         data["srev_1m"] = month_ret
