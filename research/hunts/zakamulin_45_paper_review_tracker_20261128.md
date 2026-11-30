@@ -491,3 +491,15 @@ The user explicitly clarified that the deliverable must be algorithms that can a
 - Gross S1-S10 active proxy result: CAGR 16.61%, annualized Sharpe 0.680, MaxDD -56.04%; after the 0.5% round-trip switch cost: CAGR 13.78%, Sharpe 0.548, MaxDD -57.97%. These are proxy results, not claims of paper-table parity.
 - Remaining blockers/deviations: TBL is French one-month RF instead of Ibbotson T-bill returns; TRM is Shiller long-term Rate minus French RF instead of the paper's exact 30-year yield spread; Table 4 bootstrap inference, quarterly/semiannual/annual horizons, and later transaction-cost tables are not yet implemented. The quadratic TM gamma was rescaled to decimal-return units in a follow-up commit; verify the next artifact before quoting its final coefficient values.
 - Next: complete the monthly data-vintage audit and implement the remaining forecast horizons / bootstrap only after the exact predictor sources are resolved. Do not mark the full 1951931 paper complete yet.
+
+
+## SSRN 6376479 — cost-aware U.S. market validation (2026-11-29)
+
+- Added `research/sandbox/zakamulin_6376479_cost_validation.py` and `tests/test_zakamulin_6376479_cost_validation.py`.
+- Extended `.github/workflows/zakamulin-6376479-market.yml` to compile, run focused tests, execute the paper U.S. market replication and a cost grid, and upload the CSV output.
+- Cost grid: 8 paper training cutoffs (1968, 1973, 1978, 1983, 1988, 1993, 1998, 2003); 2-/4-state OPT and matching TSM/DSM; 0, 5, 10, 25, 50 bps one-way costs.
+- Cost accounting: one-way risky-weight turnover versus prior holdings after market/RF drift; OOS portfolio starts in cash; the prior-month regime signal is applied to the next month's return; costs are deducted at rebalance. Gross paper Sharpe and net investor metrics are reported separately.
+- Dedicated GitHub Actions run [46355595191](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46355595191) completed successfully. Compile, focused tests, market replication, cost grid, and artifact upload all passed. Artifact: `zakamulin-6376479-us-market-results`.
+- Median across the eight cutoff-level results (not pooled): 2-state OPT net CAGR / net excess Sharpe at 0, 5, 25, 50 bp = 10.23% / 0.599; 10.19% / 0.596; 10.02% / 0.584; 9.81% / 0.570. 4-state OPT = 8.99% / 0.641; 8.80% / 0.622; 8.06% / 0.540; 7.13% / 0.456. Median annual one-way turnover is 0.75x for 2-state OPT and 3.24x for 4-state OPT.
+- 1968 cutoff: 2-state OPT 10.11% CAGR / 0.502 Sharpe / -24.56% MaxDD gross-cost-free; at 25 bp, 9.90% / 0.486 / -24.73%. 4-state OPT: 9.92% / 0.572 / -18.20%; at 25 bp, 9.30% / 0.514 / -19.52%.
+- **Still not promotion-ready:** at the 1968 cutoff, paper vs replicated gross Sharpe remains 2-state OPT 0.559 vs 0.502, TSM 0.413 vs 0.300, 4-state OPT 0.625 vs 0.572, DSM 0.504 vs 0.449. Resolve data vintage/return convention and benchmark alignment; cost model still excludes market-specific spread, impact, borrow/financing and execution microstructure. Do not tune to published Sharpe.
