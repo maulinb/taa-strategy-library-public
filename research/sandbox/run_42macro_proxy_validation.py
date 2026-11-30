@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""Historical validation for independent 42 Macro-inspired proxy models.
+
+All signals are calculated at close t and held from t to t+1 using B.shift(1).
+These are independent proxies, not proprietary 42 Macro implementations.
+"""
+import numpy as np
+import pandas as pd
+
+from research.sandbox.run_42macro_kiss_backtest import download_prices
+from research.sandbox.sandbox_strategy_42macro_vams import VAMSIndependentProxy
+from research.sandbox.sandbox_strategy_42macro_risk_matrix import GlobalMacroRiskMatrixProxy
+from research.sandbox.sandbox_strategy_42macro_dispersion import CrossAssetDispersionProxy
+from research.sandbox.sandbox_strategy_42macro_crowding import CrossAssetCrowdingProxy
+
+FEE_BPS = 10.0
+
+
+def summarize(daily, turnover, fee_bps=FEE_BPS):
+    """Return standard risk/return, trading-cost, and exposure diagnostics."""
+    daily = pd.Series(daily, dtype=float).dropna()
+    turnover = pd.Series(turnover, index=daily.index, dtype=float).fillna(0.0)
+    net = daily - fee_bps / 10000.0 * turnover
+    wealth = (1.0 + net).cumprod()
+    years = (net.index[-1] - net.index[0]).days / 365.25
+    vol_daily = net.std(ddof=1)
+    vol = vol_daily * np.sqrt(252.0)
+    downside = net.clip(upper=0.0).pow(2).mean() ** 0.5 * np.sqrt(252.0)
+    max_dd = float((wealth / wealth.cummax() - 1.0).min())
+    cagr = float(wealth.iloc[-1] ** (1.0 / years) - 1.0) if years > 0 else np.nan
+    return {
+        "CAGR": cagr,
+        "MaxDD": max_dd,
+        "Sharpe": float(net.mean() / vol_daily * np.sqrt(252.0)) if vol_daily else np.nan,
+        "Sortino": float(net.mean() * 252.0 / downside) if downside else np.nan,
+        "Calmar": cagr / abs(max_dd) if max_dd < 0 else np.nan,
+        "Volatility": float(vol),
+        "AvgDailyTurnover": float(turnover.mean()),
+        "TotalTurnover": float(turnover.sum()),
+        "FinalWealth": float(wealth.iloc[-1]),
+    }
+
+
+def evaluate(name, algo, prices, risky_assets, cash="USFR"):
+    """Run one Algo and evaluate next-session holdings with identical costs."""
+    result = algo.run(prices)
+    weights = result.B.shift(1).fillna(0.0).reindex(result.X.index)
+    returns = result.X.fillna(1.0) - 1.0
+    daily = (weights * returns).sum(axis=1)
+    turnover = result.B.diff().abs().sum(axis=1).fillna(0.0)
+    risky_exposure = result.B[risky_assets].sum(axis=1)
+    metrics = summarize(daily, turnover)
+    print(f"MODEL={name}")
+    print(f"PERIOD={daily.index[0].date()} to {daily.index[-1].date()}")
+    print(f"OBSERVATIONS={len(daily)}")
+    print(f"NET_10BP={metrics}")
+    print(
+        "EXPOSURE="
+        f"mean_risky:{risky_exposure.mean():.4f},"
+        f"median_risky:{risky_exposure.median():.4f},"
+        f"cash_mean:{result.B[cash].mean():.4f},"
+        f"active_days:{int((result.B.diff().abs().sum(axis=1) > 1e-10).sum())}"
+    )
+    # Same-universe equal-weight risky benchmark and cash benchmark.
+    ew_daily = returns[risky_assets].mean(axis=1)
+    ew_turnover = pd.Series(0.0, index=ew_daily.index)
+    print(f"BENCHMARK_EQUAL_WEIGHT_RISKY={summarize(ew_daily, ew_turnover, 0.0)}")
+    print(f"BENCHMARK_CASH={summarize(returns[cash], ew_turnover, 0.0)}")
+    return metrics
+
+
+def main():
+    prices = download_prices()
+    print("VALIDATION=independent 42 Macro proxy models; close signal / next-session holdings")
+    print(f"PRICE_PANEL={prices.index[0].date()} to {prices.index[-1].date()}, n={len(prices)}")
+    evaluate(
+        "VAMS independent proxy",
+        VAMSIndependentProxy.from_registry(),
+        prices[["VT", "GLDM", "BTC-USD", "USFR"]],
+        ["VT", "GLDM", "BTC-USD"],
+    )
+    evaluate(
+        "Global Macro Risk Matrix independent proxy",
+        GlobalMacroRiskMatrixProxy.from_registry(),
+        prices[["VT", "GLDM", "BTC-USD", "USFR", "HYG", "DBC", "TLT", "UUP", "VIXY"]],
+        ["VT", "GLDM", "BTC-USD"],
+    )
+    evaluate(
+        "Cross-asset Dispersion independent proxy",
+        CrossAssetDispersionProxy.from_registry(),
+        prices[["VT", "HYG", "TLT", "GLDM", "DBC", "UUP", "BTC-USD", "USFR"]],
+        ["VT", "HYG", "TLT", "GLDM", "DBC", "UUP", "BTC-USD"],
+    )
+    evaluate(
+        "Cross-asset Crowding independent proxy",
+        CrossAssetCrowdingProxy.from_registry(),
+        prices[["VT", "SPY", "QQQ", "HYG", "TLT", "GLDM", "DBC", "UUP", "USFR"]],
+        ["VT", "SPY", "QQQ", "HYG", "TLT", "GLDM", "DBC", "UUP"],
+    )
+
+
+if __name__ == "__main__":
+    main()
