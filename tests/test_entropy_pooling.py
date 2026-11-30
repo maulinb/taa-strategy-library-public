@@ -18,6 +18,7 @@ from research.sandbox.sandbox_strategy_entropy_pooling import (
     max_sharpe_weights,
     mean_cvar_weights,
     posterior_moments,
+    normal_linear_mean_posterior,
 )
 
 
@@ -260,3 +261,20 @@ def test_tail_dependence_view_constrains_joint_copula_tail_mass():
         feature, lower=np.array([lower]), upper=np.array([upper])
     )
     assert posterior @ feature >= 0.4 - 2e-6
+
+
+
+def test_normal_linear_mean_view_matches_meucci_closed_form():
+    mean = np.array([0.04, 0.02])
+    covariance = np.array([[0.04, 0.01], [0.01, 0.09]])
+    q = np.array([[1.0, -1.0]])
+    target = np.array([0.05])
+    posterior_mean, posterior_cov = normal_linear_mean_posterior(
+        mean, covariance, q, target
+    )
+    expected = mean + covariance @ q.T @ np.linalg.solve(
+        q @ covariance @ q.T, target - q @ mean
+    )
+    assert np.allclose(posterior_mean, expected)
+    assert np.allclose(q @ posterior_mean, target)
+    assert np.allclose(posterior_cov, covariance)
