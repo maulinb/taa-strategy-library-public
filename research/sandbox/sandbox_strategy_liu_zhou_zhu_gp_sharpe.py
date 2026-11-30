@@ -1,20 +1,37 @@
-"""Liu, Zhou & Zhu (2021/2026): GP Sharpe maximization research sandbox.
+"""Liu, Zhou & Zhu (2021/2026): GP Sharpe-maximization research sandbox.
 
-This implements the paper's core objective: evolve characteristic expressions,
-sort each month, and maximize the value-weighted top-decile minus bottom-decile
-spread Sharpe. The paper's exact GP primitive details and selection probabilities
-are only partially exposed in the accessible manuscript; this module labels its
-tournament selection, protected operators, and RNG conventions as explicit
-reconstruction choices rather than exact paper replication.
+Primary source: Liu, Zhou & Zhu, "Maximizing the Sharpe Ratio: A Genetic
+Programming Approach", SSRN 3726609 (latest SSRN revision 2026-07-12).
 
-Input panel: one row per asset-month, with date, asset, next_ret, mcap and
-characteristic columns. Characteristics are cross-sectionally standardized
-within each month using only that month's lagged features. next_ret must already
-be aligned to the subsequent holding month.
+The spread-portfolio implementation follows the paper's stated objective:
+evolve an expression G(X_{i,t-1}), rank stocks monthly, form a value-weighted
+top-decile minus bottom-decile spread, and maximize that spread's annualized
+monthly Sharpe ratio. The paper's main design uses 15 characteristics, five
+independent GP runs, an average of the top five training-fitness models, and
+validation selection over Pop={100,200,400}, Gen={10,20,40}. The reported
+main-sample choice is Pop=200, Gen=40.
+
+This module is a research implementation, not a completed empirical
+replication. The exact CMP encoding and several stochastic GP details are
+not specified in the accessible main text/appendix. They are exposed below
+as documented reconstruction conventions. The current 2026 SSRN revision
+also discusses an all-underlying-stocks/SDF application; that is a distinct
+objective and is not implemented by this spread-only class.
+
+Input contract:
+- one row per formation month and asset;
+- date is the formation month-end;
+- features are already lagged/known at that formation date;
+- next_ret is the subsequent holding-month total return;
+- mcap is formation-date market equity used for value weights.
+
+No CRSP panel builder or point-in-time security filter is included. Do not
+supply same-month features with same-month returns. See the rule sheet and
+progress log for the remaining data and source-verification gates.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import math
 from typing import Any
 
@@ -23,21 +40,80 @@ import pandas as pd
 
 _TERMINAL = "x"
 _UNARY = ("neg", "sin", "cos", "abs")
-_BINARY = ("add", "sub", "mul", "div")
+_BINARY = ("add", "sub", "mul", "div", "cmp")
 _EPS = 1e-12
+
+# Main 15-characteristic specification in the paper. These are canonical
+# input names, not a claim that this module computes them from raw CRSP.
+PAPER_FEATURES = (
+    "size",
+    "srev_1m",
+    "mom_12_2",
+    "lrev_60_13",
+    "ma_3d",
+    "ma_5d",
+    "ma_10d",
+    "ma_20d",
+    "ma_50d",
+    "ma_100d",
+    "ma_200d",
+    "ma_400d",
+    "ma_600d",
+    "ma_800d",
+    "ma_1000d",
+)
+PAPER_TRAIN_START = "1945-01-31"
+PAPER_TRAIN_END = "1980-12-31"
+PAPER_VALIDATION_START = "1981-01-31"
+PAPER_VALIDATION_END = "1990-12-31"
+PAPER_OOS_START = "1991-01-31"
+PAPER_OOS_END = "2019-12-31"
 
 
 @dataclass(frozen=True)
 class GPConfig:
-    population: int = 100
-    generations: int = 10
+    # Main paper validation selects <Pop, Gen> = <200, 40>.
+    population: int = 200
+    generations: int = 40
     max_depth: int = 30
     ensemble_runs: int = 5
     top_models: int = 5
+
+    # The paper describes fitness-biased parent selection and mutation but
+    # does not disclose a complete probability law in the accessible text.
+    # Tournament selection and this mutation rate are explicit conventions.
     mutation_probability: float = 0.25
     tournament_size: int = 5
+
+    # Reproducibility and practical panel guard.
     random_state: int = 7
     min_assets_per_month: int = 20
+
+    # The paper gives a max depth of 30 but not the initial-depth schedule or
+    # constant distribution. These defaults are reconstruction conventions.
+    initial_max_depth: int = 4
+    constant_low: float = -2.0
+    constant_high: float = 2.0
+
+    def __post_init__(self) -> None:
+        if self.population < 2:
+            raise ValueError("population must be at least 2")
+        if self.generations < 1:
+            raise ValueError("generations must be at least 1")
+        if self.max_depth < 1:
+            raise ValueError("max_depth must be positive")
+        if self.ensemble_runs < 1 or self.top_models < 1:
+            raise ValueError("ensemble_runs and top_models must be positive")
+        if not 0.0 <= self.mutation_probability <= 1.0:
+            raise ValueError("mutation_probability must be in [0, 1]")
+        if self.tournament_size < 1:
+            raise ValueError("tournament_size must be positive")
+        if self.min_assets_per_month < 10:
+            raise ValueError("min_assets_per_month must be at least 10")
+        if self.initial_max_depth < 1:
+            raise ValueError("initial_max_depth must be positive")
+        if self.constant_low >= self.constant_high:
+            raise ValueError("constant_low must be below constant_high")
 
 
 @dataclass
@@ -48,19 +124,51 @@ class GPModel:
     generation: int
 
 
+def paper_hyperparameter_grid(base: GPConfig | None = None) -> list[GPConfig]:
+    """Return the paper's 3x3 Pop/Gen validation grid.
+
+    The source reports <Pop, Gen> = <200, 40> as the best validation choice
+    in its main specification. The caller must still evaluate all candidates
+    on a chronologically separate validation panel.
+    """
+    base = base or GPConfig()
+    return [
+        replace(base, population=pop, generations=gen)
+        for pop in (100, 200, 400)
+        for gen in (10, 20, 40)
+    ]
+
+
 def _tree_depth(tree: Any) -> int:
     if not isinstance(tree, tuple):
         return 0
     return 1 + max((_tree_depth(x) for x in tree[1:]), default=0)
 
 
-def _random_tree(rng: np.random.Generator, n_features: int, depth: int,
-                 full: bool = False) -> Any:
+def _random_tree(
+    rng: np.random.Generator,
+    n_features: int,
+    depth: int,
+    full: bool = False,
+    constant_low: float = -2.0,
+    constant_high: float = 2.0,
+) -> Any:
     if depth <= 0 or (not full and rng.random() < 0.28):
-        return ("x", int(rng.integers(n_features))) if rng.random() < 0.85 else ("c", float(rng.uniform(-2, 2)))
+        if rng.random() < 0.85:
+            return ("x", int(rng.integers(n_features)))
+        return ("c", float(rng.uniform(constant_low, constant_high)))
     op = str(rng.choice(_UNARY + _BINARY))
     arity = 1 if op in _UNARY else 2
-    return (op, *[_random_tree(rng, n_features, depth - 1, full) for _ in range(arity)])
+    return (
+        op,
+        *[
+            _random_tree(
+                rng, n_features, depth - 1, full,
+                constant_low=constant_low, constant_high=constant_high,
+            )
+            for _ in range(arity)
+        ],
+    )
 
 
 def _eval(tree: Any, x: np.ndarray) -> np.ndarray:
@@ -70,17 +178,36 @@ def _eval(tree: Any, x: np.ndarray) -> np.ndarray:
     if op == "c":
         return np.full(x.shape[0], tree[1], dtype=float)
     a = _eval(tree[1], x)
-    if op == "neg": out = -a
-    elif op == "sin": out = np.sin(np.clip(a, -30, 30))
-    elif op == "cos": out = np.cos(np.clip(a, -30, 30))
-    elif op == "abs": out = np.abs(a)
+    if op == "neg":
+        out = -a
+    elif op == "sin":
+        out = np.sin(np.clip(a, -30, 30))
+    elif op == "cos":
+        out = np.cos(np.clip(a, -30, 30))
+    elif op == "abs":
+        out = np.abs(a)
     else:
         b = _eval(tree[2], x)
-        if op == "add": out = a + b
-        elif op == "sub": out = a - b
-        elif op == "mul": out = a * b
-        elif op == "div": out = a / np.where(np.abs(b) < _EPS, np.where(b < 0, -_EPS, _EPS), b)
-        else: raise ValueError(f"unknown GP primitive: {op}")
+        if op == "add":
+            out = a + b
+        elif op == "sub":
+            out = a - b
+        elif op == "mul":
+            out = a * b
+        elif op == "div":
+            denominator = np.where(
+                np.abs(b) < _EPS,
+                np.where(b < 0, -_EPS, _EPS),
+                b,
+            )
+            out = a / denominator
+        elif op == "cmp":
+            # CMP is listed as a boolean-type primitive in the paper. The
+            # accessible source does not define its truth encoding; use
+            # 1[a>b] as a transparent, testable reconstruction convention.
+            out = (a > b).astype(float)
+        else:
+            raise ValueError(f"unknown GP primitive: {op}")
     return np.nan_to_num(out, nan=0.0, posinf=1e6, neginf=-1e6).clip(-1e6, 1e6)
 
 
@@ -93,6 +220,13 @@ def _replace_subtree(tree: Any, path: tuple[int, ...], replacement: Any) -> Any:
     return tuple(parts)
 
 
+def _subtree(tree: Any, path: tuple[int, ...]) -> Any:
+    node = tree
+    for idx in path:
+        node = node[idx]
+    return node
+
+
 def _paths(tree: Any, prefix: tuple[int, ...] = ()) -> list[tuple[int, ...]]:
     result = [prefix]
     if isinstance(tree, tuple):
@@ -101,23 +235,43 @@ def _paths(tree: Any, prefix: tuple[int, ...] = ()) -> list[tuple[int, ...]]:
     return result
 
 
-def _crossover(a: Any, b: Any, rng: np.random.Generator, max_depth: int) -> Any:
+def _crossover_pair(
+    a: Any,
+    b: Any,
+    rng: np.random.Generator,
+    max_depth: int,
+) -> tuple[Any, Any]:
+    """Swap one random subtree in each parent and return both offspring."""
     for _ in range(20):
-        pa = _paths(a); pb = _paths(b)
-        path_a = pa[int(rng.integers(len(pa)))]
-        path_b = pb[int(rng.integers(len(pb)))]
-        node_b = b
-        for i in path_b: node_b = node_b[i]
-        child = _replace_subtree(a, path_a, node_b)
-        if _tree_depth(child) <= max_depth:
-            return child
-    return a
+        path_a = _paths(a)[int(rng.integers(len(_paths(a))))]
+        path_b = _paths(b)[int(rng.integers(len(_paths(b))))]
+        node_a = _subtree(a, path_a)
+        node_b = _subtree(b, path_b)
+        child_a = _replace_subtree(a, path_a, node_b)
+        child_b = _replace_subtree(b, path_b, node_a)
+        if _tree_depth(child_a) <= max_depth and _tree_depth(child_b) <= max_depth:
+            return child_a, child_b
+    return a, b
 
 
-def _mutate(tree: Any, n_features: int, rng: np.random.Generator, max_depth: int) -> Any:
+def _mutate(
+    tree: Any,
+    n_features: int,
+    rng: np.random.Generator,
+    max_depth: int,
+    constant_low: float = -2.0,
+    constant_high: float = 2.0,
+) -> Any:
     paths = _paths(tree)
     path = paths[int(rng.integers(len(paths)))]
-    replacement = _random_tree(rng, n_features, int(rng.integers(0, min(4, max_depth) + 1)))
+    available_depth = max_depth - len(path)
+    if available_depth < 0:
+        return tree
+    replacement_depth = int(rng.integers(0, min(4, available_depth) + 1))
+    replacement = _random_tree(
+        rng, n_features, replacement_depth,
+        constant_low=constant_low, constant_high=constant_high,
+    )
     child = _replace_subtree(tree, path, replacement)
     return child if _tree_depth(child) <= max_depth else tree
 
@@ -125,37 +279,40 @@ def _mutate(tree: Any, n_features: int, rng: np.random.Generator, max_depth: int
 def _monthly_spread(frame: pd.DataFrame, score: np.ndarray, min_assets: int) -> pd.Series:
     work = frame[["date", "next_ret", "mcap"]].copy()
     work["score"] = score
-    spreads = {}
-    for date, g in work.groupby("date", sort=True):
-        g = g.replace([np.inf, -np.inf], np.nan).dropna(subset=["score", "next_ret", "mcap"])
-        if len(g) < min_assets or g["score"].nunique() < 2:
+    spreads: dict[pd.Timestamp, float] = {}
+    for date, group in work.groupby("date", sort=True):
+        group = group.replace([np.inf, -np.inf], np.nan).dropna(
+            subset=["score", "next_ret", "mcap"]
+        )
+        if len(group) < min_assets or group["score"].nunique() < 2:
             continue
-        ranks = g["score"].rank(method="first", pct=True)
-        long = g.loc[ranks > 0.9]
-        short = g.loc[ranks <= 0.1]
-        if long.empty or short.empty:
+        ranks = group["score"].rank(method="first", pct=True)
+        long_leg = group.loc[ranks > 0.9]
+        short_leg = group.loc[ranks <= 0.1]
+        if long_leg.empty or short_leg.empty:
             continue
-        lw = long["mcap"].clip(lower=0)
-        sw = short["mcap"].clip(lower=0)
-        if lw.sum() <= 0 or sw.sum() <= 0:
+        long_weights = long_leg["mcap"].clip(lower=0)
+        short_weights = short_leg["mcap"].clip(lower=0)
+        if long_weights.sum() <= 0 or short_weights.sum() <= 0:
             continue
-        spreads[pd.Timestamp(date)] = float((long["next_ret"] * lw).sum() / lw.sum()
-                                             - (short["next_ret"] * sw).sum() / sw.sum())
+        long_return = float((long_leg["next_ret"] * long_weights).sum() / long_weights.sum())
+        short_return = float((short_leg["next_ret"] * short_weights).sum() / short_weights.sum())
+        spreads[pd.Timestamp(date)] = long_return - short_return
     return pd.Series(spreads, dtype=float).sort_index()
 
 
 def _sharpe(returns: pd.Series) -> float:
-    r = returns.dropna().to_numpy(dtype=float)
-    if len(r) < 12:
+    values = returns.dropna().to_numpy(dtype=float)
+    if len(values) < 12:
         return -1e6
-    vol = float(np.std(r, ddof=1))
-    if not np.isfinite(vol) or vol <= _EPS:
+    volatility = float(np.std(values, ddof=1))
+    if not np.isfinite(volatility) or volatility <= _EPS:
         return -1e6
-    return float(np.sqrt(12.0) * np.mean(r) / vol)
+    return float(np.sqrt(12.0) * np.mean(values) / volatility)
 
 
 class GeneticProgrammingSharpe:
-    """Fit an ensemble of GP expressions to maximize monthly spread Sharpe."""
+    """Fit a GP ensemble to maximize monthly value-weighted spread Sharpe."""
 
     def __init__(self, config: GPConfig | None = None):
         self.config = config or GPConfig()
@@ -164,8 +321,11 @@ class GeneticProgrammingSharpe:
         self.validation_sharpe_: float | None = None
 
     @staticmethod
-    def _prepare(panel: pd.DataFrame, features: list[str]) -> tuple[pd.DataFrame, np.ndarray]:
-        required = {"date", "asset", "next_ret", "mcap", *features}
+    def _prepare_features(
+        panel: pd.DataFrame,
+        features: list[str],
+    ) -> tuple[pd.DataFrame, np.ndarray]:
+        required = {"date", "asset", *features}
         missing = required.difference(panel.columns)
         if missing:
             raise ValueError(f"panel missing required columns: {sorted(missing)}")
@@ -174,77 +334,158 @@ class GeneticProgrammingSharpe:
         if frame.duplicated(["date", "asset"]).any():
             raise ValueError("panel must have at most one row per date/asset")
         frame = frame.sort_values(["date", "asset"]).reset_index(drop=True)
-        if not np.isfinite(frame[["next_ret", "mcap", *features]].to_numpy(float)).all():
-            raise ValueError("returns, market caps and characteristics must be finite")
-        if (frame["mcap"] < 0).any():
-            raise ValueError("market capitalization must be non-negative")
-        # Point-in-time cross-sectional normalization, date by date.
+        if not np.isfinite(frame[features].to_numpy(dtype=float)).all():
+            raise ValueError("characteristics must be finite")
+        # The paper standardizes each characteristic cross-sectionally each
+        # month. Inputs must already be lagged/available at the formation date.
         x = frame[features].groupby(frame["date"]).transform(
-            lambda col: (col - col.mean()) / (col.std(ddof=0) if col.std(ddof=0) > _EPS else 1.0)
+            lambda col: (
+                col - col.mean()
+            ) / (col.std(ddof=0) if col.std(ddof=0) > _EPS else 1.0)
         ).to_numpy(dtype=float)
         return frame, x
 
+    @classmethod
+    def _prepare_training_panel(
+        cls,
+        panel: pd.DataFrame,
+        features: list[str],
+    ) -> tuple[pd.DataFrame, np.ndarray]:
+        frame, x = cls._prepare_features(panel, features)
+        required = {"next_ret", "mcap"}
+        missing = required.difference(frame.columns)
+        if missing:
+            raise ValueError(f"training panel missing required columns: {sorted(missing)}")
+        if not np.isfinite(frame[["next_ret", "mcap"]].to_numpy(dtype=float)).all():
+            raise ValueError("returns and market caps must be finite")
+        if (frame["mcap"] < 0).any():
+            raise ValueError("market capitalization must be non-negative")
+        return frame, x
+
     def _fitness(self, tree: Any, frame: pd.DataFrame, x: np.ndarray) -> float:
-        spread = _monthly_spread(frame, _eval(tree, x), self.config.min_assets_per_month)
+        spread = _monthly_spread(
+            frame, _eval(tree, x), self.config.min_assets_per_month
+        )
         return _sharpe(spread)
 
     def fit(self, panel: pd.DataFrame, features: list[str]) -> "GeneticProgrammingSharpe":
         if not features:
             raise ValueError("at least one characteristic is required")
-        frame, x = self._prepare(panel, features)
+        frame, x = self._prepare_training_panel(panel, features)
         self.features_ = list(features)
         cfg = self.config
         all_models: list[GPModel] = []
+
         for run in range(cfg.ensemble_runs):
             rng = np.random.default_rng(cfg.random_state + run)
-            population = [_random_tree(rng, len(features), min(4, cfg.max_depth), bool(i % 2))
-                          for i in range(cfg.population)]
-            fitness = [self._fitness(t, frame, x) for t in population]
-            for gen in range(cfg.generations):
-                ranked = sorted(zip(fitness, population), key=lambda z: z[0], reverse=True)
-                survivors = [t for _, t in ranked[:max(2, cfg.population // 5)]]
-                next_pop = survivors[:]
-                def parent() -> Any:
-                    ids = rng.integers(0, len(population), size=min(cfg.tournament_size, len(population)))
-                    best = max(ids, key=lambda j: fitness[int(j)])
-                    return population[int(best)]
-                while len(next_pop) < cfg.population:
-                    p1, p2 = parent(), parent()
-                    child = _crossover(p1, p2, rng, cfg.max_depth)
+            initial_depth = min(cfg.initial_max_depth, cfg.max_depth)
+            population = [
+                _random_tree(
+                    rng,
+                    len(features),
+                    int(rng.integers(1, initial_depth + 1)),
+                    full=bool(i % 2),
+                    constant_low=cfg.constant_low,
+                    constant_high=cfg.constant_high,
+                )
+                for i in range(cfg.population)
+            ]
+            fitness = [self._fitness(tree, frame, x) for tree in population]
+
+            def parent() -> Any:
+                # Tournament selection is a reconstruction of the paper's
+                # qualitative fitness-biased parent selection rule.
+                sample_size = min(cfg.tournament_size, len(population))
+                ids = rng.integers(0, len(population), size=sample_size)
+                best = max(ids, key=lambda idx: fitness[int(idx)])
+                return population[int(best)]
+
+            for generation in range(cfg.generations):
+                offspring: list[Any] = []
+                while len(offspring) < cfg.population:
+                    parent_a, parent_b = parent(), parent()
+                    child_a, child_b = _crossover_pair(
+                        parent_a, parent_b, rng, cfg.max_depth
+                    )
                     if rng.random() < cfg.mutation_probability:
-                        child = _mutate(child, len(features), rng, cfg.max_depth)
-                    next_pop.append(child)
-                population = next_pop
-                fitness = [self._fitness(t, frame, x) for t in population]
-            ranked = sorted(zip(fitness, population), key=lambda z: z[0], reverse=True)
-            all_models.extend(GPModel(t, f, run, cfg.generations) for f, t in ranked[:cfg.top_models])
-        all_models.sort(key=lambda m: m.fitness, reverse=True)
-        # Retain top models across independent runs; ensemble score is their mean.
-        self.models_ = all_models[:max(cfg.top_models, cfg.ensemble_runs)]
+                        child_a = _mutate(
+                            child_a, len(features), rng, cfg.max_depth,
+                            cfg.constant_low, cfg.constant_high,
+                        )
+                    if rng.random() < cfg.mutation_probability:
+                        child_b = _mutate(
+                            child_b, len(features), rng, cfg.max_depth,
+                            cfg.constant_low, cfg.constant_high,
+                        )
+                    offspring.extend((child_a, child_b))
+
+                offspring = offspring[:cfg.population]
+                offspring_fitness = [
+                    self._fitness(tree, frame, x) for tree in offspring
+                ]
+
+                # The paper evaluates offspring and then selects survivors.
+                # Exact survivor-selection probabilities are not specified;
+                # deterministic top-Pop truncation is the explicit convention.
+                combined = list(zip(fitness, population)) + list(
+                    zip(offspring_fitness, offspring)
+                )
+                combined.sort(key=lambda item: item[0], reverse=True)
+                selected = combined[:cfg.population]
+                fitness = [float(item[0]) for item in selected]
+                population = [item[1] for item in selected]
+
+            ranked = sorted(zip(fitness, population), key=lambda item: item[0], reverse=True)
+            all_models.extend(
+                GPModel(tree, float(score), run, cfg.generations)
+                for score, tree in ranked[:cfg.top_models]
+            )
+
+        all_models.sort(key=lambda model: model.fitness, reverse=True)
+        # The paper's final mapping averages the top M models across the
+        # five independent runs; by default M=5 and runs=5.
+        self.models_ = all_models[:cfg.top_models]
         return self
 
     def predict(self, panel: pd.DataFrame) -> pd.Series:
         if not self.models_ or not self.features_:
             raise RuntimeError("fit must be called before predict")
-        frame, x = self._prepare(panel, self.features_)
-        scores = np.mean([_eval(m.tree, x) for m in self.models_], axis=0)
+        frame, x = self._prepare_features(panel, self.features_)
+        scores = np.mean([_eval(model.tree, x) for model in self.models_], axis=0)
         return pd.Series(scores, index=frame.index, name="gp_expected_return")
 
     def spread_returns(self, panel: pd.DataFrame) -> pd.Series:
-        frame, _ = self._prepare(panel, self.features_)
-        scores = self.predict(panel).to_numpy()
+        if not self.models_ or not self.features_:
+            raise RuntimeError("fit must be called before spread_returns")
+        frame, _ = self._prepare_training_panel(panel, self.features_)
+        scores = self.predict(frame).to_numpy()
         return _monthly_spread(frame, scores, self.config.min_assets_per_month)
 
 
-def select_validation_config(training_panel: pd.DataFrame, validation_panel: pd.DataFrame,
-                             features: list[str], configs: list[GPConfig]) -> tuple[GPConfig, float]:
-    """Select GP population/generation settings on a separate validation period."""
-    results = []
-    for cfg in configs:
-        model = GeneticProgrammingSharpe(cfg).fit(training_panel, features)
-        score = _sharpe(model.spread_returns(validation_panel))
-        results.append((score, cfg))
-    if not results:
+def select_validation_config(
+    training_panel: pd.DataFrame,
+    validation_panel: pd.DataFrame,
+    features: list[str],
+    configs: list[GPConfig],
+) -> tuple[GPConfig, float]:
+    """Select Pop/Gen on a strictly later validation period, never on OOS."""
+    if not configs:
         raise ValueError("at least one validation configuration is required")
-    best_score, best_cfg = max(results, key=lambda item: item[0])
-    return best_cfg, float(best_score)
+    for label, panel in (("training", training_panel), ("validation", validation_panel)):
+        if "date" not in panel.columns or panel.empty:
+            raise ValueError(f"{label} panel must contain a non-empty date column")
+    train_end = pd.to_datetime(training_panel["date"]).max()
+    validation_start = pd.to_datetime(validation_panel["date"]).min()
+    if train_end >= validation_start:
+        raise ValueError(
+            "training dates must end strictly before validation dates start"
+        )
+
+    results: list[tuple[float, GPConfig]] = []
+    for config in configs:
+        model = GeneticProgrammingSharpe(config).fit(training_panel, features)
+        validation_spread = model.spread_returns(validation_panel)
+        score = _sharpe(validation_spread)
+        results.append((score, config))
+    best_score, best_config = max(results, key=lambda item: item[0])
+    return best_config, float(best_score)
