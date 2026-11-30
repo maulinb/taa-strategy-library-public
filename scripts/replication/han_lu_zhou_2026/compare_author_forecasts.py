@@ -18,6 +18,7 @@ from research.sandbox.sandbox_strategy_han_lu_zhou_2026_macro_trends import (
     PAPER_PREDICTORS,
     expanding_grouped_pcr_combination,
     expanding_grouped_pls_combination,
+    expanding_grouped_spcr_combination,
     expanding_univariate_combination,
     historical_mean_forecast,
     moving_average_features,
@@ -85,12 +86,14 @@ def main() -> None:
             "pcr_centered_diagnostic": {},
             "pcr_standardized": {},
             "pls": {},
+            "spcr_slope_scaled_reconstruction": {},
         },
         "oos_r2_vs_author_historical_average": {},
     }
     author_linear = np.asarray(archive["FC_Trend_Linear"], dtype=float)
     author_pcr = np.asarray(archive["FC_PCA"], dtype=float)
     author_pls = np.asarray(archive["FC_PLS"], dtype=float)
+    author_spcr = np.asarray(archive["FC_SPCA"], dtype=float)
     author_actual = pd.Series(
         np.asarray(archive["actual"], dtype=float).reshape(-1), index=target_dates
     )
@@ -137,6 +140,13 @@ def main() -> None:
             max_lag=lag,
             first_oos_index=PAPER_FIRST_OOS_ORIGIN_INDEX,
         )
+        spcr = expanding_grouped_spcr_combination(
+            features,
+            panel["y"],
+            max_lag=lag,
+            n_components=1,
+            first_oos_index=PAPER_FIRST_OOS_ORIGIN_INDEX,
+        )
         key = f"MA1_to_MA{lag}"
         results["path_comparison"]["linear"][key] = path_metrics(
             linear.loc[target_dates, "forecast"], author_linear[:, column]
@@ -150,11 +160,15 @@ def main() -> None:
         results["path_comparison"]["pls"][key] = path_metrics(
             pls.loc[target_dates, "forecast"], author_pls[:, column]
         )
+        results["path_comparison"]["spcr_slope_scaled_reconstruction"][key] = path_metrics(
+            spcr.loc[target_dates, "forecast"], author_spcr[:, column]
+        )
 
         local_forecasts = {
             "linear": linear.loc[target_dates, "forecast"],
             "pcr": pcr_standardized.loc[target_dates, "forecast"],
             "pls": pls.loc[target_dates, "forecast"],
+            "spcr_slope_scaled_reconstruction": spcr.loc[target_dates, "forecast"],
         }
         for name, forecast in local_forecasts.items():
             results["oos_r2_vs_author_historical_average"].setdefault(
