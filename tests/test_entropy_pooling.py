@@ -134,12 +134,13 @@ def test_dual_solver_handles_nonlinear_views_and_two_sided_bounds():
 def test_entropy_pooling_confidence_is_opinion_pooling():
     scenarios = np.array([[-0.2], [-0.1], [0.0], [0.1], [0.2]])
     prior = np.full(5, 0.2)
-    full, _ = entropy_pooling(
-        scenarios, prior=prior, view_matrix=np.array([1.0]), view_lower=np.array([0.05])
-    )
+    full, _ = entropy_pooling(scenarios, prior=prior, view_matrix=np.array([1.0]), view_lower=np.array([0.05]))
     half, _ = entropy_pooling(
-        scenarios, prior=prior, view_matrix=np.array([1.0]),
-        view_lower=np.array([0.05]), confidence=0.5,
+        scenarios,
+        prior=prior,
+        view_matrix=np.array([1.0]),
+        view_lower=np.array([0.05]),
+        confidence=0.5,
     )
     assert np.allclose(half, pool_confidence(prior, full, 0.5))
     assert np.allclose(pool_confidence(prior, full, 0.0), prior)
@@ -149,12 +150,8 @@ def test_entropy_pooling_confidence_is_opinion_pooling():
 def test_dual_dimension_depends_on_views_not_scenario_count():
     rng = np.random.default_rng(17)
     scenarios = rng.normal(size=(2000, 8))
-    views = np.column_stack(
-        [scenarios[:, 0] + scenarios[:, 1], np.abs(scenarios[:, 2])]
-    )
-    posterior, diag = entropy_pooling_views(
-        views, lower=np.array([0.15, 0.8]), upper=np.array([np.inf, 1.0])
-    )
+    views = np.column_stack([scenarios[:, 0] + scenarios[:, 1], np.abs(scenarios[:, 2])])
+    posterior, diag = entropy_pooling_views(views, lower=np.array([0.15, 0.8]), upper=np.array([np.inf, 1.0]))
     assert posterior.shape == (2000,)
     assert diag["dual_dimension"] == 3
     assert np.allclose(posterior.sum(), 1.0)
@@ -186,26 +183,24 @@ def test_multiuser_opinion_pooling_retains_unallocated_prior_confidence():
 def test_dual_solver_handles_exact_expectation_equality():
     scenarios = np.array([[-0.2], [-0.1], [0.0], [0.1], [0.2]])
     target = 0.04
-    posterior, diag = entropy_pooling_views(
-        scenarios, lower=np.array([target]), upper=np.array([target])
-    )
+    posterior, diag = entropy_pooling_views(scenarios, lower=np.array([target]), upper=np.array([target]))
     assert posterior @ scenarios[:, 0] == pytest.approx(target, abs=2e-6)
     assert diag["kl_divergence"] > 0
 
 
 
 def test_mean_cvar_allocator_is_feasible_and_long_only():
-    scenarios = np.array([
-        [0.03, 0.01, 0.00],
-        [0.02, 0.01, 0.00],
-        [-0.08, 0.00, 0.01],
-        [0.01, 0.00, 0.00],
-        [-0.04, 0.01, 0.00],
-    ])
-    probabilities = np.array([0.20, 0.20, 0.20, 0.20, 0.20])
-    weights = mean_cvar_weights(
-        scenarios, probabilities, risk_aversion=2.0, alpha=0.80, max_weight=0.60
+    scenarios = np.array(
+        [
+            [0.03, 0.01, 0.00],
+            [0.02, 0.01, 0.00],
+            [-0.08, 0.00, 0.01],
+            [0.01, 0.00, 0.00],
+            [-0.04, 0.01, 0.00],
+        ]
     )
+    probabilities = np.array([0.20, 0.20, 0.20, 0.20, 0.20])
+    weights = mean_cvar_weights(scenarios, probabilities, risk_aversion=2.0, alpha=0.80, max_weight=0.60)
     assert weights.sum() == pytest.approx(1.0)
     assert np.all(weights >= -1e-9)
     assert np.all(weights <= 0.60 + 1e-8)
@@ -214,12 +209,8 @@ def test_mean_cvar_allocator_is_feasible_and_long_only():
 
 def test_quantile_median_view_uses_scenario_probability_mass():
     values = np.array([0.0, 0.1, 0.2, 0.3, 0.4, 0.5])
-    feature, lower, upper = quantile_threshold_view(
-        values, 0.3, quantile=0.5, direction="above"
-    )
-    posterior, _ = entropy_pooling_views(
-        feature, lower=np.array([lower]), upper=np.array([upper])
-    )
+    feature, lower, upper = quantile_threshold_view(values, 0.3, quantile=0.5, direction="above")
+    posterior, _ = entropy_pooling_views(feature, lower=np.array([lower]), upper=np.array([upper]))
     assert posterior[values < 0.3].sum() <= 0.5 + 2e-6
     assert posterior.sum() == pytest.approx(1.0)
 
@@ -228,44 +219,30 @@ def test_ranking_view_encodes_expected_ordering():
     left = np.array([0.3, 0.2, -0.1, 0.1])
     right = np.array([0.1, 0.1, 0.0, 0.0])
     feature, lower, upper = ranking_view(left, right)
-    posterior, _ = entropy_pooling_views(
-        feature, lower=np.array([lower]), upper=np.array([upper])
-    )
+    posterior, _ = entropy_pooling_views(feature, lower=np.array([lower]), upper=np.array([upper]))
     assert posterior @ (left - right) >= -2e-6
 
 
 
 def test_volatility_moment_view_matches_paper_second_moment_encoding():
     values = np.array([-0.2, -0.1, 0.0, 0.1, 0.2])
-    feature, lower, upper = volatility_moment_view(
-        values, 0.18, direction="above"
-    )
-    posterior, _ = entropy_pooling_views(
-        feature, lower=np.array([lower]), upper=np.array([upper])
-    )
+    feature, lower, upper = volatility_moment_view(values, 0.18, direction="above")
+    posterior, _ = entropy_pooling_views(feature, lower=np.array([lower]), upper=np.array([upper]))
     assert posterior @ feature >= lower - 2e-6
     assert np.isinf(upper)
 
 
 def test_correlation_moment_view_encodes_cross_moment_stress():
     values = np.array([-1.0, -0.5, 0.5, 1.0])
-    feature, lower, upper = correlation_moment_view(
-        values, values, 0.5, direction="below"
-    )
-    posterior, _ = entropy_pooling_views(
-        feature, lower=np.array([lower]), upper=np.array([upper])
-    )
+    feature, lower, upper = correlation_moment_view(values, values, 0.5, direction="below")
+    posterior, _ = entropy_pooling_views(feature, lower=np.array([lower]), upper=np.array([upper]))
     assert posterior @ feature <= upper + 2e-6
 
 
 def test_tail_dependence_view_constrains_joint_copula_tail_mass():
     ranks = np.array([[0.1, 0.1], [0.2, 0.8], [0.8, 0.2], [0.9, 0.9]])
-    feature, lower, upper = tail_dependence_view(
-        ranks, np.array([0.5, 0.5]), 0.4, direction="above"
-    )
-    posterior, _ = entropy_pooling_views(
-        feature, lower=np.array([lower]), upper=np.array([upper])
-    )
+    feature, lower, upper = tail_dependence_view(ranks, np.array([0.5, 0.5]), 0.4, direction="above")
+    posterior, _ = entropy_pooling_views(feature, lower=np.array([lower]), upper=np.array([upper]))
     assert posterior @ feature >= 0.4 - 2e-6
 
 
@@ -275,12 +252,8 @@ def test_normal_linear_mean_view_matches_meucci_closed_form():
     covariance = np.array([[0.04, 0.01], [0.01, 0.09]])
     q = np.array([[1.0, -1.0]])
     target = np.array([0.05])
-    posterior_mean, posterior_cov = normal_linear_mean_posterior(
-        mean, covariance, q, target
-    )
-    expected = mean + covariance @ q.T @ np.linalg.solve(
-        q @ covariance @ q.T, target - q @ mean
-    )
+    posterior_mean, posterior_cov = normal_linear_mean_posterior(mean, covariance, q, target)
+    expected = mean + covariance @ q.T @ np.linalg.solve(q @ covariance @ q.T, target - q @ mean)
     assert np.allclose(posterior_mean, expected)
     assert np.allclose(q @ posterior_mean, target)
     assert np.allclose(posterior_cov, covariance)
@@ -291,9 +264,7 @@ def test_normal_linear_covariance_view_matches_meucci_closed_form():
     covariance = np.array([[0.04, 0.01], [0.01, 0.09]])
     g = np.array([[1.0, -1.0]])
     target_covariance = np.array([[0.02]])
-    posterior = normal_linear_covariance_posterior(
-        covariance, g, target_covariance
-    )
+    posterior = normal_linear_covariance_posterior(covariance, g, target_covariance)
     assert g @ posterior @ g.T == pytest.approx(target_covariance)
     assert np.linalg.eigvalsh(posterior).min() > 0
 
@@ -314,9 +285,7 @@ def test_base_run_executes_entropy_pooling_close_signal_next_session():
     )
     algo = EntropyPooling(mode="ep_prior", lookback=12)
     algo.min_history_months = 0
-    algo.step = lambda x, last_b, history: pd.Series(
-        [1.0, 0.0, 0.0, 0.0, 0.0, 0.0], index=prices.columns
-    )
+    algo.step = lambda x, last_b, history: pd.Series([1.0, 0.0, 0.0, 0.0, 0.0, 0.0], index=prices.columns)
     result = algo.run(prices, log_progress=False)
     assert result.B.iloc[0]["SPY"] == pytest.approx(1.0)
     assert result.r.iloc[1] == pytest.approx(1.01)
@@ -329,15 +298,9 @@ def test_per_view_confidence_matches_meucci_subset_probabilities():
     prior = np.full(len(scenarios), 1.0 / len(scenarios))
     lower = np.array([0.05, 0.03])
     upper = np.array([np.inf, np.inf])
-    posterior, diag = entropy_pooling_view_confidence(
-        prior, view_panel, lower, upper, np.array([0.10, 0.30])
-    )
-    q_second, _ = entropy_pooling_views(
-        view_panel[:, [1]], lower=lower[[1]], upper=upper[[1]]
-    )
-    q_both, _ = entropy_pooling_views(
-        view_panel, lower=lower, upper=upper
-    )
+    posterior, diag = entropy_pooling_view_confidence(prior, view_panel, lower, upper, np.array([0.10, 0.30]))
+    q_second, _ = entropy_pooling_views(view_panel[:, [1]], lower=lower[[1]], upper=upper[[1]])
+    q_both, _ = entropy_pooling_views(view_panel, lower=lower, upper=upper)
     expected = 0.70 * prior + 0.20 * q_second + 0.10 * q_both
     assert diag["subset_confidences"][(0, 1)] == pytest.approx(0.10)
     assert diag["subset_confidences"][(0,)] == pytest.approx(0.0)
@@ -366,9 +329,7 @@ def test_multiuser_view_specific_confidence_uses_user_times_view_confidence():
             "view_confidences": np.array([0.6]),
         },
     ]
-    multiuser, diag = entropy_pooling_multiuser_view_confidence(
-        prior, user_sets
-    )
+    multiuser, diag = entropy_pooling_multiuser_view_confidence(prior, user_sets)
     individual, _ = entropy_pooling_view_confidence(
         prior,
         np.column_stack([scenarios, scenarios**2]),
