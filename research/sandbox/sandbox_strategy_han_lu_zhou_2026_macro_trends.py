@@ -93,6 +93,7 @@ def expanding_grouped_pcr_combination(
     n_components=1,
     first_oos_index=PAPER_FIRST_OOS_ORIGIN_INDEX,
     predictors=PAPER_PREDICTORS,
+    standardize=False,
 ):
     """Grouped PCR forecast combination (paper Table 4).
 
@@ -137,6 +138,14 @@ def expanding_grouped_pcr_combination(
             sample = train_x[valid]
             mean = sample.mean(axis=0)
             centered = sample - mean
+            scale = (
+                centered.std(axis=0, ddof=0)
+                if standardize
+                else np.ones(centered.shape[1])
+            )
+            scale = np.where(scale > np.finfo(float).eps, scale, 1.0)
+            centered = centered / scale
+            current = (x[t] - mean) / scale
             _, singular_values, vt = np.linalg.svd(
                 centered, full_matrices=False
             )
@@ -154,7 +163,7 @@ def expanding_grouped_pcr_combination(
             if components.shape[0] == 0:
                 continue
             scores = centered @ components.T
-            current_score = (x[t] - mean) @ components.T
+            current_score = current @ components.T
             design = np.column_stack([np.ones(len(scores)), scores])
             beta, *_ = np.linalg.lstsq(design, train_y[valid], rcond=None)
             forecasts[t + 1, group_id] = (
