@@ -144,3 +144,13 @@ The expanded proxy workflow 46443350089 completed successfully and added simple 
 - Implemented Appendix A.2.2 covariance-implied expected return helper `ER = Sigma_hat @ w` in the all-stock module. It supports the paper's 3/6/12-month windows as 63/126/252 trading days, uses daily excess returns through each formation date, and has explicit pairwise-overlap/undefined-covariance conventions. Added tests for exact Sigma-times-weight output, future-data invariance, insufficient history, and lookback definitions. These tests are now in the next focused CI run.
 
 - Added a daily excess-return loader for the proxy using current/removed Yahoo adjusted closes and French daily RF. The all-stock proxy runner now computes the Appendix A.2.2 ER=Sigma*w decile spreads for 63/126/252 trading-day covariance windows plus the identity-matrix baseline. The runner's new covariance integration workflow is pending.
+
+
+## Zhou, Zhu & Qiang (2012) continuation — Table 2 verification gate, 2026-11-30
+
+- Rechecked the primary paper PDF in the Library and the repository's existing Table 2 diagnostic. Table 2 uses dividend-inclusive **simple market returns**, while the MA signal is computed from ex-dividend prices; the signal at close t is paired with return t+1. Annualized arithmetic mean and sample volatility are reported in percentage points; skewness and ordinary (not excess) kurtosis are daily.
+- Confirmed the existing `research/sandbox/diagnose_zhou2012_table2.py` implements those conventions and the paper's published targets for L=20/200/250. It is already wired into the current `.github/workflows/test-zhou-2012-gma.yml` proxy-backtest job and its CSV artifact; no duplicate diagnostic was created.
+- Added a regression test that verifies buy/sell partitions cover exactly the same lagged-signal sample as the unconditional row, and that unconditional annualized mean/volatility are computed from that paired sample.
+- Commit: `4238718ffc60326b9514a36971468c2389bef447`.
+- Focused workflow run `46450268165` was created for the test commit. At the time of this log update, both focused tests and proxy-data rebuild were queued; no new pass or Table 2 proxy values are claimed yet.
+- Next: inspect the workflow's actual Table 2 output against the 12 published moments. Use the buy/sell conditional moments to diagnose signal alignment and data-series splice/dividend effects. Do not relax the [0,1] allocation constraint: the primary paper confirms 0–100% stock allocation. If Table 2 differences remain material, isolate input vintage and daily RF/dividend alignment before changing the GMA optimizer.
