@@ -1,6 +1,6 @@
 # Liu, Zhou & Zhu (SSRN 3726609) — implementation progress log
 
-Last updated: 2026-11-29 (evening update)
+Last updated: 2026-11-30
 
 ## Current paper
 
@@ -36,7 +36,7 @@ All changes were committed directly to main; no new branch was created.
 3. `a1f98b3` — corrected tree-depth accounting so terminal nodes have depth zero and the 30-level cap counts function levels.
 4. `8246c9f` — expanded `docs/research/liu_zhou_zhu_gp_sharpe_rule_sheet.md` with source provenance, rules, deviations, and data gates.
 
-The focused workflow is configured at `.github/workflows/test-zhou-gp-sharpe.yml`. The corrected run for commit `b3c5ecc` completed successfully: **13 passed in 11.31s**. The earlier run on the preceding test commit failed one validation-fixture test (12 passed); the fixture was corrected and the later run is green. Subsequent point-in-time gate commits are in a fresh CI run and are pending at this log update.
+The focused workflow is configured at `.github/workflows/test-zhou-gp-sharpe.yml`. The corrected core run for commit `b3c5ecc` completed successfully: **13 passed in 11.31s**. The follow-up timestamp-gate run for commit `0d67d26` completed successfully: **16 passed in 17.81s**. The newly added CRSP panel builder and its tests are in a new workflow run (46440067716), queued at the time of this log update.
 
 ## Explicit reconstruction choices (not verified as author-code settings)
 
@@ -75,3 +75,15 @@ The separate tracker remains `research/hunts/zakamulin_45_paper_review_tracker_2
 - `33eea74` — documented the timestamp gate and remaining vendor-vintage caveat in the rule sheet.
 - This gate validates declared timestamps; it cannot prove that the vendor's timestamp reflects the actual public availability of a field. The upstream CRSP feature builder still needs to document publication timing, security filters, delisting returns, and market-equity conventions.
 - No CRSP stock panel is available in the repository, so no empirical CAGR/Sharpe/MaxDD is claimed. The next blocking step remains obtaining licensed CRSP daily/monthly data or an explicitly approved equivalent; do not substitute ETF/French portfolios and call it a replication.
+
+
+## CRSP feature-panel builder — 2026-11-30
+
+- `750af36` — added `research/sandbox/prepare_liu_zhou_zhu_gp_crsp_panel.py`. It consumes licensed CRSP daily rows; filters NYSE/AMEX/Nasdaq and share codes 10/11; applies the $5 month-end price filter; compounds RET with DLRET; computes market equity, SREV, MOM, LREV, and the 11 daily price/MA features; aligns each feature snapshot at formation month-end to next-month total return; and records feature-as-of / return-period timestamps.
+- `20d76d5` — added synthetic-data tests for common-share/price filters, month alignment, delisting-return compounding, duplicate input rows, and insufficient lookback history.
+- `076694e` — strengthened the delisting-return assertion to verify the actual compounded next-month label.
+- `df7a62e` — expanded the dedicated GitHub Actions workflow to test both the GP model and CRSP panel builder.
+- `4f92a2c` — documented feature formulas, data requirements, and explicit reconstruction conventions.
+- MA feature normalization is supported by Han, Zhou & Zhu (2016): trailing average daily price divided by month-end price. Liu et al.'s accessible text names market capitalization but does not specify its transform; builder uses log market equity, explicitly marked as a convention.
+- The builder does not bundle or download CRSP. A licensed daily extract must include at least 1000 daily sessions and 60 months of return history before the first formation date. Complete monthly return observations are required by default; missing daily returns invalidate a security-month rather than being imputed as zero.
+- No local empirical performance statistics are claimed. The licensed CRSP data dependency remains unresolved.
