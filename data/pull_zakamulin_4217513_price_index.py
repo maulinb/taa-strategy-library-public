@@ -5,13 +5,17 @@ Schwert's source prohibits redistribution and commercial use without permission.
 The resulting cache is git-ignored and must never be uploaded as an artifact.
 """
 from __future__ import annotations
-import io, zipfile
+import io, zipfile, sys
 from pathlib import Path
 import numpy as np
 import pandas as pd
 import requests
 
 ROOT = Path(__file__).resolve().parents[1]
+# Executing a builder as python data/script.py places data/ at sys.path[0].
+# Add the repository root so the shared data.ensure_cache package is importable.
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 OUTPUT = ROOT / "data" / "zakamulin_4217513_price_index_private.parquet"
 SCHWERT_URL = "https://www.billschwert.com/stkdatm.zip"
 NBER_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=M1125AUSM343NNBR"
