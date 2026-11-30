@@ -378,16 +378,26 @@ def expanding_grouped_spcr_combination(
                 continue
             x_mean = available_x[available_valid].mean(axis=0)
             scaled_available = (available_x[available_valid] - x_mean) * slopes
-            _, singular_values, vt = np.linalg.svd(
-                scaled_available, full_matrices=False
+            if not np.isfinite(scaled_available).all():
+                raise FloatingPointError(
+                    f"Non-finite slope-scaled predictor block at origin {t}, "
+                    f"group {predictors[group_id]}"
+                )
+            # The group dimension is at most 36. An eigendecomposition of
+            # X'X avoids LAPACK SVD non-convergence on some NumPy builds while
+            # yielding the same right-singular directions (up to sign).
+            eigenvalues, eigenvectors = np.linalg.eigh(
+                scaled_available.T @ scaled_available
             )
+            eigenvalues = np.maximum(eigenvalues, 0.0)
+            singular_values = np.sqrt(eigenvalues[::-1])
             threshold = (
                 np.finfo(float).eps
                 * max(scaled_available.shape)
                 * (singular_values[0] if len(singular_values) else 0.0)
             )
             rank = int(np.sum(singular_values > threshold))
-            components = vt[: min(n_components, rank)]
+            components = eigenvectors[:, ::-1][:, : min(n_components, rank)].T
             if components.shape[0] == 0:
                 continue
             available_scores = scaled_available @ components.T
