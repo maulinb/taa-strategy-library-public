@@ -1,0 +1,208 @@
+# 42 Macro Strategy Research and Reconstruction Plan
+
+**Status:** Research plan — no strategy implementation or performance claim has been completed  
+**Repository:** `maulinb/taa-strategy-library-public`  
+**Initial implementation order:** KISS → VAMS → Macro Risk Matrix → Dispersion → Crowding  
+**Last updated:** 2026-11-29
+
+## 1. Objective
+
+Build an independently researched, reproducible family of tactical-allocation and market-state models inspired by methodology that 42 Macro has described publicly.
+
+The objective is to determine whether these independently specified models improve absolute and risk-adjusted returns, drawdowns, and regime resilience relative to appropriate benchmarks and existing strategies in this library.
+
+This is **not** a claim that we can reproduce 42 Macro's complete proprietary models. We will not use, solicit, scrape, or reverse-engineer protected subscriber-only material. We will use public descriptions, independently sourced market/economic data, and clearly documented quantitative methods.
+
+## 2. Source and provenance policy
+
+Start with the public FAQ supplied for this research:
+
+- [42 Macro FAQ: Where are the allocations of the KISS Portfolio?](https://42macro.com/faq/where-are-the-allocations-of-the-kiss-portfolio/)
+
+Before coding any rule attributed to 42 Macro:
+
+1. Locate an official, publicly accessible source that states the rule.
+2. Record the exact source URL, title, publication/update date (if available), and the specific rule it supports.
+3. Separate source-confirmed rules from our own implementation choices.
+4. Do not treat earlier conversational summaries, unsourced allocation tables, marketing descriptions, or inferred formulas as verified source material.
+5. If an exact formula or parameter is not public, label the component **independent reconstruction** and document alternatives tested.
+
+In particular, **do not hard-code any previously mentioned KISS regime weights or VAMS thresholds until they have been checked against an authoritative public source**.
+
+## 3. Model inventory and feasibility
+
+| Model / research module | Initial assessment | Implementation boundary |
+|---|---|---|
+| KISS portfolio | High feasibility for publicly disclosed portfolio rules | Implement only verified allocation, instrument, and rebalance rules; mark unknown details explicitly |
+| VAMS | High feasibility as an independent model | Build a volatility-adjusted momentum signal; do not claim formula-level equivalence |
+| Macro Risk Matrix | High feasibility as an independent model | Build a four-state growth/inflation classifier if the public regime definitions support it |
+| Dispersion | High feasibility as a quantitative research model | Define transparent cross-sectional dispersion measures and test their portfolio use |
+| Crowding | High feasibility as a quantitative proxy model | Use public price, volume, positioning, and/or flow data where available; disclose proxy limitations |
+| Positioning | Partial feasibility | Use public CFTC, fund-flow, and other licensed/accessible positioning datasets; document coverage and lags |
+| Dr. Mo | Partial feasibility | A separately designed asset-level risk/position overlay only; no claim to reproduce proprietary calls |
+| GRID | Unverified definition | Do not implement until its public definition and relationship to other models are established |
+| Macro Weather | Unverified definition | Research the official public description before specifying an algorithm |
+
+The first five are the initial research queue. The remaining items are a discovery backlog, not approved specifications.
+
+## 4. Initial implementation sequence
+
+### 4.1 KISS — disclosed portfolio baseline
+
+**Goal:** Reproduce the publicly disclosed KISS portfolio construction rules to the extent that authoritative public sources specify them.
+
+Research and record:
+
+- Eligible asset classes and exact instruments.
+- Strategic/default allocations and any regime-dependent target weights.
+- Regime definitions and the data used to classify them.
+- VAMS or other overlays applied to target allocations.
+- Cash instrument and treatment of unallocated capital.
+- Signal observation dates, execution dates, and rebalance frequency.
+- Treatment of missing data, instrument inception, and cash distributions.
+
+**Acceptance criteria:**
+
+- Every implemented rule has a source citation or is explicitly marked as an independent assumption.
+- The baseline does not use unavailable or future information.
+- Weights are valid, sum to 100% (including cash), and obey documented exposure constraints.
+- Tests cover regime transitions, signal timing, missing data, and rebalance dates.
+- Report performance only after the implementation and data have passed validation.
+
+### 4.2 VAMS — independent volatility-adjusted momentum
+
+**Goal:** Develop a transparent momentum signal that scales asset exposure according to risk-adjusted trend strength.
+
+Candidate research dimensions (not yet asserted as 42 Macro's formula):
+
+- Multiple momentum horizons (for example 1, 3, 6, and 12 months).
+- Realized volatility estimates with explicit lookback windows.
+- Momentum divided by volatility, or other documented risk-normalization methods.
+- Trend persistence and signal agreement across horizons.
+- Bullish / neutral / bearish state thresholds.
+- Full / partial / zero target exposure as a testable overlay.
+
+Test candidate definitions separately. Do not select thresholds using the final test period. Keep the signal calculation and execution timing explicit.
+
+### 4.3 Macro Risk Matrix — independent growth/inflation classifier
+
+**Goal:** Construct a point-in-time classifier for the four growth/inflation quadrants, if supported by the source definitions:
+
+- Growth accelerating / inflation decelerating.
+- Growth accelerating / inflation accelerating.
+- Growth decelerating / inflation accelerating.
+- Growth decelerating / inflation decelerating.
+
+Research candidate inputs such as PMI/new orders, real activity, employment, CPI/PCE inflation, inflation expectations, and market-based confirmation. Define acceleration using only data available on each historical decision date.
+
+**Required controls:**
+
+- Use release dates and publication lags, not just observation-period dates.
+- Preserve historical vintages where available; otherwise disclose revised-data bias.
+- Define missing/stale-data behavior before backtesting.
+- Test classification stability and transition frequency.
+- Keep the regime classifier separate from portfolio allocation logic.
+
+### 4.4 Dispersion — standalone quantitative model
+
+**Goal:** Measure the spread of returns across a defined asset or equity universe.
+
+Candidate measures:
+
+- Cross-sectional standard deviation of returns.
+- Interquartile range and robust dispersion.
+- Sector/asset-class dispersion.
+- Breadth and concentration measures.
+- Dispersion changes and rolling percentiles.
+
+Specify the universe, point-in-time membership, return horizon, rebalance timing, and intended use (risk filter, allocation overlay, or standalone strategy). Avoid survivorship bias.
+
+### 4.5 Crowding — standalone quantitative proxy model
+
+**Goal:** Identify unusually concentrated or consensus exposures using independently available data.
+
+Candidate proxies:
+
+- Cross-sectional momentum concentration.
+- Factor and sector concentration.
+- Correlation and volatility concentration.
+- Volume/turnover and price-extension measures.
+- Public futures positioning and fund-flow data where accessible and appropriately lagged.
+
+Do not describe a proxy as actual investor positioning unless the data measures investor positions. Test each component individually before combining them.
+
+## 5. Backtest and validation standards
+
+Follow the repository's `docs/AGENT_PROCEDURES.md`, `algo.py`, and existing strategy conventions.
+
+Non-negotiable requirements:
+
+- Implement strategies as `Algo` subclasses using the shared base `run`; do not reimplement the execution engine.
+- Use the standard `AlgoResult` output and registry conventions.
+- No look-ahead, forward-filled future values, revised-data leakage, or survivorship bias.
+- Signals formed at a close or after an economic release may only affect a subsequent executable period.
+- Use point-in-time universe membership when applicable.
+- Do not zero-fill indicator warmup periods or silently substitute missing data.
+- Register every regenerable cache and its builder in `data/ensure_cache.py`.
+- Keep new candidate strategy code in `research/sandbox/` until it satisfies promotion requirements.
+- Keep fees optional where the strategy framework supports that convention; report gross and net results when feasible.
+- Do not modify `algo.py`, `result.py`, or the runner for strategy-specific convenience.
+
+For every completed model, report at minimum:
+
+- CAGR, annualized volatility, Sharpe, Sortino, Calmar, and maximum drawdown.
+- Benchmark-relative return and drawdown.
+- Turnover, trade/rebalance count, and estimated transaction costs.
+- Exposure and cash utilization.
+- Performance by macro regime and major market episode.
+- In-sample, validation, and untouched out-of-sample results.
+- Sensitivity to reasonable parameter changes.
+- Data coverage, warmup, and effective test dates.
+
+Use the library's existing metric definitions and benchmark conventions; state any differences explicitly. Do not optimize to a target CAGR or drawdown and then present that same sample as independent validation.
+
+## 6. Data research
+
+Prefer reproducible, timestamp-aware public sources. Potential sources to evaluate include:
+
+- Yahoo Finance or another documented provider for ETF/market prices and distributions.
+- FRED for macroeconomic and financial series.
+- CFTC Commitments of Traders for futures positioning.
+- Public fund holdings/flows where historical availability and licensing permit.
+
+For each series, document source, identifier, units, observation frequency, publication/release lag, revision behavior, coverage, and builder script. Do not assume current downloadable history is point-in-time history.
+
+## 7. Registry and naming proposal
+
+Proposed eventual strategy module names (subject to repository naming conventions and source review):
+
+- `strategy_42macro_kiss.py`
+- `strategy_42macro_vams.py`
+- `strategy_42macro_macro_risk_matrix.py`
+- `strategy_42macro_dispersion.py`
+- `strategy_42macro_crowding.py`
+
+Potential registry family prefix: `42macro_`.
+
+Do not create empty placeholder strategies or add speculative entries to the live runner. Add each strategy only when its specification, data requirements, and tests are ready.
+
+## 8. Research tracker
+
+| Order | Work item | Status | Exit condition |
+|---:|---|---|---|
+| 1 | Verify public KISS rules and source provenance | Not started | Source-backed rule sheet |
+| 2 | Implement KISS disclosed baseline in sandbox | Not started | Tests pass; timing and weights audited |
+| 3 | Build independent VAMS candidates | Not started | Reproducible signal comparison and validation |
+| 4 | Build independent Macro Risk Matrix | Not started | Point-in-time regime history and transition tests |
+| 5 | Build Dispersion model | Not started | Defined universe, signal, and validated backtest |
+| 6 | Build Crowding proxy model | Not started | Data provenance, lag controls, and validated backtest |
+| 7 | Compare standalone and combined results | Not started | Out-of-sample comparison with existing library strategies |
+
+Update this tracker as work is completed. Never mark a model implemented, validated, or source-faithful solely because a design document exists.
+
+## 9. Decision log
+
+- 2026-11-29: Establish a separate 42 Macro-inspired research family.
+- 2026-11-29: Prioritize KISS, VAMS, Macro Risk Matrix, Dispersion, and Crowding.
+- 2026-11-29: Treat proprietary or undocumented formulas as unknown; use transparent independent reconstructions only.
+- 2026-11-29: Verify the KISS allocation details against authoritative public sources before encoding them.
