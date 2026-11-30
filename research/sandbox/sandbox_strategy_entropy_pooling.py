@@ -44,7 +44,7 @@ DRAWDOWN ANATOMY:
   correlated market selloffs. Do not interpret this as downside protection.
 
 WHERE TO FIND RESULTS:
-  Run research/sandbox/test_entropy_pooling.py for deterministic math and
+  Run tests/test_entropy_pooling.py for deterministic math and
   timing tests. Backtest modes through the repository's standard runner;
   results are not claimed until that runner has been executed on the full
   historical price panel.
