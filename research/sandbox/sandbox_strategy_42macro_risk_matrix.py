@@ -26,6 +26,7 @@ RISK_MATRIX_REGISTRY = {
         "volatility_days": 126,
         "match_probability": 0.65,
         "risk_adjusted_momentum_threshold": 0.5,
+        "state_confirmation_days": 1,
     }
 }
 
@@ -39,6 +40,29 @@ REGIME_EXPECTATIONS = {
     "DEFLATION":  {"VT": -1,"HYG": -1,"DBC": -1, "GLDM": 1, "TLT": 1, "UUP": 1,  "BTC-USD": -1,"VIXY": 1},
 }
 REGIME_ORDER = ["GOLDILOCKS", "REFLATION", "INFLATION", "DEFLATION"]
+
+
+def update_confirmed_state(
+    asset,
+    raw_state,
+    candidate_states,
+    candidate_counts,
+    confirmed_states,
+    confirmation_days=1,
+):
+    """Accept a VAMS state only after it persists for N consecutive observations."""
+    if int(confirmation_days) < 1:
+        raise ValueError("confirmation_days must be at least 1")
+    if raw_state is None:
+        return confirmed_states.get(asset)
+    if raw_state == candidate_states.get(asset):
+        candidate_counts[asset] = candidate_counts.get(asset, 0) + 1
+    else:
+        candidate_states[asset] = raw_state
+        candidate_counts[asset] = 1
+    if candidate_counts[asset] >= int(confirmation_days):
+        confirmed_states[asset] = raw_state
+    return confirmed_states.get(asset)
 
 
 def vams_state_from_history(
@@ -122,6 +146,9 @@ class GlobalMacroRiskMatrixProxy(Algo):
         self.score_threshold = float(
             cfg.get("risk_adjusted_momentum_threshold", 0.5)
         )
+        self.state_confirmation_days = int(cfg.get("state_confirmation_days", 1))
+        if self.state_confirmation_days < 1:
+            raise ValueError("state_confirmation_days must be at least 1")
         if not np.isfinite(self.score_threshold) or self.score_threshold <= 0:
             raise ValueError("risk-adjusted momentum threshold must be positive")
         if set(self.indicators) - set(self.universe):
@@ -144,6 +171,10 @@ class GlobalMacroRiskMatrixProxy(Algo):
         B = pd.DataFrame(0.0, index=S.index, columns=self.universe)
         current = pd.Series(0.0, index=self.universe)
         current[self.cash] = 1.0
+        candidate_states = {}
+        candidate_counts = {}
+        confirmed_states = {}
+        confirmed_regime = None
 
         warmup = max(self.momentum_days + 1, self.trend_days, self.volatility_days + 1)
         for i, dt in enumerate(S.index):
@@ -159,17 +190,29 @@ class GlobalMacroRiskMatrixProxy(Algo):
                     )
                     for asset in self.indicators
                 }
-                posterior = bayesian_regime_probabilities(states, self.match_probability)
+                confirmed = {
+                    asset: update_confirmed_state(
+                        asset,
+                        state,
+                        candidate_states,
+                        candidate_counts,
+                        confirmed_states,
+                        self.state_confirmation_days,
+                    )
+                    for asset, state in states.items()
+                }
+                posterior = bayesian_regime_probabilities(confirmed, self.match_probability)
                 regime = max(REGIME_ORDER, key=lambda r: posterior[r])
                 asset_states = {
-                    "VT": states["VT"],
-                    "GLDM": states["GLDM"],
-                    "FBTC": states["BTC-USD"],
+                    "VT": confirmed.get("VT"),
+                    "GLDM": confirmed.get("GLDM"),
+                    "FBTC": confirmed.get("BTC-USD"),
                 }
                 if all(v is not None for v in asset_states.values()):
                     target = target_allocations(regime, asset_states, bitcoin_ticker="BTC-USD")
                     current = pd.Series(0.0, index=self.universe)
                     for asset, weight in target.items():
                         current[asset] = weight
+                    confirmed_regime = regime
             B.loc[dt] = current
         return AlgoResult(X.fillna(1.0), B)
