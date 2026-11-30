@@ -59,3 +59,8 @@ Successful workflow [46495648697](https://github.com/maulinb/taa-strategy-librar
 | OPT−DSM, 4-state | 0.1337 | 0.1320 | +0.0017 |
 
 Mean absolute per-dataset Sharpe error: TSM2 0.0099, OPT2 0.0377, DSM4 0.0260, OPT4 0.0276. The corrected slow signal is the arithmetic sum of 12 monthly excess returns, independently validated by U.S. Table 2/5 parity. This is a successful full run but not exact Table 8 replication: TSM2 and the 4-state improvement are close, while the OPT levels remain about 0.025–0.034 above the paper average. Do not claim the residual is solved. Investigate source-level details for the cross-portfolio return aggregation, Sharpe denominator, exposure normalization/constraints, and French data vintage; do not tune weights to the published averages. Keep sandbox-only pending this audit.
+
+
+## Sharpe denominator consistency audit (2026-11-30)
+
+The Table 8 replication previously computed the Sharpe denominator as the standard deviation of the excess-return series. The U.S. Tables 2/5 implementation and standard portfolio Sharpe definition use mean excess return divided by the standard deviation of **total portfolio returns**. Updated the 18-dataset implementation to calculate total portfolio returns as risk-free return plus the portfolio excess return and use their volatility in the denominator. Added a unit test that distinguishes total-return volatility from excess-return volatility. This is a methodology consistency correction, not a fitted adjustment; the corrected 18-dataset run is pending. Commits: `27a30b0b7c56acd875c4ffadb8f32aed401f2924`, `c0e7cd031f16bc9172fef5e47a06badd8ed068cf`.
