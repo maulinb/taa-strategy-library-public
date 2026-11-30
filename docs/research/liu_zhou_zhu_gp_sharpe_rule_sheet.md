@@ -203,3 +203,6 @@ French FF3 monthly RF (percent) to generate the same excess-return field.
 | Long-term reversal | 1.04% | 0.160 | -26.34% |
 
 The GP ensemble had the lowest drawdown of these simple diagnostics but did not beat the size baseline on CAGR or Sharpe. All results are short-window S&P 500 proxy statistics, not a paper replication; do not tune against this OOS window.
+
+
+The covariance-implied ER helper is a diagnostic cross-sectional score, not a replacement for the GP portfolio optimizer. It computes `Sigma_hat @ w` using only daily excess returns available on or before each formation date; a regression test verifies that adding future daily observations does not change prior scores.
