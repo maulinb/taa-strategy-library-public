@@ -27,6 +27,11 @@ Grouped PCR is implemented for Table 4. At each expanding origin, the MA1..MAL c
 
 Independent replication note: https://macroforecast.readthedocs.io/en/latest/replication/han_lu_zhou_2025.html. It documents grouped factor construction, the ambiguity in J, and author-archive path comparisons. Its reported path-level matches are evidence about that independent implementation, not yet results from this repository.
 
+## PLS extension now implemented
+Grouped one-factor PLS is implemented following the Internet Appendix's two-step OLS description: estimate a univariate predictive slope for each MA column within a predictor group, combine the columns into a single score using those slopes, then regress next-month returns on that score. The 14 group forecasts are equally averaged. The entire construction is re-estimated at each expanding origin. The one-column special case is tested to collapse to the univariate forecast.
+
+This is a paper-guided implementation of the stated two-step OLS recipe, not yet archive-verified. The independent replication note reports that its own packaged PLS path differs materially from the authors' archived path despite similar summary R-squared, reinforcing that path-level comparison is essential.
+
 ## Limitations
 Neural-network, PCA/PLS, LASSO/ENet, global-market and economic-utility extensions are not yet implemented. No CAGR/Sharpe is claimed because the paper's core object is a forecast, not a portfolio NAV. A separate investable SPY/cash overlay can be evaluated after forecast replication.
 Sources: https://doi.org/10.1093/rapstu/raaf014 ; https://doi.org/10.7910/DVN/7APSCU
