@@ -9,6 +9,8 @@ on:
       - "data/pull_schwert_monthly.py"
       - "data/pull_historical_us_rf.py"
       - "data/pull_shiller_sp500_price_monthly.py"
+      - "data/pull_zakamulin_4217513_price_index.py"
+      - "tests/test_zakamulin_4217513_price_index.py"
       - "data/ensure_cache.py"
       - "tests/test_zakamulin_two_state_optimal_trend.py"
       - "tests/test_schwert_historical_data.py"
@@ -36,8 +38,9 @@ jobs:
           python -m py_compile data/pull_schwert_monthly.py
           python -m py_compile data/pull_historical_us_rf.py
           python -m py_compile data/pull_shiller_sp500_price_monthly.py
+          python -m py_compile data/pull_zakamulin_4217513_price_index.py
       - name: Run focused mathematical and causality tests
-        run: python -m pytest -q tests/test_zakamulin_two_state_optimal_trend.py tests/test_schwert_historical_data.py
+        run: python -m pytest -q tests/test_zakamulin_two_state_optimal_trend.py tests/test_schwert_historical_data.py tests/test_zakamulin_4217513_price_index.py
       - name: Run theoretical and frozen-weight U.S. OOS replication
         run: python research/sandbox/zakamulin_two_state_optimal_trend.py
       - name: Upload results only (never upload restricted Schwert source cache)
