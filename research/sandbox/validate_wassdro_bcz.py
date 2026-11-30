@@ -311,18 +311,20 @@ def main():
             if len(curve) < 2:
                 continue
             stats = perf_stats(curve)
-            split_rows.append({
-                "period": period_name,
-                "mode": mode,
-                "start": str(curve.index[0].date()),
-                "end": str(curve.index[-1].date()),
-                "observations": len(curve),
-                "CAGR": stats["CAGR"],
-                "Vol": stats["Vol"],
-                "Sharpe": stats["Sharpe"],
-                "MaxDD": stats["MaxDD"],
-                "terminal_wealth": float(curve.iloc[-1] / curve.iloc[0]),
-            })
+            split_rows.append(
+                {
+                    "period": period_name,
+                    "mode": mode,
+                    "start": str(curve.index[0].date()),
+                    "end": str(curve.index[-1].date()),
+                    "observations": len(curve),
+                    "CAGR": stats["CAGR"],
+                    "Vol": stats["Vol"],
+                    "Sharpe": stats["Sharpe"],
+                    "MaxDD": stats["MaxDD"],
+                    "terminal_wealth": float(curve.iloc[-1] / curve.iloc[0]),
+                }
+            )
     if split_rows:
         split_path = out.with_name("wassdro_bcz_temporal_stability.csv")
         split_report = pd.DataFrame(split_rows).sort_values(["period", "CAGR"], ascending=[True, False])
