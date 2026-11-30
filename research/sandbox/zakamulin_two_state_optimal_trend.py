@@ -765,8 +765,14 @@ def estimate_pagan_sossounov_calibration(
     sample. Phase durations therefore come from price dates, while conditional
     return moments use whatever observed market returns fall inside each phase.
     """
-    sample = panel.loc[start:end, ["market_return"]].copy()
+    has_risk_free = "risk_free_return" in panel.columns
+    sample_columns = ["market_return"] + (["risk_free_return"] if has_risk_free else [])
+    sample = panel.loc[start:end, sample_columns].copy()
     sample["market_return"] = pd.to_numeric(sample["market_return"], errors="coerce")
+    if has_risk_free:
+        sample["risk_free_return"] = pd.to_numeric(
+            sample["risk_free_return"], errors="coerce"
+        )
     if price_index is None:
         dating_source = "compounded total-return proxy (fallback only)"
         dating_parts = [
