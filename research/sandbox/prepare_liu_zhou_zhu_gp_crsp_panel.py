@@ -51,6 +51,7 @@ def _normalise_crsp_daily(data: pd.DataFrame) -> pd.DataFrame:
         & frame["shrout"].gt(0)
         & frame["exchcd"].isin([1, 2, 3])
         & frame["shrcd"].isin([10, 11])
+        & frame["siccd"].notna()
         & frame["siccd"].ne(6798)
     ].copy()
     if frame.empty:
