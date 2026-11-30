@@ -25,6 +25,7 @@ RISK_MATRIX_REGISTRY = {
         "trend_days": 200,
         "volatility_days": 126,
         "match_probability": 0.65,
+        "risk_adjusted_momentum_threshold": 0.5,
     }
 }
 
@@ -40,7 +41,13 @@ REGIME_EXPECTATIONS = {
 REGIME_ORDER = ["GOLDILOCKS", "REFLATION", "INFLATION", "DEFLATION"]
 
 
-def vams_state_from_history(history, momentum_days=126, trend_days=200, volatility_days=126):
+def vams_state_from_history(
+    history,
+    momentum_days=126,
+    trend_days=200,
+    volatility_days=126,
+    score_threshold=0.5,
+):
     """Transparent VAMS proxy: volatility-adjusted momentum plus trend."""
     prices = pd.Series(history).dropna()
     if len(prices) < max(momentum_days + 1, trend_days, min(63, volatility_days) + 1):
@@ -53,9 +60,9 @@ def vams_state_from_history(history, momentum_days=126, trend_days=200, volatili
         return None
     score = momentum / vol
     above = float(prices.iloc[-1]) > trend
-    if score > 0 and above:
+    if score >= score_threshold and above:
         return "BULLISH"
-    if score < 0 and not above:
+    if score <= -score_threshold and not above:
         return "BEARISH"
     return "NEUTRAL"
 
@@ -110,6 +117,9 @@ class GlobalMacroRiskMatrixProxy(Algo):
         self.trend_days = int(cfg.get("trend_days", 200))
         self.volatility_days = int(cfg.get("volatility_days", 126))
         self.match_probability = float(cfg.get("match_probability", 0.65))
+        self.score_threshold = float(
+            cfg.get("risk_adjusted_momentum_threshold", 0.5)
+        )
         if set(self.indicators) - set(self.universe):
             raise ValueError("Every market indicator must be present in the price universe")
         if set(self.risk_assets) - set(self.universe) or self.cash not in self.universe:
@@ -141,6 +151,7 @@ class GlobalMacroRiskMatrixProxy(Algo):
                         momentum_days=self.momentum_days,
                         trend_days=self.trend_days,
                         volatility_days=self.volatility_days,
+                        score_threshold=self.score_threshold,
                     )
                     for asset in self.indicators
                 }
