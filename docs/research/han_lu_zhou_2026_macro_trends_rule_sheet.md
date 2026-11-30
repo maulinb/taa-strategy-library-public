@@ -1,0 +1,18 @@
+# Han, Lu & Zhou (2026) — Macro Financial Trends and Market Expected Returns
+
+Citation: Han, Yufeng, Yueliang (Jacques) Lu, and Guofu Zhou, Review of Asset Pricing Studies 16(2), 2026, 241–282. DOI 10.1093/rapstu/raaf014.
+
+## Status
+New paper, distinct from existing moving-average price timing and stop-loss implementations. The initial implementation is the paper's expanding linear forecast-combination baseline. It is a market excess-return forecasting method, not yet an investable strategy.
+
+## Implemented rule
+Fourteen Welch–Goyal predictors: DP, DY, EP, DE, BM, NTIS, TBL, LTY, LTR, TMS, DFY, DFR, INFL, SVAR. For each predictor, use its current value and trailing moving averages. At origin t, estimate separate expanding univariate regressions of next-month excess return on the signal known at t, then average forecasts equally. Benchmark is the expanding historical mean. Evaluate Campbell–Thompson out-of-sample R-squared.
+
+Timing: train only on (x_s, y_{s+1}) pairs with s<t; signal x_t forecasts y_{t+1}. The code has explicit date/index checks and no missing-value imputation.
+
+## Data and replication
+Authors' Harvard Dataverse replication archive: DOI 10.7910/DVN/7APSCU, CC0 1.0. It contains the 14-predictor monthly panel (1926-12 to 2022-12) and author code. Paper OOS window: 696 months, 1965-01 to 2022-12. Use this panel for exact replication rather than revised predictor series.
+
+## Limitations
+Neural-network, PCA/PLS, LASSO/ENet, global-market and economic-utility extensions are not yet implemented. No CAGR/Sharpe is claimed because the paper's core object is a forecast, not a portfolio NAV. A separate investable SPY/cash overlay can be evaluated after forecast replication.
+Sources: https://doi.org/10.1093/rapstu/raaf014 ; https://doi.org/10.7910/DVN/7APSCU
