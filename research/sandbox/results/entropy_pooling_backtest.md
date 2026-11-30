@@ -1,0 +1,41 @@
+# Meucci Entropy Pooling — historical comparison
+
+**Run:** GitHub Actions `Entropy Pooling historical backtest`, commit `a5a3eaf2d532451a57669f90fe5b77a0e5db16c9`  
+**Panel:** checked-in adjusted-close data for SPY, QQQ, IEF, GLD, DBC, BIL  
+**History:** 4,878 daily observations, 2007-05-30 through 2026-10-16  
+**Common active period:** 2012-08-01 through 2026-10-16 (3,573 daily observations)  
+**Execution:** close-t signal stored in B[t], held for next-session returns through `AlgoResult.B.shift(1)`  
+**Costs:** 0 and 10 bps per traded dollar, applied by `AlgoResult.fee`
+
+The report shows both full-history results (which include the EP training/cash warmup) and active-period results. The active period begins on the first session after the first EP prior allocation, so all strategies are compared over the same return dates.
+
+## Common active-period metrics
+
+| Strategy | Fee | CAGR | Volatility | Sharpe (rf=0) | MaxDD | One-way turnover p.a. | Terminal wealth |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Daily equal weight | 0 bp | 8.24% | 8.33% | 0.99 | -15.39% | 0.67x | 3.0714 |
+| EP prior + max Sharpe | 0 bp | 5.46% | 4.10% | 1.32 | -6.92% | 0.83x | 2.1247 |
+| EP momentum + max Sharpe | 0 bp | 5.42% | 4.12% | 1.30 | -6.91% | 0.90x | 2.1136 |
+| EP prior + mean-CVaR | 0 bp | 3.88% | 3.47% | 1.11 | -6.35% | 0.47x | 1.7147 |
+| EP momentum + mean-CVaR | 0 bp | 3.89% | 3.49% | 1.11 | -6.34% | 0.50x | 1.7188 |
+| Daily equal weight | 10 bp | 8.09% | 8.33% | 0.98 | -15.43% | 0.67x | 3.0132 |
+| EP prior + max Sharpe | 10 bp | 5.28% | 4.10% | 1.28 | -7.02% | 0.83x | 2.0752 |
+| EP momentum + max Sharpe | 10 bp | 5.23% | 4.12% | 1.26 | -7.02% | 0.90x | 2.0605 |
+| EP prior + mean-CVaR | 10 bp | 3.78% | 3.47% | 1.08 | -6.42% | 0.47x | 1.6918 |
+| EP momentum + mean-CVaR | 10 bp | 3.79% | 3.49% | 1.08 | -6.42% | 0.50x | 1.6947 |
+
+## Interpretation
+
+1. **The allocation trade-off is clear.** The rolling EP-prior/max-Sharpe portfolio cuts active-period MaxDD from about 15.4% to 6.9%, and raises Sharpe from about 0.99 to 1.32, but CAGR falls from 8.24% to 5.46%.
+2. **The momentum view adds almost nothing at the tested setting.** With view strength 0.10 and full confidence, EP-momentum and EP-prior are nearly indistinguishable. This is evidence against promoting this particular momentum view as an improvement.
+3. **Mean-CVaR is more defensive, not higher-return.** It lowers MaxDD by another ~0.6 percentage point, but lowers CAGR to ~3.9%.
+4. **Costs are manageable at 10 bps in this sample.** They reduce EP-prior/max-Sharpe CAGR by about 0.18 percentage point and leave the drawdown profile similar.
+
+## Caveats / next tests
+
+- This is one historical universe and one full-sample run, not an out-of-sample proof. The 60-month lookback, 60% asset cap, 0.10 momentum-view strength, 95% CVaR level, and risk aversion 1.0 are fixed research settings, not optimized claims.
+- The first five years are training/cash warmup for the EP strategies; full-history CAGR is lower than active-period CAGR for that reason. Both are retained in the generated CSV.
+- The six-ETF universe has survivorship and instrument-history limitations; results should not be generalized to a broad investable universe without further tests.
+- Next: test view-strength/confidence sensitivity, lookback and weight-cap robustness; then walk-forward subperiods and crisis attribution. Do not promote the momentum view unless it beats the no-view control robustly after costs.
+
+Machine-readable output: generated as `research/sandbox/results/entropy_pooling_backtest.csv` and uploaded as the GitHub Actions artifact.
