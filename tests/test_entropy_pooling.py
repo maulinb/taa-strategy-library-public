@@ -10,6 +10,7 @@ from research.sandbox.sandbox_strategy_entropy_pooling import (
     entropy_pooling,
     entropy_pooling_multiuser,
     entropy_pooling_view_confidence,
+    entropy_pooling_multiuser_view_confidence,
     entropy_pooling_views,
     max_sharpe_weights,
     mean_cvar_weights,
@@ -340,3 +341,37 @@ def test_per_view_confidence_matches_meucci_subset_probabilities():
     assert diag["subset_confidences"][(1,)] == pytest.approx(0.20)
     assert diag["subset_confidences"][()] == pytest.approx(0.70)
     assert np.allclose(posterior, expected)
+
+
+
+def test_multiuser_view_specific_confidence_uses_user_times_view_confidence():
+    scenarios = np.array([-0.2, -0.1, 0.0, 0.1, 0.2])
+    prior = np.full(len(scenarios), 1.0 / len(scenarios))
+    user_sets = [
+        {
+            "scenario_views": scenarios[:, None],
+            "lower": np.array([0.05]),
+            "upper": np.array([np.inf]),
+            "overall_confidence": 0.5,
+            "view_confidences": np.array([0.2]),
+        },
+        {
+            "scenario_views": (scenarios**2)[:, None],
+            "lower": np.array([0.03]),
+            "upper": np.array([np.inf]),
+            "overall_confidence": 0.5,
+            "view_confidences": np.array([0.6]),
+        },
+    ]
+    multiuser, diag = entropy_pooling_multiuser_view_confidence(
+        prior, user_sets
+    )
+    individual, _ = entropy_pooling_view_confidence(
+        prior,
+        np.column_stack([scenarios, scenarios**2]),
+        np.array([0.05, 0.03]),
+        np.array([np.inf, np.inf]),
+        np.array([0.10, 0.30]),
+    )
+    assert np.allclose(diag["effective_view_confidences"], [0.10, 0.30])
+    assert np.allclose(multiuser, individual)
