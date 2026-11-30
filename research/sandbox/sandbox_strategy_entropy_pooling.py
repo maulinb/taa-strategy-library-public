@@ -444,9 +444,17 @@ def max_sharpe_weights(
 
     def neg_sharpe(w):
         variance = float(w @ cov_opt @ w)
-        if variance <= 0:
+        if variance <= 1e-20:
             return 1e6
-        return -float((w @ mu - risk_free) / np.sqrt(variance))
+        excess = float(w @ mu - risk_free)
+        return -excess / np.sqrt(variance)
+
+    def neg_sharpe_gradient(w):
+        variance = float(w @ cov_opt @ w)
+        if variance <= 1e-20:
+            return np.zeros_like(w)
+        excess = float(w @ mu - risk_free)
+        return -mu / np.sqrt(variance) + excess * (cov_opt @ w) / variance**1.5
 
     constraints = [
         {
@@ -456,26 +464,38 @@ def max_sharpe_weights(
         }
     ]
     starts = [np.full(n, 1.0 / n)]
-    # Seed with the best single asset to improve convergence where feasible.
+    # Multiple feasible starts reduce sensitivity to flat/ill-conditioned
+    # Sharpe surfaces and SLSQP's line-search termination criteria.
     best_asset = int(np.argmax(mu - risk_free))
     concentrated = np.full(n, (1.0 - max_weight) / (n - 1))
     concentrated[best_asset] = max_weight
     starts.append(concentrated)
-    best = None
+    starts.extend(np.eye(n)[i] * max_weight + (1.0 - max_weight) / (n - 1) * (1.0 - np.eye(n)[i]) for i in range(n))
+    candidates = []
     for start in starts:
         res = minimize(
             neg_sharpe,
             start,
+            jac=neg_sharpe_gradient,
             method="SLSQP",
             bounds=[(0.0, max_weight)] * n,
             constraints=constraints,
-            options={"maxiter": 1000, "ftol": 1e-12},
+            options={"maxiter": 2000, "ftol": 1e-11, "maxiter": 2000},
         )
-        if res.success and (best is None or res.fun < best.fun):
-            best = res
-    if best is None:
-        raise ValueError("maximum-Sharpe optimization failed")
-    w = np.maximum(best.x, 0.0)
+        candidate = np.asarray(res.x, dtype=float)
+        feasible = (
+            candidate.shape == (n,)
+            and np.isfinite(candidate).all()
+            and np.all(candidate >= -1e-7)
+            and np.all(candidate <= max_weight + 1e-7)
+            and abs(float(candidate.sum()) - 1.0) <= 1e-6
+        )
+        if feasible and np.isfinite(neg_sharpe(candidate)):
+            candidates.append(candidate)
+    if not candidates:
+        raise ValueError("maximum-Sharpe optimization failed to find a feasible solution")
+    w = min(candidates, key=neg_sharpe)
+    w = np.clip(w, 0.0, max_weight)
     w /= w.sum()
     return w
 
