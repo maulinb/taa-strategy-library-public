@@ -338,6 +338,8 @@ The most important stability observation is that **every tested parameter pair h
 The split diagnostics are now in the runner; the focused workflow succeeded on commit `c17f2a4`. The runner formatting was subsequently corrected in commit `63a66a2`, with its own backtest and code-quality workflows pending at the time of this note.
 
 
+The VAMS and Risk Matrix proxies classify the ratio of trailing momentum to annualized realized volatility using an explicit 0.5 threshold, combined with a trend condition. This threshold is an independent research assumption, not a published 42 Macro parameter. A regression test verifies that identical raw momentum can produce different states at different volatility levels.
+
 ## 15. Historical validation of the four independent proxy modules
 
 The runner `research/sandbox/run_42macro_proxy_validation.py` evaluates VAMS, Global Macro Risk Matrix, Dispersion, and Crowding on a shared daily panel. The panel includes VT, GLDM, BTC-USD, USFR, HYG, DBC, TLT, UUP, VIXY, SPY, and QQQ. Because BTC-USD is included in the common panel, the common sample begins with the available BTC spot history; this is a deliberate same-window comparison, not the longest possible history for each ETF-only model.
