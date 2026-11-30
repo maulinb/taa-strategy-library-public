@@ -19,7 +19,9 @@ from research.sandbox.sandbox_strategy_han_lu_zhou_2026_macro_trends import (
     expanding_grouped_pcr_combination,
     expanding_grouped_pls_combination,
     expanding_univariate_combination,
+    historical_mean_forecast,
     moving_average_features,
+    out_of_sample_r2,
 )
 
 
@@ -76,10 +78,36 @@ def main() -> None:
     args = parser.parse_args()
     panel, archive = load_author_data(args.data_dir)
     target_dates = panel.index[PAPER_FIRST_OOS_ORIGIN_INDEX + 1 :]
-    results = {"linear": {}, "pcr_centered": {}, "pcr_standardized": {}, "pls": {}}
+    results = {
+        "path_comparison": {
+            "linear": {},
+            "pcr_centered_diagnostic": {},
+            "pcr_standardized": {},
+            "pls": {},
+        },
+        "oos_r2_vs_author_historical_average": {},
+    }
     author_linear = np.asarray(archive["FC_Trend_Linear"], dtype=float)
     author_pcr = np.asarray(archive["FC_PCA"], dtype=float)
     author_pls = np.asarray(archive["FC_PLS"], dtype=float)
+    author_actual = pd.Series(
+        np.asarray(archive["actual"], dtype=float).reshape(-1), index=target_dates
+    )
+    author_benchmark = pd.Series(
+        np.asarray(archive["FC_HA"], dtype=float).reshape(-1), index=target_dates
+    )
+    author_models = {
+        "linear": np.asarray(archive["FC_Trend_Linear"], dtype=float),
+        "pcr": np.asarray(archive["FC_PCA"], dtype=float),
+        "pls": np.asarray(archive["FC_PLS"], dtype=float),
+        "lasso": np.asarray(archive["FC_LASSO"], dtype=float),
+        "elastic_net": np.asarray(archive["FC_ENET"], dtype=float),
+        "sparse_pcr": np.asarray(archive["FC_SPCA"], dtype=float),
+        **{
+            f"neural_net_{i}": np.asarray(archive[f"FC_NN{i}"], dtype=float)
+            for i in range(1, 6)
+        },
+    }
 
     for column, lag in enumerate((1, 6, 12, 24, 36)):
         features = moving_average_features(panel, max_lag=lag)
@@ -109,18 +137,35 @@ def main() -> None:
             first_oos_index=PAPER_FIRST_OOS_ORIGIN_INDEX,
         )
         key = f"MA1_to_MA{lag}"
-        results["linear"][key] = path_metrics(
+        results["path_comparison"]["linear"][key] = path_metrics(
             linear.loc[target_dates, "forecast"], author_linear[:, column]
         )
-        results["pcr_centered"][key] = path_metrics(
+        results["path_comparison"]["pcr_centered_diagnostic"][key] = path_metrics(
             pcr.loc[target_dates, "forecast"], author_pcr[:, column]
         )
-        results["pcr_standardized"][key] = path_metrics(
+        results["path_comparison"]["pcr_standardized"][key] = path_metrics(
             pcr_standardized.loc[target_dates, "forecast"], author_pcr[:, column]
         )
-        results["pls"][key] = path_metrics(
+        results["path_comparison"]["pls"][key] = path_metrics(
             pls.loc[target_dates, "forecast"], author_pls[:, column]
         )
+
+        local_forecasts = {
+            "linear": linear.loc[target_dates, "forecast"],
+            "pcr": pcr_standardized.loc[target_dates, "forecast"],
+            "pls": pls.loc[target_dates, "forecast"],
+        }
+        for name, forecast in local_forecasts.items():
+            results["oos_r2_vs_author_historical_average"].setdefault(
+                name, {}
+            )[key] = out_of_sample_r2(author_actual, forecast, author_benchmark)
+        for name, forecasts in author_models.items():
+            author_forecast = pd.Series(forecasts[:, column], index=target_dates)
+            results["oos_r2_vs_author_historical_average"].setdefault(
+                f"author_{name}", {}
+            )[key] = out_of_sample_r2(
+                author_actual, author_forecast, author_benchmark
+            )
 
     output = args.data_dir / "forecast_path_comparison.json"
     output.write_text(json.dumps(results, indent=2), encoding="utf-8")
