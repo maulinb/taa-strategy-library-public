@@ -191,3 +191,15 @@ percent and creates `next_excess_ret = next_ret - next_rf`. It requires
 CRSP SICCD and excludes SICCD 6798 REITs in addition to NYSE/AMEX/Nasdaq,
 share codes 10/11, and the $5 price floor. The S&P 500 proxy builder uses
 French FF3 monthly RF (percent) to generate the same excess-return field.
+
+
+### Proxy baseline comparison (same 22-month OOS window)
+
+| Score | Compounded spread-wealth CAGR | Annualized Sharpe | Max drawdown |
+|---|---:|---:|---:|
+| GP ensemble | 3.30% | 0.374 | -9.76% |
+| Size | 10.18% | 0.606 | -12.59% |
+| Momentum (12-2) | 3.94% | 0.280 | -31.44% |
+| Long-term reversal | 1.04% | 0.160 | -26.34% |
+
+The GP ensemble had the lowest drawdown of these simple diagnostics but did not beat the size baseline on CAGR or Sharpe. All results are short-window S&P 500 proxy statistics, not a paper replication; do not tune against this OOS window.
