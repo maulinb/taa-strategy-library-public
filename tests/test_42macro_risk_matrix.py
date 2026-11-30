@@ -61,3 +61,31 @@ def test_risk_matrix_algo_outputs_fully_invested_weights_without_lookahead():
     assert (result.B.to_numpy() >= -1e-12).all()
     assert result.B.iloc[0]["USFR"] == 1.0
     assert result.B[["VT", "GLDM", "BTC-USD"]].sum(axis=1).max() > 0.0
+
+
+def test_risk_matrix_past_weights_are_invariant_to_future_price_changes():
+    index = pd.bdate_range("2023-01-02", periods=360)
+    t = np.arange(len(index), dtype=float)
+
+    def path(slope, phase=0.0):
+        return 100.0 * np.exp(slope * t + 0.02 * np.sin(t / 7.0 + phase))
+
+    prices = pd.DataFrame({
+        "VT": path(0.0005), "GLDM": path(0.0004, 1),
+        "BTC-USD": path(0.0010, 2), "USFR": path(0.00003),
+        "HYG": path(0.0004, 3), "DBC": path(-0.0003, 4),
+        "TLT": path(0.0003, 5), "UUP": path(-0.0002, 6),
+        "VIXY": path(-0.0004, 7),
+    }, index=index)
+    cutoff = index[280]
+    altered = prices.copy()
+    future = altered.index > cutoff
+    altered.loc[future, :] *= np.array(
+        [0.7, 1.3, 0.5, 1.0, 0.8, 1.2, 0.9, 1.1, 1.4]
+    )
+    kwargs = {"momentum_days": 63, "trend_days": 100, "volatility_days": 63}
+    original_weights = GlobalMacroRiskMatrixProxy.from_registry(**kwargs).run(prices).B
+    altered_weights = GlobalMacroRiskMatrixProxy.from_registry(**kwargs).run(altered).B
+    pd.testing.assert_frame_equal(
+        original_weights.loc[:cutoff], altered_weights.loc[:cutoff]
+    )
