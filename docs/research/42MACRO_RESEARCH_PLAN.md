@@ -286,3 +286,33 @@ Synthetic tests cover cross-sectional calculation, exclusion of current observat
 - Parameters are independent defaults for testing, not vendor parameters.
 
 Synthetic tests check correlation/breadth behavior, prior-only percentile history, portfolio weight sums, cash behavior, and parameter validation. Historical performance is not yet measured. CI includes this test suite.
+
+
+## 14. KISS VAMS lookback sensitivity (2026-11-30)
+
+A predeclared 4 x 4 grid varied only the independent VAMS proxy's momentum lookback (3, 6, 9, 12 months) and trend window (6, 8, 10, 12 months). All 16 variants reused the same downloaded prices, macro panel/vintage, monthly regime dates, 10 bp one-way transaction-cost assumption, and execution convention. Results are in GitHub Actions run [46459833301](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46459833301), commit `c40c54f`.
+
+| Momentum / trend (months) | Net CAGR | Net MaxDD | Net Sharpe |
+|---|---:|---:|---:|
+| 3 / 6 | 11.40% | -10.18% | 1.338 |
+| 3 / 8 | 11.09% | -10.20% | 1.308 |
+| 3 / 10 | 11.41% | -8.46% | 1.337 |
+| 3 / 12 | 11.29% | -7.87% | 1.308 |
+| 6 / 6 | 10.92% | -10.55% | 1.254 |
+| 6 / 8 | 10.79% | -10.58% | 1.233 |
+| 6 / 10 (baseline) | 11.21% | -9.61% | 1.263 |
+| 6 / 12 | 11.81% | -9.14% | 1.253 |
+| 9 / 6 | 11.43% | -10.20% | 1.283 |
+| 9 / 8 | 11.42% | -9.26% | 1.277 |
+| 9 / 10 | 11.70% | -9.26% | 1.285 |
+| 9 / 12 | 12.90% | -11.40% | 1.265 |
+| 12 / 6 | 11.22% | -10.20% | 1.253 |
+| 12 / 8 | 11.11% | -9.26% | 1.236 |
+| 12 / 10 | 11.48% | -9.49% | 1.255 |
+| 12 / 12 | 12.62% | -11.40% | 1.236 |
+
+Interpretation: results vary meaningfully but do not collapse when moving away from the baseline. The highest-CAGR settings (9/12 and 12/12) also have the largest drawdowns in this grid; the lowest-drawdown setting (3/12) has a lower CAGR. The 6/10 baseline remains a middle-of-the-pack compromise, not a grid winner. Do not select a new default from this same full-sample grid: it is an in-sample parameter sweep and creates selection bias.
+
+A follow-on run adds chronological descriptive subperiod diagnostics (2018–2022 and 2023–2026) for every grid point. Those splits are useful stability checks but are not a genuine untouched holdout because the research design and grid were already informed by the full sample. A truly prospective holdout or frozen walk-forward protocol is still required before promotion.
+
+Validation: the focused backtest workflow passed all 26 synthetic tests and completed all 16 variants. BTC-USD spot is still used as the BTC sleeve proxy; the macro panel is still current-vintage INDPRO/CPIAUCSL with conservative one-month lags. No result here establishes replication of 42 Macro's proprietary signals.
