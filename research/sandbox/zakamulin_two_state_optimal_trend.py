@@ -745,6 +745,9 @@ def load_us_monthly_price_index() -> pd.Series:
     if not price.index.equals(expected) or price.index.has_duplicates or (price <= 0.0).any():
         raise ValueError("Composite P&S price index is incomplete, duplicated, or nonpositive.")
     price.attrs["source"] = "Schwert 1835-1870 + NBER 1871-1956 + Shiller P 1957-1997"
+    # The price-level splice dates have no directly observed cross-source
+    # monthly return; exclude them from price-return moment diagnostics.
+    price.attrs["splice_dates"] = ["1871-01-31", "1957-01-31"]
     return price
 
 
@@ -787,6 +790,13 @@ def estimate_pagan_sossounov_calibration(
 
     phase_rows: list[dict[str, object]] = []
     return_rows: list[dict[str, object]] = []
+    price_return_rows: list[dict[str, object]] = []
+    price_returns = dating.pct_change()
+    splice_dates = {
+        pd.Timestamp(value) for value in getattr(price_index, "attrs", {}).get("splice_dates", [])
+    }
+    if splice_dates:
+        price_returns.loc[price_returns.index.intersection(splice_dates)] = np.nan
     dating_frame = pd.DataFrame({"price_index": dating})
     for segment_id, price_segment in enumerate(_contiguous_monthly_segments(dating_frame)):
         price = price_segment["price_index"].astype(float)
@@ -831,8 +841,22 @@ def estimate_pagan_sossounov_calibration(
                         "dating_price_source": dating_source,
                     }
                 )
+            observed_price_returns = price_returns.reindex(phase_dates).dropna()
+            for date, value in observed_price_returns.items():
+                price_return_rows.append(
+                    {
+                        "segment": segment_id,
+                        "phase_id": phase_id,
+                        "state": state,
+                        "date": date,
+                        "return": float(value),
+                        "duration": duration,
+                        "dating_price_source": dating_source,
+                    }
+                )
     phases = pd.DataFrame(phase_rows)
     observed = pd.DataFrame(return_rows)
+    observed_price = pd.DataFrame(price_return_rows)
     if phases.empty:
         raise ValueError("No completed Pagan-Sossounov phases were identified.")
     summary_rows = []
@@ -841,6 +865,10 @@ def estimate_pagan_sossounov_calibration(
         state_phases = phases.loc[phases["state"].eq(state)]
         durations = state_phases["duration"].astype(int).to_numpy()
         state_returns = observed.loc[observed["state"].eq(state), "return"].astype(float)
+        state_price_returns = (
+            observed_price.loc[observed_price["state"].eq(state), "return"].astype(float)
+            if not observed_price.empty else pd.Series(dtype=float)
+        )
         if state_returns.empty:
             raise ValueError(f"No observed market returns are available for {state} phases.")
         summary_rows.append(
@@ -854,6 +882,14 @@ def estimate_pagan_sossounov_calibration(
                 "annualized_mean_return": float(state_returns.mean() * 12.0),
                 "annualized_volatility": float(state_returns.std(ddof=1) * np.sqrt(12.0)),
                 "observed_return_months": int(len(state_returns)),
+                "price_only_annualized_mean_return": (
+                    float(state_price_returns.mean() * 12.0) if len(state_price_returns) else np.nan
+                ),
+                "price_only_annualized_volatility": (
+                    float(state_price_returns.std(ddof=1) * np.sqrt(12.0))
+                    if len(state_price_returns) > 1 else np.nan
+                ),
+                "price_only_observed_return_months": int(len(state_price_returns)),
                 "paper_number_of_states": 29 if state == "bull" else 30,
                 "paper_mean_duration": 23.56 if state == "bull" else 16.07,
                 "paper_annualized_mean_return": 0.2511 if state == "bull" else -0.2400,
