@@ -6,6 +6,7 @@ from research.sandbox.zakamulin_regime_optimal_18_datasets import (
     PAPER_TABLE8,
     STRATEGIES,
     classify_asset_regimes,
+    annualized_sharpe,
     equal_weighted_excess_return,
     estimate_dsm_mixing_coefficients,
     estimate_optimal_exposures,
@@ -134,3 +135,14 @@ def test_18_dataset_slow_regime_signal_uses_arithmetic_sum():
     assert (1.0 + values).prod() - 1.0 < 0.0
     assert slow.loc[index[-1], "asset"] == 1.0
     assert regimes2.loc[index[-1], "asset"] == 0.0
+
+
+def test_637_table8_sharpe_uses_total_return_volatility():
+    index = pd.date_range("2000-01-31", periods=6, freq="ME")
+    excess = pd.Series([0.01, -0.02, 0.015, 0.005, -0.01, 0.02], index=index)
+    risk_free = pd.Series([0.0, 0.01, 0.02, 0.015, 0.005, 0.0], index=index)
+    total = excess + risk_free
+    expected = excess.mean() * np.sqrt(12.0) / total.std(ddof=1)
+    observed = annualized_sharpe(excess, total)
+    assert np.isclose(observed, expected)
+    assert not np.isclose(observed, annualized_sharpe(excess))
