@@ -4,8 +4,14 @@
 All signals are calculated at close t and held from t to t+1 using B.shift(1).
 These are independent proxies, not proprietary 42 Macro implementations.
 """
+import os
+import sys
+
 import numpy as np
 import pandas as pd
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, ROOT)
 
 from research.sandbox.run_42macro_kiss_backtest import download_prices
 from research.sandbox.sandbox_strategy_42macro_crowding import CrossAssetCrowdingProxy
