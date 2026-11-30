@@ -291,3 +291,27 @@ def test_normal_linear_covariance_view_matches_meucci_closed_form():
     )
     assert g @ posterior @ g.T == pytest.approx(target_covariance)
     assert np.linalg.eigvalsh(posterior).min() > 0
+
+
+
+def test_base_run_executes_entropy_pooling_close_signal_next_session():
+    dates = pd.bdate_range("2021-01-04", periods=5)
+    prices = pd.DataFrame(
+        {
+            "SPY": [100.0, 101.0, 102.0, 103.0, 104.0],
+            "QQQ": [100.0] * 5,
+            "IEF": [100.0] * 5,
+            "GLD": [100.0] * 5,
+            "DBC": [100.0] * 5,
+            "BIL": [100.0] * 5,
+        },
+        index=dates,
+    )
+    algo = EntropyPooling(mode="ep_prior", lookback=12)
+    algo.min_history_months = 0
+    algo.step = lambda x, last_b, history: pd.Series(
+        [1.0, 0.0, 0.0, 0.0, 0.0, 0.0], index=prices.columns
+    )
+    result = algo.run(prices, log_progress=False)
+    assert result.B.iloc[0]["SPY"] == pytest.approx(1.0)
+    assert result.r.iloc[1] == pytest.approx(1.01)
