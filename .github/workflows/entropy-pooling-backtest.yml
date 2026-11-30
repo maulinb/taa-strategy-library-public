@@ -1,0 +1,29 @@
+name: Entropy Pooling historical backtest
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [entropy-pooling-implementation]
+    paths:
+      - "research/sandbox/sandbox_strategy_entropy_pooling.py"
+      - "research/sandbox/run_entropy_pooling_backtest.py"
+      - ".github/workflows/entropy-pooling-backtest.yml"
+
+jobs:
+  historical-backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install backtest dependencies
+        run: pip install numpy pandas scipy tqdm cvxopt pandas_datareader statsmodels matplotlib
+      - name: Run timing-correct historical comparison
+        run: python -m research.sandbox.run_entropy_pooling_backtest
+      - name: Upload metrics
+        uses: actions/upload-artifact@v4
+        with:
+          name: entropy-pooling-historical-metrics
+          path: research/sandbox/results/entropy_pooling_backtest.csv
