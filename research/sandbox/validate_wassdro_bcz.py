@@ -134,6 +134,7 @@ def main():
     for base_mode in (
         "bcz_l2_rwpi_90",
         "bcz_l2_rwpi_95",
+        "bcz_l2_rwpi_top4_95",
         "bcz_l2_target10_control",
     ):
         if base_mode not in curves:
@@ -181,6 +182,7 @@ def main():
                 "alpha_bar": params.get("alpha_bar", np.nan),
                 "target_return_annual": params.get("target_return", np.nan),
                 "lookback_months": params.get("lookback_months", np.nan),
+                "momentum_top_n": params.get("momentum_top_n", np.nan),
                 "confidence": params.get("confidence", np.nan),
             }
             if name in results:
