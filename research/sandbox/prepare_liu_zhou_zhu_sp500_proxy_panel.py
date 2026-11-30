@@ -14,7 +14,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from research.sandbox.sandbox_strategy_liu_zhou_zhu_gp_sharpe import MA_WINDOWS
+from research.sandbox.sandbox_strategy_liu_zhou_zhu_gp_sharpe import (
+    MA_WINDOWS,
+    validate_point_in_time_panel,
+)
 
 
 def _ticker(value: object) -> str:
@@ -165,7 +168,8 @@ def build_sp500_proxy_panel(
     if not rows:
         raise ValueError("no complete S&P 500 proxy rows remain after lookback and membership filters")
     result = pd.concat(rows, ignore_index=True)
-    return result.sort_values(["date", "asset"]).reset_index(drop=True)
+    result = result.sort_values(["date", "asset"]).reset_index(drop=True)
+    return validate_point_in_time_panel(result)
 
 
 def load_and_build(
