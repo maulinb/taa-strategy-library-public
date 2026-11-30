@@ -76,8 +76,6 @@ import os
 
 import numpy as np
 import pandas as pd
-from scipy.optimize import minimize
-
 from algo import Algo
 from result import AlgoResult
 from data.ensure_cache import ensure_cache
