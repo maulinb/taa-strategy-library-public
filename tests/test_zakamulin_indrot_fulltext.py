@@ -277,4 +277,6 @@ def test_679_oos_path_diagnostic_uses_executed_one_month_lagged_weights():
     assert np.isclose(result.loc[index[2], "gross_exposure"], 1.0)
     assert np.isclose(result.loc[index[1], "cash_residual"], 1.0)
     assert np.isclose(result.loc[index[2], "cash_residual"], 0.0)
+    assert np.isclose(result.loc[index[2], "excess_return"], -0.011)
+    assert np.isclose(result.loc[index[2], "positive_industry_share"], 0.5)
     assert np.isclose(result.loc[index[2], "drawdown"], -0.01)
