@@ -8,6 +8,7 @@ from research.sandbox.sandbox_strategy_entropy_pooling import (
     EntropyPooling,
     entropy_pooling,
     entropy_pooling_views,
+    entropy_pooling_multiuser,
     pool_confidence,
     max_sharpe_weights,
     posterior_moments,
@@ -134,3 +135,25 @@ def test_dual_dimension_depends_on_views_not_scenario_count():
     assert posterior.shape == (2000,)
     assert diag["dual_dimension"] == 3
     assert np.allclose(posterior.sum(), 1.0)
+
+
+
+def test_multiuser_opinion_pooling_retains_unallocated_prior_confidence():
+    scenarios = np.array([[-0.2], [-0.1], [0.0], [0.1], [0.2]])
+    prior = np.full(5, 0.2)
+    posterior, diag = entropy_pooling_multiuser(
+        prior,
+        [
+            {"scenario_views": scenarios, "lower": np.array([0.05])},
+            {"scenario_views": -scenarios, "lower": np.array([0.04])},
+        ],
+        np.array([0.2, 0.25]),
+    )
+    assert posterior.sum() == pytest.approx(1.0)
+    assert diag["prior_confidence"] == pytest.approx(0.55)
+    assert np.allclose(
+        posterior,
+        0.55 * prior
+        + 0.20 * diag["user_diagnostics"][0]["full_confidence_probabilities"]
+        + 0.25 * diag["user_diagnostics"][1]["full_confidence_probabilities"],
+    )
