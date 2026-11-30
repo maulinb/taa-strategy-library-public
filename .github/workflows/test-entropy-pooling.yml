@@ -1,0 +1,28 @@
+name: Entropy Pooling sandbox tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "research/sandbox/sandbox_strategy_entropy_pooling.py"
+      - "tests/test_entropy_pooling.py"
+      - ".github/workflows/test-entropy-pooling.yml"
+  push:
+    branches: [entropy-pooling-implementation]
+    paths:
+      - "research/sandbox/sandbox_strategy_entropy_pooling.py"
+      - "tests/test_entropy_pooling.py"
+      - ".github/workflows/test-entropy-pooling.yml"
+
+jobs:
+  entropy-pooling:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install focused dependencies
+        run: pip install numpy pandas scipy pytest tqdm
+      - name: Run Entropy Pooling tests
+        run: python -m pytest tests/test_entropy_pooling.py -q
