@@ -103,13 +103,23 @@ def pull_bis_cbta():
     selected = selected[selected["iso2"].isin(G6_BIS)]
     dimension_filters = {
         "comp_method": {"B"},
-        "unit_measure": {"USD"},
-        "currency": {"_Z"},
         "transformation": {"B"},
     }
     for column, allowed in dimension_filters.items():
         if column in selected.columns:
             selected = selected[selected[column].astype(str).isin(allowed)]
+    if {"unit_measure", "currency"}.issubset(selected.columns):
+        us_series = (
+            selected["ref_area"].eq("US")
+            & selected["unit_measure"].eq("XDC")
+            & selected["currency"].eq("USD")
+        )
+        non_us_series = (
+            selected["ref_area"].isin(G6_BIS - {"US"})
+            & selected["unit_measure"].eq("USD")
+            & selected["currency"].eq("_Z")
+        )
+        selected = selected[us_series | non_us_series]
     if selected.empty and "series_key" in frame.columns:
         keys = frame["series_key"].astype(str).str.split(":")
         mask = keys.map(
