@@ -156,7 +156,11 @@ def test_politics_and_balance_of_payments_enforce_staleness_limits():
     ] = 2020
     ilo = make_ilo()
     ilo.loc[ilo["iso3"] == "AAA", "year"] = 2019
-    politics = build_politics(world_bank, ilo, current_year=2026).set_index("iso3")
+    politics = (
+        build_politics(world_bank, ilo, current_year=2026)
+        .set_index("iso3")
+        .reindex(["AAA", "BBB", "CCC"])
+    )
     assert pd.isna(politics.loc["AAA", "gini"])
     assert pd.isna(politics.loc["AAA", "prime_age_epr"])
     bop = build_four_horsemen_dashboard(
