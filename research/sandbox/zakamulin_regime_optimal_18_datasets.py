@@ -313,11 +313,9 @@ def per_asset_sharpe_ratios(
     rows = {}
     for name, decision_positions in positions.items():
         asset_excess = decision_positions.shift(1) * asset_excess_returns
-        asset_total = asset_excess.add(rf, axis=0)
         asset_excess = asset_excess.loc[oos_start:oos_end]
-        asset_total = asset_total.loc[oos_start:oos_end]
         rows[name] = {
-            asset: annualized_sharpe(asset_excess[asset], asset_total[asset])
+            asset: annualized_sharpe(asset_excess[asset])
             for asset in asset_excess.columns
         }
     return pd.DataFrame(rows).rename_axis("asset")
