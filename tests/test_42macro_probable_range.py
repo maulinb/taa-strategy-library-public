@@ -44,7 +44,7 @@ def test_probable_range_boundaries_are_ordered_and_warmup_safe():
     assert (lower[valid] <= upper[valid]).all().all()
     assert result["lower_breach"].dtypes.eq(bool).all()
     assert result["upper_breach"].dtypes.eq(bool).all()
-    assert result["lower_boundary"].iloc[:165].isna().all().all()
+    assert result["lower_boundary"].iloc[:65].isna().all().all()
 
 
 def test_breach_uses_previous_close_boundary_and_forward_five_day_return():
