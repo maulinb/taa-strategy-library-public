@@ -8,10 +8,12 @@ import numpy as np
 import pandas as pd
 
 from research.sandbox.run_42macro_kiss_backtest import download_prices
-from research.sandbox.sandbox_strategy_42macro_vams import VAMSIndependentProxy
-from research.sandbox.sandbox_strategy_42macro_risk_matrix import GlobalMacroRiskMatrixProxy
-from research.sandbox.sandbox_strategy_42macro_dispersion import CrossAssetDispersionProxy
 from research.sandbox.sandbox_strategy_42macro_crowding import CrossAssetCrowdingProxy
+from research.sandbox.sandbox_strategy_42macro_dispersion import CrossAssetDispersionProxy
+from research.sandbox.sandbox_strategy_42macro_risk_matrix import (
+    GlobalMacroRiskMatrixProxy,
+)
+from research.sandbox.sandbox_strategy_42macro_vams import VAMSIndependentProxy
 
 FEE_BPS = 10.0
 
@@ -54,12 +56,13 @@ def evaluate(name, algo, prices, risky_assets, cash="USFR"):
     print(f"PERIOD={daily.index[0].date()} to {daily.index[-1].date()}")
     print(f"OBSERVATIONS={len(daily)}")
     print(f"NET_10BP={metrics}")
+    active_days = int((result.B.diff().abs().sum(axis=1) > 1e-10).sum())
     print(
         "EXPOSURE="
         f"mean_risky:{risky_exposure.mean():.4f},"
         f"median_risky:{risky_exposure.median():.4f},"
         f"cash_mean:{result.B[cash].mean():.4f},"
-        f"active_days:{int((result.B.diff().abs().sum(axis=1) > 1e-10).sum())}"
+        f"active_days:{active_days}"
     )
     # Same-universe equal-weight risky benchmark and cash benchmark.
     ew_daily = returns[risky_assets].mean(axis=1)
