@@ -206,3 +206,6 @@ The GP ensemble had the lowest drawdown of these simple diagnostics but did not 
 
 
 The covariance-implied ER helper is a diagnostic cross-sectional score, not a replacement for the GP portfolio optimizer. It computes `Sigma_hat @ w` using only daily excess returns available on or before each formation date; a regression test verifies that adding future daily observations does not change prior scores.
+
+
+The S&P 500 proxy runner is also wired to construct daily excess returns from Yahoo adjusted closes less French daily RF, then compute Appendix A.2.2 implied-ER decile spreads for 63/126/252-day covariance windows and the identity-matrix baseline. The end-to-end proxy workflow is pending; no ER proxy metrics are claimed yet.
