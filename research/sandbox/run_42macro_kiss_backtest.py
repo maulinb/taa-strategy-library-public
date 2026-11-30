@@ -33,7 +33,8 @@ def extract_close_series(raw, ticker):
     else:
         if "Close" not in raw.columns:
             raise RuntimeError(f"Yahoo returned no Close column for {ticker}")
-        if isinstance(close, pd.DataFrame):
+        close = raw["Close"]
+    if isinstance(close, pd.DataFrame):
         if ticker in close.columns:
             close = close[ticker]
         elif len(close.columns) == 1:
@@ -43,7 +44,6 @@ def extract_close_series(raw, ticker):
     close = pd.to_numeric(close, errors="coerce").dropna()
     close.name = ticker
     return close
-
 
 def download_prices():
     """Download sequentially to avoid yfinance's shared SQLite cache lock."""
