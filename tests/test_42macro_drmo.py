@@ -33,7 +33,8 @@ def make_prices(n=900):
 def test_empirical_lower_range_is_warmup_safe_and_uses_past_only():
     r = pd.Series(np.sin(np.arange(700) / 11) * 0.01)
     lower = empirical_lower_range(r, lookback=100, horizon=5, quantile=0.05)
-    assert lower.iloc[:105].isna().all()
+    assert lower.iloc[:104].isna().all()
+    assert pd.notna(lower.iloc[104])
     changed = r.copy()
     changed.iloc[600:] *= -5
     lower_changed = empirical_lower_range(changed, lookback=100, horizon=5, quantile=0.05)
