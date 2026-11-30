@@ -119,3 +119,14 @@ These are gross, short-sample S&P 500 proxy figures—not CRSP replication resul
 
 - `46442826766` — sparse-checkout focused workflow also passed **23/23 tests**. This confirms the workflow can run from the minimal source/test subset, not just a full repository checkout.
 - Baseline diagnostic runner update `1b6bfb0` adds simple size, reversal, momentum, and MA decile-spread comparisons; workflow 46443350089 is queued.
+
+
+## 2023 AEA version and all-stock GP extension — 2026-11-30
+
+- Retrieved the 58-page 2023 AEA conference PDF, which includes the Internet Appendix. This resolves the earlier missing-appendix blocker for the all-stock objective: https://www.aeaweb.org/conference/2024/program/paper/A7Fhha3r. The current July 2026 SSRN full PDF remains inaccessible; do not assume later revision details beyond the accessible 2023 source.
+- Updated the main spread-GP sample endpoint from 2019-12 to 2021-12, matching the 2023 AEA version. Its OOS reference is mean 1.53%/month, volatility 4.38%, Sharpe 1.21, MDD 22.56% for 1991-2021. The 2020 conference version had the earlier 1991-2019 endpoint and different results.
+- Implemented `research/sandbox/sandbox_strategy_liu_zhou_zhu_gp_allstock.py`: GP maps the same 15 features to signed stock weights, normalizes by sum(abs(raw weights)) to unit gross exposure, and maximizes Sharpe of monthly portfolio excess returns. Default Appendix A config Pop=200, Gen=10, five runs, top-five ensemble; weights/returns can be reported at 50% gross exposure. Added validation generation grid {10,20,40}.
+- Added tests for gross-weight normalization, excess-return objective, no market-cap requirement, Appendix A grid, and chronology. The focused workflow is rerunning with the expanded suite.
+- Added optional monthly RF input to the CRSP panel builder, producing next-month excess-return labels for all-stock GP. CRSP daily extract now requires SICCD and excludes SICCD 6798 REITs and missing SIC classifications, in addition to exchange/share-code and $5 filters.
+- Added French FF3 monthly RF to the S&P 500 proxy panel and created an all-stock proxy runner/workflow. It uses the same short train/validation/OOS windows and reduced Pop=100/Gen=10/two-run config; results are pending.
+- Appendix A also derives an implied expected-return score ER = Sigma_hat * w using trailing daily covariance over 3/6/12 months. That covariance-based score is not yet implemented; it remains a separate follow-up after the all-stock GP portfolio is tested.
