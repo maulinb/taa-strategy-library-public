@@ -12,7 +12,7 @@ from data.ensure_cache import ensure_cache
 from research.sandbox.zakamulin_size_premium_forecast import (
     INITIAL_ESTIMATION_MONTHS,
     PAPER_PREDICTORS,
-    active_size_decile_returns,
+    active_size_decile_backtest,
     recursive_aic_forecasts,
 )
 
@@ -22,6 +22,7 @@ RESULTS_DIR = Path(__file__).resolve().parent / "results"
 SAMPLE_START = "1927-01-31"
 SAMPLE_END = "2010-12-31"
 OOS_START = "1947-01-31"
+ROUND_TRIP_COST_PCT = 0.5
 
 
 def _month_end_index(frame: pd.DataFrame) -> pd.DataFrame:
@@ -101,9 +102,16 @@ def build_predictor_panel(
 
 
 def forecast_diagnostics(forecasts: pd.DataFrame) -> pd.DataFrame:
-    frame = forecasts.dropna(subset=["forecast_smb", "actual_smb"])
+    frame = forecasts.dropna(
+        subset=["forecast_smb", "historical_mean_forecast", "actual_smb"]
+    )
     error = frame["actual_smb"] - frame["forecast_smb"]
-    variance = float(((frame["actual_smb"] - frame["actual_smb"].mean()) ** 2).sum())
+    historical_error = frame["actual_smb"] - frame["historical_mean_forecast"]
+    msfe_predictive = float(np.mean(np.square(error)))
+    msfe_historical = float(np.mean(np.square(historical_error)))
+    variance = float(
+        ((frame["actual_smb"] - frame["actual_smb"].mean()) ** 2).sum()
+    )
     return pd.DataFrame(
         [
             {
@@ -111,13 +119,27 @@ def forecast_diagnostics(forecasts: pd.DataFrame) -> pd.DataFrame:
                 "forecast_end": str(frame.index[-1].date()),
                 "observations": int(len(frame)),
                 "correlation": float(frame["forecast_smb"].corr(frame["actual_smb"])),
-                "rmse": float(np.sqrt(np.mean(np.square(error)))),
+                "rmse": float(np.sqrt(msfe_predictive)),
                 "mae": float(np.mean(np.abs(error))),
                 "directional_accuracy": float(
                     np.mean(np.sign(frame["forecast_smb"]) == np.sign(frame["actual_smb"]))
                 ),
-                "r_squared": float(
-                    1.0 - np.square(error).sum() / variance if variance > 0 else np.nan
+                "msfe_predictive": msfe_predictive,
+                "msfe_historical_mean": msfe_historical,
+                "msfe_ratio_restricted_to_unrestricted": (
+                    msfe_historical / msfe_predictive
+                    if msfe_predictive > 0.0
+                    else float("inf")
+                ),
+                "oos_r_squared_vs_historical_mean": (
+                    1.0 - msfe_predictive / msfe_historical
+                    if msfe_historical > 0.0
+                    else np.nan
+                ),
+                "r_squared_vs_sample_mean": (
+                    1.0 - np.square(error).sum() / variance
+                    if variance > 0.0
+                    else np.nan
                 ),
                 "initial_estimation_months": INITIAL_ESTIMATION_MONTHS,
                 "predictor_count": len(PAPER_PREDICTORS),
@@ -147,8 +169,8 @@ def _performance_row(
         "annualized_excess_return": float(excess.mean() * 12.0 * 100.0),
         "annualized_volatility": volatility * 100.0,
         "annualized_sharpe": (
-            float(excess.mean() * np.sqrt(12.0) / returns.std(ddof=1))
-            if returns.std(ddof=1) > 0.0
+            float(excess.mean() * np.sqrt(12.0) / excess.std(ddof=1))
+            if excess.std(ddof=1) > 0.0
             else float("nan")
         ),
         "cagr": float((wealth.iloc[-1] ** (1.0 / years) - 1.0) * 100.0),
@@ -157,7 +179,14 @@ def _performance_row(
     }
 
 
-def run_replication() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+def run_replication() -> tuple[
+    pd.DataFrame,
+    pd.DataFrame,
+    pd.DataFrame,
+    pd.DataFrame,
+    pd.DataFrame,
+    pd.DataFrame,
+]:
     smb, raw_predictors, size_deciles, rf = load_monthly_sources()
     predictors = build_predictor_panel(smb, raw_predictors)
     target = smb.reindex(predictors.index)
@@ -166,15 +195,31 @@ def run_replication() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.Data
         target,
         initial_window=INITIAL_ESTIMATION_MONTHS,
     )
-    active = active_size_decile_returns(forecasts, size_deciles)
-    active = active.loc[OOS_START:SAMPLE_END]
-    performance = [
-        _performance_row(active[name], rf, name)
-        for name in active.columns
-    ]
+    gross_active, net_active, switch_costs = active_size_decile_backtest(
+        forecasts,
+        size_deciles,
+        round_trip_cost=ROUND_TRIP_COST_PCT,
+    )
+    gross_active = gross_active.loc[OOS_START:SAMPLE_END]
+    net_active = net_active.loc[OOS_START:SAMPLE_END]
+    switch_costs = switch_costs.loc[OOS_START:SAMPLE_END]
+
+    performance = []
+    for name in gross_active.columns:
+        gross_row = _performance_row(gross_active[name], rf, f"{name}_gross")
+        net_row = _performance_row(net_active[name], rf, f"{name}_net")
+        switch_count = int((switch_costs[name] > 0.0).sum())
+        gross_row["switch_count"] = switch_count
+        net_row["switch_count"] = switch_count
+        net_row["round_trip_cost_pct"] = ROUND_TRIP_COST_PCT
+        performance.extend([gross_row, net_row])
     for name in [f"S{i}" for i in range(1, 6)] + ["S10"]:
         performance.append(
-            _performance_row(size_deciles.loc[OOS_START:SAMPLE_END, name], rf, f"buy_hold_{name}")
+            _performance_row(
+                size_deciles.loc[OOS_START:SAMPLE_END, name],
+                rf,
+                f"buy_hold_{name}",
+            )
         )
     performance_frame = pd.DataFrame(performance)
     model_frequency = (
@@ -195,36 +240,56 @@ def run_replication() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.Data
                 "last_oos_forecast": str(forecasts.index[-1].date()),
                 "predictor_count": len(PAPER_PREDICTORS),
                 "predictors": ",".join(PAPER_PREDICTORS),
-                "mkt_definition": "French size portfolio Hi 20 value-weighted total return",
-                "yld_definition": "12-month sum of Hi 20 total minus ex-dividend returns",
-                "tbl_definition": "French FF3 one-month RF return (percent)",
-                "trm_definition": "Shiller long-term government bond Rate minus French RF",
-                "def_definition": "FRED BAA minus AAA",
+                "model_selection": "expanding recursive AIC across all 2^9 subsets",
+                "mkt_definition": "French value-weighted Hi 20 top market-cap quintile total return",
+                "yld_definition": "12-month moving sum of Hi 20 total minus ex-dividend returns",
+                "tbl_definition": "French FF3 one-month RF return proxy for Ibbotson T-bill return",
+                "trm_definition": "Shiller long-term government bond Rate minus French RF; proxy for paper 30-year yield spread",
+                "def_definition": "FRED Moody's BAA minus AAA",
                 "inf_definition": "Shiller CPI month-over-month percent change",
+                "round_trip_cost_pct": ROUND_TRIP_COST_PCT,
+                "cost_method": "0.5 percentage points on each full S_i-to-S10 or S10-to-S_i switch; no initial entry charge",
                 "training_months": INITIAL_ESTIMATION_MONTHS,
                 "oos_observations": len(forecasts),
             }
         ]
     )
-    return forecasts, active, performance_frame, pd.concat(
-        [audit.assign(record_type="source_audit"), forecast_diagnostics(forecasts).assign(record_type="forecast_metrics")],
-        ignore_index=True,
+    return (
+        forecasts,
+        gross_active,
+        net_active,
+        switch_costs,
+        performance_frame,
+        pd.concat(
+            [
+                audit.assign(record_type="source_audit"),
+                forecast_diagnostics(forecasts).assign(record_type="forecast_metrics"),
+            ],
+            ignore_index=True,
+        ),
     )
+
 
 
 def main() -> None:
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    forecasts, active, performance, audit = run_replication()
+    forecasts, gross_active, net_active, switch_costs, performance, audit = run_replication()
     forecasts.to_csv(RESULTS_DIR / "zakamulin_1951931_smb_forecasts.csv")
-    active.to_csv(RESULTS_DIR / "zakamulin_1951931_active_returns.csv")
+    gross_active.to_csv(RESULTS_DIR / "zakamulin_1951931_active_returns.csv")
+    net_active.to_csv(RESULTS_DIR / "zakamulin_1951931_active_returns_net.csv")
+    switch_costs.to_csv(RESULTS_DIR / "zakamulin_1951931_active_switch_costs.csv")
     performance.to_csv(RESULTS_DIR / "zakamulin_1951931_active_performance.csv", index=False)
     audit.to_csv(RESULTS_DIR / "zakamulin_1951931_predictor_audit.csv", index=False)
     forecasts["selected_predictors"].value_counts().rename_axis(
         "selected_predictors"
     ).to_csv(RESULTS_DIR / "zakamulin_1951931_model_selection_frequency.csv")
     print("1951931 recursive monthly SMB forecast diagnostics")
-    print(forecast_diagnostics(forecasts).to_string(index=False, float_format=lambda value: f"{value:.4f}"))
-    print("Active size-decile portfolio results")
+    print(
+        forecast_diagnostics(forecasts).to_string(
+            index=False, float_format=lambda value: f"{value:.4f}"
+        )
+    )
+    print("Gross and 0.5% round-trip-cost active size-decile portfolio results")
     print(performance.to_string(index=False, float_format=lambda value: f"{value:.4f}"))
 
 
