@@ -11,19 +11,21 @@ def _proxy_inputs():
     dates = pd.bdate_range("2015-01-01", "2021-03-31")
     raw = pd.DataFrame({
         ("Close", "AAA"): 10.0 * (1.001 ** np.arange(len(dates))),
-        ("Close", "BBB"): 3.0 * (1.001 ** np.arange(len(dates))),
+        ("Close", "BBB"): 12.0 * (1.001 ** np.arange(len(dates))),
+        ("Close", "CCC"): 3.0 * (1.001 ** np.arange(len(dates))),
     }, index=dates)
     raw.columns = pd.MultiIndex.from_tuples(raw.columns)
     total_return = pd.DataFrame({
         "AAA": 10.0 * (1.001 ** np.arange(len(dates))),
-        "BBB": 3.0 * (1.001 ** np.arange(len(dates))),
+        "BBB": 12.0 * (1.001 ** np.arange(len(dates))),
+        "CCC": 3.0 * (1.001 ** np.arange(len(dates))),
     }, index=dates)
     share_dates = pd.date_range("2015-01-31", "2021-03-31", freq="ME")
-    shares = pd.DataFrame({"AAA": 100.0, "BBB": 100.0}, index=share_dates)
+    shares = pd.DataFrame({"AAA": 100.0, "BBB": 100.0, "CCC": 100.0}, index=share_dates)
     membership = pd.DataFrame({
-        "ticker": ["AAA", "BBB"],
-        "date_added": ["2010-01-01", "2010-01-01"],
-        "date_removed": [None, "2020-06-30"],
+        "ticker": ["AAA", "BBB", "CCC"],
+        "date_added": ["2010-01-01", "2010-01-01", "2010-01-01"],
+        "date_removed": [None, "2020-06-30", None],
     })
     return raw, total_return, pd.DataFrame(index=dates), shares, membership
 
@@ -35,7 +37,10 @@ def test_sp500_proxy_builder_uses_pit_membership_and_next_month_labels():
         start_date="2020-01-01", end_date="2021-03-31",
         ma_windows=(2, 3),
     )
-    assert set(panel["asset"]) == {"AAA"}
+    assert set(panel["asset"]) == {"AAA", "BBB"}
+    assert "CCC" not in set(panel["asset"])
+    b_dates = pd.to_datetime(panel.loc[panel["asset"] == "BBB", "date"])
+    assert b_dates.max() < pd.Timestamp("2020-06-30")
     assert panel["date"].min() >= pd.Timestamp("2020-01-01")
     assert (pd.to_datetime(panel["feature_asof_date"]) <= panel["date"]).all()
     assert (pd.to_datetime(panel["return_period_end"]) > panel["date"]).all()
@@ -46,7 +51,7 @@ def test_sp500_proxy_builder_rejects_missing_raw_close_field():
     raw, total_return, removed, shares, membership = _proxy_inputs()
     with pytest.raises(ValueError, match="Close"):
         build_sp500_proxy_panel(
-            raw.drop(columns=[("Close", "AAA")]),
+            raw.drop(columns=list(raw.columns)),
             total_return, removed, shares, membership,
             ma_windows=(2, 3),
         )
