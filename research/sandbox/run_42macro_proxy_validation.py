@@ -24,6 +24,10 @@ from research.sandbox.sandbox_strategy_42macro_dispersion import (
 )
 from research.sandbox.sandbox_strategy_42macro_drmo import DrMoIndependentProxy
 from research.sandbox.sandbox_strategy_42macro_kiss import KISSIndependentProxy
+from research.sandbox.sandbox_strategy_42macro_macro_weather import (
+    MacroWeatherIndependentProxy,
+    build_macro_weather_components,
+)
 from research.sandbox.sandbox_strategy_42macro_positioning import (
     PositioningIndependentProxy,
     build_positioning_indicators,
@@ -207,6 +211,29 @@ def main():
         ),
         prices[["SPY", "QQQ", "USFR"]],
         ["SPY", "QQQ"],
+    )
+    weather_path = os.path.join(ROOT, "data", "42macro_weather_macro.csv")
+    if not os.path.exists(weather_path):
+        subprocess.run(
+            [
+                sys.executable,
+                os.path.join(ROOT, "data", "pull_42macro_weather_macro.py"),
+                "--force",
+            ],
+            cwd=ROOT,
+            check=True,
+        )
+    weather_macro = pd.read_csv(weather_path, index_col=0, parse_dates=True)
+    weather_components = build_macro_weather_components(
+        weather_macro, prices, aaii_sentiment=aaii
+    )
+    evaluate(
+        "Macro Weather ten-component public-data independent proxy",
+        MacroWeatherIndependentProxy.from_registry(
+            macro_weather_components=weather_components
+        ),
+        prices[["SPY", "TLT", "UUP", "DBC", "BTC-USD", "USFR"]],
+        ["SPY", "TLT", "UUP", "DBC", "BTC-USD"],
     )
     evaluate(
         "VAMS independent proxy",
