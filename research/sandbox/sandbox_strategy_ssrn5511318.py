@@ -161,6 +161,18 @@ def daily_excess_log_returns(panel: pd.DataFrame) -> pd.Series:
     return (market_log - rf_log).rename("excess_log")
 
 
+def daily_total_log_returns(panel: pd.DataFrame) -> pd.Series:
+    """Daily log total return on the S&P 500 price index."""
+    data = _validate_daily_panel(panel)
+    return np.log(data["SP500"] / data["SP500"].shift(1)).rename("market_log")
+
+
+def daily_log_risk_free_returns(panel: pd.DataFrame) -> pd.Series:
+    """Daily log return on the risk-free sleeve."""
+    data = _validate_daily_panel(panel)
+    return np.log1p(data["RF"]).rename("rf_log")
+
+
 def _monthly_inputs(
     excess_log: pd.Series,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, pd.PeriodIndex]:
@@ -483,13 +495,17 @@ def walk_forward_weights(
 
 def performance(
     monthly_excess_log_returns: pd.Series,
-    daily_excess_log_returns: pd.Series | None = None,
+    daily_total_log_returns: pd.Series | None = None,
 ) -> dict[str, float]:
-    """Annualized moments from monthly returns; max drawdown from daily excess wealth."""
+    """Annualized excess moments; maximum drawdown from daily total-return wealth."""
     r = pd.Series(monthly_excess_log_returns).dropna().astype(float)
     if len(r) < 2 or r.std(ddof=1) <= 0:
         return {"mean_ann": np.nan, "vol_ann": np.nan, "sharpe": np.nan, "maxdd": np.nan}
-    daily = r if daily_excess_log_returns is None else pd.Series(daily_excess_log_returns).dropna().astype(float)
+    daily = (
+        r
+        if daily_total_log_returns is None
+        else pd.Series(daily_total_log_returns).dropna().astype(float)
+    )
     wealth = np.exp(daily.cumsum())
     peak = wealth.cummax().clip(lower=1.0)
     return {
@@ -613,9 +629,13 @@ def main():
         )
     oos_start, oos_end = "1971-01-01", "2023-12-31"
     market_daily = daily_excess_log_returns(panel)
+    market_total_daily = daily_total_log_returns(panel)
+    risk_free_daily = daily_log_risk_free_returns(panel).reindex(market_daily.index)
     market_monthly = market_daily.groupby(market_daily.index.to_period("M")).sum()
     market = market_monthly.loc[oos_start:oos_end]
-    market_stats = performance(market, market_daily.loc[oos_start:oos_end])
+    market_stats = performance(
+        market, market_total_daily.loc[oos_start:oos_end]
+    )
     print(
         f"market         mean={market_stats['mean_ann']:.2%} vol={market_stats['vol_ann']:.2%} "
         f"Sharpe={market_stats['sharpe']:.3f} MaxDD={market_stats['maxdd']:.2%}"
@@ -630,6 +650,8 @@ def main():
         # at that same close; the base Algo runner supplies the causal version.
         paper_exact_daily = weights["SP500"] * market_daily
         causal_daily = weights["SP500"].shift(1) * market_daily
+        paper_total_daily = risk_free_daily + paper_exact_daily
+        causal_total_daily = risk_free_daily + causal_daily
         paper_monthly = paper_exact_daily.groupby(
             paper_exact_daily.index.to_period("M")
         ).sum()
@@ -639,10 +661,10 @@ def main():
         paper_window = paper_monthly.loc[oos_start:oos_end]
         causal_window = causal_monthly.loc[oos_start:oos_end]
         paper_stats = performance(
-            paper_window, paper_exact_daily.loc[oos_start:oos_end]
+            paper_window, paper_total_daily.loc[oos_start:oos_end]
         )
         causal_stats = performance(
-            causal_window, causal_daily.loc[oos_start:oos_end]
+            causal_window, causal_total_daily.loc[oos_start:oos_end]
         )
         print(
             f"{mode:14s} PAPER_EXACT mean={paper_stats['mean_ann']:.2%} "
