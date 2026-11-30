@@ -41,9 +41,7 @@ def select_aic_model(
             )
             if nobs <= design.shape[1] + 1:
                 continue
-            coefficients, _, rank, _ = np.linalg.lstsq(
-                design, y.to_numpy(), rcond=None
-            )
+            coefficients, _, rank, _ = np.linalg.lstsq(design, y.to_numpy(), rcond=None)
             if rank < design.shape[1]:
                 continue
             residuals = y.to_numpy() - design @ coefficients
@@ -155,9 +153,7 @@ def active_size_decile_returns(
     active = {}
     forecast_available = forecast.notna()
     for decile in small_deciles:
-        switched = size_decile_returns[decile].where(
-            forecast > 0.0, size_decile_returns[large_decile]
-        )
+        switched = size_decile_returns[decile].where(forecast > 0.0, size_decile_returns[large_decile])
         active[f"{decile}_switch"] = switched.where(forecast_available)
     return pd.DataFrame(active, index=size_decile_returns.index)
 
@@ -189,11 +185,7 @@ def active_size_decile_backtest(
     forecast = forecasts["forecast_smb"].reindex(size_decile_returns.index)
     target_small = forecast.gt(0.0).where(forecast.notna())
     previous_target = target_small.shift(1)
-    switched = (
-        target_small.ne(previous_target)
-        & target_small.notna()
-        & previous_target.notna()
-    )
+    switched = target_small.ne(previous_target) & target_small.notna() & previous_target.notna()
     costs = pd.DataFrame(index=size_decile_returns.index)
     net = pd.DataFrame(index=size_decile_returns.index)
     for decile in small_deciles:
