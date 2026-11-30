@@ -114,7 +114,6 @@ def test_strategy_rebalances_only_at_actual_month_end():
     assert np.all(changed.to_numpy() >= -1e-9)
 
 
-
 def test_dual_solver_handles_nonlinear_views_and_two_sided_bounds():
     # The first view is nonlinear in the underlying return scenario.
     scenarios = np.array([[-0.20], [-0.10], [0.00], [0.10], [0.20]])
@@ -157,7 +156,6 @@ def test_dual_dimension_depends_on_views_not_scenario_count():
     assert np.allclose(posterior.sum(), 1.0)
 
 
-
 def test_multiuser_opinion_pooling_retains_unallocated_prior_confidence():
     scenarios = np.array([[-0.2], [-0.1], [0.0], [0.1], [0.2]])
     prior = np.full(5, 0.2)
@@ -179,14 +177,12 @@ def test_multiuser_opinion_pooling_retains_unallocated_prior_confidence():
     )
 
 
-
 def test_dual_solver_handles_exact_expectation_equality():
     scenarios = np.array([[-0.2], [-0.1], [0.0], [0.1], [0.2]])
     target = 0.04
     posterior, diag = entropy_pooling_views(scenarios, lower=np.array([target]), upper=np.array([target]))
     assert posterior @ scenarios[:, 0] == pytest.approx(target, abs=2e-6)
     assert diag["kl_divergence"] > 0
-
 
 
 def test_mean_cvar_allocator_is_feasible_and_long_only():
@@ -206,7 +202,6 @@ def test_mean_cvar_allocator_is_feasible_and_long_only():
     assert np.all(weights <= 0.60 + 1e-8)
 
 
-
 def test_quantile_median_view_uses_scenario_probability_mass():
     values = np.array([0.0, 0.1, 0.2, 0.3, 0.4, 0.5])
     feature, lower, upper = quantile_threshold_view(values, 0.3, quantile=0.5, direction="above")
@@ -221,7 +216,6 @@ def test_ranking_view_encodes_expected_ordering():
     feature, lower, upper = ranking_view(left, right)
     posterior, _ = entropy_pooling_views(feature, lower=np.array([lower]), upper=np.array([upper]))
     assert posterior @ (left - right) >= -2e-6
-
 
 
 def test_volatility_moment_view_matches_paper_second_moment_encoding():
@@ -246,7 +240,6 @@ def test_tail_dependence_view_constrains_joint_copula_tail_mass():
     assert posterior @ feature >= 0.4 - 2e-6
 
 
-
 def test_normal_linear_mean_view_matches_meucci_closed_form():
     mean = np.array([0.04, 0.02])
     covariance = np.array([[0.04, 0.01], [0.01, 0.09]])
@@ -259,7 +252,6 @@ def test_normal_linear_mean_view_matches_meucci_closed_form():
     assert np.allclose(posterior_cov, covariance)
 
 
-
 def test_normal_linear_covariance_view_matches_meucci_closed_form():
     covariance = np.array([[0.04, 0.01], [0.01, 0.09]])
     g = np.array([[1.0, -1.0]])
@@ -267,7 +259,6 @@ def test_normal_linear_covariance_view_matches_meucci_closed_form():
     posterior = normal_linear_covariance_posterior(covariance, g, target_covariance)
     assert g @ posterior @ g.T == pytest.approx(target_covariance)
     assert np.linalg.eigvalsh(posterior).min() > 0
-
 
 
 def test_base_run_executes_entropy_pooling_close_signal_next_session():
@@ -291,7 +282,6 @@ def test_base_run_executes_entropy_pooling_close_signal_next_session():
     assert result.r.iloc[1] == pytest.approx(1.01)
 
 
-
 def test_per_view_confidence_matches_meucci_subset_probabilities():
     scenarios = np.array([-0.2, -0.1, 0.0, 0.1, 0.2])
     view_panel = np.column_stack([scenarios, scenarios**2])
@@ -307,7 +297,6 @@ def test_per_view_confidence_matches_meucci_subset_probabilities():
     assert diag["subset_confidences"][(1,)] == pytest.approx(0.20)
     assert diag["subset_confidences"][()] == pytest.approx(0.70)
     assert np.allclose(posterior, expected)
-
 
 
 def test_multiuser_view_specific_confidence_uses_user_times_view_confidence():
