@@ -388,3 +388,15 @@ for each trading day t (t = 0, 1, 2, ...):
         last_rebalance = t
     emit w
 ```
+
+
+## 14. BestFolio Weird Portfolio (Value Stock Geek)
+
+The two BestFolio cards are separate static modes in `lazy_portfolios.py`:
+
+- Six-fund default: IJS 20%, SCZ 20%, VNQ 10%, VNQI 10%, TLT 20%, GLDM 20%.
+- Five-fund variation: IJS 20%, SCZ 20%, VNQ 20%, TLT 20%, GLDM 20%.
+
+Both rebalance annually (252 trading sessions) using `LazyPortfolioAlgo`: holdings drift with daily total returns between periodic resets. The algorithm records the current day's allocation before calculating the next allocation, so a reset computed at the 252-session boundary is effective on the following session. Regression coverage checks both exact allocations and the drift/reset boundary.
+
+**Data and result limits:** the local ETF-only panel starts at GLDM inception (2018-06-26); it does not reproduce BestFolio's 1973 proxy-chain history. The source's six-fund result is 10.8% CAGR / 0.59 Sharpe / -36.0% MaxDD through 2026-10-26, with 10bp one-way transaction costs (stress-scaled). The repository's reported ETF-only figures (six-fund 7.11% CAGR / 0.697 Sharpe / -26.35% MaxDD; five-fund 7.73% / 0.738 / -25.82%, 2018-06-26 to 2026-10-26) are a different, shorter sample. These local runner figures use its own Sharpe convention (CAGR/volatility) and no transaction-cost deduction; they are not directly comparable to the published figures. Fees remain opt-in, not silently imposed by the generic lazy-portfolio engine.
