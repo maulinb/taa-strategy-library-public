@@ -19,27 +19,62 @@ sys.path.insert(0, ROOT)
 from research.sandbox.sandbox_strategy_42macro_kiss import KISSIndependentProxy
 
 
+def extract_close_series(raw, ticker):
+    """Normalize one yfinance response to a named adjusted-close series."""
+    if raw is None or raw.empty or "Close" not in raw.columns.get_level_values(0) if isinstance(raw.columns, pd.MultiIndex) else raw is None or raw.empty or "Close" not in raw.columns:
+        raise RuntimeError(f"Yahoo returned no Close column for {ticker}")
+    close = raw["Close"]
+    if isinstance(close, pd.DataFrame):
+        if ticker in close.columns:
+            close = close[ticker]
+        elif len(close.columns) == 1:
+            close = close.iloc[:, 0]
+        else:
+            raise RuntimeError(f"Ambiguous Close columns for {ticker}: {list(close.columns)}")
+    close = pd.to_numeric(close, errors="coerce").dropna()
+    close.name = ticker
+    return close
+
+
 def download_prices():
+    """Download sequentially to avoid yfinance's shared SQLite cache lock."""
     tickers = ["VT", "GLDM", "BTC-USD", "USFR"]
-    raw = yf.download(
-        tickers,
-        start="2018-06-01",
-        auto_adjust=True,
-        progress=False,
-        threads=True,
-    )
-    if raw.empty:
-        raise RuntimeError("Yahoo returned no ETF price data")
-    if isinstance(raw.columns, pd.MultiIndex):
-        prices = raw["Close"].copy()
-    else:
-        prices = raw[["Close"]].rename(columns={"Close": tickers[0]})
-    prices = prices.reindex(columns=tickers).dropna(how="any")
+    series = {}
+    errors = {}
+    for ticker in tickers:
+        last_error = None
+        for attempt in range(3):
+            try:
+                raw = yf.download(
+                    ticker,
+                    start="2018-06-01",
+                    auto_adjust=True,
+                    progress=False,
+                    threads=False,
+                    timeout=45,
+                )
+                close = extract_close_series(raw, ticker)
+                if len(close) < 260:
+                    raise RuntimeError(f"Only {len(close)} observations for {ticker}")
+                series[ticker] = close
+                break
+            except Exception as exc:
+                last_error = exc
+                if attempt < 2:
+                    import time
+                    delay = 2 ** (attempt + 1)
+                    print(f"[prices] {ticker} attempt {attempt + 1} failed: {exc}; retrying in {delay}s", flush=True)
+                    time.sleep(delay)
+        else:
+            errors[ticker] = str(last_error)
+    if errors:
+        raise RuntimeError(f"Unable to download required price history: {errors}")
+    prices = pd.concat(series.values(), axis=1).reindex(columns=tickers).dropna(how="any")
     prices.index = pd.to_datetime(prices.index).tz_localize(None)
     if prices.empty or len(prices) < 260:
-        raise RuntimeError(f"Insufficient common ETF history: {prices.shape}")
+        coverage = {k: (v.index.min().date(), v.index.max().date(), len(v)) for k, v in series.items()}
+        raise RuntimeError(f"Insufficient common ETF history: {prices.shape}; individual coverage={coverage}")
     return prices.sort_index()
-
 
 def main():
     os.environ["TAA_OFFLINE"] = "0"
