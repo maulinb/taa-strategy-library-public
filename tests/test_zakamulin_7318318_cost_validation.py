@@ -42,3 +42,35 @@ def test_cost_validation_sharpe_uses_total_return_volatility():
     result = _metrics(total, rf)
     expected = (total - rf).mean() * 12.0 / (total.std(ddof=1) * np.sqrt(12.0))
     assert np.isclose(result["Sharpe"], expected)
+
+
+def test_turnover_fails_closed_when_a_held_asset_return_is_missing():
+    index = pd.date_range("2020-01-31", periods=2, freq="ME")
+    target = pd.DataFrame(
+        [[0.5, 0.5, 0.0], [0.5, 0.5, 0.0]],
+        index=index, columns=["A", "B", "CASH"],
+    )
+    relatives = pd.DataFrame(
+        [[1.0, 1.0, 1.0], [np.nan, 1.0, 1.0]],
+        index=index, columns=target.columns,
+    )
+    try:
+        drift_aware_one_way_turnover(target, relatives)
+    except ValueError as exc:
+        assert "held assets" in str(exc)
+    else:
+        raise AssertionError("Missing held-asset return must not be silently skipped")
+
+
+def test_missing_return_for_zero_weight_asset_does_not_break_turnover():
+    index = pd.date_range("2020-01-31", periods=2, freq="ME")
+    target = pd.DataFrame(
+        [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+        index=index, columns=["A", "B", "CASH"],
+    )
+    relatives = pd.DataFrame(
+        [[1.0, 1.0, 1.0], [1.1, np.nan, 1.0]],
+        index=index, columns=target.columns,
+    )
+    turnover = drift_aware_one_way_turnover(target, relatives)
+    assert np.isclose(turnover.iloc[1], 0.0)
