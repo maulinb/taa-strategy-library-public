@@ -6,6 +6,9 @@ research harness, not a claim that the momentum view is part of Meucci's
 original method.
 """
 
+# Ruff classifies the repository's namespace package differently across files.
+# ruff: noqa: I001
+
 from __future__ import annotations
 
 from pathlib import Path
