@@ -1,6 +1,7 @@
 # Meucci Entropy Pooling — historical comparison
 
-**Run:** GitHub Actions `Entropy Pooling historical backtest`, commit `a5a3eaf2d532451a57669f90fe5b77a0e5db16c9`  
+**Core metrics run:** [GitHub Actions #12](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46491584039), commit `c97ac787af38a58d82ee3bea745d175060c5e154`  
+**View-sensitivity run:** [GitHub Actions #17](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46492394546), commit `d488dee8181edb18ebe27691ae053e16cdd41745`  
 **Panel:** checked-in adjusted-close data for SPY, QQQ, IEF, GLD, DBC, BIL  
 **History:** 4,878 daily observations, 2007-05-30 through 2026-10-16  
 **Common active period:** 2012-08-01 through 2026-10-16 (3,573 daily observations)  
