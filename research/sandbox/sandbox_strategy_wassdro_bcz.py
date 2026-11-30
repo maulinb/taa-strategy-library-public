@@ -184,7 +184,13 @@ class WassersteinBCZ(Algo):
                 mu = sample.mean().to_numpy(dtype=float) * 12.0
                 # P_n uses the empirical (1/n) covariance, not pandas' n-1 sample covariance.
                 cov = np.cov(sample_values, rowvar=False, ddof=0) * 12.0
-                B.iloc[i] = solve_bcz_weights(mu, cov, self.delta, self.alpha_bar)
+                try:
+                    B.iloc[i] = solve_bcz_weights(mu, cov, self.delta, self.alpha_bar)
+                except (RuntimeError, ValueError) as exc:
+                    self.calibration_log.append({
+                        "date": monthly_returns.index[i], "error": str(exc)
+                    })
+                    continue
         return B
 
     def run_daily_direct(self, prices_daily, initial_wealth=1.0) -> AlgoResult:
