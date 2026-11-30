@@ -68,6 +68,21 @@ def evaluate(name, algo, prices, risky_assets, cash="USFR"):
     print(f"OBSERVATIONS={len(daily)}")
     print(f"GROSS={gross_metrics}")
     print(f"NET_{FEE_BPS:g}BP={net_metrics}")
+    for period_name, mask in (
+        ("2018_2022", daily.index <= "2022-12-31"),
+        ("2023_2026", daily.index >= "2023-01-01"),
+    ):
+        period_daily = daily.loc[mask]
+        period_turnover = turnover.loc[period_daily.index]
+        if len(period_daily) > 1:
+            print(
+                f"SUBPERIOD_{period_name}_GROSS="
+                f"{summarize(period_daily, period_turnover, fee_bps=0.0)}"
+            )
+            print(
+                f"SUBPERIOD_{period_name}_NET="
+                f"{summarize(period_daily, period_turnover, fee_bps=FEE_BPS)}"
+            )
     active_days = int((result.B.diff().abs().sum(axis=1) > 1e-10).sum())
     print(
         "EXPOSURE="
