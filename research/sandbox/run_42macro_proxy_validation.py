@@ -22,6 +22,7 @@ from research.sandbox.sandbox_strategy_42macro_crowding import (
 from research.sandbox.sandbox_strategy_42macro_dispersion import (
     CrossAssetDispersionProxy,
 )
+from research.sandbox.sandbox_strategy_42macro_drmo import DrMoIndependentProxy
 from research.sandbox.sandbox_strategy_42macro_kiss import KISSIndependentProxy
 from research.sandbox.sandbox_strategy_42macro_risk_matrix import (
     GlobalMacroRiskMatrixProxy,
@@ -186,6 +187,12 @@ def main():
     prices = download_prices()
     print("VALIDATION=independent 42 Macro proxy models; close signal / next-session holdings")
     print(f"PRICE_PANEL={prices.index[0].date()} to {prices.index[-1].date()}, n={len(prices)}")
+    evaluate(
+        "Dr. Mo asset-level risk overlay independent proxy",
+        DrMoIndependentProxy.from_registry(),
+        prices[["SPY", "QQQ", "HYG", "TLT", "GLDM", "DBC", "UUP", "USFR"]],
+        ["SPY", "QQQ", "HYG", "TLT", "GLDM", "DBC", "UUP"],
+    )
     evaluate(
         "VAMS independent proxy",
         VAMSIndependentProxy.from_registry(),
