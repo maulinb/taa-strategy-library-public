@@ -7,6 +7,7 @@ from research.sandbox.zakamulin_regime_optimal_18_datasets import (
     STRATEGIES,
     classify_asset_regimes,
     annualized_sharpe,
+    per_asset_sharpe_ratios,
     equal_weighted_excess_return,
     estimate_dsm_mixing_coefficients,
     estimate_optimal_exposures,
@@ -146,3 +147,32 @@ def test_637_table8_sharpe_uses_total_return_volatility():
     observed = annualized_sharpe(excess, total)
     assert np.isclose(observed, expected)
     assert not np.isclose(observed, annualized_sharpe(excess))
+
+
+def test_per_asset_sharpe_diagnostic_is_distinct_from_portfolio_aggregation():
+    index = pd.date_range("1997-12-31", periods=7, freq="ME")
+    positions = {
+        "TSM_2state": pd.DataFrame(
+            {"A": np.ones(7), "B": np.zeros(7)}, index=index
+        )
+    }
+    excess = pd.DataFrame(
+        {
+            "A": [0.01, 0.02, -0.01, 0.015, 0.005, -0.02, 0.01],
+            "B": [0.03, -0.01, 0.02, -0.02, 0.01, 0.015, -0.01],
+        },
+        index=index,
+    )
+    rf = pd.Series(
+        [0.001, 0.002, 0.0015, 0.001, 0.0025, 0.001, 0.0015],
+        index=index,
+    )
+    result = per_asset_sharpe_ratios(
+        positions, excess, rf,
+        oos_start="1998-01-31", oos_end="1998-06-30",
+    )
+    expected_a_excess = excess.loc["1998-01-31":"1998-06-30", "A"]
+    expected_a_total = expected_a_excess + rf.loc["1998-01-31":"1998-06-30"]
+    expected_a = expected_a_excess.mean() * np.sqrt(12.0) / expected_a_total.std(ddof=1)
+    assert np.isclose(result.loc["A", "TSM_2state"], expected_a)
+    assert np.isclose(result.loc["B", "TSM_2state"], 0.0)
