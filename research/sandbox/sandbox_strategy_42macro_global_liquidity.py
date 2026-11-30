@@ -165,7 +165,8 @@ def build_global_liquidity_proxy(cbta, world_bank, move=None, zscore_years=10):
     prior_std = prior_growth.rolling(
         int(zscore_years), min_periods=int(zscore_years)
     ).std(ddof=1)
-    result["global_liquidity_growth_z10y"] = (
+    zscore_column = f"global_liquidity_growth_z{int(zscore_years)}y"
+    result[zscore_column] = (
         result["global_liquidity_yoy_pct"] - prior_mean
     ) / prior_std.where(prior_std > 0)
     log_volatility = np.log10(
