@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths:
       - "research/sandbox/sandbox_strategy_42macro_kiss.py"
-      - "research/sandbox/run_42macro_kiss_backtest.py"
+      - "research/sandbox/run_42macro_kiss_backtest.py"\n      - "research/sandbox/run_42macro_proxy_validation.py"
       - "data/pull_42macro_kiss_macro.py"
       - "tests/test_42macro_kiss.py"
       - "tests/test_42macro_vams.py"
