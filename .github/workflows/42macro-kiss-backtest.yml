@@ -2,10 +2,13 @@ name: 42 Macro KISS and proxy model backtests
 
 on:
   push:
-    branches: [42macro-kiss-baseline]
+    branches: [main]
     paths:
       - "research/sandbox/sandbox_strategy_42macro_kiss.py"
+      - "data/ensure_cache.py"
       - "data/pull_42macro_kiss_macro.py"
+      - "data/ensure_cache.py"
+      - "docs/research/42MACRO_RESEARCH_PLAN.md"
       - "tests/test_42macro_kiss.py"
       - "research/sandbox/run_42macro_kiss_backtest.py"
       - "research/sandbox/run_42macro_proxy_validation.py"
