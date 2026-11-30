@@ -5,6 +5,7 @@ All signals are calculated at close t and held from t to t+1 using B.shift(1).
 These are independent proxies, not proprietary 42 Macro implementations.
 """
 import os
+import subprocess
 import sys
 
 import numpy as np
@@ -14,6 +15,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, ROOT)
 
 from research.sandbox.run_42macro_kiss_backtest import download_prices
+from research.sandbox.sandbox_strategy_42macro_kiss import KISSIndependentProxy
 from research.sandbox.sandbox_strategy_42macro_crowding import (
     CrossAssetCrowdingProxy,
 )
@@ -154,6 +156,54 @@ def confirmation_sensitivity(prices, confirmation_days=(1, 3, 5)):
         )
 
 
+
+def kiss_risk_matrix_blend_sensitivity(prices):
+    """Test simple KISS / confirmed Risk Matrix portfolio blends at common weights."""
+    macro_path = os.path.join(ROOT, "data", "42macro_kiss_macro.csv")
+    if not os.path.exists(macro_path):
+        subprocess.run(
+            [
+                sys.executable,
+                os.path.join(ROOT, "data", "pull_42macro_kiss_macro.py"),
+                "--force",
+            ],
+            cwd=ROOT,
+            check=True,
+        )
+    macro = pd.read_csv(macro_path, index_col=0, parse_dates=True)
+    kiss_prices = prices[["VT", "GLDM", "BTC-USD", "USFR"]]
+    matrix_prices = prices[
+        ["VT", "GLDM", "BTC-USD", "USFR", "HYG", "DBC", "TLT", "UUP", "VIXY"]
+    ]
+    kiss_result = KISSIndependentProxy.from_registry(
+        "kiss_btc_proxy", macro_data=macro
+    ).run(kiss_prices)
+    matrix_result = GlobalMacroRiskMatrixProxy.from_registry(
+        state_confirmation_days=3
+    ).run(matrix_prices)
+    matrix_weights = matrix_result.B.reindex(columns=kiss_result.B.columns).fillna(0.0)
+    matrix_weights = matrix_weights.reindex(kiss_result.B.index).fillna(0.0)
+    asset_returns = kiss_result.X.fillna(1.0) - 1.0
+    print("KISS_RISK_MATRIX_BLEND_GRID=KISS_share[0.25,0.50,0.75];RiskMatrix_confirmation=3d")
+    for kiss_share in (0.25, 0.50, 0.75):
+        blend_weights = (
+            kiss_share * kiss_result.B
+            + (1.0 - kiss_share) * matrix_weights
+        )
+        held_weights = blend_weights.shift(1).fillna(0.0)
+        daily = (held_weights * asset_returns).sum(axis=1)
+        turnover = blend_weights.diff().abs().sum(axis=1).fillna(0.0)
+        gross = summarize(daily, turnover, fee_bps=0.0)
+        net = summarize(daily, turnover, fee_bps=FEE_BPS)
+        print(
+            f"KISS_RISK_MATRIX_BLEND_RESULT=kiss_share:{kiss_share:.2f};"
+            f"gross_cagr:{gross['CAGR']:.6f};net_cagr:{net['CAGR']:.6f};"
+            f"net_maxdd:{net['MaxDD']:.6f};net_sharpe:{net['Sharpe']:.6f};"
+            f"avg_daily_turnover:{net['AvgDailyTurnover']:.6f};"
+            f"total_turnover:{net['TotalTurnover']:.4f}"
+        )
+
+
 def main():
     prices = download_prices()
     print(
@@ -211,6 +261,7 @@ def main():
         ],
     )
     confirmation_sensitivity(prices)
+    kiss_risk_matrix_blend_sensitivity(prices)
 
 if __name__ == "__main__":
     main()
