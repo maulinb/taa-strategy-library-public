@@ -1,5 +1,10 @@
 name: Inspect tracked stock PIT panel schema
 on:
+  push:
+    paths:
+      - ".github/workflows/inspect-stock-pit-data.yml"
+      - "research/sandbox/inspect_stock_pit_panels.py"
+      - "data/stock_pit_panels.pkl"
   workflow_dispatch:
 jobs:
   inspect:
