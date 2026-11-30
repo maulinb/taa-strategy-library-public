@@ -1,0 +1,31 @@
+name: Liu-Zhou-Zhu GP S&P 500 proxy experiment
+on:
+  push:
+    paths:
+      - "research/sandbox/prepare_liu_zhou_zhu_sp500_proxy_panel.py"
+      - "research/sandbox/run_liu_zhou_zhu_sp500_proxy.py"
+      - ".github/workflows/run-zhou-gp-sp500-proxy.yml"
+  workflow_dispatch:
+jobs:
+  proxy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          sparse-checkout: |
+            data/stock_pit_panels.pkl
+            data/sp500_ohlcv.parquet
+            data/sp500_prices.parquet
+            data/sp500_removed_prices.parquet
+            data/membership/sp500.csv
+            research/sandbox/sandbox_strategy_liu_zhou_zhu_gp_sharpe.py
+            research/sandbox/prepare_liu_zhou_zhu_sp500_proxy_panel.py
+            research/sandbox/run_liu_zhou_zhu_sp500_proxy.py
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install --upgrade pip numpy pandas pyarrow
+      - run: python research/sandbox/run_liu_zhou_zhu_sp500_proxy.py
