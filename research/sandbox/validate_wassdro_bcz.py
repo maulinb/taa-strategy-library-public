@@ -40,9 +40,7 @@ def _trend_cash_overlay(base_curve, prices, sma_window=200):
     return curve, risk_on
 
 
-def _cost_metrics_from_weights(
-    decision_weights, asset_returns, prices, common_start, common_end, sma_window=None
-):
+def _cost_metrics_from_weights(decision_weights, asset_returns, prices, common_start, common_end, sma_window=None):
     """Estimate costs under the library's daily target-weight return convention."""
     universe = list(decision_weights.columns)
     target_weights = decision_weights.reindex(prices.index).ffill().fillna(0.0)
@@ -51,9 +49,7 @@ def _cost_metrics_from_weights(
     if sma_window is not None:
         target_weights = target_weights.copy()
         target_weights["BIL"] = 0.0
-        trend_signal = prices["SPY"] > prices["SPY"].rolling(
-            sma_window, min_periods=sma_window
-        ).mean()
+        trend_signal = prices["SPY"] > prices["SPY"].rolling(sma_window, min_periods=sma_window).mean()
         risk_off = ~trend_signal.fillna(False).astype(bool)
         target_weights.loc[risk_off, universe] = 0.0
         target_weights.loc[risk_off, "BIL"] = 1.0
@@ -67,10 +63,7 @@ def _cost_metrics_from_weights(
     pretrade_weights = pretrade_weights.replace([np.inf, -np.inf], 0.0).fillna(0.0)
     pretrade_cash = 1.0 - pretrade_weights.sum(axis=1)
     target_cash = 1.0 - target_weights.sum(axis=1)
-    turnover = 0.5 * (
-        (target_weights - pretrade_weights).abs().sum(axis=1)
-        + (target_cash - pretrade_cash).abs()
-    )
+    turnover = 0.5 * ((target_weights - pretrade_weights).abs().sum(axis=1) + (target_cash - pretrade_cash).abs())
 
     years = max((common_end - common_start).days / 365.25, 1e-9)
     annual_turnover = float(turnover.loc[common_start:common_end].sum() / years)
@@ -116,13 +109,9 @@ def _momentum_top4_equalweight(prices, universe, warmup_months=120, top_n=4, mom
     """Monthly equal-weight top-N momentum control with the same warm-up."""
     panel = prices[universe].dropna(how="any")
     monthly_prices = panel.groupby(panel.index.to_period("M")).tail(1).ffill()
-    monthly_weights = pd.DataFrame(
-        np.nan, index=monthly_prices.index, columns=universe
-    )
+    monthly_weights = pd.DataFrame(np.nan, index=monthly_prices.index, columns=universe)
     for i in range(warmup_months, len(monthly_prices)):
-        selected = select_top_momentum_assets(
-            monthly_prices, i, top_n, momentum_months
-        )
+        selected = select_top_momentum_assets(monthly_prices, i, top_n, momentum_months)
         if len(selected) < top_n:
             continue
         monthly_weights.iloc[i] = 0.0
@@ -263,11 +252,7 @@ def main():
         if name in results:
             row.update(_cost_metrics(results[name], prices, common_start, common_end))
         elif name == "equal_weight_8_monthly":
-            row.update(
-                _cost_metrics_from_weights(
-                    equal_decisions, daily_rets, prices, common_start, common_end
-                )
-            )
+            row.update(_cost_metrics_from_weights(equal_decisions, daily_rets, prices, common_start, common_end))
         elif name == "momentum_top4_equalweight_6m":
             row.update(
                 _cost_metrics_from_weights(
