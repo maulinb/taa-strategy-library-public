@@ -301,7 +301,10 @@ def test_pagan_sossounov_calibration_uses_supplied_price_only_index():
     market_returns = pd.Series(
         0.004 + 0.025 * np.sin(2.0 * np.pi * t / 36.0), index=idx
     )
-    panel = pd.DataFrame({"market_return": market_returns})
+    panel = pd.DataFrame({
+        "market_return": market_returns,
+        "risk_free_return": pd.Series(0.001, index=idx),
+    })
     # Deliberately different price-only cycle: the dating algorithm must use
     # this input, not reconstruct its extrema from dividend-reinvested returns.
     price_index = pd.Series(
@@ -319,6 +322,14 @@ def test_pagan_sossounov_calibration_uses_supplied_price_only_index():
     assert summary["number_of_states"].sum() == len(expected_durations)
     assert summary["mean_duration"].notna().all()
     assert summary["price_only_observed_return_months"].gt(0).all()
+    assert np.allclose(
+        summary["excess_annualized_mean_return"],
+        summary["annualized_mean_return"] - 0.012,
+    )
+    assert np.allclose(
+        summary["excess_annualized_volatility"],
+        summary["annualized_volatility"],
+    )
 
 
 def test_price_only_dating_keeps_phase_ids_unique_across_return_panel_gaps():
