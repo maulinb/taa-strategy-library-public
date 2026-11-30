@@ -28,31 +28,55 @@ Average Equal Weighted Returns -- Monthly
 """
     got = parse_archive(make_zip(text), 10, "192607", "size")
     assert got.shape == (2, 10)
-    assert got.iloc[0, 0] == .01
-    assert got.iloc[0, -1] == .10
+    assert got.iloc[0, 0] == 0.01
+    assert got.iloc[0, -1] == 0.10
     assert got.index[0] == pd.Timestamp("1926-07-31")
 
 
 def test_parse_current_french_size_file_with_nineteen_columns():
-    header = ["<= 0", "Lo 30", "Med 40", "Hi 30", "Lo 20", "Qnt 2",
-              "Qnt 3", "Qnt 4", "Hi 20", "Lo 10", "2-Dec", "3-Dec",
-              "4-Dec", "5-Dec", "6-Dec", "7-Dec", "8-Dec", "9-Dec", "Hi 10"]
+    header = [
+        "<= 0",
+        "Lo 30",
+        "Med 40",
+        "Hi 30",
+        "Lo 20",
+        "Qnt 2",
+        "Qnt 3",
+        "Qnt 4",
+        "Hi 20",
+        "Lo 10",
+        "2-Dec",
+        "3-Dec",
+        "4-Dec",
+        "5-Dec",
+        "6-Dec",
+        "7-Dec",
+        "8-Dec",
+        "9-Dec",
+        "Hi 10",
+    ]
     values = list(range(1, 20))
-    text = ("Average Value Weighted Returns -- Monthly\n,"
-            + ",".join(header) + "\n192607,"
-            + ",".join(map(str, values)) + "\n")
+    text = (
+        "Average Value Weighted Returns -- Monthly\n,"
+        + ",".join(header)
+        + "\n192607,"
+        + ",".join(map(str, values))
+        + "\n"
+    )
     got = parse_archive(make_zip(text), 10, "192607", "size_10")
     assert got.shape == (1, 10)
     np.testing.assert_allclose(got.iloc[0].to_numpy(), np.arange(10, 20) / 100.0)
 
 
 def test_parse_decile_header_with_dec_prefix_aliases():
-    text = ("Average Value Weighted Returns -- Monthly\n"
-            ",Lo 10,Dec 2,Dec 3,Dec 4,Dec 5,Dec 6,Dec 7,Dec 8,Dec 9,Hi 10\n"
-            "192607,1,2,3,4,5,6,7,8,9,10\n")
+    text = (
+        "Average Value Weighted Returns -- Monthly\n"
+        ",Lo 10,Dec 2,Dec 3,Dec 4,Dec 5,Dec 6,Dec 7,Dec 8,Dec 9,Hi 10\n"
+        "192607,1,2,3,4,5,6,7,8,9,10\n"
+    )
     got = parse_archive(make_zip(text), 10, "192607", "size_10_alias")
-    assert got.iloc[0, 1] == .02
-    assert got.iloc[0, -2] == .09
+    assert got.iloc[0, 1] == 0.02
+    assert got.iloc[0, -2] == 0.09
 
 
 def test_parse_25_portfolio_panel_and_missing_sentinels():
@@ -62,13 +86,14 @@ def test_parse_25_portfolio_panel_and_missing_sentinels():
     got = parse_archive(make_zip(text), 25, "196307", "bivariate")
     assert got.shape == (1, 25)
     assert np.isnan(got.iloc[0, -1])
-    assert got.iloc[0, 0] == .01
+    assert got.iloc[0, 0] == 0.01
 
 
 def test_wrong_start_date_fails_closed():
     text = "Average Value Weighted Returns -- Monthly\n,A,B\n192608,1,2\n"
     with pytest.raises(RuntimeError, match="starts 192608"):
         parse_archive(make_zip(text), 2, "192607", "bad")
+
 
 def test_parse_cashflow_price_fixed_width_txt_archive_and_deciles():
     labels = [
@@ -118,16 +143,15 @@ def test_parse_cashflow_price_fixed_width_txt_archive_and_deciles():
     assert got.index[0] == pd.Timestamp("1951-07-31")
 
 
-
 def test_parse_32_portfolio_hierarchical_header_renames_duplicate_labels():
     labels = ["Lo OP", "2", "3", "Hi OP"] * 8
     values = list(range(1, 33))
     text = (
-        "Average Value Weighted Returns -- Monthly\\n,"
+        "Average Value Weighted Returns -- Monthly\n,"
         + ",".join(labels)
-        + "\\n199007,"
+        + "\n199007,"
         + ",".join(map(str, values))
-        + "\\n"
+        + "\n"
     )
     payload = make_zip(text)
 
