@@ -47,6 +47,7 @@ def _stats_row(name, curve, common_start, common_end, **extra):
 def main():
     prices = pd.read_csv(TAA_PRICES, index_col=0, parse_dates=True).sort_index()
     curves = {}
+    strategy_starts = {}
     results = {}
     failures = []
     for mode, _config in WASSDRO_BCZ_MODE_REGISTRY.items():
@@ -54,7 +55,9 @@ def main():
         algo = WassersteinBCZ.from_registry(mode)
         try:
             result = algo.run(prices[algo.universe])
-            curves[mode] = _equity(result)
+            raw_curve = _equity(result)
+            strategy_starts[mode] = raw_curve.first_valid_index()
+            curves[mode] = raw_curve.reindex(prices.index).ffill().fillna(1.0)
             results[mode] = result
             print(
                 f"  invested rows={int(result.B.notna().all(axis=1).sum()):,}; "
@@ -82,7 +85,22 @@ def main():
 
     if not curves:
         raise RuntimeError("No strategy or benchmark produced an equity curve")
-    common_start = max(curve.first_valid_index() for curve in curves.values())
+    baseline_modes = [
+        "bcz_l2_control",
+        "bcz_l2_target10_control",
+        "bcz_l2_delta_1e4",
+        "bcz_l2_delta_4e4",
+        "bcz_l2_rwpi_95",
+    ]
+    baseline_starts = [
+        strategy_starts[name] for name in baseline_modes if name in strategy_starts
+    ]
+    if not baseline_starts:
+        raise RuntimeError("No baseline BCZ strategy produced a valid allocation")
+    # Anchor the evaluation period to the core 10-year-lookback modes. More
+    # demanding sensitivity variants stay in cash until their first feasible
+    # allocation, rather than shortening the common comparison window.
+    common_start = max(baseline_starts)
     common_end = min(curve.last_valid_index() for curve in curves.values())
     rows = []
     for name, curve in curves.items():
@@ -103,6 +121,12 @@ def main():
                 extra["calibration_failures"] = int(
                     log.get("error", pd.Series(dtype=object)).notna().sum()
                 )
+                if "delta" in log:
+                    extra["calibration_delta_median"] = log["delta"].median()
+                    extra["calibration_delta_min"] = log["delta"].min()
+                    extra["calibration_delta_max"] = log["delta"].max()
+                if "alpha_bar" in log:
+                    extra["calibration_alpha_median"] = log["alpha_bar"].median()
         rows.append(_stats_row(name, curve, common_start, common_end, **extra))
 
     out = Path(TAA_PRICES).with_name("wassdro_bcz_validation.csv")
