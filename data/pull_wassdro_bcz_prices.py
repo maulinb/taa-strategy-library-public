@@ -3,8 +3,10 @@
 
 This intentionally avoids rebuilding the library-wide TAA union cache.
 Prices are Yahoo adjusted closes (total-return adjusted), from 2006 onward.
+Downloads are sequential to avoid yfinance's shared SQLite cookie-cache lock.
 """
 from pathlib import Path
+import time
 
 import pandas as pd
 import yfinance as yf
@@ -14,24 +16,46 @@ START = "2006-01-01"
 OUT = Path(__file__).with_name("wassdro_bcz_prices.csv")
 
 
+def _download_one(ticker: str) -> pd.Series:
+    last_error = None
+    for attempt in range(3):
+        try:
+            data = yf.download(
+                ticker,
+                start=START,
+                auto_adjust=True,
+                progress=False,
+                threads=False,
+            )
+            if not data.empty and "Close" in data:
+                close = data["Close"]
+                if isinstance(close, pd.DataFrame):
+                    close = close.iloc[:, 0]
+                close = close.dropna()
+                if not close.empty:
+                    close.name = ticker
+                    return close
+            last_error = RuntimeError(f"Yahoo returned no adjusted closes for {ticker}")
+        except Exception as exc:
+            last_error = exc
+        if attempt < 2:
+            time.sleep(2 ** attempt)
+    raise RuntimeError(f"Unable to download {ticker} after 3 attempts: {last_error}")
+
+
 def main():
-    data = yf.download(
-        TICKERS, start=START, auto_adjust=True, progress=False,
-        threads=True, group_by="column",
-    )
-    if data.empty:
-        raise RuntimeError("Yahoo Finance returned no BCZ price data")
-    close = data["Close"] if isinstance(data.columns, pd.MultiIndex) else data[["Close"]]
-    if isinstance(close, pd.Series):
-        close = close.to_frame()
-    close = close.reindex(columns=TICKERS).dropna(how="all").sort_index()
-    missing = [ticker for ticker in TICKERS if ticker not in close or close[ticker].notna().sum() == 0]
-    if missing:
-        raise RuntimeError(f"Missing Yahoo adjusted-close series: {missing}")
+    frames = []
+    for ticker in TICKERS:
+        print(f"Downloading {ticker} ...", flush=True)
+        frames.append(_download_one(ticker))
+    close = pd.concat(frames, axis=1).reindex(columns=TICKERS).sort_index()
     close.index = pd.to_datetime(close.index).tz_localize(None)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     close.to_csv(OUT, index_label="Date")
-    print(f"Wrote {OUT}: {len(close):,} rows, {close.index.min().date()} -> {close.index.max().date()}")
+    print(
+        f"Wrote {OUT}: {len(close):,} rows, "
+        f"{close.index.min().date()} -> {close.index.max().date()}"
+    )
     print("First valid date by asset:")
     print(close.apply(lambda col: col.first_valid_index()).to_string())
 
