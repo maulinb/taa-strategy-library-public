@@ -367,7 +367,8 @@ def expanding_grouped_spcr_combination(
                 continue
             observed_x = available_x[available_valid]
             x_mean = observed_x.mean(axis=0)
-            x_scale = observed_x.std(axis=0, ddof=0)
+            # Match R stats::sd used by the MATLAB-faithful sPCA port (n-1).
+            x_scale = observed_x.std(axis=0, ddof=1)
             x_scale = np.where(x_scale > np.finfo(float).eps, x_scale, 1.0)
             standardized = (observed_x - x_mean) / x_scale
 
@@ -397,11 +398,11 @@ def expanding_grouped_spcr_combination(
                     f"Non-finite predictive slopes at origin {t}, "
                     f"group {predictors[group_id]}"
                 )
-            # The Huang et al. demo-code convention caps |slope| at its
-            # 90th percentile within each predictor-specific MA ladder.
-            cap = float(np.quantile(np.abs(slopes), 0.90))
-            if cap > 0.0:
-                slopes = np.sign(slopes) * np.minimum(np.abs(slopes), cap)
+            # The MATLAB-faithful convention uses absolute predictive slopes
+            # and winsorizes at the 90th percentile (R quantile type=1).
+            slopes = np.abs(slopes)
+            cap = float(np.quantile(slopes, 0.90, method="inverted_cdf"))
+            slopes = np.minimum(slopes, cap)
 
             scaled_available = standardized * slopes
             if not np.isfinite(scaled_available).all():
