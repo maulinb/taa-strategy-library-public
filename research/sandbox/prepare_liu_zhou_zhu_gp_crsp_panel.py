@@ -24,8 +24,13 @@ def _normalise_crsp_daily(data: pd.DataFrame) -> pd.DataFrame:
         raise ValueError("CRSP daily extract has duplicate permno/date rows")
     for col in ("permno", "prc", "ret", "shrout", "exchcd", "shrcd"):
         frame[col] = pd.to_numeric(frame[col], errors="coerce")
+    # Legacy CRSP numeric extracts can encode missing returns with negative
+    # sentinels (e.g. -44/-55/-66/-77/-88/-99). A valid simple return cannot
+    # be below -100%; treat values below -1 as missing, not as real returns.
+    frame.loc[frame["ret"] < -1.0, "ret"] = np.nan
     if "dlret" in frame:
         frame["dlret"] = pd.to_numeric(frame["dlret"], errors="coerce")
+        frame.loc[frame["dlret"] < -1.0, "dlret"] = np.nan
         both = frame["ret"].notna() & frame["dlret"].notna()
         total = frame["ret"].copy()
         total.loc[both] = (
