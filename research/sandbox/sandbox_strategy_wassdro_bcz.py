@@ -56,16 +56,20 @@ PAPER-UNIQUE ITEMS:
     sensitivity controls, not calibrated paper replications.
 
 DRAWDOWN ANATOMY:
-  - Needs review: no historical run has yet been executed for this
-    public-repository implementation. Do not infer episodes from
-    the source paper's different S&P 500 experiment.
+  - First 2016-05-31 to 2026-11-30 ETF backtest: calibrated RWPI CAGR 5.34%,
+    annual volatility 6.97%, Sharpe 0.766, MaxDD -18.87%.
+  - Same-window SPY buy-and-hold: CAGR 14.47%, volatility 17.89%,
+    Sharpe 0.809, MaxDD -33.72%.
+  - RWPI improves drawdown substantially but does not beat SPY or equal-weight
+    ETFs on CAGR. See WASSERSTEIN_BCZ_RESULTS.md for the full table.
 
 WHERE TO FIND RESULTS:
-  - Source PDF: docs/literature/ (to be added after source archival).
+  - Source PDF: https://www.columbia.edu/~xz2574/download/BCZ-final.pdf
   - Strategy: research/sandbox/sandbox_strategy_wassdro_bcz.py
-  - Validation: research/sandbox/validate_wassdro_bcz.py.
-  - Results: see data/wassdro_bcz_validation.csv after the historical run;
-    no performance claim is made until that artifact is generated.
+  - Optimizer/calibration core: research/sandbox/wassdro_bcz_core.py
+  - Validation: research/sandbox/validate_wassdro_bcz.py
+  - Results: research/sandbox/WASSERSTEIN_BCZ_RESULTS.md and the
+    wassdro-bcz-backtest-results GitHub Actions artifact.
 
 MAINTENANCE NOTE FOR AI AGENTS: This file follows the TAA Strategy Library standard.
 If you modify the strategy logic, thresholds, universe, rebalancing rules, or data sources,
