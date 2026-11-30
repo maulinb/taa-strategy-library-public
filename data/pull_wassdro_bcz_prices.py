@@ -2,9 +2,11 @@
 """Download the eight-ETF BCZ validation panel from Yahoo Finance.
 
 This intentionally avoids rebuilding the library-wide TAA union cache.
-Prices are Yahoo adjusted closes (total-return adjusted), from 2006 onward.
+Prices are Yahoo adjusted closes (total-return adjusted), from 2006 onward. The eight-ETF
+portfolio universe is supplemented with BIL as a cash proxy for trend overlays.
 Downloads are sequential to avoid yfinance's shared SQLite cookie-cache lock.
 """
+
 import time
 from pathlib import Path
 
@@ -39,7 +41,7 @@ def _download_one(ticker: str) -> pd.Series:
         except Exception as exc:
             last_error = exc
         if attempt < 2:
-            time.sleep(2 ** attempt)
+            time.sleep(2**attempt)
     raise RuntimeError(f"Unable to download {ticker} after 3 attempts: {last_error}")
 
 
@@ -52,10 +54,7 @@ def main():
     close.index = pd.to_datetime(close.index).tz_localize(None)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     close.to_csv(OUT, index_label="Date")
-    print(
-        f"Wrote {OUT}: {len(close):,} rows, "
-        f"{close.index.min().date()} -> {close.index.max().date()}"
-    )
+    print(f"Wrote {OUT}: {len(close):,} rows, {close.index.min().date()} -> {close.index.max().date()}")
     print("First valid date by asset:")
     print(close.apply(lambda col: col.first_valid_index()).to_string())
 
