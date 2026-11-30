@@ -155,3 +155,5 @@ These alternatives are diagnostics, not approved substitutes for the paper's exa
 - The net Sharpe uses annualized mean excess return divided by annualized **total-return** volatility, consistent with the paper. Dataset-level outputs are preserved; the summary uses medians across datasets rather than pooling portfolios.
 - Added focused turnover tests and extended `.github/workflows/zakamulin-7318318-ten-dataset.yml` to compile, test, run the cost grid, and upload both gross backtest and cost CSVs.
 - This is a modeled bps sensitivity, not a completed empirical result yet. The workflow artifact must be inspected before reporting costs or promotion readiness. The ten-dataset base replication remains in the sandbox.
+
+- Follow-up hardening: added an explicit test that the 7318318 cost-grid Sharpe denominator is total-return volatility, as specified in the paper. Also repaired the 6376479 workflow path list so its convention-audit test is a separate path entry, and expanded its compile/pytest steps to include both new diagnostic modules. These changes are committed; CI results remain unverified through the currently available GitHub connection.
