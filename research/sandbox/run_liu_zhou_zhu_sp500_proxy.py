@@ -42,10 +42,14 @@ def _stats(returns: pd.Series) -> dict:
 
 def main() -> None:
     panel = load_and_build()
-    dates = pd.to_datetime(panel["date"])
-    train = panel.loc[dates.between("2020-01-01", "2022-12-31")].copy()
-    validation = panel.loc[dates.between("2023-01-01", "2024-12-31")].copy()
-    oos = panel.loc[dates.between("2025-01-01", "2026-10-31")].copy()
+    labels = pd.to_datetime(panel["return_period_end"])
+    train = panel.loc[labels.le("2022-12-31")].copy()
+    validation = panel.loc[
+        labels.gt("2022-12-31") & labels.le("2024-12-31")
+    ].copy()
+    oos = panel.loc[
+        labels.gt("2024-12-31") & labels.le("2026-10-31")
+    ].copy()
     coverage = {
         "panel_rows": int(len(panel)),
         "formation_months": int(panel["date"].nunique()),
@@ -55,15 +59,22 @@ def main() -> None:
         "first_formation": str(pd.to_datetime(panel["date"]).min().date()),
         "last_formation": str(pd.to_datetime(panel["date"]).max().date()),
         "train_rows": int(len(train)),
+        "train_label_end": str(pd.to_datetime(train["return_period_end"]).max().date()),
         "validation_rows": int(len(validation)),
+        "validation_label_end": str(pd.to_datetime(validation["return_period_end"]).max().date()),
         "oos_rows": int(len(oos)),
+        "oos_label_end": str(pd.to_datetime(oos["return_period_end"]).max().date()),
     }
     if min(len(train), len(validation), len(oos)) == 0:
         raise RuntimeError(f"proxy split is incomplete: {coverage}")
     if train["date"].max() >= validation["date"].min():
         raise RuntimeError("training and validation dates overlap")
     if validation["date"].max() >= oos["date"].min():
-        raise RuntimeError("validation and OOS dates overlap")
+        raise RuntimeError("validation and OOS formation dates overlap")
+    if pd.to_datetime(train["return_period_end"]).max() > pd.to_datetime(validation["date"]).min():
+        raise RuntimeError("training return labels extend beyond first validation formation date")
+    if pd.to_datetime(validation["return_period_end"]).max() > pd.to_datetime(oos["date"]).min():
+        raise RuntimeError("validation return labels extend beyond first OOS formation date")
 
     # Deliberately smaller than the paper's five-run Pop=200/Gen=40 setup.
     # This is a feasibility/proxy run, not a parameter replication.
