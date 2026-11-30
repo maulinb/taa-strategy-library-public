@@ -70,7 +70,7 @@ def _metric_block(daily: pd.Series, turnover: pd.Series) -> dict:
     equity = daily.cumprod()
     max_drawdown = float((equity / equity.cummax() - 1.0).min())
     annualized_turnover = float(
-        turnover.reindex(daily.index).fillna(0.0).mean() * 252.0
+        0.5 * turnover.reindex(daily.index).fillna(0.0).mean() * 252.0
     )
     return {
         "observations": periods,
