@@ -128,6 +128,32 @@ def threshold_sensitivity(name, factory, prices, thresholds=(0.25, 0.5, 0.75, 1.
         )
 
 
+
+def confirmation_sensitivity(prices, confirmation_days=(1, 3, 5)):
+    """Measure Risk Matrix turnover/performance under state-persistence filters."""
+    subset = prices[
+        ["VT", "GLDM", "BTC-USD", "USFR", "HYG", "DBC", "TLT", "UUP", "VIXY"]
+    ]
+    print(f"RISK_MATRIX_CONFIRMATION_GRID={list(confirmation_days)}; fee_bps={FEE_BPS:g}")
+    for days in confirmation_days:
+        result = GlobalMacroRiskMatrixProxy.from_registry(
+            state_confirmation_days=days
+        ).run(subset)
+        weights = result.B.shift(1).fillna(0.0).reindex(result.X.index)
+        returns = result.X.fillna(1.0) - 1.0
+        daily = (weights * returns).sum(axis=1)
+        turnover = result.B.diff().abs().sum(axis=1).fillna(0.0)
+        metrics = summarize(daily, turnover, fee_bps=FEE_BPS)
+        print(
+            f"RISK_MATRIX_CONFIRMATION_RESULT=days:{days};"
+            f"net_cagr:{metrics['CAGR']:.6f};"
+            f"net_maxdd:{metrics['MaxDD']:.6f};"
+            f"net_sharpe:{metrics['Sharpe']:.6f};"
+            f"avg_daily_turnover:{metrics['AvgDailyTurnover']:.6f};"
+            f"total_turnover:{metrics['TotalTurnover']:.4f}"
+        )
+
+
 def main():
     prices = download_prices()
     print(
@@ -184,6 +210,7 @@ def main():
             ["VT", "GLDM", "BTC-USD", "USFR", "HYG", "DBC", "TLT", "UUP", "VIXY"]
         ],
     )
+    confirmation_sensitivity(prices)
 
 if __name__ == "__main__":
     main()
