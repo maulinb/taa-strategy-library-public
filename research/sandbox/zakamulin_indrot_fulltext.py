@@ -153,6 +153,36 @@ def oos_equity_window(
 
 
 
+def build_oos_path_diagnostic(
+    total_returns: pd.Series,
+    risk_free_returns: pd.Series,
+    equity_window: pd.Series,
+    decision_weights: pd.DataFrame,
+) -> pd.DataFrame:
+    """Align OOS returns, wealth drawdown, and actually executed one-lag weights."""
+    total = pd.to_numeric(total_returns, errors="coerce")
+    rf = pd.to_numeric(risk_free_returns.reindex(total.index), errors="coerce")
+    executed = decision_weights.shift(1).reindex(total.index)
+    wealth = pd.to_numeric(equity_window, errors="coerce")
+    peak = wealth.cummax()
+    drawdown = (wealth / peak - 1.0).reindex(total.index)
+    return pd.DataFrame(
+        {
+            "total_return": total,
+            "risk_free_return": rf,
+            "excess_return": total - rf,
+            "equity": wealth.reindex(total.index),
+            "drawdown": drawdown,
+            "net_exposure": executed.sum(axis=1),
+            "gross_exposure": executed.abs().sum(axis=1),
+            "positive_industry_share": (executed > 0.0).mean(axis=1),
+            "negative_industry_share": (executed < 0.0).mean(axis=1),
+            "cash_residual": 1.0 - executed.sum(axis=1),
+        }
+    )
+
+
+
 def market_state_features(market_excess: pd.Series) -> pd.DataFrame:
     """Return the paper's three winsorized, trailing-standardized state variables."""
     r = market_excess.astype(float).sort_index()
@@ -402,6 +432,7 @@ def main():
 
     print("Zakamulin SSRN 6792618 — 30-industry paper baseline and 48-industry robustness; OOS 1990-01 through 2025-12.")
     drawdown_rows = []
+    drawdown_path_frames = []
     for universe in ("30", "48"):
         for mode in MODE_REGISTRY:
             algo = ZakamulinIndustryRotationFullText(mode=mode, universe=universe)
@@ -429,6 +460,15 @@ def main():
                 {"universe": universe, "mode": mode, **audit}
             )
             if mode == "zakamulin_indrot_paper_longshort":
+                path = build_oos_path_diagnostic(
+                    oos_returns,
+                    oos_rf,
+                    equity_window,
+                    result.B.loc[:OOS_END, industries.columns],
+                )
+                path.insert(0, "date", path.index)
+                path.insert(0, "universe", universe)
+                drawdown_path_frames.append(path.reset_index(drop=True))
                 executed_weights = (
                     result.B.loc[:OOS_END, industries.columns].shift(1).loc[OOS_START:OOS_END]
                 )
@@ -463,6 +503,10 @@ def main():
     pd.DataFrame(drawdown_rows).to_csv(
         results_dir / "zakamulin_6792618_drawdown_convention_audit.csv", index=False
     )
+    if drawdown_path_frames:
+        pd.concat(drawdown_path_frames, ignore_index=True).to_csv(
+            results_dir / "zakamulin_6792618_oos_drawdown_path.csv", index=False
+        )
 
 
 if __name__ == "__main__":
