@@ -3,7 +3,6 @@
 
 import numpy as np
 import pandas as pd
-import pytest
 
 from strategy_haa_quartet import HAAQuartet, MODE_REGISTRY
 
@@ -53,4 +52,4 @@ def test_run_contract_and_no_double_shift():
     # shifted a second time inside the strategy.
     monthly = algo._compute_monthly_weights(_panel()).dropna(how="all")
     first_signal = monthly.index.min()
-    assert result.B.loc[first_signal, "NTSX"] == pytest.approx(0.20)
+    assert np.isclose(result.B.loc[first_signal, "NTSX"], 0.20)
