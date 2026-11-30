@@ -598,3 +598,44 @@ Full-sample net volatility was 8.28%, average daily turnover 0.52%, total turnov
 The focused workflow: https://github.com/maulinb/taa-strategy-library-public/actions/runs/46535729747
 
 **Macro Weather proxy status: implemented, tested, historically validated, documented; not promoted.** The next item in the research queue is the independent Probable Range Model proxy.
+
+
+## 22. Probable Range independent empirical proxy and event study (2026-11-30)
+
+Public 42 Macro sample reports display lower and upper Probable Range price boundaries and the mean five-session forward percentage change conditional on price moving below the lower boundary or above the upper boundary. They also publish event sample counts for individual instruments. The underlying range formula, distributional assumptions, calibration window, and boundary probabilities are not publicly specified. The implementation here is therefore an independent empirical proxy, not a reproduction.
+
+### Publicly observable behavior
+
+The 2026-04-16 public sample report shows, among other examples, five-session forward returns and event counts for the US dollar, gold, Treasury yields, VIX, S&P 500, NASDAQ 100, global equities, commodities, and Bitcoin. It explicitly labels the statistics as conditional five-day forward changes after a price crosses the lower or upper boundary. See pages 43–51 of the [42 Macro sample report](https://42macro.com/sample_reports/sample-leadoff-morning.pdf).
+
+### Independent construction
+
+Added `research/sandbox/sandbox_strategy_42macro_probable_range.py` with a causal rolling empirical forecast interval:
+
+- Calculate trailing compounded five-session returns for each price series.
+- At close t, estimate the 5th and 95th percentiles from the prior 252 available five-session returns. The current five-session return is excluded from its own reference distribution; minimum calibration history is 126 observations.
+- Convert those return quantiles to price levels by multiplying the close at t by one plus the respective quantile.
+- Detect a lower/upper breach at t+1 by comparing the next close with the boundaries that were available at t. A signal never compares a close with a boundary that uses that same close.
+- Measure the next five-session return from the breach close. The event-study default applies a five-session cooldown across both breach directions for each asset, avoiding overlapping forward-return windows.
+- Report event count, mean and median forward return, contrarian hit rate, t-statistic, approximate 95% confidence interval, unconditional forward-return mean, and mean excess versus the unconditional baseline.
+- Run a predeclared 10th/90th percentile sensitivity alongside the 5th/95th default. Do not select a quantile by full-sample performance.
+
+The event study uses the shared adjusted-close panel: VT, SPY, QQQ, HYG, TLT, GLDM, DBC, UUP, VIXY, and BTC-USD. It is a diagnostic and timing research module, not a standalone allocation strategy. No transaction costs are embedded; the analysis is based on price changes and event counts.
+
+### Timing and limitations
+
+All boundaries are calculated using information available at the prior close and breaches are acted upon only at the next close. Forward returns are measured after the breach close. This prevents look-ahead in the event definition. Historical event windows can still be statistically dependent even after the non-overlap filter, and confidence intervals are descriptive rather than a guarantee of predictive significance.
+
+The shared ETF panel begins in 2018 and uses BTC-USD spot rather than a Bitcoin futures series. It does not reproduce the Bloomberg instrument universe or history in 42 Macro's reports. The empirical quantile method, 252-session lookback, 5-session horizon, and non-overlap rule are all research assumptions.
+
+### Tests and integration
+
+Added `tests/test_42macro_probable_range.py`. Tests cover warm-up and boundary ordering, prior-close breach timing, exact five-session forward return calculation, invariance of historical boundaries/signals to future price changes, non-overlapping event selection across both sides, and invalid quantile rejection.
+
+The event study is integrated into `research/sandbox/run_42macro_proxy_validation.py` and the main-branch 42 Macro workflow. Results are reported for both 5/95 and 10/90 quantile bands.
+
+Official/public references:
+- 42 Macro sample report, pages 43–51: https://42macro.com/sample_reports/sample-leadoff-morning.pdf
+- 42 Macro 2021 public slide deck with earlier Probable Range examples: https://mebfaber.com/wp-content/uploads/2021/11/2021-10-06_Slides_Update_Version-1.pdf
+
+Next: complete synthetic tests, strict lint/format checks, and the shared historical event study. Assess the conditional returns against unconditional baselines before deciding whether this diagnostic has any tactical value.
