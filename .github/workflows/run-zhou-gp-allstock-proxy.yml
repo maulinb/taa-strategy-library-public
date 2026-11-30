@@ -24,6 +24,7 @@ jobs:
             data/sp500_prices.parquet
             data/sp500_removed_prices.parquet
             data/french_ff3_monthly.parquet
+            data/french_ff3_daily.parquet
             data/membership/sp500.csv
             research/sandbox/sandbox_strategy_liu_zhou_zhu_gp_sharpe.py
             research/sandbox/sandbox_strategy_liu_zhou_zhu_gp_allstock.py
