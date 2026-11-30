@@ -1,11 +1,11 @@
 # Blanchet–Chen–Zhou Wasserstein DRO — historical results
 
-**Latest run:** [GitHub Actions backtest #46505783708](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46505783708)  
-**Artifact:** `wassdro-bcz-backtest-results`  
-**Data:** Yahoo Finance adjusted closes, eight portfolio ETFs plus BIL cash proxy; 5,260 daily rows, 2006-01-03 through 2026-11-30.  
+**Latest backtest:** [GitHub Actions run #46522406023](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46522406023)  
+**Artifact:** [Download backtest data and diagnostics](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46522406023/artifacts/15426873298)  
+**Data:** Yahoo Finance adjusted closes; eight portfolio ETFs plus BIL cash proxy; 2006-01-03 through 2026-11-30.  
 **Evaluation window:** 2016-05-31 through 2026-11-30 (2,641 daily observations).  
 **Execution:** Month-end portfolio decisions, next-trading-day holding (library Convention A). Trend overlays use the previous day's SPY/SMA signal.  
-**Costs:** Gross results exclude costs. Estimated net results subtract 5, 10, or 20 bp per dollar of one-way turnover using a daily target-weight reset proxy consistent with the library's daily weight-return convention. This is not a broker-level spread/market-impact simulation; actual monthly holdings execution can differ.
+**Transaction costs:** Excluded by default. All reported CAGR, volatility, Sharpe, and drawdown results are gross of transaction costs. No cost deduction is applied to strategy returns. Optional cost/turnover analysis is a separate diagnostic only and is not used in the headline results.
 
 ## Main results — gross
 
@@ -24,37 +24,50 @@ The six-month top-four mode is a hybrid extension: it ranks the eight ETF candid
 
 All three portfolios use the same top-four 6-month momentum selection, 120-month estimation history, and common evaluation window.
 
-| Allocation method | Gross CAGR | 10 bp net CAGR | 20 bp net CAGR | Sharpe | Gross MaxDD | 10 bp net MaxDD |
-|---|---:|---:|---:|---:|---:|---:|
-| Equal-weight top four | 10.43% | 10.12% | 9.82% | 0.840 | -21.94% | -21.98% |
-| Classical min-variance, 10% target | 10.94% | 10.66% | 10.39% | 0.813 | -21.67% | -21.86% |
-| **BCZ RWPI 95%** | **10.97%** | **10.60%** | **10.23%** | **0.954** | **-19.71%** | **-19.89%** |
+| Allocation method | Gross CAGR | Sharpe | Gross MaxDD |
+|---|---:|---:|---:|
+| Equal-weight top four | 10.43% | 0.840 | -21.94% |
+| Classical min-variance, 10% target | 10.94% | 0.813 | -21.67% |
+| **BCZ RWPI 95%** | **10.97%** | **0.954** | **-19.71%** |
 
-This is the key ablation. The top-four momentum selection drives much of the CAGR. Compared with equal-weight top four, RWPI adds about 0.48 percentage points of estimated net CAGR and improves drawdown by about 2 percentage points. Compared with the matched classical min-variance optimizer, RWPI gives up only about 0.06 percentage points of net CAGR at 10 bp costs, while improving MaxDD by about 2 percentage points and Sharpe from 0.813 to 0.954.
+The top-four momentum selection drives much of the CAGR. Compared with equal-weight top four, RWPI adds about 0.54 percentage points of gross CAGR and improves MaxDD by about 2.2 percentage points. Compared with the matched classical min-variance optimizer, RWPI has nearly identical gross CAGR while improving MaxDD by about 2 percentage points and Sharpe from 0.813 to 0.954.
 
 ## Momentum lookback sensitivity
 
 All rows use a 120-month estimation window, top-four selection, 10% annual target, 95% RWPI confidence, and the same evaluation period.
 
-| Momentum lookback | Gross CAGR | 10 bp net CAGR | 20 bp net CAGR | Sharpe | Gross MaxDD |
-|---|---:|---:|---:|---:|---:|
-| 3 months | 6.93% | 6.46% | 6.00% | 0.627 | -20.69% |
-| **6 months** | **10.97%** | **10.60%** | **10.23%** | **0.954** | **-19.71%** |
-| 9 months | 9.31% | 8.98% | 8.66% | 0.786 | -21.13% |
-| 12 months | 8.51% | 8.25% | 7.98% | 0.722 | -21.88% |
+| Momentum lookback | Gross CAGR | Sharpe | Gross MaxDD |
+|---|---:|---:|---:|
+| 3 months | 6.93% | 0.627 | -20.69% |
+| **6 months** | **10.97%** | **0.954** | **-19.71%** |
+| 9 months | 9.31% | 0.786 | -21.13% |
+| 12 months | 8.51% | 0.722 | -21.88% |
 
-The six-month setting is the strongest tested lookback, with nine months also producing a solid result. Three months underperformed. This is a parameter sweep on the same historical period, so six months is a candidate for further validation, not an unbiased out-of-sample claim.
+The six-month setting is the strongest tested lookback, with nine months also producing a solid result. This is a parameter sweep on the same historical period, so six months is a candidate for further validation, not an unbiased out-of-sample claim.
 
 ## Trend-gate sensitivity — top-four six-month RWPI
 
-| Gate | Gross CAGR | 10 bp net CAGR | 20 bp net CAGR | Sharpe | Gross MaxDD | 10 bp net MaxDD | Annual one-way turnover |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| 100-day SMA/BIL | 8.89% | 7.75% | 6.62% | 0.991 | -14.79% | -17.56% | 10.51x |
-| 150-day SMA/BIL | 9.25% | 8.30% | 7.34% | 0.999 | -17.03% | -19.18% | 8.81x |
-| 200-day SMA/BIL | 9.93% | 9.15% | 8.36% | 1.057 | -15.58% | -15.92% | 7.29x |
-| **250-day SMA/BIL** | **10.21%** | **9.30%** | **8.40%** | **1.069** | **-14.46%** | **-15.07%** | 8.38x |
+| Gate | Gross CAGR | Sharpe | Gross MaxDD | Annual one-way turnover (diagnostic) |
+|---|---:|---:|---:|---:|
+| 100-day SMA/BIL | 8.89% | 0.991 | -14.79% | 10.51x |
+| 150-day SMA/BIL | 9.25% | 0.999 | -17.03% | 8.81x |
+| 200-day SMA/BIL | 9.93% | 1.057 | -15.58% | 7.29x |
+| **250-day SMA/BIL** | **10.21%** | **1.069** | **-14.46%** | 8.38x |
 
-The 250-day gate is the strongest tested growth/defense compromise for the six-month top-four hybrid. Versus the ungated RWPI top-four, it gives up about 1.30 percentage points of estimated net CAGR at 10 bp costs but improves net MaxDD from -19.89% to -15.07%. The gate also increases turnover materially.
+The 250-day gate is the strongest tested growth/defense compromise for the six-month top-four hybrid. It gives up about 0.76 percentage points of gross CAGR versus the ungated RWPI top-four while improving MaxDD from -19.71% to -14.46%.
+
+## Temporal stability diagnostic (not untouched OOS)
+
+The completed validation run also reports split-period metrics. These splits are descriptive diagnostics, not an untouched holdout: the strategy family and parameters were explored on the full sample.
+
+| Period | Strategy | CAGR | Sharpe | MaxDD |
+|---|---|---:|---:|---:|
+| 2016-05 to 2020-12 | SPY buy-and-hold | 15.71% | 0.821 | -33.72% |
+| 2016-05 to 2020-12 | Top-4 momentum + BCZ RWPI | 10.02% | 0.988 | -19.34% |
+| 2016-05 to 2020-12 | Top-4 + BCZ RWPI + SMA250/BIL | 9.16% | 1.124 | -8.68% |
+| 2021-01 to 2026-11 | SPY buy-and-hold | 13.81% | 0.819 | -24.50% |
+| 2021-01 to 2026-11 | Top-4 momentum + BCZ RWPI | 11.78% | 0.946 | -19.71% |
+| 2021-01 to 2026-11 | Top-4 + BCZ RWPI + SMA250/BIL | 11.10% | 1.054 | -14.46% |
 
 ## Paper-style full-universe RWPI sensitivity
 
@@ -70,41 +83,24 @@ These modes retain the full eight-ETF universe and do not use momentum selection
 | 95% confidence, 10% target, 84m | 5.16% | 6.97% | 0.740 | -17.12% | 162 / 3 |
 | 95% confidence, 10% target, 60m | 5.08% | 6.94% | 0.731 | -17.31% | 184 / 5 |
 
-## Asset-selection diagnostics
+## Asset-selection and calibration diagnostics
 
-Across the 129 top-four six-month momentum candidate windows, the selection counts were:
-- SPY: 102
-- GLD: 81
-- EEM: 71
-- EFA: 71
-- DBC: 64
-- VNQ: 57
-- TLT: 37
-- IEF: 33
+Across the 129 top-four six-month momentum candidate windows, selection counts were SPY 102, GLD 81, EEM 71, EFA 71, DBC 64, VNQ 57, TLT 37, and IEF 33. Each candidate window selects four assets; these are selection counts, not average portfolio weights.
 
-Each candidate window selects four assets. These counts describe candidate selection frequency, not average portfolio weight or necessarily executed exposure in infeasible windows.
-
-## Calibration diagnostics
-
-For the full-universe 10% target / 95% RWPI variant:
-- 112 successful monthly calibrations out of 129 candidate rebalance dates.
-- 17 monthly target-return problems were infeasible; the strategy retained its prior feasible weights on those dates.
-- Median estimated Wasserstein radius: approximately 0.000110 (monthly-return units).
-- Radius range: approximately 0.000083 to 0.000231.
-- Median robust expected-return floor `alpha_bar`: approximately -0.00138 (monthly-return units).
+For the full-universe 10% target / 95% RWPI variant, 112 of 129 monthly calibrations succeeded and 17 target-return problems were infeasible; prior feasible weights were carried forward. Median estimated Wasserstein radius was approximately 0.000110 (monthly-return units), ranging from approximately 0.000083 to 0.000231. Median robust expected-return floor `alpha_bar` was approximately -0.00138.
 
 For the top-four six-month momentum RWPI mode, 102 of 129 calibration windows were feasible; 27 were infeasible and carried forward the prior feasible weights. The matched classical top-four control had the same 102 feasible / 27 infeasible target windows.
 
 ## Interpretation and promotion status
 
 - The standalone paper-style full-universe RWPI allocator is defensive (5.34% gross CAGR, -18.87% MaxDD), not a high-CAGR standalone strategy.
-- The top-four six-month momentum + RWPI hybrid is the strongest growth variant found so far: 10.60% estimated net CAGR at 10 bp costs, with -19.89% net MaxDD.
-- Adding the 250-day SPY/BIL gate produces the better drawdown compromise: 9.30% estimated net CAGR and -15.07% net MaxDD at 10 bp costs; 8.40% estimated net CAGR and -15.74% net MaxDD at 20 bp costs.
+- The top-four six-month momentum + RWPI hybrid is the strongest growth variant found in this tested family: 10.97% gross CAGR, 0.954 Sharpe, and -19.71% MaxDD.
+- Adding the 250-day SPY/BIL gate produces the better drawdown compromise: 10.21% gross CAGR, 1.069 Sharpe, and -14.46% MaxDD.
 - The matched controls indicate RWPI's incremental contribution is mainly improved risk-adjusted performance/drawdown versus classical min-variance, not a large CAGR increase.
-- These results are historical parameter exploration on the same period, not an untouched holdout. Do not promote based on this alone. Next validation should use a genuinely untouched period/universe, benchmark against existing momentum strategies, and validate execution costs under the actual monthly trading convention.
+- These results are historical parameter exploration on the same period, not an untouched holdout. Treat this as a research candidate; use a genuinely untouched period/universe and compare against existing momentum strategies before production promotion.
 
 ## Important limitations
 
 This is a practical eight-ETF TAA adaptation, not a direct reproduction of the paper's 100-stock S&P 500 experiment. The long-only constraint is an added library constraint. RWPI uses a plug-in asymptotic calibration with Newey–West HAC covariance for monthly dependence; it is not a finite-sample guarantee. Momentum selection and SMA/BIL gates are additional library research extensions, not part of the BCZ theorem.
 
-The backtest uses Yahoo Finance adjusted prices and the canonical `taa_common.metrics.perf_stats` implementation. The downloadable workflow artifact contains the adjusted price panel, validation CSV, and per-month calibration CSV.
+The backtest uses Yahoo Finance adjusted prices and the canonical `taa_common.metrics.perf_stats` implementation. The workflow artifact contains the adjusted price panel, validation CSV, temporal-stability CSV, and per-month calibration CSV.
