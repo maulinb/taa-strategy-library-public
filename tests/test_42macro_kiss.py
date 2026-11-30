@@ -62,3 +62,15 @@ def test_run_returns_fully_invested_decision_weights_without_lookahead():
     # After sufficient history, the monotonically rising risk assets receive
     # positive exposure; this is a signal-date assertion, not a return claim.
     assert result.B[["VT", "GLDM", "FBTC"]].sum(axis=1).max() > 0.0
+
+def test_btc_spot_registry_and_target_mapping():
+    algo = MODULE.KISSIndependentProxy.from_registry(
+        "kiss_btc_proxy", macro_data=pd.DataFrame()
+    )
+    assert algo.universe == ["VT", "GLDM", "BTC-USD", "USFR"]
+    weights = MODULE.target_allocations(
+        "GOLDILOCKS",
+        {"VT": "BULLISH", "GLDM": "NEUTRAL", "FBTC": "BULLISH"},
+        bitcoin_ticker="BTC-USD",
+    )
+    assert weights == {"VT": 0.60, "GLDM": 0.15, "BTC-USD": 0.10, "USFR": 0.15}
