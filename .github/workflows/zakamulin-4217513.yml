@@ -29,7 +29,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install research dependencies
-        run: python -m pip install --disable-pip-version-check numpy pandas scipy pyarrow requests statsmodels pytest
+        run: python -m pip install --disable-pip-version-check numpy pandas scipy pyarrow requests statsmodels pytest xlrd
       - name: Compile implementation and data builders
         run: |
           python -m py_compile research/sandbox/zakamulin_two_state_optimal_trend.py
