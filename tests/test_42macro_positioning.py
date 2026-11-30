@@ -73,8 +73,8 @@ def test_positioning_overlay_reduces_crowded_risk_and_adds_on_washout():
         [np.sin(t / (11 + j)) + 0.2 * np.cos(t / (17 + j)) for j in range(14)]
     )
     indicators = pd.DataFrame(baseline, index=index, columns=[f"i{j}" for j in range(14)])
-    indicators.iloc[-1] = indicators.iloc[-2].to_numpy() + 8.0
-    indicators.iloc[-2] = indicators.iloc[-3].to_numpy() - 8.0
+    indicators.iloc[-1] = baseline[-1] + 8.0
+    indicators.iloc[-2] = baseline[-2] - 8.0
     algo = PositioningIndependentProxy.from_registry(
         lookback_days=252,
         min_history_days=100,
