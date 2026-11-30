@@ -82,10 +82,12 @@ def test_macro_weather_weights_fully_funded_and_outlook_multipliers_apply():
     assert np.allclose(result.B.sum(axis=1), 1.0, atol=1e-10)
     assert (result.B.to_numpy() >= -1e-12).all()
     assert (result.B.to_numpy() <= 1.0 + 1e-12).all()
-    assert result.B["USFR"].iloc[-1] == 1.0
+    assert np.isclose(result.B["USFR"].iloc[-1], 0.6)
     assert result.B["SPY"].iloc[-1] == 0.0
-    assert result.B["USFR"].iloc[-2] == 0.0
-    assert result.B["SPY"].iloc[-2] == 0.2
+    assert np.isclose(result.B["TLT"].iloc[-1], 0.2)
+    assert np.isclose(result.B["USFR"].iloc[-2], 0.4)
+    assert np.isclose(result.B["SPY"].iloc[-2], 0.2)
+    assert np.isclose(result.B["DBC"].iloc[-2], 0.2)
 
 
 def test_macro_weather_weights_are_invariant_to_future_component_changes():
