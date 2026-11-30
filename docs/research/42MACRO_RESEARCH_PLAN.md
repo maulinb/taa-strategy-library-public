@@ -197,7 +197,7 @@ Do not create empty placeholder strategies or add speculative entries to the liv
 | Order | Work item | Status | Exit condition |
 |---:|---|---|---|
 | 1 | Verify public KISS rules and source provenance | Complete | Official KISS FAQ and education pages recorded; exact top-down GRID/VAMS formulas marked proprietary/undisclosed |
-| 2 | Implement KISS disclosed baseline in sandbox | Implemented — BTC spot variant added; validation pending | `research/sandbox/sandbox_strategy_42macro_kiss.py`; disclosed target map + independently labeled macro/VAMS proxies; `tests/test_42macro_kiss.py`; run CI and historical backtest before promotion |
+| 2 | Implement KISS disclosed baseline in sandbox | Implemented — BTC spot variant added; bundled macro inputs now remove live-data dependency; historical validation pending | `research/sandbox/sandbox_strategy_42macro_kiss.py`; disclosed target map + independently labeled macro/VAMS proxies; `tests/test_42macro_kiss.py`; run CI and historical backtest before promotion |
 | 3 | Build independent VAMS candidates | Not started | Reproducible signal comparison and validation |
 | 4 | Build independent Macro Risk Matrix | Not started | Point-in-time regime history and transition tests |
 | 5 | Build Dispersion model | Not started | Defined universe, signal, and validated backtest |
@@ -214,3 +214,5 @@ Update this tracker as work is completed. Never mark a model implemented, valida
 - 2026-11-29: Prioritize KISS, VAMS, Macro Risk Matrix, Dispersion, and Crowding.
 - 2026-11-29: Treat proprietary or undocumented formulas as unknown; use transparent independent reconstructions only.
 - 2026-11-29: Verify the KISS allocation details against authoritative public sources before encoding them.
+
+- 2026-11-29: KISS CI confirmed all 7 unit/parser tests pass. Live macro download timed out; changed the builder to use the repository's committed INDPRO/CPIAUCSL panel first, explicitly labeling INDPRO as a real-activity proxy rather than GDP. Added an offline-cache test; rerun the live BTC spot backtest.
