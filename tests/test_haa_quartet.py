@@ -45,7 +45,9 @@ def test_run_contract_and_no_double_shift():
     assert result.B.index.equals(result.X.index)
     assert list(result.B.columns) == algo.investable
     assert np.allclose(result.B.sum(axis=1), 1.0)
-    assert result.fee == pytest.approx(0.001)
+    # AlgoResult normalizes scalar fees to a per-asset Series.
+    assert isinstance(result.fee, pd.Series)
+    assert np.allclose(result.fee.to_numpy(dtype=float), 0.001)
     # The signal-date weights are retained as decisions; the framework
     # performs the single execution shift. The first valid B row is not
     # shifted a second time inside the strategy.
