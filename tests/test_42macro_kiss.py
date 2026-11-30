@@ -74,3 +74,25 @@ def test_btc_spot_registry_and_target_mapping():
         bitcoin_ticker="BTC-USD",
     )
     assert weights == {"VT": 0.60, "GLDM": 0.15, "BTC-USD": 0.10, "USFR": 0.15}
+
+def test_btc_spot_mode_runs_with_spot_price_column():
+    index = pd.bdate_range("2022-01-03", periods=420)
+    n = len(index)
+    prices = pd.DataFrame(
+        {
+            "VT": 100.0 * np.exp(np.arange(n) * 0.0004),
+            "GLDM": 100.0 * np.exp(np.arange(n) * 0.0002),
+            "BTC-USD": 20000.0 * np.exp(np.arange(n) * 0.0012),
+            "USFR": 50.0 * np.exp(np.arange(n) * 0.00005),
+        },
+        index=index,
+    )
+    macro = pd.DataFrame(
+        {"regime": "GOLDILOCKS"},
+        index=pd.date_range(index[0], index[-1], freq="ME"),
+    )
+    algo = MODULE.KISSIndependentProxy.from_registry("kiss_btc_proxy", macro_data=macro)
+    result = algo.run(prices)
+    assert list(result.B.columns) == ["VT", "GLDM", "BTC-USD", "USFR"]
+    assert np.allclose(result.B.sum(axis=1), 1.0, atol=1e-10)
+    assert result.B["BTC-USD"].max() > 0.0
