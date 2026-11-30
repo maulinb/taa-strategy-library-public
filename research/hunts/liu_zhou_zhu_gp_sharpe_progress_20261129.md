@@ -142,3 +142,5 @@ The expanded proxy workflow 46443350089 completed successfully and added simple 
 - `46444603919` — expanded focused suite passed **30 tests in 11.91s**, including CRSP SICCD/REIT filtering and optional French RF excess-return labels. The new shuffled-index weight-alignment test is added afterward and awaits its next focused run.
 
 - Implemented Appendix A.2.2 covariance-implied expected return helper `ER = Sigma_hat @ w` in the all-stock module. It supports the paper's 3/6/12-month windows as 63/126/252 trading days, uses daily excess returns through each formation date, and has explicit pairwise-overlap/undefined-covariance conventions. Added tests for exact Sigma-times-weight output, future-data invariance, insufficient history, and lookback definitions. These tests are now in the next focused CI run.
+
+- Added a daily excess-return loader for the proxy using current/removed Yahoo adjusted closes and French daily RF. The all-stock proxy runner now computes the Appendix A.2.2 ER=Sigma*w decile spreads for 63/126/252 trading-day covariance windows plus the identity-matrix baseline. The runner's new covariance integration workflow is pending.
