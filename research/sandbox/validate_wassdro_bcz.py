@@ -39,38 +39,69 @@ def _trend_cash_overlay(base_curve, prices, sma_window=200):
     return curve, risk_on
 
 
-def _cost_metrics(result, prices, common_start, common_end, sma_window=None):
-    """Estimate linear transaction-cost impact from one-way portfolio turnover."""
-    universe = list(result.B.columns)
-    held_weights = result.B.reindex(prices.index).ffill().shift(1).fillna(0.0)
-    asset_returns = (result.X - 1.0).reindex(prices.index).fillna(0.0)
+def _cost_metrics_from_weights(
+    decision_weights, asset_returns, prices, common_start, common_end, sma_window=None
+):
+    """Estimate costs using drifted pre-trade weights and scheduled decisions."""
+    universe = list(decision_weights.columns)
+    target_weights = decision_weights.reindex(prices.index).ffill().fillna(0.0)
+    returns = asset_returns.reindex(prices.index).fillna(0.0)
 
-    if sma_window is None:
-        effective_weights = held_weights
-        returns = asset_returns
-    else:
-        effective_weights = held_weights.copy()
-        effective_weights["BIL"] = 0.0
-        trend_signal = prices["SPY"] > prices["SPY"].rolling(sma_window, min_periods=sma_window).mean()
-        risk_on = trend_signal.shift(1).fillna(False).astype(bool)
-        risk_off = ~risk_on
-        effective_weights.loc[risk_off, universe] = 0.0
-        effective_weights.loc[risk_off, "BIL"] = 1.0
-        returns = asset_returns.copy()
+    trend_switch = pd.Series(False, index=prices.index)
+    if sma_window is not None:
+        target_weights = target_weights.copy()
+        target_weights["BIL"] = 0.0
+        trend_signal = prices["SPY"] > prices["SPY"].rolling(
+            sma_window, min_periods=sma_window
+        ).mean()
+        trend_signal = trend_signal.fillna(False).astype(bool)
+        risk_off = ~trend_signal
+        target_weights.loc[risk_off, universe] = 0.0
+        target_weights.loc[risk_off, "BIL"] = 1.0
+        returns = returns.copy()
         returns["BIL"] = prices["BIL"].pct_change(fill_method=None).fillna(0.0)
+        trend_switch = trend_signal.ne(trend_signal.shift(1).fillna(False))
 
-    turnover = effective_weights.diff().abs().sum(axis=1).fillna(0.0) * 0.5
-    gross_returns = (effective_weights * returns).sum(axis=1)
+    held_weights = target_weights.shift(1).fillna(0.0)
+    gross_returns = (held_weights * returns).sum(axis=1)
+    growth = 1.0 + gross_returns
+    pretrade_weights = held_weights * (1.0 + returns).div(growth, axis=0)
+    pretrade_weights = pretrade_weights.replace([np.inf, -np.inf], 0.0).fillna(0.0)
+    pretrade_cash = 1.0 - pretrade_weights.sum(axis=1)
+    target_cash = 1.0 - target_weights.sum(axis=1)
+    turnover = 0.5 * (
+        (target_weights - pretrade_weights).abs().sum(axis=1)
+        + (target_cash - pretrade_cash).abs()
+    )
+
+    month_end_dates = prices.groupby(prices.index.to_period("M")).tail(1).index
+    decision_mask = pd.Series(prices.index.isin(month_end_dates), index=prices.index)
+    if sma_window is not None:
+        decision_mask |= trend_switch
+    turnover = turnover.where(decision_mask, 0.0)
+    cost_turnover = turnover.shift(1).fillna(0.0)
+
     years = max((common_end - common_start).days / 365.25, 1e-9)
     annual_turnover = float(turnover.loc[common_start:common_end].sum() / years)
     metrics = {"annual_one_way_turnover": annual_turnover}
     for cost_bps in (5, 10, 20):
-        net_returns = gross_returns - (cost_bps / 10000.0) * turnover
+        net_returns = gross_returns - (cost_bps / 10000.0) * cost_turnover
         net_equity = (1.0 + net_returns).cumprod()
         stats = perf_stats(net_equity.loc[common_start:common_end])
         metrics[f"CAGR_{cost_bps}bp"] = stats["CAGR"]
         metrics[f"MaxDD_{cost_bps}bp"] = stats["MaxDD"]
     return metrics
+
+
+def _cost_metrics(result, prices, common_start, common_end, sma_window=None):
+    return _cost_metrics_from_weights(
+        result.B,
+        result.X - 1.0,
+        prices,
+        common_start,
+        common_end,
+        sma_window=sma_window,
+    )
 
 
 def _stats_row(name, curve, common_start, common_end, **extra):
