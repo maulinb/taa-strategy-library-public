@@ -45,6 +45,22 @@ Using the rounded Table 1 inputs, the closed form reproduces lambda approximatel
 - The paper's 9-month EMA is a model-implied span, not a claim that a standalone EMA strategy has been shown to outperform buy-and-hold net of costs.
 - Recursive initialization / warm-up is an implementation convention; the theoretical EMA has infinite history.
 
+## Shiller proxy reconstruction — verified 2026-11-30
+
+The focused empirical workflow [46494515189](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46494515189) now completes successfully, including the Shiller cache loader, 11 mathematical/parser tests, and the full parameter/backtest diagnostic.
+
+The public Shiller monthly-average S&P price-index proxy (1926-01–2020-12) yields 22 bull and 22 bear phases, versus 26 bull / 25 bear phases reported in Table 1. The estimated average durations are 30.41 / 16.32 months versus 28.54 / 13.48; transition probabilities alpha/beta are 0.03144 / 0.06128 versus 0.0350 / 0.0742. Estimated annualized state means are +22.65% / -24.56%, and state volatilities 13.17% / 16.42%, compared with paper values +23.79% / -28.69% and 16.19% / 19.70%. The implied decay is 0.80209 and equivalent EMA window 9.11 months, close to the paper's rounded 0.797 / 8.85 months.
+
+An auxiliary sign-based long/short diagnostic over the same price-return proxy reports:
+
+| Series | CAGR | Annualized vol | Zero-RF Sharpe | MaxDD |
+|---|---:|---:|---:|---:|
+| Buy and hold | 6.16% | 15.50% | 0.464 | -84.76% |
+| Model-implied optimal EMA | 7.05% | 15.47% | 0.524 | -64.86% |
+| Fixed EMA(9) | 7.27% | 15.46% | 0.537 | -64.86% |
+
+These are **not paper-reported results** and are not a CRSP replication. The price index is a monthly-average proxy, the sample state chronology differs from Table 1, the diagnostic has no transaction costs or financing/shorting frictions, and the Sharpe is computed against zero RF. The apparent performance advantage must not be used to promote the strategy. The result is useful primarily as a parameter-construction and signal-timing check.
+
 ## Tests and validation
 
 Focused tests cover:
