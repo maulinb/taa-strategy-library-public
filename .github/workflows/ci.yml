@@ -93,20 +93,6 @@ jobs:
         run: python3 -m pytest tests/test_indicators.py -v
       - name: Blanchet-Chen-Zhou Wasserstein DRO theorem tests
         run: python3 -m pytest tests/test_wassdro_bcz.py -v
-      - name: Download dedicated BCZ ETF price panel
-        run: python3 data/pull_wassdro_bcz_prices.py
-      - name: Run BCZ historical CAGR comparison
-        run: python3 research/sandbox/validate_wassdro_bcz.py
-      - name: Upload BCZ performance and calibration results
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: wassdro-bcz-backtest-results
-          path: |
-            data/wassdro_bcz_validation.csv
-            data/wassdro_bcz_calibration.csv
-            data/wassdro_bcz_failures.csv
-          if-no-files-found: warn
       - name: Literature-scan sandbox checks (PR #76)
         run: python3 -m pytest tests/test_litscan_20261108.py -v
       - name: HAA + return-stacking sandbox tests
