@@ -112,3 +112,10 @@ The first drawdown-audit run exposed a reporting-window bug: strategy and passiv
 ## OOS drawdown-path export (2026-11-30)
 
 Added a monthly OOS path diagnostic for both the 30- and 48-industry paper long-short modes: total/risk-free/excess return, equity, drawdown, executed net/gross exposure, positive/negative industry share, and cash residual. Executed weights are explicitly `decision_weights.shift(1)`, matching the one-month signal lag. The file `zakamulin_6792618_oos_drawdown_path.csv` is now included in the research workflow artifact. A regression test verifies the one-month weight lag and drawdown path. This should help inspect the Jan-2018 to Mar-2020 drawdown episode; it does not change the strategy.
+
+
+## Final OOS-clipped path audit (2026-11-30)
+
+Workflow `46500620527` passed the full French-data research suite and uploaded artifact `15419960509`. The OOS equity windows now end exactly Dec-2025. Corrected 30-industry paper long-short metrics: CAGR 12.61%, mean excess 9.99%, volatility 12.16%, Sharpe 0.82, MaxDD -23.75%. Passive equal-weight 30-industry benchmark: 10.78%, 8.87%, 15.88%, 0.56, -52.96%. The 48-industry long-short extension has MaxDD -18.97%.
+
+The drawdown convention audit confirms total-return wealth MaxDD -23.7537% with or without an explicit initial-capital point; excess-return wealth is -26.9034%; `AlgoResult` equity matches total-return wealth. Peak/trough: Jan-2018 to Mar-2020. The exported monthly path shows heavy long exposure in the key loss months: Oct-2018 total return -7.36% at net exposure 1.0; Dec-2018 -8.48% at net 0.867; May-2019 -7.94% at net 1.0; Feb-2020 -8.41% at net 1.0; Mar-2020 -6.88% at net 0.533. This identifies where the -23.75% drawdown accumulates but does not explain the paper's -20.92% without the authors' exact neighbor/weight path. Keep the residual open; do not alter the one-month lag or tune parameters.
