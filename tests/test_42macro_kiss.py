@@ -156,3 +156,27 @@ def test_bundled_macro_inputs_are_available_without_network():
     assert activity.index.max() >= pd.Timestamp("2025-01-01")
     assert cpi.index.max() >= pd.Timestamp("2025-01-01")
     assert activity.notna().all() and cpi.notna().all()
+
+
+RUNNER_PATH = os.path.join(ROOT, "research", "sandbox", "run_42macro_kiss_backtest.py")
+RUNNER_SPEC = importlib.util.spec_from_file_location("run_42macro_kiss_backtest", RUNNER_PATH)
+RUNNER = importlib.util.module_from_spec(RUNNER_SPEC)
+RUNNER_SPEC.loader.exec_module(RUNNER)
+
+
+def test_extract_close_series_from_single_ticker_response():
+    idx = pd.date_range("2024-01-02", periods=3, freq="B")
+    raw = pd.DataFrame({"Close": [10.0, 11.0, 12.0]}, index=idx)
+    result = RUNNER.extract_close_series(raw, "VT")
+    assert result.tolist() == [10.0, 11.0, 12.0]
+
+
+def test_extract_close_series_from_both_multiindex_layouts():
+    idx = pd.date_range("2024-01-02", periods=3, freq="B")
+    for columns in [
+        pd.MultiIndex.from_product([["Close"], ["GLDM"]]),
+        pd.MultiIndex.from_product([["GLDM"], ["Close"]]),
+    ]:
+        raw = pd.DataFrame([10.0, 11.0, 12.0], index=idx, columns=columns)
+        result = RUNNER.extract_close_series(raw, "GLDM")
+        assert result.tolist() == [10.0, 11.0, 12.0]
