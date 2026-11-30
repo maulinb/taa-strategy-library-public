@@ -32,9 +32,6 @@ Grouped one-factor PLS is implemented following the Internet Appendix's two-step
 
 This is a paper-guided implementation of the stated two-step OLS recipe, not yet archive-verified. The independent replication note reports that its own packaged PLS path differs materially from the authors' archived path despite similar summary R-squared, reinforcing that path-level comparison is essential.
 
-## Factor-model extensions
-Grouped PCR is implemented as above. A grouped one-factor PLS extension is now also implemented: within each predictor-specific MA block, the first PLS1 direction is proportional to the centered predictor matrix times the centered next-month excess-return vector; the resulting scores enter a second-stage OLS forecast, and the 14 group forecasts are averaged. This is a transparent one-response/one-factor construction from the appendix's grouped PLS description. It must still be compared with the authors' archived forecast path before claiming numerical parity.
-
 ## Limitations
 Neural-network, scaled-PCR, LASSO/ENet, global-market and economic-utility extensions are not yet implemented. No CAGR/Sharpe is claimed because the paper's core object is a forecast, not a portfolio NAV. A separate investable SPY/cash overlay can be evaluated after forecast replication.
 Sources: https://doi.org/10.1093/rapstu/raaf014 ; https://doi.org/10.7910/DVN/7APSCU
