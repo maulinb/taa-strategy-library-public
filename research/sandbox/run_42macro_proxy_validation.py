@@ -61,11 +61,13 @@ def evaluate(name, algo, prices, risky_assets, cash="USFR"):
     daily = (weights * returns).sum(axis=1)
     turnover = result.B.diff().abs().sum(axis=1).fillna(0.0)
     risky_exposure = result.B[risky_assets].sum(axis=1)
-    metrics = summarize(daily, turnover)
+    gross_metrics = summarize(daily, turnover, fee_bps=0.0)
+    net_metrics = summarize(daily, turnover, fee_bps=FEE_BPS)
     print(f"MODEL={name}")
     print(f"PERIOD={daily.index[0].date()} to {daily.index[-1].date()}")
     print(f"OBSERVATIONS={len(daily)}")
-    print(f"NET_10BP={metrics}")
+    print(f"GROSS={gross_metrics}")
+    print(f"NET_{FEE_BPS:g}BP={net_metrics}")
     active_days = int((result.B.diff().abs().sum(axis=1) > 1e-10).sum())
     print(
         "EXPOSURE="
@@ -82,7 +84,7 @@ def evaluate(name, algo, prices, risky_assets, cash="USFR"):
         f"{summarize(ew_daily, ew_turnover, 0.0)}"
     )
     print(f"BENCHMARK_CASH={summarize(returns[cash], ew_turnover, 0.0)}")
-    return metrics
+    return net_metrics
 
 
 def main():
