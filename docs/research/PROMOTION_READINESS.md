@@ -138,3 +138,20 @@ Added diagnostic-only comparison of compounded simple returns (current conventio
 - CI workflow now runs the diagnostic and focused tests and uploads the convention/cutoff results CSV.
 
 These alternatives are diagnostics, not approved substitutes for the paper's exact definition. No strategy weights or reported results were changed. Awaiting the new CI artifact before selecting the correct convention. Status remains **NEEDS_REPLICATION**.
+
+## Follow-on audit and next-paper cost gate — 2026-11-30
+
+### SSRN 6376479 — regime convention and benchmark accounting
+
+- The paper specifies a trailing 12-month *cumulative* market excess return. Compounded simple returns are retained as the canonical interpretation; log compounding has the same sign classification for valid simple returns. Arithmetic summation is retained only as a sensitivity check, not substituted into the strategy.
+- Added `research/sandbox/zakamulin_6376479_regime_convention_audit.py` and focused tests to compare the three conventions at every fixed cutoff. A fixture that did not actually produce different classifications was corrected before validation.
+- The prior paper-table comparison also needs consistent Sharpe accounting. SSRN 7318318 explicitly defines Sharpe using total-return volatility; that convention must not be confused with excess-return volatility. Keep the 6376479 paper's own stated denominator and report any alternative separately.
+- The GitHub connector available in this session did not expose a workflow-dispatch/run-list action for the new diagnostic commit, so its output has **not** been claimed as executed. The workflow is configured to run it on the relevant main-branch changes. 6376479 remains **NEEDS_REPLICATION** pending inspection of that artifact and a source-to-code audit of the TSM/DSM benchmark.
+
+### SSRN 7318318 — cost-aware ten-dataset validation added
+
+- Added `research/sandbox/zakamulin_7318318_cost_validation.py`, with 0/5/10/25/50 bp one-way costs for all ten French datasets and all ten paper variants.
+- Turnover is drift-aware: prior target weights are marked through the intervening month's total returns, normalized to current portfolio wealth, and compared with the next decision-date target. The one-way measure is half the L1 change including the cash sleeve. Cost is charged before the following month's return, preserving the one-month signal lag.
+- The net Sharpe uses annualized mean excess return divided by annualized **total-return** volatility, consistent with the paper. Dataset-level outputs are preserved; the summary uses medians across datasets rather than pooling portfolios.
+- Added focused turnover tests and extended `.github/workflows/zakamulin-7318318-ten-dataset.yml` to compile, test, run the cost grid, and upload both gross backtest and cost CSVs.
+- This is a modeled bps sensitivity, not a completed empirical result yet. The workflow artifact must be inspected before reporting costs or promotion readiness. The ten-dataset base replication remains in the sandbox.
