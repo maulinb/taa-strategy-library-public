@@ -53,7 +53,7 @@ SERIES_CONFIG = {
     "PCEPI": {"component": "inflation", "frequency": "monthly", "lag_days": 45, "periods": 3, "kind": "pct", "sign": 1.0},
     "UNRATE": {"component": "unemployment", "frequency": "monthly", "lag_days": 45, "periods": 3, "kind": "diff", "sign": -1.0},
     "PAYEMS": {"component": "unemployment", "frequency": "monthly", "lag_days": 45, "periods": 3, "kind": "pct", "sign": 1.0},
-    "CPATAX": {"component": "profits", "frequency": "quarterly", "lag_days": 120, "periods": 1, "kind": "pct", "sign": 1.0},
+    "CPATAX": {"component": "profits", "frequency": "quarterly", "lag_days": 150, "periods": 1, "kind": "pct", "sign": 1.0},
     "A466RD3Q052SBEA": {"component": "profits", "frequency": "quarterly", "lag_days": 120, "periods": 1, "kind": "pct", "sign": 1.0},
     "FGEXPND": {"component": "fiscal", "frequency": "quarterly", "lag_days": 120, "periods": 1, "kind": "pct", "sign": 1.0},
     "FGRECPT": {"component": "fiscal", "frequency": "quarterly", "lag_days": 120, "periods": 1, "kind": "pct", "sign": -1.0},
@@ -122,7 +122,7 @@ def build_macro_weather_components(macro_data, prices, aaii_sentiment=None,
     """Create ten dated component scores using lagged public economic data.
 
     Monthly observations are made available 45 calendar days after the
-    observation month starts; quarterly observations after 120 days; weekly
+    observation month starts; quarterly observations after 150 days; weekly
     observations after 7 days; daily observations after 1 day. These fixed
     conservative lags are proxies for publication timing, not exact release
     calendars. Current-vintage FRED revisions remain a known limitation.
