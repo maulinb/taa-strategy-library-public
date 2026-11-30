@@ -490,3 +490,43 @@ def select_validation_config(
         results.append((score, config))
     best_score, best_config = max(results, key=lambda item: item[0])
     return best_config, float(best_score)
+
+
+
+def validate_point_in_time_panel(
+    panel: pd.DataFrame,
+    *,
+    formation_date_col: str = "date",
+    feature_asof_col: str = "feature_asof_date",
+    return_end_col: str = "return_period_end",
+) -> pd.DataFrame:
+    """Validate explicit feature-availability and forward-return timestamps.
+
+    The GP fit API accepts precomputed lagged characteristics. This helper is
+    the ingestion gate for raw vendor panels: every feature snapshot must be
+    available no later than formation, and the return label must end strictly
+    after formation. It returns a copy with normalized datetime columns.
+    """
+    required = {formation_date_col, feature_asof_col, return_end_col, "asset"}
+    missing = required.difference(panel.columns)
+    if missing:
+        raise ValueError(
+            "point-in-time panel missing required columns: "
+            f"{sorted(missing)}"
+        )
+    if panel.empty:
+        raise ValueError("point-in-time panel must not be empty")
+    frame = panel.copy()
+    for column in (formation_date_col, feature_asof_col, return_end_col):
+        frame[column] = pd.to_datetime(frame[column], errors="coerce")
+        if frame[column].isna().any():
+            raise ValueError(f"{column} contains invalid or missing dates")
+    if frame.duplicated([formation_date_col, "asset"]).any():
+        raise ValueError("point-in-time panel has duplicate formation-date/asset rows")
+    future_features = frame[feature_asof_col] > frame[formation_date_col]
+    if future_features.any():
+        raise ValueError("feature snapshot occurs after its formation date")
+    non_forward_labels = frame[return_end_col] <= frame[formation_date_col]
+    if non_forward_labels.any():
+        raise ValueError("return label must end strictly after formation date")
+    return frame
