@@ -115,6 +115,23 @@ def summarize(name: str, result, fee_bps: float, active_start: pd.Timestamp, alg
     for label, (start, end) in subperiods.items():
         stats = _metric_block(daily.loc[start:end], turnover)
         period_stats.update({f"{key}_{label}": value for key, value in stats.items()})
+
+    # Crisis windows are measured from a 1.0 wealth anchor immediately before
+    # the window, so drawdown includes losses from the pre-crisis close.
+    crisis_windows = {
+        "covid_selloff": (pd.Timestamp("2020-02-19"), pd.Timestamp("2020-03-23")),
+        "2022_rates_shock": (pd.Timestamp("2022-01-03"), pd.Timestamp("2022-10-12")),
+    }
+    for label, (start, end) in crisis_windows.items():
+        window = daily.loc[start:end]
+        if len(window):
+            path = window.cumprod()
+            anchored = pd.concat([pd.Series([1.0], index=[window.index[0] - pd.Timedelta(days=1)]), path])
+            running_peak = anchored.cummax().iloc[1:]
+            drawdowns = path / running_peak - 1.0
+            period_stats[f"return_{label}"] = float(path.iloc[-1] - 1.0)
+            period_stats[f"maxdd_{label}"] = float(drawdowns.min())
+            period_stats[f"trough_date_{label}"] = str(drawdowns.idxmin().date())
     return {
         "strategy": name,
         "fee_bps": fee_bps,
