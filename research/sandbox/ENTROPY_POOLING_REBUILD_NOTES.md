@@ -27,6 +27,7 @@ The scenarios remain fixed; only their probabilities change. Each column of the 
 - `entropy_pooling_multiuser_view_confidence`: Meucci A.4.4/A.4.5 combination of user-level and individual-view confidence; effective confidence is their product.
 - `normal_linear_mean_posterior` and `normal_linear_covariance_posterior`: closed-form Gaussian-prior results for independent analytical benchmarking.
 - `posterior_moments`: posterior expected returns and covariance.
+- `diagnostics_history`: monthly KL divergence, effective scenario count, maximum scenario probability, prior/full-posterior view values, and view bounds.
 - Portfolio allocation is downstream and separate from EP. Available choices are capped long-only max-Sharpe and a Rockafellar-Uryasev mean-CVaR LP. Mean-CVaR is inspired by the paper's options case study, adapted to long-only ETF weights.
 
 ## View construction
@@ -51,13 +52,13 @@ The strategy inherits repository `Algo.run()`. Its `weights()` override writes t
 
 - Focused unit suite covers no-view identity, lower/equality/two-sided and infeasible views, nonlinear feature panels, single/multi-user confidence pooling, individual-view confidence subsets, quantile/ranking/volatility/correlation/tail helpers, Gaussian analytical formulas, an independent primal-vs-dual KL comparison, posterior moments, both allocators, month-end decisions, and next-session execution.
 - Historical comparison runner uses the repository's checked-in adjusted-close panel for SPY, QQQ, IEF, GLD, DBC, BIL and calls inherited `Algo.run()` / `AlgoResult`.
-- It reports full-history metrics (including EP warmup), common active-period metrics, and subperiods (pre-2020, 2020–21, 2022, 2023–26), with zero-cost and 10-bp transaction-cost cases.
+- It reports full-history metrics (including EP warmup), common active-period metrics, subperiods (pre-2020, 2020–21, 2022, 2023–26), and monthly posterior diagnostics (view activation, actual/full-confidence KL, effective scenarios, maximum probability, and view satisfaction), with zero-cost and 10-bp transaction-cost cases.
 - Initial results are in `research/sandbox/results/entropy_pooling_backtest.md`. EP prior/max-Sharpe lowered active-period MaxDD to about 6.9% versus 15.4% for daily equal weight and improved Sharpe, but CAGR fell. The momentum view barely changed the no-view control.
 - The runner tests momentum-view strength (0.05, 0.10, 0.20) crossed with view confidence (0.25, 0.50, 1.00). None beat the no-view control on CAGR or Sharpe; results are tabulated in `research/sandbox/results/entropy_pooling_backtest.md`. These are sensitivity checks, not parameter selection.
 
 ## Remaining work
 
-1. Add explicit per-month diagnostics for view feasibility and posterior KL / concentration in the historical report.
+1. Review monthly diagnostics for posterior concentration, view activation, and any infeasible-view months.
 2. Add crisis-specific attribution (e.g. COVID selloff, 2022 inflation/rates shock) to explain the drawdown differences.
 3. Add a Monte Carlo convergence comparison between the discrete dual solver and the analytical Gaussian-prior formulas.
 4. Stress extreme/infeasible views and large J, including runtime and numerical conditioning.
