@@ -305,10 +305,8 @@ class Carter122026(Algo):
             mrow = mom.loc[rdate]
             eq = mrow[self.equity_tickers]
             hd = mrow[self.hedge_tickers]
-            if eq.isna().any() or hd.isna().any():
-                continue  # insufficient history: no weights (no zero-fill)
-            if not np.isfinite(px.loc[rdate, self.cash_ticker]):
-                continue
+            if eq.isna().any() or hd.isna().any() or not np.isfinite(mrow[self.cash_ticker]):
+                continue  # every ranked series, including SHY momentum, must be valid
 
             # Cash trigger (spec phrasing): none of the three equity
             # ETFs outperform SHY's 3m momentum.
@@ -336,7 +334,10 @@ class Carter122026(Algo):
         if not active.any():
             return B, diag
         first_r = B.index[active][0]
-        B = B.loc[first_r:].reindex(months).ffill().fillna(0.0)
+        # Keep explicit zero rows for months with incomplete signal data.
+        # Forward-filling here would silently carry stale holdings through a
+        # month that the documented rule says to leave uninvested.
+        B = B.loc[first_r:].reindex(months).fillna(0.0)
 
         sums = B.sum(axis=1)
         bad = (sums > 1e-12) & ~np.isclose(sums.values, 1.0, atol=1e-10)
