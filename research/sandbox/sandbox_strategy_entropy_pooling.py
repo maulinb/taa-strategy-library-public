@@ -29,10 +29,12 @@ TIMING:
 from __future__ import annotations
 
 import os
+import sys
 
 import numpy as np
 import pandas as pd
 from scipy.optimize import minimize
+from tqdm import tqdm
 
 from algo import Algo
 
@@ -627,6 +629,47 @@ class EntropyPooling(Algo):
 
     def required_tickers(self):
         return list(self.tickers)
+
+    def weights(self, X, min_history=None, log_progress=True):
+        """Record close-t decisions on row t for AlgoResult's B.shift(1) path.
+
+        AlgoResult interprets B[t] as the close-t target held over (t, t+1].
+        Therefore this strategy writes the result of step() onto B[t] after
+        computing it from history through t. The inherited Algo.run() remains
+        in use; this small weights override avoids a second one-session lag
+        from writing last_b before calling step().
+        """
+        self.compute_validity_dates(X)
+        if self.min_history_offset_date is None:
+            raise ValueError(
+                "No date with valid (non-NaN) data for all tickers; cannot compute weights."
+            )
+        B = X.copy() * 0.0
+        last_b = self.init_weights(X.columns)
+        if isinstance(last_b, np.ndarray):
+            last_b = pd.Series(last_b, index=X.columns)
+        self.init_step(X)
+        iterator = tqdm(
+            X.iterrows(),
+            total=len(X),
+            desc=f"{self.__class__.__name__} Progress",
+            disable=not log_progress,
+            file=sys.stdout,
+            ascii=True,
+        )
+        for t, (date, x) in enumerate(iterator):
+            if date < self.min_history_offset_date or date < self.warmup_offset_date:
+                B.iloc[t] = last_b
+                continue
+            if t % self.frequency != 0:
+                B.iloc[t] = last_b
+                continue
+            history = X.loc[:date]
+            last_b = self.step(x, last_b, history)
+            B.iloc[t] = last_b
+            if self.first_allocation_date is None:
+                self.first_allocation_date = date
+        return B
 
     def init_step(self, X):
         idx = pd.DatetimeIndex(X.index)
