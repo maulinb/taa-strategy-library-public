@@ -6,6 +6,9 @@ on:
       - "research/sandbox/run_liu_zhou_zhu_sp500_proxy.py"
       - ".github/workflows/run-zhou-gp-sp500-proxy.yml"
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   proxy:
     runs-on: ubuntu-latest
