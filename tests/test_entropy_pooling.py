@@ -12,6 +12,9 @@ from research.sandbox.sandbox_strategy_entropy_pooling import (
     pool_confidence,
     quantile_threshold_view,
     ranking_view,
+    volatility_moment_view,
+    correlation_moment_view,
+    tail_dependence_view,
     max_sharpe_weights,
     mean_cvar_weights,
     posterior_moments,
@@ -222,3 +225,38 @@ def test_ranking_view_encodes_expected_ordering():
         feature, lower=np.array([lower]), upper=np.array([upper])
     )
     assert posterior @ (left - right) >= -2e-6
+
+
+
+def test_volatility_moment_view_matches_paper_second_moment_encoding():
+    values = np.array([-0.2, -0.1, 0.0, 0.1, 0.2])
+    feature, lower, upper = volatility_moment_view(
+        values, 0.18, direction="above"
+    )
+    posterior, _ = entropy_pooling_views(
+        feature, lower=np.array([lower]), upper=np.array([upper])
+    )
+    assert posterior @ feature >= lower - 2e-6
+    assert np.isinf(upper)
+
+
+def test_correlation_moment_view_encodes_cross_moment_stress():
+    values = np.array([-1.0, -0.5, 0.5, 1.0])
+    feature, lower, upper = correlation_moment_view(
+        values, values, 0.5, direction="below"
+    )
+    posterior, _ = entropy_pooling_views(
+        feature, lower=np.array([lower]), upper=np.array([upper])
+    )
+    assert posterior @ feature <= upper + 2e-6
+
+
+def test_tail_dependence_view_constrains_joint_copula_tail_mass():
+    ranks = np.array([[0.1, 0.1], [0.2, 0.8], [0.8, 0.2], [0.9, 0.9]])
+    feature, lower, upper = tail_dependence_view(
+        ranks, np.array([0.5, 0.5]), 0.4, direction="above"
+    )
+    posterior, _ = entropy_pooling_views(
+        feature, lower=np.array([lower]), upper=np.array([upper])
+    )
+    assert posterior @ feature >= 0.4 - 2e-6
