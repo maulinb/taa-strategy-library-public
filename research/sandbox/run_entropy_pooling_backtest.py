@@ -1,7 +1,8 @@
 """Historical Entropy Pooling comparison using the repository Algo runner.
 
 Uses the checked-in acanto8a adjusted-close panel, actual Algo.run() timing,
-and AlgoResult fee accounting. This is a reproducible research harness, not
+AlgoResult fee accounting, and regime subperiod metrics. This is a reproducible
+research harness, not
 a claim that the momentum view is part of Meucci's original method.
 """
 from __future__ import annotations
