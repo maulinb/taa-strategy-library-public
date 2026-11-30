@@ -16,6 +16,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+import sys
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+DATA_MODULE_DIR = REPO_ROOT / "data"
+for import_path in (REPO_ROOT, DATA_MODULE_DIR):
+    if str(import_path) not in sys.path:
+        sys.path.insert(0, str(import_path))
 
 import numpy as np
 import pandas as pd
@@ -264,7 +271,7 @@ def run_shiller_empirical_replication(
     The paper uses CRSP monthly capital-gain returns. Shiller's monthly P
     series is a public price-only proxy; it is not CRSP month-end data.
     """
-    from data.ensure_cache import ensure_cache
+    from ensure_cache import ensure_cache
     from research.sandbox.zakamulin_two_state_optimal_trend import (
         pagan_sossounov_turning_points,
     )
