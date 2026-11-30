@@ -207,3 +207,24 @@ def calibrate_bcz_rwpi(
         "rwpi_quantile": float(np.quantile(l0, confidence, method="higher")),
         "rwpi_denominator": denominator,
     }
+
+
+def select_top_momentum_assets(
+    monthly_prices, decision_position: int, top_n: int, lookback_months: int = 12
+) -> list[str]:
+    """Select top trailing-momentum assets using data strictly before a decision.
+
+    decision_position is the current month row; the signal ends at position - 1
+    and starts at position - lookback_months - 1, so the current month's close
+    is never used.
+    """
+    if top_n < 1 or lookback_months < 1:
+        raise ValueError("top_n and lookback_months must be positive")
+    start_position = decision_position - lookback_months - 1
+    end_position = decision_position - 1
+    if start_position < 0:
+        return []
+    start_prices = monthly_prices.iloc[start_position]
+    end_prices = monthly_prices.iloc[end_position]
+    momentum = (end_prices / start_prices) - 1.0
+    return momentum.dropna().nlargest(top_n).index.tolist()
