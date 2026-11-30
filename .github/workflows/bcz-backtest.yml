@@ -29,7 +29,7 @@ jobs:
       - name: Download dedicated adjusted ETF panel
         run: python data/pull_wassdro_bcz_prices.py
       - name: Run same-window BCZ CAGR comparison
-        run: python research/sandbox/validate_wassdro_bcz.py
+        run: python -m research.sandbox.validate_wassdro_bcz
       - name: Upload performance, calibration, and failure reports
         if: always()
         uses: actions/upload-artifact@v4
