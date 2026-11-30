@@ -29,3 +29,9 @@ research/sandbox/data/zhou_zhu_qiang_2012_daily.csv
 # Restricted Schwert historical data: cache locally only; never commit or redistribute.
 data/schwert_monthly_private.parquet
 data/historical_us_rf_monthly.parquet
+
+# BCZ Wasserstein DRO downloaded inputs and validation artifacts
+data/wassdro_bcz_prices.csv
+data/wassdro_bcz_validation.csv
+data/wassdro_bcz_calibration.csv
+data/wassdro_bcz_failures.csv
