@@ -7,6 +7,7 @@ on:
     paths:
       - "research/sandbox/zakamulin_regime_optimal_market.py"
       - "research/sandbox/zakamulin_6376479_cost_validation.py"
+      - "research/sandbox/zakamulin_6376479_regime_convention_audit.py"
       - "research/sandbox/zakamulin_regime_optimal_fulltext.py"
       - "tests/test_zakamulin_regime_optimal_market.py"
       - "tests/test_zakamulin_6376479_cost_validation.py"
@@ -35,6 +36,8 @@ jobs:
         run: python research/sandbox/zakamulin_regime_optimal_market.py
       - name: Run cost-aware fixed-training validation
         run: python research/sandbox/zakamulin_6376479_cost_validation.py
+      - name: Audit trailing 12-month regime conventions
+        run: python research/sandbox/zakamulin_6376479_regime_convention_audit.py
       - name: Upload results only (no source caches)
         uses: actions/upload-artifact@v4
         with:
@@ -43,5 +46,6 @@ jobs:
             research/sandbox/results/zakamulin_6376479_us_market_oos.csv
             research/sandbox/results/zakamulin_6376479_us_market_weights.csv
             research/sandbox/results/zakamulin_6376479_cost_validation.csv
+            research/sandbox/results/zakamulin_6376479_regime_convention_audit.csv
           if-no-files-found: error
           retention-days: 90
