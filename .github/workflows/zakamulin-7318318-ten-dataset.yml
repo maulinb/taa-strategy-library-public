@@ -11,6 +11,8 @@ on:
       - "data/pull_french_mom.py"
       - "data/ensure_cache.py"
       - "research/sandbox/zakamulin_ten_dataset_tsmom.py"
+      - "research/sandbox/zakamulin_7318318_cost_validation.py"
+      - "tests/test_zakamulin_7318318_cost_validation.py"
       - "research/sandbox/zakamulin_common_signal_tsmom.py"
       - "tests/test_zakamulin_ten_dataset_tsmom.py"
       - ".github/workflows/zakamulin-7318318-ten-dataset.yml"
@@ -42,14 +44,19 @@ jobs:
           python -m py_compile data/pull_french_tsmom_daily.py
           python -m py_compile research/sandbox/zakamulin_common_signal_tsmom.py
           python -m py_compile research/sandbox/zakamulin_ten_dataset_tsmom.py
+          python -m py_compile research/sandbox/zakamulin_7318318_cost_validation.py
       - name: Run focused mathematical and causality tests
-        run: python -m pytest -q tests/test_zakamulin_ten_dataset_tsmom.py tests/test_zakamulin_common_signal_tsmom.py
+        run: python -m pytest -q tests/test_zakamulin_ten_dataset_tsmom.py tests/test_zakamulin_common_signal_tsmom.py tests/test_zakamulin_7318318_cost_validation.py
       - name: Download French daily panels and run all ten datasets
         run: python research/sandbox/zakamulin_ten_dataset_tsmom.py
+      - name: Run drift-aware transaction-cost grid
+        run: python research/sandbox/zakamulin_7318318_cost_validation.py
       - name: Upload per-dataset and aggregate results
         uses: actions/upload-artifact@v4
         with:
           name: zakamulin-7318318-ten-dataset-results
-          path: research/sandbox/results/zakamulin_7318318_ten_dataset_backtest.csv
+          path: |
+            research/sandbox/results/zakamulin_7318318_ten_dataset_backtest.csv
+            research/sandbox/results/zakamulin_7318318_cost_validation.csv
           if-no-files-found: error
           retention-days: 90
