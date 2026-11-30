@@ -130,14 +130,24 @@ def entropy_pooling(
         return np.log(np.maximum(p, eps) / p0) + 1.0
 
     constraints = [
-        {"type": "eq", "fun": lambda p: np.sum(p) - 1.0,
-         "jac": lambda p: np.ones_like(p)},
-        {"type": "ineq", "fun": lambda p: p @ scenario_views - b,
-         "jac": lambda p: scenario_views.T},
+        {
+            "type": "eq",
+            "fun": lambda p: np.sum(p) - 1.0,
+            "jac": lambda p: np.ones_like(p),
+        },
+        {
+            "type": "ineq",
+            "fun": lambda p: p @ scenario_views - b,
+            "jac": lambda p: scenario_views.T,
+        },
     ]
     result = minimize(
-        objective, p0.copy(), jac=gradient, method="SLSQP",
-        bounds=[(1e-14, 1.0)] * t, constraints=constraints,
+        objective,
+        p0.copy(),
+        jac=gradient,
+        method="SLSQP",
+        bounds=[(1e-14, 1.0)] * t,
+        constraints=constraints,
         options={"maxiter": maxiter, "ftol": tol, "disp": False},
     )
     if not result.success:
@@ -197,17 +207,25 @@ def max_sharpe_weights(
             return 1e6
         return -float((w @ mu - risk_free) / np.sqrt(variance))
 
-    constraints = [{"type": "eq", "fun": lambda w: w.sum() - 1.0,
-                    "jac": lambda w: np.ones_like(w)}]
+    constraints = [
+        {"type": "eq", "fun": lambda w: w.sum() - 1.0, "jac": lambda w: np.ones_like(w)}
+    ]
     starts = [np.full(n, 1.0 / n)]
     # Seed with the best single asset to improve convergence where feasible.
-    starts.append(np.eye(n)[int(np.argmax(mu - risk_free))] * (1 - (n-1)*1e-12)
-                  + (np.ones(n)-np.eye(n)[int(np.argmax(mu-risk_free))]) * 1e-12)
+    best_asset = int(np.argmax(mu - risk_free))
+    concentrated = np.full(n, (1.0 - max_weight) / (n - 1))
+    concentrated[best_asset] = max_weight
+    starts.append(concentrated)
     best = None
     for start in starts:
-        res = minimize(neg_sharpe, start, method="SLSQP",
-                       bounds=[(0.0, max_weight)] * n, constraints=constraints,
-                       options={"maxiter": 1000, "ftol": 1e-12})
+        res = minimize(
+            neg_sharpe,
+            start,
+            method="SLSQP",
+            bounds=[(0.0, max_weight)] * n,
+            constraints=constraints,
+            options={"maxiter": 1000, "ftol": 1e-12},
+        )
         if res.success and (best is None or res.fun < best.fun):
             best = res
     if best is None:
@@ -242,8 +260,16 @@ class EntropyPooling(Algo):
     PRICE_TYPE = "absolute"
     REPLACE_MISSING = False
 
-    def __init__(self, mode="ep_mom", lookback=60, max_weight=0.60,
-                 view_strength=0.10, risk_free_monthly=0.0, tickers=None, **kwargs):
+    def __init__(
+        self,
+        mode="ep_mom",
+        lookback=60,
+        max_weight=0.60,
+        view_strength=0.10,
+        risk_free_monthly=0.0,
+        tickers=None,
+        **kwargs,
+    ):
         if mode not in {"ep_prior", "ep_mom"}:
             raise ValueError("mode must be ep_prior or ep_mom")
         if lookback < 12 or max_weight <= 0 or view_strength < 0:
@@ -282,25 +308,27 @@ class EntropyPooling(Algo):
         monthly_returns = monthly_prices.pct_change().dropna(how="any")
         if len(monthly_returns) < max(self.lookback, 12):
             return last_b
-        scenarios = monthly_returns.iloc[-self.lookback:].to_numpy(float)
+        scenarios = monthly_returns.iloc[-self.lookback :].to_numpy(float)
         prior = np.full(len(scenarios), 1.0 / len(scenarios))
         view_matrix = view_lower = None
         if self.mode == "ep_mom":
-            view_matrix, view_lower = _momentum_view(
-                monthly_prices, scenarios, self.view_strength
-            )
-        posterior, diag = entropy_pooling(
-            scenarios, prior=prior, view_matrix=view_matrix, view_lower=view_lower
-        )
+            view_matrix, view_lower = _momentum_view(monthly_prices, scenarios, self.view_strength)
+        posterior, diag = entropy_pooling(scenarios, prior=prior, view_matrix=view_matrix, view_lower=view_lower)
         mean, covariance = posterior_moments(scenarios, posterior)
         weights = max_sharpe_weights(
-            mean, covariance, risk_free=self.risk_free_monthly,
+            mean,
+            covariance,
+            risk_free=self.risk_free_monthly,
             max_weight=self.max_weight,
         )
         self.last_diagnostics = {
-            **diag, "posterior_mean": mean, "posterior_covariance": covariance,
-            "posterior_probabilities": posterior, "prior_probabilities": prior,
-            "weights": weights, "date": date,
+            **diag,
+            "posterior_mean": mean,
+            "posterior_covariance": covariance,
+            "posterior_probabilities": posterior,
+            "prior_probabilities": prior,
+            "weights": weights,
+            "date": date,
         }
         return pd.Series(weights, index=self.tickers)
 
