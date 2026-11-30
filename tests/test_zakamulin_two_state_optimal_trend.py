@@ -317,3 +317,29 @@ def test_pagan_sossounov_calibration_uses_supplied_price_only_index():
     ).all()
     assert summary["number_of_states"].sum() == len(expected_durations)
     assert summary["mean_duration"].notna().all()
+
+
+def test_price_only_dating_keeps_phase_ids_unique_across_return_panel_gaps():
+    idx = pd.date_range("1875-01-31", periods=360, freq="ME")
+    t = np.arange(len(idx), dtype=float)
+    price_index = pd.Series(
+        np.exp(0.0002 * t + 0.10 * np.sin(2.0 * np.pi * t / 24.0)), index=idx
+    )
+    market_returns = pd.Series(
+        0.004 + 0.025 * np.sin(2.0 * np.pi * t / 36.0), index=idx
+    )
+    market_returns.iloc[170:178] = np.nan
+    panel = pd.DataFrame({"market_return": market_returns})
+    summary, _ = estimate_pagan_sossounov_calibration(
+        panel, start=str(idx[0].date()), end=str(idx[-1].date()),
+        price_index=price_index,
+    )
+    expected_phase_count = 0
+    observed = panel["market_return"].dropna()
+    for segment in __import__(
+        "research.sandbox.zakamulin_two_state_optimal_trend",
+        fromlist=["_contiguous_monthly_segments"],
+    )._contiguous_monthly_segments(observed.to_frame()):
+        turns = pagan_sossounov_turning_points(price_index.reindex(segment.index))
+        expected_phase_count += max(0, len(turns) - 1)
+    assert int(summary["number_of_states"].sum()) == expected_phase_count
