@@ -7,7 +7,6 @@ on:
       - "research/sandbox/sandbox_strategy_42macro_kiss.py"
       - "data/ensure_cache.py"
       - "data/pull_42macro_kiss_macro.py"
-      - "data/ensure_cache.py"
       - "docs/research/42MACRO_RESEARCH_PLAN.md"
       - "tests/test_42macro_kiss.py"
       - "research/sandbox/run_42macro_kiss_backtest.py"
