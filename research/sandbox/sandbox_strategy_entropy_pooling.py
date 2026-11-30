@@ -401,6 +401,39 @@ def normal_linear_mean_posterior(mean, covariance, view_matrix, target_mean):
     return mu + adjustment, sigma.copy()
 
 
+
+def normal_linear_covariance_posterior(covariance, view_matrix, target_covariance):
+    """Meucci's closed-form Gaussian-prior posterior for linear covariance views."""
+    sigma = np.asarray(covariance, dtype=float)
+    g = np.asarray(view_matrix, dtype=float)
+    target = np.asarray(target_covariance, dtype=float)
+    if g.ndim == 1:
+        g = g.reshape(1, -1)
+    if (
+        sigma.ndim != 2
+        or sigma.shape[0] != sigma.shape[1]
+        or g.ndim != 2
+        or g.shape[1] != sigma.shape[0]
+        or target.shape != (g.shape[0], g.shape[0])
+        or not np.isfinite(sigma).all()
+        or not np.isfinite(g).all()
+        or not np.isfinite(target).all()
+    ):
+        raise ValueError("incompatible or non-finite covariance-view inputs")
+    projected = g @ sigma @ g.T
+    inv_projected = np.linalg.inv(projected)
+    adjusted = (
+        sigma
+        + sigma @ g.T @ inv_projected
+        @ (target - projected)
+        @ inv_projected @ g @ sigma
+    )
+    adjusted = (adjusted + adjusted.T) / 2.0
+    if np.linalg.eigvalsh(adjusted).min() <= 0:
+        raise ValueError("target covariance produces a non-positive-definite posterior")
+    return adjusted
+
+
 def posterior_moments(scenarios: np.ndarray, probabilities: np.ndarray):
     x = np.asarray(scenarios, dtype=float)
     p = np.asarray(probabilities, dtype=float)
