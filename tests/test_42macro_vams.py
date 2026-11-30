@@ -23,9 +23,12 @@ def test_public_vams_multiplier_map():
 
 
 def test_vams_state_classifier():
-    assert classify_vams_state(0.10, 0.20, True) == "BULLISH"
-    assert classify_vams_state(-0.10, 0.20, False) == "BEARISH"
+    assert classify_vams_state(0.15, 0.20, True) == "BULLISH"
+    assert classify_vams_state(-0.15, 0.20, False) == "BEARISH"
     assert classify_vams_state(0.10, 0.20, False) == "NEUTRAL"
+    # Volatility changes the state for the same raw momentum.
+    assert classify_vams_state(0.10, 0.10, True) == "BULLISH"
+    assert classify_vams_state(0.10, 0.40, True) == "NEUTRAL"
     assert classify_vams_state(np.nan, 0.20, True) is None
 
 
