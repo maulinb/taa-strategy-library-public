@@ -83,7 +83,6 @@ def main() -> None:
         "comparison_schema_version": 2,
         "path_comparison": {
             "linear": {},
-            "pcr_centered_diagnostic": {},
             "pcr_standardized": {},
             "pls": {},
             "spcr_slope_scaled_reconstruction": {},
@@ -118,14 +117,6 @@ def main() -> None:
         linear = expanding_univariate_combination(
             features, panel["y"], PAPER_FIRST_OOS_ORIGIN_INDEX
         )
-        pcr = expanding_grouped_pcr_combination(
-            features,
-            panel["y"],
-            max_lag=lag,
-            n_components=1,
-            first_oos_index=PAPER_FIRST_OOS_ORIGIN_INDEX,
-            standardize=False,
-        )
         pcr_standardized = expanding_grouped_pcr_combination(
             features,
             panel["y"],
@@ -150,9 +141,6 @@ def main() -> None:
         key = f"MA1_to_MA{lag}"
         results["path_comparison"]["linear"][key] = path_metrics(
             linear.loc[target_dates, "forecast"], author_linear[:, column]
-        )
-        results["path_comparison"]["pcr_centered_diagnostic"][key] = path_metrics(
-            pcr.loc[target_dates, "forecast"], author_pcr[:, column]
         )
         results["path_comparison"]["pcr_standardized"][key] = path_metrics(
             pcr_standardized.loc[target_dates, "forecast"], author_pcr[:, column]
