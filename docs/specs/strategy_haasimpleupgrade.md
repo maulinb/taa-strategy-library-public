@@ -55,8 +55,9 @@ nine tickers `[TIP, SPY, IEF, BIL, IEFA, IEMG, AGG, QQQ, EEM]`.
     `12*R1 + 4*R3 + 2*R6 + 1*R12`
   - avg3612 (offensive pick ranking):
     `(pct_change(3) + pct_change(6) + pct_change(12)) / 3`
-- **No lookahead:** every signal at month-end T uses month-end closes
-  ≤ T only.
+- **No lookahead / missing data:** every signal at month-end T uses
+  month-end closes ≤ T only. All momentum pct_change calls use
+  fill_method=None; missing month-end closes are not silently filled.
 
 ## 4. Signal computation (per signal month-end T)
 
