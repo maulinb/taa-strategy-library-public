@@ -411,25 +411,31 @@ def expanding_grouped_spcr_combination(
                     f"group {predictors[group_id]}"
                 )
 
-            # sPCA uses the leading eigenvectors of the T x T matrix
-            # (1/L) X_scaled X_scaled'. The corresponding factor scores are
-            # sqrt(T) times those eigenvectors, as in Huang et al. (2022).
-            gram = scaled_available @ scaled_available.T / scaled_available.shape[1]
+            # Huang et al. extract factors from the T x T matrix
+            # X_scaled X_scaled'. Its nonzero eigenvectors are the left
+            # singular vectors of X_scaled. Compute the equivalent small
+            # L x L eigensystem instead, then recover U = X_scaled V / s.
+            # This is algebraically identical for nonzero components and
+            # avoids repeated O(T^3) decompositions in the expanding loop.
+            gram = scaled_available.T @ scaled_available
             eigenvalues, eigenvectors = np.linalg.eigh(gram)
             order = np.argsort(eigenvalues)[::-1]
             eigenvalues = np.maximum(eigenvalues[order], 0.0)
+            singular_values = np.sqrt(eigenvalues)
             threshold = (
                 np.finfo(float).eps
-                * max(gram.shape)
-                * (eigenvalues[0] if len(eigenvalues) else 0.0)
+                * max(scaled_available.shape)
+                * (singular_values[0] if len(singular_values) else 0.0)
             )
-            rank = int(np.sum(eigenvalues > threshold))
+            rank = int(np.sum(singular_values > threshold))
             component_count = min(n_components, rank)
             if component_count == 0:
                 continue
+            right_vectors = eigenvectors[:, order[:component_count]]
             factors = (
                 np.sqrt(len(standardized))
-                * eigenvectors[:, order[:component_count]]
+                * (scaled_available @ right_vectors)
+                / singular_values[:component_count]
             )
             score_by_row = np.full((t + 1, component_count), np.nan)
             score_by_row[available_valid] = factors
