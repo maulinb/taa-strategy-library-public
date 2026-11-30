@@ -42,9 +42,17 @@ def test_entropy_pooling_satisfies_inequality_view_with_minimal_kl():
 def test_entropy_pooling_rejects_invalid_and_infeasible_views():
     scenarios = np.array([[-0.1], [0.0], [0.1]])
     with pytest.raises(ValueError, match="view_matrix"):
-        entropy_pooling(scenarios, view_matrix=np.ones((1, 2)), view_lower=np.array([0.0]))
+        entropy_pooling(
+            scenarios,
+            view_matrix=np.ones((1, 2)),
+            view_lower=np.array([0.0]),
+        )
     with pytest.raises(ValueError, match="failed|violating"):
-        entropy_pooling(scenarios, view_matrix=np.ones((1, 1)), view_lower=np.array([1.0]))
+        entropy_pooling(
+            scenarios,
+            view_matrix=np.ones((1, 1)),
+            view_lower=np.array([1.0]),
+        )
 
 
 def test_posterior_moments_match_weighted_calculation():
@@ -131,7 +139,9 @@ def test_entropy_pooling_confidence_is_opinion_pooling():
 def test_dual_dimension_depends_on_views_not_scenario_count():
     rng = np.random.default_rng(17)
     scenarios = rng.normal(size=(2000, 8))
-    views = np.column_stack([scenarios[:, 0] + scenarios[:, 1], np.abs(scenarios[:, 2])])
+    views = np.column_stack(
+        [scenarios[:, 0] + scenarios[:, 1], np.abs(scenarios[:, 2])]
+    )
     posterior, diag = entropy_pooling_views(
         views, lower=np.array([0.15, 0.8]), upper=np.array([np.inf, 1.0])
     )
