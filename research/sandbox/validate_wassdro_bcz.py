@@ -284,6 +284,53 @@ def main():
     print(f"\nCommon evaluation window: {common_start.date()} -> {common_end.date()}")
     print(f"Wrote {out}")
 
+    # Temporal stability diagnostic. The 2021+ segment is a later-period
+    # holdout relative to the 2016-2020 segment, but not a pristine holdout:
+    # the strategy family/parameters were explored on the full sample.
+    diagnostic_modes = [
+        "SPY_buy_hold",
+        "momentum_top4_equalweight_6m",
+        "bcz_l2_rwpi_top4_6m_95",
+        "bcz_l2_top4_6m_classical10",
+        "bcz_l2_rwpi_top4_6m_95_sma250_bil",
+    ]
+    periods = [
+        ("early_2016_2020", common_start, pd.Timestamp("2020-12-31")),
+        ("later_2021_plus", pd.Timestamp("2021-01-01"), common_end),
+    ]
+    split_rows = []
+    for period_name, period_start, period_end in periods:
+        period_start = max(period_start, common_start)
+        period_end = min(period_end, common_end)
+        if period_end <= period_start:
+            continue
+        for mode in diagnostic_modes:
+            if mode not in curves:
+                continue
+            curve = curves[mode].loc[period_start:period_end].dropna()
+            if len(curve) < 2:
+                continue
+            stats = perf_stats(curve)
+            split_rows.append({
+                "period": period_name,
+                "mode": mode,
+                "start": str(curve.index[0].date()),
+                "end": str(curve.index[-1].date()),
+                "observations": len(curve),
+                "CAGR": stats["CAGR"],
+                "Vol": stats["Vol"],
+                "Sharpe": stats["Sharpe"],
+                "MaxDD": stats["MaxDD"],
+                "terminal_wealth": float(curve.iloc[-1] / curve.iloc[0]),
+            })
+    if split_rows:
+        split_path = out.with_name("wassdro_bcz_temporal_stability.csv")
+        split_report = pd.DataFrame(split_rows).sort_values(["period", "CAGR"], ascending=[True, False])
+        split_report.to_csv(split_path, index=False)
+        print("\n=== TEMPORAL STABILITY DIAGNOSTIC (not untouched OOS) ===")
+        print(split_report.to_string(index=False))
+        print(f"Wrote {split_path}")
+
     calibration_rows = []
     for mode, result in results.items():
         log = getattr(result, "calibration_log", pd.DataFrame())
