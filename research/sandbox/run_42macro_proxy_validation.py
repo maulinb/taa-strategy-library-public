@@ -32,6 +32,9 @@ from research.sandbox.sandbox_strategy_42macro_positioning import (
     PositioningIndependentProxy,
     build_positioning_indicators,
 )
+from research.sandbox.sandbox_strategy_42macro_probable_range import (
+    run_probable_range_event_study,
+)
 from research.sandbox.sandbox_strategy_42macro_risk_matrix import (
     GlobalMacroRiskMatrixProxy,
 )
@@ -191,6 +194,37 @@ def kiss_risk_matrix_blend_sensitivity(prices):
         )
 
 
+
+def probable_range_event_study(prices):
+    """Report causal five-session range-breach event studies."""
+    tickers = [
+        ticker
+        for ticker in (
+            "VT", "SPY", "QQQ", "HYG", "TLT",
+            "GLDM", "DBC", "UUP", "VIXY", "BTC-USD",
+        )
+        if ticker in prices.columns
+    ]
+    for lower_q, upper_q in ((0.05, 0.95), (0.10, 0.90)):
+        _, summary = run_probable_range_event_study(
+            prices,
+            tickers=tickers,
+            lookback=252,
+            horizon=5,
+            lower_quantile=lower_q,
+            upper_quantile=upper_q,
+            min_periods=126,
+            nonoverlap=True,
+        )
+        print(
+            "PROBABLE_RANGE_GRID="
+            f"lookback:252,horizon:5,lower_q:{lower_q:.2f},"
+            f"upper_q:{upper_q:.2f},nonoverlap:true"
+        )
+        for row in summary.to_dict(orient="records"):
+            print(f"PROBABLE_RANGE_EVENT={row}")
+
+
 def main():
     prices = download_prices()
     print("VALIDATION=independent 42 Macro proxy models; close signal / next-session holdings")
@@ -274,6 +308,7 @@ def main():
     )
     confirmation_sensitivity(prices)
     kiss_risk_matrix_blend_sensitivity(prices)
+    probable_range_event_study(prices)
 
 
 if __name__ == "__main__":
