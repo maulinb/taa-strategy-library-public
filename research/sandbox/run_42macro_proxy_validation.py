@@ -4,6 +4,7 @@
 All signals are calculated at close t and held from t to t+1 using B.shift(1).
 These are independent proxies, not proprietary 42 Macro implementations.
 """
+
 import os
 import subprocess
 import sys
