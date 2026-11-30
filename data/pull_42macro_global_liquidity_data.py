@@ -59,6 +59,18 @@ def pull_bis_cbta():
     frame.columns = [
         str(column).split(":")[0].strip().lower() for column in frame.columns
     ]
+    for dimension in (
+        "freq",
+        "ref_area",
+        "comp_method",
+        "unit_measure",
+        "currency",
+        "transformation",
+    ):
+        if dimension in frame.columns:
+            frame[dimension] = (
+                frame[dimension].astype(str).str.split(":").str[0].str.strip()
+            )
     print(f"BIS_CBTA_COLUMNS={list(frame.columns)}", flush=True)
     if "series_key" in frame.columns:
         keys = frame["series_key"].dropna().astype(str)
