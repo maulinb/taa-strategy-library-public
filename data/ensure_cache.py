@@ -59,6 +59,8 @@ BUILDERS = {
     # --- Broad FRED macro panel (ex group 6) for the Oliveira et al. 2025
     # --- modified-k-means regime strategy (strategy_taamacro25.py) -------
     "fredmd_full.csv": "pull_fredmd_full.py",
+    # --- 42 Macro KISS independent bottom-up GDP/CPI regime proxy ---
+    "42macro_kiss_macro.csv": "pull_42macro_kiss_macro.py",
     "consolidated_tips_10yr_yield.csv": "pull_tips_yield.py",
     "bamlh0a0hym2_full.csv": "pull_baml_spread.py",
     "yieldcurve_spread.csv": "pull_yieldcurve_spread.py",
