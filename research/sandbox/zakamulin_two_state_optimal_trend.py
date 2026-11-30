@@ -571,6 +571,17 @@ def _enforce_turn_alternation(turns: list[tuple[int, str]], values: np.ndarray) 
     return result
 
 
+def _phase_amplitude_exceeds_threshold(
+    log_prices: np.ndarray,
+    left_position: int,
+    right_position: int,
+    threshold: float,
+) -> bool:
+    """P&S short-phase exception uses total turning-point-to-turning-point move."""
+    amplitude = abs(np.expm1(log_prices[right_position] - log_prices[left_position]))
+    return bool(amplitude >= threshold)
+
+
 def pagan_sossounov_turning_points(
     price: pd.Series,
     window: int = 8,
@@ -583,7 +594,8 @@ def pagan_sossounov_turning_points(
 
     Uses unsmoothed log prices, an eight-month symmetric local-extreme window,
     alternating turns, six-month endpoint censoring, a 16-month minimum cycle,
-    and the four-month minimum phase except for a >=20% single-month move.
+    and the four-month minimum phase except when the total phase amplitude
+    from one turning point to the next reaches 20%.
     This is a retrospective training-sample dating method, not a live signal.
     """
     series = pd.to_numeric(price, errors="coerce").dropna().astype(float)
@@ -641,9 +653,8 @@ def pagan_sossounov_turning_points(
             left, right = turns[i], turns[i + 1]
             if right[0] - left[0] >= minimum_phase:
                 continue
-            phase_returns = returns[left[0] : right[0]]
-            if len(phase_returns) and np.any(
-                np.abs(np.expm1(phase_returns)) >= exceptional_monthly_move
+            if _phase_amplitude_exceeds_threshold(
+                values, left[0], right[0], exceptional_monthly_move
             ):
                 continue
             turns.pop(i + 1)
