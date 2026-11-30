@@ -70,9 +70,15 @@ def main():
     px = prices[["SPY", "EFA", "EEM", "VNQ", "GLD", "DBC", "TLT", "IEF"]].dropna(how="any")
     daily_rets = px.pct_change(fill_method=None)
     curves["SPY_buy_hold"] = (1.0 + daily_rets["SPY"].fillna(0.0)).cumprod()
-    curves["equal_weight_8"] = (
-        1.0 + daily_rets.mean(axis=1).fillna(0.0)
-    ).cumprod()
+    equal_weights = pd.DataFrame(
+        1.0 / len(px.columns), index=px.index, columns=px.columns
+    )
+    monthly_rebalance_dates = px.groupby(px.index.to_period("M")).tail(1).index
+    equal_decisions = pd.DataFrame(np.nan, index=px.index, columns=px.columns)
+    equal_decisions.loc[monthly_rebalance_dates] = equal_weights.loc[monthly_rebalance_dates]
+    equal_decisions = equal_decisions.ffill()
+    equal_returns = (equal_decisions.shift(1) * daily_rets).sum(axis=1)
+    curves["equal_weight_8_monthly"] = (1.0 + equal_returns.fillna(0.0)).cumprod()
 
     if not curves:
         raise RuntimeError("No strategy or benchmark produced an equity curve")
