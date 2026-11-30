@@ -188,7 +188,7 @@ def calibrate_bcz_rwpi(
     y_phi = float(_newey_west_cov(portfolio_sample[:, None])[0, 0] / (np.linalg.norm(w, 2) ** 2))
     z_conf = NormalDist().inv_cdf(confidence)
     root_delta_norm = np.sqrt(delta) * np.linalg.norm(w, 2)
-    v0_prime = 1.0 - z_conf * np.sqrt(max(y_phi, 0.0)) / (np.sqrt(n * delta))
+    v0_prime = 1.0 + z_conf * np.sqrt(max(y_phi, 0.0)) / (np.sqrt(n * delta))
     v0_double_prime = (
         target_return - float(w @ mu) + root_delta_norm
     ) / root_delta_norm
