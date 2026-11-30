@@ -54,6 +54,38 @@ def drift_aware_one_way_turnover(target_weights: pd.DataFrame, relatives: pd.Dat
     return turnover
 
 
+
+def lagged_portfolio_total_returns(target_weights: pd.DataFrame, relatives: pd.DataFrame) -> pd.Series:
+    """Apply prior-month holdings to current relatives, failing on missing held returns."""
+    if not target_weights.index.equals(relatives.index) or list(target_weights.columns) != list(relatives.columns):
+        raise ValueError("Weights and return relatives must have identical indexes and columns.")
+    held_weights = target_weights.shift(1)
+    result = pd.Series(np.nan, index=target_weights.index, name="gross_total_return")
+    for date in target_weights.index:
+        weights = held_weights.loc[date]
+        if weights.isna().any():
+            continue
+        held = weights.abs() > 1e-12
+        month_relatives = relatives.loc[date].astype(float)
+        missing_held = held & (~np.isfinite(month_relatives))
+        if missing_held.any():
+            missing_assets = list(month_relatives.index[missing_held])
+            raise ValueError(
+                f"Missing/non-finite returns for held assets on {date}: {missing_assets}"
+            )
+        month_relatives = month_relatives.where(held, 1.0)
+        result.loc[date] = float((weights * (month_relatives - 1.0)).sum())
+    return result
+
+
+PERIOD_WINDOWS = {
+    "full_oos": (MAIN_START, SAMPLE_END),
+    "1990s": ("1990-01-01", "1999-12-31"),
+    "2000s": ("2000-01-01", "2009-12-31"),
+    "2010s": ("2010-01-01", "2019-12-31"),
+    "2020s": ("2020-01-01", SAMPLE_END),
+}
+
 def _metrics(total: pd.Series, rf: pd.Series) -> dict[str, float]:
     data = pd.concat([total.rename("total"), rf.rename("rf")], axis=1).dropna()
     r = data.total
@@ -81,20 +113,39 @@ def validate_dataset(dataset: str) -> pd.DataFrame:
         target, _ = build_decision_weights(industry_excess, market_excess, volatility, mode)
         target = target.reindex(columns=relatives.columns)
         turnover = drift_aware_one_way_turnover(target, relatives)
-        gross_total = (target.shift(1) * relatives).sum(axis=1, min_count=len(relatives.columns))
-        mask = (gross_total.index >= pd.Timestamp(MAIN_START)) & (gross_total.index <= pd.Timestamp(SAMPLE_END))
-        gross = gross_total.loc[mask]
-        rf_oos = rf.reindex(gross.index)
-        turnover_exec = turnover.shift(1).reindex(gross.index).fillna(0.0)
-        gross_stats = _metrics(gross, rf_oos)
-        annual_turnover = float(turnover_exec.mean() * 12.0)
-        for bps in COST_BPS:
-            net = (1.0 - (bps / 10000.0) * turnover_exec) * (1.0 + gross) - 1.0
-            stats = _metrics(net, rf_oos)
-            rows.append({"dataset": dataset, "dataset_label": DATASET_SPECS[dataset]["label"],
-                         "mode": mode, "strategy": spec["label"], "cost_bps_one_way": bps,
-                         **{f"Gross{k}": v for k, v in gross_stats.items() if k != "Observations"},
-                         **stats, "AnnualizedOneWayTurnover": annual_turnover})
+        gross_total = lagged_portfolio_total_returns(target, relatives)
+        turnover_exec = turnover.shift(1)
+        for period, (period_start, period_end) in PERIOD_WINDOWS.items():
+            mask = (
+                (gross_total.index >= pd.Timestamp(period_start))
+                & (gross_total.index <= pd.Timestamp(period_end))
+            )
+            gross = gross_total.loc[mask]
+            rf_oos = rf.reindex(gross.index)
+            valid = gross.notna() & rf_oos.notna()
+            gross = gross.loc[valid]
+            rf_oos = rf_oos.loc[valid]
+            if len(gross) < 2:
+                continue
+            period_turnover = turnover_exec.reindex(gross.index).fillna(0.0)
+            gross_stats = _metrics(gross, rf_oos)
+            annual_turnover = float(period_turnover.mean() * ANNUALIZATION)
+            for bps in COST_BPS:
+                net = (1.0 - (bps / 10000.0) * period_turnover) * (1.0 + gross) - 1.0
+                stats = _metrics(net, rf_oos)
+                rows.append({
+                    "dataset": dataset,
+                    "dataset_label": DATASET_SPECS[dataset]["label"],
+                    "mode": mode,
+                    "strategy": spec["label"],
+                    "period": period,
+                    "period_start": str(gross.index.min().date()),
+                    "period_end": str(gross.index.max().date()),
+                    "cost_bps_one_way": bps,
+                    **{f"Gross{k}": v for k, v in gross_stats.items() if k != "Observations"},
+                    **stats,
+                    "AnnualizedOneWayTurnover": annual_turnover,
+                })
     return pd.DataFrame(rows)
 
 
@@ -103,7 +154,7 @@ def main() -> None:
     output = ROOT / "research/sandbox/results/zakamulin_7318318_cost_validation.csv"
     output.parent.mkdir(parents=True, exist_ok=True)
     results.to_csv(output, index=False)
-    summary = results.groupby(["mode", "cost_bps_one_way"], as_index=False).agg(
+    summary = results.groupby(["period", "mode", "cost_bps_one_way"], as_index=False).agg(
         datasets=("dataset", "nunique"), MedianNetCAGR=("CAGR", "median"),
         MedianNetSharpe=("Sharpe", "median"), MedianNetMaxDD=("MaxDD", "median"),
         MedianAnnualTurnover=("AnnualizedOneWayTurnover", "median"),
