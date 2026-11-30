@@ -94,3 +94,12 @@ The separate tracker remains `research/hunts/zakamulin_45_paper_review_tracker_2
 - Found `data/stock_pit_panels.pkl` (77,104,715 bytes) in the tracked repository. This is not CRSP by filename or provenance; its schema and coverage are unknown.
 - Added `research/sandbox/inspect_stock_pit_panels.py` and workflow `.github/workflows/inspect-stock-pit-data.yml` to report only the pickle's object type, columns, shape, dtypes, and date/index range (no row values). Workflow run 46440371872 was in progress at the time of this update.
 - The first nested entry is a dictionary of TTM and point-in-time fundamental DataFrames (e.g., TTM revenue/operating income/EBITDA/net income/OCF, debt/cash/equity/assets/shares); one sample panel is 142 month-ends x 1,810 tickers, 2015-01-31 through 2026-10-31. This is not the required daily price/return history and cannot build the paper's SREV/MOM/LREV/11 MA signals. It may support unrelated fundamental robustness work, not the primary GP feature panel.
+
+
+## S&P 500 proxy implementation — 2026-11-30
+
+- Added a separate proxy panel builder using FMP split-adjusted daily closes, Yahoo total-return closes, FMP PIT diluted shares lagged one month, and historical S&P 500 membership.
+- Added a reduced feasibility runner with 2020–2022 training, 2023–2024 validation, and 2025–2026 OOS; Pop=100, Gen=10, two independent runs.
+- Added synthetic tests and a sparse-checkout workflow. The first test run found an import mismatch; the MA-window constant is now defined locally in the proxy builder. Corrected CI and proxy runs are pending.
+- The proxy is not a CRSP replication: the raw OHLCV panel starts in 2015, the universe is S&P 500 members only, shares are FMP weighted-average diluted shares, and Yahoo/FMP return/corporate-action/delisting treatment differs from CRSP.
+- No proxy performance metrics are claimed until the corrected tests and workflow complete.
