@@ -86,6 +86,7 @@ def main() -> None:
             "pcr_standardized": {},
             "pls": {},
             "spcr_slope_scaled_reconstruction": {},
+            "spcr_sensitivity": {},
         },
         "oos_r2_vs_author_historical_average": {},
     }
@@ -151,6 +152,30 @@ def main() -> None:
         results["path_comparison"]["spcr_slope_scaled_reconstruction"][key] = path_metrics(
             spcr.loc[target_dates, "forecast"], author_spcr[:, column]
         )
+
+        for components in (1, 2, 3):
+            if components > lag:
+                continue
+            spcr_variant = expanding_grouped_spcr_combination(
+                features,
+                panel["y"],
+                max_lag=lag,
+                n_components=components,
+                first_oos_index=PAPER_FIRST_OOS_ORIGIN_INDEX,
+            )
+            variant_key = f"J{components}"
+            results["path_comparison"]["spcr_sensitivity"].setdefault(
+                variant_key, {}
+            )[key] = path_metrics(
+                spcr_variant.loc[target_dates, "forecast"], author_spcr[:, column]
+            )
+            results["oos_r2_vs_author_historical_average"].setdefault(
+                f"spcr_J{components}", {}
+            )[key] = out_of_sample_r2(
+                author_actual,
+                spcr_variant.loc[target_dates, "forecast"],
+                author_benchmark,
+            )
 
         local_forecasts = {
             "linear": linear.loc[target_dates, "forecast"],
