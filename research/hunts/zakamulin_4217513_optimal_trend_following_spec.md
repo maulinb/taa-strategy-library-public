@@ -70,3 +70,8 @@ The source-aligned chronology identifies the paper's exact 29 bull / 30 bear pha
 | Bear | Price-only | -23.91% | 14.02% | -24.00% | 17.86% |
 
 Price-only returns nearly match the paper's bear mean but understate volatility and the bull mean; total returns match volatility more closely but materially understate the bear loss. Neither series reproduces all four moments. The exact phase counts and close durations are validated; conditional moment and NB(q) fit parity remain open. The fixed-paper NB(4) OOS backtest is separate from this duration MLE diagnostic.
+
+
+## Frozen-weight U.S. OOS results and significance (2026-11-30)
+
+Final validation run `46498177006` passed compilation, focused tests, historical source construction, backtest, and artifact upload. Frozen paper NB(4) weights, OOS Jan-1975–Dec-2020 (552 months): CAGR 10.40%, annualized volatility 11.34%, excess Sharpe 0.5521, MaxDD -24.33%. Comparators: buy-and-hold 12.67% / 15.55% / 0.5714 / -50.31%; 10-month SMA 11.11% / 12.04% / 0.5805 / -24.33%; 12-month momentum 11.33% / 13.04% / 0.5611 / -29.85%. Paired one-sided Sharpe tests show no significant difference for NB4 vs SMA (p=0.696), buy-and-hold (p=0.569), or momentum (p=0.541). The NB4 overlay materially reduces drawdown versus buy-and-hold, but does not beat 10-month SMA or momentum on Sharpe in this reconstruction. Do not promote until the conditional-moment and NB duration MLE discrepancies are resolved.
