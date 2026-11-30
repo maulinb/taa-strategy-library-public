@@ -11,6 +11,8 @@ on:
     paths:
       - "research/sandbox/sandbox_strategy_liu_zhou_zhu_gp_sharpe.py"
       - "tests/test_liu_zhou_zhu_gp_sharpe.py"
+      - "research/sandbox/prepare_liu_zhou_zhu_gp_crsp_panel.py"
+      - "tests/test_prepare_liu_zhou_zhu_gp_crsp_panel.py"
       - ".github/workflows/test-zhou-gp-sharpe.yml"
   workflow_dispatch:
 jobs:
