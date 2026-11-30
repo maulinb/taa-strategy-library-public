@@ -32,7 +32,7 @@ def parse_schwert_price_returns(payload: bytes) -> pd.Series:
     frame["yyyymm"] = pd.to_numeric(frame["yyyymm"], errors="coerce")
     frame = frame.dropna(subset=["yyyymm"])
     frame["yyyymm"] = frame["yyyymm"].astype(int).astype(str).str.zfill(6)
-    frame.index = pd.to_datetime(frame["yyyymm"], format="%Y%m").to_period("M").to_timestamp("M")
+    frame.index = pd.DatetimeIndex(pd.to_datetime(frame["yyyymm"], format="%Y%m")).to_period("M").to_timestamp("M")
     values = pd.to_numeric(frame["capital_return"], errors="coerce")
     values.index = frame.index
     values = values.loc["1835-01-31":"1870-12-31"].dropna().astype(float)
