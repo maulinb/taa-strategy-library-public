@@ -102,3 +102,17 @@ For Table 2, the 1875–1974 P&S chronology still matches 29 bull / 30 bear phas
 ## NB estimation-window scope comparison (2026-11-30)
 
 The earlier conclusion that Table 3 must use the full 1835–1997 chronology is not yet proven. Table 3 q=4 probabilities also imply observed failure-count means close to the Table 2 1875–1974 sample means. The empirical audit now fits the corrected count-of-failures NB likelihood on **both** scopes and records each scope separately: (1) phases wholly inside 1875–1974 (Table 2 sample), and (2) all completed phases in the full 1835–1997 price history. The previous full-history q3 bull/q4 bear result remains valid for scope 2, but should not be presented as the paper's Table 3 estimate until the Table 2-scope comparison and original paper wording are checked. Revalidation pending.
+
+
+## Dual-scope NB fit comparison completed (2026-11-30)
+
+Run `46503723799` passed the full 4217513 workflow and focused tests; artifact `15417874759` (SHA-256 `9b8b3aa30e9afe651341882ba3affa6e9e5929f99a070cfed7d941ca1284ee97`). The corrected NB count-failures likelihood was fitted on both possible samples:
+
+| State / scope | States | Mean observed duration | Best q | Best p | q=4 p | q=4 log-likelihood |
+|---|---:|---:|---:|---:|---:|---:|
+| Bull, Table 2 window 1875–1974 | 29 | 24.97 | 3 | 0.1073 | 0.1381 | -115.938 |
+| Bear, Table 2 window 1875–1974 | 30 | 15.73 | 4 | 0.2027 | 0.2027 | -104.707 |
+| Bull, full 1835–1997 history | 46 | 25.26 | 3 | 0.1062 | 0.1367 | -186.192 |
+| Bear, full 1835–1997 history | 46 | 15.26 | 4 | 0.2077 | 0.2077 | -159.750 |
+
+The Table 2 window's q=4 candidate probabilities (0.1381/0.2027) are closer to the paper's (0.143/0.192) than the full-history candidates (0.1367/0.2077). The most plausible paper estimation window is therefore the 1875–1974 calibration sample, but the empirical MLE still selects q=3 for bull and q=4 for bear. The paper's fixed q=4/q=4 parameters remain the correct frozen OOS replication inputs; do not force the independently estimated bull q to 4. The likelihood difference between q=3 and q=4 bull is small (-115.751 vs -115.938), so report both rather than overstating a mismatch.
