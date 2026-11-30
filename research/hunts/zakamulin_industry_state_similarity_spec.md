@@ -102,3 +102,8 @@ The prior one-variable prototype and existing main-path reconstruction are not f
 ## Maximum-drawdown convention audit (2026-11-30)
 
 The 30-industry baseline matches the paper's mean excess return, volatility, and Sharpe closely, and the passive benchmark matches all four reported statistics including MaxDD. The remaining -23.75% vs -20.92% baseline MaxDD gap is therefore isolated to the strategy path, not a general data or drawdown-metric mismatch. Added a diagnostic that compares: total-return wealth with/without an explicit initial-capital point, excess-return wealth with/without the initial point, and the `AlgoResult` equity curve; it also records the peak/trough dates. This will test whether the paper's MaxDD uses a different starting-point or excess-vs-total convention before changing any strategy mechanics. Added a unit test for the initial-capital distinction. The full French-data workflow will rerun and upload `zakamulin_6792618_drawdown_convention_audit.csv`.
+
+
+## OOS end-date clipping correction (2026-11-30)
+
+The first drawdown-audit run exposed a reporting-window bug: strategy and passive equity windows retained all dates after the specified OOS end (Dec-2025), so CAGR/End were printed through Sep-2026 even though the monthly return series was sliced at Dec-2025. Added `oos_equity_window` to retain the pre-OOS anchor month but clip the equity path at OOS_END for both strategy and passive benchmark statistics. Added a regression test asserting Dec-1989 anchor through Dec-2025 end and excluding 2026 data. This does not change the strategy signals or monthly OOS return series; it makes the reported period consistent with the paper. Full workflow rerun pending.
