@@ -309,7 +309,9 @@ def correlation_moment_view(
     return feature, target_cross_moment, target_cross_moment
 
 
-def tail_dependence_view(rank_panel, thresholds, target_probability, *, direction="above"):
+def tail_dependence_view(
+    rank_panel, thresholds, target_probability, *, direction="above"
+):
     """Constrain empirical copula tail mass using scenario rank uniforms."""
     ranks = np.asarray(rank_panel, dtype=float)
     thresholds = np.asarray(thresholds, dtype=float)
