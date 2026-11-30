@@ -10,7 +10,7 @@ on:
       - "research/sandbox/zakamulin_6376479_regime_convention_audit.py"
       - "research/sandbox/zakamulin_regime_optimal_fulltext.py"
       - "tests/test_zakamulin_regime_optimal_market.py"
-      - "tests/test_zakamulin_6376479_cost_validation.py"
+      - "tests/test_zakamulin_6376479_cost_validation.py tests/test_zakamulin_6376479_regime_convention_audit.py"
       - "data/ensure_cache.py"
       - ".github/workflows/zakamulin-6376479-market.yml"
 
