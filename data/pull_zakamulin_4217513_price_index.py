@@ -51,7 +51,7 @@ def load_nber_price_index() -> pd.Series:
     frame = pd.read_csv(io.StringIO(response.text))
     date_col = frame.columns[0]
     value_col = "M1125AUSM343NNBR" if "M1125AUSM343NNBR" in frame else frame.columns[1]
-    dates = pd.to_datetime(frame[date_col], errors="coerce")
+    dates = pd.DatetimeIndex(pd.to_datetime(frame[date_col], errors="coerce"))
     values = pd.to_numeric(frame[value_col], errors="coerce")
     series = pd.Series(values.to_numpy(), index=dates).dropna().astype(float)
     series.index = series.index.to_period("M").to_timestamp("M")
