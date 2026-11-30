@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from research.sandbox.sandbox_strategy_wassdro_bcz import solve_bcz_weights
+from research.sandbox.wassdro_bcz_core import solve_bcz_weights
 
 
 def test_bcz_weights_are_long_only_and_fully_invested():
