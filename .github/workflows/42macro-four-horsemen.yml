@@ -1,0 +1,48 @@
+name: 42 Macro Four Horsemen risk dashboard
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "research/sandbox/sandbox_strategy_42macro_four_horsemen.py"
+      - "research/sandbox/run_42macro_four_horsemen_dashboard.py"
+      - "data/pull_42macro_four_horsemen_data.py"
+      - "tests/test_42macro_four_horsemen.py"
+      - ".github/workflows/42macro-four-horsemen.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "research/sandbox/sandbox_strategy_42macro_four_horsemen.py"
+      - "research/sandbox/run_42macro_four_horsemen_dashboard.py"
+      - "data/pull_42macro_four_horsemen_data.py"
+      - "tests/test_42macro_four_horsemen.py"
+      - ".github/workflows/42macro-four-horsemen.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dashboard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install focused dashboard dependencies
+        run: pip install numpy==2.5.4 pandas==3.1.1 pytest==9.2.0
+      - name: Run synthetic Four Horsemen tests
+        run: python -m pytest tests/test_42macro_four_horsemen.py -v
+      - name: Pull public UN, BIS, ILO, and World Bank data
+        run: python data/pull_42macro_four_horsemen_data.py --force
+      - name: Build cross-country risk dashboard
+        run: python research/sandbox/run_42macro_four_horsemen_dashboard.py
+      - name: Upload dashboard CSV
+        uses: actions/upload-artifact@v4
+        with:
+          name: four-horsemen-country-risk-dashboard
+          path: data/four_horsemen_dashboard.csv
+          if-no-files-found: error
+          retention-days: 14
