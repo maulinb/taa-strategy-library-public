@@ -597,7 +597,7 @@ Full-sample net volatility was 8.28%, average daily turnover 0.52%, total turnov
 
 The focused workflow: https://github.com/maulinb/taa-strategy-library-public/actions/runs/46535729747
 
-**Macro Weather proxy status: implemented, tested, historically validated, documented; not promoted.** The next item in the research queue is the independent Probable Range Model proxy.
+**Macro Weather proxy status: implemented, tested, historically validated, documented; not promoted.** The next research item is the Four Horsemen of Economic Risk diagnostic dashboard, after Probable Range validation.
 
 
 ## 22. Probable Range independent empirical proxy and event study (2026-11-30)
