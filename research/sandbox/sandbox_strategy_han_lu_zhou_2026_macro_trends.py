@@ -150,22 +150,18 @@ def expanding_grouped_pcr_combination(
             scale = np.where(scale > np.finfo(float).eps, scale, 1.0)
             centered = centered / scale
             current = (x[t] - mean) / scale
-            _, singular_values, vt = np.linalg.svd(
-                centered, full_matrices=False
-            )
+            eigenvalues, eigenvectors = np.linalg.eigh(centered.T @ centered)
+            singular_values = np.sqrt(np.maximum(eigenvalues, 0.0))
             threshold = (
                 np.finfo(float).eps
                 * max(centered.shape)
-                * (
-                    singular_values[0]
-                    if len(singular_values)
-                    else 0.0
-                )
+                * (singular_values[-1] if len(singular_values) else 0.0)
             )
             rank = int(np.sum(singular_values > threshold))
-            components = vt[: min(n_components, rank)]
-            if components.shape[0] == 0:
+            component_count = min(n_components, rank)
+            if component_count == 0:
                 continue
+            components = eigenvectors[:, -component_count:][:, ::-1].T
             scores = centered @ components.T
             current_score = current @ components.T
             design = np.column_stack([np.ones(len(scores)), scores])
