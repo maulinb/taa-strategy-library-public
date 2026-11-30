@@ -371,8 +371,11 @@ def expanding_grouped_spcr_combination(
             # predictor moments and the PCA basis, but never pair it with y_t+1
             # in the slope or forecast regression (that return is unknown).
             available_x = x[: t + 1]
-            x_mean = available_x.mean(axis=0)
-            scaled_available = (available_x - x_mean) * slopes
+            available_valid = np.isfinite(available_x).all(axis=1)
+            if not available_valid[-1]:
+                continue
+            x_mean = available_x[available_valid].mean(axis=0)
+            scaled_available = (available_x[available_valid] - x_mean) * slopes
             _, singular_values, vt = np.linalg.svd(
                 scaled_available, full_matrices=False
             )
@@ -385,9 +388,13 @@ def expanding_grouped_spcr_combination(
             components = vt[: min(n_components, rank)]
             if components.shape[0] == 0:
                 continue
-            all_scores = scaled_available @ components.T
-            train_scores = all_scores[:t]
-            current_score = all_scores[t]
+            available_scores = scaled_available @ components.T
+            score_by_row = np.full((t + 1, components.shape[0]), np.nan)
+            score_by_row[available_valid] = available_scores
+            train_valid = valid & available_valid[:t]
+            train_scores = score_by_row[:t][train_valid]
+            response = train_y_all[train_valid]
+            current_score = score_by_row[t]
             design = np.column_stack([np.ones(len(train_scores)), train_scores])
             beta, *_ = np.linalg.lstsq(design, response, rcond=None)
             forecasts[t + 1, group_id] = beta[0] + current_score @ beta[1:]
