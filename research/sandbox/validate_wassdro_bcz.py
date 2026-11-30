@@ -3,20 +3,16 @@
 
 Run from the repository root after:
     python data/pull_wassdro_bcz_prices.py
-    python research/sandbox/validate_wassdro_bcz.py
+    python -m research.sandbox.validate_wassdro_bcz
 
 Reports canonical library CAGR / volatility / Sharpe / MaxDD on a common
 daily evaluation window, plus RWPI calibration diagnostics. Execution uses
 the library's Convention-A single T+1 lag.
 """
 from pathlib import Path
-import sys
 
 import numpy as np
 import pandas as pd
-
-REPO_ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO_ROOT))
 
 from research.sandbox.sandbox_strategy_wassdro_bcz import (
     TAA_PRICES,
