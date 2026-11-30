@@ -136,9 +136,8 @@ def test_validation_selection_uses_separate_later_panel():
     training = _panel(seed=1, months=15)
     validation = _panel(seed=2, months=12)
     first_validation_month = training["date"].max() + pd.offsets.MonthEnd(1)
-    validation["date"] = pd.date_range(
-        first_validation_month, periods=12, freq="ME"
-    )
+    validation_dates = pd.date_range(first_validation_month, periods=12, freq="ME")
+    validation["date"] = np.repeat(validation_dates, validation["asset"].nunique())
     cfg = _small_config(population=8, generations=1, ensemble_runs=1, top_models=1)
     selected, score = select_validation_config(
         training, validation, ["signal", "noise"], [cfg]
