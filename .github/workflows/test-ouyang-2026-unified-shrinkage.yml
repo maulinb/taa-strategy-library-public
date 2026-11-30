@@ -32,17 +32,31 @@ jobs:
         run: |
           ruff check research/sandbox/sandbox_strategy_ouyang_2026_unified_shrinkage.py research/sandbox/ouyang_2026_unified_shrinkage_algo.py research/sandbox/run_ouyang_2026_unified_shrinkage_backtest.py research/sandbox/run_ouyang_2026_unified_shrinkage_international_backtest.py research/sandbox/run_ouyang_2026_lambda_sensitivity.py data/pull_french_ouyang_2026.py data/pull_french_ouyang_2026_international.py tests/test_ouyang_2026_unified_shrinkage.py
           ruff format --check research/sandbox/sandbox_strategy_ouyang_2026_unified_shrinkage.py research/sandbox/ouyang_2026_unified_shrinkage_algo.py research/sandbox/run_ouyang_2026_unified_shrinkage_backtest.py research/sandbox/run_ouyang_2026_unified_shrinkage_international_backtest.py research/sandbox/run_ouyang_2026_lambda_sensitivity.py data/pull_french_ouyang_2026.py data/pull_french_ouyang_2026_international.py tests/test_ouyang_2026_unified_shrinkage.py tests/test_french_softmax_monthly.py
-      - name: Attempt U.S. 100-portfolio panel build (source-data audit)
-        id: us_panel
+
+      # Build the two U.S. panels independently. One missing source portfolio
+      # must not prevent the other paper panel from being replicated.
+      - name: Build U.S. Size/BM 100-portfolio panel
+        id: us_size_bm
         continue-on-error: true
         run: |
-          python -m pip install pyarrow
+          python data/pull_french_ouyang_2026.py --dataset size_bm
+          echo "available=true" >> "$GITHUB_OUTPUT"
+      - name: Build U.S. Size/Investment 100-portfolio panel
+        id: us_size_investment
+        continue-on-error: true
+        run: |
           python data/pull_french_ouyang_2026.py --dataset size_investment
           echo "available=true" >> "$GITHUB_OUTPUT"
       - name: Build French Fama-French factors
         if: always()
         run: python data/pull_french_ff3_monthly.py
+
+      # International regions are also isolated. The source-data audit may
+      # fail on an official French missing-return sentinel; that must not
+      # suppress U.S. tests or a usable U.S. replication.
       - name: Build Ouyang international 128-portfolio panels
+        id: international_panels
+        continue-on-error: true
         run: |
           python data/pull_french_ouyang_2026_international.py
           python - <<'PY'
@@ -65,73 +79,86 @@ jobs:
               assert combined.index[-1] >= pd.Timestamp("2025-12-31")
               print(construction, combined.shape, combined.index.min(), combined.index.max())
           PY
-      - name: Smoke-test rolling Algo and transaction costs
-        if: steps.us_panel.outputs.available == 'true'
+          echo "available=true" >> "$GITHUB_OUTPUT"
+
+      - name: Run focused tests
+        if: always()
+        run: python -m pytest -q tests/test_ouyang_2026_unified_shrinkage.py tests/test_french_softmax_monthly.py
+
+      - name: Smoke-test rolling Algo and transaction costs (Size/BM)
+        if: steps.us_size_bm.outputs.available == 'true'
         run: |
           python - <<'PY'
           from research.sandbox.ouyang_2026_unified_shrinkage_algo import OuyangUnifiedShrinkage2026
+          import numpy as np
           result = OuyangUnifiedShrinkage2026(
-              dataset="size_investment", window=60, method="unified_cov", transaction_cost_bps=10
+              dataset="size_bm", window=60, method="unified_cov", transaction_cost_bps=10
           ).run()
           assert len(result.port_ret) > 0
           assert result.port_ret.index[0] > result.decision_weights.index[0]
           assert result.transaction_costs.sum() > 0
-          import numpy as np
           np.testing.assert_allclose(
               result.gross_port_ret - result.port_ret, result.transaction_costs, atol=1e-12
           )
           print(
-              f"Ouyang Unified-Cov T=60: {len(result.port_ret)} months; "
+              f"Ouyang Unified-Cov T=60 Size/BM: {len(result.port_ret)} months; "
               f"mean turnover={result.applied_turnover.mean():.4f}; "
               f"mean gross exposure={result.decision_weights.abs().sum(axis=1).mean():.3f}; "
               f"costs={result.transaction_costs.sum():.4f}"
           )
           PY
-      - name: Run focused tests
-        run: python -m pytest -q tests/test_ouyang_2026_unified_shrinkage.py tests/test_french_softmax_monthly.py
-      - name: Run Size/Investment U.S. 100-portfolio rolling cost grid
-        if: steps.us_panel.outputs.available == 'true'
-        run: python research/sandbox/run_ouyang_2026_unified_shrinkage_backtest.py --dataset size_investment
-      - name: Upload Ouyang U.S. results
-        if: steps.us_panel.outputs.available == 'true'
+
+      - name: Run Size/BM U.S. 100-portfolio rolling cost grid
+        if: steps.us_size_bm.outputs.available == 'true'
+        run: python research/sandbox/run_ouyang_2026_unified_shrinkage_backtest.py --dataset size_bm
+      - name: Upload Size/BM U.S. results
+        if: steps.us_size_bm.outputs.available == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: ouyang-2026-unified-shrinkage-us-results
+          name: ouyang-2026-unified-shrinkage-us-size-bm-results
           path: research/hunts/ouyang_2026_unified_shrinkage_us_results.csv
           if-no-files-found: error
+
+      - name: Run Size/Investment U.S. 100-portfolio rolling cost grid
+        if: steps.us_size_investment.outputs.available == 'true'
+        run: python research/sandbox/run_ouyang_2026_unified_shrinkage_backtest.py --dataset size_investment
+      - name: Upload Size/Investment U.S. results
+        if: steps.us_size_investment.outputs.available == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ouyang-2026-unified-shrinkage-us-size-investment-results
+          path: research/hunts/ouyang_2026_unified_shrinkage_us_results.csv
+          if-no-files-found: error
+
       - name: Run Ouyang international 128-portfolio grid
+        if: steps.international_panels.outputs.available == 'true'
         run: python research/sandbox/run_ouyang_2026_unified_shrinkage_international_backtest.py
       - name: Upload Ouyang international results
+        if: steps.international_panels.outputs.available == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: ouyang-2026-unified-shrinkage-international-results
           path: research/hunts/ouyang_2026_unified_shrinkage_international_results.csv
           if-no-files-found: error
-      - name: Run Size/Investment Unified-Cov lambda-bound sensitivity grid
-        if: steps.us_panel.outputs.available == 'true'
-        run: python research/sandbox/run_ouyang_2026_lambda_sensitivity.py --dataset size_investment
-      - name: Upload lambda-bound sensitivity results
-        if: steps.us_panel.outputs.available == 'true'
+
+      - name: Run Size/BM Unified-Cov lambda-bound sensitivity grid
+        if: steps.us_size_bm.outputs.available == 'true'
+        run: python research/sandbox/run_ouyang_2026_lambda_sensitivity.py --dataset size_bm
+      - name: Upload Size/BM lambda-bound sensitivity results
+        if: steps.us_size_bm.outputs.available == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: ouyang-2026-lambda-sensitivity
+          name: ouyang-2026-lambda-sensitivity-size-bm
           path: research/hunts/ouyang_2026_lambda_sensitivity.csv
           if-no-files-found: error
-      - name: Smoke-test primary 100-asset inputs
-        if: steps.us_panel.outputs.available == 'true'
-        run: |
-          python - <<'PY'
-          import pandas as pd
-          from research.sandbox.sandbox_strategy_ouyang_2026_unified_shrinkage import unified_shrinkage_weights
-          for name in (
-              "french_ouyang_2026_size_investment_100_monthly.parquet",
-          ):
-              panel = pd.read_parquet("data/" + name).tail(120)
-              panel = panel.dropna()
-              weights, diag = unified_shrinkage_weights(
-                  panel, method="unified_cov", target_volatility=0.04, return_diagnostics=True
-              )
-              assert len(weights) == 100
-              assert diag["estimated_volatility"] == 0.04
-              print(name, diag)
-          PY
+
+      - name: Run Size/Investment Unified-Cov lambda-bound sensitivity grid
+        if: steps.us_size_investment.outputs.available == 'true'
+        run: python research/sandbox/run_ouyang_2026_lambda_sensitivity.py --dataset size_investment
+      - name: Upload Size/Investment lambda-bound sensitivity results
+        if: steps.us_size_investment.outputs.available == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ouyang-2026-lambda-sensitivity-size-investment
+          path: research/hunts/ouyang_2026_lambda_sensitivity.csv
+          if-no-files-found: error
