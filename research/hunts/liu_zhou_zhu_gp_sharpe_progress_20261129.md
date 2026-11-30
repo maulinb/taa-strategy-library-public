@@ -130,3 +130,7 @@ These are gross, short-sample S&P 500 proxy figures—not CRSP replication resul
 - Added optional monthly RF input to the CRSP panel builder, producing next-month excess-return labels for all-stock GP. CRSP daily extract now requires SICCD and excludes SICCD 6798 REITs and missing SIC classifications, in addition to exchange/share-code and $5 filters.
 - Added French FF3 monthly RF to the S&P 500 proxy panel and created an all-stock proxy runner/workflow. It uses the same short train/validation/OOS windows and reduced Pop=100/Gen=10/two-run config; results are pending.
 - Appendix A also derives an implied expected-return score ER = Sigma_hat * w using trailing daily covariance over 3/6/12 months. That covariance-based score is not yet implemented; it remains a separate follow-up after the all-stock GP portfolio is tested.
+
+## Spread-GP baseline comparison — 2026-11-30
+
+The expanded proxy workflow 46443350089 completed successfully and added simple one-characteristic decile-spread diagnostics on the same validation/OOS windows. OOS size baseline: 10.18% compounded spread-wealth CAGR, 0.606 Sharpe, -12.59% drawdown. OOS momentum (12-2): 3.94% CAGR, 0.280 Sharpe, -31.44% drawdown. OOS GP ensemble: 3.30% CAGR, 0.374 Sharpe, -9.76% drawdown. Long-term reversal: 1.04% CAGR, 0.160 Sharpe, -26.34% drawdown. The GP had the smallest drawdown among these six simple comparisons but lagged the size baseline on both CAGR and Sharpe; it is not a compelling standalone proxy result. Do not retune against this 22-month OOS sample.
