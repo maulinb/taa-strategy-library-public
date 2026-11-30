@@ -107,3 +107,8 @@ The 30-industry baseline matches the paper's mean excess return, volatility, and
 ## OOS end-date clipping correction (2026-11-30)
 
 The first drawdown-audit run exposed a reporting-window bug: strategy and passive equity windows retained all dates after the specified OOS end (Dec-2025), so CAGR/End were printed through Sep-2026 even though the monthly return series was sliced at Dec-2025. Added `oos_equity_window` to retain the pre-OOS anchor month but clip the equity path at OOS_END for both strategy and passive benchmark statistics. Added a regression test asserting Dec-1989 anchor through Dec-2025 end and excluding 2026 data. This does not change the strategy signals or monthly OOS return series; it makes the reported period consistent with the paper. Full workflow rerun pending.
+
+
+## OOS drawdown-path export (2026-11-30)
+
+Added a monthly OOS path diagnostic for both the 30- and 48-industry paper long-short modes: total/risk-free/excess return, equity, drawdown, executed net/gross exposure, positive/negative industry share, and cash residual. Executed weights are explicitly `decision_weights.shift(1)`, matching the one-month signal lag. The file `zakamulin_6792618_oos_drawdown_path.csv` is now included in the research workflow artifact. A regression test verifies the one-month weight lag and drawdown path. This should help inspect the Jan-2018 to Mar-2020 drawdown episode; it does not change the strategy.
