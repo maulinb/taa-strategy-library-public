@@ -5,8 +5,8 @@ This intentionally avoids rebuilding the library-wide TAA union cache.
 Prices are Yahoo adjusted closes (total-return adjusted), from 2006 onward.
 Downloads are sequential to avoid yfinance's shared SQLite cookie-cache lock.
 """
-from pathlib import Path
 import time
+from pathlib import Path
 
 import pandas as pd
 import yfinance as yf
