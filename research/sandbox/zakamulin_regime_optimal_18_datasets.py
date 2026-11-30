@@ -455,6 +455,8 @@ def run_all_datasets() -> tuple[
     for metric in ("TSM_2state", "OPT_2state", "DSM_4state", "OPT_4state"):
         column = f"asset_average_{metric}_sharpe"
         average[column] = float(dataset_results[column].mean())
+        totalvol_column = f"{metric}_totalvol_sharpe"
+        average[totalvol_column] = float(dataset_results[totalvol_column].mean())
     summary = pd.DataFrame([average])
     return dataset_results, summary, diagnostics, returns
 
