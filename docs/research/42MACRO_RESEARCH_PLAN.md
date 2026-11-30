@@ -1,9 +1,9 @@
 # 42 Macro Strategy Research and Reconstruction Plan
 
-**Status:** Research plan — no strategy implementation or performance claim has been completed  
+**Status:** KISS historical proxy backtest completed; independent VAMS and 8-market Risk Matrix candidates implemented; cross-asset Dispersion proxy added; VAMS/Risk Matrix/Dispersion historical validation pending  
 **Repository:** `maulinb/taa-strategy-library-public`  
 **Initial implementation order:** KISS → VAMS → Macro Risk Matrix → Dispersion → Crowding  
-**Last updated:** 2026-11-29
+**Last updated:** 2026-11-30
 
 ## 1. Objective
 
@@ -17,9 +17,15 @@ This is **not** a claim that we can reproduce 42 Macro's complete proprietary mo
 
 Start with the public FAQ supplied for this research:
 
-- [42 Macro FAQ: Where are the allocations of the KISS Portfolio?](https://42macro.com/faq/where-are-the-allocations-of-the-kiss-portfolio/)
+- [42 Macro KISS FAQ / implementation rules](https://42macro.com/embed-kiss) — maximum asset-class exposures, regime-conditioned targets, VAMS multipliers, and default ETFs.
+- [42 Macro Education: GRID regimes](https://42macro.com/education) — bottom-up regime definitions and distinction between bottom-up and top-down confirming-market regime.
+- [42 Macro FAQ: Where are the allocations of the KISS Portfolio?](https://42macro.com/faq/where-are-the-allocations-of-the-kiss-portfolio/) — member allocation publication location.
 
-Before coding any rule attributed to 42 Macro:
+Verified public KISS construction rules (checked 2026-11-29): maximum exposure is 60% stocks / 30% gold / 10% Bitcoin; risk-on regimes (GOLDILOCKS/REFLATION) target 60/30/10; INFLATION targets 30/15/5; DEFLATION targets 30/30/5. Bullish/Neutral/Bearish VAMS scales each asset-class target by 100%/50%/0%. Standard default ETFs disclosed in the KISS FAQ are VT, GLDM, FBTC, and USFR.
+
+The exact top-down GRID confirming-market calculation and VAMS formula are not disclosed in these sources. The sandbox candidate therefore uses a separately labeled bottom-up industrial-production/CPI quadrant proxy and an independent risk-adjusted momentum/trend proxy. It is not an exact KISS replica. The reproducible baseline reads the repository's committed FRED panel: INDPRO (industrial production, used explicitly as an activity proxy rather than GDP) and CPIAUCSL (CPI-U), each with a one-month conservative availability lag. The panel contains revised current-vintage observations, not frozen ALFRED vintages; historical revision bias remains a limitation.
+
+Before coding any additional rule attributed to 42 Macro:
 
 1. Locate an official, publicly accessible source that states the rule.
 2. Record the exact source URL, title, publication/update date (if available), and the specific rule it supports.
@@ -190,12 +196,12 @@ Do not create empty placeholder strategies or add speculative entries to the liv
 
 | Order | Work item | Status | Exit condition |
 |---:|---|---|---|
-| 1 | Verify public KISS rules and source provenance | Not started | Source-backed rule sheet |
-| 2 | Implement KISS disclosed baseline in sandbox | Not started | Tests pass; timing and weights audited |
-| 3 | Build independent VAMS candidates | Not started | Reproducible signal comparison and validation |
-| 4 | Build independent Macro Risk Matrix | Not started | Point-in-time regime history and transition tests |
-| 5 | Build Dispersion model | Not started | Defined universe, signal, and validated backtest |
-| 6 | Build Crowding proxy model | Not started | Data provenance, lag controls, and validated backtest |
+| 1 | Verify public KISS rules and source provenance | Complete | Official KISS FAQ and education pages recorded; exact top-down GRID/VAMS formulas marked proprietary/undisclosed |
+| 2 | Implement KISS disclosed baseline in sandbox | Implemented — BTC spot variant; first historical proxy backtest completed (11.21% net CAGR, -9.61% net MaxDD); broader validation pending | `research/sandbox/sandbox_strategy_42macro_kiss.py`; disclosed target map + independently labeled macro/VAMS proxies; `tests/test_42macro_kiss.py`; run CI and historical backtest before promotion |
+| 3 | Build independent VAMS candidates | Standalone proxy implemented; synthetic tests plus future-perturbation causality test added; shared historical validation runner wired, execution pending | Compare states, exposure scaling, turnover, benchmarks, and out-of-sample behavior |
+| 4 | Build independent Macro Risk Matrix | First 8-market Bayesian-style proxy implemented in research/sandbox/sandbox_strategy_42macro_risk_matrix.py; synthetic validation pending | Expand market coverage, calibrate likelihoods without leakage, and validate daily regime transitions |
+| 5 | Build Dispersion model | Price-dispersion proxy implemented; synthetic tests plus future-perturbation causality test added; shared historical validation runner wired, execution pending | Defined universe, signal, and validated backtest |
+| 6 | Build Crowding proxy model | Price-based breadth/correlation proxy implemented; synthetic tests plus future-perturbation causality test added; shared historical validation runner wired, execution pending | Validate thresholds, turnover, historical robustness, and compare with Dispersion |
 | 7 | Compare standalone and combined results | Not started | Out-of-sample comparison with existing library strategies |
 
 Update this tracker as work is completed. Never mark a model implemented, validated, or source-faithful solely because a design document exists.
@@ -203,6 +209,143 @@ Update this tracker as work is completed. Never mark a model implemented, valida
 ## 9. Decision log
 
 - 2026-11-29: Establish a separate 42 Macro-inspired research family.
+- 2026-11-29: Verified KISS target allocation and VAMS exposure multiplier rules against the official 42 Macro KISS FAQ; exact proprietary signal formulas remain unimplemented.
+- 2026-11-29: Added a sandbox KISS candidate, a lagged FRED GDP/CPI proxy cache builder, cache registration, and synthetic unit tests. Historical performance and CI are not yet validated.
 - 2026-11-29: Prioritize KISS, VAMS, Macro Risk Matrix, Dispersion, and Crowding.
 - 2026-11-29: Treat proprietary or undocumented formulas as unknown; use transparent independent reconstructions only.
 - 2026-11-29: Verify the KISS allocation details against authoritative public sources before encoding them.
+
+- 2026-11-29: KISS CI confirmed all 7 unit/parser tests pass. Live macro download timed out; changed the builder to use the repository's committed INDPRO/CPIAUCSL panel first, explicitly labeling INDPRO as a real-activity proxy rather than GDP. Added an offline-cache test; rerun the live BTC spot backtest.
+
+- 2026-11-29: Added a standalone VAMS-style Algo candidate using the disclosed 100%/50%/0% multipliers and an explicitly independent 6-month risk-adjusted momentum / 10-month trend classifier. Added synthetic tests and wired them into the research CI workflow. This is not the proprietary vendor formula; historical performance remains unmeasured.
+
+## 10. First reproducible KISS backtest result (updated 2026-11-30)
+
+A successful GitHub Actions run (workflow run 46364387235) completed the BTC spot-history KISS proxy backtest:
+
+- Window: 2018-06-26 through 2026-11-27; 2,118 daily observations.
+- Instruments: VT, GLDM, BTC-USD spot (substitute for FBTC), and USFR.
+- Macro inputs: committed `data/fred_cache.csv`, using INDPRO as a real-activity proxy (not GDP) and CPIAUCSL; each series has a one-month conservative availability lag. The builder produced 942 monthly observations from 1948-05-31 through 2026-10-31.
+- Gross: CAGR 11.7206%, max drawdown -9.1474%, Sharpe 1.3158, annualized volatility 8.7365%, ending wealth 2.5454.
+- Net: CAGR 11.2026%, max drawdown -9.6143%, Sharpe 1.2619, annualized volatility 8.7405%, ending wealth 2.4476.
+- Trading cost: 10 bp per dollar of one-way traded notional; average daily turnover 1.8485%, cumulative turnover 39.1505.
+- Same-window benchmarks: VT buy-and-hold 11.10% CAGR / -34.24% MaxDD / 0.666 Sharpe; static initial 60/30/10 VT/GLDM/BTC buy-and-hold 15.12% / -43.62% / 0.738; USFR buy-and-hold 2.77% / -0.40% / 5.427. The 60/30/10 comparator is fixed initial holdings, not monthly rebalanced.
+- Caveat: BTC spot is not FBTC ETF performance; the activity/inflation and VAMS signals are independent proxies, not 42 Macro's proprietary formulas. This single historical window is not out-of-sample validation or evidence of vendor replication.
+- Validation: all 10 KISS tests, 4 VAMS tests, 4 Risk Matrix tests, 4 Dispersion tests, and 4 Crowding tests passed in the same workflow.
+- Run: https://github.com/maulinb/taa-strategy-library-public/actions/runs/46364387235
+
+- 2026-11-30: Re-ran KISS BTC spot backtest successfully in Actions run 46364387235 using the committed INDPRO/CPIAUCSL panel after live macro endpoints timed out. Results: 11.73% gross / 11.21% net CAGR; -9.15% gross / -9.61% net MaxDD. All five 42 Macro module test suites passed.
+- 2026-11-30: Added same-window benchmarks in Actions run 46449817954. KISS net CAGR 11.20%, -9.61% MaxDD, 1.262 Sharpe; VT 11.10% / -34.24% / 0.666; fixed-initial-weight 60/30/10 buy-and-hold 15.12% / -43.62% / 0.738. Added one-pass transaction-cost sensitivity reporting at 0/5/10/25/50 bp; pending CI on commit 172c06e.
+- 2026-11-30: Fixed the KISS-related Risk Matrix import-order lint issue. Full code-quality workflow also reports pre-existing lint errors in unrelated Liu/Zhou/Zhu and other sandbox/test files; those are outside this KISS change.
+
+## 11. Independent Global Macro Risk Matrix proxy
+
+The official education material describes the proprietary Global Macro Risk Matrix as a daily Bayesian inference process over dozens of markets spanning equities, fixed income, currencies, and commodities. Each indicator is assessed with VAMS; indicators consistent with a GRID regime contribute to that regime's confirming-market share. The exact market universe, likelihoods, priors, and transformations are not public.
+
+Our first candidate (`sandbox_strategy_42macro_risk_matrix.py`) is deliberately narrower and transparent:
+
+- Eight public-market proxies: VT, HYG, DBC, GLDM, TLT, UUP, BTC-USD, and VIXY.
+- Each market gets an independent VAMS-style state from 126-day momentum / volatility and a 200-day trend filter.
+- A hand-specified regime/market direction matrix maps each bullish or bearish state to confirmation or contradiction.
+- Equal prior probabilities and a fixed 0.65 match likelihood produce a normalized four-regime posterior; this is Bayesian arithmetic with heuristic likelihood assumptions, not a calibrated replication.
+- The selected regime drives the disclosed KISS target map; asset-level VAMS scales the VT/GLDM/BTC target weights, with USFR receiving the residual.
+- The market-direction matrix and likelihood are research assumptions. They must be sensitivity-tested and must not be attributed to 42 Macro.
+
+Official description: https://www.42macro.com/education (Chapter 3, Market Regime Confirmation).
+
+- 2026-11-29: Added the first eight-market Bayesian-style risk matrix proxy and synthetic tests. It is a transparent independent reconstruction; exact vendor universe and likelihood model remain proprietary. Historical validation pending.
+
+
+## 12. Independent cross-asset Dispersion proxy
+
+The public education material says the proprietary Dispersion Model tracks extremes in cross-asset performance alongside fund-flow and survey-data measures of consensus/crowding. The exact inputs, transformations, and thresholds are not public. See [42 Macro Education, Chapter 7](https://www.42macro.com/education).
+
+The sandbox candidate `research/sandbox/sandbox_strategy_42macro_dispersion.py` isolates one observable component and is explicitly **not** the vendor model:
+
+- Universe: VT, HYG, TLT, GLDM, DBC, UUP, and BTC-USD; USFR is the cash sleeve.
+- Signal: cross-sectional standard deviation of trailing 21-session simple returns.
+- Normalization: percentile against the prior 252 sessions; the current observation is excluded from its own reference distribution.
+- Exposure rule: equal-weight the risky sleeve in ordinary conditions; when the dispersion percentile reaches the configurable 90th-percentile default, scale the risky sleeve to 50% and put the residual in USFR.
+- Timing: close-timestamped signal; downstream execution must shift weights to the next session.
+- All thresholds and exposure scaling are independent research assumptions, not vendor parameters.
+
+Synthetic tests cover cross-sectional calculation, exclusion of current observation from the percentile history, cash warmup, fully invested weights, and configuration validation. Historical performance has not yet been measured. The new test is now included in the 42 Macro GitHub Actions workflow.
+
+
+
+## 13. Independent cross-asset Crowding proxy
+
+42 Macro publicly describes its proprietary Dispersion/Crowding work in terms of cross-asset extremes, fund flows, and survey measures of consensus. Exact inputs and formulae are not disclosed. The candidate `research/sandbox/sandbox_strategy_42macro_crowding.py` deliberately uses a simpler, reproducible price-only approximation; it is **not** the vendor model and does not claim to measure actual investor positioning.
+
+- Universe: VT, SPY, QQQ, HYG, TLT, GLDM, DBC, and UUP; USFR is the cash sleeve.
+- Breadth: fraction of risk assets with positive trailing 63-session returns.
+- Consensus: mean pairwise correlation of daily asset returns over the trailing 63 sessions.
+- Normalization: the correlation value's percentile versus the prior 252 sessions; current observation excluded.
+- Risk rule: if breadth is at least 85% and correlation percentile is at least 75%, scale equal-weight risk exposure to 50%, holding the residual in USFR.
+- Signal is close-dated; downstream execution must shift it to the next session.
+- Parameters are independent defaults for testing, not vendor parameters.
+
+Synthetic tests check correlation/breadth behavior, prior-only percentile history, portfolio weight sums, cash behavior, and parameter validation. Historical performance is not yet measured. CI includes this test suite.
+
+
+## 14. KISS VAMS lookback sensitivity (2026-11-30)
+
+A predeclared 4 x 4 grid varied only the independent VAMS proxy's momentum lookback (3, 6, 9, 12 months) and trend window (6, 8, 10, 12 months). All 16 variants reused the same downloaded prices, macro panel/vintage, monthly regime dates, 10 bp one-way transaction-cost assumption, and execution convention. Results are in GitHub Actions run [46459833301](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46459833301), commit `c40c54f`.
+
+| Momentum / trend (months) | Net CAGR | Net MaxDD | Net Sharpe |
+|---|---:|---:|---:|
+| 3 / 6 | 11.40% | -10.18% | 1.338 |
+| 3 / 8 | 11.09% | -10.20% | 1.308 |
+| 3 / 10 | 11.41% | -8.46% | 1.337 |
+| 3 / 12 | 11.29% | -7.87% | 1.308 |
+| 6 / 6 | 10.92% | -10.55% | 1.254 |
+| 6 / 8 | 10.79% | -10.58% | 1.233 |
+| 6 / 10 (baseline) | 11.21% | -9.61% | 1.263 |
+| 6 / 12 | 11.81% | -9.14% | 1.253 |
+| 9 / 6 | 11.43% | -10.20% | 1.283 |
+| 9 / 8 | 11.42% | -9.26% | 1.277 |
+| 9 / 10 | 11.70% | -9.26% | 1.285 |
+| 9 / 12 | 12.90% | -11.40% | 1.265 |
+| 12 / 6 | 11.22% | -10.20% | 1.253 |
+| 12 / 8 | 11.11% | -9.26% | 1.236 |
+| 12 / 10 | 11.48% | -9.49% | 1.255 |
+| 12 / 12 | 12.62% | -11.40% | 1.236 |
+
+Interpretation: results vary meaningfully but do not collapse when moving away from the baseline. The highest-CAGR settings (9/12 and 12/12) also have the largest drawdowns in this grid; the lowest-drawdown setting (3/12) has a lower CAGR. The 6/10 baseline remains a middle-of-the-pack compromise, not a grid winner. Do not select a new default from this same full-sample grid: it is an in-sample parameter sweep and creates selection bias.
+
+A follow-on run adds chronological descriptive subperiod diagnostics (2018–2022 and 2023–2026) for every grid point. Those splits are useful stability checks but are not a genuine untouched holdout because the research design and grid were already informed by the full sample. A truly prospective holdout or frozen walk-forward protocol is still required before promotion.
+
+Validation: the focused backtest workflow passed all 26 synthetic tests and completed all 16 variants. BTC-USD spot is still used as the BTC sleeve proxy; the macro panel is still current-vintage INDPRO/CPIAUCSL with conservative one-month lags. No result here establishes replication of 42 Macro's proprietary signals.
+
+
+### Chronological subperiod diagnostics (same 10 bp cost)
+
+The follow-on run [46471547274](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46471547274) completed successfully with all 26 focused tests passing and printed both subperiods for all 16 grid variants. The two windows are 2018-06-26 through 2022-12-30 (1,138 daily observations) and 2023-01-03 through 2026-11-30 (981 observations); metrics below compound returns from 1.0 at each subperiod start.
+
+| Momentum / trend | 2018–2022 CAGR | 2018–2022 MaxDD | 2023–2026 CAGR | 2023–2026 MaxDD |
+|---|---:|---:|---:|---:|
+| 3 / 10 | 8.80% | -8.46% | 14.55% | -7.74% |
+| 3 / 12 | 8.58% | -7.02% | 14.55% | -7.87% |
+| 6 / 10 (baseline) | 7.91% | -9.61% | 15.20% | -7.74% |
+| 6 / 12 | 8.95% | -9.14% | 15.27% | -8.42% |
+| 9 / 10 | 9.12% | -9.26% | 14.80% | -8.42% |
+| 9 / 12 | 11.46% | -10.20% | 14.62% | -11.40% |
+| 12 / 10 | 8.15% | -9.26% | 15.51% | -8.42% |
+| 12 / 12 | 10.36% | -10.20% | 15.31% | -11.40% |
+
+The most important stability observation is that **every tested parameter pair had a higher CAGR in 2023–2026 than in 2018–2022**. The relative ranking changes: 9/12 and 12/12 lead in the earlier segment but carry deeper drawdowns, while 6/10 and several other pairs are competitive in the later segment. This cautions against reading the full-period CAGR ranking as a stable parameter hierarchy. These are chronological descriptive slices, not a clean untouched holdout; the same 2018–2026 history informed the research. A genuine prospective test still requires freezing all choices and running forward without retuning.
+
+The split diagnostics are now in the runner; the focused workflow succeeded on commit `c17f2a4`. The runner formatting was subsequently corrected in commit `63a66a2`, with its own backtest and code-quality workflows pending at the time of this note.
+
+
+The KISS, standalone VAMS, and Risk Matrix proxies classify the ratio of trailing momentum to annualized realized volatility using an explicit 0.5 threshold, combined with a trend condition. This threshold is an independent research assumption, not a published 42 Macro parameter. Regression tests verify that identical raw momentum can produce different states at different volatility levels in all three implementations.
+
+## 15. Historical validation of the four independent proxy modules
+
+The runner `research/sandbox/run_42macro_proxy_validation.py` evaluates VAMS, Global Macro Risk Matrix, Dispersion, and Crowding on a shared daily panel. The panel includes VT, GLDM, BTC-USD, USFR, HYG, DBC, TLT, UUP, VIXY, SPY, and QQQ. Because BTC-USD is included in the common panel, the common sample begins with the available BTC spot history; this is a deliberate same-window comparison, not the longest possible history for each ETF-only model.
+
+The evaluation convention is consistent across models: weights calculated at close t are held over the next close-to-close return (B.shift(1)); transaction costs are 10 bp times the L1 change in target weights, matching the existing KISS runner's convention. Each model is compared with an equal-weight risky-sleeve benchmark and USFR cash on its own required universe. The report includes gross and net CAGR, MaxDD, Sharpe, Sortino, Calmar, volatility, turnover, cash utilization, active allocation days, and reset-wealth chronological subperiod metrics for 2018–2022 and 2023–2026.
+
+Synthetic future-perturbation tests have been added for all four modules: modifying only prices after a cutoff must leave every portfolio weight through that cutoff unchanged. These are causal-invariance tests, not proof of point-in-time data quality or strategy profitability.
+
+Historical results remain pending until the GitHub Actions validation job completes successfully. All four models remain independent proxies, not exact proprietary formula reproductions.
