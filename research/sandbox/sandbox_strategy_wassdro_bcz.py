@@ -190,6 +190,11 @@ class WassersteinBCZ(Algo):
                 cov = np.cov(sample_values, rowvar=False, ddof=0) * 12.0
                 try:
                     B.iloc[i] = solve_bcz_weights(mu, cov, self.delta, self.alpha_bar)
+                    self.calibration_log.append({
+                        "date": monthly_returns.index[i],
+                        "delta": self.delta,
+                        "alpha_bar": self.alpha_bar,
+                    })
                 except (RuntimeError, ValueError) as exc:
                     self.calibration_log.append({
                         "date": monthly_returns.index[i], "error": str(exc)
