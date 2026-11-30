@@ -38,3 +38,8 @@ The two optimized variants exceed the paper's average Sharpe by about 0.038 (2-s
 ## Validation note
 
 The successful full run above used the same parser selection code later covered by a dedicated 35-to-25 NI fixture. The first execution of that new fixture failed only because its expected values were specified in percentage points rather than the parser's decimal-return units; the expected fixture values were corrected to divide by 100. The updated test is included in the latest main-branch 637 workflow. Keep the strategy in the research sandbox pending cost-aware robustness and a second data-vintage check.
+
+
+## Regime-signal convention correction (2026-11-30)
+
+The first full 18-dataset result above used compounded 12-month excess returns for the slow regime label. A separate U.S. market table-parity audit subsequently established that the paper's signal is the **arithmetic sum** of the current and preceding 11 monthly excess returns: with this convention, the U.S. 1968-cutoff OPT/TSM/OPT/DSM Sharpe ratios and fitted regime weights reproduce the paper's Tables 2 and 5 to rounding. The 18-dataset classifier has been corrected to the same arithmetic-sum signal, and a fresh full run is queued (GitHub Actions run `46495648697`). Treat the earlier Table 8 averages in this spec as superseded diagnostics until the corrected run completes.
