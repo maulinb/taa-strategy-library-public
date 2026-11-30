@@ -8,6 +8,7 @@ from research.sandbox.zakamulin_indrot_fulltext import (
     compound_daily_returns,
     market_state_features,
     nearest_state_indices,
+    drawdown_convention_audit,
 )
 
 
@@ -230,3 +231,18 @@ def test_factor_history_rejects_interior_market_factor_gaps():
     else:
         raise AssertionError("Interior factor gap should fail explicitly.")
 
+
+
+def test_drawdown_audit_distinguishes_initial_capital_and_excess_wealth():
+    idx = pd.date_range("1990-01-31", periods=3, freq="ME")
+    total = pd.Series([-0.10, 0.05, 0.02], index=idx)
+    rf = pd.Series([0.01, 0.01, 0.01], index=idx)
+    equity = pd.Series([1.0, 0.90, 0.945, 0.9639],
+                       index=pd.date_range("1989-12-31", periods=4, freq="ME"))
+    audit = drawdown_convention_audit(total, rf, result_equity=equity)
+    assert np.isclose(audit["total_with_initial_capital"], -0.10)
+    assert np.isclose(audit["total_without_initial_capital"], 0.0)
+    assert np.isclose(audit["excess_with_initial_capital"], -0.11)
+    assert np.isclose(audit["result_equity_maxdd"], -0.10)
+    assert audit["total_peak_date"] == "1989-12-31"
+    assert audit["total_trough_date"] == "1990-01-31"
