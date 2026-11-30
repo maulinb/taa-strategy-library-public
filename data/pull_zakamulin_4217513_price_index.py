@@ -72,19 +72,19 @@ def build_composite_price_index(
     nber_price_index: pd.Series,
     shiller_price_index: pd.Series,
 ) -> pd.DataFrame:
-    """Splice Schwert 1835-70, NBER 1871-1956, Shiller P 1957-74."""
+    """Splice Schwert 1835-70, NBER 1871-1956, Shiller P 1957-1997."""
     pre = (1.0 + schwert_price_returns.astype(float)).cumprod()
     nber = nber_price_index.astype(float).sort_index()
     shiller = pd.to_numeric(shiller_price_index, errors="coerce").dropna().astype(float)
     shiller.index = pd.to_datetime(shiller.index).to_period("M").to_timestamp("M")
-    shiller = shiller.loc["1957-01-31":"1974-12-31"].sort_index()
-    if (len(pre), len(nber), len(shiller)) != (432, 1032, 216):
+    shiller = shiller.loc["1957-01-31":"1997-05-31"].sort_index()
+    if (len(pre), len(nber), len(shiller)) != (432, 1032, 485):
         raise ValueError(f"Unexpected source lengths: {len(pre)}, {len(nber)}, {len(shiller)}")
     pre *= float(nber.iloc[0]) / float(pre.iloc[-1])
     nber *= float(pre.iloc[-1]) / float(nber.iloc[0])
     shiller *= float(nber.iloc[-1]) / float(shiller.iloc[0])
     combined = pd.concat([pre, nber, shiller]).sort_index().rename("price_index")
-    expected = pd.date_range("1835-01-31", "1974-12-31", freq="ME")
+    expected = pd.date_range("1835-01-31", "1997-05-31", freq="ME")
     if not combined.index.equals(expected) or combined.index.has_duplicates:
         raise ValueError("Composite index does not cover every month 1835-1974 exactly once.")
     if (combined <= 0).any() or not np.isfinite(combined.to_numpy()).all():
