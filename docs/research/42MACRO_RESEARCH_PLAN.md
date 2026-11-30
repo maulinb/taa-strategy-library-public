@@ -637,4 +637,22 @@ Official/public references:
 - 42 Macro sample report, pages 43–51: https://42macro.com/sample_reports/sample-leadoff-morning.pdf
 - 42 Macro 2021 public slide deck with earlier Probable Range examples: https://mebfaber.com/wp-content/uploads/2021/11/2021-10-06_Slides_Update_Version-1.pdf
 
-Next: complete synthetic tests, strict lint/format checks, and the shared historical event study. Assess the conditional returns against unconditional baselines before deciding whether this diagnostic has any tactical value.
+### Historical event-study results (2018-06-26 to 2026-11-30)
+
+The focused 42 Macro workflow completed successfully on the shared 2,119-session price panel. All nine synthetic strategy suites passed, the live BTC spot-history check passed, and the Probable Range event study ran for both the 5/95 and 10/90 bands. Strict Ruff lint and format checks passed for the new implementation, tests, and runner integration.
+
+The 5/95 band produced relatively few non-overlapping events: SPY had 14 lower and 4 upper breaches; QQQ had 10 lower and 6 upper; BTC had 15 lower and 5 upper. At 10/90, counts increased to 35/14 for SPY, 43/13 for QQQ, and 34/16 for BTC.
+
+Selected 10/90 lower-breach results:
+- SPY: 35 events, +0.63% mean five-session return, 65.7% positive; approximate 95% CI -0.84% to +2.10%.
+- QQQ: 43 events, +0.90% mean, 65.1% positive; CI -0.39% to +2.19%.
+- GLDM: 40 events, +0.78% mean, 67.5% positive; CI -0.18% to +1.75%.
+- BTC-USD: 34 events, +2.35% mean, 67.6% positive; CI -1.36% to +6.06%.
+
+These lower-breach means are directionally encouraging for several assets, but all four confidence intervals include zero. Upper breaches do not show a consistent contrarian response: for example, QQQ had a -0.85% mean with only a 38.5% negative-return hit rate, while BTC-USD had a +4.43% mean with a 31.3% negative-return hit rate. Most other upper-breach confidence intervals are also wide and include zero. The VIXY result is particularly sensitive to its own decay/volatility behavior and should not be generalized to other assets.
+
+**Assessment:** This empirical range proxy does not establish a robust, cross-asset mean-reversion edge. The 5/95 band often produces too few events for useful inference; the 10/90 band increases sample sizes but its apparent lower-breach rebound effects are not statistically decisive, and upper breaches are not reliably contrarian. Keep this as an event-study diagnostic, not a promoted trading strategy. Do not optimize quantiles, lookback, or asset-specific rules against this same full sample. A future study should use walk-forward calibration, instrument-specific contract/roll histories where relevant, and robust dependence-aware inference.
+
+Successful focused workflow: https://github.com/maulinb/taa-strategy-library-public/actions/runs/46536915659
+
+**Probable Range proxy status: implemented, tested, historically event-studied, documented; not promoted.** The next research item is the Four Horsemen of Economic Risk diagnostic dashboard.
