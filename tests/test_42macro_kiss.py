@@ -1,0 +1,72 @@
+#!/usr/bin/env python3
+"""Unit tests for the 42 Macro KISS independent public-rule proxy."""
+
+import importlib.util
+import os
+import sys
+
+import numpy as np
+import pandas as pd
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+MODULE_PATH = os.path.join(ROOT, "research", "sandbox", "sandbox_strategy_42macro_kiss.py")
+SPEC = importlib.util.spec_from_file_location("sandbox_strategy_42macro_kiss", MODULE_PATH)
+MODULE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(MODULE)
+
+
+def test_public_regime_weight_map_and_vams_scaling():
+    bullish = {"VT": "BULLISH", "GLDM": "BULLISH", "FBTC": "BULLISH"}
+    assert MODULE.target_allocations("GOLDILOCKS", bullish) == {
+        "VT": 0.60, "GLDM": 0.30, "FBTC": 0.10, "USFR": 0.0
+    }
+    assert MODULE.target_allocations("INFLATION", bullish) == {
+        "VT": 0.30, "GLDM": 0.15, "FBTC": 0.05, "USFR": 0.50
+    }
+    assert MODULE.target_allocations("DEFLATION", bullish) == {
+        "VT": 0.30, "GLDM": 0.30, "FBTC": 0.05, "USFR": 0.35
+    }
+    neutral = {asset: "NEUTRAL" for asset in MODULE.ASSETS}
+    half = MODULE.target_allocations("REFLATION", neutral)
+    assert half == {"VT": 0.30, "GLDM": 0.15, "FBTC": 0.05, "USFR": 0.50}
+    bearish = {asset: "BEARISH" for asset in MODULE.ASSETS}
+    assert MODULE.target_allocations("REFLATION", bearish) == {
+        "VT": 0.0, "GLDM": 0.0, "FBTC": 0.0, "USFR": 1.0
+    }
+
+
+def test_macro_quadrant_mapping():
+    assert MODULE.classify_macro_regime(1.0, -0.2) == "GOLDILOCKS"
+    assert MODULE.classify_macro_regime(1.0, 0.2) == "REFLATION"
+    assert MODULE.classify_macro_regime(-1.0, 0.2) == "INFLATION"
+    assert MODULE.classify_macro_regime(-1.0, -0.2) == "DEFLATION"
+    assert MODULE.classify_macro_regime(np.nan, 0.2) is None
+
+
+def test_run_returns_fully_invested_decision_weights_without_lookahead():
+    index = pd.bdate_range("2023-01-02", periods=420)
+    n = len(index)
+    prices = pd.DataFrame(
+        {
+            "VT": 100.0 * np.exp(np.arange(n) * 0.0005),
+            "GLDM": 100.0 * np.exp(np.arange(n) * 0.0003),
+            "FBTC": 30.0 * np.exp(np.arange(n) * 0.0010),
+            "USFR": 50.0 * np.exp(np.arange(n) * 0.00005),
+        },
+        index=index,
+    )
+    macro_index = pd.date_range(index[0], index[-1], freq="ME")
+    macro = pd.DataFrame({"regime": "REFLATION"}, index=macro_index)
+    algo = MODULE.KISSIndependentProxy(macro_data=macro)
+    result = algo.run(prices)
+
+    assert result.B.index.equals(result.X.index)
+    assert np.allclose(result.B.sum(axis=1).to_numpy(), 1.0, atol=1e-10)
+    assert (result.B.to_numpy() >= -1e-12).all()
+    # The first decision row cannot use an incomplete 10-month VAMS history.
+    assert result.B.iloc[0]["USFR"] == 1.0
+    # After sufficient history, the monotonically rising risk assets receive
+    # positive exposure; this is a signal-date assertion, not a return claim.
+    assert result.B[["VT", "GLDM", "FBTC"]].sum(axis=1).max() > 0.0
