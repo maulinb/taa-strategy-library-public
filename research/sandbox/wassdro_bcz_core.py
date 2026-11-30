@@ -117,7 +117,7 @@ def solve_classical_target_weights(
     stationarity_error = np.linalg.norm(
         design @ multipliers - 2.0 * (second @ w)[free]
     )
-    if lambda_1 <= 1e-10 or stationarity_error > 1e-5:
+    if abs(lambda_1) <= 1e-10 or stationarity_error > 1e-5:
         raise RuntimeError(
             f"RWPI KKT multiplier unstable (lambda_1={lambda_1:g}, "
             f"stationarity_error={stationarity_error:g})"
