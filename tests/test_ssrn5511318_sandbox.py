@@ -16,6 +16,8 @@ from research.sandbox.sandbox_strategy_ssrn5511318 import (  # noqa: E402
     _parameter_grid,
     _state_machine_arrays,
     daily_excess_log_returns,
+    daily_log_risk_free_returns,
+    daily_total_log_returns,
     performance,
     walk_forward_weights,
     weights_for_thresholds,
@@ -169,6 +171,26 @@ class TestSSRN5511318(unittest.TestCase):
         stats = performance(monthly)
         self.assertAlmostEqual(stats["mean_ann"], monthly.mean() * 12.0)
         self.assertAlmostEqual(stats["vol_ann"], monthly.std(ddof=1) * np.sqrt(12.0))
+
+    def test_performance_drawdown_uses_daily_total_return_wealth(self):
+        monthly_excess = pd.Series([0.01, 0.02, -0.01])
+        daily_total = pd.Series([0.10, -0.20, 0.05])
+        stats = performance(
+            monthly_excess,
+            daily_total_log_returns=daily_total,
+        )
+        wealth = np.exp(daily_total.cumsum())
+        expected = (wealth / wealth.cummax().clip(lower=1.0) - 1.0).min()
+        self.assertAlmostEqual(stats["maxdd"], expected)
+
+    def test_daily_total_and_risk_free_helpers_use_log_returns(self):
+        panel = _daily_panel()
+        total = daily_total_log_returns(panel)
+        risk_free = daily_log_risk_free_returns(panel)
+        expected_total = np.log(panel["SP500"] / panel["SP500"].shift(1))
+        expected_rf = np.log1p(panel["RF"])
+        pd.testing.assert_series_equal(total, expected_total.rename("market_log"))
+        pd.testing.assert_series_equal(risk_free, expected_rf.rename("rf_log"))
 
 
 if __name__ == "__main__":
