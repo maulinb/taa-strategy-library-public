@@ -1,4 +1,4 @@
-"""Han, Lu & Zhou (2026): expanding linear macro-trend forecast combination.
+"""Han, Lu & Zhou (2026): expanding linear and grouped-PCR macro-trend forecasts.
 
 Forecasting module only, not an investable strategy. At month t, trailing
 predictor levels/moving averages forecast market excess return at t+1.
