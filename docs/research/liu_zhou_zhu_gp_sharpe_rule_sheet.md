@@ -56,3 +56,47 @@ must document delisting returns, share codes, exchange filters, and market
 equity conventions. The existing `fit` API continues to accept only already
 lagged characteristics and forward next-month labels.
 
+
+
+## CRSP daily panel builder (added 2026-11-30)
+
+New builder: `research/sandbox/prepare_liu_zhou_zhu_gp_crsp_panel.py`.
+It consumes a licensed CRSP daily CSV extract (no CRSP data or credentials are
+bundled) and constructs month-end formation rows with the next calendar
+month's compounded total return as `next_ret`.
+
+- Filters NYSE/AMEX/Nasdaq (EXCHCD 1/2/3), CRSP common shares (SHRCD 10/11),
+  and month-end absolute price >= $5.
+- Combines RET and DLRET multiplicatively when both are present.
+- Uses market equity abs(PRC)*SHROUT as the value-weighting field.
+- Builds SREV from the formation month's return; MOM from the prior 11 months
+  ending one month before formation; and LREV from the 48 months ending 12
+  months before formation.
+- Builds the 11 daily MA signals as trailing mean absolute CRSP price divided
+  by the formation-date price. This follows the normalization documented in
+  Han, Zhou & Zhu (2016), cited by Liu et al.; see the original trend-factor
+  paper DOI 10.1016/j.jfineco.2016.01.029.
+- Stores the actual security feature-as-of date and next return-period end so
+  the timestamp validator can reject temporal leakage.
+
+Important conventions / data gates:
+- The accessible Liu et al. text says "market capitalization (size)" but does
+  not specify its transform. The builder uses log market equity; treat this
+  as an explicit convention until the current July 2026 appendix confirms it.
+- CRSP SHROUT is in thousands of shares, so abs(PRC)*SHROUT is in thousands of
+  dollars. The scale does not affect cross-sectional standardization or
+  value weights.
+- Complete monthly returns are required by default; missing daily returns
+  invalidate that security-month rather than silently assuming zero. This is
+  conservative and must be reconciled with the authors' CRSP cleaning code.
+- Provide at least 1000 daily observations and 60 months of monthly return
+  history before the first requested formation month. The requested formation
+  sample can begin in 1945, but the raw extract must start earlier.
+- Delisting-return handling is only as complete as the supplied DLRET field.
+  Verify CRSP vintage and missing-delisting treatment before replication.
+
+The builder is a reproducible panel-construction step, not proof that the
+current 2026 SSRN revision uses identical preprocessing. The primary source
+for the accessible spread-GP specification is Liu, Zhou & Zhu, SSRN 3726609;
+the accessible November 2020 PDF states the share-code and $5 filters, 15
+characteristics, and 1945-2019 sample.
