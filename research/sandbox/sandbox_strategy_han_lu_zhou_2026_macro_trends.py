@@ -300,3 +300,101 @@ def run_linear_trend_forecast(
         "max_lag": max_lag,
         "first_oos_index": first_oos_index,
     }
+
+
+def expanding_grouped_spcr_combination(
+    features,
+    target,
+    max_lag=12,
+    n_components=1,
+    first_oos_index=PAPER_FIRST_OOS_ORIGIN_INDEX,
+    predictors=PAPER_PREDICTORS,
+):
+    """Grouped scaled-PCR (S-PCR) forecast combination, labeled reconstruction.
+
+    For each predictor-specific MA1..MAL group, estimate each signal's
+    univariate predictive slope against next-month excess return using only
+    the expanding training sample. Multiply each centered signal by that
+    slope, extract the first J PCs from the scaled group, and estimate an
+    OLS forecast on those scores. The 14 group forecasts are equally averaged.
+
+    The article describes scaling by predictive slopes, but the numeric J and
+    some implementation conventions are not fully specified. This explicit
+    variant uses contemporaneous expanding-window slopes, centered scaled
+    inputs, and J=1 by default. It is causal and collapses to the univariate
+    regression when max_lag=1. Compare its full path with archived FC_SPCA;
+    do not silently tune conventions to the archive.
+    """
+    if not features.index.equals(target.index):
+        raise ValueError("Feature and target indices must match.")
+    if not isinstance(max_lag, int) or max_lag < 1:
+        raise ValueError("max_lag must be a positive integer.")
+    if (
+        not isinstance(n_components, int)
+        or n_components < 1
+        or n_components > max_lag
+    ):
+        raise ValueError("n_components must be between 1 and max_lag.")
+    if first_oos_index < 2 or first_oos_index >= len(target):
+        raise ValueError("Invalid first_oos_index.")
+
+    groups = []
+    for predictor in predictors:
+        columns = [f"{predictor}__MA{lag}" for lag in range(1, max_lag + 1)]
+        missing = [column for column in columns if column not in features]
+        if missing:
+            raise ValueError(
+                f"Missing grouped trend columns for {predictor}: {missing}"
+            )
+        groups.append(features.loc[:, columns].to_numpy(dtype=float))
+
+    y = target.to_numpy(dtype=float)
+    forecasts = np.full((len(target), len(groups)), np.nan)
+    for t in range(first_oos_index, len(target) - 1):
+        train_y_all = y[1 : t + 1]
+        for group_id, x in enumerate(groups):
+            train_x_all = x[:t]
+            valid = np.isfinite(train_y_all) & np.isfinite(train_x_all).all(axis=1)
+            if valid.sum() <= n_components or not np.isfinite(x[t]).all():
+                continue
+            sample = train_x_all[valid]
+            response = train_y_all[valid]
+            x_mean = sample.mean(axis=0)
+            y_mean = float(response.mean())
+            centered_x = sample - x_mean
+            centered_y = response - y_mean
+            variance = np.einsum("ij,ij->j", centered_x, centered_x)
+            covariance = centered_x.T @ centered_y
+            slopes = np.divide(
+                covariance,
+                variance,
+                out=np.zeros_like(covariance),
+                where=variance > np.finfo(float).eps,
+            )
+            scaled_train = centered_x * slopes
+            scaled_current = (x[t] - x_mean) * slopes
+            _, singular_values, vt = np.linalg.svd(
+                scaled_train, full_matrices=False
+            )
+            threshold = (
+                np.finfo(float).eps
+                * max(scaled_train.shape)
+                * (singular_values[0] if len(singular_values) else 0.0)
+            )
+            rank = int(np.sum(singular_values > threshold))
+            components = vt[: min(n_components, rank)]
+            if components.shape[0] == 0:
+                continue
+            scores = scaled_train @ components.T
+            current_score = scaled_current @ components.T
+            design = np.column_stack([np.ones(len(scores)), scores])
+            beta, *_ = np.linalg.lstsq(design, response, rcond=None)
+            forecasts[t + 1, group_id] = beta[0] + current_score @ beta[1:]
+
+    individual = pd.DataFrame(
+        forecasts,
+        index=features.index,
+        columns=[f"forecast__SPCR__{predictor}" for predictor in predictors],
+    )
+    combined = individual.mean(axis=1, skipna=False).rename("forecast")
+    return pd.concat([combined, individual], axis=1)
