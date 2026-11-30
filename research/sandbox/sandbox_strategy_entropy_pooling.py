@@ -248,6 +248,85 @@ def ranking_view(values_left, values_right):
     return left - right, 0.0, np.inf
 
 
+
+def volatility_moment_view(
+    values,
+    target_volatility,
+    *,
+    direction="above",
+    reference_mean=None,
+):
+    """Meucci's second-moment representation of a volatility view.
+
+    The paper translates a volatility bound into a bound on E[V**2] using
+    the prior sample mean: E_tilde[V**2] >=/< m_prior**2 + sigma_target**2.
+    This is the paper's linear moment constraint, not a nonlinear re-estimate
+    of posterior standard deviation when the posterior mean also moves.
+    """
+    x = np.asarray(values, dtype=float)
+    if x.ndim != 1 or not np.isfinite(x).all() or target_volatility < 0:
+        raise ValueError("values must be finite and target_volatility nonnegative")
+    if direction not in {"above", "below"}:
+        raise ValueError("direction must be above or below")
+    mean = float(np.mean(x) if reference_mean is None else reference_mean)
+    second_moment = mean**2 + float(target_volatility) ** 2
+    feature = x**2
+    if direction == "above":
+        return feature, second_moment, np.inf
+    return feature, -np.inf, second_moment
+
+
+def correlation_moment_view(
+    values_left,
+    values_right,
+    target_correlation,
+    *,
+    direction="equal",
+):
+    """Meucci's cross-moment encoding for a correlation stress view."""
+    left = np.asarray(values_left, dtype=float)
+    right = np.asarray(values_right, dtype=float)
+    if (
+        left.ndim != 1
+        or left.shape != right.shape
+        or not np.isfinite(left).all()
+        or not np.isfinite(right).all()
+    ):
+        raise ValueError("correlation view inputs must be finite matching vectors")
+    if not -1.0 <= target_correlation <= 1.0:
+        raise ValueError("target_correlation must be in [-1, 1]")
+    if direction not in {"above", "below", "equal"}:
+        raise ValueError("direction must be above, below, or equal")
+    target_cross_moment = (
+        np.mean(left) * np.mean(right)
+        + target_correlation * np.std(left) * np.std(right)
+    )
+    feature = left * right
+    if direction == "above":
+        return feature, target_cross_moment, np.inf
+    if direction == "below":
+        return feature, -np.inf, target_cross_moment
+    return feature, target_cross_moment, target_cross_moment
+
+
+def tail_dependence_view(rank_panel, thresholds, target_probability, *, direction="above"):
+    """Constrain empirical copula tail mass using scenario rank uniforms."""
+    ranks = np.asarray(rank_panel, dtype=float)
+    thresholds = np.asarray(thresholds, dtype=float)
+    if ranks.ndim != 2 or thresholds.shape != (ranks.shape[1],):
+        raise ValueError("rank_panel must be J-by-K and thresholds must be length K")
+    if not np.isfinite(ranks).all() or np.any((ranks < 0) | (ranks > 1)):
+        raise ValueError("rank_panel must contain finite pseudo-observations in [0, 1]")
+    if np.any((thresholds < 0) | (thresholds > 1)):
+        raise ValueError("thresholds must be in [0, 1]")
+    if not 0.0 <= target_probability <= 1.0 or direction not in {"above", "below"}:
+        raise ValueError("invalid target probability or direction")
+    event = np.all(ranks <= thresholds, axis=1).astype(float)
+    if direction == "above":
+        return event, float(target_probability), np.inf
+    return event, -np.inf, float(target_probability)
+
+
 def entropy_pooling_multiuser(prior, view_sets, confidence_weights):
     """Pool independent full-confidence user posteriors as in Meucci (2008).
 
