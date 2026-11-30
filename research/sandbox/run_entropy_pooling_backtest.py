@@ -11,7 +11,6 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from research.sandbox.sandbox_strategy_entropy_pooling import EntropyPooling
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -39,17 +38,6 @@ def load_prices() -> pd.DataFrame:
     if prices.empty or prices.isna().any().any():
         raise ValueError("No complete common adjusted-close price panel was loaded")
     return prices.astype(float)
-
-
-class EqualWeight(EntropyPooling):
-    """Daily-rebalanced equal-weight benchmark using the inherited Algo.run()."""
-
-    def __init__(self):
-        super().__init__(mode="ep_prior", lookback=12)
-        self.min_history_months = 0
-
-    def step(self, x, last_b, history):
-        return pd.Series(1.0 / len(self.tickers), index=self.tickers)
 
 
 def _metric_block(daily: pd.Series, turnover: pd.Series) -> dict:
@@ -97,6 +85,18 @@ def summarize(name: str, result, fee_bps: float, active_start: pd.Timestamp) -> 
 
 
 def main() -> None:
+    from research.sandbox.sandbox_strategy_entropy_pooling import EntropyPooling
+
+    class EqualWeight(EntropyPooling):
+        """Daily-rebalanced equal-weight benchmark using inherited Algo.run()."""
+
+        def __init__(self):
+            super().__init__(mode="ep_prior", lookback=12)
+            self.min_history_months = 0
+
+        def step(self, x, last_b, history):
+            return pd.Series(1.0 / len(self.tickers), index=self.tickers)
+
     prices = load_prices()
     print(
         f"Panel: {len(prices)} sessions, {prices.index[0].date()} to "
