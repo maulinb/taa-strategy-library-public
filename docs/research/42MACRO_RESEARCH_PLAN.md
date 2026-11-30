@@ -391,3 +391,20 @@ The grid shows meaningful parameter sensitivity. VAMS at 1.00 has the lowest dra
 - **Validation status:** focused tests, live KISS BTC backtest, shared historical model validation, and the predeclared threshold grid all completed successfully in run 46511490576. Strict changed-file Ruff and formatting checks also passed on the same code state.
 
 The chronological splits (2018–2022 and 2023–2026) are descriptive only. The full history has already influenced model design; a genuine prospective evaluation still requires freezing all rules and thresholds and evaluating new observations without retuning.
+
+
+## 17. Risk Matrix state-persistence filter (2026-11-30)
+
+The daily Risk Matrix proxy changes when its underlying VAMS market states change. The baseline produced relatively high daily target-weight turnover (6.12% average daily L1 change; 129.7 cumulative L1 turnover over the common sample). To test whether this is partly signal noise, an optional `state_confirmation_days` setting was added. A market state is accepted only after the same non-missing state appears for N consecutive observations; missing observations break a pending confirmation streak but preserve the last confirmed state. The default is 1 day, which preserves baseline behavior.
+
+The focused run [46512305978](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46512305978) completed successfully. All five 42 Macro test files passed, including nine Risk Matrix tests covering Bayesian classification, causality, consecutive-state confirmation, missing-state handling, and invalid confirmation settings.
+
+| Consecutive state confirmation | Net CAGR | Net MaxDD | Net Sharpe | Avg daily L1 turnover | Total L1 turnover |
+|---:|---:|---:|---:|---:|---:|
+| 1 day | 9.94% | -16.65% | 1.06 | 6.12% | 129.70 |
+| 3 days | 11.21% | -15.17% | 1.16 | 2.65% | 56.25 |
+| 5 days | 11.56% | -16.46% | 1.14 | 1.92% | 40.70 |
+
+The 3-day filter improves all three return/risk metrics versus the unfiltered Risk Matrix proxy and reduces total turnover by approximately 57%. The 5-day filter reduces turnover by approximately 69% and gives the highest CAGR in this small grid, but has a deeper drawdown and slightly lower Sharpe than the 3-day setting. These settings are research variants, not published 42 Macro parameters, and must not be described as exact vendor rules.
+
+**Disposition:** retain the unfiltered version as the transparent baseline and keep 3-day / 5-day confirmation as candidate research variants. Neither replaces KISS as the current primary public-rule proxy: KISS remains at 11.66% net CAGR, -12.14% MaxDD, and 1.31 Sharpe on the same sample. The Risk Matrix filter's improvement is encouraging, but all choices have been evaluated on the same historical data; freeze one candidate before any prospective validation.
