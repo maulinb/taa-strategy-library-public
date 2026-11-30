@@ -179,3 +179,32 @@ Full-sample 1963-2025 averages and per-dataset results are retained in the CSV/T
 The proxy-data rebuild passed in [run 46193111959](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46193111959). It produced 22,441 daily rows from 1926-07-01 through 2011-03-31 and 22,242 valid ex-dividend signal-price observations. The source panel is explicitly a Dow/S&P + Schwert + Shiller + French RF proxy, **not** a CRSP-exact replication. The fix bounds post-1962 dividend reconstruction to the requested paper sample so the shared S&P cache's later dates do not demand out-of-sample dividend observations.
 
 The focused GMA/data tests passed in that run. Strict Ruff separately found two unused imports in the data builder; they were removed in commit `3c1d081`, and its follow-up code-quality run is pending.
+
+
+## Continuation update — 2026-11-30
+
+### SSRN 7318318 — ten-dataset cost validation is now complete
+
+The later cost-validation workflow (run [46449957327](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46449957327)) completed successfully. Its artifact was inspected and contains 200 base rows plus 2,500 cost-validation rows (10 French datasets × 10 strategy variants × 5 one-way cost levels × 5 evaluation periods).
+
+At 10 bp one-way costs, median full-OOS (1990-01 through 2025-12) results across the ten datasets are:
+
+| Variant | Median net CAGR | Median net Sharpe | Median MaxDD |
+|---|---:|---:|---:|
+| Buy-and-hold | 11.41% | 0.580 | -53.10% |
+| Market momentum long-only | 11.03% | 0.674 | -30.62% |
+| Market momentum long-only + volatility timing | 7.89% | 0.669 | -19.10% |
+| Own momentum long-only | 9.38% | 0.644 | -22.61% |
+| Own momentum long-only + volatility timing | 7.04% | 0.638 | -14.79% |
+
+For market-momentum long-only, median net CAGR / Sharpe / MaxDD by period were: 1990s 16.7% / 0.913 / -19.5%; 2000s 7.1% / 0.458 / -12.8%; 2010s 9.3% / 0.676 / -21.7%; and 2020-2025 11.4% / 0.580 / -27.8%. Volatility timing reduced median drawdown in each slice but reduced CAGR; its 2020-2025 Sharpe was 0.314. These are medians of independent dataset-level results, not a pooled portfolio. The cost grid is a bps sensitivity on drift-aware turnover, not a calibrated spread/market-impact or borrow-cost model.
+
+**Status:** ten-dataset implementation, tests, OOS backtest, and stated cost sensitivity are complete. It remains sandbox research pending review of source-table parity and a more complete implementation-cost model; do not promote based only on the headline median.
+
+### SSRN 6910478 — replication status confirmed
+
+The expanding log-GARCH-X implementation and French-data OOS validation are complete. January 1995–December 2025 volatility-timing results reproduce the paper's annualized mean excess return / volatility / Sharpe at 7.20% / 9.48% / 0.759 versus 7.18% / 9.48% / 0.757. Preserve the documented average-exposure calibration assumption; do not simplify the model to a generic inverse-volatility heuristic.
+
+### Remaining priority among these four papers
+
+SSRN 6376479 remains the key unresolved paper-table validation: the market implementation is available, but the Table 2/5 OOS Sharpe discrepancy and regime-weight convention audit must be closed before treating it as replicated. SSRN 6792618 remains close on the baseline mean/volatility/Sharpe but has a MaxDD discrepancy and state/neighbor parity review outstanding.
