@@ -75,3 +75,8 @@ Price-only returns nearly match the paper's bear mean but understate volatility 
 ## Frozen-weight U.S. OOS results and significance (2026-11-30)
 
 Final validation run `46498177006` passed compilation, focused tests, historical source construction, backtest, and artifact upload. Frozen paper NB(4) weights, OOS Jan-1975–Dec-2020 (552 months): CAGR 10.40%, annualized volatility 11.34%, excess Sharpe 0.5521, MaxDD -24.33%. Comparators: buy-and-hold 12.67% / 15.55% / 0.5714 / -50.31%; 10-month SMA 11.11% / 12.04% / 0.5805 / -24.33%; 12-month momentum 11.33% / 13.04% / 0.5611 / -29.85%. Paired one-sided Sharpe tests show no significant difference for NB4 vs SMA (p=0.696), buy-and-hold (p=0.569), or momentum (p=0.541). The NB4 overlay materially reduces drawdown versus buy-and-hold, but does not beat 10-month SMA or momentum on Sharpe in this reconstruction. Do not promote until the conditional-moment and NB duration MLE discrepancies are resolved.
+
+
+## Market excess-return conditional-moment diagnostic (2026-11-30)
+
+Added a third Table 2 moment convention: market total returns minus the aligned risk-free return, in addition to total-return and price-only moments. The price-only bear mean nearly matches the paper (-23.91% vs -24.00%), while total-return volatility is closer; the excess-return diagnostic will test whether the paper reports excess rather than total market returns. Strategy OOS remains total-return based. Validation run pending.
