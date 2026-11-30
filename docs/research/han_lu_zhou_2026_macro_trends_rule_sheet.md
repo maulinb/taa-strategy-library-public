@@ -34,8 +34,11 @@ Grouped one-factor PLS is implemented as the one-response PLS1 construction: at 
 
 The replication workflow also calculates Campbell–Thompson OOS R-squared relative to the authors' archived historical-average forecast (`FC_HA`) for our linear/PCR/PLS forecasts and the archive's Linear, PCA, PLS, LASSO, Elastic Net, sparse PCR and five neural-network forecast paths. This enables a like-for-like performance table before adding further algorithms.
 
+## Scaled-PCR implementation status
+An expanding grouped S-PCR prototype is now implemented in `expanding_grouped_spcr_combination`. It estimates each MA signal's univariate predictive slope on the training window, scales the centered signal by that slope, extracts the leading within-group PCs, and fits the group forecast. It is explicitly labeled a reconstruction because the paper's high-level scaling description leaves some finite-sample conventions open. The new tests require exact collapse to the univariate combination at MA1 and prove that future target changes cannot alter earlier forecasts. The author-archive comparison script now also compares its 696-month path with `FC_SPCA`; acceptance remains pending that run and review of the resulting path errors.
+
 ## Limitations
-Neural-network, scaled-PCR, LASSO/ENet, global-market and economic-utility extensions are not yet implemented. No CAGR/Sharpe is claimed because the paper's core object is a forecast, not a portfolio NAV. A separate investable SPY/cash overlay can be evaluated after forecast replication.
+Neural-network, LASSO/ENet, global-market and economic-utility extensions are not yet implemented. No CAGR/Sharpe is claimed because the paper's core object is a forecast, not a portfolio NAV. A separate investable SPY/cash overlay can be evaluated after forecast replication.
 Sources: https://doi.org/10.1093/rapstu/raaf014 ; https://doi.org/10.7910/DVN/7APSCU
 
 
