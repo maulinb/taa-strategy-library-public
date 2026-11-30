@@ -15,9 +15,10 @@ import numpy as np
 import pandas as pd
 
 from research.sandbox.sandbox_strategy_liu_zhou_zhu_gp_sharpe import (
-    MA_WINDOWS,
     validate_point_in_time_panel,
 )
+
+MA_WINDOWS = (3, 5, 10, 20, 50, 100, 200, 400, 600, 800, 1000)
 
 
 def _ticker(value: object) -> str:
