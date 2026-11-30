@@ -16,7 +16,7 @@ from scipy.special import gammaln
 
 @dataclass(frozen=True)
 class NegativeBinomialFit:
-    """Maximum-likelihood fit for a duration distribution NB(q, p)."""
+    """MLE for the NB count-of-failures duration parameterization."""
 
     q: int
     p: float
@@ -24,15 +24,23 @@ class NegativeBinomialFit:
     observations: int
     mean_duration: float
 
+    @property
+    def markov_mean_duration(self) -> float:
+        """Expected expanded-chain sojourn including q transition steps."""
+        return float(self.q / self.p)
+
 
 def fit_negative_binomial_duration(
     durations: np.ndarray | list[int], max_q: int = 6
 ) -> NegativeBinomialFit:
-    """Select integer q in 1..max_q and MLE p for NB(q, p).
+    """Fit NB(q,p) to the observed count of self-transition months.
 
-    The paper parameterizes duration as the trial on which the q-th success
-    occurs: f(n;q,p)=C(n-1,q-1) p**q (1-p)**(n-q), n>=q.
-    For fixed q, the MLE is p=q/mean(duration).
+    The paper's duration likelihood uses the failures-before-q-successes
+    parameterization:
+        f(n;q,p)=C(n+q-1,n) p**q (1-p)**n, n>=0.
+    The observed phase duration has mean q*(1-p)/p; the expanded Markov
+    chain's total sojourn including q state-advance steps has mean q/p.
+    For fixed q, the MLE is p=q/(q+mean(observed duration)).
     """
     values = np.asarray(durations, dtype=int)
     if values.ndim != 1 or len(values) < 2 or np.any(values < 1):
@@ -41,13 +49,13 @@ def fit_negative_binomial_duration(
         raise ValueError("max_q must be positive")
     best: NegativeBinomialFit | None = None
     mean_duration = float(values.mean())
-    for q in range(1, min(max_q, int(values.min())) + 1):
-        p = q / mean_duration
+    for q in range(1, max_q + 1):
+        p = q / (q + mean_duration)
         if not 0.0 < p < 1.0:
             continue
-        log_choose = gammaln(values) - gammaln(q) - gammaln(values - q + 1)
+        log_choose = gammaln(values + q) - gammaln(q) - gammaln(values + 1)
         log_likelihood = float(
-            np.sum(log_choose + q * np.log(p) + (values - q) * np.log1p(-p))
+            np.sum(log_choose + q * np.log(p) + values * np.log1p(-p))
         )
         candidate = NegativeBinomialFit(
             q=q,
@@ -59,7 +67,7 @@ def fit_negative_binomial_duration(
         if best is None or candidate.log_likelihood > best.log_likelihood:
             best = candidate
     if best is None:
-        raise ValueError("No valid NB(q,p) fit; durations may be too short for selected q.")
+        raise ValueError("No valid NB(q,p) fit for the supplied durations.")
     return best
 
 
