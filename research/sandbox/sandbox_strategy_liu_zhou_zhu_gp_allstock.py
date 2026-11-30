@@ -125,7 +125,20 @@ class GeneticProgrammingMaxSharpePortfolio(GeneticProgrammingSharpe):
             where=denom > _EPS,
         ) * gross_exposure
         weights[counts < self.config.min_assets_per_month] = 0.0
-        return pd.Series(weights, index=frame.index, name="portfolio_weight")
+        # _prepare_features sorts and resets the frame index. Map the sorted
+        # weights back to the caller's original row order/index for safe joins.
+        order = panel[["date", "asset"]].copy()
+        order["_row_position"] = np.arange(len(panel))
+        order["date"] = pd.to_datetime(order["date"])
+        order = order.sort_values(["date", "asset"]).reset_index(drop=True)
+        sorted_positions = order["_row_position"].to_numpy(dtype=int)
+        original_order_weights = np.empty(len(panel), dtype=float)
+        original_order_weights[sorted_positions] = weights
+        return pd.Series(
+            original_order_weights,
+            index=panel.index,
+            name="portfolio_weight",
+        )
 
     def portfolio_returns(
         self,
