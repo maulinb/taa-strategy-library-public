@@ -503,3 +503,16 @@ The user explicitly clarified that the deliverable must be algorithms that can a
 - Median across the eight cutoff-level results (not pooled): 2-state OPT net CAGR / net excess Sharpe at 0, 5, 25, 50 bp = 10.23% / 0.599; 10.19% / 0.596; 10.02% / 0.584; 9.81% / 0.570. 4-state OPT = 8.99% / 0.641; 8.80% / 0.622; 8.06% / 0.540; 7.13% / 0.456. Median annual one-way turnover is 0.75x for 2-state OPT and 3.24x for 4-state OPT.
 - 1968 cutoff: 2-state OPT 10.11% CAGR / 0.502 Sharpe / -24.56% MaxDD gross-cost-free; at 25 bp, 9.90% / 0.486 / -24.73%. 4-state OPT: 9.92% / 0.572 / -18.20%; at 25 bp, 9.30% / 0.514 / -19.52%.
 - **Still not promotion-ready:** at the 1968 cutoff, paper vs replicated gross Sharpe remains 2-state OPT 0.559 vs 0.502, TSM 0.413 vs 0.300, 4-state OPT 0.625 vs 0.572, DSM 0.504 vs 0.449. Resolve data vintage/return convention and benchmark alignment; cost model still excludes market-specific spread, impact, borrow/financing and execution microstructure. Do not tune to published Sharpe.
+
+### SSRN 6376479 — regime-convention audit and benchmark gate (2026-11-30)
+
+- Added diagnostic comparison of trailing 12-month compounded simple returns (canonical), arithmetic sums (sensitivity only), and log-compounded returns (same sign classification as simple compounding for valid simple returns). The arithmetic-sum unit-test fixture was corrected because the first chosen alternating sequence did not change the regime label.
+- No production strategy rule was altered. The paper's word "cumulative" supports compounded simple returns; do not select the arithmetic-sum variant merely because its results happen to approach the paper.
+- The new diagnostic workflow is configured, but this session's GitHub connector did not expose a workflow-dispatch/run-list action, so no diagnostic run or result is claimed. The remaining 1968-cutoff Sharpe differences still require a source-level benchmark, data-vintage, and return-alignment audit.
+
+### SSRN 7318318 — ten-dataset transaction-cost validation (2026-11-30)
+
+- Added `research/sandbox/zakamulin_7318318_cost_validation.py` for all ten paper datasets and all ten variants at 0, 5, 10, 25, and 50 bps one-way.
+- Drift-aware turnover compares each decision-date target with prior holdings after marking them to the intervening month's total returns. The cost is applied before the following month's return; this preserves the paper's t-to-t+1 execution lag.
+- Net Sharpe uses annualized mean excess return divided by annualized total-return volatility, consistent with the 7318318 paper. Per-dataset results are retained; summary medians are not pooled portfolio results.
+- Added focused turnover tests and integrated the cost grid into `.github/workflows/zakamulin-7318318-ten-dataset.yml`. The next gate is to inspect the workflow artifact, verify cost monotonicity and turnover behavior across every dataset, and then perform subperiod / data-vintage robustness. No cost-adjusted performance result is claimed until that run completes.
