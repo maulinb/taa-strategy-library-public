@@ -95,6 +95,11 @@ class GeneticProgrammingMaxSharpePortfolio(GeneticProgrammingSharpe):
         )
         return _sharpe(portfolio)
 
+    def spread_returns(self, panel: pd.DataFrame) -> pd.Series:
+        raise NotImplementedError(
+            "the all-stock GP optimizes a weighted portfolio; use portfolio_returns()"
+        )
+
     def portfolio_weights(
         self,
         panel: pd.DataFrame,
