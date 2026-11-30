@@ -73,7 +73,12 @@ def test_btc_spot_registry_and_target_mapping():
         {"VT": "BULLISH", "GLDM": "NEUTRAL", "FBTC": "BULLISH"},
         bitcoin_ticker="BTC-USD",
     )
-    assert weights == {"VT": 0.60, "GLDM": 0.15, "BTC-USD": 0.10, "USFR": 0.15}
+    assert weights.keys() == {"VT", "GLDM", "BTC-USD", "USFR"}
+    assert np.allclose(
+        [weights[k] for k in ("VT", "GLDM", "BTC-USD", "USFR")],
+        [0.60, 0.15, 0.10, 0.15],
+        atol=1e-12,
+    )
 
 def test_btc_spot_mode_runs_with_spot_price_column():
     index = pd.bdate_range("2022-01-03", periods=420)
