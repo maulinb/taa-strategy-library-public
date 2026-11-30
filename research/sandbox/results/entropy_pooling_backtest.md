@@ -39,3 +39,22 @@ The report shows both full-history results (which include the EP training/cash w
 - Next: test view-strength/confidence sensitivity, lookback and weight-cap robustness; then walk-forward subperiods and crisis attribution. Do not promote the momentum view unless it beats the no-view control robustly after costs.
 
 Machine-readable output: generated as `research/sandbox/results/entropy_pooling_backtest.csv` and uploaded as the GitHub Actions artifact.
+
+
+## Momentum-view strength / confidence sensitivity
+
+The follow-up grid used the same active period and no transaction costs. The no-view EP prior + max-Sharpe control remains 5.46% CAGR, 1.317 Sharpe, -6.92% MaxDD, and 0.832x one-way turnover.
+
+| View strength | Confidence | CAGR | Sharpe | MaxDD | One-way turnover p.a. |
+|---:|---:|---:|---:|---:|---:|
+| 0.05 | 0.25 | 5.44% | 1.312 | -6.91% | 0.84x |
+| 0.05 | 0.50 | 5.42% | 1.307 | -6.90% | 0.85x |
+| 0.05 | 1.00 | 5.38% | 1.297 | -6.88% | 0.88x |
+| 0.10 | 0.25 | 5.44% | 1.313 | -6.91% | 0.84x |
+| 0.10 | 0.50 | 5.43% | 1.309 | -6.91% | 0.86x |
+| 0.10 | 1.00 | 5.42% | 1.301 | -6.91% | 0.90x |
+| 0.20 | 0.25 | 5.45% | 1.313 | -6.93% | 0.85x |
+| 0.20 | 0.50 | 5.44% | 1.304 | -6.93% | 0.88x |
+| 0.20 | 1.00 | 5.43% | 1.284 | -6.96% | 0.95x |
+
+**Finding:** no tested momentum-view strength/confidence combination beats the no-view control on CAGR or Sharpe. Some settings move MaxDD by a few basis points, but require more turnover. The momentum view should therefore remain a demonstration of flexible views, not a promoted alpha signal.
