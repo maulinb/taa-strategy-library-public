@@ -48,7 +48,7 @@ def drift_aware_one_way_turnover(target_weights: pd.DataFrame, relatives: pd.Dat
             month_relatives = month_relatives.where(held, 1.0)
             wealth_factor = float((prior * month_relatives).sum())
             if not np.isfinite(wealth_factor) or wealth_factor <= 0.0:
-                continue
+                raise ValueError(f"Non-positive or non-finite portfolio wealth after returns on {date}.")
             drifted = prior * month_relatives / wealth_factor
         turnover.loc[date] = 0.5 * float((target - drifted).abs().sum())
     return turnover
@@ -127,7 +127,14 @@ def validate_dataset(dataset: str) -> pd.DataFrame:
             rf_oos = rf_oos.loc[valid]
             if len(gross) < 2:
                 continue
-            period_turnover = turnover_exec.reindex(gross.index).fillna(0.0)
+            period_turnover = turnover_exec.reindex(gross.index)
+            if period_turnover.isna().any():
+                first_missing = period_turnover.index[period_turnover.isna()][0]
+                if first_missing != period_turnover.index[0] or period_turnover.iloc[1:].isna().any():
+                    raise ValueError(
+                        f"Missing turnover inside {period} evaluation window for {dataset}/{mode}: {first_missing}"
+                    )
+                period_turnover.iloc[0] = 0.0  # No pre-sample rebalance cost is modeled.
             gross_stats = _metrics(gross, rf_oos)
             annual_turnover = float(period_turnover.mean() * ANNUALIZATION)
             for bps in COST_BPS:
