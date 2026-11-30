@@ -1,0 +1,42 @@
+name: BCZ Wasserstein DRO backtest
+
+on:
+  push:
+    branches: [research/bcz-wass-dro-v2]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: bcz-wassdro-backtest-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  historical-backtest:
+    name: Download data, calibrate RWPI, report CAGR
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install strategy runtime dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install numpy pandas scipy yfinance tqdm cvxpy cvxopt pandas-datareader statsmodels
+      - name: Download dedicated adjusted ETF panel
+        run: python data/pull_wassdro_bcz_prices.py
+      - name: Run same-window BCZ CAGR comparison
+        run: python research/sandbox/validate_wassdro_bcz.py
+      - name: Upload performance, calibration, and failure reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wassdro-bcz-backtest-results
+          path: |
+            data/wassdro_bcz_validation.csv
+            data/wassdro_bcz_calibration.csv
+            data/wassdro_bcz_failures.csv
+          if-no-files-found: warn
