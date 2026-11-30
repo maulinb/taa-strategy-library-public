@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""Same-window validation for the BCZ Wasserstein DRO sandbox.
+"""Same-window historical validation for BCZ Wasserstein DRO.
 
-Run from the repository root:
+Run from the repository root after:
+    python data/pull_wassdro_bcz_prices.py
     python research/sandbox/validate_wassdro_bcz.py
 
-The harness compares the delta=0 classical target-variance control with
-two fixed-delta BCZ Theorem 1 variants. It uses the library's canonical
-perf_stats and Convention-A's single T+1 execution lag.
+Reports canonical library CAGR / volatility / Sharpe / MaxDD on a common
+daily evaluation window, plus RWPI calibration diagnostics. Execution uses
+the library's Convention-A single T+1 lag.
 """
-
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from research.sandbox.sandbox_strategy_wassdro_bcz import (
@@ -26,44 +27,101 @@ def _equity(result):
     return (1.0 + daily_returns.fillna(0.0)).cumprod()
 
 
+def _stats_row(name, curve, common_start, common_end, **extra):
+    aligned = curve.loc[common_start:common_end].dropna()
+    stats = perf_stats(aligned)
+    return {
+        "mode": name,
+        "start": str(stats["Start"]),
+        "end": str(stats["End"]),
+        "CAGR": stats["CAGR"],
+        "Vol": stats["Vol"],
+        "Sharpe": stats["Sharpe"],
+        "MaxDD": stats["MaxDD"],
+        "terminal_wealth": float(aligned.iloc[-1] / aligned.iloc[0]),
+        "observations": len(aligned),
+        **extra,
+    }
+
+
 def main():
     prices = pd.read_csv(TAA_PRICES, index_col=0, parse_dates=True).sort_index()
-    modes = list(WASSDRO_BCZ_MODE_REGISTRY)
     curves = {}
-    rows = []
-    for mode in modes:
+    results = {}
+    failures = []
+    for mode, config in WASSDRO_BCZ_MODE_REGISTRY.items():
         print(f"Running {mode} ...", flush=True)
         algo = WassersteinBCZ.from_registry(mode)
-        result = algo.run(prices[algo.universe])
-        curves[mode] = _equity(result)
+        try:
+            result = algo.run(prices[algo.universe])
+            curves[mode] = _equity(result)
+            results[mode] = result
+            print(
+                f"  invested rows={int(result.B.notna().all(axis=1).sum()):,}; "
+                f"calibration failures={int(result.calibration_log.get('error', pd.Series(dtype=object)).notna().sum()) if hasattr(result, 'calibration_log') and 'error' in result.calibration_log else 0}",
+                flush=True,
+            )
+        except Exception as exc:
+            failures.append({"mode": mode, "error": repr(exc)})
+            print(f"  FAILED: {exc!r}", flush=True)
 
-    # Align every candidate to the latest first-invested date. This prevents
-    # a longer warm-up from giving any variant a different evaluation window.
+    # Transparent buy-and-hold and equal-weight controls on the same adjusted
+    # price panel. Equal-weight is rebalanced daily at the same close convention.
+    px = prices[["SPY", "EFA", "EEM", "VNQ", "GLD", "DBC", "TLT", "IEF"]].dropna(how="any")
+    daily_rets = px.pct_change(fill_method=None)
+    curves["SPY_buy_hold"] = (1.0 + daily_rets["SPY"].fillna(0.0)).cumprod()
+    curves["equal_weight_8"] = (
+        1.0 + daily_rets.mean(axis=1).fillna(0.0)
+    ).cumprod()
+
+    if not curves:
+        raise RuntimeError("No strategy or benchmark produced an equity curve")
     common_start = max(curve.first_valid_index() for curve in curves.values())
     common_end = min(curve.last_valid_index() for curve in curves.values())
-    for mode, curve in curves.items():
-        aligned = curve.loc[common_start:common_end].dropna()
-        stats = perf_stats(aligned)
-        rows.append({
-            "mode": mode,
-            "start": str(stats["Start"]),
-            "end": str(stats["End"]),
-            "CAGR": stats["CAGR"],
-            "Vol": stats["Vol"],
-            "Sharpe": stats["Sharpe"],
-            "MaxDD": stats["MaxDD"],
-            "terminal_wealth": float(aligned.iloc[-1] / aligned.iloc[0]),
-            "observations": len(aligned),
-            "delta": WASSDRO_BCZ_MODE_REGISTRY[mode]["params"]["delta"],
-            "alpha_bar": WASSDRO_BCZ_MODE_REGISTRY[mode]["params"]["alpha_bar"],
-        })
+    rows = []
+    for name, curve in curves.items():
+        extra = {}
+        if name in WASSDRO_BCZ_MODE_REGISTRY:
+            params = WASSDRO_BCZ_MODE_REGISTRY[name]["params"]
+            extra = {
+                "delta": params.get("delta", np.nan),
+                "alpha_bar": params.get("alpha_bar", np.nan),
+                "target_return_annual": params.get("target_return", np.nan),
+                "confidence": params.get("confidence", np.nan),
+            }
+            if name in results:
+                log = getattr(results[name], "calibration_log", pd.DataFrame())
+                extra["calibration_successes"] = int(
+                    log.get("delta", pd.Series(dtype=float)).notna().sum()
+                )
+                extra["calibration_failures"] = int(
+                    log.get("error", pd.Series(dtype=object)).notna().sum()
+                )
+        rows.append(_stats_row(name, curve, common_start, common_end, **extra))
 
     out = Path(TAA_PRICES).with_name("wassdro_bcz_validation.csv")
-    report = pd.DataFrame(rows)
+    report = pd.DataFrame(rows).sort_values("CAGR", ascending=False)
     report.to_csv(out, index=False)
+    print("\n=== SAME-WINDOW PERFORMANCE (canonical library metrics) ===")
     print(report.to_string(index=False))
     print(f"\nCommon evaluation window: {common_start.date()} -> {common_end.date()}")
     print(f"Wrote {out}")
+
+    calibration_rows = []
+    for mode, result in results.items():
+        log = getattr(result, "calibration_log", pd.DataFrame())
+        if not log.empty:
+            log.insert(0, "mode", mode)
+            calibration_rows.append(log)
+    if calibration_rows:
+        calibration_path = out.with_name("wassdro_bcz_calibration.csv")
+        pd.concat(calibration_rows, ignore_index=True).to_csv(calibration_path, index=False)
+        print(f"Wrote {calibration_path}")
+
+    if failures:
+        failures_path = out.with_name("wassdro_bcz_failures.csv")
+        pd.DataFrame(failures).to_csv(failures_path, index=False)
+        print(f"Wrote {failures_path}")
 
 
 if __name__ == "__main__":
