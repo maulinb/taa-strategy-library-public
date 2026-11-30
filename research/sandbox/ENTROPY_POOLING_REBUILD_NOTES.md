@@ -49,7 +49,7 @@ The strategy inherits repository `Algo.run()`. Its `weights()` override writes t
 
 ## Validation
 
-- Focused unit suite covers no-view identity, lower/equality/two-sided and infeasible views, nonlinear feature panels, single/multi-user confidence pooling, individual-view confidence subsets, quantile/ranking/volatility/correlation/tail helpers, Gaussian analytical formulas, posterior moments, both allocators, month-end decisions, and next-session execution.
+- Focused unit suite covers no-view identity, lower/equality/two-sided and infeasible views, nonlinear feature panels, single/multi-user confidence pooling, individual-view confidence subsets, quantile/ranking/volatility/correlation/tail helpers, Gaussian analytical formulas, an independent primal-vs-dual KL comparison, posterior moments, both allocators, month-end decisions, and next-session execution.
 - Historical comparison runner uses the repository's checked-in adjusted-close panel for SPY, QQQ, IEF, GLD, DBC, BIL and calls inherited `Algo.run()` / `AlgoResult`.
 - It reports full-history metrics (including EP warmup), common active-period metrics, and subperiods (pre-2020, 2020–21, 2022, 2023–26), with zero-cost and 10-bp transaction-cost cases.
 - Initial results are in `research/sandbox/results/entropy_pooling_backtest.md`. EP prior/max-Sharpe lowered active-period MaxDD to about 6.9% versus 15.4% for daily equal weight and improved Sharpe, but CAGR fell. The momentum view barely changed the no-view control.
@@ -60,5 +60,5 @@ The strategy inherits repository `Algo.run()`. Its `weights()` override writes t
 1. Add explicit per-month diagnostics for view feasibility and posterior KL / concentration in the historical report.
 2. Review the new pre-2020 / 2020–21 / 2022 / 2023–26 results and add crisis-specific attribution.
 3. Add a Monte Carlo convergence comparison between the discrete dual solver and the analytical Gaussian-prior formulas.
-4. Benchmark the dual solver against an independent primal solution and stress extreme/infeasible views and large J.
+4. Stress extreme/infeasible views and large J, including runtime and numerical conditioning.
 5. Only consider promotion if view improvements persist out of sample and after costs. No claim is made that entropy pooling itself predicts returns or protects against crashes.
