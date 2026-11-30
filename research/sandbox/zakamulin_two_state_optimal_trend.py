@@ -677,31 +677,37 @@ def pagan_sossounov_turning_points(
 
 
 def fit_negative_binomial_durations(durations: list[int] | np.ndarray) -> pd.DataFrame:
-    """MLE for NB(q) durations, profiling p for each integer q=1,...,6."""
+    """MLE for the paper's NB(q,p) count-of-failures duration parameterization.
+
+    Observed phase duration n follows C(n+q-1,n) p**q (1-p)**n, n>=0.
+    The fitted phase-duration mean is q*(1-p)/p; the expanded Markov chain's
+    total sojourn including q state advances has mean q/p.
+    """
     values = np.asarray(durations, dtype=int)
     values = values[values > 0]
     if len(values) == 0:
         raise ValueError("At least one positive duration is required.")
+    mean_observed_duration = float(values.mean())
     rows = []
     for q in range(1, 7):
-        if np.any(values < q):
-            continue
-        p = float(q / values.mean())
-        if not 0.0 < p <= 1.0:
+        p = float(q / (q + mean_observed_duration))
+        if not 0.0 < p < 1.0:
             continue
         log_likelihood = np.sum(
-            gammaln(values)
+            gammaln(values + q)
             - gammaln(q)
-            - gammaln(values - q + 1)
+            - gammaln(values + 1)
             + q * np.log(p)
-            + (values - q) * np.log1p(-p)
+            + values * np.log1p(-p)
         )
         rows.append(
             {
                 "q": q,
                 "p": p,
                 "log_likelihood": float(log_likelihood),
-                "mean_duration_implied": float(q / p),
+                "mean_duration_implied": float(q * (1.0 - p) / p),
+                "markov_mean_duration": float(q / p),
+                "observed_mean_duration": mean_observed_duration,
                 "is_best": False,
             }
         )
