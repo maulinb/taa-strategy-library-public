@@ -68,10 +68,10 @@ def test_asset_scores_are_finite_only_with_minimum_component_coverage():
 def test_macro_weather_weights_fully_funded_and_outlook_multipliers_apply():
     prices, _ = make_inputs()
     components = pd.DataFrame(0.0, index=prices.index, columns=COMPONENTS)
-    components.loc[:, :] = 1.5
+    components.loc[:, :] = 2.0
     month_ends = prices.groupby(prices.index.to_period("M")).tail(1).index
-    components.loc[month_ends[-2]] = 1.5
-    components.loc[month_ends[-1]] = -1.5
+    components.loc[month_ends[-2]] = 2.0
+    components.loc[month_ends[-1]] = -2.0
     algo = MacroWeatherIndependentProxy.from_registry(
         macro_weather_components=components,
         minimum_components=7,
