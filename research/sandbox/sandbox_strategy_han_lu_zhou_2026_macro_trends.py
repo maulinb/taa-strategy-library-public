@@ -64,6 +64,68 @@ def expanding_univariate_combination(features, target, first_oos_index=PAPER_FIR
     return pd.concat([combined, individual.add_prefix("forecast__")], axis=1)
 
 
+
+def expanding_grouped_pcr_combination(
+    features, target, max_lag=12, n_components=1,
+    first_oos_index=PAPER_FIRST_OOS_ORIGIN_INDEX,
+    predictors=PAPER_PREDICTORS,
+):
+    """Grouped PCR forecast combination (paper Table 4).
+
+    At each origin, each predictor's MA1..MAL block is centered and reduced
+    by an SVD fitted only on the expanding training window. Its first
+    n_components scores predict next-month excess return. The 14
+    predictor-specific forecasts are averaged equally.
+    """
+    if not features.index.equals(target.index):
+        raise ValueError("Feature and target indices must match.")
+    if not isinstance(max_lag, int) or max_lag < 1:
+        raise ValueError("max_lag must be a positive integer.")
+    if not isinstance(n_components, int) or n_components < 1 or n_components > max_lag:
+        raise ValueError("n_components must be between 1 and max_lag.")
+    if first_oos_index < 2 or first_oos_index >= len(target):
+        raise ValueError("Invalid first_oos_index.")
+    groups = []
+    for predictor in predictors:
+        columns = [f"{predictor}__MA{lag}" for lag in range(1, max_lag + 1)]
+        missing = [column for column in columns if column not in features]
+        if missing:
+            raise ValueError(f"Missing grouped trend columns for {predictor}: {missing}")
+        groups.append(features.loc[:, columns].to_numpy(dtype=float))
+
+    y = target.to_numpy(dtype=float)
+    forecasts = np.full((len(target), len(groups)), np.nan)
+    for t in range(first_oos_index, len(target) - 1):
+        train_y = y[1:t + 1]
+        for group_id, x in enumerate(groups):
+            train_x = x[:t]
+            valid = np.isfinite(train_y) & np.isfinite(train_x).all(axis=1)
+            if valid.sum() <= n_components or not np.isfinite(x[t]).all():
+                continue
+            sample = train_x[valid]
+            mean = sample.mean(axis=0)
+            centered = sample - mean
+            _, singular_values, vt = np.linalg.svd(centered, full_matrices=False)
+            threshold = (np.finfo(float).eps * max(centered.shape) *
+                         (singular_values[0] if len(singular_values) else 0.0))
+            rank = int(np.sum(singular_values > threshold))
+            components = vt[:min(n_components, rank)]
+            if components.shape[0] == 0:
+                continue
+            scores = centered @ components.T
+            current_score = (x[t] - mean) @ components.T
+            design = np.column_stack([np.ones(len(scores)), scores])
+            beta, *_ = np.linalg.lstsq(design, train_y[valid], rcond=None)
+            forecasts[t + 1, group_id] = beta[0] + current_score @ beta[1:]
+
+    individual = pd.DataFrame(
+        forecasts, index=features.index,
+        columns=[f"forecast__PCR__{p}" for p in predictors]
+    )
+    combined = individual.mean(axis=1, skipna=False).rename("forecast")
+    return pd.concat([combined, individual], axis=1)
+
+
 def historical_mean_forecast(target, first_oos_index=PAPER_FIRST_OOS_ORIGIN_INDEX):
     out = pd.Series(np.nan, index=target.index, name="historical_mean")
     for t in range(first_oos_index, len(target)-1):
