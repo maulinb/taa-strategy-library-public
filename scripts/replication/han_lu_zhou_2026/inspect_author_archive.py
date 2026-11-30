@@ -36,10 +36,14 @@ def main() -> None:
             if key.startswith("__"):
                 continue
             shape = getattr(value, "shape", None)
-            summary[key] = {
+            entry = {
                 "shape": list(shape) if shape is not None else None,
                 "dtype": str(getattr(value, "dtype", type(value).__name__)),
             }
+            if key in {"varnames", "date"}:
+                entry["preview"] = [str(item) for item in value.reshape(-1)[:16]]
+                entry["tail"] = [str(item) for item in value.reshape(-1)[-3:]]
+            summary[key] = entry
         report.append({"file": str(mat_path.relative_to(extracted)), "variables": summary})
 
     if not report:
