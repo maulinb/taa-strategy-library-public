@@ -91,6 +91,22 @@ class TestHanLuZhouMacroTrends(unittest.TestCase):
         ix=pd.date_range("2000-01-31",periods=5,freq="ME")
         y=pd.Series([1.,2.,3.,4.,5.],index=ix)
         self.assertAlmostEqual(out_of_sample_r2(y,y,y*0),1.)
+    def test_grouped_spcr_collapses_to_linear_combination_at_lag_one(self):
+        p = sample(50)
+        x = moving_average_features(p, 1)
+        linear = expanding_univariate_combination(x, p.y, 20)
+        spcr = expanding_grouped_spcr_combination(x, p.y, max_lag=1, first_oos_index=20)
+        pd.testing.assert_series_equal(linear.forecast.dropna(), spcr.forecast.dropna(), check_exact=False, atol=1e-10, rtol=1e-10)
+
+    def test_grouped_spcr_is_causal(self):
+        p = sample(60)
+        x = moving_average_features(p, 4)
+        a = expanding_grouped_spcr_combination(x, p.y, max_lag=4, first_oos_index=20)
+        q = p.copy()
+        q.iloc[45:, q.columns.get_loc("y")] += 10
+        b = expanding_grouped_spcr_combination(moving_average_features(q, 4), q.y, max_lag=4, first_oos_index=20)
+        pd.testing.assert_series_equal(a.forecast.loc[:p.index[44]], b.forecast.loc[:p.index[44]], check_exact=False, atol=1e-10, rtol=1e-10)
+
     def test_run_output(self):
         r=run_linear_trend_forecast(sample(),3,20)
         self.assertEqual(r["n_oos"],len(r["forecast_frame"]))
