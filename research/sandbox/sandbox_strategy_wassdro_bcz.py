@@ -43,8 +43,8 @@ PAPER-UNIQUE ITEMS:
   - Objective is sqrt(w' Cov w) + sqrt(delta)*||w||_2, NOT a
     worst-case mean shift along volatility and NOT covariance inflation.
   - Robust return constraint: mean'w >= alpha_bar + sqrt(delta)*||w||_2.
-  - 252 daily observations are aggregated to last-trading-day monthly
-    closes; estimation uses trailing monthly simple returns. This is
+  - Daily closes are sampled at each month's last available trading day;
+    estimation uses 60 trailing monthly simple returns in the default modes. This is
     a practical rolling-horizon adaptation, not the paper's S&P 500
     single-stock empirical design.
   - Long-only and fully invested are additional library constraints.
@@ -196,7 +196,7 @@ class WassersteinBCZ(Algo):
             if len(sample) < self.lookback_months:
                 continue
             mu = sample.mean().to_numpy(dtype=float) * 12.0
-            cov = sample.cov().to_numpy(dtype=float) * 12.0
+            # P_n uses the empirical (1/n) covariance, not pandas' n-1 sample covariance.\n            cov = np.cov(sample.to_numpy(dtype=float), rowvar=False, ddof=0) * 12.0
             B.iloc[i] = solve_bcz_weights(mu, cov, self.delta, self.alpha_bar)
         return B
 
