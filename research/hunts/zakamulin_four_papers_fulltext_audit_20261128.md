@@ -208,3 +208,19 @@ The expanding log-GARCH-X implementation and French-data OOS validation are comp
 ### Remaining priority among these four papers
 
 SSRN 6376479 remains the key unresolved paper-table validation: the market implementation is available, but the Table 2/5 OOS Sharpe discrepancy and regime-weight convention audit must be closed before treating it as replicated. SSRN 6792618 remains close on the baseline mean/volatility/Sharpe but has a MaxDD discrepancy and state/neighbor parity review outstanding.
+
+
+## New Zakamulin implementation — SSRN 4217513 (2026-11-30)
+
+Started a distinct, previously unimplemented paper: Zakamulin & Giner, *Optimal Trend Following Rules in Two-State Regime-Switching Models* (SSRN 4217513; Journal of Asset Management, 2024).
+
+- Theory engine: `research/sandbox/zakamulin_optimal_trend_following.py`
+- Tests: `tests/test_zakamulin_optimal_trend_following.py`
+- Paper/replication specification: `research/hunts/zakamulin_4217513_optimal_trend_following_spec.md`
+- Commits: `8204c0d` (module), `e5fa677` (initial tests), `4d355d8` (spec), `83445ab` (end-to-end NB/ESMSM weight builder), `e894db8` (wrapper test).
+
+Implemented from equations in the paper: NB(q) duration MLE, expanded-state Markov transition matrix, aggregated macro-state transition probabilities, regime-implied return autocorrelation, Yule-Walker AR coefficients, normalized AR return weights, closed-form Markov EMA parameters, trailing-return indicator, and one-period-lagged long/cash execution. The end-to-end builder fits bull and bear duration distributions separately and constructs the 30-lag ESMSM return-weight vector from 100 AR coefficients.
+
+**Not yet empirically replicated:** no Pagan–Sossounov turning-point implementation or validated 1875–1974 monthly source panel has been connected. Do not claim Table 3/4 reproduction or production readiness. There is also a source-text discrepancy: Table 2 minimum durations are 4/5 months while Table 3 reports NB shapes through q=6; the code respects standard NB support and records this issue rather than inventing likelihoods. The paper's reported Table 3 q=4 estimates (p=0.143 bull, p=0.192 bear) remain the first target for validation.
+
+Next: verify the NB(q) parameterization against the complete PDF, reproduce the paper's turning points and duration MLE, then compare NB(4) weights and international-market Sharpe results against Table 4. The empirical design uses US-fitted weights from Jan 1875–Dec 1974, US OOS Jan 1975–Dec 2020, and full available samples for 15 non-US markets; compare with 12-month momentum, 10-month SMA, and buy-and-hold.
