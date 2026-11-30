@@ -12,8 +12,8 @@ import numpy as np
 import pandas as pd
 
 from algo import Algo
-from result import AlgoResult
 from research.sandbox.sandbox_strategy_42macro_kiss import target_allocations
+from result import AlgoResult
 
 RISK_MATRIX_REGISTRY = {
     "42macro_risk_matrix_proxy": {
