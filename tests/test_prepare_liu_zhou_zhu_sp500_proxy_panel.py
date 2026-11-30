@@ -21,7 +21,12 @@ def _proxy_inputs():
         "CCC": 3.0 * (1.001 ** np.arange(len(dates))),
     }, index=dates)
     share_dates = pd.date_range("2015-01-31", "2021-03-31", freq="ME")
-    shares = pd.DataFrame({"AAA": 100.0, "BBB": 100.0, "CCC": 100.0}, index=share_dates)
+    share_values = np.arange(len(share_dates), dtype=float) + 100.0
+    shares = pd.DataFrame({
+        "AAA": share_values,
+        "BBB": share_values,
+        "CCC": share_values,
+    }, index=share_dates)
     membership = pd.DataFrame({
         "ticker": ["AAA", "BBB", "CCC"],
         "date_added": ["2010-01-01", "2010-01-01", "2010-01-01"],
@@ -45,6 +50,17 @@ def test_sp500_proxy_builder_uses_pit_membership_and_next_month_labels():
     assert (pd.to_datetime(panel["feature_asof_date"]) <= panel["date"]).all()
     assert (pd.to_datetime(panel["return_period_end"]) > panel["date"]).all()
     assert {"size", "srev_1m", "mom_12_2", "lrev_60_13", "ma_2d", "ma_3d"} <= set(panel.columns)
+    jan_row = panel.loc[
+        (panel["asset"] == "AAA")
+        & (pd.to_datetime(panel["date"]).dt.to_period("M") == pd.Period("2020-01"))
+    ].iloc[0]
+    prior_month_shares = shares.loc[
+        shares.index.to_period("M") == pd.Period("2019-12"), "AAA"
+    ].iloc[-1]
+    jan_raw_price = raw[("Close", "AAA")].loc[
+        raw.index.to_period("M") == pd.Period("2020-01")
+    ].iloc[-1]
+    assert jan_row["mcap"] == pytest.approx(prior_month_shares * jan_raw_price)
 
 
 def test_sp500_proxy_builder_rejects_missing_raw_close_field():
