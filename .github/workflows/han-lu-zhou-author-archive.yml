@@ -19,7 +19,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install archive inspection dependencies
-        run: python -m pip install --disable-pip-version-check py7zr scipy
+        run: python -m pip install --disable-pip-version-check py7zr scipy pandas
       - name: Download and verify authors' Dataverse archive
         run: python scripts/replication/han_lu_zhou_2026/download_author_archive.py
       - name: Extract and inventory MATLAB files
