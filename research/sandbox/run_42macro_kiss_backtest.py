@@ -149,6 +149,28 @@ def main():
         fee_wealth = (1.0 + fee_daily).cumprod()
         print(f"FEE_SENSITIVITY_{fee_bps:g}BP={metrics(fee_daily, fee_wealth)}")
 
+    # Predeclared parameter robustness grid. Reuse the same downloaded panel and
+    # macro vintage; vary only the independent VAMS proxy lookbacks.
+    print("ROBUSTNESS_GRID=momentum_months[3,6,9,12] x trend_months[6,8,10,12]; fee_bps=10")
+    for momentum_months in (3, 6, 9, 12):
+        for trend_months in (6, 8, 10, 12):
+            variant = KISSIndependentProxy.from_registry(
+                "kiss_btc_proxy", macro_data=macro,
+                momentum_months=momentum_months, trend_months=trend_months,
+            )
+            variant_result = variant.run(prices)
+            variant_weights = variant_result.B.shift(1).fillna(0.0).reindex(variant_result.X.index)
+            variant_returns = variant_result.X.fillna(1.0) - 1.0
+            variant_gross = (variant_weights * variant_returns).sum(axis=1)
+            variant_turnover = variant_result.B.diff().abs().sum(axis=1).fillna(0.0)
+            variant_net = variant_gross - (args.fee_bps / 10000.0) * variant_turnover
+            variant_wealth = (1.0 + variant_net).cumprod()
+            print(
+                f"ROBUSTNESS_mom{momentum_months}_trend{trend_months}="
+                f"{metrics(variant_net, variant_wealth)} "
+                f"avg_turnover={variant_turnover.mean():.6f}"
+            )
+
     # Buy-and-hold benchmarks on the exact same common-history dates.
     aligned_returns = asset_returns.reindex(gross_daily.index).fillna(0.0)
     vt_wealth = (1.0 + aligned_returns["VT"]).cumprod()
