@@ -64,10 +64,16 @@ def pull_bis_cbta():
     required = {"time_period", "obs_value"}
     if not required.issubset(frame.columns):
         raise ValueError(f"Unexpected BIS CBTA schema: {list(frame.columns)}")
+    def key_parts(value):
+        parts = str(value).split(":")
+        return parts[1:] if parts and parts[0] == "WS_CBTA" else parts
+
     if "ref_area" in frame.columns:
         area = frame["ref_area"].astype(str)
     elif "series_key" in frame.columns:
-        area = frame["series_key"].astype(str).str.split(":").str[2]
+        area = frame["series_key"].map(
+            lambda value: key_parts(value)[1] if len(key_parts(value)) >= 2 else None
+        )
     else:
         raise ValueError("BIS CBTA data has no reference-area dimension")
     selected = frame.copy()
@@ -76,7 +82,9 @@ def pull_bis_cbta():
         selected = selected[selected["freq"].astype(str).str.upper() == "Q"]
     elif "series_key" in selected.columns:
         selected = selected[
-            selected["series_key"].astype(str).str.startswith("Q:")
+            selected["series_key"].map(
+                lambda value: bool(key_parts(value)) and key_parts(value)[0] == "Q"
+            )
         ]
     selected = selected[selected["iso2"].isin(G6_BIS)]
     dimension_filters = {
@@ -91,16 +99,21 @@ def pull_bis_cbta():
     if selected.empty and "series_key" in frame.columns:
         keys = frame["series_key"].astype(str).str.split(":")
         mask = keys.map(
-            lambda parts: len(parts) >= 7
-            and parts[0] == "Q"
-            and parts[1] in G6_BIS
-            and parts[2] == "B"
-            and parts[3] == "XDC"
-            and parts[4] == "USD"
-            and parts[5] == "B"
+            lambda raw_parts: (
+                (parts := raw_parts[1:] if raw_parts and raw_parts[0] == "WS_CBTA" else raw_parts)
+                and len(parts) >= 6
+                and parts[0] == "Q"
+                and parts[1] in G6_BIS
+                and parts[2] == "B"
+                and parts[3] == "XDC"
+                and parts[4] == "USD"
+                and parts[5] == "B"
+            )
         )
         selected = frame[mask].copy()
-        selected["iso2"] = selected["series_key"].astype(str).str.split(":").str[1]
+        selected["iso2"] = selected["series_key"].map(
+            lambda value: key_parts(value)[1]
+        )
     if selected.empty:
         for column in dimension_filters:
             if column in frame.columns:
