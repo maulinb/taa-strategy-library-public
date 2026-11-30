@@ -27,6 +27,18 @@ def _equity(result):
     return (1.0 + daily_returns.fillna(0.0)).cumprod()
 
 
+def _trend_cash_overlay(base_curve, prices, sma_window=200):
+    """Gate a base strategy with prior-close SPY/SMA and BIL cash returns."""
+    base_returns = base_curve.pct_change().fillna(0.0)
+    trend_signal = prices["SPY"] > prices["SPY"].rolling(
+        sma_window, min_periods=sma_window
+    ).mean()
+    risk_on = trend_signal.shift(1).fillna(False)
+    cash_returns = prices["BIL"].pct_change(fill_method=None).fillna(0.0)
+    overlay_returns = base_returns.where(risk_on, cash_returns)
+    return (1.0 + overlay_returns).cumprod()
+
+
 def _stats_row(name, curve, common_start, common_end, **extra):
     aligned = curve.loc[common_start:common_end].dropna()
     stats = perf_stats(aligned)
@@ -82,6 +94,14 @@ def main():
     equal_decisions = equal_decisions.ffill()
     equal_returns = (equal_decisions.shift(1) * daily_rets).sum(axis=1)
     curves["equal_weight_8_monthly"] = (1.0 + equal_returns.fillna(0.0)).cumprod()
+
+    # Defensive overlays use the previous day's SPY-vs-200DMA signal; when
+    # risk-off, they hold BIL rather than earning a synthetic zero cash return.
+    for base_mode in ("bcz_l2_rwpi_95", "bcz_l2_target10_control"):
+        if base_mode in curves:
+            curves[f"{base_mode}_sma200_bil"] = _trend_cash_overlay(
+                curves[base_mode], prices, sma_window=200
+            )
 
     if not curves:
         raise RuntimeError("No strategy or benchmark produced an equity curve")
