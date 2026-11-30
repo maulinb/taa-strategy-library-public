@@ -119,3 +119,19 @@ The runner also evaluates the EP-prior mean-CVaR allocator at risk-aversion valu
 The 0.25 setting is too aggressive: turnover rises sharply and maximum drawdown is worse than the daily equal-weight benchmark. Higher risk aversion reduces turnover and drawdown, but also materially reduces CAGR. No single value dominates; risk aversion must be selected from an explicit risk budget, not tuned to maximize this historical sample.
 
 The latest backtest runner additionally reports event-window return and anchored maximum drawdown for the COVID selloff (2020-02-19 to 2020-03-23) and the 2022 rates shock (2022-01-03 to 2022-10-12). Those fields are generated in the machine-readable CSV and are intended as attribution, not as independent validation.
+
+## Crisis-window attribution (zero cost)
+
+The dedicated event windows use the strategy's realized daily return series and a 1.0 wealth anchor immediately before each window. The MaxDD column therefore includes the drawdown from the pre-event close, rather than resetting the high-water mark after a loss.
+
+| Strategy | COVID return (Feb 19–Mar 23, 2020) | COVID max drawdown | 2022 rates-shock return (Jan 3–Oct 12) | 2022 max drawdown |
+|---|---:|---:|---:|---:|
+| Daily equal weight | -14.37% | -15.39% | -10.67% | -13.60% |
+| EP prior + max-Sharpe | -2.12% | -2.83% | -5.85% | -6.70% |
+| EP momentum + max-Sharpe | -2.12% | -2.83% | -5.42% | -6.69% |
+| EP prior + mean-CVaR | -3.26% | -3.70% | -4.70% | -6.35% |
+| EP momentum + mean-CVaR | -3.26% | -3.70% | -4.46% | -6.34% |
+
+The low-risk-aversion mean-CVaR setting (lambda 0.25) is an important counterexample: it lost 8.11% in the COVID window and 10.69% in the 2022 window, with crisis drawdowns of 9.07% and 11.90%, respectively. Its high turnover and aggressive exposure explain why the lowest risk-aversion setting is not a robust defensive configuration.
+
+**Interpretation:** the allocator materially reduced losses in these two historical windows, but this should not be confused with an intrinsic crash signal in Entropy Pooling. These results are driven by the selected six-ETF universe, rolling sample covariance/mean estimates, constraints, and allocation objective. They do not establish general crash protection or out-of-sample superiority.
