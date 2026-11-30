@@ -24,12 +24,16 @@ def extract_close_series(raw, ticker):
     if raw is None or raw.empty:
         raise RuntimeError(f"Yahoo returned no data for {ticker}")
     if isinstance(raw.columns, pd.MultiIndex):
-        if "Close" not in raw.columns.get_level_values(0):
+        if "Close" in raw.columns.get_level_values(0):
+            close = raw["Close"]
+        elif "Close" in raw.columns.get_level_values(1):
+            close = raw.xs("Close", axis=1, level=1)
+        else:
             raise RuntimeError(f"Yahoo returned no Close column for {ticker}")
-    elif "Close" not in raw.columns:
-        raise RuntimeError(f"Yahoo returned no Close column for {ticker}")
-    close = raw["Close"]
-    if isinstance(close, pd.DataFrame):
+    else:
+        if "Close" not in raw.columns:
+            raise RuntimeError(f"Yahoo returned no Close column for {ticker}")
+        if isinstance(close, pd.DataFrame):
         if ticker in close.columns:
             close = close[ticker]
         elif len(close.columns) == 1:
