@@ -58,10 +58,11 @@ PAPER-UNIQUE ITEMS:
 DRAWDOWN ANATOMY:
   - Full-universe RWPI 95% mode (2016-05-31 to 2026-11-30): 5.33% gross
     CAGR, 6.97% annual volatility, 0.766 Sharpe, -18.87% MaxDD.
-  - Top-four six-month momentum + RWPI extension: 10.97% gross / 10.66%
-    estimated net CAGR at 10 bp costs, -19.71% gross / -19.85% net MaxDD.
-  - Top-four six-month momentum + 250-day SPY/BIL gate: 10.20% gross /
-    9.34% estimated net CAGR, -14.46% gross / -14.96% net MaxDD.
+  - Top-four six-month momentum + RWPI extension: 10.97% gross / 10.60%
+    estimated net CAGR at 10 bp costs, -19.71% gross / -19.89% net MaxDD.
+  - Top-four six-month momentum + 250-day SPY/BIL gate: 10.21% gross /
+    9.30% estimated net CAGR at 10 bp costs (8.40% at 20 bp), -14.46%
+    gross / -15.07% net MaxDD.
   - Same-window SPY buy-and-hold: 14.47% CAGR, -33.72% MaxDD.
   - Momentum selection and trend gating are practical extensions, not part
     of the BCZ theorem. See WASSERSTEIN_BCZ_RESULTS.md for full diagnostics.
