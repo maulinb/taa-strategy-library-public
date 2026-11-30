@@ -104,3 +104,21 @@ For the top-four six-month momentum RWPI mode, 102 of 129 calibration windows we
 This is a practical eight-ETF TAA adaptation, not a direct reproduction of the paper's 100-stock S&P 500 experiment. The long-only constraint is an added library constraint. RWPI uses a plug-in asymptotic calibration with Newey–West HAC covariance for monthly dependence; it is not a finite-sample guarantee. Momentum selection and SMA/BIL gates are additional library research extensions, not part of the BCZ theorem.
 
 The backtest uses Yahoo Finance adjusted prices and the canonical `taa_common.metrics.perf_stats` implementation. The workflow artifact contains the adjusted price panel, validation CSV, temporal-stability CSV, and per-month calibration CSV.
+
+
+## Independent sector-universe robustness check (gross)
+
+A second validation used a separate nine-sector ETF universe (XLK, XLF, XLI, XLP, XLY, XLU, XLV, XLE, XLB), with no overlap with the original eight-ETF candidate universe. Adjusted prices were downloaded from 2002-01-02 through 2026-11-30. With a 120-month warmup, the common evaluation window is 2012-08-31 through 2026-11-30 (3,581 daily observations). This is an independent-universe robustness diagnostic, **not** a pristine untouched holdout: the strategy family and broad settings were explored in the original research process.
+
+| Sector-universe mode | Gross CAGR | Volatility | Sharpe | MaxDD |
+|---|---:|---:|---:|---:|
+| SPY buy-and-hold | 14.21% | 16.75% | 0.848 | -33.72% |
+| BCZ RWPI top-four, 6-month momentum | 12.77% | 16.85% | 0.758 | -36.73% |
+| Equal-weight top-four, 6-month momentum | 12.64% | 16.40% | 0.771 | -30.51% |
+| BCZ RWPI full sector universe | 11.78% | 14.31% | 0.823 | -31.87% |
+| Classical top-four, 6-month momentum | 11.78% | 16.15% | 0.729 | -31.02% |
+| Classical full sector universe | 11.10% | 14.04% | 0.791 | -31.49% |
+
+Interpretation: the full-universe BCZ allocation again improves risk-adjusted performance versus the matched classical full-universe optimizer (Sharpe 0.823 vs 0.791) and has a modest CAGR advantage (11.78% vs 11.10%), with similar drawdown. In the top-four momentum variant, BCZ has nearly the same CAGR as classical min-variance (12.77% vs 11.78%) but does not beat equal-weight on Sharpe or drawdown, and its drawdown is worse than SPY. Therefore the top-four hybrid's benefit is not robustly demonstrated on this separate sector universe. The more defensible general conclusion is that BCZ is a useful risk-aware allocator whose advantage depends on the universe and construction; the original eight-ETF top-four result should remain a research candidate, not a production claim.
+
+**Latest run:** [GitHub Actions run #46527722375](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46527722375). **Artifact:** [Download prices, validation tables, and calibration diagnostics](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46527722375/artifacts/15430353473).
