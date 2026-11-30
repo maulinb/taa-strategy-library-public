@@ -47,6 +47,19 @@ def inspect_file(path: str) -> None:
     else:
         value = pd.read_csv(file_path, nrows=5)
     describe(value)
+    if isinstance(value, dict) and isinstance(value.get("entries"), dict):
+        print("  share-panel candidates:")
+        shown = 0
+        for cache_key, entry in value["entries"].items():
+            if not isinstance(entry, dict):
+                continue
+            for field, panel in entry.items():
+                if "share" in str(field).lower() and isinstance(panel, pd.DataFrame):
+                    print(f"    cache_field={field!r} cache_key={str(cache_key)[:180]}")
+                    describe(panel, label="shares_panel", depth=2)
+                    shown += 1
+                    if shown >= 3:
+                        return
 
 
 if __name__ == "__main__":
