@@ -408,6 +408,16 @@ def _load():
     return m
 
 
+def _monthly_returns(monthly_prices):
+    """Calculate returns without pandas' implicit forward-fill behavior.
+
+    Missing month-end prices remain missing for the affected return
+    interval; the strategy's existing zero-return fallback is applied
+    explicitly after pct_change rather than fabricating a stale price.
+    """
+    return monthly_prices.pct_change(fill_method=None).fillna(0.0)
+
+
 def _run_monthly(mode, cfg=None):
     """Monthly strategy returns (indexed by the month HELD) + diagnostics."""
     if cfg is None:
@@ -426,7 +436,7 @@ def _run_monthly(mode, cfg=None):
     first = r3.dropna().index[0]
     months = m.loc[first:]
     n = len(months)
-    mret = m.pct_change().fillna(0)
+    mret = _monthly_returns(m)
     legs = pd.DataFrame({c: mret[c] for c in menu}, index=m.index)
     legs["RISKOFF"] = mret[tk["riskoff"]]
     # TBILL monthly return series (for excess Sharpe + cash-leg check).
@@ -591,7 +601,7 @@ def main():
     # SPY buy-and-hold over the same window, for context (published:
     # 11.0% / 0.67 / -55.2% from Feb 2005).
     m = _load()
-    spy = m["SPY"].pct_change()
+    spy = m["SPY"].pct_change(fill_method=None)
     first = run_mode("schwoerer").months.index[0]
     spy = spy.loc[first:]
     spy_eq = (1 + spy.fillna(0)).cumprod()
