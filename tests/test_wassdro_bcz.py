@@ -59,6 +59,8 @@ def test_rwpi_calibration_returns_positive_radius_and_finite_target():
         simulations=3000, seed=17,
     )
     assert result["delta"] > 0
+    assert result["v0"] > 1.0
+    assert result["alpha_bar"] < (0.0065 - np.sqrt(result["delta"]) * np.linalg.norm(result["classical_weights"]))
     assert np.isfinite(result["alpha_bar"])
     assert np.isfinite(result["lambda_1"])
     assert len(result["classical_weights"]) == 4
