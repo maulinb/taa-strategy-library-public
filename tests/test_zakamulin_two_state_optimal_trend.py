@@ -314,7 +314,7 @@ def test_pagan_sossounov_calibration_uses_supplied_price_only_index():
     expected_turns = pagan_sossounov_turning_points(price_index)
     expected_durations = np.diff(expected_turns["position"].to_numpy())
     assert summary["dating_price_source"].eq(
-        "Shiller S&P price-only index proxy"
+        "user-supplied price-only index proxy"
     ).all()
     assert summary["number_of_states"].sum() == len(expected_durations)
     assert summary["mean_duration"].notna().all()
