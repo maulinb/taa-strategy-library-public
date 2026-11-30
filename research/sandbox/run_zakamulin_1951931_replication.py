@@ -307,9 +307,10 @@ def _paper_performance_metrics(
     ffc_alpha, ffc_t, ffc_p = _ols_coefficient_metrics(
         excess, frame[["market", "smb", "hml", "mom"]], 0
     )
-    tm_features = np.column_stack([market.to_numpy(), np.square(market.to_numpy())])
+    market_decimal = market.to_numpy() / 100.0
+    tm_features = np.column_stack([market_decimal, np.square(market_decimal)])
     tm_gamma, tm_t, tm_p = _ols_coefficient_metrics(
-        excess, tm_features, 2
+        excess / 100.0, tm_features, 2
     )
     return {
         "period": period,
