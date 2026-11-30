@@ -139,6 +139,18 @@ def pull_bis_cbta():
         raise RuntimeError("No G6 break-adjusted quarterly USD CBTA observations")
     if "unit_mult" not in selected.columns:
         raise ValueError("BIS CBTA data has no unit multiplier for USD conversion")
+    selected["unit_mult"] = (
+        selected["unit_mult"].astype(str).str.split(":").str[0].str.strip()
+    )
+    print(f"BIS_CBTA_SELECTED_ROWS={len(selected)}", flush=True)
+    print(
+        f"BIS_CBTA_UNIT_MULT={selected['unit_mult'].dropna().unique().tolist()}",
+        flush=True,
+    )
+    print(
+        f"BIS_CBTA_G6_AREAS={selected['iso2'].dropna().unique().tolist()}",
+        flush=True,
+    )
     unit_multiplier = pd.to_numeric(selected["unit_mult"], errors="coerce")
     value_usd_bn = pd.to_numeric(selected["obs_value"], errors="coerce") * (
         10.0 ** (unit_multiplier - 9.0)
