@@ -96,7 +96,7 @@ from data.ensure_cache import ensure_cache
 from result import AlgoResult
 
 DATA_SOURCES = {
-    "yahoo": ["VT", "GLDM", "FBTC", "USFR"],
+    "yahoo": ["VT", "GLDM", "FBTC", "BTC-USD", "USFR"],
     "fmp": [],
     "fred": [],
     "parquet": [],
