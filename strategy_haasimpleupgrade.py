@@ -23,6 +23,8 @@ SOURCE:
     - Month-end. Score TIP and SPY on the sum of their 1, 3, 6 and
       12-month returns (13612U, the HAA convention — the sign is
       what the gate uses; see root strategy_haa3.py _mom_13612U).
+      Momentum helpers use pct_change(fill_method=None); missing
+      month-end observations are never silently forward-filled.
     - TIP or SPY score not above zero -> hold the better of IEF and
       BIL on the same 13612U score (defensive leg).
     - Otherwise (both scores positive): the HAA signal is SPY. When
