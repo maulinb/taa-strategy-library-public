@@ -117,7 +117,7 @@ The paper also reports the minimum annualized monthly return for VW as -1.00% fo
 - The training selector uses the same-day paper return convention and rejects training windows containing incomplete signal-history months.
 - The production class returns close-of-day decision weights; the base runner applies the single next-session execution lag. It does not shift weights internally.
 - The stop statistic is month-to-date cumulative market log excess return, including days spent in cash after a stop. The re-entry recovery statistic is tracked separately from the stop day (inclusive). A regression test covers this distinction.
-- Maximum drawdown is currently computed from cumulative daily log excess returns. Verify this against the paper's exact drawdown construction before claiming table parity.
+- Maximum drawdown is computed from cumulative daily **total-return wealth** (market log return while invested, risk-free log return while in cash). Section 5.1.1 defines maximal drawdown as the largest drop in price; it is not a drawdown of excess-return wealth. Monthly mean, volatility, and Sharpe continue to use monthly aggregated daily log excess returns.
 
 ## Remaining validation
 
@@ -175,3 +175,14 @@ Interpretation:
 - The remaining discrepancy requires a line-by-line interpretation of the paper's stop-day/reentry-day return attribution in Eqs. (37)–(40), plus verification of the original index/RF inputs. Do not tune thresholds or shift returns merely to force Table 2 parity.
 
 The boundary fix is committed on `main`: code `36e6cc99f47a55b97a31464f3a34b72c597155bd`, regression test `31cabb7de82603a93bdb32dac09cf8d0b1f186d5`, formatting cleanup `d765145dcc74fa025d9fed8768ec385f5e1d29da`, and this audit update. The code/test changes are direct commits to `main`; no branch or PR was created.
+
+
+## 2026-11-29 drawdown convention correction
+
+The November 2026 paper's Section 5.1.1 explicitly defines maximal drawdown as the largest drop in price. The earlier sandbox runner incorrectly calculated this statistic from cumulative daily log **excess** returns. The runner now supplies daily total log returns for drawdown:
+- Market buy-and-hold: S&P 500 log price return.
+- Strategy while invested: S&P 500 log return.
+- Strategy while in cash: daily log risk-free return.
+- Causal-next-session results use the same total-return sleeve after shifting the close decision by one session.
+
+Annualized mean, volatility, and Sharpe remain calculated from monthly aggregated daily log excess returns, as in the paper's signal and evaluation design. Focused tests now distinguish total-return drawdown from excess-return drawdown and verify the daily total/risk-free log-return helpers. This corrects the metric definition; Table 2 numerical parity remains pending the next hosted backtest and the public-data proxy comparison.
