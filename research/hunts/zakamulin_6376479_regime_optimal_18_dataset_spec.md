@@ -43,3 +43,19 @@ The successful full run above used the same parser selection code later covered 
 ## Regime-signal convention correction (2026-11-30)
 
 The first full 18-dataset result above used compounded 12-month excess returns for the slow regime label. A separate U.S. market table-parity audit subsequently established that the paper's signal is the **arithmetic sum** of the current and preceding 11 monthly excess returns: with this convention, the U.S. 1968-cutoff OPT/TSM/OPT/DSM Sharpe ratios and fitted regime weights reproduce the paper's Tables 2 and 5 to rounding. The 18-dataset classifier has been corrected to the same arithmetic-sum signal, and a fresh full run is queued (GitHub Actions run `46495648697`). Treat the earlier Table 8 averages in this spec as superseded diagnostics until the corrected run completes.
+
+
+## Corrected arithmetic-sum 18-dataset validation (2026-11-30)
+
+Successful workflow [46495648697](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46495648697), commit `34f103b30f7d11d821f4dc535324774c8dd90ad0`; artifact `zakamulin-6376479-18-dataset-replication` (`15415361259`). Compilation, focused tests, all 18 French data panels, July 1963–December 2025 replication, and artifact upload passed. OOS remains Jan 1998–Dec 2025 (336 months).
+
+| Metric | Corrected replication | Paper Table 8 average | Difference |
+|---|---:|---:|---:|
+| TSM, 2-state Sharpe | 0.2123 | 0.2080 | +0.0043 |
+| OPT, 2-state Sharpe | 0.5398 | 0.5060 | +0.0338 |
+| OPT−TSM, 2-state | 0.3276 | 0.2990 | +0.0286 |
+| DSM, 4-state Sharpe | 0.5211 | 0.4960 | +0.0251 |
+| OPT, 4-state Sharpe | 0.6548 | 0.6280 | +0.0268 |
+| OPT−DSM, 4-state | 0.1337 | 0.1320 | +0.0017 |
+
+Mean absolute per-dataset Sharpe error: TSM2 0.0099, OPT2 0.0377, DSM4 0.0260, OPT4 0.0276. The corrected slow signal is the arithmetic sum of 12 monthly excess returns, independently validated by U.S. Table 2/5 parity. This is a successful full run but not exact Table 8 replication: TSM2 and the 4-state improvement are close, while the OPT levels remain about 0.025–0.034 above the paper average. Do not claim the residual is solved. Investigate source-level details for the cross-portfolio return aggregation, Sharpe denominator, exposure normalization/constraints, and French data vintage; do not tune weights to the published averages. Keep sandbox-only pending this audit.
