@@ -39,7 +39,7 @@ def _trend_cash_overlay(base_curve, prices, sma_window=200):
     return curve, risk_on
 
 
-def _cost_metrics(result, prices, common_start, common_end, cost_bps=10, sma_window=None):
+def _cost_metrics(result, prices, common_start, common_end, sma_window=None):
     """Estimate linear transaction-cost impact from one-way portfolio turnover."""
     universe = list(result.B.columns)
     held_weights = result.B.reindex(prices.index).ffill().shift(1).fillna(0.0)
@@ -61,16 +61,16 @@ def _cost_metrics(result, prices, common_start, common_end, cost_bps=10, sma_win
 
     turnover = effective_weights.diff().abs().sum(axis=1).fillna(0.0) * 0.5
     gross_returns = (effective_weights * returns).sum(axis=1)
-    net_returns = gross_returns - (cost_bps / 10000.0) * turnover
-    net_equity = (1.0 + net_returns).cumprod()
-    stats = perf_stats(net_equity.loc[common_start:common_end])
     years = max((common_end - common_start).days / 365.25, 1e-9)
     annual_turnover = float(turnover.loc[common_start:common_end].sum() / years)
-    return {
-        "CAGR_10bp": stats["CAGR"],
-        "MaxDD_10bp": stats["MaxDD"],
-        "annual_one_way_turnover": annual_turnover,
-    }
+    metrics = {"annual_one_way_turnover": annual_turnover}
+    for cost_bps in (5, 10, 20):
+        net_returns = gross_returns - (cost_bps / 10000.0) * turnover
+        net_equity = (1.0 + net_returns).cumprod()
+        stats = perf_stats(net_equity.loc[common_start:common_end])
+        metrics[f"CAGR_{cost_bps}bp"] = stats["CAGR"]
+        metrics[f"MaxDD_{cost_bps}bp"] = stats["MaxDD"]
+    return metrics
 
 
 def _stats_row(name, curve, common_start, common_end, **extra):
