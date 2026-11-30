@@ -10,6 +10,7 @@ from research.sandbox.zakamulin_indrot_fulltext import (
     nearest_state_indices,
     drawdown_convention_audit,
     oos_equity_window,
+    build_oos_path_diagnostic,
 )
 
 
@@ -256,3 +257,24 @@ def test_679_oos_equity_window_includes_anchor_but_excludes_post_end_data():
     assert window.index[0] == pd.Timestamp("1989-12-31")
     assert window.index[-1] == pd.Timestamp("2025-12-31")
     assert len(window) == 433
+
+
+def test_679_oos_path_diagnostic_uses_executed_one_month_lagged_weights():
+    index = pd.date_range("1989-12-31", periods=3, freq="ME")
+    decision_weights = pd.DataFrame(
+        {"A": [0.5, 1.0, 0.0], "B": [-0.5, 0.0, 1.0]},
+        index=index,
+    )
+    total = pd.Series([0.02, -0.01], index=index[1:])
+    rf = pd.Series([0.001, 0.001], index=index[1:])
+    equity = pd.Series([1.0, 1.02, 1.0098], index=index)
+    result = build_oos_path_diagnostic(
+        total, rf, equity, decision_weights.loc[:index[-1]]
+    )
+    assert np.isclose(result.loc[index[1], "net_exposure"], 0.0)
+    assert np.isclose(result.loc[index[2], "net_exposure"], 1.0)
+    assert np.isclose(result.loc[index[1], "gross_exposure"], 1.0)
+    assert np.isclose(result.loc[index[2], "gross_exposure"], 1.0)
+    assert np.isclose(result.loc[index[1], "cash_residual"], 1.0)
+    assert np.isclose(result.loc[index[2], "cash_residual"], 0.0)
+    assert np.isclose(result.loc[index[2], "drawdown"], -0.01)
