@@ -6,6 +6,7 @@ on:
     paths:
       - "research/sandbox/sandbox_strategy_ouyang_2026_unified_shrinkage.py"
       - "tests/test_ouyang_2026_unified_shrinkage.py"
+      - "tests/test_french_softmax_monthly.py"
       - "research/sandbox/ouyang_2026_unified_shrinkage_algo.py"
       - "research/sandbox/run_ouyang_2026_unified_shrinkage_backtest.py"
       - "research/sandbox/run_ouyang_2026_unified_shrinkage_international_backtest.py"
@@ -30,7 +31,7 @@ jobs:
       - name: Ruff checks
         run: |
           ruff check research/sandbox/sandbox_strategy_ouyang_2026_unified_shrinkage.py research/sandbox/ouyang_2026_unified_shrinkage_algo.py research/sandbox/run_ouyang_2026_unified_shrinkage_backtest.py research/sandbox/run_ouyang_2026_unified_shrinkage_international_backtest.py research/sandbox/run_ouyang_2026_lambda_sensitivity.py data/pull_french_ouyang_2026.py data/pull_french_ouyang_2026_international.py tests/test_ouyang_2026_unified_shrinkage.py
-          ruff format --check research/sandbox/sandbox_strategy_ouyang_2026_unified_shrinkage.py research/sandbox/ouyang_2026_unified_shrinkage_algo.py research/sandbox/run_ouyang_2026_unified_shrinkage_backtest.py research/sandbox/run_ouyang_2026_unified_shrinkage_international_backtest.py research/sandbox/run_ouyang_2026_lambda_sensitivity.py data/pull_french_ouyang_2026.py data/pull_french_ouyang_2026_international.py tests/test_ouyang_2026_unified_shrinkage.py
+          ruff format --check research/sandbox/sandbox_strategy_ouyang_2026_unified_shrinkage.py research/sandbox/ouyang_2026_unified_shrinkage_algo.py research/sandbox/run_ouyang_2026_unified_shrinkage_backtest.py research/sandbox/run_ouyang_2026_unified_shrinkage_international_backtest.py research/sandbox/run_ouyang_2026_lambda_sensitivity.py data/pull_french_ouyang_2026.py data/pull_french_ouyang_2026_international.py tests/test_ouyang_2026_unified_shrinkage.py tests/test_french_softmax_monthly.py
       - name: Attempt U.S. 100-portfolio panel build (source-data audit)
         id: us_panel
         continue-on-error: true
@@ -87,7 +88,7 @@ jobs:
           )
           PY
       - name: Run focused tests
-        run: python -m pytest -q tests/test_ouyang_2026_unified_shrinkage.py
+        run: python -m pytest -q tests/test_ouyang_2026_unified_shrinkage.py tests/test_french_softmax_monthly.py
       - name: Run Size/Investment U.S. 100-portfolio rolling cost grid
         if: steps.us_panel.outputs.available == 'true'
         run: python research/sandbox/run_ouyang_2026_unified_shrinkage_backtest.py --dataset size_investment
