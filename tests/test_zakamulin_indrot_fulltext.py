@@ -9,6 +9,7 @@ from research.sandbox.zakamulin_indrot_fulltext import (
     market_state_features,
     nearest_state_indices,
     drawdown_convention_audit,
+    oos_equity_window,
 )
 
 
@@ -246,3 +247,12 @@ def test_drawdown_audit_distinguishes_initial_capital_and_excess_wealth():
     assert np.isclose(audit["result_equity_maxdd"], -0.10)
     assert audit["total_peak_date"] == "1989-12-31"
     assert audit["total_trough_date"] == "1990-01-31"
+
+
+def test_679_oos_equity_window_includes_anchor_but_excludes_post_end_data():
+    index = pd.date_range("1989-12-31", "2026-09-30", freq="ME")
+    equity = pd.Series(np.arange(1.0, len(index) + 1.0), index=index)
+    window = oos_equity_window(equity, "1990-01-31", "2025-12-31")
+    assert window.index[0] == pd.Timestamp("1989-12-31")
+    assert window.index[-1] == pd.Timestamp("2025-12-31")
+    assert len(window) == 433
