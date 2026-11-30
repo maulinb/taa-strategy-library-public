@@ -1,6 +1,6 @@
 # 42 Macro Strategy Research and Reconstruction Plan
 
-**Status:** KISS, VAMS, Risk Matrix, Dispersion, Crowding, Dr. Mo, and Positioning independent proxies implemented; Macro Weather proxy implemented and entering validation  
+**Status:** KISS, VAMS, Risk Matrix, Dispersion, Crowding, Dr. Mo, Positioning, and Macro Weather independent proxies implemented and historically validated; Probable Range event study validated; Four Horsemen public-data diagnostic dashboard implemented  
 **Repository:** `maulinb/taa-strategy-library-public`  
 **Initial implementation order:** KISS → VAMS → Macro Risk Matrix → Dispersion → Crowding  
 **Last updated:** 2026-11-30
@@ -596,7 +596,7 @@ Full-sample net volatility was 8.28%, average daily turnover 0.52%, total turnov
 
 The focused workflow: https://github.com/maulinb/taa-strategy-library-public/actions/runs/46535729747
 
-**Macro Weather proxy status: implemented, tested, historically validated, documented; not promoted.** The next research item is the Four Horsemen of Economic Risk diagnostic dashboard.
+**Macro Weather proxy status: implemented, tested, historically validated, documented; not promoted.** The next research item is the Global Liquidity Monitor.
 
 
 ## 22. Probable Range independent empirical proxy and event study (2026-11-30)
@@ -656,3 +656,67 @@ These lower-breach means are directionally encouraging for several assets, but a
 Successful focused workflow: https://github.com/maulinb/taa-strategy-library-public/actions/runs/46536915659
 
 **Probable Range proxy status: implemented, tested, historically event-studied, documented; not promoted.** The next research item is the Four Horsemen of Economic Risk diagnostic dashboard.
+
+
+## 23. Four Horsemen of Economic Risk independent public-data dashboard (2026-11-30)
+
+A public 42 Macro presentation (January 2023, slides 91–94) explicitly shows the four cross-country diagnostic axes:
+- **Demographics:** five-year-forward old-age dependency ratio versus five-year-forward working-age population CAGR.
+- **Leverage:** private non-financial-sector credit/GDP ratio five-year z-score versus private non-financial-sector debt-service ratio five-year z-score.
+- **Politics:** Gini coefficient versus prime-working-age employment-to-population ratio.
+- **Balance of payments:** current-account balance as a percentage of GDP versus sovereign fiscal balance as a percentage of GDP.
+
+The presentation cites Bloomberg/OECD/BIS data, but does not disclose the complete underlying proprietary data transformations, country-selection rules, or a combined risk-scoring formula. The repository therefore implements a public-data approximation and clearly labels its composite risk score as an independent research convention.
+
+### Public data and calculations
+
+Added `data/pull_42macro_four_horsemen_data.py`, which downloads:
+- **UN World Population Prospects 2024, Medium variant:** population by five-year age group for 2026 and 2031. Working age is ages 15–64; old age is 65+. The dashboard calculates the 2031 old-age dependency ratio and 2026–2031 working-age population CAGR. These are UN projections, not observed future values.
+- **BIS Credit to the Non-Financial Sector (WS_TC):** private non-financial-sector credit as a percentage of GDP, market-value measure, adjusted for breaks.
+- **BIS Debt Service Ratios (WS_DSR):** private non-financial-sector debt-service ratio. Both leverage metrics are standardized against the preceding 20 quarterly observations, excluding the current quarter; a full five-year history is required.
+- **ILOSTAT:** employment-to-population ratio for ages 25–54, both sexes, preferring ILO modelled estimates when available.
+- **World Bank:** Gini index (`SI.POV.GINI`), current-account balance (% GDP, `BN.CAB.XOKA.GD.ZS`), and general-government net lending/borrowing (% GDP, `GC.NLD.TOTL.GD.ZS`).
+
+Staleness limits are explicit: Gini observations must be within ten years, prime-age EPR within five years, and current-account/fiscal-balance observations within three years. The output retains each metric's source year or quarter so users can see that the dashboard is not a perfectly synchronized point-in-time panel. WPP projections use the 2024 vintage.
+
+### Independent risk scores
+
+For each pillar, the two axes are converted to cross-sectional percentile ranks and equally weighted. The adverse direction is high old-age dependency, low working-age population growth, high credit/DSR z-scores, high Gini, low prime-age EPR, and more-negative current-account/fiscal balances. The overall score is the equal-weighted mean of the four pillar scores and is populated only when all four pillars are available. Scores are relative percentiles within the available country samples; they are not default probabilities, sovereign credit ratings, or trading signals.
+
+### Initial data snapshot
+
+The successful main-branch workflow generated a 254-country/area dashboard. Coverage by pillar was:
+- Demographics: 237 country/area observations.
+- Leverage: 32.
+- Politics: 131.
+- Balance of payments: 108.
+- Complete four-pillar coverage: 26 countries/areas.
+
+The highest relative overall risk scores in the 26-case complete sample were Brazil (75.5), South Africa (65.7), Mexico (64.4), Türkiye (63.0), United States (57.4), France (57.3), Italy (56.4), Canada (55.1), Malaysia (54.6), and Poland (50.6). These rankings are a descriptive snapshot, not a conclusion that these countries are at imminent crisis risk. The broad pillar samples include UN country/area entries and territories; the composite is limited to cases with complete coverage.
+
+The workflow also uploads `four_horsemen_dashboard.csv` as the `four-horsemen-country-risk-dashboard` artifact for 14 days. Users can regenerate it locally with the data puller and dashboard runner.
+
+### Tests and validation
+
+Added:
+- `research/sandbox/sandbox_strategy_42macro_four_horsemen.py`
+- `data/pull_42macro_four_horsemen_data.py`
+- `research/sandbox/run_42macro_four_horsemen_dashboard.py`
+- `tests/test_42macro_four_horsemen.py`
+- `.github/workflows/42macro-four-horsemen.yml`
+
+Six synthetic tests cover the demographic formulas, five-year leverage z-scores, history requirements, stale-data rejection, relative risk ordering, and complete-case overall scores. The main-branch workflow successfully downloaded all four public data sources, built the dashboard, and uploaded the CSV. Strict Ruff lint and format checks passed.
+
+Successful dashboard run: https://github.com/maulinb/taa-strategy-library-public/actions/runs/46539276767
+
+Official/public references:
+- 42 Macro, “Four Horsemen of Economic Risk,” January 2023 public presentation, slides 91–94: https://www.macrovoices.com/guest-content/list-guest-publications/4911-42-macro-macrovoices-01-2023/file
+- UN World Population Prospects 2024: https://population.un.org/wpp/
+- BIS Credit to the Non-Financial Sector: https://www.bis.org/statistics/totcredit.htm
+- BIS Debt Service Ratios: https://www.bis.org/statistics/dsr.htm
+- ILOSTAT employment-to-population ratio by sex and age: https://rplumber.ilo.org/data/indicator/?id=EMP_DWAP_SEX_AGE_RT_A
+- World Bank Gini index: https://data.worldbank.org/indicator/SI.POV.GINI
+- World Bank current-account balance (% GDP): https://data.worldbank.org/indicator/BN.CAB.XOKA.GD.ZS
+- World Bank net lending/borrowing (% GDP): https://data.worldbank.org/indicator/GC.NLD.TOTL.GD.ZS
+
+**Four Horsemen status: implemented, tested, and successfully generated a public-data dashboard; not a trading strategy.** Next: research the Global Liquidity Monitor as a separate public-data diagnostic.
