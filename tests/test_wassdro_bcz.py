@@ -1,7 +1,12 @@
 import numpy as np
+import pandas as pd
 import pytest
 
-from research.sandbox.wassdro_bcz_core import calibrate_bcz_rwpi, solve_bcz_weights
+from research.sandbox.wassdro_bcz_core import (
+    calibrate_bcz_rwpi,
+    select_top_momentum_assets,
+    solve_bcz_weights,
+)
 
 
 def test_bcz_weights_are_long_only_and_fully_invested():
@@ -75,3 +80,20 @@ def test_rwpi_rejects_infeasible_classical_target_return():
             returns, target_return=0.50, confidence=0.95,
             simulations=3000,
         )
+
+
+def test_top_momentum_selector_uses_only_prior_months():
+    dates = pd.date_range("2020-01-31", periods=14, freq="ME")
+    prices = pd.DataFrame(
+        {
+            "A": np.linspace(100.0, 200.0, 13).tolist() + [999.0],
+            "B": np.linspace(100.0, 120.0, 13).tolist() + [1.0],
+            "C": np.linspace(100.0, 90.0, 13).tolist() + [500.0],
+        },
+        index=dates,
+    )
+    selected = select_top_momentum_assets(prices, decision_position=13, top_n=2)
+    assert selected == ["A", "B"]
+    prices.iloc[13] = [1.0, 1000.0, 2000.0]
+    assert select_top_momentum_assets(prices, 13, 2) == selected
+    assert select_top_momentum_assets(prices, 12, 2) == []
