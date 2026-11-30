@@ -54,6 +54,8 @@ def update_confirmed_state(
     if int(confirmation_days) < 1:
         raise ValueError("confirmation_days must be at least 1")
     if raw_state is None:
+        candidate_states.pop(asset, None)
+        candidate_counts.pop(asset, None)
         return confirmed_states.get(asset)
     if raw_state == candidate_states.get(asset):
         candidate_counts[asset] = candidate_counts.get(asset, 0) + 1
