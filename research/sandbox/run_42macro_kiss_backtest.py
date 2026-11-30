@@ -21,7 +21,12 @@ from research.sandbox.sandbox_strategy_42macro_kiss import KISSIndependentProxy
 
 def extract_close_series(raw, ticker):
     """Normalize one yfinance response to a named adjusted-close series."""
-    if raw is None or raw.empty or "Close" not in raw.columns.get_level_values(0) if isinstance(raw.columns, pd.MultiIndex) else raw is None or raw.empty or "Close" not in raw.columns:
+    if raw is None or raw.empty:
+        raise RuntimeError(f"Yahoo returned no data for {ticker}")
+    if isinstance(raw.columns, pd.MultiIndex):
+        if "Close" not in raw.columns.get_level_values(0):
+            raise RuntimeError(f"Yahoo returned no Close column for {ticker}")
+    elif "Close" not in raw.columns:
         raise RuntimeError(f"Yahoo returned no Close column for {ticker}")
     close = raw["Close"]
     if isinstance(close, pd.DataFrame):
