@@ -157,3 +157,14 @@ def test_multiuser_opinion_pooling_retains_unallocated_prior_confidence():
         + 0.20 * diag["user_diagnostics"][0]["full_confidence_probabilities"]
         + 0.25 * diag["user_diagnostics"][1]["full_confidence_probabilities"],
     )
+
+
+
+def test_dual_solver_handles_exact_expectation_equality():
+    scenarios = np.array([[-0.2], [-0.1], [0.0], [0.1], [0.2]])
+    target = 0.04
+    posterior, diag = entropy_pooling_views(
+        scenarios, lower=np.array([target]), upper=np.array([target])
+    )
+    assert posterior @ scenarios[:, 0] == pytest.approx(target, abs=2e-6)
+    assert diag["kl_divergence"] > 0
