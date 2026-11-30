@@ -9,6 +9,7 @@ Reports canonical library CAGR / volatility / Sharpe / MaxDD on a common
 daily evaluation window, plus RWPI calibration diagnostics. Execution uses
 the library's Convention-A single T+1 lag.
 """
+
 from pathlib import Path
 
 import numpy as np
@@ -36,7 +37,6 @@ def _trend_cash_overlay(base_curve, prices, sma_window=200):
     overlay_returns = base_returns.where(risk_on, cash_returns)
     curve = (1.0 + overlay_returns).cumprod()
     return curve, risk_on
-
 
 
 def _cost_metrics(result, prices, common_start, common_end, cost_bps=10, sma_window=None):
@@ -154,9 +154,7 @@ def main():
         "bcz_l2_delta_4e4",
         "bcz_l2_rwpi_95",
     ]
-    baseline_starts = [
-        strategy_starts[name] for name in baseline_modes if name in strategy_starts
-    ]
+    baseline_starts = [strategy_starts[name] for name in baseline_modes if name in strategy_starts]
     if not baseline_starts:
         raise RuntimeError("No baseline BCZ strategy produced a valid allocation")
     # Anchor the evaluation period to the core 10-year-lookback modes. More
@@ -171,9 +169,7 @@ def main():
         overlay_diagnostics[name] = {
             "sma_window": int(overlay_windows[name]),
             "risk_on_pct": float(evaluation_signal.mean() * 100.0),
-            "switches_per_year": float(
-                evaluation_signal.astype(int).diff().abs().sum() / evaluation_years
-            ),
+            "switches_per_year": float(evaluation_signal.astype(int).diff().abs().sum() / evaluation_years),
         }
     rows = []
     for name, curve in curves.items():
