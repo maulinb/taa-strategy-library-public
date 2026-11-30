@@ -513,6 +513,89 @@ def max_sharpe_weights(
 
 
 
+
+def entropy_pooling_view_confidence(
+    prior,
+    scenario_views,
+    lower,
+    upper,
+    confidences,
+    *,
+    max_views=10,
+):
+    """Meucci A.4.2 confidence pooling for individually weighted views.
+
+    A confidence c_k is the probability that view k is correct. The method
+    assigns probabilities to subsets of simultaneously correct views using
+    the paper's inclusion-exclusion construction, solves EP for each subset
+    with positive mass, and mixes those posteriors with the reference prior.
+    Complexity is exponential in the number of views, so max_views is guarded.
+    """
+    from itertools import combinations
+
+    v = np.asarray(scenario_views, dtype=float)
+    if v.ndim == 1:
+        v = v.reshape(-1, 1)
+    if v.ndim != 2 or not np.isfinite(v).all():
+        raise ValueError("scenario_views must be a finite J-by-K array")
+    j, k = v.shape
+    p0 = np.asarray(prior, dtype=float)
+    p0 = p0 / p0.sum()
+    lo = np.asarray(lower, dtype=float)
+    hi = np.asarray(upper, dtype=float)
+    confidence = np.asarray(confidences, dtype=float)
+    if p0.shape != (j,) or np.any(p0 <= 0) or not np.isfinite(p0).all():
+        raise ValueError("prior must contain J strictly positive probabilities")
+    if lo.shape != (k,) or hi.shape != (k,) or np.any(lo > hi):
+        raise ValueError("lower and upper bounds must have one valid value per view")
+    if (
+        confidence.shape != (k,)
+        or not np.isfinite(confidence).all()
+        or np.any((confidence < 0) | (confidence > 1))
+    ):
+        raise ValueError("confidences must be K finite values in [0, 1]")
+    if k > max_views:
+        raise ValueError(f"{k} views exceed max_views={max_views}; subset pooling is exponential")
+
+    subsets = [
+        subset
+        for size in range(k, 0, -1)
+        for subset in combinations(range(k), size)
+    ]
+    masses = {}
+    for subset in subsets:
+        supersets_mass = sum(
+            mass for superset, mass in masses.items() if set(subset) < set(superset)
+        )
+        masses[subset] = float(np.min(confidence[list(subset)]) - supersets_mass)
+        if masses[subset] < -1e-10:
+            raise ValueError("view confidences imply negative subset probability mass")
+        masses[subset] = max(0.0, masses[subset])
+    empty_mass = 1.0 - sum(masses.values())
+    if empty_mass < -1e-10:
+        raise ValueError("view confidences imply total subset probability above one")
+    empty_mass = max(0.0, empty_mass)
+
+    posterior = empty_mass * p0
+    subset_diagnostics = {}
+    for subset, mass in masses.items():
+        if mass <= 1e-12:
+            continue
+        idx = list(subset)
+        q, diag = entropy_pooling_views(
+            v[:, idx], prior=p0, lower=lo[idx], upper=hi[idx]
+        )
+        posterior += mass * q
+        subset_diagnostics[subset] = diag
+    posterior /= posterior.sum()
+    return posterior, {
+        "subset_confidences": {**masses, tuple(): empty_mass},
+        "prior_confidence": empty_mass,
+        "subset_diagnostics": subset_diagnostics,
+        "success": True,
+    }
+
+
 def mean_cvar_weights(
     scenarios,
     probabilities,
