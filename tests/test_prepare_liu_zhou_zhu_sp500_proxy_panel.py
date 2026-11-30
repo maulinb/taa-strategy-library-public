@@ -71,3 +71,22 @@ def test_sp500_proxy_builder_rejects_missing_raw_close_field():
             total_return, removed, shares, membership,
             ma_windows=(2, 3),
         )
+
+
+
+def test_proxy_panel_converts_french_rf_percent_to_next_month_excess_return():
+    raw, total_return, removed, shares, membership = _proxy_inputs()
+    rf_dates = pd.date_range("2015-01-01", "2021-03-01", freq="MS")
+    rf = pd.Series(0.25, index=rf_dates)
+    panel = build_sp500_proxy_panel(
+        raw, total_return, removed, shares, membership,
+        start_date="2020-01-01", end_date="2021-03-31",
+        ma_windows=(2, 3),
+        risk_free_monthly_percent=rf,
+    )
+    jan = panel.loc[
+        (panel["asset"] == "AAA")
+        & (pd.to_datetime(panel["date"]).dt.to_period("M") == pd.Period("2020-01"))
+    ].iloc[0]
+    assert jan["next_rf"] == pytest.approx(0.0025)
+    assert jan["next_excess_ret"] == pytest.approx(jan["next_ret"] - 0.0025)
