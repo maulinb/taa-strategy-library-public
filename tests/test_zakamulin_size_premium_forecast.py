@@ -153,3 +153,27 @@ def test_active_size_decile_backtest_rejects_invalid_cost():
             size_returns,
             round_trip_cost=-0.01,
         )
+
+def test_recursive_forecasts_keep_calendar_origin_with_one_documented_boundary_gap():
+    raw_index = pd.date_range("1926-12-31", periods=246, freq="ME")
+    target_index = raw_index[1:]
+    rng = np.random.default_rng(1951934)
+    predictor = pd.Series(rng.normal(size=len(target_index)), index=target_index)
+    predictors = pd.DataFrame({"MKT": predictor})
+    predictors.iloc[0, 0] = np.nan
+    smb = pd.Series(
+        0.2 * predictor.fillna(0.0) + rng.normal(0.0, 0.01, len(target_index)),
+        index=target_index,
+    )
+
+    forecasts = recursive_aic_forecasts(
+        predictors,
+        smb,
+        initial_window=240,
+        min_train_observations=239,
+    )
+
+    assert forecasts.index[0] == target_index[240]
+    assert forecasts.iloc[0]["n_train"] == 239
+    assert forecasts.index[1] == target_index[241]
+    assert forecasts.iloc[1]["n_train"] == 240
