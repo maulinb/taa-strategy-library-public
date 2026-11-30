@@ -480,7 +480,7 @@ def max_sharpe_weights(
             method="SLSQP",
             bounds=[(0.0, max_weight)] * n,
             constraints=constraints,
-            options={"maxiter": 2000, "ftol": 1e-11, "maxiter": 2000},
+            options={"maxiter": 2000, "ftol": 1e-11},
         )
         candidate = np.asarray(res.x, dtype=float)
         feasible = (
