@@ -1,12 +1,15 @@
 """Focused math and timing tests for the Meucci entropy-pooling sandbox."""
 
+# Ruff's isort rule misclassifies the namespace-package research import in tests.
+# ruff: noqa: I001
+
 import numpy as np
 import pandas as pd
 import pytest
 
 from research.sandbox.sandbox_strategy_entropy_pooling import (
-    correlation_moment_view,
     EntropyPooling,
+    correlation_moment_view,
     entropy_pooling,
     entropy_pooling_multiuser,
     entropy_pooling_multiuser_view_confidence,
