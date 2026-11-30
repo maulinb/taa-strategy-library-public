@@ -102,6 +102,32 @@ def evaluate(name, algo, prices, risky_assets, cash="USFR"):
     return net_metrics
 
 
+
+def threshold_sensitivity(name, factory, prices, thresholds=(0.25, 0.5, 0.75, 1.0)):
+    """Run a predeclared threshold grid without selecting a full-sample winner."""
+    print(f"THRESHOLD_GRID={name}; values={list(thresholds)}; fee_bps={FEE_BPS:g}")
+    for threshold in thresholds:
+        algo = factory(threshold)
+        result = algo.run(prices)
+        weights = result.B.shift(1).fillna(0.0).reindex(result.X.index)
+        returns = result.X.fillna(1.0) - 1.0
+        daily = (weights * returns).sum(axis=1)
+        turnover = result.B.diff().abs().sum(axis=1).fillna(0.0)
+        net = summarize(daily, turnover, fee_bps=FEE_BPS)
+        early = daily.index <= "2022-12-31"
+        late = daily.index >= "2023-01-01"
+        early_metrics = summarize(daily.loc[early], turnover.loc[daily.index[early]], FEE_BPS) if early.sum() > 1 else {}
+        late_metrics = summarize(daily.loc[late], turnover.loc[daily.index[late]], FEE_BPS) if late.sum() > 1 else {}
+        print(
+            f"THRESHOLD_RESULT={name};threshold={threshold:.2f};"
+            f"net_cagr={net['CAGR']:.6f};net_maxdd={net['MaxDD']:.6f};"
+            f"net_sharpe={net['Sharpe']:.6f};"
+            f"2018_2022_cagr={early_metrics.get('CAGR', np.nan):.6f};"
+            f"2023_2026_cagr={late_metrics.get('CAGR', np.nan):.6f};"
+            f"avg_daily_turnover={net['AvgDailyTurnover']:.6f}"
+        )
+
+
 def main():
     prices = download_prices()
     print(
@@ -139,6 +165,25 @@ def main():
         ["VT", "SPY", "QQQ", "HYG", "TLT", "GLDM", "DBC", "UUP"],
     )
 
+
+    # Predeclared threshold grid: descriptive robustness only, not an
+    # invitation to select the best full-sample parameter.
+    threshold_sensitivity(
+        "VAMS",
+        lambda threshold: VAMSIndependentProxy.from_registry(
+            risk_adjusted_momentum_threshold=threshold
+        ),
+        prices[["VT", "GLDM", "BTC-USD", "USFR"]],
+    )
+    threshold_sensitivity(
+        "Global Macro Risk Matrix",
+        lambda threshold: GlobalMacroRiskMatrixProxy.from_registry(
+            risk_adjusted_momentum_threshold=threshold
+        ),
+        prices[
+            ["VT", "GLDM", "BTC-USD", "USFR", "HYG", "DBC", "TLT", "UUP", "VIXY"]
+        ],
+    )
 
 if __name__ == "__main__":
     main()
