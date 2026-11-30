@@ -106,3 +106,5 @@ The separate tracker remains `research/hunts/zakamulin_45_paper_review_tracker_2
 
 - `c9f59df` — corrected proxy train/validation/OOS slicing to use realized return-period end dates rather than formation dates. Training labels now end by Dec 2022, validation labels cover Jan 2023-Dec 2024, and OOS labels cover Jan 2025-Oct 2026; split guards reject label overlap into the next formation window.
 - `f2e7d2b` — added repository-root path setup for the sparse-checkout proxy runner after its first execution could not import the `research` namespace.
+
+- `46442494356` — corrected full focused CI suite passed **23 tests in 18.15s** (core GP, CRSP panel builder, and S&P 500 proxy panel builder). The next sparse-checkout run is queued to confirm the updated workflow itself.
