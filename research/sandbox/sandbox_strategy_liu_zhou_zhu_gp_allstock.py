@@ -222,6 +222,7 @@ def covariance_implied_expected_returns(
         raise ValueError("weights must have one row per formation date/asset")
     daily = daily_excess_returns.copy()
     daily.index = pd.to_datetime(daily.index)
+    daily.columns = daily.columns.map(str)
     if daily.index.has_duplicates:
         raise ValueError("daily excess-return index must be unique")
     if daily.columns.has_duplicates:
