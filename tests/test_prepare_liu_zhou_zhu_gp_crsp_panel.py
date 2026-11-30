@@ -47,7 +47,10 @@ def test_builder_applies_common_stock_and_price_filters_and_aligns_next_month():
 
 def test_builder_combines_delisting_return_with_regular_return():
     daily = _daily_crsp()
-    target = daily.index[(daily["PERMNO"] == 10001) & (daily["date"] == daily["date"].max())][0]
+    months = daily["date"].dt.to_period("M").drop_duplicates().sort_values().tolist()
+    delist_month = months[-2]
+    target_date = daily.loc[daily["date"].dt.to_period("M") == delist_month, "date"].max()
+    target = daily.index[(daily["PERMNO"] == 10001) & (daily["date"] == target_date)][0]
     daily.loc[target, "RET"] = 0.10
     daily.loc[target, "DLRET"] = -0.50
     panel = build_liu_zhou_zhu_gp_panel(
@@ -56,7 +59,11 @@ def test_builder_combines_delisting_return_with_regular_return():
         end_date="2024-12-31",
         ma_windows=(2, 3),
     )
-    assert not panel.empty
+    prior_formation_month = months[-3]
+    prior_date = panel.loc[
+        pd.to_datetime(panel["date"]).dt.to_period("M") == prior_formation_month, "next_ret"
+    ].iloc[0]
+    assert prior_date == pytest.approx((1.001 ** 2) * (1.1 * 0.5) - 1.0)
 
 
 def test_builder_rejects_duplicate_permno_date_rows():
