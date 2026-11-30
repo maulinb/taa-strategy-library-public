@@ -56,3 +56,17 @@ Implementation details and validation trail: `research/hunts/zakamulin_four_pape
 ## Source-aligned chronology result and return-moment audit (2026-11-30)
 
 The Schwert/NBER/Shiller composite chronology run passed (workflow `46497466272`, artifact `15415506849`, 26 focused tests). It identifies 29 bull and 30 bear phases, matching the paper's counts; mean durations are 24.97/15.73 months vs 23.56/16.07, and minimum durations 4/5 match exactly. Conditional moments using dividend-inclusive market total returns are bull +26.94% / 15.76% volatility and bear -18.51% / 18.38%, versus paper +25.11% / 16.27% and -24.00% / 17.86%. NB duration MLE selects q=3 for both states, not the paper's q=4. A new diagnostic will also compute conditional moments from price-only index returns to test whether the paper's Table 2 state moments use capital gains rather than total returns; strategy OOS backtests continue to use total returns.
+
+
+## Price-only versus total-return conditional moments (2026-11-30)
+
+The source-aligned chronology identifies the paper's exact 29 bull / 30 bear phases. A separate diagnostic compares conditional moments calculated from (a) Schwert/French dividend-inclusive market total returns and (b) price-only index returns from the P&S chronology:
+
+| State | Return source | Annualized mean | Annualized volatility | Paper mean | Paper volatility |
+|---|---|---:|---:|---:|---:|
+| Bull | Total return | +26.94% | 15.76% | +25.11% | 16.27% |
+| Bull | Price-only | +21.63% | 12.71% | +25.11% | 16.27% |
+| Bear | Total return | -18.51% | 18.38% | -24.00% | 17.86% |
+| Bear | Price-only | -23.91% | 14.02% | -24.00% | 17.86% |
+
+Price-only returns nearly match the paper's bear mean but understate volatility and the bull mean; total returns match volatility more closely but materially understate the bear loss. Neither series reproduces all four moments. The exact phase counts and close durations are validated; conditional moment and NB(q) fit parity remain open. The fixed-paper NB(4) OOS backtest is separate from this duration MLE diagnostic.
