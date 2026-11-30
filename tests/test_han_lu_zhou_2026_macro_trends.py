@@ -1,0 +1,49 @@
+import unittest
+import numpy as np
+import pandas as pd
+from research.sandbox.sandbox_strategy_han_lu_zhou_2026_macro_trends import *
+
+def sample(n=80):
+    idx = pd.date_range("2000-01-31", periods=n, freq="ME")
+    t = np.arange(n, dtype=float)
+    d = {k: np.sin(t/(3+i)) + .01*t for i,k in enumerate(PAPER_PREDICTORS)}
+    d["y"] = .004 + .012*np.sin(t/5) + .003*np.cos(t/2)
+    return pd.DataFrame(d, index=idx)
+
+class TestHanLuZhouMacroTrends(unittest.TestCase):
+    def test_fourteen_predictors(self):
+        self.assertEqual(len(PAPER_PREDICTORS),14)
+    def test_validation_rejects_missing_and_duplicate(self):
+        p=sample()
+        with self.assertRaises(ValueError): validate_panel(p.drop(columns=["DP"]))
+        with self.assertRaises(ValueError): validate_panel(pd.concat([p,p.iloc[[-1]]]))
+    def test_trailing_ma_includes_current(self):
+        p=sample(20); x=moving_average_features(p,3)
+        self.assertTrue(x["DP__MA3"].iloc[:2].isna().all())
+        self.assertAlmostEqual(x["DP__MA3"].iloc[2],p.DP.iloc[:3].mean())
+    def test_regression_targets_next_month(self):
+        idx=pd.date_range("2000-01-31",periods=8,freq="ME")
+        x=pd.DataFrame({"x":np.arange(8,dtype=float)},index=idx)
+        y=pd.Series([0.,1.,3.,5.,7.,9.,11.,13.],index=idx)
+        r=expanding_univariate_combination(x,y,3)
+        self.assertAlmostEqual(r.loc[idx[4],"forecast"],7.)
+        self.assertTrue(r.loc[idx[:4],"forecast"].isna().all())
+    def test_future_data_cannot_change_past_forecast(self):
+        p=sample(); a=run_linear_trend_forecast(p,3,20)
+        q=p.copy(); q.iloc[50:,q.columns.get_loc("y")]+=5
+        b=run_linear_trend_forecast(q,3,20)
+        pd.testing.assert_series_equal(a["forecast_frame"].forecast.loc[:p.index[49]],b["forecast_frame"].forecast.loc[:p.index[49]])
+    def test_historical_mean_is_expanding(self):
+        p=sample(12); f=historical_mean_forecast(p.y,3)
+        self.assertTrue(f.iloc[:4].isna().all())
+        self.assertAlmostEqual(f.iloc[4],p.y.iloc[:4].mean())
+    def test_perfect_forecast_r2(self):
+        ix=pd.date_range("2000-01-31",periods=5,freq="ME")
+        y=pd.Series([1.,2.,3.,4.,5.],index=ix)
+        self.assertAlmostEqual(out_of_sample_r2(y,y,y*0),1.)
+    def test_run_output(self):
+        r=run_linear_trend_forecast(sample(),3,20)
+        self.assertEqual(r["n_oos"],len(r["forecast_frame"]))
+        self.assertTrue(np.isfinite(r["r2_os"]))
+
+if __name__ == "__main__": unittest.main()
