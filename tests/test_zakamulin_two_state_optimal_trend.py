@@ -340,3 +340,15 @@ def test_price_only_dating_keeps_phase_ids_unique_across_return_panel_gaps():
     expected_phase_count = max(0, len(expected_turns) - 1)
     assert int(summary["number_of_states"].sum()) == expected_phase_count
     assert summary["observed_return_months"].sum() < len(price_index)
+
+
+def test_pagan_sossounov_short_phase_exception_uses_total_phase_amplitude():
+    # A +25% interim jump followed by a reversal leaves only a +10% net
+    # turning-point-to-turning-point move; it must not trigger the exception.
+    intraphase_spike = np.log(np.array([100.0, 125.0, 110.0]))
+    assert not _phase_amplitude_exceeds_threshold(
+        intraphase_spike, 0, 2, 0.20
+    )
+    # A 25% total move between the two turns does trigger the exception.
+    large_phase = np.log(np.array([100.0, 110.0, 125.0]))
+    assert _phase_amplitude_exceeds_threshold(large_phase, 0, 2, 0.20)
