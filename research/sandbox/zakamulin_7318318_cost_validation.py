@@ -35,10 +35,21 @@ def drift_aware_one_way_turnover(target_weights: pd.DataFrame, relatives: pd.Dat
         elif prior.isna().any():
             continue
         else:
-            wealth_factor = float((prior * relatives.loc[date]).sum())
+            month_relatives = relatives.loc[date].astype(float)
+            held = prior.abs() > 1e-12
+            missing_held = held & (~np.isfinite(month_relatives))
+            if missing_held.any():
+                missing_assets = list(month_relatives.index[missing_held])
+                raise ValueError(
+                    f"Missing/non-finite returns for held assets on {date}: {missing_assets}"
+                )
+            # Missing returns for zero-weight assets are irrelevant; use a neutral
+            # relative so 0 * NaN cannot silently contaminate the drift calculation.
+            month_relatives = month_relatives.where(held, 1.0)
+            wealth_factor = float((prior * month_relatives).sum())
             if not np.isfinite(wealth_factor) or wealth_factor <= 0.0:
                 continue
-            drifted = prior * relatives.loc[date] / wealth_factor
+            drifted = prior * month_relatives / wealth_factor
         turnover.loc[date] = 0.5 * float((target - drifted).abs().sum())
     return turnover
 
