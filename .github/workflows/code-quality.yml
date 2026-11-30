@@ -6,6 +6,9 @@ on:
     branches: ["**"]
   pull_request:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   ruff-changed:
     name: Ruff (strict, changed files only)
