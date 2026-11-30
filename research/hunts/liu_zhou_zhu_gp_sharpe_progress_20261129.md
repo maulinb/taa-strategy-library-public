@@ -1,6 +1,6 @@
 # Liu, Zhou & Zhu (SSRN 3726609) — implementation progress log
 
-Last updated: 2026-11-29
+Last updated: 2026-11-29 (evening update)
 
 ## Current paper
 
@@ -36,7 +36,7 @@ All changes were committed directly to main; no new branch was created.
 3. `a1f98b3` — corrected tree-depth accounting so terminal nodes have depth zero and the 30-level cap counts function levels.
 4. `8246c9f` — expanded `docs/research/liu_zhou_zhu_gp_sharpe_rule_sheet.md` with source provenance, rules, deviations, and data gates.
 
-The focused workflow is configured at `.github/workflows/test-zhou-gp-sharpe.yml`. Commit/status inspection did not return a completed workflow result in this run. Therefore **no test pass is claimed yet**.
+The focused workflow is configured at `.github/workflows/test-zhou-gp-sharpe.yml`. The corrected run for commit `b3c5ecc` completed successfully: **13 passed in 11.31s**. The earlier run on the preceding test commit failed one validation-fixture test (12 passed); the fixture was corrected and the later run is green. Subsequent point-in-time gate commits are in a fresh CI run and are pending at this log update.
 
 ## Explicit reconstruction choices (not verified as author-code settings)
 
@@ -66,3 +66,12 @@ No qualifying CRSP panel was available in the public repository during this run.
 ## Zakamulin workstream handoff
 
 The separate tracker remains `research/hunts/zakamulin_45_paper_review_tracker_20261128.md`. Its latest logged item is SSRN 1951931 monthly forecasting replication: the focused workflow passed, but the monthly data-vintage audit, remaining forecast horizons, and bootstrap inference are still open. No Zakamulin code or status was changed in this Zhou-focused run; continue from those exact gates after the current Zhou paper reaches a defensible stop point.
+
+
+## Follow-up hardening — 2026-11-29 evening
+
+- `666d3d9` — added `validate_point_in_time_panel`, an explicit ingestion gate requiring formation date, feature snapshot as-of date, return-period end, and asset. It rejects future-dated features, labels that do not end strictly after formation, malformed timestamps, empty panels, and duplicate security/formation rows.
+- `0d67d26` — added tests for valid lagged features and rejection of two look-ahead cases. The focused workflow for this and the source commit was launched; latest run IDs observed: 46364395998 and 46364374593 (both in progress at the time of this update).
+- `33eea74` — documented the timestamp gate and remaining vendor-vintage caveat in the rule sheet.
+- This gate validates declared timestamps; it cannot prove that the vendor's timestamp reflects the actual public availability of a field. The upstream CRSP feature builder still needs to document publication timing, security filters, delisting returns, and market-equity conventions.
+- No CRSP stock panel is available in the repository, so no empirical CAGR/Sharpe/MaxDD is claimed. The next blocking step remains obtaining licensed CRSP daily/monthly data or an explicitly approved equivalent; do not substitute ETF/French portfolios and call it a replication.
