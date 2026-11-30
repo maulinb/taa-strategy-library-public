@@ -134,6 +134,9 @@ def main():
     for base_mode in (
         "bcz_l2_rwpi_90",
         "bcz_l2_rwpi_95",
+        "bcz_l2_rwpi_top4_3m_95",
+        "bcz_l2_rwpi_top4_6m_95",
+        "bcz_l2_rwpi_top4_9m_95",
         "bcz_l2_rwpi_top3_95",
         "bcz_l2_rwpi_top4_95",
         "bcz_l2_rwpi_top4_6m_95",
