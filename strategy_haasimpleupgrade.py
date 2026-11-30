@@ -305,19 +305,19 @@ def _monthly_closes(prices_daily: pd.DataFrame) -> pd.DataFrame:
 
 def _mom_13612u(prices_m: pd.DataFrame) -> pd.DataFrame:
     """HAA 13612U score: mean of 1/3/6/12-month returns."""
-    r = [prices_m.pct_change(k) for k in (1, 3, 6, 12)]
+    r = [prices_m.pct_change(k, fill_method=None) for k in (1, 3, 6, 12)]
     return sum(r) / 4.0
 
 
 def _mom_13612w(prices_m: pd.DataFrame) -> pd.DataFrame:
     """BAA canary 13612W score: 12*R1 + 4*R3 + 2*R6 + 1*R12 (A1)."""
-    r1, r3, r6, r12 = [prices_m.pct_change(k) for k in (1, 3, 6, 12)]
+    r1, r3, r6, r12 = [prices_m.pct_change(k, fill_method=None) for k in (1, 3, 6, 12)]
     return 12.0 * r1 + 4.0 * r3 + 2.0 * r6 + 1.0 * r12
 
 
 def _avg_3612(prices_m: pd.DataFrame) -> pd.DataFrame:
     """Mean of 3/6/12-month returns (offensive pick ranking)."""
-    return sum(prices_m.pct_change(k) for k in (3, 6, 12)) / 3.0
+    return sum(prices_m.pct_change(k, fill_method=None) for k in (3, 6, 12)) / 3.0
 
 
 class HaaSimpleUpgrade(Algo):
