@@ -36,6 +36,8 @@ class TestHanLuZhouMacroTrends(unittest.TestCase):
         r = expanding_univariate_combination(x, y, PAPER_FIRST_OOS_ORIGIN_INDEX)
         self.assertTrue(pd.isna(r.loc[idx[456], "forecast"]))
         self.assertTrue(np.isfinite(r.loc[idx[457], "forecast"]))
+        self.assertTrue(np.isfinite(r.loc[idx[-1], "forecast"]))
+        self.assertEqual(r["forecast"].notna().sum(), 696)
 
     def test_future_data_cannot_change_past_forecast(self):
         p=sample(); a=run_linear_trend_forecast(p,3,20)
