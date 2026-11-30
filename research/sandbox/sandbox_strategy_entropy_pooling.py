@@ -612,7 +612,9 @@ def entropy_pooling_multiuser_view_confidence(prior, user_view_sets, *, max_view
         if panel.ndim == 1:
             panel = panel.reshape(-1, 1)
         if panel.ndim != 2 or panel.shape[0] != n_scenarios:
-            raise ValueError("all users must supply scenario panels with the same J rows")
+            raise ValueError(
+                "all users must supply scenario panels with the same J rows"
+            )
         k = panel.shape[1]
         lower = np.asarray(user["lower"], dtype=float)
         upper = np.asarray(user["upper"], dtype=float)
