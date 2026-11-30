@@ -224,3 +224,13 @@ Expanded the backtest beyond the initial four-strategy subset to include all sev
 - Dataset-scoped builder, U.S. grid, and lambda sensitivity changes are committed. The workflow now bypasses the known Size/BM -99.99 cell without altering or imputing that panel, and uses the complete Size/Investment 100-portfolio panel as a separate empirical test.
 - Current focused workflow runs [46313732289](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46313732289) and [46313723382](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46313723382) are queued on commits containing the Size/Investment fallback. They have not yet produced tests or backtest results.
 - Later commits also fixed lambda sensitivity's decision-to-holding turnover alignment and made all exposure/boundary-hit diagnostics OOS-only. Do not treat any Ouyang run as validated until the latest workflow run completes on these commits.
+
+
+
+## 2026-11-29 — Size/Investment U.S. panel is also source-data blocked
+
+- Inspected the complete log for focused workflow run [46313732289](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46313732289). Ruff and formatting passed. The Size/Investment archive contains a genuine missing-value sentinel in portfolio `BIG LoINV` for July 1976. The builder correctly failed closed; international build, tests, and empirical grids were skipped.
+- This disproves the earlier assumption that Size/Investment was independently complete. Current Ken French public 100-portfolio archives have internal missing rows in both candidate U.S. constructions (Size/BM: ME9 BM8, July 1953; Size/Investment: BIG LoINV, July 1976). Neither should be imputed or silently dropped.
+- Changed the dedicated workflow to record the U.S. panel as an optional source-data gate, while continuing with Fama–French factors, the international 128-portfolio panels, estimator tests, and international backtest grid. U.S. smoke tests, U.S. performance grid, and lambda-bound sensitivity run only if the 100-asset panel passes strict completeness checks.
+- International portfolios start July 1990; the required common 240-month warm-up means actual OOS begins July 2010. This is a separate empirical replication with its own sample caveat, not a Table 4 U.S. replication.
+- No empirical result or test pass is claimed from the failed U.S. run. Next: run the revised workflow and inspect whether all eight regional archives are complete, then validate the 168-case international grid and compare against Tables 6–7 with the sample-date caveat explicit.
