@@ -365,3 +365,24 @@ def test_pagan_sossounov_short_phase_exception_uses_total_phase_amplitude():
     # A 25% total move between the two turns does trigger the exception.
     large_phase = np.log(np.array([100.0, 110.0, 125.0]))
     assert _phase_amplitude_exceeds_threshold(large_phase, 0, 2, 0.20)
+
+
+def test_4217513_nb_duration_fit_uses_full_price_history_not_table2_window():
+    full_idx = pd.date_range("1870-01-31", periods=1320, freq="ME")
+    t = np.arange(len(full_idx), dtype=float)
+    price_index = pd.Series(
+        np.exp(0.0002 * t + 0.10 * np.sin(2.0 * np.pi * t / 24.0)),
+        index=full_idx,
+    )
+    panel_index = full_idx[(full_idx >= "1875-01-31") & (full_idx <= "1974-12-31")]
+    panel_t = np.arange(len(panel_index), dtype=float)
+    panel = pd.DataFrame(
+        {"market_return": 0.004 + 0.025 * np.sin(2.0 * np.pi * panel_t / 36.0)},
+        index=panel_index,
+    )
+    summary, nb_fits = estimate_pagan_sossounov_calibration(
+        panel, start="1875-01-31", end="1974-12-31", price_index=price_index
+    )
+    assert summary["number_of_states"].max() < nb_fits["nb_fit_number_of_states"].min()
+    assert pd.to_datetime(nb_fits["nb_fit_scope_start"]).min() < pd.Timestamp("1875-01-31")
+    assert pd.to_datetime(nb_fits["nb_fit_scope_end"]).max() > pd.Timestamp("1974-12-31")
