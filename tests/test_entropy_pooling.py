@@ -19,6 +19,7 @@ from research.sandbox.sandbox_strategy_entropy_pooling import (
     mean_cvar_weights,
     posterior_moments,
     normal_linear_mean_posterior,
+    normal_linear_covariance_posterior,
 )
 
 
@@ -278,3 +279,15 @@ def test_normal_linear_mean_view_matches_meucci_closed_form():
     assert np.allclose(posterior_mean, expected)
     assert np.allclose(q @ posterior_mean, target)
     assert np.allclose(posterior_cov, covariance)
+
+
+
+def test_normal_linear_covariance_view_matches_meucci_closed_form():
+    covariance = np.array([[0.04, 0.01], [0.01, 0.09]])
+    g = np.array([[1.0, -1.0]])
+    target_covariance = np.array([[0.02]])
+    posterior = normal_linear_covariance_posterior(
+        covariance, g, target_covariance
+    )
+    assert g @ posterior @ g.T == pytest.approx(target_covariance)
+    assert np.linalg.eigvalsh(posterior).min() > 0
