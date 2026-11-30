@@ -76,7 +76,7 @@ def main() -> None:
     args = parser.parse_args()
     panel, archive = load_author_data(args.data_dir)
     target_dates = panel.index[PAPER_FIRST_OOS_ORIGIN_INDEX + 1 :]
-    results = {"linear": {}, "pcr": {}, "pls": {}}
+    results = {"linear": {}, "pcr_centered": {}, "pcr_standardized": {}, "pls": {}}
     author_linear = np.asarray(archive["FC_Trend_Linear"], dtype=float)
     author_pcr = np.asarray(archive["FC_PCA"], dtype=float)
     author_pls = np.asarray(archive["FC_PLS"], dtype=float)
@@ -92,6 +92,15 @@ def main() -> None:
             max_lag=lag,
             n_components=1,
             first_oos_index=PAPER_FIRST_OOS_ORIGIN_INDEX,
+            standardize=False,
+        )
+        pcr_standardized = expanding_grouped_pcr_combination(
+            features,
+            panel["y"],
+            max_lag=lag,
+            n_components=1,
+            first_oos_index=PAPER_FIRST_OOS_ORIGIN_INDEX,
+            standardize=True,
         )
         pls = expanding_grouped_pls_combination(
             features,
@@ -103,8 +112,11 @@ def main() -> None:
         results["linear"][key] = path_metrics(
             linear.loc[target_dates, "forecast"], author_linear[:, column]
         )
-        results["pcr"][key] = path_metrics(
+        results["pcr_centered"][key] = path_metrics(
             pcr.loc[target_dates, "forecast"], author_pcr[:, column]
+        )
+        results["pcr_standardized"][key] = path_metrics(
+            pcr_standardized.loc[target_dates, "forecast"], author_pcr[:, column]
         )
         results["pls"][key] = path_metrics(
             pls.loc[target_dates, "forecast"], author_pls[:, column]
