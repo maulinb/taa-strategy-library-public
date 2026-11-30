@@ -41,3 +41,18 @@ The tests cover expression evaluation, CMP convention, tree-depth accounting, tw
 3. Run all nine Pop/Gen configurations on 1945–1980 training and 1981–1990 validation; freeze the validation choice, then evaluate 1991–2019 OOS and compare Table 1 and the post-2003 subperiod.
 4. Keep the spread-GP and all-stock SDF objectives separate; do not report paper metrics as local results.
 5. After the CRSP data gate is resolved, complete this paper before promoting the implementation or moving to the next Zhou/Zakamulin paper.
+
+
+## Point-in-time ingestion gate (added 2026-11-29)
+
+The sandbox now exposes `validate_point_in_time_panel` for raw-panel ingestion.
+Require one row per formation date/security plus explicit
+`feature_asof_date` and `return_period_end` timestamps. The gate rejects
+feature snapshots dated after formation, return labels ending on/before
+formation, invalid timestamps, and duplicate security/formation rows. This
+does not manufacture point-in-time correctness: upstream vendor fields still
+need to reflect their actual publication/availability dates, and the builder
+must document delisting returns, share codes, exchange filters, and market
+equity conventions. The existing `fit` API continues to accept only already
+lagged characteristics and forward next-month labels.
+
