@@ -8,7 +8,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from algo import Algo
 import numpy as np
 import pandas as pd
 
@@ -42,19 +41,15 @@ def load_prices() -> pd.DataFrame:
     return prices.astype(float)
 
 
-class EqualWeight(Algo):
-    """Daily-rebalanced equal-weight benchmark under the standard Algo contract."""
-
-    PRICE_TYPE = "absolute"
+class EqualWeight(EntropyPooling):
+    """Daily-rebalanced equal-weight benchmark using the inherited Algo.run()."""
 
     def __init__(self):
-        super().__init__()
-
-    def init_weights(self, columns):
-        return pd.Series(1.0 / len(columns), index=columns)
+        super().__init__(mode="ep_prior", lookback=12)
+        self.min_history_months = 0
 
     def step(self, x, last_b, history):
-        return last_b
+        return pd.Series(1.0 / len(self.tickers), index=self.tickers)
 
 
 def _metric_block(daily: pd.Series, turnover: pd.Series) -> dict:
