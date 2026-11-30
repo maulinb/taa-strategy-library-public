@@ -155,3 +155,39 @@ Gross descriptive spread results only; the compounded CAGR/drawdown are not a fu
 ## Source-version clarification and all-stock extension
 
 The accessible 2023 AEA conference PDF includes the full Internet Appendix (A.1 onward), even though the newer author-page appendix link and current SSRN PDF were unavailable during retrieval. It is therefore the implementation source for the all-stock extension in this repository: https://www.aeaweb.org/conference/2024/program/paper/A7Fhha3r. The code's sample endpoint is aligned to this 2023 version (OOS through 2021-12), not the earlier 2020 conference copy (OOS through 2019-12). The July 2026 SSRN revision may contain further changes; those are not assumed without accessible full text.
+
+
+## GP all-stock mean-variance portfolio (Appendix A; separate objective)
+
+Implementation: `research/sandbox/sandbox_strategy_liu_zhou_zhu_gp_allstock.py`.
+This is not the decile-spread GPSR strategy. It uses the same 15 stock
+characteristics and GP search engine, but each tree score becomes a signed
+raw portfolio weight. At each formation date:
+
+[
+w_{i,t+1} = \frac{G(\Phi_{i,t})}{\sum_j |G(\Phi_{j,t})|},
+\qquad \sum_i |w_{i,t+1}|=1.
+]
+
+The fitness is the annualized Sharpe ratio of the time series of portfolio
+excess returns, `sum_i w_i * next_excess_ret_i`. There is no decile sort and
+no market-cap weighting in the portfolio objective. The implementation
+requires next-month excess returns; it can produce live weights from
+characteristics alone. Evaluation can rescale gross exposure to 50% to match
+the paper's reported OOS margin convention. Training fitness is scale
+invariant and uses unit gross exposure.
+
+The 2023 AEA Internet Appendix reports Pop=200 and tests Gen={10,20,40};
+Gen=10 is selected on validation. Default config is Pop=200, Gen=10, five
+independent runs, top-five ensemble. Published 1991-2021 OOS reference:
+mean excess return 1.48% per month, standard deviation 2.55%, annualized
+Sharpe 2.01, and max drawdown 7.79% at 50% margin. These are paper results,
+not local replication results. The GP-weight-implied expected-return score
+`ER = Sigma_hat * w` with 3/6/12-month daily covariance estimators is a
+separate follow-on and is not yet implemented.
+
+The CRSP panel builder now optionally accepts a monthly French RF series in
+percent and creates `next_excess_ret = next_ret - next_rf`. It requires
+CRSP SICCD and excludes SICCD 6798 REITs in addition to NYSE/AMEX/Nasdaq,
+share codes 10/11, and the $5 price floor. The S&P 500 proxy builder uses
+French FF3 monthly RF (percent) to generate the same excess-return field.
