@@ -114,12 +114,15 @@ class DrMoIndependentProxy(Algo):
         trend = S[self.risk_assets].rolling(
             self.trend_days, min_periods=self.trend_days
         ).mean()
-        states = pd.DataFrame("NEUTRAL", index=S.index, columns=self.risk_assets)
-        multipliers = pd.DataFrame(0.5, index=S.index, columns=self.risk_assets)
+        states = pd.DataFrame("UNAVAILABLE", index=S.index, columns=self.risk_assets)
+        multipliers = pd.DataFrame(0.0, index=S.index, columns=self.risk_assets)
         for asset in self.risk_assets:
             score = momentum[asset] / volatility[asset].replace(0.0, np.nan)
-            bull = (score >= self.threshold) & (S[asset] > trend[asset])
-            bear = (score <= -self.threshold) & (S[asset] < trend[asset])
+            valid_state = score.notna() & trend[asset].notna() & momentum[asset].notna()
+            states.loc[valid_state, asset] = "NEUTRAL"
+            multipliers.loc[valid_state, asset] = 0.5
+            bull = valid_state & (score >= self.threshold) & (S[asset] > trend[asset])
+            bear = valid_state & (score <= -self.threshold) & (S[asset] < trend[asset])
             states.loc[bull, asset] = "BULLISH"
             states.loc[bear, asset] = "BEARISH"
             multipliers.loc[bull, asset] = 1.0
