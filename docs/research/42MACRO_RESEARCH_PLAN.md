@@ -461,3 +461,48 @@ Tests cover valid fully funded weights, cash residuals, warmup behavior, future-
 5. **Global Liquidity Monitor** — research after Macro Weather; public descriptions identify global liquidity as a leading macro cycle but do not disclose a complete model formula.
 
 Do not combine these modules into KISS until each passes standalone data-quality, timing, and out-of-sample validation. Keep KISS configuration frozen during this research phase.
+
+
+## 20. Positioning Model independent public-data proxy (2026-11-30)
+
+The public description of 42 Macro's Positioning Model refers to 14 indices evaluated against their own historical time series, but does not provide a complete public list of index definitions, polarities, or aggregation rules. The implementation in this repository is therefore an independently specified public-data proxy, not an exact reconstruction.
+
+Added:
+- `research/sandbox/sandbox_strategy_42macro_positioning.py`
+- `tests/test_42macro_positioning.py`
+- Integration into `run_42macro_proxy_validation.py` and the main-branch 42 Macro workflow.
+
+### Inputs and signal construction
+
+The proxy creates 14 transparent market-derived features from the shared adjusted-close panel:
+1. 63-session returns for VT, SPY, QQQ, HYG, DBC, GLDM, TLT, UUP, VIXY, BTC-USD, and USFR, with signs oriented so positive means stronger risk appetite;
+2. SPY and QQQ deviations from their 200-session moving averages;
+3. Negative SPY 63-session realized volatility.
+
+It adds AAII's weekly bull/bear spread as a 15th, separately identified survey input when available. The repository's current AAII cache begins in January 2023; it is not treated as a full-history 14-index dataset. The cache records survey-week dates, so the adapter shifts each observation one business day to approximate Thursday publication and only forward-fills after that date. AAII reports its results on Thursdays; its historical dataset has been available from 1987, but the current local cache is much shorter.
+
+Each feature is standardized against its own prior 756-session history (minimum 252 prior observations); today's observation is excluded from its own reference distribution. The mean available z-score is the positioning/crowding composite, requiring at least seven valid features:
+- composite at or above +1.0: crowded optimism, 25% risky exposure;
+- composite at or below -1.0: washed-out positioning, 100% risky exposure;
+- otherwise: 65% risky exposure.
+The risky sleeve is split equally between SPY and QQQ; residual capital is held in USFR. These are research assumptions, not published vendor parameters. The close-dated signal is held from the next session using the common runner convention.
+
+### Data timing and limitations
+
+- AAII publishes its weekly survey on Thursday; local historical observations are shifted from survey-week Wednesday to Thursday before daily forward-fill.
+- CFTC COT data is a promising direct futures-positioning input, but it is not yet included in this candidate. CFTC's standard weekly report describes positions as of Tuesday and is normally released Friday at 3:30 p.m. ET. A future COT adapter must align to the actual release date, not the Tuesday report date; holiday changes must be handled from the official release calendar.
+- NAAIM's public-facing page notes a three-month delay for displayed values; its live/historical partner feed is not assumed available in this public repository.
+- The 14 market-derived features are proxies for market-implied optimism/crowding, not direct holdings or trader-position records. Do not label them as the vendor's 14 proprietary indices.
+
+### Validation protocol
+
+Tests cover 14-feature construction, delayed AAII alignment, prior-only z-scores, extreme-state exposure mapping, fully funded nonnegative weights, warm-up cash behavior, and invariance of past weights to future indicator changes. The shared historical validation runner reports gross and 10 bp turnover-cost sensitivity alongside the other independent models. No threshold grid or full-sample optimization is used at this stage.
+
+Official/public data references:
+- 42 Macro Positioning Model description: https://42macro.com/how-to-navigate-the-fourth-turning
+- AAII survey methodology and Thursday publication: https://www.aaii.com/sentimentsurvey
+- CFTC COT report definitions and usual Tuesday-to-Friday publication lag: https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm
+- CFTC release calendar: https://www.cftc.gov/MarketReports/CommitmentsofTraders/ReleaseSchedule/index.htm
+- NAAIM Exposure Index public access and delay note: https://naaim.org/programs/naaim-exposure-index/
+
+Next: validate the Dr. Mo and Positioning runs; only after their tests and backtests complete should Macro Weather become the next implementation target.
