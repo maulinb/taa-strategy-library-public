@@ -9,6 +9,7 @@ on:
       - "data/pull_42macro_kiss_macro.py"
       - "tests/test_42macro_kiss.py"
       - "tests/test_42macro_vams.py"
+      - "tests/test_42macro_kiss_runner.py"
       - "research/sandbox/sandbox_strategy_42macro_vams.py"
       - ".github/workflows/42macro-kiss-backtest.yml"
   workflow_dispatch:
@@ -31,6 +32,8 @@ jobs:
         run: python -m pytest tests/test_42macro_kiss.py -v
       - name: Run synthetic VAMS tests
         run: python -m pytest tests/test_42macro_vams.py -v
+      - name: Run KISS runner data-loader tests
+        run: python -m pytest tests/test_42macro_kiss_runner.py -v
       - name: Run live BTC spot-history backtest
         env:
           TAA_OFFLINE: "0"
