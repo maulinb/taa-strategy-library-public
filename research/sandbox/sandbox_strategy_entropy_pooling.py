@@ -642,7 +642,8 @@ class EntropyPooling(Algo):
         self.compute_validity_dates(X)
         if self.min_history_offset_date is None:
             raise ValueError(
-                "No date with valid (non-NaN) data for all tickers; cannot compute weights."
+                "No date with valid (non-NaN) data for all tickers; "
+                "cannot compute weights."
             )
         B = X.copy() * 0.0
         last_b = self.init_weights(X.columns)
