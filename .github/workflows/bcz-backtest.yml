@@ -32,7 +32,7 @@ jobs:
         run: python data/pull_wassdro_bcz_prices.py
       - name: Run same-window BCZ CAGR comparison
         run: python -m research.sandbox.validate_wassdro_bcz
-      - name: Upload performance, calibration, and failure reports
+      - name: Download independent sector ETF panel\n        run: python data/pull_wassdro_bcz_sector_prices.py\n      - name: Run independent sector-universe robustness check\n        run: python -m research.sandbox.validate_wassdro_bcz_sector\n      - name: Upload performance, calibration, and failure reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -42,5 +42,5 @@ jobs:
             data/wassdro_bcz_validation.csv
             data/wassdro_bcz_temporal_stability.csv
             data/wassdro_bcz_calibration.csv
-            data/wassdro_bcz_failures.csv
+            data/wassdro_bcz_failures.csv\n            data/wassdro_bcz_sector_prices.csv\n            data/wassdro_bcz_sector_validation.csv\n            data/wassdro_bcz_sector_calibration.csv
           if-no-files-found: warn
