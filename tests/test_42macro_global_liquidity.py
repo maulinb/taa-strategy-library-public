@@ -111,8 +111,8 @@ def test_growth_zscore_uses_only_prior_annual_observations():
     panel = build_global_liquidity_proxy(
         cbta, world_bank, move, zscore_years=3
     ).set_index("year")
-    assert pd.isna(panel.loc[2013, "global_liquidity_growth_z3y"])
-    assert np.isfinite(panel.loc[2014, "global_liquidity_growth_z3y"])
+    assert pd.isna(panel.loc[2003, "global_liquidity_growth_z3y"])
+    assert np.isfinite(panel.loc[2004, "global_liquidity_growth_z3y"])
 
 
 def test_historical_proxy_is_invariant_to_future_input_changes():
