@@ -31,7 +31,7 @@ The tests cover expression evaluation, CMP convention, tree-depth accounting, tw
 - The main paper universe is all domestic CRSP common stocks on NYSE, AMEX, and Nasdaq (share codes 10/11), excluding non-common securities and stocks priced below $5.
 - A point-in-time monthly/daily CRSP panel is still required for 1945–2019, including market equity, monthly total returns, daily prices for the 11 moving-average signals, and correct security-history/delisting treatment.
 - The builder for those 15 features and the CRSP security filters is not yet implemented. The current class accepts an already prepared panel and explicitly requires lagged features with next-month returns.
-- No strategy CAGR, Sharpe, or MaxDD is claimed from repository code. The accessible 2020 paper reports OOS average spread return 1.71% per month, monthly volatility 4.47%, and annualized Sharpe 1.32 for 1991–2019; these are paper results, not reproduced results.
+- No strategy CAGR, Sharpe, or MaxDD is claimed from repository code. The 2023 AEA version reports OOS spread mean 1.53% per month, monthly standard deviation 4.38%, annualized Sharpe 1.21, and max drawdown 22.56% for 1991–2021. The earlier 2020 conference version reported a different 1991–2019 sample/result (1.71% mean monthly return, 1.32 Sharpe). These are published results, not reproduced results.
 - The July 2026 SSRN abstract additionally describes GP optimization over all underlying stocks as an SDF/portfolio-optimization problem and reports a 75% higher Sharpe ratio. That is a distinct objective and remains unimplemented pending the full current equations and appendix.
 
 ## Next steps
@@ -150,3 +150,8 @@ The first successful reduced-config proxy workflow produced 37,741 rows / 81 for
 | OOS (Jan 2025–Oct 2026 labels) | 22 | 0.3098% | 0.374 | 3.304% | -9.76% |
 
 Gross descriptive spread results only; the compounded CAGR/drawdown are not a fully funded long-short portfolio performance series. The OOS window is too short to infer robustness, and the data/proxy caveats above remain. This is not a CRSP replication and does not qualify for production promotion. The next diagnostic adds one-characteristic baselines without changing the GP configuration or tuning on OOS.
+
+
+## Source-version clarification and all-stock extension
+
+The accessible 2023 AEA conference PDF includes the full Internet Appendix (A.1 onward), even though the newer author-page appendix link and current SSRN PDF were unavailable during retrieval. It is therefore the implementation source for the all-stock extension in this repository: https://www.aeaweb.org/conference/2024/program/paper/A7Fhha3r. The code's sample endpoint is aligned to this 2023 version (OOS through 2021-12), not the earlier 2020 conference copy (OOS through 2019-12). The July 2026 SSRN revision may contain further changes; those are not assumed without accessible full text.
