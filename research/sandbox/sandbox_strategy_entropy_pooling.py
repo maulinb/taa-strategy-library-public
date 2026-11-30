@@ -368,6 +368,39 @@ def entropy_pooling_multiuser(prior, view_sets, confidence_weights):
     }
 
 
+
+def normal_linear_mean_posterior(mean, covariance, view_matrix, target_mean):
+    """Meucci's closed-form normal-prior posterior for linear mean views.
+
+    Implements the paper's analytical result:
+    mu_tilde = mu + Sigma Q.T (Q Sigma Q.T)^-1 (target - Q mu).
+    This is useful as an independent benchmark for the scenario-based solver.
+    """
+    mu = np.asarray(mean, dtype=float)
+    sigma = np.asarray(covariance, dtype=float)
+    q = np.asarray(view_matrix, dtype=float)
+    target = np.asarray(target_mean, dtype=float)
+    if q.ndim == 1:
+        q = q.reshape(1, -1)
+    if (
+        mu.ndim != 1
+        or sigma.shape != (len(mu), len(mu))
+        or q.ndim != 2
+        or q.shape[1] != len(mu)
+        or target.shape != (q.shape[0],)
+        or not np.isfinite(mu).all()
+        or not np.isfinite(sigma).all()
+        or not np.isfinite(q).all()
+        or not np.isfinite(target).all()
+    ):
+        raise ValueError("incompatible or non-finite normal-prior view inputs")
+    projected_cov = q @ sigma @ q.T
+    adjustment = sigma @ q.T @ np.linalg.solve(
+        projected_cov, target - q @ mu
+    )
+    return mu + adjustment, sigma.copy()
+
+
 def posterior_moments(scenarios: np.ndarray, probabilities: np.ndarray):
     x = np.asarray(scenarios, dtype=float)
     p = np.asarray(probabilities, dtype=float)
