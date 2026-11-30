@@ -80,6 +80,7 @@ jobs:
           path: |
             zakamulin_6792618_backtest.txt
             research/sandbox/results/zakamulin_6792618_drawdown_convention_audit.csv
+            research/sandbox/results/zakamulin_6792618_oos_drawdown_path.csv
             zakamulin_6376479_backtest.txt
             zakamulin_6910478_backtest.txt
             zakamulin_7318318_backtest.txt
