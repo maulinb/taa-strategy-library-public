@@ -14,8 +14,12 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, ROOT)
 
 from research.sandbox.run_42macro_kiss_backtest import download_prices
-from research.sandbox.sandbox_strategy_42macro_crowding import CrossAssetCrowdingProxy
-from research.sandbox.sandbox_strategy_42macro_dispersion import CrossAssetDispersionProxy
+from research.sandbox.sandbox_strategy_42macro_crowding import (
+    CrossAssetCrowdingProxy,
+)
+from research.sandbox.sandbox_strategy_42macro_dispersion import (
+    CrossAssetDispersionProxy,
+)
 from research.sandbox.sandbox_strategy_42macro_risk_matrix import (
     GlobalMacroRiskMatrixProxy,
 )
@@ -73,15 +77,24 @@ def evaluate(name, algo, prices, risky_assets, cash="USFR"):
     # Same-universe equal-weight risky benchmark and cash benchmark.
     ew_daily = returns[risky_assets].mean(axis=1)
     ew_turnover = pd.Series(0.0, index=ew_daily.index)
-    print(f"BENCHMARK_EQUAL_WEIGHT_RISKY={summarize(ew_daily, ew_turnover, 0.0)}")
+    print(
+        "BENCHMARK_DAILY_REBALANCED_EQUAL_WEIGHT_RISKY_ZERO_COST="
+        f"{summarize(ew_daily, ew_turnover, 0.0)}"
+    )
     print(f"BENCHMARK_CASH={summarize(returns[cash], ew_turnover, 0.0)}")
     return metrics
 
 
 def main():
     prices = download_prices()
-    print("VALIDATION=independent 42 Macro proxy models; close signal / next-session holdings")
-    print(f"PRICE_PANEL={prices.index[0].date()} to {prices.index[-1].date()}, n={len(prices)}")
+    print(
+        "VALIDATION=independent 42 Macro proxy models; "
+        "close signal / next-session holdings"
+    )
+    print(
+        f"PRICE_PANEL={prices.index[0].date()} to "
+        f"{prices.index[-1].date()}, n={len(prices)}"
+    )
     evaluate(
         "VAMS independent proxy",
         VAMSIndependentProxy.from_registry(),
@@ -91,7 +104,9 @@ def main():
     evaluate(
         "Global Macro Risk Matrix independent proxy",
         GlobalMacroRiskMatrixProxy.from_registry(),
-        prices[["VT", "GLDM", "BTC-USD", "USFR", "HYG", "DBC", "TLT", "UUP", "VIXY"]],
+        prices[
+            ["VT", "GLDM", "BTC-USD", "USFR", "HYG", "DBC", "TLT", "UUP", "VIXY"]
+        ],
         ["VT", "GLDM", "BTC-USD"],
     )
     evaluate(
