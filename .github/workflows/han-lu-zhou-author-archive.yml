@@ -1,0 +1,33 @@
+name: Han Lu Zhou author archive inspection
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "scripts/replication/han_lu_zhou_2026/**"
+      - ".github/workflows/han-lu-zhou-author-archive.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  download-and-inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install archive inspection dependencies
+        run: python -m pip install --disable-pip-version-check py7zr scipy
+      - name: Download and verify authors' Dataverse archive
+        run: python scripts/replication/han_lu_zhou_2026/download_author_archive.py
+      - name: Extract and inventory MATLAB files
+        run: python scripts/replication/han_lu_zhou_2026/inspect_author_archive.py
+      - name: Upload archive inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: han-lu-zhou-author-archive-inventory
+          path: data/han_lu_zhou_2026/archive_inventory.json
+          if-no-files-found: error
+          retention-days: 7
