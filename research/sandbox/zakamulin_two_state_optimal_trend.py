@@ -768,13 +768,16 @@ def estimate_pagan_sossounov_calibration(
 
     phase_rows: list[dict[str, object]] = []
     dating_frame = pd.DataFrame({"price_index": dating})
-    for segment_id, price_segment in enumerate(_contiguous_monthly_segments(dating_frame)):
+    aligned_segment_id = 0
+    for price_segment in _contiguous_monthly_segments(dating_frame):
         price = price_segment["price_index"].astype(float)
         returns = sample["market_return"].reindex(price.index)
         # A price series may cover a month for which the return panel does not.
         # Keep the date alignment explicit and split again rather than bridge.
         aligned = pd.DataFrame({"price": price, "market_return": returns}).dropna()
         for aligned_segment in _contiguous_monthly_segments(aligned):
+            segment_id = aligned_segment_id
+            aligned_segment_id += 1
             price = aligned_segment["price"].astype(float)
             returns = aligned_segment["market_return"].astype(float)
             turns = pagan_sossounov_turning_points(price)
