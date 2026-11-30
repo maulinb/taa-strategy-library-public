@@ -596,6 +596,57 @@ def entropy_pooling_view_confidence(
     }
 
 
+
+def entropy_pooling_multiuser_view_confidence(prior, user_view_sets, *, max_views=10):
+    """Meucci A.4.4/A.4.5: multiple users with view-specific confidences.
+
+    Each user entry contains scenario_views, lower, upper, overall_confidence,
+    and optional view_confidences. Effective view confidence is the product
+    of user-level and within-user confidence, then the general subset-pooling
+    construction is applied to all views jointly.
+    """
+    panels, lowers, uppers, confidences = [], [], [], []
+    n_scenarios = len(np.asarray(prior))
+    for user in user_view_sets:
+        panel = np.asarray(user["scenario_views"], dtype=float)
+        if panel.ndim == 1:
+            panel = panel.reshape(-1, 1)
+        if panel.ndim != 2 or panel.shape[0] != n_scenarios:
+            raise ValueError("all users must supply scenario panels with the same J rows")
+        k = panel.shape[1]
+        lower = np.asarray(user["lower"], dtype=float)
+        upper = np.asarray(user["upper"], dtype=float)
+        relative = np.asarray(user.get("view_confidences", np.ones(k)), dtype=float)
+        overall = float(user["overall_confidence"])
+        if (
+            lower.shape != (k,)
+            or upper.shape != (k,)
+            or relative.shape != (k,)
+            or not 0.0 <= overall <= 1.0
+            or np.any((relative < 0) | (relative > 1))
+        ):
+            raise ValueError("invalid user view bounds or confidence settings")
+        panels.append(panel)
+        lowers.append(lower)
+        uppers.append(upper)
+        confidences.append(overall * relative)
+    if not panels:
+        p0 = np.asarray(prior, dtype=float)
+        p0 = p0 / p0.sum()
+        return p0, {"effective_view_confidences": np.array([]), "success": True}
+    effective = np.concatenate(confidences)
+    posterior, diag = entropy_pooling_view_confidence(
+        prior,
+        np.column_stack(panels),
+        np.concatenate(lowers),
+        np.concatenate(uppers),
+        effective,
+        max_views=max_views,
+    )
+    diag["effective_view_confidences"] = effective
+    return posterior, diag
+
+
 def mean_cvar_weights(
     scenarios,
     probabilities,
