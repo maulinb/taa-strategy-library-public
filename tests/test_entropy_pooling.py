@@ -328,3 +328,39 @@ def test_multiuser_view_specific_confidence_uses_user_times_view_confidence():
     )
     assert np.allclose(diag["effective_view_confidences"], [0.10, 0.30])
     assert np.allclose(multiuser, individual)
+
+
+
+def test_dual_solution_matches_independent_primal_kl_optimization():
+    from scipy.optimize import minimize
+
+    x = np.linspace(-1.0, 1.0, 25)
+    view_panel = np.column_stack([x, x**2])
+    lower = np.array([0.30, 0.30])
+    upper = np.array([np.inf, np.inf])
+    prior = np.full(len(x), 1.0 / len(x))
+    posterior_dual, _ = entropy_pooling_views(
+        view_panel, prior=prior, lower=lower, upper=upper
+    )
+
+    def objective(probabilities):
+        return np.sum(probabilities * np.log(probabilities / prior))
+
+    def gradient(probabilities):
+        return np.log(probabilities / prior) + 1.0
+
+    constraints = [
+        {"type": "eq", "fun": lambda p: p.sum() - 1.0},
+        {"type": "ineq", "fun": lambda p: p @ view_panel - lower},
+    ]
+    primal = minimize(
+        objective,
+        prior.copy(),
+        jac=gradient,
+        method="SLSQP",
+        bounds=[(1e-14, 1.0)] * len(prior),
+        constraints=constraints,
+        options={"maxiter": 2000, "ftol": 1e-12},
+    )
+    assert primal.success
+    assert np.allclose(posterior_dual, primal.x, atol=2e-5)
