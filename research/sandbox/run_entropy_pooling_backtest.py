@@ -69,7 +69,9 @@ def _metric_block(daily: pd.Series, turnover: pd.Series) -> dict:
     sharpe = float(excess.mean() / std * np.sqrt(252.0)) if std > 0 else np.nan
     equity = daily.cumprod()
     max_drawdown = float((equity / equity.cummax() - 1.0).min())
-    annualized_turnover = float(turnover.reindex(daily.index).fillna(0.0).mean() * 252.0)
+    annualized_turnover = float(
+        turnover.reindex(daily.index).fillna(0.0).mean() * 252.0
+    )
     return {
         "observations": periods,
         "CAGR": cagr,
