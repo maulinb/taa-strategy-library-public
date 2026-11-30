@@ -118,6 +118,7 @@ def recursive_aic_forecasts(
             {
                 "date": x.index[forecast_position],
                 "forecast_smb": forecast,
+                "historical_mean_forecast": float(train_y.mean()),
                 "actual_smb": y.iloc[forecast_position],
                 "selected_predictors": ",".join(model["predictors"]),
                 "aic": model["aic"],
@@ -159,3 +160,44 @@ def active_size_decile_returns(
         )
         active[f"{decile}_switch"] = switched.where(forecast_available)
     return pd.DataFrame(active, index=size_decile_returns.index)
+
+
+def active_size_decile_backtest(
+    forecasts: pd.DataFrame,
+    size_decile_returns: pd.DataFrame,
+    small_deciles: tuple[str, ...] = ("S1", "S2", "S3", "S4", "S5"),
+    large_decile: str = "S10",
+    round_trip_cost: float = 0.5,
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Return gross/net S_i-vs-S10 returns and per-switch costs.
+
+    Returns and round_trip_cost use the same units. The paper assumes a 0.5%
+    round-trip cost; because this runner's French returns are percentage
+    points, its default is 0.5. A switch trades out of one 100% sleeve and
+    into the other, so the full round-trip cost is charged once on a signal
+    change. The first forecasted position is the initial portfolio state and
+    is not charged an artificial entry cost.
+    """
+    if not np.isfinite(round_trip_cost) or not 0.0 <= round_trip_cost < 100.0:
+        raise ValueError("round_trip_cost must be finite and lie in [0, 100).")
+    gross = active_size_decile_returns(
+        forecasts,
+        size_decile_returns,
+        small_deciles=small_deciles,
+        large_decile=large_decile,
+    )
+    forecast = forecasts["forecast_smb"].reindex(size_decile_returns.index)
+    target_small = forecast.gt(0.0).where(forecast.notna())
+    previous_target = target_small.shift(1)
+    switched = (
+        target_small.ne(previous_target)
+        & target_small.notna()
+        & previous_target.notna()
+    )
+    costs = pd.DataFrame(index=size_decile_returns.index)
+    net = pd.DataFrame(index=size_decile_returns.index)
+    for decile in small_deciles:
+        name = f"{decile}_switch"
+        costs[name] = switched.astype(float) * float(round_trip_cost)
+        net[name] = gross[name] - costs[name]
+    return gross, net, costs
