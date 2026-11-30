@@ -15,13 +15,13 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, ROOT)
 
 from research.sandbox.run_42macro_kiss_backtest import download_prices
-from research.sandbox.sandbox_strategy_42macro_kiss import KISSIndependentProxy
 from research.sandbox.sandbox_strategy_42macro_crowding import (
     CrossAssetCrowdingProxy,
 )
 from research.sandbox.sandbox_strategy_42macro_dispersion import (
     CrossAssetDispersionProxy,
 )
+from research.sandbox.sandbox_strategy_42macro_kiss import KISSIndependentProxy
 from research.sandbox.sandbox_strategy_42macro_risk_matrix import (
     GlobalMacroRiskMatrixProxy,
 )
