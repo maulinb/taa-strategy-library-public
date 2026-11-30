@@ -162,3 +162,12 @@ These alternatives are diagnostics, not approved substitutes for the paper's exa
 ### SSRN 7318318 — fail-closed turnover data handling (2026-11-30)
 
 A code audit found that a missing return on a held asset could be silently skipped by pandas row summation while computing drifted weights. The cost validator now raises an explicit error when any nonzero prior holding lacks a finite return; missing returns for zero-weight assets are neutralized and do not contaminate the calculation. Added tests for both cases. This is a correctness guard, not a performance or paper-replication change. The workflow has not yet been verified after this commit.
+
+
+### SSRN 7318318 — subperiod and fail-closed portfolio accounting (2026-11-30)
+
+- Extended the cost grid to report the full OOS sample and decade slices (1990s, 2000s, 2010s, 2020s), preserving dataset-level results and median summaries by period, variant, and cost.
+- Added a dedicated lagged portfolio-return calculation. Missing returns for nonzero holdings now fail closed, while missing returns for zero-weight assets do not invalidate a month.
+- Turnover now fails closed if drifted portfolio wealth is non-positive/non-finite. The cost grid also rejects internal missing-turnover observations rather than silently treating them as zero; only the first observation in a requested sample may have zero modeled pre-sample rebalance cost.
+- Added focused regression tests for missing held returns, zero-weight missing returns, subperiod definitions, and non-positive portfolio wealth.
+- These changes improve accounting and add robustness slices; no new backtest results are claimed. The latest workflow still needs to run and its CSV artifact must be inspected before reporting cost-adjusted or subperiod performance.
