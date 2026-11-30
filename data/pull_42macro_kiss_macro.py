@@ -14,6 +14,8 @@ known point-in-time limitation.
 
 import argparse
 import os
+import time
+import urllib.error
 import urllib.request
 
 import numpy as np
@@ -26,8 +28,21 @@ OUT = os.path.join(HERE, "42macro_kiss_macro.csv")
 def fetch_fred(series_id):
     url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}"
     request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-    with urllib.request.urlopen(request, timeout=60) as response:
-        frame = pd.read_csv(response, index_col=0, parse_dates=True)
+    last_error = None
+    for attempt in range(5):
+        try:
+            with urllib.request.urlopen(request, timeout=90) as response:
+                frame = pd.read_csv(response, index_col=0, parse_dates=True)
+            break
+        except (TimeoutError, urllib.error.URLError, OSError) as exc:
+            last_error = exc
+            if attempt == 4:
+                raise RuntimeError(
+                    f"FRED download failed for {series_id} after 5 attempts: {last_error}"
+                ) from exc
+            delay = min(30, 2 ** (attempt + 1))
+            print(f"[42macro] FRED {series_id} attempt {attempt + 1} failed: {exc}; retrying in {delay}s", flush=True)
+            time.sleep(delay)
     values = pd.to_numeric(frame.iloc[:, 0], errors="coerce")
     values.index = pd.to_datetime(values.index)
     return values.dropna().sort_index()
