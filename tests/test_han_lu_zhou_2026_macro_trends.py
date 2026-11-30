@@ -62,6 +62,13 @@ class TestHanLuZhouMacroTrends(unittest.TestCase):
         b = expanding_grouped_pls_combination(moving_average_features(q, 4), q.y, max_lag=4, first_oos_index=20)
         pd.testing.assert_series_equal(a.forecast.loc[:p.index[44]], b.forecast.loc[:p.index[44]], check_exact=False, atol=1e-10, rtol=1e-10)
 
+    def test_grouped_pcr_default_is_standardized(self):
+        p = sample(60)
+        x = moving_average_features(p, 4)
+        default = expanding_grouped_pcr_combination(x, p.y, max_lag=4, first_oos_index=20)
+        explicit = expanding_grouped_pcr_combination(x, p.y, max_lag=4, first_oos_index=20, standardize=True)
+        pd.testing.assert_frame_equal(default, explicit)
+
     def test_grouped_pcr_is_causal(self):
         p = sample(60)
         x = moving_average_features(p, 4)
