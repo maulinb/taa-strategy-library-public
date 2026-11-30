@@ -33,6 +33,8 @@ jobs:
         run: python -m pytest tests/test_42macro_kiss.py -v
       - name: Run synthetic VAMS tests
         run: python -m pytest tests/test_42macro_vams.py -v
+      - name: Run synthetic Global Macro Risk Matrix tests
+        run: python -m pytest tests/test_42macro_risk_matrix.py -v
       - name: Run live BTC spot-history backtest
         env:
           TAA_OFFLINE: "0"
