@@ -28,6 +28,15 @@ class TestHanLuZhouMacroTrends(unittest.TestCase):
         r=expanding_univariate_combination(x,y,3)
         self.assertAlmostEqual(r.loc[idx[4],"forecast"],7.)
         self.assertTrue(r.loc[idx[:4],"forecast"].isna().all())
+    def test_paper_oos_origin_is_december_1964_for_january_1965_target(self):
+        self.assertEqual(PAPER_FIRST_OOS_ORIGIN_INDEX, 456)
+        idx = pd.date_range("1926-12-31", periods=1153, freq="ME")
+        x = pd.DataFrame({"x": np.arange(len(idx), dtype=float)}, index=idx)
+        y = pd.Series(np.arange(len(idx), dtype=float), index=idx)
+        r = expanding_univariate_combination(x, y, PAPER_FIRST_OOS_ORIGIN_INDEX)
+        self.assertTrue(pd.isna(r.loc[idx[456], "forecast"]))
+        self.assertTrue(np.isfinite(r.loc[idx[457], "forecast"]))
+
     def test_future_data_cannot_change_past_forecast(self):
         p=sample(); a=run_linear_trend_forecast(p,3,20)
         q=p.copy(); q.iloc[50:,q.columns.get_loc("y")]+=5
