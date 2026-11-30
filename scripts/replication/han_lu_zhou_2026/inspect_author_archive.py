@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 from pathlib import Path
 
 import py7zr
@@ -27,6 +28,13 @@ def main() -> None:
     extracted.mkdir(parents=True, exist_ok=True)
     with py7zr.SevenZipFile(archive, mode="r") as bundle:
         bundle.extractall(path=extracted)
+
+    source_copy = args.data_dir / "author_source"
+    source_copy.mkdir(parents=True, exist_ok=True)
+    for source_path in extracted.rglob("*.m"):
+        destination = source_copy / source_path.relative_to(extracted)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source_path, destination)
 
     extracted_files = [
         {
