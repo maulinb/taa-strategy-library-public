@@ -65,7 +65,42 @@ def _metric_block(daily: pd.Series, turnover: pd.Series) -> dict:
     }
 
 
-def summarize(name: str, result, fee_bps: float, active_start: pd.Timestamp) -> dict:
+def diagnostics_summary(algo) -> dict:
+    """Aggregate monthly EP posterior diagnostics without storing full vectors."""
+    history = getattr(algo, "diagnostics_history", [])
+    if not history:
+        return {}
+    actual_kl = np.array([item["actual_kl"] for item in history], dtype=float)
+    full_kl = np.array([item["full_confidence_kl"] for item in history], dtype=float)
+    effective = np.array([item["effective_scenarios"] for item in history], dtype=float)
+    max_probability = np.array(
+        [item["max_scenario_probability"] for item in history], dtype=float
+    )
+    active = full_kl > 1e-10
+    satisfaction = []
+    for item in history:
+        values = item["full_confidence_view_values"]
+        lower = item["lower"]
+        upper = item["upper"]
+        if len(values):
+            satisfaction.append(
+                bool(np.all(values >= lower - 2e-6) and np.all(values <= upper + 2e-6))
+            )
+    return {
+        "EP_decisions": len(history),
+        "view_active_pct": float(active.mean() * 100.0),
+        "mean_actual_KL": float(actual_kl.mean()),
+        "mean_full_confidence_KL": float(full_kl.mean()),
+        "mean_effective_scenarios": float(effective.mean()),
+        "min_effective_scenarios": float(effective.min()),
+        "mean_max_scenario_probability": float(max_probability.mean()),
+        "view_satisfaction_pct": (
+            float(np.mean(satisfaction) * 100.0) if satisfaction else np.nan
+        ),
+    }
+
+
+def summarize(name: str, result, fee_bps: float, active_start: pd.Timestamp, algo) -> dict:
     """Report full-history and common-active-period metrics."""
     daily = result.r.dropna().astype(float)
     turnover = result._to_rebalance().abs().sum(axis=1)
@@ -91,6 +126,7 @@ def summarize(name: str, result, fee_bps: float, active_start: pd.Timestamp) -> 
         **{f"{key}_full": value for key, value in full.items()},
         **{f"{key}_active": value for key, value in active.items()},
         **period_stats,
+        **diagnostics_summary(algo),
     }
 
 
@@ -143,10 +179,11 @@ def main() -> None:
             algo = factory()
             result = algo.run(prices, log_progress=False)
             result.fee = fee_bps / 10_000.0
-            runs.append((name, fee_bps, result))
+            runs.append((name, fee_bps, result, algo))
     for name, factory in sensitivity_specs:
-        result = factory().run(prices, log_progress=False)
-        runs.append((name, 0.0, result))
+        algo = factory()
+        result = algo.run(prices, log_progress=False)
+        runs.append((name, 0.0, result, algo))
 
     # Align active-period metrics to the first EP prior allocation, then
     # start earning returns on the following trading session. Full-history
@@ -158,7 +195,10 @@ def main() -> None:
         raise RuntimeError("Entropy Pooling never produced an executable allocation")
     active_start = prices.index[active_positions[0] + 1]
 
-    rows = [summarize(name, result, fee_bps, active_start) for name, fee_bps, result in runs]
+    rows = [
+        summarize(name, result, fee_bps, active_start, algo)
+        for name, fee_bps, result, algo in runs
+    ]
     output = pd.DataFrame(rows)
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     output.to_csv(OUTPUT, index=False)
