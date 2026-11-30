@@ -6,8 +6,6 @@ research harness, not a claim that the momentum view is part of Meucci's
 original method.
 """
 
-# Ruff's isort rule misclassifies the namespace-package research import in this runner.
-# ruff: noqa: I001
 from __future__ import annotations
 
 from pathlib import Path
