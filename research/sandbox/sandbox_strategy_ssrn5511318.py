@@ -224,9 +224,7 @@ def _state_machine_arrays(
 
     for i in range(n):
         code = period_codes[i]
-        if i == 0 or (
-            paper_exact_month_gate and i > 0 and period_codes[i - 1] != code
-        ):
+        if i == 0 or (paper_exact_month_gate and i > 0 and period_codes[i - 1] != code):
             sr = sr_by_code[code]
             sigma = sigma_by_code[code]
             has_month_signal = np.isfinite(sr)
@@ -255,11 +253,7 @@ def _state_machine_arrays(
                     active = True
                     stopped = False
 
-        if (
-            not paper_exact_month_gate
-            and i + 1 < n
-            and period_codes[i + 1] != code
-        ):
+        if not paper_exact_month_gate and i + 1 < n and period_codes[i + 1] != code:
             next_code = period_codes[i + 1]
             sr = sr_by_code[next_code]
             sigma = sigma_by_code[next_code]
@@ -389,11 +383,7 @@ def select_top_parameters(
                 + ", ".join(str(period) for period in missing)
             )
         r = monthly_earned[selected_months]
-        score = (
-            float(r.mean() / r.std(ddof=1) * np.sqrt(12.0))
-            if len(r) >= 12 and r.std(ddof=1) > 0.0
-            else float("-inf")
-        )
+        score = float(r.mean() / r.std(ddof=1) * np.sqrt(12.0)) if len(r) >= 12 and r.std(ddof=1) > 0.0 else float("-inf")
         scored.append((score, float(a), float(b), float(c)))
     scored.sort(key=lambda row: (-row[0], row[1], row[2], row[3]))
     return [(a, b, c, score) for score, a, b, c in scored[:top_n]]
@@ -412,10 +402,7 @@ def walk_forward_weights(
     idx = data.index
     output = pd.DataFrame(np.nan, index=idx, columns=["SP500", "CASH"])
     audit = []
-    first_oos_year = (
-        int(first_test_year) if first_test_year is not None
-        else int(idx[0].year) + train_years
-    )
+    first_oos_year = int(first_test_year) if first_test_year is not None else int(idx[0].year) + train_years
     last_year = int(idx[-1].year)
 
     for test_year in range(first_oos_year, last_year + 1, test_years):
@@ -433,9 +420,7 @@ def walk_forward_weights(
         train_start_calendar = test_start_calendar - pd.DateOffset(years=train_years)
         if test_year == first_oos_year:
             required_history_month = train_start_calendar.to_period("M") - 12
-            required_history_close = (
-                required_history_month.start_time - pd.offsets.BDay(1)
-            )
+            required_history_close = required_history_month.start_time - pd.offsets.BDay(1)
             if idx[0] > required_history_close:
                 raise ValueError(
                     f"Need the prior-month close {required_history_close.date()} "
@@ -501,11 +486,7 @@ def performance(
     r = pd.Series(monthly_excess_log_returns).dropna().astype(float)
     if len(r) < 2 or r.std(ddof=1) <= 0:
         return {"mean_ann": np.nan, "vol_ann": np.nan, "sharpe": np.nan, "maxdd": np.nan}
-    daily = (
-        r
-        if daily_total_log_returns is None
-        else pd.Series(daily_total_log_returns).dropna().astype(float)
-    )
+    daily = r if daily_total_log_returns is None else pd.Series(daily_total_log_returns).dropna().astype(float)
     wealth = np.exp(daily.cumsum())
     peak = wealth.cummax().clip(lower=1.0)
     return {
@@ -633,9 +614,7 @@ def main():
     risk_free_daily = daily_log_risk_free_returns(panel).reindex(market_daily.index)
     market_monthly = market_daily.groupby(market_daily.index.to_period("M")).sum()
     market = market_monthly.loc[oos_start:oos_end]
-    market_stats = performance(
-        market, market_total_daily.loc[oos_start:oos_end]
-    )
+    market_stats = performance(market, market_total_daily.loc[oos_start:oos_end])
     print(
         f"market         mean={market_stats['mean_ann']:.2%} vol={market_stats['vol_ann']:.2%} "
         f"Sharpe={market_stats['sharpe']:.3f} MaxDD={market_stats['maxdd']:.2%}"
@@ -652,20 +631,12 @@ def main():
         causal_daily = weights["SP500"].shift(1) * market_daily
         paper_total_daily = risk_free_daily + paper_exact_daily
         causal_total_daily = risk_free_daily + causal_daily
-        paper_monthly = paper_exact_daily.groupby(
-            paper_exact_daily.index.to_period("M")
-        ).sum()
-        causal_monthly = causal_daily.groupby(
-            causal_daily.index.to_period("M")
-        ).sum()
+        paper_monthly = paper_exact_daily.groupby(paper_exact_daily.index.to_period("M")).sum()
+        causal_monthly = causal_daily.groupby(causal_daily.index.to_period("M")).sum()
         paper_window = paper_monthly.loc[oos_start:oos_end]
         causal_window = causal_monthly.loc[oos_start:oos_end]
-        paper_stats = performance(
-            paper_window, paper_total_daily.loc[oos_start:oos_end]
-        )
-        causal_stats = performance(
-            causal_window, causal_total_daily.loc[oos_start:oos_end]
-        )
+        paper_stats = performance(paper_window, paper_total_daily.loc[oos_start:oos_end])
+        causal_stats = performance(causal_window, causal_total_daily.loc[oos_start:oos_end])
         print(
             f"{mode:14s} PAPER_EXACT mean={paper_stats['mean_ann']:.2%} "
             f"vol={paper_stats['vol_ann']:.2%} Sharpe={paper_stats['sharpe']:.3f} "
