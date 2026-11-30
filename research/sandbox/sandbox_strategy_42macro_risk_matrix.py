@@ -174,7 +174,6 @@ class GlobalMacroRiskMatrixProxy(Algo):
         candidate_states = {}
         candidate_counts = {}
         confirmed_states = {}
-        confirmed_regime = None
 
         warmup = max(self.momentum_days + 1, self.trend_days, self.volatility_days + 1)
         for i, dt in enumerate(S.index):
@@ -213,6 +212,5 @@ class GlobalMacroRiskMatrixProxy(Algo):
                     current = pd.Series(0.0, index=self.universe)
                     for asset, weight in target.items():
                         current[asset] = weight
-                    confirmed_regime = regime
             B.loc[dt] = current
         return AlgoResult(X.fillna(1.0), B)
