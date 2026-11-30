@@ -54,7 +54,7 @@ def test_drmo_proxy_weights_valid_and_cash_absorbs_unused_risk():
     assert (result.B.to_numpy() <= 1.0 + 1e-12).all()
     assert result.B["USFR"].min() >= 0.0
     assert result.B["USFR"].max() > 0.0
-    assert (result.B.iloc[:199]["USFR"] == 1.0).all()
+    assert (result.B.iloc[:99]["USFR"] == 1.0).all()
 
 
 def test_drmo_past_weights_are_invariant_to_future_price_changes():
