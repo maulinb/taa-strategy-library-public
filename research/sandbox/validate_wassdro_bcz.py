@@ -48,6 +48,43 @@ def _trend_cash_overlay(base_curve, prices, sma_window=200):
     return curve, diagnostics
 
 
+
+def _cost_metrics(result, prices, common_start, common_end, cost_bps=10, sma_window=None):
+    """Estimate linear transaction-cost impact from one-way portfolio turnover."""
+    universe = list(result.B.columns)
+    held_weights = result.B.reindex(prices.index).ffill().shift(1).fillna(0.0)
+    asset_returns = (result.X - 1.0).reindex(prices.index).fillna(0.0)
+
+    if sma_window is None:
+        effective_weights = held_weights
+        returns = asset_returns
+    else:
+        effective_weights = held_weights.copy()
+        effective_weights["BIL"] = 0.0
+        trend_signal = prices["SPY"] > prices["SPY"].rolling(
+            sma_window, min_periods=sma_window
+        ).mean()
+        risk_on = trend_signal.shift(1).fillna(False)
+        risk_off = ~risk_on
+        effective_weights.loc[risk_off, universe] = 0.0
+        effective_weights.loc[risk_off, "BIL"] = 1.0
+        returns = asset_returns.copy()
+        returns["BIL"] = prices["BIL"].pct_change(fill_method=None).fillna(0.0)
+
+    turnover = effective_weights.diff().abs().sum(axis=1).fillna(0.0) * 0.5
+    gross_returns = (effective_weights * returns).sum(axis=1)
+    net_returns = gross_returns - (cost_bps / 10000.0) * turnover
+    net_equity = (1.0 + net_returns).cumprod()
+    stats = perf_stats(net_equity.loc[common_start:common_end])
+    years = max((common_end - common_start).days / 365.25, 1e-9)
+    annual_turnover = float(turnover.loc[common_start:common_end].sum() / years)
+    return {
+        "CAGR_10bp": stats["CAGR"],
+        "MaxDD_10bp": stats["MaxDD"],
+        "annual_one_way_turnover": annual_turnover,
+    }
+
+
 def _stats_row(name, curve, common_start, common_end, **extra):
     aligned = curve.loc[common_start:common_end].dropna()
     stats = perf_stats(aligned)
@@ -167,7 +204,23 @@ def main():
                     extra["calibration_delta_max"] = log["delta"].max()
                 if "alpha_bar" in log:
                     extra["calibration_alpha_median"] = log["alpha_bar"].median()
-        rows.append(_stats_row(name, curve, common_start, common_end, **extra))
+        row = _stats_row(name, curve, common_start, common_end, **extra)
+        if name in results:
+            row.update(_cost_metrics(results[name], prices, common_start, common_end))
+        elif name in overlay_diagnostics:
+            base_mode = next(
+                mode for mode in results if name.startswith(mode + "_sma")
+            )
+            row.update(
+                _cost_metrics(
+                    results[base_mode],
+                    prices,
+                    common_start,
+                    common_end,
+                    sma_window=overlay_diagnostics[name]["sma_window"],
+                )
+            )
+        rows.append(row)
 
     out = Path(TAA_PRICES).with_name("wassdro_bcz_validation.csv")
     report = pd.DataFrame(rows).sort_values("CAGR", ascending=False)
