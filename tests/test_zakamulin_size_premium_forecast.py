@@ -39,8 +39,7 @@ def test_recursive_aic_forecasts_are_invariant_to_future_data_changes():
         index=index,
     )
     smb = pd.Series(
-        0.25 * predictors["MKT"] - 0.15 * predictors["DEF"]
-        + rng.normal(0.0, 0.02, len(index)),
+        0.25 * predictors["MKT"] - 0.15 * predictors["DEF"] + rng.normal(0.0, 0.02, len(index)),
         index=index,
     )
     original = recursive_aic_forecasts(predictors, smb, initial_window=200)
@@ -50,9 +49,7 @@ def test_recursive_aic_forecasts_are_invariant_to_future_data_changes():
     changed_smb = smb.copy()
     changed_predictors.loc[index[241] :] += 0.5
     changed_smb.loc[index[241] :] -= 0.3
-    changed = recursive_aic_forecasts(
-        changed_predictors, changed_smb, initial_window=200
-    )
+    changed = recursive_aic_forecasts(changed_predictors, changed_smb, initial_window=200)
     pd.testing.assert_frame_equal(original.loc[:cutoff], changed.loc[:cutoff])
 
 
