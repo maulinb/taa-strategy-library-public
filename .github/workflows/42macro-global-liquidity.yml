@@ -1,0 +1,48 @@
+name: 42 Macro Global Liquidity Monitor
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "research/sandbox/sandbox_strategy_42macro_global_liquidity.py"
+      - "research/sandbox/run_42macro_global_liquidity_monitor.py"
+      - "data/pull_42macro_global_liquidity_data.py"
+      - "tests/test_42macro_global_liquidity.py"
+      - ".github/workflows/42macro-global-liquidity.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "research/sandbox/sandbox_strategy_42macro_global_liquidity.py"
+      - "research/sandbox/run_42macro_global_liquidity_monitor.py"
+      - "data/pull_42macro_global_liquidity_data.py"
+      - "tests/test_42macro_global_liquidity.py"
+      - ".github/workflows/42macro-global-liquidity.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install focused monitor dependencies
+        run: pip install numpy==2.5.4 pandas==3.1.1 pytest==9.2.0 yfinance==0.2.66
+      - name: Run synthetic Global Liquidity tests
+        run: python -m pytest tests/test_42macro_global_liquidity.py -v
+      - name: Pull public BIS, World Bank, and MOVE data
+        run: python data/pull_42macro_global_liquidity_data.py --force
+      - name: Build Global Liquidity Cycle Monitor
+        run: python research/sandbox/run_42macro_global_liquidity_monitor.py
+      - name: Upload Global Liquidity Monitor CSV
+        uses: actions/upload-artifact@v4
+        with:
+          name: global-liquidity-cycle-monitor
+          path: data/global_liquidity_monitor.csv
+          if-no-files-found: error
+          retention-days: 14
