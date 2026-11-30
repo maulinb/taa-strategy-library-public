@@ -81,6 +81,8 @@ import numpy as np
 import pandas as pd
 from algo import Algo
 from result import AlgoResult
+from research.sandbox.wassdro_bcz_core import calibrate_bcz_rwpi, solve_bcz_weights
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 DATA = os.path.join(ROOT, "data")
@@ -111,9 +113,6 @@ WASSDRO_BCZ_MODE_REGISTRY = {
 
 MODE_REGISTRY = WASSDRO_BCZ_MODE_REGISTRY
 MODES = {"WassersteinBCZ": list(WASSDRO_BCZ_MODE_REGISTRY)}
-
-
-from research.sandbox.wassdro_bcz_core import calibrate_bcz_rwpi, solve_bcz_weights
 
 
 class WassersteinBCZ(Algo):
