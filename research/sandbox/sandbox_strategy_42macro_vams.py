@@ -78,6 +78,8 @@ class VAMSIndependentProxy(Algo):
         self.score_threshold = float(
             cfg.get("risk_adjusted_momentum_threshold", 0.5)
         )
+        if not np.isfinite(self.score_threshold) or self.score_threshold <= 0:
+            raise ValueError("risk-adjusted momentum threshold must be positive")
         if set(self.risk_assets) != set(self.base_weights):
             raise ValueError("Every VAMS risk asset must have exactly one base weight")
         if sum(self.base_weights.values()) > 1.0 + 1e-12:
