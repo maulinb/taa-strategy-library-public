@@ -203,7 +203,6 @@ class GeneticProgrammingSharpe:
             for gen in range(cfg.generations):
                 ranked = sorted(zip(fitness, population), key=lambda z: z[0], reverse=True)
                 survivors = [t for _, t in ranked[:max(2, cfg.population // 5)]]
-                all_models.extend(GPModel(t, f, run, gen) for f, t in ranked[:cfg.top_models])
                 next_pop = survivors[:]
                 def parent() -> Any:
                     ids = rng.integers(0, len(population), size=min(cfg.tournament_size, len(population)))
