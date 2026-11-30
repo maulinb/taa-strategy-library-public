@@ -10,6 +10,8 @@ on:
       - "tests/test_42macro_kiss.py"
       - "tests/test_42macro_vams.py"
       - "research/sandbox/sandbox_strategy_42macro_vams.py"
+      - "research/sandbox/sandbox_strategy_42macro_risk_matrix.py"
+      - "tests/test_42macro_risk_matrix.py"
       - ".github/workflows/42macro-kiss-backtest.yml"
   workflow_dispatch:
 
