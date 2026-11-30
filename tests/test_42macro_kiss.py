@@ -145,3 +145,14 @@ def test_parse_bls_seasonally_adjusted_cpi_flat_file():
         pd.Timestamp("2024-03-01"),
     ]
     assert np.allclose(result.to_numpy(), [308.417, 309.685, 310.326])
+
+
+def test_bundled_macro_inputs_are_available_without_network():
+    activity, cpi = DATA_MODULE.load_bundled_fred_macro()
+    assert activity.name == "industrial_production"
+    assert cpi.name == "headline_cpi"
+    assert activity.index.is_monotonic_increasing
+    assert cpi.index.is_monotonic_increasing
+    assert activity.index.max() >= pd.Timestamp("2025-01-01")
+    assert cpi.index.max() >= pd.Timestamp("2025-01-01")
+    assert activity.notna().all() and cpi.notna().all()
