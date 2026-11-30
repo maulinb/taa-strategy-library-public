@@ -159,9 +159,7 @@ def test_dual_dimension_depends_on_views_not_scenario_count():
     rng = np.random.default_rng(17)
     scenarios = rng.normal(size=(2000, 8))
     views = np.column_stack([scenarios[:, 0] + scenarios[:, 1], np.abs(scenarios[:, 2])])
-    posterior, diag = entropy_pooling_views(
-        views, lower=np.array([0.15, 0.8]), upper=np.array([np.inf, 1.0])
-    )
+    posterior, diag = entropy_pooling_views(views, lower=np.array([0.15, 0.8]), upper=np.array([np.inf, 1.0]))
     assert posterior.shape == (2000,)
     assert diag["dual_dimension"] == 3
     assert np.allclose(posterior.sum(), 1.0)
@@ -191,9 +189,7 @@ def test_multiuser_opinion_pooling_retains_unallocated_prior_confidence():
 def test_dual_solver_handles_exact_expectation_equality():
     scenarios = np.array([[-0.2], [-0.1], [0.0], [0.1], [0.2]])
     target = 0.04
-    posterior, diag = entropy_pooling_views(
-        scenarios, lower=np.array([target]), upper=np.array([target])
-    )
+    posterior, diag = entropy_pooling_views(scenarios, lower=np.array([target]), upper=np.array([target]))
     assert posterior @ scenarios[:, 0] == pytest.approx(target, abs=2e-6)
     assert diag["kl_divergence"] > 0
 
@@ -209,9 +205,7 @@ def test_mean_cvar_allocator_is_feasible_and_long_only():
         ]
     )
     probabilities = np.array([0.20, 0.20, 0.20, 0.20, 0.20])
-    weights = mean_cvar_weights(
-        scenarios, probabilities, risk_aversion=2.0, alpha=0.80, max_weight=0.60
-    )
+    weights = mean_cvar_weights(scenarios, probabilities, risk_aversion=2.0, alpha=0.80, max_weight=0.60)
     assert weights.sum() == pytest.approx(1.0)
     assert np.all(weights >= -1e-9)
     assert np.all(weights <= 0.60 + 1e-8)
@@ -303,9 +297,7 @@ def test_per_view_confidence_matches_meucci_subset_probabilities():
     prior = np.full(len(scenarios), 1.0 / len(scenarios))
     lower = np.array([0.05, 0.03])
     upper = np.array([np.inf, np.inf])
-    posterior, diag = entropy_pooling_view_confidence(
-        prior, view_panel, lower, upper, np.array([0.10, 0.30])
-    )
+    posterior, diag = entropy_pooling_view_confidence(prior, view_panel, lower, upper, np.array([0.10, 0.30]))
     q_second, _ = entropy_pooling_views(view_panel[:, [1]], lower=lower[[1]], upper=upper[[1]])
     q_both, _ = entropy_pooling_views(view_panel, lower=lower, upper=upper)
     expected = 0.70 * prior + 0.20 * q_second + 0.10 * q_both
@@ -354,9 +346,7 @@ def test_dual_solution_matches_independent_primal_kl_optimization():
     lower = np.array([0.30, 0.30])
     upper = np.array([np.inf, np.inf])
     prior = np.full(len(x), 1.0 / len(x))
-    posterior_dual, _ = entropy_pooling_views(
-        view_panel, prior=prior, lower=lower, upper=upper
-    )
+    posterior_dual, _ = entropy_pooling_views(view_panel, prior=prior, lower=lower, upper=upper)
 
     def objective(probabilities):
         return np.sum(probabilities * np.log(probabilities / prior))
