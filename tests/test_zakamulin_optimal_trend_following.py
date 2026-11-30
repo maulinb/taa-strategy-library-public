@@ -105,3 +105,11 @@ def test_end_to_end_semi_markov_weight_builder_returns_30_finite_weights():
     assert result["transition_matrix"].shape == (
         result["bull_duration_fit"].q + result["bear_duration_fit"].q,
     ) * 2
+
+def test_markov_ema_rejects_nonpersistent_transition_process():
+    with pytest.raises(ValueError):
+        markov_ema_parameters(
+            alpha=0.7, beta=0.4,
+            bull_mean=0.02, bear_mean=-0.02,
+            bull_std=0.05, bear_std=0.05,
+        )
