@@ -115,6 +115,7 @@ KISS_REGISTRY = {
         "momentum_months": 6,
         "trend_months": 10,
         "volatility_days": 126,
+        "risk_adjusted_momentum_threshold": 0.5,
     },
     "kiss_btc_proxy": {
         "label": "42 Macro KISS — independent proxy (BTC spot history)",
@@ -123,8 +124,27 @@ KISS_REGISTRY = {
         "momentum_months": 6,
         "trend_months": 10,
         "volatility_days": 126,
+        "risk_adjusted_momentum_threshold": 0.5,
     }
 }
+
+
+def classify_vams_proxy(momentum, annualized_vol, above_trend, threshold=0.5):
+    """Classify independent VAMS proxy using volatility-adjusted momentum."""
+    if (
+        not np.isfinite(momentum)
+        or not np.isfinite(annualized_vol)
+        or annualized_vol <= 0
+    ):
+        return None
+    if not np.isfinite(threshold) or threshold <= 0:
+        raise ValueError("risk-adjusted momentum threshold must be positive")
+    score = momentum / annualized_vol
+    if score >= threshold and above_trend:
+        return "BULLISH"
+    if score <= -threshold and not above_trend:
+        return "BEARISH"
+    return "NEUTRAL"
 
 
 def classify_macro_regime(growth_delta_3m, inflation_delta_3m):
@@ -195,6 +215,11 @@ class KISSIndependentProxy(Algo):
         self.momentum_months = int(cfg.get("momentum_months", 6))
         self.trend_months = int(cfg.get("trend_months", 10))
         self.volatility_days = int(cfg.get("volatility_days", 126))
+        self.score_threshold = float(
+            cfg.get("risk_adjusted_momentum_threshold", 0.5)
+        )
+        if not np.isfinite(self.score_threshold) or self.score_threshold <= 0:
+            raise ValueError("risk-adjusted momentum threshold must be positive")
         if macro_data is None:
             cache_name = cfg.get("macro_cache", "42macro_kiss_macro.csv")
             cache_path = ensure_cache(cache_name)
@@ -232,13 +257,13 @@ class KISSIndependentProxy(Algo):
         annualized_vol = float(daily_returns.std(ddof=1) * np.sqrt(252.0))
         if not np.isfinite(annualized_vol) or annualized_vol <= 0:
             return None
-        risk_adjusted_momentum = momentum / annualized_vol
         above_trend = float(history.iloc[-1]) > trend_mean
-        if risk_adjusted_momentum > 0 and above_trend:
-            return "BULLISH"
-        if risk_adjusted_momentum < 0 and not above_trend:
-            return "BEARISH"
-        return "NEUTRAL"
+        return classify_vams_proxy(
+            momentum,
+            annualized_vol,
+            above_trend,
+            threshold=self.score_threshold,
+        )
 
     def run(self, S):
         S = S.reindex(columns=self.universe).sort_index().ffill()
