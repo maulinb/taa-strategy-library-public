@@ -47,7 +47,6 @@ on:
       - "data/pull_42macro_weather_macro.py"
       - "tests/test_42macro_drmo.py"
       - "tests/test_42macro_positioning.py"
-      - "tests/test_42macro_macro_weather.py"
       - "data/pull_42macro_kiss_macro.py"
       - "tests/test_42macro_kiss.py"
       - "tests/test_42macro_vams.py"
