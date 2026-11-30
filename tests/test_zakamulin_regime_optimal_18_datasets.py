@@ -123,3 +123,14 @@ def test_published_table_eighteen_rows_and_average_are_consistent():
         ]
     )
     assert np.allclose(matrix.mean(axis=0), expected, atol=0.001)
+
+
+def test_18_dataset_slow_regime_signal_uses_arithmetic_sum():
+    index = pd.date_range("2000-01-31", periods=12, freq="ME")
+    values = pd.Series([0.20, -0.18] * 6, index=index)
+    returns = pd.DataFrame({"asset": values})
+    slow, _, regimes2, _ = classify_asset_regimes(returns)
+    assert values.sum() > 0.0
+    assert (1.0 + values).prod() - 1.0 < 0.0
+    assert slow.loc[index[-1], "asset"] == 1.0
+    assert regimes2.loc[index[-1], "asset"] == 0.0
