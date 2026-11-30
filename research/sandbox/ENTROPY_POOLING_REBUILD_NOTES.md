@@ -22,7 +22,7 @@ The scenarios stay fixed; only their probabilities change. The view panel can co
 - `pool_confidence`: Meucci's confidence mixture `(1-c)p + c*q_full`.
 - `entropy_pooling_multiuser`: confidence-weighted mixture of independent full-confidence posteriors, with residual confidence assigned to the reference model.
 - `posterior_moments`: computes moments under the resulting probability measure.
-- Portfolio allocation is downstream and deliberately separate from the EP engine.
+- Portfolio allocation is downstream and deliberately separate from the EP engine. Both a capped long-only max-Sharpe allocator and a Rockafellar-Uryasev mean-CVaR linear-program allocator are available. The latter mirrors the mean-CVaR objective used in the paper's options case study, adapted to long-only ETF weights.
 
 ## View construction
 
@@ -42,7 +42,7 @@ The generic solver handles linear constraints on expectations of supplied scenar
 
 ## Validation still required
 
-- Unit tests cover no-view identity, inequality views, infeasible views, nonlinear view panels, two-sided bounds, confidence pooling, multi-user pooling, posterior moments, allocation constraints, and month-end execution.
+- Unit tests cover no-view identity, inequality and equality views, infeasible views, nonlinear view panels, two-sided bounds, confidence pooling, multi-user pooling, posterior moments, max-Sharpe and mean-CVaR allocation constraints, and month-end execution.
 - Add analytical normal-case benchmark tests against the paper's closed-form formulas.
 - Add a numerical-vs-analytical dual/primal benchmark and stress extreme views / large J.
 - Run the strategy wrapper on the repository's historical panel with next-session execution and transaction costs. Do not publish CAGR/Sharpe/MaxDD until that run is complete.
