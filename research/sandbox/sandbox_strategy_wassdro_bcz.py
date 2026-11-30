@@ -81,14 +81,10 @@ import numpy as np
 import pandas as pd
 from algo import Algo
 from result import AlgoResult
-from data.ensure_cache import ensure_cache
-
-ensure_cache("taa_prices.csv")
-
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 DATA = os.path.join(ROOT, "data")
-TAA_PRICES = os.path.join(DATA, "taa_prices.csv")
+TAA_PRICES = os.path.join(DATA, "wassdro_bcz_prices.csv")
 
 WASSDRO_BCZ_MODE_REGISTRY = {
     "bcz_l2_control": {
