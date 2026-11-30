@@ -57,7 +57,8 @@ class TestOlympus(unittest.TestCase):
             for field in ["open", "high", "low", "close"]:
                 data[(ticker, field)] = base
             data[(ticker, "volume")] = 1_000_000
-        data.loc[:, pd.IndexSlice[:, "open"]] = data.loc[:, pd.IndexSlice[:, "close"]] * 0.99
+        for ticker in tickers:
+            data[(ticker, "open")] = data[(ticker, "close")] * 0.99
 
         result = Olympus.from_registry(fee=0.0).run_daily_direct(data)
         self.assertTrue(np.allclose(result.transaction_costs.to_numpy(), 0.0))
