@@ -34,8 +34,7 @@ def test_registry_and_weights():
     assert np.allclose(weights.sum(axis=1), 1.0)
     risk_on = weights[(weights["NTSX"] > 0) | (weights["GDE"] > 0)]
     assert not risk_on.empty
-    assert np.allclose(risk_on[["NTSX", "GDE", "RSST", "ZROZ"]].iloc[0].to_numpy(),
-                       [0.20, 0.20, 0.30, 0.30])
+    assert np.allclose(risk_on[["NTSX", "GDE", "RSST", "ZROZ"]].iloc[0].to_numpy(), [0.20, 0.20, 0.30, 0.30])
     risk_off = weights[weights["BIL"] > 0]
     assert not risk_off.empty
     assert np.allclose(risk_off["BIL"], 1.0)
