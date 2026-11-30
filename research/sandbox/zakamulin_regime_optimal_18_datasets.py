@@ -284,12 +284,21 @@ def equal_weighted_excess_return(
     return contribution.mean(axis=1).rename("portfolio_excess_return")
 
 
-def annualized_sharpe(excess_returns: pd.Series) -> float:
-    values = pd.to_numeric(excess_returns, errors="coerce").dropna()
-    if len(values) < 2:
+def annualized_sharpe(
+    excess_returns: pd.Series,
+    total_returns: pd.Series | None = None,
+) -> float:
+    """Annualized Sharpe: mean excess return / volatility of total return."""
+    excess = pd.to_numeric(excess_returns, errors="coerce")
+    denominator = excess if total_returns is None else pd.to_numeric(total_returns, errors="coerce")
+    aligned = pd.concat([excess.rename("excess"), denominator.rename("total")], axis=1).dropna()
+    if len(aligned) < 2:
         return float("nan")
-    volatility = float(values.std(ddof=1))
-    return float(values.mean() * np.sqrt(12.0) / volatility) if volatility > 0.0 else float("nan")
+    volatility = float(aligned["total"].std(ddof=1))
+    return (
+        float(aligned["excess"].mean() * np.sqrt(12.0) / volatility)
+        if volatility > 0.0 else float("nan")
+    )
 
 
 def backtest_dataset(
@@ -331,7 +340,11 @@ def backtest_dataset(
             for name, position in positions.items()
         }
     ).loc[OOS_START:OOS_END]
-    metrics = {name: annualized_sharpe(strategy_returns[name]) for name in STRATEGIES}
+    strategy_total_returns = strategy_returns.add(rf.reindex(strategy_returns.index), axis=0)
+    metrics = {
+        name: annualized_sharpe(strategy_returns[name], strategy_total_returns[name])
+        for name in STRATEGIES
+    }
     paper = PAPER_TABLE8[dataset]
     result: dict[str, float | int | str] = {
         "dataset": dataset,
