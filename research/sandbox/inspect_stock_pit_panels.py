@@ -19,12 +19,12 @@ def describe(value, label="root", depth=0):
                 print(f"{prefix}  index_min={value.index.min()} index_max={value.index.max()}")
             except Exception:
                 pass
-        print(f"{prefix}  dtypes={value.dtypes.astype(str).to_dict()}")
+        print(f"{prefix}  dtype_counts={value.dtypes.astype(str).value_counts().to_dict()}")
     elif isinstance(value, pd.Series):
         print(f"{prefix}  shape={value.shape} name={value.name!r}")
         print(f"{prefix}  dtype={value.dtype}")
     elif isinstance(value, dict):
-        print(f"{prefix}  keys_sample={list(value.keys())[:30]}")
+        print(f"{prefix}  keys_sample={list(value.keys())[:8]}")
         if depth < 4:
             for key, child in list(value.items())[:3]:
                 describe(child, repr(key), depth + 1)
