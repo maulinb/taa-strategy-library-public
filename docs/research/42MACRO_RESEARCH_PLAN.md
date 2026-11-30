@@ -198,10 +198,10 @@ Do not create empty placeholder strategies or add speculative entries to the liv
 |---:|---|---|---|
 | 1 | Verify public KISS rules and source provenance | Complete | Official KISS FAQ and education pages recorded; exact top-down GRID/VAMS formulas marked proprietary/undisclosed |
 | 2 | Implement KISS disclosed baseline in sandbox | Implemented — BTC spot variant; first historical proxy backtest completed (11.21% net CAGR, -9.61% net MaxDD); broader validation pending | `research/sandbox/sandbox_strategy_42macro_kiss.py`; disclosed target map + independently labeled macro/VAMS proxies; `tests/test_42macro_kiss.py`; run CI and historical backtest before promotion |
-| 3 | Build independent VAMS candidates | First standalone proxy implemented; synthetic tests passed; historical validation pending | Compare states, exposure scaling, turnover, and out-of-sample behavior |
+| 3 | Build independent VAMS candidates | Standalone proxy implemented; synthetic tests plus future-perturbation causality test added; shared historical validation runner wired, execution pending | Compare states, exposure scaling, turnover, benchmarks, and out-of-sample behavior |
 | 4 | Build independent Macro Risk Matrix | First 8-market Bayesian-style proxy implemented in research/sandbox/sandbox_strategy_42macro_risk_matrix.py; synthetic validation pending | Expand market coverage, calibrate likelihoods without leakage, and validate daily regime transitions |
-| 5 | Build Dispersion model | Not started | Defined universe, signal, and validated backtest |
-| 6 | Build Crowding proxy model | Price-based breadth/correlation consensus proxy implemented in research/sandbox/sandbox_strategy_42macro_crowding.py; synthetic tests added; CI execution newly wired | Validate thresholds, turnover, historical robustness, and compare with Dispersion |
+| 5 | Build Dispersion model | Price-dispersion proxy implemented; synthetic tests plus future-perturbation causality test added; shared historical validation runner wired, execution pending | Defined universe, signal, and validated backtest |
+| 6 | Build Crowding proxy model | Price-based breadth/correlation proxy implemented; synthetic tests plus future-perturbation causality test added; shared historical validation runner wired, execution pending | Validate thresholds, turnover, historical robustness, and compare with Dispersion |
 | 7 | Compare standalone and combined results | Not started | Out-of-sample comparison with existing library strategies |
 
 Update this tracker as work is completed. Never mark a model implemented, validated, or source-faithful solely because a design document exists.
@@ -336,3 +336,14 @@ The follow-on run [46471547274](https://github.com/maulinb/taa-strategy-library-
 The most important stability observation is that **every tested parameter pair had a higher CAGR in 2023–2026 than in 2018–2022**. The relative ranking changes: 9/12 and 12/12 lead in the earlier segment but carry deeper drawdowns, while 6/10 and several other pairs are competitive in the later segment. This cautions against reading the full-period CAGR ranking as a stable parameter hierarchy. These are chronological descriptive slices, not a clean untouched holdout; the same 2018–2026 history informed the research. A genuine prospective test still requires freezing all choices and running forward without retuning.
 
 The split diagnostics are now in the runner; the focused workflow succeeded on commit `c17f2a4`. The runner formatting was subsequently corrected in commit `63a66a2`, with its own backtest and code-quality workflows pending at the time of this note.
+
+
+## 15. Historical validation of the four independent proxy modules
+
+The runner `research/sandbox/run_42macro_proxy_validation.py` evaluates VAMS, Global Macro Risk Matrix, Dispersion, and Crowding on a shared daily panel. The panel includes VT, GLDM, BTC-USD, USFR, HYG, DBC, TLT, UUP, VIXY, SPY, and QQQ. Because BTC-USD is included in the common panel, the common sample begins with the available BTC spot history; this is a deliberate same-window comparison, not the longest possible history for each ETF-only model.
+
+The evaluation convention is consistent across models: weights calculated at close t are held over the next close-to-close return (B.shift(1)); transaction costs are 10 bp times the L1 change in target weights, matching the existing KISS runner's convention. Each model is compared with an equal-weight risky-sleeve benchmark and USFR cash on its own required universe. The report includes CAGR, MaxDD, Sharpe, Sortino, Calmar, volatility, turnover, cash utilization, and active allocation days.
+
+Synthetic future-perturbation tests have been added for all four modules: modifying only prices after a cutoff must leave every portfolio weight through that cutoff unchanged. These are causal-invariance tests, not proof of point-in-time data quality or strategy profitability.
+
+Historical results remain pending until the GitHub Actions validation job completes successfully. All four models remain independent proxies, not exact proprietary formula reproductions.
