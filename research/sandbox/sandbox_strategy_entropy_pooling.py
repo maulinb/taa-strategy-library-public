@@ -194,6 +194,36 @@ def pool_confidence(prior, full_confidence_posterior, confidence):
     return (1.0 - confidence) * p0 + confidence * p1
 
 
+
+def quantile_threshold_view(values, threshold, *, quantile=0.5, direction="above"):
+    """Encode a posterior quantile-vs-threshold statement as a mass view.
+
+    direction='above' constrains P(V < threshold) <= quantile; direction
+    'below' constrains P(V <= threshold) >= quantile. This is the discrete
+    probability-mass construction used for median/quantile views in Meucci's
+    worked example.
+    """
+    x = np.asarray(values, dtype=float)
+    if x.ndim != 1 or not np.isfinite(x).all():
+        raise ValueError("values must be a finite one-dimensional scenario vector")
+    if not 0.0 < quantile < 1.0 or direction not in {"above", "below"}:
+        raise ValueError("quantile must be in (0, 1) and direction above or below")
+    if direction == "above":
+        indicator = (x < threshold).astype(float)
+        return indicator, -np.inf, float(quantile)
+    indicator = (x <= threshold).astype(float)
+    return indicator, float(quantile), np.inf
+
+
+def ranking_view(values_left, values_right):
+    """Return the scenario feature and lower bound for E[V_left] >= E[V_right]."""
+    left = np.asarray(values_left, dtype=float)
+    right = np.asarray(values_right, dtype=float)
+    if left.shape != right.shape or left.ndim != 1 or not np.isfinite(left).all() or not np.isfinite(right).all():
+        raise ValueError("ranking views require finite, matching scenario vectors")
+    return left - right, 0.0, np.inf
+
+
 def entropy_pooling_multiuser(prior, view_sets, confidence_weights):
     """Pool independent full-confidence user posteriors as in Meucci (2008).
 
