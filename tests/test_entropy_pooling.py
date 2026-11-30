@@ -378,6 +378,7 @@ def test_no_view_wrapper_rejects_invalid_scenarios_and_priors():
     with pytest.raises(ValueError, match="prior"):
         entropy_pooling(np.ones((4, 2)), prior=np.zeros(4))
 
+
 def test_monte_carlo_mean_view_converges_to_normal_closed_form():
     from research.sandbox.sandbox_strategy_entropy_pooling import (
         normal_linear_mean_posterior,
