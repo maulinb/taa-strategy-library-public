@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Run the KISS public-rule proxy on the actual common ETF history.
+"""Run the KISS public-rule proxy using Bitcoin spot history.
 
-Downloads adjusted closes for VT/GLDM/FBTC/USFR and the public FRED macro
+Downloads adjusted closes for VT/GLDM/USFR and BTC-USD spot prices and the public FRED macro
 inputs. Reports gross and 10 bp-per-dollar-traded net CAGR, volatility,
 Sharpe, max drawdown, and turnover. This is a short live-ETF-history test,
 not a claim to reproduce 42 Macro's proprietary signals.
@@ -20,10 +20,10 @@ from research.sandbox.sandbox_strategy_42macro_kiss import KISSIndependentProxy
 
 
 def download_prices():
-    tickers = ["VT", "GLDM", "FBTC", "USFR"]
+    tickers = ["VT", "GLDM", "BTC-USD", "USFR"]
     raw = yf.download(
         tickers,
-        start="2024-01-11",
+        start="2018-06-01",
         auto_adjust=True,
         progress=False,
         threads=True,
@@ -52,7 +52,7 @@ def main():
         )
     macro = pd.read_csv(macro_path, index_col=0, parse_dates=True)
     prices = download_prices()
-    algo = KISSIndependentProxy(macro_data=macro)
+    algo = KISSIndependentProxy.from_registry("kiss_btc_proxy", macro_data=macro)
     result = algo.run(prices)
 
     # Convention A: close-t weights are held over the next close-to-close bar.
@@ -81,10 +81,11 @@ def main():
             "FinalWealth": float(wealth.iloc[-1]),
         }
 
-    print("MODEL=42 Macro KISS independent public-rule proxy")
+    print("MODEL=42 Macro KISS independent public-rule proxy (BTC-USD spot substituted for FBTC)")
     print(f"PERIOD={gross_daily.index[0].date()} to {gross_daily.index[-1].date()}")
     print(f"OBSERVATIONS={len(gross_daily)}")
-    print(f"ETF_COMMON_HISTORY_START={prices.index[0].date()}")
+    print(f"COMMON_HISTORY_START={prices.index[0].date()}")
+    print("BITCOIN_SERIES=BTC-USD (spot; not FBTC ETF)")
     print(f"AVG_DAILY_TURNOVER={turnover.mean():.6f}")
     print(f"TOTAL_TURNOVER={turnover.sum():.4f}")
     print(f"GROSS={metrics(gross_daily, gross_wealth)}")
