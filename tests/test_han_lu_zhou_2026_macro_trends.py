@@ -39,6 +39,22 @@ class TestHanLuZhouMacroTrends(unittest.TestCase):
         self.assertTrue(np.isfinite(r.loc[idx[-1], "forecast"]))
         self.assertEqual(r["forecast"].notna().sum(), 696)
 
+    def test_grouped_pcr_collapses_to_linear_combination_at_lag_one(self):
+        p = sample(50)
+        x = moving_average_features(p, 1)
+        linear = expanding_univariate_combination(x, p.y, 20)
+        pcr = expanding_grouped_pcr_combination(x, p.y, max_lag=1, n_components=1, first_oos_index=20)
+        pd.testing.assert_series_equal(linear.forecast.dropna(), pcr.forecast.dropna(), check_exact=False, atol=1e-10, rtol=1e-10)
+
+    def test_grouped_pcr_is_causal(self):
+        p = sample(60)
+        x = moving_average_features(p, 4)
+        a = expanding_grouped_pcr_combination(x, p.y, max_lag=4, first_oos_index=20)
+        q = p.copy()
+        q.iloc[45:, q.columns.get_loc("y")] += 10
+        b = expanding_grouped_pcr_combination(moving_average_features(q, 4), q.y, max_lag=4, first_oos_index=20)
+        pd.testing.assert_series_equal(a.forecast.loc[:p.index[44]], b.forecast.loc[:p.index[44]], check_exact=False, atol=1e-10, rtol=1e-10)
+
     def test_future_data_cannot_change_past_forecast(self):
         p=sample(); a=run_linear_trend_forecast(p,3,20)
         q=p.copy(); q.iloc[50:,q.columns.get_loc("y")]+=5
