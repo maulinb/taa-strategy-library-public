@@ -117,3 +117,31 @@ def test_parse_cashflow_price_fixed_width_txt_archive_and_deciles():
     np.testing.assert_allclose(got.iloc[1].to_numpy(), np.arange(11, 21) / 100)
     assert got.index[0] == pd.Timestamp("1951-07-31")
 
+
+
+def test_parse_32_portfolio_hierarchical_header_renames_duplicate_labels():
+    labels = ["Lo OP", "2", "3", "Hi OP"] * 8
+    values = list(range(1, 33))
+    text = (
+        "Average Value Weighted Returns -- Monthly\\n,"
+        + ",".join(labels)
+        + "\\n199007,"
+        + ",".join(map(str, values))
+        + "\\n"
+    )
+    payload = make_zip(text)
+
+    with pytest.raises(ValueError, match="duplicate column names"):
+        parse_archive(payload, 32, "199007", "international_32")
+
+    got = parse_archive(
+        payload,
+        32,
+        "199007",
+        "international_32",
+        rename_duplicate_columns=True,
+    )
+    assert got.shape == (1, 32)
+    assert got.columns.tolist() == [f"P{i:02d}" for i in range(1, 33)]
+    assert got.iloc[0, 0] == 0.01
+    assert got.iloc[0, -1] == 0.32
