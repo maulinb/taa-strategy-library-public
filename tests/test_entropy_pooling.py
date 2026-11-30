@@ -11,6 +11,7 @@ from research.sandbox.sandbox_strategy_entropy_pooling import (
     entropy_pooling_multiuser,
     pool_confidence,
     max_sharpe_weights,
+    mean_cvar_weights,
     posterior_moments,
 )
 
@@ -168,3 +169,21 @@ def test_dual_solver_handles_exact_expectation_equality():
     )
     assert posterior @ scenarios[:, 0] == pytest.approx(target, abs=2e-6)
     assert diag["kl_divergence"] > 0
+
+
+
+def test_mean_cvar_allocator_is_feasible_and_long_only():
+    scenarios = np.array([
+        [0.03, 0.01, 0.00],
+        [0.02, 0.01, 0.00],
+        [-0.08, 0.00, 0.01],
+        [0.01, 0.00, 0.00],
+        [-0.04, 0.01, 0.00],
+    ])
+    probabilities = np.array([0.20, 0.20, 0.20, 0.20, 0.20])
+    weights = mean_cvar_weights(
+        scenarios, probabilities, risk_aversion=2.0, alpha=0.80, max_weight=0.60
+    )
+    assert weights.sum() == pytest.approx(1.0)
+    assert np.all(weights >= -1e-9)
+    assert np.all(weights <= 0.60 + 1e-8)
