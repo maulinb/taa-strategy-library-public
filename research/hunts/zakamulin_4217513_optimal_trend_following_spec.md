@@ -38,3 +38,7 @@ Primary source: Valeriy Zakamulin and Javier Giner, “Optimal Trend Following R
 - Table 3 NB(q) fit: q=4 for both states; p=0.143 bull and p=0.192 bear.
 - Empirical training: January 1875–December 1974; U.S. OOS: January 1975–December 2020.
 - Theoretical model illustration: annualized bull/bear means +25%/-25%, annualized std 18%/18%, mean durations 28/14 months; ESMSM q=1..4.
+
+## Important replication caveat — duration likelihood support
+
+The current NB MLE correctly enforces the standard NB(q) support n >= q, so candidate shapes larger than the shortest observed spell are excluded. The paper's Table 2 reports minimum durations of 4 bull months and 5 bear months, yet Table 3 reports finite likelihoods for q=5 and q=6. That is not reconciled by the accessible text transcription. The implementation must not silently relax the NB support or fabricate likelihood values to force Table 3. The selected q=4 result is testable from the reported sample minima; exact Table 3 reproduction for q=5/6 needs clarification from the source PDF / author's duration convention.
