@@ -363,7 +363,13 @@ def backtest_dataset(
         }
     ).loc[OOS_START:OOS_END]
     strategy_total_returns = strategy_returns.add(rf.reindex(strategy_returns.index), axis=0)
+    # Table 8 reports Sharpe of the strategy's weighted excess-return stream;
+    # total-return volatility is retained as a separate sensitivity only.
     metrics = {
+        name: annualized_sharpe(strategy_returns[name])
+        for name in STRATEGIES
+    }
+    total_vol_metrics = {
         name: annualized_sharpe(strategy_returns[name], strategy_total_returns[name])
         for name in STRATEGIES
     }
@@ -390,6 +396,10 @@ def backtest_dataset(
         "asset_average_OPT_2state_sharpe": float(asset_average_sharpes["OPT_2state"]),
         "asset_average_DSM_4state_sharpe": float(asset_average_sharpes["DSM_4state"]),
         "asset_average_OPT_4state_sharpe": float(asset_average_sharpes["OPT_4state"]),
+        "TSM_2state_totalvol_sharpe": total_vol_metrics["TSM_2state"],
+        "OPT_2state_totalvol_sharpe": total_vol_metrics["OPT_2state"],
+        "DSM_4state_totalvol_sharpe": total_vol_metrics["DSM_4state"],
+        "OPT_4state_totalvol_sharpe": total_vol_metrics["OPT_4state"],
     }
     for metric in (
         "TSM_2state",
