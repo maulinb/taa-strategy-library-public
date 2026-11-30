@@ -13,6 +13,7 @@ from research.sandbox.sandbox_strategy_42macro_four_horsemen import (
     PILLARS,
     build_four_horsemen_dashboard,
 )
+
 DATA_DIR = os.path.join(ROOT, "data", "four_horsemen")
 
 

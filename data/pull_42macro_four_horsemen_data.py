@@ -48,7 +48,7 @@ def _request(url, attempts=3, timeout=120):
     request = urllib.request.Request(
         url,
         headers={
-            "User-Agent": "taa-strategy-library-public/1.0 research",
+            "User-Agent": "TAA Strategy Library public research (https://github.com/maulinb/taa-strategy-library-public)",
             "Accept": "text/csv,application/json,*/*",
         },
     )
