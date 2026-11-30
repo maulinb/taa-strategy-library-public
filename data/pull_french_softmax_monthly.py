@@ -32,18 +32,43 @@ WHITESPACE_MONTH_RE = re.compile(r"^\s*(\d{6})\s+(.+)$")
 # ten-decile columns by their published labels.
 DATASETS = {
     "size_10": ("french_softmax_size_10_vw_monthly.parquet", "Portfolios_Formed_on_ME_CSV.zip", 10, "192607"),
-    "book_to_market_10": ("french_softmax_beme_10_vw_monthly.parquet", "Portfolios_Formed_on_BE-ME_CSV.zip", 10, "192607"),
+    "book_to_market_10": (
+        "french_softmax_beme_10_vw_monthly.parquet",
+        "Portfolios_Formed_on_BE-ME_CSV.zip",
+        10,
+        "192607",
+    ),
     "size_beme_25": ("french_softmax_size_beme_25_vw_monthly.parquet", "25_Portfolios_5x5_CSV.zip", 25, "192607"),
-    "size_short_reversal_25": ("french_softmax_size_strev_25_vw_monthly.parquet", "25_Portfolios_ME_Prior_1_0_CSV.zip", 25, "192602"),
-    "size_long_reversal_25": ("french_softmax_size_ltrev_25_vw_monthly.parquet", "25_Portfolios_ME_Prior_60_13_CSV.zip", 25, "193101"),
+    "size_short_reversal_25": (
+        "french_softmax_size_strev_25_vw_monthly.parquet",
+        "25_Portfolios_ME_Prior_1_0_CSV.zip",
+        25,
+        "192602",
+    ),
+    "size_long_reversal_25": (
+        "french_softmax_size_ltrev_25_vw_monthly.parquet",
+        "25_Portfolios_ME_Prior_60_13_CSV.zip",
+        25,
+        "193101",
+    ),
     # French detail page: monthly returns begin July 1927 (annual returns 1928+).
     "dividend_yield_10": ("french_softmax_dp_10_vw_monthly.parquet", "Portfolios_Formed_on_D-P_CSV.zip", 10, "192707"),
     "earnings_price_10": ("french_softmax_ep_10_vw_monthly.parquet", "Portfolios_Formed_on_E-P_CSV.zip", 10, "195107"),
-    "cashflow_price_10": ("french_softmax_cfp_10_vw_monthly.parquet", "Portfolios_Formed_on_CF-P_TXT.zip", 10, "195107"),
+    "cashflow_price_10": (
+        "french_softmax_cfp_10_vw_monthly.parquet",
+        "Portfolios_Formed_on_CF-P_TXT.zip",
+        10,
+        "195107",
+    ),
     "net_share_issues_10": ("french_softmax_ni_10_vw_monthly.parquet", "Portfolios_Formed_on_NI_CSV.zip", 10, "196307"),
     "variance_10": ("french_softmax_var_10_vw_monthly.parquet", "Portfolios_Formed_on_VAR_CSV.zip", 10, "196307"),
     "beme_op_25": ("french_softmax_beme_op_25_vw_monthly.parquet", "25_Portfolios_BEME_OP_5x5_CSV.zip", 25, "196307"),
-    "beme_inv_25": ("french_softmax_beme_inv_25_vw_monthly.parquet", "25_Portfolios_BEME_INV_5x5_CSV.zip", 25, "196307"),
+    "beme_inv_25": (
+        "french_softmax_beme_inv_25_vw_monthly.parquet",
+        "25_Portfolios_BEME_INV_5x5_CSV.zip",
+        25,
+        "196307",
+    ),
 }
 
 DECILE_ALIASES = [
@@ -107,11 +132,7 @@ def parse_archive(
         lines = lines[start + 1 :]
 
     header_idx = next(
-        (
-            i
-            for i, line in enumerate(lines)
-            if line.strip() and line.lstrip().startswith(",")
-        ),
+        (i for i, line in enumerate(lines) if line.strip() and line.lstrip().startswith(",")),
         None,
     )
     whitespace_header = False
@@ -141,16 +162,9 @@ def parse_archive(
         # candidate header with the exact expected first month to avoid
         # mistaking descriptive text or an annual/equal-weighted section.
         for i, line in enumerate(lines[:-1]):
-            if (
-                not line.strip()
-                or MONTH_RE.match(line)
-                or WHITESPACE_MONTH_RE.match(line)
-                or "," in line
-            ):
+            if not line.strip() or MONTH_RE.match(line) or WHITESPACE_MONTH_RE.match(line) or "," in line:
                 continue
-            header_cells = [
-                cell.strip() for cell in re.split(r"\s{2,}", line.strip())
-            ]
+            header_cells = [cell.strip() for cell in re.split(r"\s{2,}", line.strip())]
             if len(header_cells) < n_portfolios:
                 continue
             next_data = next(
@@ -168,14 +182,9 @@ def parse_archive(
 
     if header_idx is None:
         preview = "\n".join(lines[:35])
-        raise RuntimeError(
-            f"{name}: monthly value-weighted header not found; archive preview:\n{preview}"
-        )
+        raise RuntimeError(f"{name}: monthly value-weighted header not found; archive preview:\n{preview}")
     if whitespace_header:
-        header = [
-            cell.strip()
-            for cell in re.split(r"\s{2,}", lines[header_idx].strip())
-        ]
+        header = [cell.strip() for cell in re.split(r"\s{2,}", lines[header_idx].strip())]
     else:
         header = [x.strip() for x in lines[header_idx].split(",")[1:]]
     while header and not header[-1]:
@@ -186,15 +195,10 @@ def parse_archive(
     # combine several sorts; always extract the ten deciles by label, not position.
     normalized_header = {value.strip().casefold(): i for i, value in enumerate(header)}
     if n_portfolios == 10 and all(
-        any(alias.casefold() in normalized_header for alias in aliases)
-        for aliases in DECILE_ALIASES
+        any(alias.casefold() in normalized_header for alias in aliases) for aliases in DECILE_ALIASES
     ):
         positions = [
-            next(
-                normalized_header[alias.casefold()]
-                for alias in aliases
-                if alias.casefold() in normalized_header
-            )
+            next(normalized_header[alias.casefold()] for alias in aliases if alias.casefold() in normalized_header)
             for aliases in DECILE_ALIASES
         ]
         columns = DECILES
@@ -209,8 +213,7 @@ def parse_archive(
             if any(label.casefold().endswith(bucket.casefold()) for bucket in ni_quintiles)
         ]
         bucket_counts = {
-            bucket: sum(header[i].casefold().endswith(bucket.casefold()) for i in positions)
-            for bucket in ni_quintiles
+            bucket: sum(header[i].casefold().endswith(bucket.casefold()) for i in positions) for bucket in ni_quintiles
         }
         if len(positions) != 25 or any(count != 5 for count in bucket_counts.values()):
             raise RuntimeError(
