@@ -7,6 +7,8 @@ import pytest
 from research.sandbox.sandbox_strategy_entropy_pooling import (
     EntropyPooling,
     entropy_pooling,
+    entropy_pooling_views,
+    pool_confidence,
     max_sharpe_weights,
     posterior_moments,
 )
@@ -88,3 +90,47 @@ def test_strategy_rebalances_only_at_actual_month_end():
     changed = algo.step(month_end.iloc[-1], last, month_end)
     assert changed.sum() == pytest.approx(1.0, abs=1e-6)
     assert np.all(changed.to_numpy() >= -1e-9)
+
+
+
+def test_dual_solver_handles_nonlinear_views_and_two_sided_bounds():
+    # The first view is nonlinear in the underlying return scenario.
+    scenarios = np.array([[-0.20], [-0.10], [0.00], [0.10], [0.20]])
+    view_panel = np.column_stack([scenarios[:, 0] ** 2, np.abs(scenarios[:, 0])])
+    posterior, diag = entropy_pooling_views(
+        view_panel,
+        lower=np.array([0.018, 0.08]),
+        upper=np.array([0.030, 0.12]),
+    )
+    posterior_views = posterior @ view_panel
+    assert np.all(posterior_views >= np.array([0.018, 0.08]) - 2e-6)
+    assert np.all(posterior_views <= np.array([0.030, 0.12]) + 2e-6)
+    assert diag["dual_dimension"] == 4
+    assert posterior.sum() == pytest.approx(1.0)
+
+
+def test_entropy_pooling_confidence_is_opinion_pooling():
+    scenarios = np.array([[-0.2], [-0.1], [0.0], [0.1], [0.2]])
+    prior = np.full(5, 0.2)
+    full, _ = entropy_pooling(
+        scenarios, prior=prior, view_matrix=np.array([1.0]), view_lower=np.array([0.05])
+    )
+    half, _ = entropy_pooling(
+        scenarios, prior=prior, view_matrix=np.array([1.0]),
+        view_lower=np.array([0.05]), confidence=0.5,
+    )
+    assert np.allclose(half, pool_confidence(prior, full, 0.5))
+    assert np.allclose(pool_confidence(prior, full, 0.0), prior)
+    assert np.allclose(pool_confidence(prior, full, 1.0), full)
+
+
+def test_dual_dimension_depends_on_views_not_scenario_count():
+    rng = np.random.default_rng(17)
+    scenarios = rng.normal(size=(2000, 8))
+    views = np.column_stack([scenarios[:, 0] + scenarios[:, 1], np.abs(scenarios[:, 2])])
+    posterior, diag = entropy_pooling_views(
+        views, lower=np.array([0.15, 0.8]), upper=np.array([np.inf, 1.0])
+    )
+    assert posterior.shape == (2000,)
+    assert diag["dual_dimension"] == 3
+    assert np.allclose(posterior.sum(), 1.0)
