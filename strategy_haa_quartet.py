@@ -13,8 +13,8 @@ SOURCE:
   Status: RULE REPLICATION WITH LIVE-ETF-ONLY HISTORY. No synthetic
   pre-inception history is generated. The common live history begins
   only after all four holdings, TIP and BIL have usable prices.
-  Local transaction-cost assumption: 10 bps one-way turnover fee;
-  this is an explicit implementation assumption, not a verified
+  Transaction costs are optional and default to zero. Pass fee=0.001
+  for a 10 bps one-way turnover assumption; this is not a verified
   source-specific fee setting. No performance claim is made here.
 
 ALGORITHM:
@@ -100,7 +100,7 @@ class HAAQuartet(Algo):
     PRICE_TYPE = "absolute"
     SIGNAL_ASSETS = ("TIP",)
     DEFENSIVE_ASSET = "BIL"
-    TURNOVER_FEE = 0.001  # Explicit local assumption: 10 bps one-way.
+    DEFAULT_TURNOVER_FEE = 0.0  # Fees are opt-in; pass 0.001 for 10 bps one-way.
 
     @classmethod
     def from_registry(cls, mode="haa_quartet", **kwargs):
@@ -109,7 +109,7 @@ class HAAQuartet(Algo):
             raise ValueError(f"Unknown HAA Quartet mode: {mode}")
         return cls(mode=key, config=HAA_QUARTET_MODE_REGISTRY[key].copy(), **kwargs)
 
-    def __init__(self, mode="haa_quartet", config=None, **kwargs):
+    def __init__(self, mode="haa_quartet", config=None, fee=DEFAULT_TURNOVER_FEE, **kwargs):
         if config is None:
             if mode not in HAA_QUARTET_MODE_REGISTRY:
                 raise ValueError(f"Unknown HAA Quartet mode: {mode}")
@@ -117,6 +117,11 @@ class HAAQuartet(Algo):
         super().__init__(min_history_months=12, **kwargs)
         self.mode = mode
         self.config = config
+        self.fee = self.DEFAULT_TURNOVER_FEE if fee is None else fee
+        if not isinstance(self.fee, (int, float, pd.Series, dict)):
+            raise TypeError("fee must be a scalar, per-asset Series/dict, or None")
+        if isinstance(self.fee, (int, float)) and self.fee < 0:
+            raise ValueError("fee must be non-negative")
         self.holding_assets = list(config["holding_assets"])
         self.risk_on_weights = dict(config["risk_on_weights"])
         self.defensive_asset = config["defensive_asset"]
@@ -183,7 +188,8 @@ class HAAQuartet(Algo):
             raise RuntimeError("Unexpected NaN allocation after the first valid signal.")
         X = px.pct_change(fill_method=None).add(1.0).fillna(1.0)
         result = AlgoResult(X, B, initial_wealth=initial_wealth)
-        result.fee = self.TURNOVER_FEE
+        if self.fee is not None:
+            result.fee = self.fee
         return result
 
     def run(self, S, n_jobs=1, log_progress=True):
