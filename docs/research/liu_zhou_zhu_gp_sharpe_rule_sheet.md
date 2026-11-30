@@ -100,3 +100,37 @@ current 2026 SSRN revision uses identical preprocessing. The primary source
 for the accessible spread-GP specification is Liu, Zhou & Zhu, SSRN 3726609;
 the accessible November 2020 PDF states the share-code and $5 filters, 15
 characteristics, and 1945-2019 sample.
+
+
+## S&P 500 data proxy (2026-11-30; exploratory, not CRSP)
+
+A separate proxy builder now exists at
+`research/sandbox/prepare_liu_zhou_zhu_sp500_proxy_panel.py`. It joins:
+
+- FMP split-adjusted OHLCV closes for price/MA signals (tracked coverage
+  2015-01-02 to 2026-10-09; 786 tickers in the panel);
+- Yahoo auto-adjusted total-return closes for current S&P 500 constituents
+  (1995-01-03 onward) and removed constituents (2015 onward);
+- FMP PIT weighted-average diluted shares (monthly 2015-01 through
+  2026-10), lagged one full month to avoid using month-end fundamentals
+  that might have been accepted after the final trading date;
+- historical S&P 500 membership spells (1,177 ticker spells, from 1996).
+
+Because the raw daily OHLCV price history begins in 2015 and the model needs
+1000 daily sessions plus 60 months of return history, complete proxy
+formation rows begin around 2020. This allows a short train/validation/OOS
+feasibility experiment, not a 1945-2019 paper replication.
+
+The runner `research/sandbox/run_liu_zhou_zhu_sp500_proxy.py` uses a reduced
+GP setup (Pop=100, Gen=10, two independent runs) and splits 2020-2022 train,
+2023-2024 validation, and 2025-2026 OOS. It reports spread mean, annualized
+Sharpe, compounded spread-wealth CAGR, and drawdown. Those CAGR/drawdown
+figures are descriptive for a long-short spread and are not a fully funded
+investable-portfolio CAGR/MaxDD.
+
+Important limitations: this is an S&P 500 subset, not the full CRSP universe;
+FMP diluted shares are not CRSP shares outstanding; Yahoo/FMP price sources
+are mixed; and Yahoo historical total-return closes do not guarantee exact
+CRSP delisting-return treatment. No proxy result should be labeled a paper
+replication or used to replace the licensed-CRSP result. The focused CI suite
+and proxy workflow must pass before using its output.
