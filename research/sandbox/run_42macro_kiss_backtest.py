@@ -143,6 +143,11 @@ def main():
     print(f"FEE_BPS={args.fee_bps:g}")
     print(f"GROSS={metrics(gross_daily, gross_wealth)}")
     print(f"NET_{args.fee_bps:g}BP={metrics(net_daily, net_wealth)}")
+    # One-pass fee sensitivity: same signals and trades, varying only cost.
+    for fee_bps in (0.0, 5.0, 10.0, 25.0, 50.0):
+        fee_daily = gross_daily - (fee_bps / 10000.0) * turnover
+        fee_wealth = (1.0 + fee_daily).cumprod()
+        print(f"FEE_SENSITIVITY_{fee_bps:g}BP={metrics(fee_daily, fee_wealth)}")
 
     # Buy-and-hold benchmarks on the exact same common-history dates.
     aligned_returns = asset_returns.reindex(gross_daily.index).fillna(0.0)
