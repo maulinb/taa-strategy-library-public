@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-from research.sandbox.zakamulin_7318318_cost_validation import drift_aware_one_way_turnover
+from research.sandbox.zakamulin_7318318_cost_validation import drift_aware_one_way_turnover, _metrics
 
 
 def test_turnover_uses_prior_holdings_after_return_drift():
@@ -32,3 +32,13 @@ def test_turnover_rejects_misaligned_inputs():
     except ValueError:
         return
     raise AssertionError("Expected alignment validation to fail")
+
+
+
+def test_cost_validation_sharpe_uses_total_return_volatility():
+    index = pd.date_range("2020-01-31", periods=4, freq="ME")
+    total = pd.Series([0.02, -0.01, 0.03, 0.00], index=index)
+    rf = pd.Series([0.001, 0.001, 0.001, 0.001], index=index)
+    result = _metrics(total, rf)
+    expected = (total - rf).mean() * 12.0 / (total.std(ddof=1) * np.sqrt(12.0))
+    assert np.isclose(result["Sharpe"], expected)
