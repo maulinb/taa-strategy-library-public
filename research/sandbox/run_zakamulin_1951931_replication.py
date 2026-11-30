@@ -12,6 +12,7 @@ if str(ROOT) not in sys.path:
 
 import numpy as np
 import pandas as pd
+from scipy.stats import t as student_t
 
 from data.ensure_cache import ensure_cache
 from research.sandbox.zakamulin_size_premium_forecast import (
@@ -90,6 +91,8 @@ def load_monthly_sources() -> tuple[pd.Series, pd.DataFrame, pd.DataFrame, pd.Se
     macro["YLD"] = dividend_yield
     macro["HML"] = ff3["HML"]
     macro["MOM"] = mom[mom_column]
+    macro["MARKET_EXCESS"] = ff3["Mkt-RF"]
+    macro["SMB_FACTOR"] = ff3["SMB"]
     macro["DEF"] = fred["BAA"] - fred["AAA"]
     macro["TBL"] = rf
     # Shiller's long-term government bond rate is used as the long-yield
@@ -114,6 +117,41 @@ def build_predictor_panel(
     return predictors.loc[SAMPLE_START:SAMPLE_END]
 
 
+def _initial_training_observation_requirement(
+    predictors: pd.DataFrame,
+    target: pd.Series,
+    initial_window: int,
+) -> tuple[int, list[str], list[str]]:
+    """Allow only the known first-month MOM boundary gap in the initial window."""
+    initial = predictors.iloc[:initial_window]
+    initial_target = target.reindex(initial.index)
+    if len(initial) != initial_window:
+        raise ValueError(
+            f"Need {initial_window} calendar months for the initial estimation window."
+        )
+    complete = initial.notna().all(axis=1) & initial_target.notna()
+    if complete.all():
+        return initial_window, [], []
+
+    missing_dates = initial.index[~complete]
+    missing_predictors = initial.columns[initial.isna().any(axis=0)].tolist()
+    is_known_mom_boundary_gap = (
+        len(missing_dates) == 1
+        and missing_dates[0] == initial.index[0]
+        and initial.isna().sum().sum() == 1
+        and missing_predictors == ["MOM"]
+        and initial_target.notna().all()
+    )
+    if is_known_mom_boundary_gap:
+        return initial_window - 1, [str(missing_dates[0].date())], missing_predictors
+
+    raise ValueError(
+        "Initial estimation window has unexpected missing data; refusing to "
+        f"silently shorten it. Missing dates={list(missing_dates)}, "
+        f"predictors={missing_predictors}."
+    )
+
+
 def forecast_diagnostics(forecasts: pd.DataFrame) -> pd.DataFrame:
     frame = forecasts.dropna(
         subset=["forecast_smb", "historical_mean_forecast", "actual_smb"]
@@ -124,6 +162,14 @@ def forecast_diagnostics(forecasts: pd.DataFrame) -> pd.DataFrame:
     msfe_historical = float(np.mean(np.square(historical_error)))
     variance = float(
         ((frame["actual_smb"] - frame["actual_smb"].mean()) ** 2).sum()
+    )
+    positive_actual = frame["actual_smb"] > 0.0
+    negative_actual = ~positive_actual
+    hm_statistic = (
+        float((frame.loc[positive_actual, "forecast_smb"] > 0.0).mean())
+        + float((frame.loc[negative_actual, "forecast_smb"] <= 0.0).mean())
+        if positive_actual.any() and negative_actual.any()
+        else np.nan
     )
     return pd.DataFrame(
         [
@@ -137,6 +183,7 @@ def forecast_diagnostics(forecasts: pd.DataFrame) -> pd.DataFrame:
                 "directional_accuracy": float(
                     np.mean(np.sign(frame["forecast_smb"]) == np.sign(frame["actual_smb"]))
                 ),
+                "henriksson_merton_hm_s": hm_statistic,
                 "msfe_predictive": msfe_predictive,
                 "msfe_historical_mean": msfe_historical,
                 "msfe_ratio_restricted_to_unrestricted": (
@@ -181,6 +228,11 @@ def _performance_row(
         "annualized_mean_return": float(returns.mean() * 12.0 * 100.0),
         "annualized_excess_return": float(excess.mean() * 12.0 * 100.0),
         "annualized_volatility": volatility * 100.0,
+        "monthly_sharpe": (
+            float(excess.mean() / excess.std(ddof=1))
+            if excess.std(ddof=1) > 0.0
+            else float("nan")
+        ),
         "annualized_sharpe": (
             float(excess.mean() * np.sqrt(12.0) / excess.std(ddof=1))
             if excess.std(ddof=1) > 0.0
@@ -192,7 +244,99 @@ def _performance_row(
     }
 
 
+def _ols_coefficient_metrics(
+    target: pd.Series,
+    features: pd.DataFrame | np.ndarray,
+    coefficient_index: int,
+) -> tuple[float, float, float]:
+    """Return an OLS coefficient, conventional t-statistic, and two-sided p-value."""
+    y = np.asarray(target, dtype=float)
+    x = np.asarray(features, dtype=float)
+    if x.ndim == 1:
+        x = x.reshape(-1, 1)
+    design = np.column_stack([np.ones(len(y)), x])
+    if len(y) <= design.shape[1]:
+        return np.nan, np.nan, np.nan
+    coefficients, _, rank, _ = np.linalg.lstsq(design, y, rcond=None)
+    if rank < design.shape[1]:
+        return np.nan, np.nan, np.nan
+    residuals = y - design @ coefficients
+    degrees_freedom = len(y) - design.shape[1]
+    variance = float(residuals @ residuals) / degrees_freedom
+    covariance = variance * np.linalg.inv(design.T @ design)
+    standard_error = float(np.sqrt(max(covariance[coefficient_index, coefficient_index], 0.0)))
+    if standard_error <= 0.0:
+        return float(coefficients[coefficient_index]), np.nan, np.nan
+    statistic = float(coefficients[coefficient_index] / standard_error)
+    p_value = float(2.0 * student_t.sf(abs(statistic), degrees_freedom))
+    return float(coefficients[coefficient_index]), statistic, p_value
+
+
+def _paper_performance_metrics(
+    portfolio_returns: pd.Series,
+    risk_free: pd.Series,
+    market_excess: pd.Series,
+    smb_factor: pd.Series,
+    hml_factor: pd.Series,
+    momentum_factor: pd.Series,
+    *,
+    portfolio: str,
+    period: str,
+    start: str,
+) -> dict[str, float | int | str]:
+    """Reproduce the paper's monthly Sharpe, CAPM/FF/FFC alpha, and TM gamma."""
+    frame = pd.concat(
+        [
+            portfolio_returns.rename("portfolio"),
+            risk_free.rename("rf"),
+            market_excess.rename("market"),
+            smb_factor.rename("smb"),
+            hml_factor.rename("hml"),
+            momentum_factor.rename("mom"),
+        ],
+        axis=1,
+    ).loc[start:SAMPLE_END].dropna()
+    excess = frame["portfolio"] - frame["rf"]
+    market = frame["market"]
+    capm_alpha, capm_t, capm_p = _ols_coefficient_metrics(
+        excess, market, 0
+    )
+    ff_alpha, ff_t, ff_p = _ols_coefficient_metrics(
+        excess, frame[["market", "smb", "hml"]], 0
+    )
+    ffc_alpha, ffc_t, ffc_p = _ols_coefficient_metrics(
+        excess, frame[["market", "smb", "hml", "mom"]], 0
+    )
+    tm_features = np.column_stack([market.to_numpy(), np.square(market.to_numpy())])
+    tm_gamma, tm_t, tm_p = _ols_coefficient_metrics(
+        excess, tm_features, 2
+    )
+    return {
+        "period": period,
+        "portfolio": portfolio,
+        "observations": int(len(frame)),
+        "monthly_sharpe": (
+            float(excess.mean() / excess.std(ddof=1))
+            if len(excess) > 1 and excess.std(ddof=1) > 0.0
+            else np.nan
+        ),
+        "capm_alpha_pct_per_month": capm_alpha,
+        "capm_t_stat": capm_t,
+        "capm_p_value": capm_p,
+        "ff_alpha_pct_per_month": ff_alpha,
+        "ff_t_stat": ff_t,
+        "ff_p_value": ff_p,
+        "ffc_alpha_pct_per_month": ffc_alpha,
+        "ffc_t_stat": ffc_t,
+        "ffc_p_value": ffc_p,
+        "tm_gamma": tm_gamma,
+        "tm_t_stat": tm_t,
+        "tm_p_value": tm_p,
+    }
+
+
 def run_replication() -> tuple[
+    pd.DataFrame,
     pd.DataFrame,
     pd.DataFrame,
     pd.DataFrame,
@@ -203,10 +347,16 @@ def run_replication() -> tuple[
     smb, raw_predictors, size_deciles, rf = load_monthly_sources()
     predictors = build_predictor_panel(smb, raw_predictors)
     target = smb.reindex(predictors.index)
+    minimum_training, missing_dates, missing_predictors = (
+        _initial_training_observation_requirement(
+            predictors, target, INITIAL_ESTIMATION_MONTHS
+        )
+    )
     forecasts = recursive_aic_forecasts(
         predictors,
         target,
         initial_window=INITIAL_ESTIMATION_MONTHS,
+        min_train_observations=minimum_training,
     )
     gross_active, net_active, switch_costs = active_size_decile_backtest(
         forecasts,
@@ -244,11 +394,51 @@ def run_replication() -> tuple[
     model_frequency["predictor_count"] = model_frequency["selected_predictors"].map(
         lambda value: 0 if not value else len(str(value).split(","))
     )
+    paper_metrics = []
+    market_excess = raw_predictors["MARKET_EXCESS"]
+    smb_factor = raw_predictors["SMB_FACTOR"]
+    hml_factor = raw_predictors["HML"]
+    momentum_factor = raw_predictors["MOM"]
+    periods = (("1947-2010", OOS_START), ("1976-2010", "1976-01-31"))
+    for period, start in periods:
+        for name in gross_active.columns:
+            paper_metrics.append(
+                _paper_performance_metrics(
+                    gross_active[name],
+                    rf,
+                    market_excess,
+                    smb_factor,
+                    hml_factor,
+                    momentum_factor,
+                    portfolio=name.replace("_switch", "-S10"),
+                    period=period,
+                    start=start,
+                )
+            )
+        for name in [f"S{i}" for i in range(1, 6)] + ["S10"]:
+            paper_metrics.append(
+                _paper_performance_metrics(
+                    size_deciles[name],
+                    rf,
+                    market_excess,
+                    smb_factor,
+                    hml_factor,
+                    momentum_factor,
+                    portfolio=name,
+                    period=period,
+                    start=start,
+                )
+            )
+    paper_metrics_frame = pd.DataFrame(paper_metrics)
     audit = pd.DataFrame(
         [
             {
                 "sample_start": SAMPLE_START,
                 "sample_end": SAMPLE_END,
+                "initial_calendar_months": INITIAL_ESTIMATION_MONTHS,
+                "initial_complete_observations": minimum_training,
+                "initial_missing_dates": ";".join(missing_dates),
+                "initial_missing_predictors": ";".join(missing_predictors),
                 "first_oos_forecast": str(forecasts.index[0].date()),
                 "last_oos_forecast": str(forecasts.index[-1].date()),
                 "predictor_count": len(PAPER_PREDICTORS),
@@ -273,6 +463,7 @@ def run_replication() -> tuple[
         net_active,
         switch_costs,
         performance_frame,
+        paper_metrics_frame,
         pd.concat(
             [
                 audit.assign(record_type="source_audit"),
@@ -286,12 +477,24 @@ def run_replication() -> tuple[
 
 def main() -> None:
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    forecasts, gross_active, net_active, switch_costs, performance, audit = run_replication()
+    (
+        forecasts,
+        gross_active,
+        net_active,
+        switch_costs,
+        performance,
+        paper_metrics,
+        audit,
+    ) = run_replication()
     forecasts.to_csv(RESULTS_DIR / "zakamulin_1951931_smb_forecasts.csv")
     gross_active.to_csv(RESULTS_DIR / "zakamulin_1951931_active_returns.csv")
     net_active.to_csv(RESULTS_DIR / "zakamulin_1951931_active_returns_net.csv")
     switch_costs.to_csv(RESULTS_DIR / "zakamulin_1951931_active_switch_costs.csv")
     performance.to_csv(RESULTS_DIR / "zakamulin_1951931_active_performance.csv", index=False)
+    paper_metrics.to_csv(
+        RESULTS_DIR / "zakamulin_1951931_paper_table_5_6_metrics.csv",
+        index=False,
+    )
     audit.to_csv(RESULTS_DIR / "zakamulin_1951931_predictor_audit.csv", index=False)
     forecasts["selected_predictors"].value_counts().rename_axis(
         "selected_predictors"
@@ -304,6 +507,12 @@ def main() -> None:
     )
     print("Gross and 0.5% round-trip-cost active size-decile portfolio results")
     print(performance.to_string(index=False, float_format=lambda value: f"{value:.4f}"))
+    print("Paper Table 5/6 monthly regression metrics (gross, 1947-2010 and 1976-2010)")
+    print(
+        paper_metrics.to_string(
+            index=False, float_format=lambda value: f"{value:.4f}"
+        )
+    )
 
 
 if __name__ == "__main__":
