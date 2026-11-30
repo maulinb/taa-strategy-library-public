@@ -207,3 +207,29 @@ def load_and_build(
         risk_free_monthly_percent=factors["RF"],
     )
 
+
+
+def make_daily_excess_return_panel(
+    current_total_return_close: pd.DataFrame,
+    removed_total_return_close: pd.DataFrame,
+    daily_rf_percent: pd.Series,
+) -> pd.DataFrame:
+    """Combine current/removed adjusted closes and subtract daily French RF."""
+    current = _normalise_wide(current_total_return_close)
+    removed = _normalise_wide(removed_total_return_close)
+    prices = pd.concat([current, removed], axis=1)
+    prices = prices.T.groupby(level=0, sort=False).first().T.sort_index()
+    daily_returns = prices.pct_change(fill_method=None)
+    rf = pd.to_numeric(daily_rf_percent, errors="coerce").copy()
+    rf.index = pd.to_datetime(rf.index).tz_localize(None)
+    rf = rf / 100.0
+    return daily_returns.sub(rf.reindex(daily_returns.index), axis=0)
+
+
+def load_daily_excess_returns(data_dir: str | Path = "data") -> pd.DataFrame:
+    """Load daily total-return prices and French daily RF for ER=Sigma*w."""
+    data_dir = Path(data_dir)
+    current = pd.read_parquet(data_dir / "sp500_prices.parquet")
+    removed = pd.read_parquet(data_dir / "sp500_removed_prices.parquet")
+    factors = pd.read_parquet(data_dir / "french_ff3_daily.parquet")
+    return make_daily_excess_return_panel(current, removed, factors["RF"])
