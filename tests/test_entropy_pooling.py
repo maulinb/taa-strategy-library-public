@@ -377,3 +377,26 @@ def test_no_view_wrapper_rejects_invalid_scenarios_and_priors():
         entropy_pooling(np.ones((2, 2)))
     with pytest.raises(ValueError, match="prior"):
         entropy_pooling(np.ones((4, 2)), prior=np.zeros(4))
+
+def test_monte_carlo_mean_view_converges_to_normal_closed_form():
+    from research.sandbox.sandbox_strategy_entropy_pooling import (
+        normal_linear_mean_posterior,
+    )
+
+    rng = np.random.default_rng(20261130)
+    mean = np.array([0.03, 0.01])
+    covariance = np.array([[0.04, 0.012], [0.012, 0.025]])
+    view = np.array([[1.0, 0.0]])
+    target = np.array([0.06])
+    analytical_mean, _ = normal_linear_mean_posterior(mean, covariance, view, target)
+
+    scenarios = rng.multivariate_normal(mean, covariance, size=50000)
+    posterior, diagnostics = entropy_pooling_views(
+        scenarios @ view.T,
+        lower=target,
+        upper=target,
+    )
+    monte_carlo_mean = posterior @ scenarios
+    assert diagnostics["success"]
+    assert np.allclose(monte_carlo_mean, analytical_mean, atol=0.012)
+    assert monte_carlo_mean[0] == pytest.approx(target[0], abs=2e-6)
