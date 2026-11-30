@@ -316,3 +316,23 @@ Interpretation: results vary meaningfully but do not collapse when moving away f
 A follow-on run adds chronological descriptive subperiod diagnostics (2018–2022 and 2023–2026) for every grid point. Those splits are useful stability checks but are not a genuine untouched holdout because the research design and grid were already informed by the full sample. A truly prospective holdout or frozen walk-forward protocol is still required before promotion.
 
 Validation: the focused backtest workflow passed all 26 synthetic tests and completed all 16 variants. BTC-USD spot is still used as the BTC sleeve proxy; the macro panel is still current-vintage INDPRO/CPIAUCSL with conservative one-month lags. No result here establishes replication of 42 Macro's proprietary signals.
+
+
+### Chronological subperiod diagnostics (same 10 bp cost)
+
+The follow-on run [46471547274](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46471547274) completed successfully with all 26 focused tests passing and printed both subperiods for all 16 grid variants. The two windows are 2018-06-26 through 2022-12-30 (1,138 daily observations) and 2023-01-03 through 2026-11-30 (981 observations); metrics below compound returns from 1.0 at each subperiod start.
+
+| Momentum / trend | 2018–2022 CAGR | 2018–2022 MaxDD | 2023–2026 CAGR | 2023–2026 MaxDD |
+|---|---:|---:|---:|---:|
+| 3 / 10 | 8.80% | -8.46% | 14.55% | -7.74% |
+| 3 / 12 | 8.58% | -7.02% | 14.55% | -7.87% |
+| 6 / 10 (baseline) | 7.91% | -9.61% | 15.20% | -7.74% |
+| 6 / 12 | 8.95% | -9.14% | 15.27% | -8.42% |
+| 9 / 10 | 9.12% | -9.26% | 14.80% | -8.42% |
+| 9 / 12 | 11.46% | -10.20% | 14.62% | -11.40% |
+| 12 / 10 | 8.15% | -9.26% | 15.51% | -8.42% |
+| 12 / 12 | 10.36% | -10.20% | 15.31% | -11.40% |
+
+The most important stability observation is that **every tested parameter pair had a higher CAGR in 2023–2026 than in 2018–2022**. The relative ranking changes: 9/12 and 12/12 lead in the earlier segment but carry deeper drawdowns, while 6/10 and several other pairs are competitive in the later segment. This cautions against reading the full-period CAGR ranking as a stable parameter hierarchy. These are chronological descriptive slices, not a clean untouched holdout; the same 2018–2026 history informed the research. A genuine prospective test still requires freezing all choices and running forward without retuning.
+
+The split diagnostics are now in the runner; the focused workflow succeeded on commit `c17f2a4`. The runner formatting was subsequently corrected in commit `63a66a2`, with its own backtest and code-quality workflows pending at the time of this note.
