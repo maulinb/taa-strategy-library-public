@@ -103,8 +103,8 @@ def pull_bis_cbta():
     selected = selected[selected["iso2"].isin(G6_BIS)]
     dimension_filters = {
         "comp_method": {"B"},
-        "unit_measure": {"XDC"},
-        "currency": {"USD"},
+        "unit_measure": {"USD"},
+        "currency": {"_Z"},
         "transformation": {"B"},
     }
     for column, allowed in dimension_filters.items():
