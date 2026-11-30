@@ -140,6 +140,19 @@ def drawdown_convention_audit(
     }
 
 
+def oos_equity_window(
+    equity: pd.Series,
+    oos_start: str = OOS_START,
+    oos_end: str = OOS_END,
+) -> pd.Series:
+    """Keep the pre-OOS anchor month and clip wealth strictly at OOS_END."""
+    periods = equity.index.to_period("M")
+    anchor_month = pd.Timestamp(oos_start).to_period("M") - 1
+    end_month = pd.Timestamp(oos_end).to_period("M")
+    return equity.loc[(periods >= anchor_month) & (periods <= end_month)]
+
+
+
 def market_state_features(market_excess: pd.Series) -> pd.DataFrame:
     """Return the paper's three winsorized, trailing-standardized state variables."""
     r = market_excess.astype(float).sort_index()
@@ -397,10 +410,7 @@ def main():
             oos_returns = result.r.loc[OOS_START:OOS_END] - 1.0
             oos_rf = rf.reindex(oos_returns.index)
             excess_returns = oos_returns - oos_rf
-            anchor_month = pd.Timestamp(OOS_START).to_period("M") - 1
-            equity_window = result.equity.loc[
-                result.equity.index.to_period("M") >= anchor_month
-            ]
+            equity_window = oos_equity_window(result.equity)
             stats = monthly_stats_v2(equity_window)
             oos_start = equity_window.index[1] if len(equity_window) > 1 else equity_window.index[0]
             annualized_mean_excess = float(excess_returns.mean() * 12.0)
@@ -435,10 +445,7 @@ def main():
         passive_returns = industries.mean(axis=1).loc[OOS_START:OOS_END]
         passive_excess = passive_returns - rf.reindex(passive_returns.index)
         passive_equity_all = (1.0 + industries.mean(axis=1)).cumprod()
-        anchor_month = pd.Timestamp(OOS_START).to_period("M") - 1
-        passive_equity = passive_equity_all.loc[
-            passive_equity_all.index.to_period("M") >= anchor_month
-        ]
+        passive_equity = oos_equity_window(passive_equity_all)
         passive = monthly_stats_v2(passive_equity)
         passive_oos_start = passive_equity.index[1] if len(passive_equity) > 1 else passive_equity.index[0]
         passive_mean_excess = float(passive_excess.mean() * 12.0)
