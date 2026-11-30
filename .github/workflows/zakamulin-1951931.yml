@@ -36,6 +36,7 @@ jobs:
       - name: Build/reuse exact monthly French panels and run the OOS backtest
         env:
           PYTHONUNBUFFERED: "1"
+          TAA_OFFLINE: "0"
         run: python research/sandbox/run_zakamulin_1951931_replication.py
       - name: Upload forecast, source-audit, and gross/net performance results
         uses: actions/upload-artifact@v4
