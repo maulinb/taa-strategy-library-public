@@ -85,7 +85,11 @@ import numpy as np
 import pandas as pd
 from algo import Algo
 from result import AlgoResult
-from research.sandbox.wassdro_bcz_core import calibrate_bcz_rwpi, solve_bcz_weights
+from research.sandbox.wassdro_bcz_core import (
+    calibrate_bcz_rwpi,
+    select_top_momentum_assets,
+    solve_bcz_weights,
+)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
@@ -112,6 +116,17 @@ WASSDRO_BCZ_MODE_REGISTRY = {
         "label": "BCZ Theorem 1 with 95% plug-in RWPI calibration",
         "tickers": {"universe": ["SPY", "EFA", "EEM", "VNQ", "GLD", "DBC", "TLT", "IEF"]},
         "params": {"lookback_months": 120, "target_return": 0.10, "confidence": 0.95, "calibrate_rwpi": True},
+    },
+    "bcz_l2_rwpi_top4_95": {
+        "label": "BCZ RWPI 95% calibrated, top-4 trailing 12-month momentum universe",
+        "tickers": {"universe": ["SPY", "EFA", "EEM", "VNQ", "GLD", "DBC", "TLT", "IEF"]},
+        "params": {
+            "lookback_months": 120,
+            "target_return": 0.10,
+            "confidence": 0.95,
+            "calibrate_rwpi": True,
+            "momentum_top_n": 4,
+        },
     },
     "bcz_l2_rwpi_60m": {
         "label": "BCZ RWPI 95% confidence, 10% target, 60-month lookback",
@@ -172,7 +187,7 @@ class WassersteinBCZ(Algo):
 
     def __init__(self, mode, tickers, lookback_months=120, delta=1e-4,
                  alpha_bar=0.02, target_return=0.10, confidence=0.95,
-                 calibrate_rwpi=False, **kwargs):
+                 calibrate_rwpi=False, momentum_top_n=None, **kwargs):
         super().__init__(**kwargs)
         self.mode = mode
         self.universe = list(tickers["universe"])
@@ -182,6 +197,9 @@ class WassersteinBCZ(Algo):
         self.target_return = float(target_return)
         self.confidence = float(confidence)
         self.calibrate_rwpi = bool(calibrate_rwpi)
+        self.momentum_top_n = (
+            None if momentum_top_n is None else int(momentum_top_n)
+        )
         self.calibration_log = []
         if self.lookback_months < 2:
             raise ValueError("lookback_months must be >= 2")
@@ -192,7 +210,15 @@ class WassersteinBCZ(Algo):
         monthly_returns = monthly_px.pct_change(fill_method=None)
         B = pd.DataFrame(np.nan, index=monthly_returns.index, columns=self.universe)
         for i in range(self.lookback_months, len(monthly_returns)):
-            sample = monthly_returns.iloc[i - self.lookback_months:i].dropna(how="any")
+            selected = self.universe
+            if self.momentum_top_n is not None:
+                selected = select_top_momentum_assets(
+                    monthly_px[self.universe], i, self.momentum_top_n, 12
+                )
+                if len(selected) < self.momentum_top_n:
+                    continue
+            sample = monthly_returns.iloc[i - self.lookback_months:i][selected]
+            sample = sample.dropna(how="any")
             if len(sample) < self.lookback_months:
                 continue
             sample_values = sample.to_numpy(dtype=float)
@@ -205,17 +231,22 @@ class WassersteinBCZ(Algo):
                     )
                     mu = sample.mean().to_numpy(dtype=float)
                     cov = np.cov(sample_values, rowvar=False, ddof=0)
-                    B.iloc[i] = solve_bcz_weights(
+                    weights = solve_bcz_weights(
                         mu, cov, calibration["delta"], calibration["alpha_bar"]
                     )
+                    B.iloc[i] = 0.0
+                    B.loc[monthly_returns.index[i], selected] = weights
                     self.calibration_log.append({
                         "date": monthly_returns.index[i],
+                        "selected_assets": selected,
                         **{k: v for k, v in calibration.items()
                            if np.isscalar(v) and k != "classical_weights"},
                     })
                 except (RuntimeError, ValueError) as exc:
                     self.calibration_log.append({
-                        "date": monthly_returns.index[i], "error": str(exc)
+                        "date": monthly_returns.index[i],
+                        "selected_assets": selected,
+                        "error": str(exc),
                     })
                     continue
             else:
@@ -223,9 +254,12 @@ class WassersteinBCZ(Algo):
                 # P_n uses the empirical (1/n) covariance, not pandas' n-1 sample covariance.
                 cov = np.cov(sample_values, rowvar=False, ddof=0) * 12.0
                 try:
-                    B.iloc[i] = solve_bcz_weights(mu, cov, self.delta, self.alpha_bar)
+                    weights = solve_bcz_weights(mu, cov, self.delta, self.alpha_bar)
+                    B.iloc[i] = 0.0
+                    B.loc[monthly_returns.index[i], selected] = weights
                     self.calibration_log.append({
                         "date": monthly_returns.index[i],
+                        "selected_assets": selected,
                         "delta": self.delta,
                         "alpha_bar": self.alpha_bar,
                     })
