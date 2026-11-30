@@ -157,3 +157,8 @@ These alternatives are diagnostics, not approved substitutes for the paper's exa
 - This is a modeled bps sensitivity, not a completed empirical result yet. The workflow artifact must be inspected before reporting costs or promotion readiness. The ten-dataset base replication remains in the sandbox.
 
 - Follow-up hardening: added an explicit test that the 7318318 cost-grid Sharpe denominator is total-return volatility, as specified in the paper. Also repaired the 6376479 workflow path list so its convention-audit test is a separate path entry, and expanded its compile/pytest steps to include both new diagnostic modules. These changes are committed; CI results remain unverified through the currently available GitHub connection.
+
+
+### SSRN 7318318 — fail-closed turnover data handling (2026-11-30)
+
+A code audit found that a missing return on a held asset could be silently skipped by pandas row summation while computing drifted weights. The cost validator now raises an explicit error when any nonzero prior holding lacks a finite return; missing returns for zero-weight assets are neutralized and do not contaminate the calculation. Added tests for both cases. This is a correctness guard, not a performance or paper-replication change. The workflow has not yet been verified after this commit.
