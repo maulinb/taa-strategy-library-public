@@ -98,3 +98,31 @@ Do not mark the paper complete until the exact predictor data are sourced (or pr
 - Synthetic tests now cover predictive-subset recovery, future-data invariance, the first OOS forecast date/estimation size, active portfolio switching, and round-trip cost timing.
 - Next validation gate: run the dedicated workflow; inspect all downloaded panel coverage, the 1947-2010 forecast metrics, gross/net active results, and 0.5% switch costs. No empirical performance claim is made until the artifact is inspected.
 
+## 2026-11-29 monthly replication update
+
+Dedicated workflow [46335646822](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46335646822) completed successfully after adding a strict first-window boundary check, the paper's Henriksson–Merton directional statistic, and monthly Table 5/6 regression outputs.
+
+### Initial window and forecast diagnostics
+
+- The paper specifies a 240-calendar-month initial estimation period, January 1927–December 1946, and the first OOS forecast in January 1947.
+- The French momentum factor begins in January 1927, so the lagged MOM predictor for the January 1927 target observation (December 1926 information) is unavailable. The runner now retains the 240-month calendar window, records this single boundary gap explicitly, and uses 239 complete observations for the first AIC fit; it does not impute MOM or move the OOS start.
+- OOS now contains 768 monthly forecasts, January 1947–December 2010. The first forecast has 239 complete training rows; the second has 240.
+- Local proxy results: MSFE-R 1.02197 versus paper Table 4's 1.038; HM-S 1.13663 versus 1.159; OOS R-squared against the historical mean 2.15% versus approximately 3.66%. Forecast/actual correlation is 0.1746, RMSE 2.8204 percentage points, and directional accuracy 56.64%. The paper's bootstrap p-values are not yet reproduced.
+
+### Table 5/6 monthly return checks
+
+The new artifact zakamulin-1951931-monthly-results includes gross and net active returns, switching costs, model-selection frequencies, predictor audit, and the monthly Table 5/6 regression metrics. Buy-and-hold monthly Sharpe ratios are close to Table 5: S1 0.135 (paper 0.13), S2 0.128 (0.13), S3 0.142 (0.14), S4 0.141 (0.14), S5 0.147 (0.15), and S10 0.131 (0.13).
+
+For the five active S_i-to-S10 strategies over 1947–2010, local monthly Sharpe ratios are 0.196, 0.171, 0.177, 0.173, and 0.176, versus paper Table 6 values 0.21, 0.19, 0.19, 0.18, and 0.19. For S1-S10, CAPM/FF/FFC monthly alphas are 0.439% / 0.331% / 0.365%, versus paper values approximately 0.50% / 0.39% / 0.46%. These are close but not exact; the active strategy metrics are somewhat lower than the paper.
+
+The quadratic Treynor–Mazuy coefficient is now estimated with decimal market returns, matching the paper's scale convention; its t-statistic and p-value are scale-invariant. Conventional OLS t-statistics are reported, not the paper's bootstrap inference.
+
+### Remaining data and implementation deviations
+
+- TBL remains the French one-month RF return proxy for the paper's Ibbotson T-bill return.
+- TRM remains Shiller's long-term government bond rate minus French RF, a proxy for the paper's 30-year government-bond yield spread.
+- These proxy differences can change AIC subset selection, forecasts, and active returns. No values are fabricated or backfilled.
+- The monthly strategy is implemented and tested. Quarterly, semiannual, and annual forecast horizons, bootstrap p-values, and a full 0.5% transaction-cost comparison to the paper's later tables remain unimplemented.
+- Current gross S1-S10 active results: CAGR 16.61%, annualized Sharpe 0.680, MaxDD -56.04%; after the 0.5% round-trip switch cost: CAGR 13.78%, Sharpe 0.548, MaxDD -57.97%. These are public-data proxy results, not paper-table claims.
+
+**Next:** verify whether an authoritative historical Ibbotson T-bill and 30-year yield series can be obtained; otherwise preserve the explicit proxy status. Then implement the quarterly/semiannual/annual horizon variants and the paper's bootstrap evaluation before calling the full paper replication complete.
