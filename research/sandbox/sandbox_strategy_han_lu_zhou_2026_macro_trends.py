@@ -357,52 +357,81 @@ def expanding_grouped_spcr_combination(
                 continue
             sample = train_x_all[valid]
             response = train_y_all[valid]
-            # Estimate the supervised scaling slopes from observed pairs only.
-            x_train_mean = sample.mean(axis=0)
-            centered_train = sample - x_train_mean
+            # Huang et al. (2022) sPCA convention: standardize each signal
+            # over the predictor panel observable through origin t, estimate
+            # its predictive slope against y[s+1] using rows s<t, then
+            # winsorize absolute slopes at their within-group 90th percentile.
+            available_x = x[: t + 1]
+            available_valid = np.isfinite(available_x).all(axis=1)
+            if not available_valid[-1]:
+                continue
+            observed_x = available_x[available_valid]
+            x_mean = observed_x.mean(axis=0)
+            x_scale = observed_x.std(axis=0, ddof=0)
+            x_scale = np.where(x_scale > np.finfo(float).eps, x_scale, 1.0)
+            standardized = (observed_x - x_mean) / x_scale
+
+            # Align the scaling regressions as X_s -> y_(s+1); the current
+            # predictor row is used for scaling/PCA moments but has no known
+            # next-month target and is excluded from slope estimation.
+            row_positions = np.flatnonzero(available_valid)
+            train_mask = row_positions < t
+            train_positions = row_positions[train_mask]
+            train_y = y[train_positions + 1]
+            train_z = standardized[train_mask]
+            if len(train_y) <= n_components:
+                continue
+            z_mean = train_z.mean(axis=0)
+            centered_train = train_z - z_mean
+            centered_y = train_y - train_y.mean()
             variance = np.einsum("ij,ij->j", centered_train, centered_train)
-            covariance = centered_train.T @ (response - response.mean())
+            covariance = centered_train.T @ centered_y
             slopes = np.divide(
                 covariance,
                 variance,
                 out=np.zeros_like(covariance),
                 where=variance > np.finfo(float).eps,
             )
+            if not np.isfinite(slopes).all():
+                raise FloatingPointError(
+                    f"Non-finite predictive slopes at origin {t}, "
+                    f"group {predictors[group_id]}"
+                )
+            # The Huang et al. demo-code convention caps |slope| at its
+            # 90th percentile within each predictor-specific MA ladder.
+            cap = float(np.quantile(np.abs(slopes), 0.90))
+            if cap > 0.0:
+                slopes = np.sign(slopes) * np.minimum(np.abs(slopes), cap)
 
-            # At origin t, X_t is already observable. Use it when estimating
-            # predictor moments and the PCA basis, but never pair it with y_t+1
-            # in the slope or forecast regression (that return is unknown).
-            available_x = x[: t + 1]
-            available_valid = np.isfinite(available_x).all(axis=1)
-            if not available_valid[-1]:
-                continue
-            x_mean = available_x[available_valid].mean(axis=0)
-            scaled_available = (available_x[available_valid] - x_mean) * slopes
+            scaled_available = standardized * slopes
             if not np.isfinite(scaled_available).all():
                 raise FloatingPointError(
                     f"Non-finite slope-scaled predictor block at origin {t}, "
                     f"group {predictors[group_id]}"
                 )
-            # The group dimension is at most 36. An eigendecomposition of
-            # X'X avoids LAPACK SVD non-convergence on some NumPy builds while
-            # yielding the same right-singular directions (up to sign).
-            eigenvalues, eigenvectors = np.linalg.eigh(
-                scaled_available.T @ scaled_available
-            )
-            eigenvalues = np.maximum(eigenvalues, 0.0)
-            singular_values = np.sqrt(eigenvalues[::-1])
+
+            # sPCA uses the leading eigenvectors of the T x T matrix
+            # (1/L) X_scaled X_scaled'. The corresponding factor scores are
+            # sqrt(T) times those eigenvectors, as in Huang et al. (2022).
+            gram = scaled_available @ scaled_available.T / scaled_available.shape[1]
+            eigenvalues, eigenvectors = np.linalg.eigh(gram)
+            order = np.argsort(eigenvalues)[::-1]
+            eigenvalues = np.maximum(eigenvalues[order], 0.0)
             threshold = (
                 np.finfo(float).eps
-                * max(scaled_available.shape)
-                * (singular_values[0] if len(singular_values) else 0.0)
+                * max(gram.shape)
+                * (eigenvalues[0] if len(eigenvalues) else 0.0)
             )
-            rank = int(np.sum(singular_values > threshold))
-            components = eigenvectors[:, ::-1][:, : min(n_components, rank)].T
-            if components.shape[0] == 0:
+            rank = int(np.sum(eigenvalues > threshold))
+            component_count = min(n_components, rank)
+            if component_count == 0:
                 continue
-            available_scores = scaled_available @ components.T
-            score_by_row = np.full((t + 1, components.shape[0]), np.nan)
-            score_by_row[available_valid] = available_scores
+            factors = (
+                np.sqrt(len(standardized))
+                * eigenvectors[:, order[:component_count]]
+            )
+            score_by_row = np.full((t + 1, component_count), np.nan)
+            score_by_row[available_valid] = factors
             train_valid = valid & available_valid[:t]
             train_scores = score_by_row[:t][train_valid]
             response = train_y_all[train_valid]
