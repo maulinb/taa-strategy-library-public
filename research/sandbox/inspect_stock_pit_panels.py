@@ -38,7 +38,7 @@ def describe(value, label="root", depth=0):
 
 def inspect_file(path: str) -> None:
     file_path = Path(path)
-    print(f"\\nFILE={file_path} bytes={file_path.stat().st_size:,}")
+    print(f"\nFILE={file_path} bytes={file_path.stat().st_size:,}")
     if file_path.suffix.lower() in {".parquet", ".pq"}:
         value = pd.read_parquet(file_path)
     elif file_path.suffix.lower() in {".pkl", ".pickle"}:
