@@ -373,6 +373,16 @@ def _daily_returns(close: pd.Series) -> pd.Series:
     return close.pct_change(fill_method=None)
 
 
+def _pre_inception_chain(
+    real_returns: pd.Series,
+    synthetic_returns: pd.Series,
+    inception: str,
+) -> pd.Series:
+    """Use proxy only before inception; preserve missing post-inception data."""
+    post_inception = real_returns.index >= pd.Timestamp(inception)
+    return real_returns.where(post_inception, synthetic_returns)
+
+
 def _leg_returns(px: pd.DataFrame, tk: dict, simulated: bool) -> pd.DataFrame:
     """Daily leg returns; real ETFs, or D2 labeled chains if simulated."""
     idx = px.index
@@ -383,10 +393,8 @@ def _leg_returns(px: pd.DataFrame, tk: dict, simulated: bool) -> pd.DataFrame:
         r = _daily_returns(px[ticker])
         if not simulated:
             return r
-        # Synthetic returns are a pre-inception extension only. A missing
-        # real return after inception must remain missing and fail validation.
-        post_inception = idx >= pd.Timestamp(incept)
-        return r.where(post_inception, synth_r)
+        # Synthetic returns are a pre-inception extension only.
+        return _pre_inception_chain(r, synth_r, incept)
 
     fee_d = LETF_FEE / 252.0
     legs[tk["oversold_leg"]] = real_or(tk["oversold_leg"], 3.0 * qqq_r - fee_d, TQQQ_INCEPT)
@@ -406,8 +414,7 @@ def _leg_returns(px: pd.DataFrame, tk: dict, simulated: bool) -> pd.DataFrame:
         r_rymfx = _daily_returns(rymfx.iloc[:, 0])
         # RYMFX is a pre-inception proxy only; never mask a DBMF data gap
         # after the real ETF began trading.
-        post_inception = idx >= pd.Timestamp(DBMF_INCEPT)
-        dbmf_r = dbmf_r.where(post_inception, r_rymfx.reindex(idx))
+        dbmf_r = _pre_inception_chain(dbmf_r, r_rymfx.reindex(idx), DBMF_INCEPT)
     legs[tk["managed_futures"]] = dbmf_r
     legs[tk["interm_bonds"]] = _daily_returns(px[tk["interm_bonds"]])
     return legs
