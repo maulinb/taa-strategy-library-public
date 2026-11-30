@@ -1,4 +1,4 @@
-"""Han, Lu & Zhou (2026): expanding linear and grouped-PCR macro-trend forecasts.
+"""Han, Lu & Zhou (2026): expanding linear, grouped-PCR, and grouped-PLS macro-trend forecasts.
 
 Forecasting module only, not an investable strategy. At month t, trailing
 predictor levels/moving averages forecast market excess return at t+1.
@@ -230,9 +230,7 @@ def expanding_grouped_pls_combination(
                 [np.ones(len(train_score)), train_score]
             )
             beta, *_ = np.linalg.lstsq(score_design, y_train, rcond=None)
-            forecasts[t + 1, group_id] = (
-                beta[0] + beta[1] * current_score
-            )
+            forecasts[t + 1, group_id] = beta[0] + beta[1] * current_score
 
     individual = pd.DataFrame(
         forecasts,
