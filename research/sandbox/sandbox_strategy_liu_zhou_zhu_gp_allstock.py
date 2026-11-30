@@ -193,3 +193,75 @@ def select_allstock_validation_config(
         results.append((score, config))
     best_score, best_config = max(results, key=lambda item: item[0])
     return best_config, float(best_score)
+
+
+def covariance_implied_expected_returns(
+    weights: pd.DataFrame,
+    daily_excess_returns: pd.DataFrame,
+    *,
+    lookback_days: int,
+    min_pairwise_fraction: float = 0.8,
+) -> pd.DataFrame:
+    """Compute Appendix A's ER = Sigma_hat @ w cross-sectional score.
+
+    The covariance estimator uses trailing daily excess returns through each
+    formation date. Pairwise covariances require at least the requested
+    fraction of the lookback observations; undefined pairs are set to zero.
+    This missing-data convention is explicit because the paper does not
+    specify one in the accessible appendix.
+    """
+    required = {"date", "asset", "weight"}
+    missing = required.difference(weights.columns)
+    if missing:
+        raise ValueError(f"weights missing columns: {sorted(missing)}")
+    if lookback_days < 2:
+        raise ValueError("lookback_days must be at least 2")
+    if not 0.0 < min_pairwise_fraction <= 1.0:
+        raise ValueError("min_pairwise_fraction must be in (0, 1]")
+    if weights.duplicated(["date", "asset"]).any():
+        raise ValueError("weights must have one row per formation date/asset")
+    daily = daily_excess_returns.copy()
+    daily.index = pd.to_datetime(daily.index)
+    if daily.index.has_duplicates:
+        raise ValueError("daily excess-return index must be unique")
+    if daily.columns.has_duplicates:
+        raise ValueError("daily excess-return columns must be unique")
+    daily = daily.sort_index()
+    if not np.isfinite(weights["weight"].to_numpy(dtype=float)).all():
+        raise ValueError("portfolio weights must be finite")
+    min_obs = max(2, int(np.ceil(lookback_days * min_pairwise_fraction)))
+    outputs: list[pd.DataFrame] = []
+    work = weights.copy()
+    work["date"] = pd.to_datetime(work["date"])
+    work["asset"] = work["asset"].astype(str)
+    for formation_date, group in work.groupby("date", sort=True):
+        window = daily.loc[daily.index <= formation_date].tail(lookback_days)
+        if len(window) < lookback_days:
+            raise ValueError(
+                f"insufficient daily history at {formation_date.date()}: "
+                f"{len(window)} < {lookback_days}"
+            )
+        assets = group["asset"].tolist()
+        absent = sorted(set(assets).difference(map(str, daily.columns)))
+        if absent:
+            raise ValueError(f"daily excess returns missing weighted assets: {absent[:5]}")
+        window = window.loc[:, assets]
+        covariance = window.cov(min_periods=min_obs).fillna(0.0)
+        weight_vector = group.set_index("asset")["weight"].reindex(assets).astype(float)
+        implied = covariance.dot(weight_vector)
+        outputs.append(pd.DataFrame({
+            "date": formation_date,
+            "asset": assets,
+            "implied_expected_return": implied.reindex(assets).to_numpy(dtype=float),
+            "lookback_days": int(lookback_days),
+        }))
+    if not outputs:
+        return pd.DataFrame(columns=["date", "asset", "implied_expected_return", "lookback_days"])
+    return pd.concat(outputs, ignore_index=True).sort_values(
+        ["date", "asset"]
+    ).reset_index(drop=True)
+
+
+def paper_implied_return_lookbacks() -> tuple[int, int, int]:
+    """Trading-day approximations for the paper's 3-, 6-, and 12-month windows."""
+    return (63, 126, 252)
