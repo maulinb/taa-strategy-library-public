@@ -6,7 +6,7 @@ graph CSV endpoints. The output is an independently reconstructed
 bottom-up macro regime proxy, NOT 42 Macro's proprietary top-down GRID
 confirming-market regime.
 
-GDP observations are shifted by two calendar months and CPI by one month
+GDP observations are shifted by three calendar months and CPI by one month
 before monthly alignment. This is a conservative publication-lag proxy,
 not an ALFRED vintage reconstruction: historical GDP revisions remain a
 known point-in-time limitation.
@@ -60,7 +60,7 @@ def build():
     gdp_yoy = real_gdp.pct_change(4) * 100.0
     cpi_yoy = headline_cpi.pct_change(12) * 100.0
 
-    gdp_available = available_monthly(gdp_yoy, lag_months=2).rename("real_gdp_yoy")
+    gdp_available = available_monthly(gdp_yoy, lag_months=3).rename("real_gdp_yoy")
     cpi_available = available_monthly(cpi_yoy, lag_months=1).rename("headline_cpi_yoy")
     panel = pd.concat([gdp_available, cpi_available], axis=1).sort_index().ffill()
     panel["growth_delta_3m"] = panel["real_gdp_yoy"].diff(3)
