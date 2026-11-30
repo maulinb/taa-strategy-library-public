@@ -503,6 +503,32 @@ def _oom_picks():
     return picks
 
 
+def _timer_positions(ratio):
+    """Return daily SPY state from close signals, with one-session lag.
+
+    The initial state is seeded from the first available ratio (OUT if
+    unavailable). Thereafter, ratio[t] can only change the holding on
+    session t+1. Values inside the asymmetric band retain the prior state.
+    """
+    values = pd.Series(ratio, copy=False)
+    if values.empty:
+        return np.zeros(0, dtype=bool), 0
+    first = values.iloc[0]
+    in_spy = bool(first > IN_BAND) if pd.notna(first) else False
+    states = np.zeros(len(values), dtype=bool)
+    states[0] = in_spy
+    flips = 0
+    for i in range(1, len(values)):
+        signal = values.iloc[i - 1]
+        if pd.notna(signal):
+            if signal > IN_BAND and not in_spy:
+                in_spy, flips = True, flips + 1
+            elif signal < OUT_BAND and in_spy:
+                in_spy, flips = False, flips + 1
+        states[i] = in_spy
+    return states, flips
+
+
 def _run_daily(oom):
     """Daily state machine. Signal at close t sets the position held
     during day t+1 (next-trading-day execution). Returns a dict of
@@ -537,24 +563,12 @@ def _run_daily(oom):
     legs = ["spy"] + OOM_FUNDS + ["cash"]
     w = np.zeros((n, len(legs)))
     leg_i = {leg: k for k, leg in enumerate(legs)}
-    # Initial state from the first day's ratio (IN if >+3%, OUT if <-5%,
-    # else OUT as the conservative default); day 0 earns no return.
-    r0 = ratio.iloc[0]
-    in_spy = bool(r0 > IN_BAND) if not pd.isna(r0) else False
-    if pd.isna(r0):
-        in_spy = False
-    flips = 0
-    in_days = 0
+    # Close-t signal changes the holding only on session t+1.
+    timer_state, flips = _timer_positions(ratio)
+    in_days = int(timer_state.sum())
     for i, day in enumerate(idx):
-        if i > 0:
-            r = ratio.iloc[i - 1]
-            if not pd.isna(r):
-                if r > IN_BAND and not in_spy:
-                    in_spy, flips = True, flips + 1
-                elif r < OUT_BAND and in_spy:
-                    in_spy, flips = False, flips + 1
+        in_spy = bool(timer_state[i])
         if in_spy:
-            in_days += 1
             w[i, leg_i["spy"]] = 1.0
         elif oom:
             pk = active[day]
