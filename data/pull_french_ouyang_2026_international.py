@@ -28,58 +28,56 @@ REGIONS = {
     "asia_pacific_ex_japan": "Asia Pacific ex Japan",
     "north_america": "North American",
 }
-CONSTRUCTIONS = {
-    "size_bm_op": "Size, Book-to-Market, and Operating Profitability",
-    "size_op_inv": "Size, Operating Profitability, and Investment",
+ARCHIVE_PREFIXES = {
+    "europe": "Europe",
+    "japan": "Japan",
+    "asia_pacific_ex_japan": "Asia_Pacific_ex_Japan",
+    "north_america": "North_America",
+}
+ARCHIVE_SUFFIXES = {
+    "size_bm_op": "_32_Portfolios_ME_BE-ME_OP_2x4x4_TXT.zip",
+    "size_op_inv": "_32_Portfolios_ME_INV(TA)_OP_2x4x4_TXT.zip",
 }
 FIRST_MONTH = "199007"
 
 
-class _Rows(HTMLParser):
-    """Collect links and visible text within each HTML table row."""
+class _Links(HTMLParser):
+    """Collect hrefs from the official French data-library page."""
 
     def __init__(self):
         super().__init__()
-        self.rows = []
-        self._depth = 0
-        self._text = []
-        self._links = []
+        self.links = []
 
     def handle_starttag(self, tag, attrs):
-        attrs = dict(attrs)
-        if tag.lower() == "tr":
-            self._depth += 1
-            if self._depth == 1:
-                self._text, self._links = [], []
-        elif self._depth and tag.lower() == "a" and attrs.get("href"):
-            self._links.append(attrs["href"])
-
-    def handle_data(self, data):
-        if self._depth:
-            self._text.append(data)
-
-    def handle_endtag(self, tag):
-        if tag.lower() == "tr" and self._depth:
-            self._depth -= 1
-            if self._depth == 0:
-                row_text = " ".join(" ".join(self._text).split())
-                self.rows.append((row_text, list(self._links)))
+        if tag.lower() == "a":
+            href = dict(attrs).get("href")
+            if href:
+                self.links.append(href)
 
 
 def discover_archive(region: str, construction: str, html: str) -> str:
-    """Resolve the official ZIP link for one named regional portfolio panel."""
-    parser = _Rows()
+    """Resolve a verified official regional 32-portfolio archive by exact filename.
+
+    The current French library page uses flat archive names such as
+    Europe_32_Portfolios_ME_BE-ME_OP_2x4x4_TXT.zip. Row-text parsing is
+    brittle because the page's table markup nests rows; exact link matching
+    avoids accidentally collecting every ZIP link in a table.
+    """
+    if region not in ARCHIVE_PREFIXES or construction not in ARCHIVE_SUFFIXES:
+        raise ValueError(f"Unsupported regional panel: {region}/{construction}")
+    expected = ARCHIVE_PREFIXES[region] + ARCHIVE_SUFFIXES[construction]
+    parser = _Links()
     parser.feed(html)
-    region_label = REGIONS[region].casefold()
-    construction_label = CONSTRUCTIONS[construction].casefold()
-    matches = []
-    for row_text, links in parser.rows:
-        normalized = row_text.casefold()
-        if region_label not in normalized or construction_label not in normalized:
-            continue
-        matches.extend(link for link in links if link.lower().split("?", 1)[0].endswith(".zip"))
+    matches = [
+        link
+        for link in parser.links
+        if link.split("?", 1)[0].rsplit("/", 1)[-1] == expected
+    ]
     if len(matches) != 1:
-        raise RuntimeError(f"Expected exactly one official ZIP link for {region}/{construction}; found {matches!r}")
+        raise RuntimeError(
+            f"Expected exactly one official ZIP link {expected!r} for "
+            f"{region}/{construction}; found {matches!r}"
+        )
     return urljoin(LIBRARY_URL, matches[0])
 
 
