@@ -109,6 +109,26 @@ WASSDRO_BCZ_MODE_REGISTRY = {
         "tickers": {"universe": ["SPY", "EFA", "EEM", "VNQ", "GLD", "DBC", "TLT", "IEF"]},
         "params": {"lookback_months": 120, "target_return": 0.10, "confidence": 0.95, "calibrate_rwpi": True},
     },
+    "bcz_l2_rwpi_90": {
+        "label": "BCZ RWPI calibrated at 90% confidence, 10% target",
+        "tickers": {"universe": ["SPY", "EFA", "EEM", "VNQ", "GLD", "DBC", "TLT", "IEF"]},
+        "params": {"lookback_months": 120, "target_return": 0.10, "confidence": 0.90, "calibrate_rwpi": True},
+    },
+    "bcz_l2_rwpi_99": {
+        "label": "BCZ RWPI calibrated at 99% confidence, 10% target",
+        "tickers": {"universe": ["SPY", "EFA", "EEM", "VNQ", "GLD", "DBC", "TLT", "IEF"]},
+        "params": {"lookback_months": 120, "target_return": 0.10, "confidence": 0.99, "calibrate_rwpi": True},
+    },
+    "bcz_l2_rwpi_rho8": {
+        "label": "BCZ RWPI calibrated at 95% confidence, 8% target",
+        "tickers": {"universe": ["SPY", "EFA", "EEM", "VNQ", "GLD", "DBC", "TLT", "IEF"]},
+        "params": {"lookback_months": 120, "target_return": 0.08, "confidence": 0.95, "calibrate_rwpi": True},
+    },
+    "bcz_l2_rwpi_rho12": {
+        "label": "BCZ RWPI calibrated at 95% confidence, 12% target",
+        "tickers": {"universe": ["SPY", "EFA", "EEM", "VNQ", "GLD", "DBC", "TLT", "IEF"]},
+        "params": {"lookback_months": 120, "target_return": 0.12, "confidence": 0.95, "calibrate_rwpi": True},
+    },
     "bcz_l2_delta_4e4": {
         "label": "BCZ Theorem 1, p=2, delta=4e-4",
         "tickers": {"universe": ["SPY", "EFA", "EEM", "VNQ", "GLD", "DBC", "TLT", "IEF"]},
