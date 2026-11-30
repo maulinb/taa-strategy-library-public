@@ -349,3 +349,45 @@ The evaluation convention is consistent across models: weights calculated at clo
 Synthetic future-perturbation tests have been added for all four modules: modifying only prices after a cutoff must leave every portfolio weight through that cutoff unchanged. These are causal-invariance tests, not proof of point-in-time data quality or strategy profitability.
 
 Historical results remain pending until the GitHub Actions validation job completes successfully. All four models remain independent proxies, not exact proprietary formula reproductions.
+
+
+## 16. Corrected full-history validation and threshold sensitivity (2026-11-30)
+
+The focused GitHub Actions run on `main` completed successfully: [run 46511490576](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46511490576). The shared daily price panel spans 2018-06-26 through 2026-11-30. All five synthetic test suites passed before the live backtests. We report 10 bp costs using the established L1 target-weight-change convention.
+
+| Independent model | Net CAGR | Net MaxDD | Net Sharpe |
+|---|---:|---:|---:|
+| KISS public-rule proxy (BTC-USD spot) | 11.66% | -12.14% | 1.31 |
+| VAMS independent proxy | 11.92% | -16.64% | 1.12 |
+| Global Macro Risk Matrix independent proxy | 9.95% | -16.65% | 1.06 |
+| Cross-asset Dispersion independent proxy | 8.91% | -22.36% | 0.85 |
+| Cross-asset Crowding independent proxy | 8.57% | -17.30% | 0.92 |
+
+These are proxy results, not proprietary 42 Macro performance claims. BTC-USD spot is not equivalent to FBTC ETF returns. The common sample begins with available BTC spot history. The equal-weight risky benchmark is daily rebalanced and zero-cost, so it is an idealized reference rather than an investable cost-matched portfolio.
+
+### 16.1 Predeclared VAMS / Risk Matrix threshold grid
+
+Before this run, the volatility-adjusted momentum cutoff was tested at 0.25, 0.50, 0.75, and 1.00. Each cell uses the same sample and 10 bp cost convention. These are descriptive sensitivity results, not an out-of-sample parameter selection exercise.
+
+| Model | Threshold | Net CAGR | Net MaxDD | Net Sharpe | 2018–22 CAGR | 2023–26 CAGR |
+|---|---:|---:|---:|---:|---:|---:|
+| VAMS | 0.25 | 12.42% | -17.29% | 1.12 | 7.67% | 18.22% |
+| VAMS | 0.50 | 11.92% | -16.64% | 1.12 | 8.55% | 15.98% |
+| VAMS | 0.75 | 12.20% | -18.38% | 1.16 | 8.68% | 16.46% |
+| VAMS | 1.00 | 11.87% | -13.99% | 1.18 | 9.06% | 15.24% |
+| Risk Matrix | 0.25 | 10.34% | -13.77% | 1.06 | 6.17% | 15.40% |
+| Risk Matrix | 0.50 | 9.95% | -16.65% | 1.06 | 6.61% | 13.96% |
+| Risk Matrix | 0.75 | 8.10% | -16.94% | 0.89 | 4.93% | 11.90% |
+| Risk Matrix | 1.00 | 9.95% | -15.84% | 1.09 | 7.57% | 12.81% |
+
+The grid shows meaningful parameter sensitivity. VAMS at 1.00 has the lowest drawdown and highest Sharpe among its four tested thresholds, while 0.25 has the highest CAGR and worst drawdown. For Risk Matrix, 0.25 has the best CAGR and lowest drawdown among tested values; 1.00 has a marginally higher Sharpe. Neither pattern establishes a stable optimum, because all thresholds were assessed on the same historical sample.
+
+### 16.2 Current research disposition
+
+- **KISS:** retain as the primary public-rule baseline. Its net CAGR is 11.66% with -12.14% MaxDD on the current common sample. The updated drawdown is deeper than the earlier preliminary result; do not carry forward the old -9.61% figure as current.
+- **VAMS:** retain as a promising independent overlay, not a promoted default. The 1.00 threshold is a candidate for a frozen prospective test because it improves historical drawdown/Sharpe without maximizing CAGR.
+- **Global Macro Risk Matrix:** continue research, but do not promote based on the current proxy. The Bayesian-style market map and likelihood are independent assumptions, and turnover is high (6.12% average daily L1 turnover before costs).
+- **Dispersion / Crowding:** remain exploratory. Neither currently justifies integration into the core allocation stack.
+- **Validation status:** focused tests, live KISS BTC backtest, shared historical model validation, and the predeclared threshold grid all completed successfully in run 46511490576. Strict changed-file Ruff and formatting checks also passed on the same code state.
+
+The chronological splits (2018–2022 and 2023–2026) are descriptive only. The full history has already influenced model design; a genuine prospective evaluation still requires freezing all rules and thresholds and evaluating new observations without retuning.
