@@ -105,9 +105,13 @@ def entropy_pooling(
     if view_matrix is None:
         if view_lower is not None:
             raise ValueError("view_lower requires view_matrix")
-        return p0.copy(), {"kl_divergence": 0.0, "view_values": np.array([]),
-                           "view_lower": np.array([]), "success": True,
-                           "message": "No views: posterior equals prior."}
+        return p0.copy(), {
+            "kl_divergence": 0.0,
+            "view_values": np.array([]),
+            "view_lower": np.array([]),
+            "success": True,
+            "message": "No views: posterior equals prior.",
+        }
     a = np.asarray(view_matrix, dtype=float)
     b = np.asarray(view_lower, dtype=float)
     if a.ndim == 1:
@@ -207,9 +211,7 @@ def max_sharpe_weights(
             return 1e6
         return -float((w @ mu - risk_free) / np.sqrt(variance))
 
-    constraints = [
-        {"type": "eq", "fun": lambda w: w.sum() - 1.0, "jac": lambda w: np.ones_like(w)}
-    ]
+    constraints = [{"type": "eq", "fun": lambda w: w.sum() - 1.0, "jac": lambda w: np.ones_like(w)}]
     starts = [np.full(n, 1.0 / n)]
     # Seed with the best single asset to improve convergence where feasible.
     best_asset = int(np.argmax(mu - risk_free))
