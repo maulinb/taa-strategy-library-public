@@ -44,6 +44,25 @@ class TestOlympus(unittest.TestCase):
         for w in (normal, high, dip):
             self.assertAlmostEqual(sum(w.values()), 1.0)
 
+    def test_transaction_fee_can_be_disabled(self):
+        self.assertAlmostEqual(Olympus.from_registry().fee, 0.001)
+        self.assertEqual(Olympus.from_registry(fee=0.0).fee, 0.0)
+
+        idx = pd.bdate_range("2024-01-01", periods=230)
+        tickers = list(Olympus.ALL_ASSETS) + ["QQQ"]
+        cols = pd.MultiIndex.from_product([tickers, ["open", "high", "low", "close", "volume"]])
+        data = pd.DataFrame(index=idx, columns=cols, dtype=float)
+        for j, ticker in enumerate(tickers):
+            base = 100.0 + np.arange(len(idx)) * 0.02 * (j + 1)
+            for field in ["open", "high", "low", "close"]:
+                data[(ticker, field)] = base
+            data[(ticker, "volume")] = 1_000_000
+        data.loc[:, pd.IndexSlice[:, "open"]] = data.loc[:, pd.IndexSlice[:, "close"]] * 0.99
+
+        result = Olympus.from_registry(fee=0.0).run_daily_direct(data)
+        self.assertTrue(np.allclose(result.transaction_costs.to_numpy(), 0.0))
+        self.assertTrue(np.allclose(result.X.to_numpy(), result.gross_X.to_numpy()))
+
     def test_close_signal_applies_after_next_open(self):
         idx = pd.bdate_range("2024-01-01", periods=230)
         tickers = list(Olympus.ALL_ASSETS) + ["QQQ"]
