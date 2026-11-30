@@ -62,6 +62,40 @@ class TestHanLuZhouMacroTrends(unittest.TestCase):
         b = expanding_grouped_pls_combination(moving_average_features(q, 4), q.y, max_lag=4, first_oos_index=20)
         pd.testing.assert_series_equal(a.forecast.loc[:p.index[44]], b.forecast.loc[:p.index[44]], check_exact=False, atol=1e-10, rtol=1e-10)
 
+    def test_grouped_pls_collapses_to_linear_combination_at_lag_one(self):
+        p = sample(50)
+        x = moving_average_features(p, 1)
+        linear = expanding_univariate_combination(x, p.y, 20)
+        pls = expanding_grouped_pls_combination(
+            x, p.y, max_lag=1, first_oos_index=20
+        )
+        pd.testing.assert_series_equal(
+            linear.forecast.dropna(),
+            pls.forecast.dropna(),
+            check_exact=False,
+            atol=1e-10,
+            rtol=1e-10,
+        )
+
+    def test_grouped_pls_is_causal(self):
+        p = sample(60)
+        x = moving_average_features(p, 4)
+        a = expanding_grouped_pls_combination(
+            x, p.y, max_lag=4, first_oos_index=20
+        )
+        q = p.copy()
+        q.iloc[45:, q.columns.get_loc("y")] += 10
+        b = expanding_grouped_pls_combination(
+            moving_average_features(q, 4), q.y, max_lag=4, first_oos_index=20
+        )
+        pd.testing.assert_series_equal(
+            a.forecast.loc[:p.index[44]],
+            b.forecast.loc[:p.index[44]],
+            check_exact=False,
+            atol=1e-10,
+            rtol=1e-10,
+        )
+
     def test_grouped_pcr_is_causal(self):
         p = sample(60)
         x = moving_average_features(p, 4)
