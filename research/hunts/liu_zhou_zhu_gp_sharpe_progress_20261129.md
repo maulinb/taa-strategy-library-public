@@ -87,3 +87,10 @@ The separate tracker remains `research/hunts/zakamulin_45_paper_review_tracker_2
 - MA feature normalization is supported by Han, Zhou & Zhu (2016): trailing average daily price divided by month-end price. Liu et al.'s accessible text names market capitalization but does not specify its transform; builder uses log market equity, explicitly marked as a convention.
 - The builder does not bundle or download CRSP. A licensed daily extract must include at least 1000 daily sessions and 60 months of return history before the first formation date. Complete monthly return observations are required by default; missing daily returns invalidate a security-month rather than being imputed as zero.
 - No local empirical performance statistics are claimed. The licensed CRSP data dependency remains unresolved.
+
+
+## Existing repository stock panel inspection — 2026-11-30
+
+- Found `data/stock_pit_panels.pkl` (77,104,715 bytes) in the tracked repository. This is not CRSP by filename or provenance; its schema and coverage are unknown.
+- Added `research/sandbox/inspect_stock_pit_panels.py` and workflow `.github/workflows/inspect-stock-pit-data.yml` to report only the pickle's object type, columns, shape, dtypes, and date/index range (no row values). Workflow run 46440371872 was in progress at the time of this update.
+- Do not use this panel as a paper replication until its security universe, history, survivorship properties, returns, and price adjustments are understood. It may be useful for a separately labeled proxy experiment if its contents support it.
