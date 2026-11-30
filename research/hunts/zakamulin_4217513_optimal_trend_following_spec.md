@@ -1,0 +1,40 @@
+# Zakamulin & Giner (2024), SSRN 4217513 — Optimal Trend Following Rules in Two-State Regime-Switching Models
+
+Status: **theory engine implemented in sandbox; empirical reproduction not yet run**.
+
+Primary source: Valeriy Zakamulin and Javier Giner, “Optimal Trend Following Rules in Two-State Regime-Switching Models,” SSRN 4217513 (revision November 4, 2023), published in *Journal of Asset Management* 25 (2024), 327–348. DOI: 10.1057/s41260-024-00357-0.
+
+## Distinct algorithms
+
+1. **Conventional two-state Markov switching model (NB(1))**: derive the return autocorrelation sequence from bull/bear transition probabilities, convert it to AR coefficients with Yule–Walker, and obtain an optimal EMA return-weight function. The closed-form ARMA(1,1) solution uses \(\phi=1-\alpha-\beta\), \(c=\pi_A\pi_B(\mu_A-\mu_B)^2/\sigma^2\), \(d=[1+\phi^2(1-2c)]/[2\phi(1-c)]\), and \(\theta=d-\sqrt{d^2-1}\); the EMA equivalent window is \((1+\theta)/(1-\theta)\).
+2. **Expanded-state semi-Markov model (ESMSM), NB(q)/NB(s)**: represent bull and bear states with q and s sequential Markov substates. Compute multi-period transition matrices, aggregate them to macro-state transition probabilities, derive return autocorrelations, solve Yule–Walker for AR coefficients, and use normalized AR coefficients as the practical optimal return weights.
+3. **Paper's empirical choice**: fit negative-binomial duration distributions for bull and bear spells separately over the U.S. 1875–1974 training sample, selecting integer q in 1..6 by maximum likelihood. The paper finds NB(4) for both states. Its Table 3 estimates success probabilities p=0.143 (bull) and p=0.192 (bear), with q=4; mean durations implied by these fitted distributions differ from the raw sample means.
+4. **Trading rule**: compute the indicator from current and prior returns; use its sign as the decision signal; apply that signal to the *next* month's risky or risk-free return. Paper equation (38) is long-only: hold the risky market when prior indicator > 0, otherwise hold cash.
+5. **Benchmarks**: buy-and-hold, 12-month momentum, and 10-month SMA. The paper reports annualized Sharpe ratios and Jobson–Korkie / Memmel tests against buy-and-hold.
+
+## Implementation
+
+- Code: `research/sandbox/zakamulin_optimal_trend_following.py`
+- Tests: `tests/test_zakamulin_optimal_trend_following.py`
+- Functions cover NB duration MLE, ESMSM transition matrix, macro transition probabilities, regime-implied return autocorrelation, Yule–Walker AR coefficients, normalized return weights, closed-form Markov EMA parameters, return indicator, and one-period-lagged long/cash strategy returns.
+- The theoretical engine is data-independent. It does not fabricate turning points or claim a backtest.
+- NB(q) parameterization is the paper's “trial of qth success” convention. For fixed q, MLE p=q/mean(duration). ESMSM transition probabilities are q*alpha and s*beta, with alpha=1/mean bull duration and beta=1/mean bear duration when those are supplied as moments. When fitting duration distributions directly, use fitted p as the per-substate success probability and alpha=p/q, beta=p/s.
+
+## Empirical validation still required
+
+1. Reproduce the Pagan–Sossounov (2003) bull/bear turning-point dating exactly on the U.S. monthly price index from January 1875 through December 1974.
+2. Recover full US monthly returns and risk-free series, including Schwert pre-1926 returns and CRSP/French post-1926, plus the paper's pre-1920 commercial-paper proxy. Do not replace these silently with Shiller returns.
+3. Fit NB(q) separately for bull and bear durations for q=1..6; verify the paper's Table 3: q=4, p=0.143 and p=0.192.
+4. Use the fitted ESMSM parameters to compute 100 AR coefficients and truncate the trading indicator at 30 lags, matching the paper.
+5. Evaluate NB(4), MOM(12), SMA(10), and buy-and-hold on the 16 country datasets, with one-month signal lag and local-currency returns. The paper uses the US-fitted weights for every market; for the US, OOS is 1975–2020; for other markets, their full sample.
+6. Reproduce Table 4 Sharpe ratios and one-sided Jobson–Korkie test with Memmel correction. Include costs only as a separate extension; the paper's empirical study is explicitly without transaction costs.
+7. Add an independent 2021/2022 US-only run to current date as a modern robustness extension, clearly separated from the 1875–2020 paper replication.
+
+## Paper parameter landmarks
+
+- U.S. state durations in Table 2: bull mean 23.56 months; bear mean 16.07 months.
+- Table 2 annualized conditional means: bull 25.11%; bear -24.00%.
+- Table 2 annualized conditional standard deviations: bull 16.27%; bear 17.86%.
+- Table 3 NB(q) fit: q=4 for both states; p=0.143 bull and p=0.192 bear.
+- Empirical training: January 1875–December 1974; U.S. OOS: January 1975–December 2020.
+- Theoretical model illustration: annualized bull/bear means +25%/-25%, annualized std 18%/18%, mean durations 28/14 months; ESMSM q=1..4.
