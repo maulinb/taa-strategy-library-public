@@ -21,7 +21,7 @@ jobs:
       - name: Install backtest dependencies
         run: pip install numpy pandas scipy tqdm cvxopt pandas_datareader statsmodels matplotlib
       - name: Run timing-correct historical comparison
-        run: python research/sandbox/run_entropy_pooling_backtest.py
+        run: python -m research.sandbox.run_entropy_pooling_backtest
       - name: Upload metrics
         uses: actions/upload-artifact@v4
         with:
