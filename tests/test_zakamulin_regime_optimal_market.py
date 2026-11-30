@@ -20,8 +20,8 @@ def test_four_state_dsm_weights_keep_bull_bear_fixed_and_transition_weights_boun
 
     assert weights[0] == 1.0
     assert weights[2] == -1.0
-    assert -1.0 <= weights[1] <= 1.0
-    assert -1.0 <= weights[3] <= 1.0
+    assert 0.0 <= weights[1] <= 1.0
+    assert 0.0 <= weights[3] <= 1.0
 
 
 def test_market_oos_applies_decision_date_regime_weight_once_to_next_month():
