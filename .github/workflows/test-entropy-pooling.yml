@@ -23,6 +23,10 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install focused dependencies
-        run: pip install numpy pandas scipy pytest tqdm cvxopt pandas_datareader statsmodels
+        run: pip install numpy pandas scipy pytest tqdm cvxopt pandas_datareader statsmodels ruff
+      - name: Ruff checks for Entropy Pooling files
+        run: |
+          ruff check research/sandbox/sandbox_strategy_entropy_pooling.py research/sandbox/run_entropy_pooling_backtest.py tests/test_entropy_pooling.py
+          ruff format --check research/sandbox/sandbox_strategy_entropy_pooling.py research/sandbox/run_entropy_pooling_backtest.py tests/test_entropy_pooling.py
       - name: Run Entropy Pooling tests
         run: python -m pytest tests/test_entropy_pooling.py -q
