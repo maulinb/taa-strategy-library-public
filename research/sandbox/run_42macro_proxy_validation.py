@@ -24,6 +24,10 @@ from research.sandbox.sandbox_strategy_42macro_dispersion import (
 )
 from research.sandbox.sandbox_strategy_42macro_drmo import DrMoIndependentProxy
 from research.sandbox.sandbox_strategy_42macro_kiss import KISSIndependentProxy
+from research.sandbox.sandbox_strategy_42macro_positioning import (
+    PositioningIndependentProxy,
+    build_positioning_indicators,
+)
 from research.sandbox.sandbox_strategy_42macro_risk_matrix import (
     GlobalMacroRiskMatrixProxy,
 )
@@ -192,6 +196,17 @@ def main():
         DrMoIndependentProxy.from_registry(),
         prices[["SPY", "QQQ", "HYG", "TLT", "GLDM", "DBC", "UUP", "USFR"]],
         ["SPY", "QQQ", "HYG", "TLT", "GLDM", "DBC", "UUP"],
+    )
+    aaii_path = os.path.join(ROOT, "data", "aaii_sentiment.csv")
+    aaii = pd.read_csv(aaii_path) if os.path.exists(aaii_path) else None
+    positioning_indicators = build_positioning_indicators(prices, aaii)
+    evaluate(
+        "Positioning Model 14-feature public-data independent proxy",
+        PositioningIndependentProxy.from_registry(
+            positioning_data=positioning_indicators
+        ),
+        prices[["SPY", "QQQ", "USFR"]],
+        ["SPY", "QQQ"],
     )
     evaluate(
         "VAMS independent proxy",
