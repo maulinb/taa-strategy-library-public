@@ -11,7 +11,7 @@ import time
 import pandas as pd
 import yfinance as yf
 
-TICKERS = ["SPY", "EFA", "EEM", "VNQ", "GLD", "DBC", "TLT", "IEF"]
+TICKERS = ["SPY", "EFA", "EEM", "VNQ", "GLD", "DBC", "TLT", "IEF", "BIL"]
 START = "2006-01-01"
 OUT = Path(__file__).with_name("wassdro_bcz_prices.csv")
 
