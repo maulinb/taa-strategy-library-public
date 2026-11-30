@@ -149,18 +149,10 @@ def test_politics_and_balance_of_payments_enforce_staleness_limits():
         & (world_bank["indicator"] == "SI.POV.GINI"),
         "year",
     ] = 2010
-    world_bank.loc[
-        (world_bank["iso3"] == "AAA")
-        & (world_bank["indicator"] == "BN.CAB.XOKA.GD.ZS"),
-        "year",
-    ] = 2020
+    world_bank.loc[(world_bank["iso3"] == "AAA") & (world_bank["indicator"] == "BN.CAB.XOKA.GD.ZS"), "year"] = 2020
     ilo = make_ilo()
     ilo.loc[ilo["iso3"] == "AAA", "year"] = 2019
-    politics = (
-        build_politics(world_bank, ilo, current_year=2026)
-        .set_index("iso3")
-        .reindex(["AAA", "BBB", "CCC"])
-    )
+    politics = build_politics(world_bank, ilo, current_year=2026).set_index("iso3").reindex(["AAA", "BBB", "CCC"])
     assert pd.isna(politics.loc["AAA", "gini"])
     assert pd.isna(politics.loc["AAA", "prime_age_epr"])
     bop = build_four_horsemen_dashboard(
@@ -182,24 +174,16 @@ def test_full_dashboard_ranks_worst_synthetic_country_as_highest_risk():
         make_world_bank(),
         make_ilo(),
     ).set_index("iso3")
-    assert dashboard.loc["AAA", "overall_risk_score"] > dashboard.loc[
-        "CCC", "overall_risk_score"
-    ]
-    assert dashboard.loc["CCC", "overall_risk_score"] > dashboard.loc[
-        "BBB", "overall_risk_score"
-    ]
+    assert dashboard.loc["AAA", "overall_risk_score"] > dashboard.loc["CCC", "overall_risk_score"]
+    assert dashboard.loc["CCC", "overall_risk_score"] > dashboard.loc["BBB", "overall_risk_score"]
     assert dashboard.loc["AAA", "pillar_coverage"] == 4
-    assert dashboard.loc["BBB", "demographics_risk_score"] < dashboard.loc[
-        "AAA", "demographics_risk_score"
-    ]
+    assert dashboard.loc["BBB", "demographics_risk_score"] < dashboard.loc["AAA", "demographics_risk_score"]
 
 
 def test_overall_score_is_missing_without_all_four_pillars():
     credit, dsr = make_bis()
     world_bank = make_world_bank()
     world_bank = world_bank[world_bank["iso3"] != "CCC"]
-    dashboard = build_four_horsemen_dashboard(
-        make_wpp(), credit, dsr, world_bank, make_ilo()
-    ).set_index("iso3")
+    dashboard = build_four_horsemen_dashboard(make_wpp(), credit, dsr, world_bank, make_ilo()).set_index("iso3")
     assert pd.isna(dashboard.loc["CCC", "overall_risk_score"])
     assert dashboard.loc["CCC", "pillar_coverage"] < 4
