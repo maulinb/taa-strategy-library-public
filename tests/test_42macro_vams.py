@@ -59,3 +59,25 @@ def test_vams_rejects_overallocated_base_weights():
         assert "above 100%" in str(exc)
     else:
         raise AssertionError("Expected invalid base weights to be rejected")
+
+
+def test_vams_past_weights_are_invariant_to_future_price_changes():
+    index = pd.bdate_range("2022-01-03", periods=520)
+    t = np.arange(len(index), dtype=float)
+    prices = pd.DataFrame({
+        "VT": 100 * np.exp(t * 0.0005),
+        "GLDM": 100 * np.exp(t * 0.0003),
+        "BTC-USD": 20000 * np.exp(t * 0.0010),
+        "USFR": 50 * np.exp(t * 0.00005),
+    }, index=index)
+    cutoff = index[400]
+    altered = prices.copy()
+    future = altered.index > cutoff
+    altered.loc[future, ["VT", "GLDM", "BTC-USD", "USFR"]] *= np.array(
+        [0.7, 1.3, 0.5, 1.0]
+    )
+    original_weights = VAMSIndependentProxy.from_registry().run(prices).B
+    altered_weights = VAMSIndependentProxy.from_registry().run(altered).B
+    pd.testing.assert_frame_equal(
+        original_weights.loc[:cutoff], altered_weights.loc[:cutoff]
+    )
