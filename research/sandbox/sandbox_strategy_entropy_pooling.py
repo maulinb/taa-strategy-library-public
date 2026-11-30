@@ -1,0 +1,322 @@
+"""Meucci (2008/2010) Entropy Pooling — sandbox implementation.
+
+SOURCE:
+  Attilio Meucci, "Fully Flexible Views: Theory and Practice" (2008),
+  and "The Black-Litterman Approach: Original Model and Extensions"
+  / "Theory and Practice of Portfolio Allocation with Flexible Views"
+  (2010-era entropy-pooling framework). Entropy pooling changes scenario
+  probabilities by the minimum-KL adjustment needed to satisfy investor
+  views, then computes portfolio moments from the posterior scenarios.
+  This is a transparent discrete-scenario implementation, not a claim to
+  reproduce every feature of Meucci's full flexible-view framework.
+
+ALGORITHM INTUITION:
+  Start with equally weighted historical monthly return scenarios. In
+  ep_prior, leave their probabilities unchanged. In ep_mom, impose one
+  inequality view: the posterior expected return of the cross-sectional
+  12-minus-1 momentum spread must be positive. Choose the posterior
+  probabilities closest to the prior in relative-entropy (KL) distance,
+  subject to that view. Estimate posterior mean/covariance and choose a
+  long-only, fully-invested maximum-Sharpe portfolio.
+
+WHEN IT WORKS:
+  The view can help when cross-sectional momentum contains information
+  about the next holding period and the scenario sample is representative.
+
+WHEN IT DOESN'T:
+  A wrong or unstable momentum view can distort the scenario distribution;
+  small scenario sets and highly correlated assets make portfolio moments
+  noisy. Entropy pooling does not create predictive information by itself.
+
+PAPER-UNIQUE ITEMS:
+  - Posterior probabilities solve min_p sum_i p_i log(p_i/p0_i).
+  - Scenario probabilities are nonnegative and sum to one.
+  - ep_mom imposes a one-sided inequality view; ep_prior is the no-view
+    control and must reproduce the prior scenario moments.
+  - The max-Sharpe portfolio is a separate downstream step, not part of
+    the entropy-pooling optimization.
+  - Monthly decisions use only prices available at the month-end close;
+    resulting weights apply from the next trading day.
+
+DRAWDOWN ANATOMY:
+  Not yet empirically validated. Entropy pooling is an estimator, not a
+  crash filter; the long-only portfolio can remain fully invested during
+  correlated market selloffs. Do not interpret this as downside protection.
+
+WHERE TO FIND RESULTS:
+  Run research/sandbox/test_entropy_pooling.py for deterministic math and
+  timing tests. Backtest modes through the repository's standard runner;
+  results are not claimed until that runner has been executed on the full
+  historical price panel.
+
+MAINTENANCE NOTE:
+  Preserve the prior-vs-posterior separation and the causal month-end
+  timing. Do not silently convert the inequality momentum view to an
+  equality view, and do not describe the max-Sharpe stage as Meucci's
+  entropy-pooling algorithm.
+"""
+
+from __future__ import annotations
+
+import os
+
+import numpy as np
+import pandas as pd
+from scipy.optimize import minimize
+
+from algo import Algo
+
+DATA_SOURCES = {
+    "yahoo": ["SPY", "QQQ", "IEF", "GLD", "DBC", "BIL"],
+    "fmp": [],
+    "fred": [],
+    "parquet": [],
+    "csv": [],
+}
+
+HERE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+DEFAULT_TICKERS = ("SPY", "QQQ", "IEF", "GLD", "DBC", "BIL")
+
+
+def entropy_pooling(
+    scenarios: np.ndarray,
+    *,
+    prior: np.ndarray | None = None,
+    view_matrix: np.ndarray | None = None,
+    view_lower: np.ndarray | None = None,
+    maxiter: int = 2000,
+    tol: float = 1e-10,
+) -> tuple[np.ndarray, dict]:
+    """Minimum-KL posterior probabilities subject to linear expectation views.
+
+    scenarios has shape (n_scenarios, n_assets). view_matrix has shape
+    (n_views, n_assets), and view_lower specifies lower bounds on
+    view_matrix @ E_p[scenario]. The inequality form avoids infeasible
+    exact equalities for noisy finite samples.
+    """
+    x = np.asarray(scenarios, dtype=float)
+    if x.ndim != 2 or x.shape[0] < 3 or x.shape[1] < 1 or not np.isfinite(x).all():
+        raise ValueError("scenarios must be a finite T-by-N array with T>=3")
+    t = x.shape[0]
+    p0 = np.full(t, 1.0 / t) if prior is None else np.asarray(prior, dtype=float)
+    if p0.shape != (t,) or not np.isfinite(p0).all() or np.any(p0 <= 0):
+        raise ValueError("prior must contain T finite, strictly positive probabilities")
+    p0 = p0 / p0.sum()
+    if view_matrix is None:
+        if view_lower is not None:
+            raise ValueError("view_lower requires view_matrix")
+        return p0.copy(), {"kl_divergence": 0.0, "view_values": np.array([]),
+                           "view_lower": np.array([]), "success": True,
+                           "message": "No views: posterior equals prior."}
+    a = np.asarray(view_matrix, dtype=float)
+    b = np.asarray(view_lower, dtype=float)
+    if a.ndim == 1:
+        a = a.reshape(1, -1)
+    if a.ndim != 2 or a.shape[1] != x.shape[1] or not np.isfinite(a).all():
+        raise ValueError("view_matrix must have shape (n_views, n_assets)")
+    if b.shape != (a.shape[0],) or not np.isfinite(b).all():
+        raise ValueError("view_lower must have one finite lower bound per view")
+
+    scenario_views = x @ a.T  # T x K; each column is a scenario view payoff
+    prior_views = p0 @ scenario_views
+    # A feasible initial point is not guaranteed. SLSQP reports infeasibility;
+    # fail loudly rather than silently dropping or weakening an investor view.
+    eps = np.finfo(float).tiny
+
+    def objective(p):
+        return float(np.sum(p * np.log(np.maximum(p, eps) / p0)))
+
+    def gradient(p):
+        return np.log(np.maximum(p, eps) / p0) + 1.0
+
+    constraints = [
+        {"type": "eq", "fun": lambda p: np.sum(p) - 1.0,
+         "jac": lambda p: np.ones_like(p)},
+        {"type": "ineq", "fun": lambda p: p @ scenario_views - b,
+         "jac": lambda p: scenario_views.T},
+    ]
+    result = minimize(
+        objective, p0.copy(), jac=gradient, method="SLSQP",
+        bounds=[(1e-14, 1.0)] * t, constraints=constraints,
+        options={"maxiter": maxiter, "ftol": tol, "disp": False},
+    )
+    if not result.success:
+        raise ValueError(f"entropy-pooling optimization failed: {result.message}")
+    p = np.maximum(result.x, 0.0)
+    p /= p.sum()
+    values = p @ scenario_views
+    if np.any(values < b - 5e-7):
+        raise ValueError("entropy-pooling optimizer returned a posterior violating views")
+    kl = float(np.sum(p * np.log(np.maximum(p, eps) / p0)))
+    return p, {
+        "kl_divergence": kl,
+        "view_values": values,
+        "view_lower": b.copy(),
+        "prior_view_values": prior_views,
+        "success": True,
+        "message": str(result.message),
+    }
+
+
+def posterior_moments(scenarios: np.ndarray, probabilities: np.ndarray):
+    x = np.asarray(scenarios, dtype=float)
+    p = np.asarray(probabilities, dtype=float)
+    if x.ndim != 2 or p.shape != (len(x),) or np.any(p < 0) or not np.isclose(p.sum(), 1.0):
+        raise ValueError("invalid scenarios or posterior probabilities")
+    mu = p @ x
+    centered = x - mu
+    cov = (centered * p[:, None]).T @ centered
+    cov = (cov + cov.T) / 2.0
+    return mu, cov
+
+
+def max_sharpe_weights(
+    mean: np.ndarray,
+    covariance: np.ndarray,
+    *,
+    risk_free: float = 0.0,
+    max_weight: float = 0.60,
+) -> np.ndarray:
+    """Long-only fully-invested max-Sharpe portfolio with a per-asset cap."""
+    mu = np.asarray(mean, dtype=float)
+    cov = np.asarray(covariance, dtype=float)
+    n = len(mu)
+    if cov.shape != (n, n) or not np.isfinite(mu).all() or not np.isfinite(cov).all():
+        raise ValueError("mean/covariance dimensions or values are invalid")
+    if not 1.0 / n <= max_weight <= 1.0:
+        raise ValueError("max_weight must be in [1/N, 1]")
+    cov = (cov + cov.T) / 2.0
+    # Small ridge makes the optimizer robust to collinearity without changing
+    # the reported posterior moments.
+    ridge = max(float(np.trace(cov) / n) * 1e-8, 1e-12)
+    cov_opt = cov + ridge * np.eye(n)
+
+    def neg_sharpe(w):
+        variance = float(w @ cov_opt @ w)
+        if variance <= 0:
+            return 1e6
+        return -float((w @ mu - risk_free) / np.sqrt(variance))
+
+    constraints = [{"type": "eq", "fun": lambda w: w.sum() - 1.0,
+                    "jac": lambda w: np.ones_like(w)}]
+    starts = [np.full(n, 1.0 / n)]
+    # Seed with the best single asset to improve convergence where feasible.
+    starts.append(np.eye(n)[int(np.argmax(mu - risk_free))] * (1 - (n-1)*1e-12)
+                  + (np.ones(n)-np.eye(n)[int(np.argmax(mu-risk_free))]) * 1e-12)
+    best = None
+    for start in starts:
+        res = minimize(neg_sharpe, start, method="SLSQP",
+                       bounds=[(0.0, max_weight)] * n, constraints=constraints,
+                       options={"maxiter": 1000, "ftol": 1e-12})
+        if res.success and (best is None or res.fun < best.fun):
+            best = res
+    if best is None:
+        raise ValueError("maximum-Sharpe optimization failed")
+    w = np.maximum(best.x, 0.0)
+    w /= w.sum()
+    return w
+
+
+def _momentum_view(monthly_prices: pd.DataFrame, scenarios: np.ndarray, strength: float):
+    """Build one causal cross-sectional 12-minus-1 momentum-spread view."""
+    if len(monthly_prices) < 13:
+        raise ValueError("at least 13 month-end prices are required for 12-1 momentum")
+    mom = (monthly_prices.iloc[-2] / monthly_prices.iloc[-13] - 1.0).to_numpy(float)
+    mom = mom - mom.mean()
+    norm = float(np.linalg.norm(mom))
+    if norm < 1e-12:
+        return None, None
+    q = mom / norm
+    spread_scenarios = scenarios @ q
+    scale = float(np.std(spread_scenarios, ddof=1))
+    if not np.isfinite(scale) or scale < 1e-12:
+        return None, None
+    # The threshold is deliberately conservative and explicitly a
+    # reconstruction choice, not a Meucci-specified parameter.
+    return q.reshape(1, -1), np.array([strength * scale])
+
+
+class EntropyPooling(Algo):
+    """Discrete-scenario Meucci entropy pooling with prior and momentum modes."""
+
+    PRICE_TYPE = "absolute"
+    REPLACE_MISSING = False
+
+    def __init__(self, mode="ep_mom", lookback=60, max_weight=0.60,
+                 view_strength=0.10, risk_free_monthly=0.0, tickers=None, **kwargs):
+        if mode not in {"ep_prior", "ep_mom"}:
+            raise ValueError("mode must be ep_prior or ep_mom")
+        if lookback < 12 or max_weight <= 0 or view_strength < 0:
+            raise ValueError("invalid lookback, max_weight, or view_strength")
+        super().__init__(min_history_months=lookback + 1, **kwargs)
+        self.mode = mode
+        self.lookback = int(lookback)
+        self.max_weight = float(max_weight)
+        self.view_strength = float(view_strength)
+        self.risk_free_monthly = float(risk_free_monthly)
+        self.tickers = list(tickers or DEFAULT_TICKERS)
+        self._month_ends = set()
+
+    @classmethod
+    def from_registry(cls, mode, **kwargs):
+        if mode not in MODE_REGISTRY:
+            raise ValueError(f"unknown Entropy Pooling mode: {mode}")
+        cfg = dict(MODE_REGISTRY[mode])
+        cfg.update(kwargs)
+        return cls(mode=mode, **cfg)
+
+    def required_tickers(self):
+        return list(self.tickers)
+
+    def init_step(self, X):
+        idx = pd.DatetimeIndex(X.index)
+        month_ends = pd.Series(idx, index=idx).groupby(idx.to_period("M")).last()
+        self._month_ends = set(month_ends.to_list())
+
+    def step(self, x, last_b, history):
+        date = history.index[-1]
+        if date not in self._month_ends:
+            return last_b
+        prices = history.loc[:date, self.tickers].dropna(how="any")
+        monthly_prices = prices.resample("ME").last().dropna(how="any")
+        monthly_returns = monthly_prices.pct_change().dropna(how="any")
+        if len(monthly_returns) < max(self.lookback, 12):
+            return last_b
+        scenarios = monthly_returns.iloc[-self.lookback:].to_numpy(float)
+        prior = np.full(len(scenarios), 1.0 / len(scenarios))
+        view_matrix = view_lower = None
+        if self.mode == "ep_mom":
+            view_matrix, view_lower = _momentum_view(
+                monthly_prices, scenarios, self.view_strength
+            )
+        posterior, diag = entropy_pooling(
+            scenarios, prior=prior, view_matrix=view_matrix, view_lower=view_lower
+        )
+        mean, covariance = posterior_moments(scenarios, posterior)
+        weights = max_sharpe_weights(
+            mean, covariance, risk_free=self.risk_free_monthly,
+            max_weight=self.max_weight,
+        )
+        self.last_diagnostics = {
+            **diag, "posterior_mean": mean, "posterior_covariance": covariance,
+            "posterior_probabilities": posterior, "prior_probabilities": prior,
+            "weights": weights, "date": date,
+        }
+        return pd.Series(weights, index=self.tickers)
+
+
+MODE_REGISTRY = {
+    "ep_prior": {
+        "label": "Meucci Entropy Pooling — Prior (no views)",
+        "tickers": DEFAULT_TICKERS,
+        "lookback": 60,
+        "max_weight": 0.60,
+    },
+    "ep_mom": {
+        "label": "Meucci Entropy Pooling — Momentum view",
+        "tickers": DEFAULT_TICKERS,
+        "lookback": 60,
+        "max_weight": 0.60,
+        "view_strength": 0.10,
+    },
+}
