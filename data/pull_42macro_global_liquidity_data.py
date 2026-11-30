@@ -1,0 +1,192 @@
+#!/usr/bin/env python3
+"""Download G6 BIS central-bank assets, World Bank money/reserves, and MOVE."""
+import argparse
+import io
+import json
+import os
+import time
+import urllib.error
+import urllib.request
+import zipfile
+
+import pandas as pd
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA_DIR = os.path.join(ROOT, "data", "global_liquidity")
+BIS_CBTA_URL = "https://data.bis.org/static/bulk/WS_CBTA_csv_flat.zip"
+G6_BIS = {"US", "XM", "GB", "JP", "CN", "CH"}
+G6_WB = {"USA", "EMU", "GBR", "JPN", "CHN", "CHE"}
+WORLD_BANK_INDICATORS = (
+    "FM.LBL.BMNY.GD.ZS",
+    "NY.GDP.MKTP.CD",
+    "FI.RES.XGLD.CD",
+)
+
+
+def _request(url, attempts=3, timeout=120):
+    request = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": "TAA Strategy Library public research (https://github.com/maulinb/taa-strategy-library-public)",
+            "Accept": "application/zip,text/csv,application/json,*/*",
+        },
+    )
+    last_error = None
+    for attempt in range(attempts):
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                return response.read()
+        except (TimeoutError, urllib.error.URLError, OSError) as exc:
+            last_error = exc
+            if attempt + 1 < attempts:
+                time.sleep(2 ** (attempt + 1))
+    raise RuntimeError(f"Unable to download {url}: {last_error}")
+
+
+def _save(frame, name):
+    path = os.path.join(DATA_DIR, name)
+    frame.to_csv(path, index=False)
+    print(f"Saved {len(frame):,} rows to {path}", flush=True)
+
+
+def pull_bis_cbta():
+    payload = _request(BIS_CBTA_URL)
+    archive = zipfile.ZipFile(io.BytesIO(payload))
+    csv_names = [name for name in archive.namelist() if name.lower().endswith(".csv")]
+    if not csv_names:
+        raise RuntimeError("BIS CBTA bulk ZIP contains no CSV file")
+    frame = pd.read_csv(archive.open(csv_names[0]))
+    frame.columns = [str(column).strip().lower() for column in frame.columns]
+    print(f"BIS_CBTA_COLUMNS={list(frame.columns)}", flush=True)
+    if "series_key" in frame.columns:
+        keys = frame["series_key"].dropna().astype(str)
+        print(f"BIS_CBTA_SAMPLE_KEYS={keys.head(8).tolist()}", flush=True)
+    required = {"time_period", "obs_value"}
+    if not required.issubset(frame.columns):
+        raise ValueError(f"Unexpected BIS CBTA schema: {list(frame.columns)}")
+    if "ref_area" in frame.columns:
+        area = frame["ref_area"].astype(str)
+    elif "series_key" in frame.columns:
+        area = frame["series_key"].astype(str).str.split(":").str[2]
+    else:
+        raise ValueError("BIS CBTA data has no reference-area dimension")
+    selected = frame.copy()
+    selected["iso2"] = area
+    if "freq" in selected.columns:
+        selected = selected[selected["freq"].astype(str).str.upper() == "Q"]
+    elif "series_key" in selected.columns:
+        selected = selected[
+            selected["series_key"].astype(str).str.startswith("Q:")
+        ]
+    selected = selected[selected["iso2"].isin(G6_BIS)]
+    dimension_filters = {
+        "unit_measure": {"B"},
+        "currency": {"XDC"},
+        "denomination": {"USD"},
+        "transformation": {"B"},
+    }
+    for column, allowed in dimension_filters.items():
+        if column in selected.columns:
+            selected = selected[selected[column].astype(str).isin(allowed)]
+    if selected.empty and "series_key" in frame.columns:
+        keys = frame["series_key"].astype(str).str.split(":")
+        mask = keys.map(
+            lambda parts: len(parts) >= 7
+            and parts[0] == "Q"
+            and parts[1] in G6_BIS
+            and parts[2] == "B"
+            and parts[3] == "XDC"
+            and parts[4] == "USD"
+            and parts[5] == "B"
+        )
+        selected = frame[mask].copy()
+        selected["iso2"] = selected["series_key"].astype(str).str.split(":").str[1]
+    if selected.empty:
+        for column in dimension_filters:
+            if column in frame.columns:
+                print(
+                    f"BIS_CBTA_VALUES_{column}="
+                    f"{frame[column].dropna().astype(str).unique()[:20].tolist()}",
+                    flush=True,
+                )
+        raise RuntimeError("No G6 break-adjusted quarterly USD CBTA observations")
+    output = pd.DataFrame(
+        {
+            "iso2": selected["iso2"],
+            "period": selected["time_period"].astype(str),
+            "value_usd_bn": pd.to_numeric(selected["obs_value"], errors="coerce"),
+        }
+    ).dropna(subset=["iso2", "period", "value_usd_bn"])
+    _save(output, "bis_cbta.csv")
+
+
+def pull_world_bank():
+    rows = []
+    for indicator in WORLD_BANK_INDICATORS:
+        url = (
+            "https://api.worldbank.org/v2/country/all/indicator/"
+            f"{indicator}?format=json&date=1990:2025&per_page=20000"
+        )
+        payload = json.loads(_request(url).decode("utf-8"))
+        if len(payload) < 2 or payload[1] is None:
+            continue
+        for item in payload[1]:
+            iso3 = item.get("countryiso3code")
+            if iso3 not in G6_WB:
+                continue
+            rows.append(
+                {
+                    "iso3": iso3,
+                    "country": item.get("country", {}).get("value"),
+                    "indicator": indicator,
+                    "year": item.get("date"),
+                    "value": item.get("value"),
+                }
+            )
+    frame = pd.DataFrame(rows)
+    if frame.empty:
+        raise RuntimeError("World Bank returned no G6 liquidity observations")
+    _save(frame, "world_bank.csv")
+
+
+def pull_move():
+    try:
+        import yfinance as yf
+
+        history = yf.download(
+            "^MOVE",
+            start="1996-01-01",
+            auto_adjust=True,
+            progress=False,
+            threads=False,
+        )
+        if history.empty:
+            raise RuntimeError("Yahoo returned no MOVE history")
+        close = history["Close"]
+        if isinstance(close, pd.DataFrame):
+            close = close.iloc[:, 0]
+        frame = close.rename("value").dropna().rename_axis("date").reset_index()
+        _save(frame, "move.csv")
+    except Exception as exc:
+        print(f"MOVE_DOWNLOAD_WARNING={exc}", flush=True)
+        _save(pd.DataFrame(columns=["date", "value"]), "move.csv")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--force", action="store_true")
+    args = parser.parse_args()
+    os.makedirs(DATA_DIR, exist_ok=True)
+    expected = ("bis_cbta.csv", "world_bank.csv", "move.csv")
+    if not args.force and all(
+        os.path.exists(os.path.join(DATA_DIR, name)) for name in expected
+    ):
+        print(f"Using cached Global Liquidity inputs in {DATA_DIR}")
+        return
+    pull_bis_cbta()
+    pull_world_bank()
+    pull_move()
+
+
+if __name__ == "__main__":
+    main()
