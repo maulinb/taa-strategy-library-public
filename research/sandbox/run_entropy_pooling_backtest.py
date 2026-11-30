@@ -102,7 +102,7 @@ def main() -> None:
         f"Panel: {len(prices)} sessions, {prices.index[0].date()} to "
         f"{prices.index[-1].date()}, assets={list(prices.columns)}"
     )
-    specs = [
+    core_specs = [
         ("EW_daily", EqualWeight),
         ("EP_prior_max_sharpe", lambda: EntropyPooling(mode="ep_prior")),
         ("EP_momentum_max_sharpe", lambda: EntropyPooling(mode="ep_mom")),
@@ -119,13 +119,28 @@ def main() -> None:
             ),
         ),
     ]
+    sensitivity_specs = [
+        (
+            f"EP_mom_strength_{strength:.2f}_confidence_{confidence:.2f}",
+            lambda strength=strength, confidence=confidence: EntropyPooling(
+                mode="ep_mom",
+                view_strength=strength,
+                view_confidence=confidence,
+            ),
+        )
+        for strength in (0.05, 0.10, 0.20)
+        for confidence in (0.25, 0.50, 1.00)
+    ]
     runs = []
     for fee_bps in (0.0, 10.0):
-        for name, factory in specs:
+        for name, factory in core_specs:
             algo = factory()
             result = algo.run(prices, log_progress=False)
             result.fee = fee_bps / 10_000.0
             runs.append((name, fee_bps, result))
+    for name, factory in sensitivity_specs:
+        result = factory().run(prices, log_progress=False)
+        runs.append((name, 0.0, result))
 
     # Align active-period metrics to the first EP prior allocation, then
     # start earning returns on the following trading session. Full-history
