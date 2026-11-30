@@ -97,3 +97,16 @@ def test_allstock_validation_selection_requires_strictly_later_dates():
         select_allstock_validation_config(
             training, training, ["signal", "noise"], [cfg]
         )
+
+
+
+def test_allstock_weights_align_to_shuffled_input_index():
+    panel = _panel().sample(frac=1.0, random_state=31)
+    panel.index = np.arange(5000, 5000 + len(panel))
+    model = GeneticProgrammingMaxSharpePortfolio(_config()).fit(
+        panel, ["signal", "noise"]
+    )
+    weights = model.portfolio_weights(panel, gross_exposure=0.5)
+    assert weights.index.equals(panel.index)
+    gross = weights.groupby(panel["date"]).apply(lambda x: x.abs().sum())
+    np.testing.assert_allclose(gross.to_numpy(), 0.5, atol=1e-10)
