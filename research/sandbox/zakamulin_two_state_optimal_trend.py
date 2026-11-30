@@ -730,7 +730,7 @@ def load_us_monthly_price_index() -> pd.Series:
     price = pd.to_numeric(frame["price_index"], errors="coerce").dropna().astype(float)
     price.index = pd.to_datetime(price.index).to_period("M").to_timestamp("M")
     price = price.sort_index()
-    expected = pd.date_range("1835-01-31", "1974-12-31", freq="ME")
+    expected = pd.date_range("1835-01-31", "1997-05-31", freq="ME")
     if not price.index.equals(expected) or price.index.has_duplicates or (price <= 0.0).any():
         raise ValueError("Composite P&S price index is incomplete, duplicated, or nonpositive.")
     price.attrs["source"] = "Schwert 1835-1870 + NBER 1871-1956 + Shiller P 1957-1974"
@@ -767,9 +767,10 @@ def estimate_pagan_sossounov_calibration(
         ))
         dating = pd.to_numeric(price_index, errors="coerce").dropna().astype(float)
         dating.index = pd.to_datetime(dating.index).to_period("M").to_timestamp("M")
-        # Retain pre-sample history as context for the symmetric P&S dating
-        # window, then score only phases overlapping the requested calibration.
-        dating = dating.loc[:end].sort_index()
+        # Retain the full historical source (1835-1997) as context for both
+        # endpoint censoring and the symmetric P&S dating window. Only complete
+        # phases wholly inside the requested calibration window are scored.
+        dating = dating.sort_index()
         if dating.index.has_duplicates or (dating <= 0.0).any():
             raise ValueError("Price-only dating index has duplicate dates or nonpositive values.")
 
@@ -786,6 +787,12 @@ def estimate_pagan_sossounov_calibration(
         )):
             left_pos = int(left["position"])
             right_pos = int(right["position"])
+            left_date = price.index[left_pos]
+            right_date = price.index[right_pos]
+            # Use pre/post sample prices to establish turning points, but fit
+            # only fully completed phases contained in Jan-1875..Dec-1974.
+            if left_date < pd.Timestamp(start) or right_date > pd.Timestamp(end):
+                continue
             duration = right_pos - left_pos
             state = "bear" if left["turn"] == "peak" else "bull"
             phase_dates = price.index[left_pos + 1 : right_pos + 1]
