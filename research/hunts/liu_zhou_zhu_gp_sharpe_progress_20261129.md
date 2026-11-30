@@ -103,3 +103,6 @@ The separate tracker remains `research/hunts/zakamulin_45_paper_review_tracker_2
 - Added synthetic tests and a sparse-checkout workflow. The first test run found an import mismatch; the MA-window constant is now defined locally in the proxy builder. Corrected CI and proxy runs are pending.
 - The proxy is not a CRSP replication: the raw OHLCV panel starts in 2015, the universe is S&P 500 members only, shares are FMP weighted-average diluted shares, and Yahoo/FMP return/corporate-action/delisting treatment differs from CRSP.
 - No proxy performance metrics are claimed until the corrected tests and workflow complete.
+
+- `c9f59df` — corrected proxy train/validation/OOS slicing to use realized return-period end dates rather than formation dates. Training labels now end by Dec 2022, validation labels cover Jan 2023-Dec 2024, and OOS labels cover Jan 2025-Oct 2026; split guards reject label overlap into the next formation window.
+- `f2e7d2b` — added repository-root path setup for the sparse-checkout proxy runner after its first execution could not import the `research` namespace.
