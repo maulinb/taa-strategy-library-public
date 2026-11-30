@@ -171,10 +171,14 @@ def entropy_pooling(
 ):
     """Compatibility wrapper for linear views on scenario-factor returns."""
     x = np.asarray(scenarios, dtype=float)
+    if x.ndim != 2 or x.shape[0] < 3 or x.shape[1] < 1 or not np.isfinite(x).all():
+        raise ValueError("scenarios must be a finite J-by-N array with J>=3")
     if view_matrix is None:
         if view_lower is not None or view_upper is not None:
             raise ValueError("view bounds require view_matrix")
         p = np.full(len(x), 1.0 / len(x)) if prior is None else np.asarray(prior, dtype=float)
+        if p.shape != (len(x),) or not np.isfinite(p).all() or np.any(p <= 0) or p.sum() <= 0:
+            raise ValueError("prior must contain J finite, strictly positive probabilities")
         p = p / p.sum()
         return p.copy(), {
             "kl_divergence": 0.0,
@@ -507,13 +511,21 @@ def entropy_pooling_view_confidence(
         raise ValueError("scenario_views must be a finite J-by-K array")
     j, k = v.shape
     p0 = np.asarray(prior, dtype=float)
+    if p0.shape != (j,) or not np.isfinite(p0).all() or np.any(p0 <= 0) or p0.sum() <= 0:
+        raise ValueError("prior must contain J finite, strictly positive probabilities")
     p0 = p0 / p0.sum()
     lo = np.asarray(lower, dtype=float)
     hi = np.asarray(upper, dtype=float)
     confidence = np.asarray(confidences, dtype=float)
     if p0.shape != (j,) or np.any(p0 <= 0) or not np.isfinite(p0).all():
         raise ValueError("prior must contain J strictly positive probabilities")
-    if lo.shape != (k,) or hi.shape != (k,) or np.any(lo > hi):
+    if (
+        lo.shape != (k,)
+        or hi.shape != (k,)
+        or np.isnan(lo).any()
+        or np.isnan(hi).any()
+        or np.any(lo > hi)
+    ):
         raise ValueError("lower and upper bounds must have one valid value per view")
     if confidence.shape != (k,) or not np.isfinite(confidence).all() or np.any((confidence < 0) | (confidence > 1)):
         raise ValueError("confidences must be K finite values in [0, 1]")
@@ -586,6 +598,8 @@ def entropy_pooling_multiuser_view_confidence(prior, user_view_sets, *, max_view
         confidences.append(overall * relative)
     if not panels:
         p0 = np.asarray(prior, dtype=float)
+        if p0.ndim != 1 or not np.isfinite(p0).all() or np.any(p0 <= 0) or p0.sum() <= 0:
+            raise ValueError("prior must contain finite, strictly positive probabilities")
         p0 = p0 / p0.sum()
         return p0, {"effective_view_confidences": np.array([]), "success": True}
     effective = np.concatenate(confidences)
