@@ -715,24 +715,26 @@ def _contiguous_monthly_segments(panel: pd.DataFrame) -> list[pd.DataFrame]:
 
 
 def load_us_monthly_price_index() -> pd.Series:
-    """Load Shiller's monthly S&P price-only index for retrospective dating.
+    """Load the P&S-source-aligned Schwert/NBER/Shiller monthly price index.
 
-    Pagan-Sossounov is defined on stock *prices*, not a dividend-reinvested
-    total-return wealth index. Shiller P is a public price-only proxy, not the
-    paper's original NBER/CRSP capital-gain index.
+    The Schwert portion is local-only and is never uploaded by CI. The NBER
+    series is the Cowles/S&P monthly index through 1956; Shiller P extends the
+    S&P price-only series through the paper's 1974 calibration endpoint.
     """
     from data.ensure_cache import ensure_cache
 
-    path = ensure_cache("shiller_sp500_price_monthly.csv")
-    frame = pd.read_csv(path, index_col=0, parse_dates=True)
-    if "P" not in frame.columns:
-        raise ValueError("Shiller monthly cache must contain the price-only P column.")
-    price = pd.to_numeric(frame["P"], errors="coerce").dropna().astype(float)
+    path = ensure_cache("zakamulin_4217513_price_index_private.parquet")
+    frame = pd.read_parquet(path)
+    if "price_index" not in frame.columns:
+        raise ValueError("Composite P&S price cache must contain price_index.")
+    price = pd.to_numeric(frame["price_index"], errors="coerce").dropna().astype(float)
     price.index = pd.to_datetime(price.index).to_period("M").to_timestamp("M")
     price = price.sort_index()
-    if price.index.has_duplicates or (price <= 0.0).any():
-        raise ValueError("Shiller price index has duplicate dates or nonpositive values.")
-    return price.rename("price_index")
+    expected = pd.date_range("1835-01-31", "1974-12-31", freq="ME")
+    if not price.index.equals(expected) or price.index.has_duplicates or (price <= 0.0).any():
+        raise ValueError("Composite P&S price index is incomplete, duplicated, or nonpositive.")
+    price.attrs["source"] = "Schwert 1835-1870 + NBER 1871-1956 + Shiller P 1957-1974"
+    return price
 
 
 def estimate_pagan_sossounov_calibration(
@@ -760,10 +762,14 @@ def estimate_pagan_sossounov_calibration(
         dating = pd.concat(dating_parts).sort_index()
         dating.name = "price_index"
     else:
-        dating_source = "Shiller S&P price-only index proxy"
+        dating_source = str(price_index.attrs.get(
+            "source", "user-supplied price-only index proxy"
+        ))
         dating = pd.to_numeric(price_index, errors="coerce").dropna().astype(float)
         dating.index = pd.to_datetime(dating.index).to_period("M").to_timestamp("M")
-        dating = dating.loc[start:end].sort_index()
+        # Retain pre-sample history as context for the symmetric P&S dating
+        # window, then score only phases overlapping the requested calibration.
+        dating = dating.loc[:end].sort_index()
         if dating.index.has_duplicates or (dating <= 0.0).any():
             raise ValueError("Price-only dating index has duplicate dates or nonpositive values.")
 
