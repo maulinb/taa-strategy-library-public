@@ -70,3 +70,31 @@ def test_dispersion_configuration_validation():
         assert "between 0 and 1" in str(exc)
     else:
         raise AssertionError("Expected invalid risk scale to be rejected")
+
+
+def test_dispersion_past_weights_are_invariant_to_future_price_changes():
+    idx = pd.bdate_range("2020-01-01", periods=220)
+    t = np.arange(len(idx), dtype=float)
+    prices = pd.DataFrame({
+        "VT": 100 * np.exp(0.0005 * t + 0.01 * np.sin(t / 4)),
+        "HYG": 100 * np.exp(0.0004 * t + 0.02 * np.sin(t / 5)),
+        "TLT": 100 * np.exp(0.0002 * t + 0.015 * np.cos(t / 6)),
+        "GLDM": 100 * np.exp(0.0003 * t + 0.025 * np.sin(t / 7)),
+        "DBC": 100 * np.exp(0.0001 * t + 0.03 * np.cos(t / 8)),
+        "UUP": 100 * np.exp(-0.0001 * t + 0.012 * np.sin(t / 9)),
+        "BTC-USD": 100 * np.exp(0.0008 * t + 0.05 * np.sin(t / 10)),
+        "USFR": 100 * np.exp(0.00002 * t),
+    }, index=idx)
+    cutoff = idx[160]
+    altered = prices.copy()
+    altered.loc[altered.index > cutoff, :] *= np.array(
+        [0.7, 1.3, 0.8, 1.2, 0.6, 1.1, 0.5, 1.0]
+    )
+    kwargs = {
+        "return_days": 10,
+        "percentile_days": 40,
+        "high_dispersion_percentile": 0.75,
+    }
+    original = CrossAssetDispersionProxy.from_registry(**kwargs).run(prices).B
+    changed = CrossAssetDispersionProxy.from_registry(**kwargs).run(altered).B
+    pd.testing.assert_frame_equal(original.loc[:cutoff], changed.loc[:cutoff])
