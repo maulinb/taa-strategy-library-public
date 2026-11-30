@@ -75,3 +75,34 @@ def test_invalid_crowding_configuration_rejected():
         assert "risk_scale_crowded" in str(exc)
     else:
         raise AssertionError("Expected invalid risk scale to be rejected")
+
+
+def test_crowding_past_weights_are_invariant_to_future_price_changes():
+    idx = pd.bdate_range("2020-01-01", periods=240)
+    t = np.arange(len(idx), dtype=float)
+    common = 0.0008 * t + 0.012 * np.sin(t / 4)
+    prices = pd.DataFrame({
+        "VT": 100 * np.exp(common),
+        "SPY": 100 * np.exp(1.01 * common),
+        "QQQ": 100 * np.exp(1.02 * common),
+        "HYG": 100 * np.exp(0.99 * common),
+        "TLT": 100 * np.exp(1.03 * common),
+        "GLDM": 100 * np.exp(1.04 * common),
+        "DBC": 100 * np.exp(0.98 * common),
+        "UUP": 100 * np.exp(1.05 * common),
+        "USFR": 100 * np.exp(0.00001 * t),
+    }, index=idx)
+    cutoff = idx[170]
+    altered = prices.copy()
+    altered.loc[altered.index > cutoff, :] *= np.array(
+        [0.7, 1.3, 0.8, 1.2, 0.6, 1.1, 0.9, 1.4, 1.0]
+    )
+    kwargs = {
+        "signal_days": 15,
+        "history_days": 30,
+        "breadth_threshold": 0.75,
+        "correlation_percentile": 0.50,
+    }
+    original = CrossAssetCrowdingProxy.from_registry(**kwargs).run(prices).B
+    changed = CrossAssetCrowdingProxy.from_registry(**kwargs).run(altered).B
+    pd.testing.assert_frame_equal(original.loc[:cutoff], changed.loc[:cutoff])
