@@ -120,6 +120,17 @@ WASSDRO_BCZ_MODE_REGISTRY = {
         "tickers": {"universe": ["SPY", "EFA", "EEM", "VNQ", "GLD", "DBC", "TLT", "IEF"]},
         "params": {"lookback_months": 120, "target_return": 0.10, "confidence": 0.95, "calibrate_rwpi": True},
     },
+    "bcz_l2_top4_6m_classical10": {
+        "label": "Classical minimum variance, 10% target, top-4 six-month momentum universe",
+        "tickers": {"universe": ["SPY", "EFA", "EEM", "VNQ", "GLD", "DBC", "TLT", "IEF"]},
+        "params": {
+            "lookback_months": 120,
+            "delta": 0.0,
+            "alpha_bar": 0.10,
+            "momentum_top_n": 4,
+            "momentum_lookback_months": 6,
+        },
+    },
     "bcz_l2_rwpi_top4_3m_95": {
         "label": "BCZ RWPI 95% calibrated, top-4 trailing 3-month momentum universe",
         "tickers": {"universe": ["SPY", "EFA", "EEM", "VNQ", "GLD", "DBC", "TLT", "IEF"]},
