@@ -334,12 +334,9 @@ def test_price_only_dating_keeps_phase_ids_unique_across_return_panel_gaps():
         panel, start=str(idx[0].date()), end=str(idx[-1].date()),
         price_index=price_index,
     )
-    expected_phase_count = 0
-    observed = panel["market_return"].dropna()
-    for segment in __import__(
-        "research.sandbox.zakamulin_two_state_optimal_trend",
-        fromlist=["_contiguous_monthly_segments"],
-    )._contiguous_monthly_segments(observed.to_frame()):
-        turns = pagan_sossounov_turning_points(price_index.reindex(segment.index))
-        expected_phase_count += max(0, len(turns) - 1)
+    # Turning points are dated once on the continuous price series; a missing
+    # return interval must not split or re-date that price history.
+    expected_turns = pagan_sossounov_turning_points(price_index)
+    expected_phase_count = max(0, len(expected_turns) - 1)
     assert int(summary["number_of_states"].sum()) == expected_phase_count
+    assert summary["observed_return_months"].sum() < len(price_index)
