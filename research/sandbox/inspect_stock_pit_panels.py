@@ -25,8 +25,8 @@ def describe(value, label="root", depth=0):
         print(f"{prefix}  dtype={value.dtype}")
     elif isinstance(value, dict):
         print(f"{prefix}  keys_sample={list(value.keys())[:30]}")
-        if depth < 2:
-            for key, child in list(value.items())[:8]:
+        if depth < 4:
+            for key, child in list(value.items())[:3]:
                 describe(child, repr(key), depth + 1)
     elif isinstance(value, (list, tuple)):
         print(f"{prefix}  length={len(value)}")
@@ -36,13 +36,20 @@ def describe(value, label="root", depth=0):
         print(f"{prefix}  repr={repr(value)[:240]}")
 
 
-def main(path: str) -> None:
+def inspect_file(path: str) -> None:
     file_path = Path(path)
-    print(f"file={file_path} bytes={file_path.stat().st_size:,}")
-    with file_path.open("rb") as handle:
-        value = pickle.load(handle)
+    print(f"\\nFILE={file_path} bytes={file_path.stat().st_size:,}")
+    if file_path.suffix.lower() in {".parquet", ".pq"}:
+        value = pd.read_parquet(file_path)
+    elif file_path.suffix.lower() in {".pkl", ".pickle"}:
+        with file_path.open("rb") as handle:
+            value = pickle.load(handle)
+    else:
+        value = pd.read_csv(file_path, nrows=5)
     describe(value)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "data/stock_pit_panels.pkl")
+    paths = sys.argv[1:] or ["data/stock_pit_panels.pkl"]
+    for path in paths:
+        inspect_file(path)
