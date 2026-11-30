@@ -23,6 +23,9 @@ on:
       - "tests/test_prepare_liu_zhou_zhu_sp500_proxy_panel.py"
       - ".github/workflows/test-zhou-gp-sharpe.yml"
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   test:
     runs-on: ubuntu-latest
