@@ -80,3 +80,8 @@ Final validation run `46498177006` passed compilation, focused tests, historical
 ## Market excess-return conditional-moment diagnostic (2026-11-30)
 
 Added a third Table 2 moment convention: market total returns minus the aligned risk-free return, in addition to total-return and price-only moments. The price-only bear mean nearly matches the paper (-23.91% vs -24.00%), while total-return volatility is closer; the excess-return diagnostic will test whether the paper reports excess rather than total market returns. Strategy OOS remains total-return based. Validation run pending.
+
+
+## Table 3 NB estimation-window correction (2026-11-30)
+
+A further source-methodology audit identified that the previous implementation fit the negative-binomial duration distribution on the same Jan-1875–Dec-1974 phases used for Table 2. The paper's Table 3 estimates the duration model from the **full 1835–1997 P&S chronology**, while Table 2 reports state moments/counts for the narrower 1875–1974 calibration period. This distinction is consistent with the Table 3 p values: q/p implies approximate full-sample duration means near 28 months (bull) and 20.8 months (bear), unlike the Table 2 subperiod means 23.56/16.07. Updated the calibration function to fit NB on all complete phases in the full price history and retain Table 2 return moments only for phases fully inside the requested window. Added a synthetic test proving that the NB sample extends outside the Table 2 window. Full historical rerun pending.
