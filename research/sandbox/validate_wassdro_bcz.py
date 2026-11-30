@@ -40,8 +40,25 @@ def _trend_cash_overlay(base_curve, prices, sma_window=200):
     return curve, risk_on
 
 
+def _rebalance_turnover(target_weights, asset_returns):
+    """Return daily portfolio returns and turnover charged only on trade dates."""
+    held_weights = target_weights.shift(1).fillna(0.0)
+    gross_returns = (held_weights * asset_returns).sum(axis=1)
+    growth = 1.0 + gross_returns
+    pretrade_weights = held_weights * (1.0 + asset_returns).div(growth, axis=0)
+    pretrade_weights = pretrade_weights.replace([np.inf, -np.inf], 0.0).fillna(0.0)
+    pretrade_cash = 1.0 - pretrade_weights.sum(axis=1)
+    target_cash = 1.0 - target_weights.sum(axis=1)
+    turnover = 0.5 * (
+        (target_weights - pretrade_weights).abs().sum(axis=1)
+        + (target_cash - pretrade_cash).abs()
+    )
+    trade_dates = target_weights.ne(target_weights.shift(1)).any(axis=1)
+    return gross_returns, turnover.where(trade_dates, 0.0)
+
+
 def _cost_metrics_from_weights(decision_weights, asset_returns, prices, common_start, common_end, sma_window=None):
-    """Estimate costs under the library's daily target-weight return convention."""
+    """Estimate costs at actual target-weight changes, not daily drift resets."""
     universe = list(decision_weights.columns)
     target_weights = decision_weights.reindex(prices.index).ffill().fillna(0.0)
     returns = asset_returns.reindex(prices.index).fillna(0.0)
@@ -56,15 +73,7 @@ def _cost_metrics_from_weights(decision_weights, asset_returns, prices, common_s
         returns = returns.copy()
         returns["BIL"] = prices["BIL"].pct_change(fill_method=None).fillna(0.0)
 
-    held_weights = target_weights.shift(1).fillna(0.0)
-    gross_returns = (held_weights * returns).sum(axis=1)
-    growth = 1.0 + gross_returns
-    pretrade_weights = held_weights * (1.0 + returns).div(growth, axis=0)
-    pretrade_weights = pretrade_weights.replace([np.inf, -np.inf], 0.0).fillna(0.0)
-    pretrade_cash = 1.0 - pretrade_weights.sum(axis=1)
-    target_cash = 1.0 - target_weights.sum(axis=1)
-    turnover = 0.5 * ((target_weights - pretrade_weights).abs().sum(axis=1) + (target_cash - pretrade_cash).abs())
-
+    gross_returns, turnover = _rebalance_turnover(target_weights, returns)
     years = max((common_end - common_start).days / 365.25, 1e-9)
     annual_turnover = float(turnover.loc[common_start:common_end].sum() / years)
     metrics = {"annual_one_way_turnover": annual_turnover}
@@ -75,7 +84,6 @@ def _cost_metrics_from_weights(decision_weights, asset_returns, prices, common_s
         metrics[f"CAGR_{cost_bps}bp"] = stats["CAGR"]
         metrics[f"MaxDD_{cost_bps}bp"] = stats["MaxDD"]
     return metrics
-
 
 def _cost_metrics(result, prices, common_start, common_end, sma_window=None):
     return _cost_metrics_from_weights(
