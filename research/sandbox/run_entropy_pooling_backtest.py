@@ -57,42 +57,46 @@ class EqualWeight(Algo):
         return last_b
 
 
-def summarize(name: str, result, fee_bps: float) -> dict:
-    """Compute comparable daily metrics from the AlgoResult net-return series."""
-    daily = result.r.dropna().astype(float)
+def _metric_block(daily: pd.Series, turnover: pd.Series) -> dict:
+    daily = daily.dropna().astype(float)
     daily = daily.replace([np.inf, -np.inf], np.nan).dropna()
     wealth = float(daily.prod())
     periods = len(daily)
     cagr = wealth ** (252.0 / periods) - 1.0 if periods else np.nan
     excess = daily - 1.0
-    volatility = float(excess.std(ddof=1) * np.sqrt(252.0))
-    sharpe = (
-        float(excess.mean() / excess.std(ddof=1) * np.sqrt(252.0))
-        if excess.std(ddof=1) > 0
-        else np.nan
-    )
+    std = excess.std(ddof=1)
+    volatility = float(std * np.sqrt(252.0))
+    sharpe = float(excess.mean() / std * np.sqrt(252.0)) if std > 0 else np.nan
     equity = daily.cumprod()
     max_drawdown = float((equity / equity.cummax() - 1.0).min())
-    turnover = float(result._to_rebalance().abs().sum(axis=1).mean() * 252.0)
+    annualized_turnover = float(turnover.reindex(daily.index).fillna(0.0).mean() * 252.0)
     return {
-        "strategy": name,
-        "fee_bps": fee_bps,
-        "start": str(daily.index[0].date()) if periods else None,
-        "end": str(daily.index[-1].date()) if periods else None,
         "observations": periods,
         "CAGR": cagr,
         "annualized_volatility": volatility,
         "Sharpe_rf0": sharpe,
         "MaxDD": max_drawdown,
-        "annualized_one_way_turnover_proxy": turnover,
+        "annualized_one_way_turnover_proxy": annualized_turnover,
         "terminal_wealth": wealth,
     }
 
 
-def run_one(name: str, algo: Algo, prices: pd.DataFrame, fee_bps: float) -> dict:
-    result = algo.run(prices, log_progress=False)
-    result.fee = fee_bps / 10_000.0
-    return summarize(name, result, fee_bps)
+def summarize(name: str, result, fee_bps: float, active_start: pd.Timestamp) -> dict:
+    """Report full-history and common-active-period metrics."""
+    daily = result.r.dropna().astype(float)
+    turnover = result._to_rebalance().abs().sum(axis=1)
+    full = _metric_block(daily, turnover)
+    active_daily = daily.loc[active_start:]
+    active = _metric_block(active_daily, turnover)
+    return {
+        "strategy": name,
+        "fee_bps": fee_bps,
+        "start": str(daily.index[0].date()) if len(daily) else None,
+        "active_start": str(active_start.date()),
+        "end": str(daily.index[-1].date()) if len(daily) else None,
+        **{f"{key}_full": value for key, value in full.items()},
+        **{f"{key}_active": value for key, value in active.items()},
+    }
 
 
 def main() -> None:
@@ -101,7 +105,6 @@ def main() -> None:
         f"Panel: {len(prices)} sessions, {prices.index[0].date()} to "
         f"{prices.index[-1].date()}, assets={list(prices.columns)}"
     )
-    rows = []
     specs = [
         ("EW_daily", EqualWeight),
         ("EP_prior_max_sharpe", lambda: EntropyPooling(mode="ep_prior")),
@@ -119,12 +122,36 @@ def main() -> None:
             ),
         ),
     ]
+    runs = []
     for fee_bps in (0.0, 10.0):
         for name, factory in specs:
-            rows.append(run_one(name, factory(), prices, fee_bps))
+            algo = factory()
+            result = algo.run(prices, log_progress=False)
+            result.fee = fee_bps / 10_000.0
+            runs.append((name, fee_bps, result))
+
+    # Align active-period metrics to the first EP prior allocation, then
+    # start earning returns on the following trading session. Full-history
+    # metrics remain in the output to show the cash/warmup period separately.
+    anchor = next(
+        result
+        for name, fee_bps, result in runs
+        if name == "EP_prior_max_sharpe" and fee_bps == 0.0
+    )
+    active_mask = anchor.B.sum(axis=1) > 1e-8
+    active_positions = np.flatnonzero(active_mask.to_numpy())
+    if len(active_positions) == 0 or active_positions[0] + 1 >= len(prices.index):
+        raise RuntimeError("Entropy Pooling never produced an executable allocation")
+    active_start = prices.index[active_positions[0] + 1]
+
+    rows = [
+        summarize(name, result, fee_bps, active_start)
+        for name, fee_bps, result in runs
+    ]
     output = pd.DataFrame(rows)
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     output.to_csv(OUTPUT, index=False)
+    print(f"Common active-period start: {active_start.date()}")
     print(output.to_string(index=False, float_format=lambda value: f"{value:.4f}"))
     print(f"Saved: {OUTPUT.relative_to(ROOT)}")
 
