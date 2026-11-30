@@ -2,6 +2,7 @@ import numpy as np
 import pandas as pd
 
 from research.sandbox.zakamulin_size_premium_forecast import (
+    active_size_decile_backtest,
     active_size_decile_returns,
     recursive_aic_forecasts,
     select_aic_model,
@@ -71,6 +72,8 @@ def test_first_recursive_forecast_uses_initial_window_and_next_month_target():
     assert len(forecasts) == 5
     assert forecasts.index[0] == target_index[240]
     assert forecasts.iloc[0]["n_train"] == 240
+    assert "historical_mean_forecast" in forecasts
+    assert np.isfinite(forecasts.iloc[0]["historical_mean_forecast"])
 
 
 def test_active_portfolios_switch_between_small_decile_and_s10_and_keep_missing():
@@ -95,3 +98,58 @@ def test_active_portfolios_switch_between_small_decile_and_s10_and_keep_missing(
     assert pd.isna(active.loc[index[2], "S1_switch"])
     assert active.loc[index[0], "S5_switch"] == 0.50
     assert active.loc[index[1], "S5_switch"] == -0.11
+
+
+def test_active_size_decile_backtest_charges_full_round_trip_only_on_switches():
+    index = pd.date_range("2000-01-31", periods=6, freq="ME")
+    forecasts = pd.DataFrame(
+        {"forecast_smb": [0.02, 0.01, -0.01, -0.02, 0.03, np.nan]},
+        index=index,
+    )
+    size_returns = pd.DataFrame(
+        {
+            "S1": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
+            "S2": [1.1, 1.1, 1.1, 1.1, 1.1, 1.1],
+            "S3": [1.2, 1.2, 1.2, 1.2, 1.2, 1.2],
+            "S4": [1.3, 1.3, 1.3, 1.3, 1.3, 1.3],
+            "S5": [1.4, 1.4, 1.4, 1.4, 1.4, 1.4],
+            "S10": [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0],
+        },
+        index=index,
+    )
+    gross, net, costs = active_size_decile_backtest(
+        forecasts,
+        size_returns,
+        round_trip_cost=0.5,
+    )
+    expected_cost = pd.Series([0.0, 0.0, 0.5, 0.0, 0.5, 0.0], index=index)
+    pd.testing.assert_series_equal(costs["S1_switch"], expected_cost, check_names=False)
+    pd.testing.assert_series_equal(
+        net["S1_switch"],
+        gross["S1_switch"] - expected_cost,
+        check_names=False,
+    )
+    assert net.loc[index[2], "S1_switch"] == -1.5
+    assert net.loc[index[4], "S1_switch"] == 0.5
+
+
+def test_active_size_decile_backtest_rejects_invalid_cost():
+    index = pd.date_range("2000-01-31", periods=2, freq="ME")
+    forecasts = pd.DataFrame({"forecast_smb": [0.1, -0.1]}, index=index)
+    size_returns = pd.DataFrame(
+        {
+            "S1": [1.0, 1.0],
+            "S2": [1.0, 1.0],
+            "S3": [1.0, 1.0],
+            "S4": [1.0, 1.0],
+            "S5": [1.0, 1.0],
+            "S10": [0.0, 0.0],
+        },
+        index=index,
+    )
+    with np.testing.assert_raises(ValueError):
+        active_size_decile_backtest(
+            forecasts,
+            size_returns,
+            round_trip_cost=-0.01,
+        )
