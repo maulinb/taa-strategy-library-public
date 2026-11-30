@@ -580,4 +580,21 @@ Official/public references:
 - FRED API documentation: https://fred.stlouisfed.org/docs/api/fred/
 - FRED series documentation for corporate profits, federal government receipts/expenditures, and financial stress: https://fred.stlouisfed.org/series/CPATAX ; https://fred.stlouisfed.org/series/FGEXPND ; https://fred.stlouisfed.org/series/FGRECPT ; https://fred.stlouisfed.org/series/STLFSI4
 
-Next: run the focused synthetic tests, strict lint/format checks, and shared historical validation. Do not promote the Macro Weather proxy solely on the basis of its full-sample CAGR.
+### Historical validation results (2026-11-30)
+
+The main-branch 42 Macro workflow completed successfully on 2,119 daily observations from 2018-06-26 through 2026-11-30. All eight synthetic strategy suites passed, the live BTC spot-history check passed, and the shared historical validation completed. Strict Ruff lint and format checks also passed on the subsequent main-branch code-quality run.
+
+| Metric | Full sample | 2018–2022 | 2023–2026 |
+|---|---:|---:|---:|
+| Gross CAGR | 9.65% | 8.84% | 10.62% |
+| Net CAGR (10 bp) | 9.51% | 8.60% | 10.60% |
+| Net max drawdown | -14.28% | -14.28% | -5.62% |
+| Net Sharpe | 1.14 | 0.88 | 1.75 |
+
+Full-sample net volatility was 8.28%, average daily turnover 0.52%, total turnover 11.0 (sum of absolute weight changes), mean risky exposure 50.22%, and mean cash exposure 49.78%. The fully invested equal-weight five-asset benchmark returned 14.88% CAGR with -26.35% max drawdown and 1.01 Sharpe; cash returned 2.78% CAGR. The strategy's 10 bp sensitivity reduced CAGR by approximately 0.14 percentage points.
+
+**Assessment:** This is a low-volatility, cash-aware allocation proxy with meaningfully lower drawdown than the fully invested equal-weight basket, but it gives up substantial CAGR. Its net CAGR also trails the existing KISS and VAMS public proxies. Its Sharpe is competitive with VAMS and better than the equal-weight basket, but this alone is not sufficient evidence of a durable predictive advantage. Keep it as a research candidate / defensive allocation overlay; do not promote it or tune its qualitative loadings on this same sample. A later walk-forward study should test the asset-class three-month directional forecasts directly and evaluate whether a blend improves KISS without degrading returns.
+
+The focused workflow: https://github.com/maulinb/taa-strategy-library-public/actions/runs/46535729747
+
+**Macro Weather proxy status: implemented, tested, historically validated, documented; not promoted.** The next item in the research queue is the independent Probable Range Model proxy.
