@@ -284,12 +284,7 @@ def correlation_moment_view(
     """Meucci's cross-moment encoding for a correlation stress view."""
     left = np.asarray(values_left, dtype=float)
     right = np.asarray(values_right, dtype=float)
-    if (
-        left.ndim != 1
-        or left.shape != right.shape
-        or not np.isfinite(left).all()
-        or not np.isfinite(right).all()
-    ):
+    if left.ndim != 1 or left.shape != right.shape or not np.isfinite(left).all() or not np.isfinite(right).all():
         raise ValueError("correlation view inputs must be finite matching vectors")
     if not -1.0 <= target_correlation <= 1.0:
         raise ValueError("target_correlation must be in [-1, 1]")
@@ -519,13 +514,7 @@ def entropy_pooling_view_confidence(
     confidence = np.asarray(confidences, dtype=float)
     if p0.shape != (j,) or np.any(p0 <= 0) or not np.isfinite(p0).all():
         raise ValueError("prior must contain J strictly positive probabilities")
-    if (
-        lo.shape != (k,)
-        or hi.shape != (k,)
-        or np.isnan(lo).any()
-        or np.isnan(hi).any()
-        or np.any(lo > hi)
-    ):
+    if lo.shape != (k,) or hi.shape != (k,) or np.isnan(lo).any() or np.isnan(hi).any() or np.any(lo > hi):
         raise ValueError("lower and upper bounds must have one valid value per view")
     if confidence.shape != (k,) or not np.isfinite(confidence).all() or np.any((confidence < 0) | (confidence > 1)):
         raise ValueError("confidences must be K finite values in [0, 1]")
@@ -824,36 +813,24 @@ class EntropyPooling(Algo):
             "allocator": self.allocator,
             "date": date,
         }
-        full_posterior = np.asarray(
-            diag.get("full_confidence_probabilities", posterior), dtype=float
-        )
+        full_posterior = np.asarray(diag.get("full_confidence_probabilities", posterior), dtype=float)
         eps = np.finfo(float).tiny
-        actual_kl = float(
-            np.sum(posterior * np.log(np.maximum(posterior, eps) / prior))
-        )
+        actual_kl = float(np.sum(posterior * np.log(np.maximum(posterior, eps) / prior)))
         self.diagnostics_history.append(
             {
                 "date": date,
                 "actual_kl": actual_kl,
                 "full_confidence_kl": float(diag.get("kl_divergence", actual_kl)),
                 "effective_scenarios": float(1.0 / np.sum(posterior**2)),
-                "full_confidence_effective_scenarios": float(
-                    1.0 / np.sum(full_posterior**2)
-                ),
+                "full_confidence_effective_scenarios": float(1.0 / np.sum(full_posterior**2)),
                 "max_scenario_probability": float(posterior.max()),
                 "full_confidence_max_probability": float(full_posterior.max()),
-                "prior_view_values": np.asarray(
-                    diag.get("prior_view_values", np.array([])), dtype=float
-                ).copy(),
+                "prior_view_values": np.asarray(diag.get("prior_view_values", np.array([])), dtype=float).copy(),
                 "full_confidence_view_values": np.asarray(
                     diag.get("full_confidence_view_values", np.array([])), dtype=float
                 ).copy(),
-                "lower": np.asarray(
-                    diag.get("lower", np.array([])), dtype=float
-                ).copy(),
-                "upper": np.asarray(
-                    diag.get("upper", np.array([])), dtype=float
-                ).copy(),
+                "lower": np.asarray(diag.get("lower", np.array([])), dtype=float).copy(),
+                "upper": np.asarray(diag.get("upper", np.array([])), dtype=float).copy(),
             }
         )
         return pd.Series(weights, index=self.tickers)
