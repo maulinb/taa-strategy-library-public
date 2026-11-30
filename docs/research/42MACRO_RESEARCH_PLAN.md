@@ -457,7 +457,7 @@ Tests cover valid fully funded weights, cash residuals, warmup behavior, future-
 1. **Four Horsemen of Economic Risk** — research as a macro diagnostic dashboard (demographics, leverage, politics, balance of payments), not initially a trading strategy.
 2. **Global Liquidity Monitor** — public descriptions identify global liquidity as a leading macro cycle but do not disclose a complete model formula.
 
-Macro Weather and Probable Range are now implemented; Macro Weather has completed historical validation, while Probable Range is entering event-study validation. Do not combine it or the remaining modules into KISS until each passes standalone data-quality, timing, and out-of-sample validation. Keep KISS configuration frozen during this research phase.
+Macro Weather and Probable Range are implemented and have completed their initial historical validations. Do not combine it or the remaining modules into KISS until each passes standalone data-quality, timing, and out-of-sample validation. Keep KISS configuration frozen during this research phase.
 
 
 ## 20. Positioning Model independent public-data proxy (2026-11-30)
@@ -596,7 +596,7 @@ Full-sample net volatility was 8.28%, average daily turnover 0.52%, total turnov
 
 The focused workflow: https://github.com/maulinb/taa-strategy-library-public/actions/runs/46535729747
 
-**Macro Weather proxy status: implemented, tested, historically validated, documented; not promoted.** The next research item is the Four Horsemen of Economic Risk diagnostic dashboard, after Probable Range validation.
+**Macro Weather proxy status: implemented, tested, historically validated, documented; not promoted.** The next research item is the Four Horsemen of Economic Risk diagnostic dashboard.
 
 
 ## 22. Probable Range independent empirical proxy and event study (2026-11-30)
