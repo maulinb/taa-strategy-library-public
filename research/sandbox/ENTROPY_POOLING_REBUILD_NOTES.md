@@ -53,11 +53,11 @@ The strategy inherits repository `Algo.run()`. Its `weights()` override writes t
 - Historical comparison runner uses the repository's checked-in adjusted-close panel for SPY, QQQ, IEF, GLD, DBC, BIL and calls inherited `Algo.run()` / `AlgoResult`.
 - It reports both full-history metrics (including EP warmup) and common active-period metrics, with zero-cost and 10-bp transaction-cost cases.
 - Initial results are in `research/sandbox/results/entropy_pooling_backtest.md`. EP prior/max-Sharpe lowered active-period MaxDD to about 6.9% versus 15.4% for daily equal weight and improved Sharpe, but CAGR fell. The momentum view barely changed the no-view control.
-- The runner now tests momentum-view strength (0.05, 0.10, 0.20) crossed with view confidence (0.25, 0.50, 1.00). These are sensitivity checks, not parameter selection.
+- The runner tests momentum-view strength (0.05, 0.10, 0.20) crossed with view confidence (0.25, 0.50, 1.00). None beat the no-view control on CAGR or Sharpe; results are tabulated in `research/sandbox/results/entropy_pooling_backtest.md`. These are sensitivity checks, not parameter selection.
 
 ## Remaining work
 
-1. Inspect the view-strength/confidence sensitivity results and confirm no infeasible-view months or optimizer failures.
+1. Add explicit per-month diagnostics for view feasibility and posterior KL / concentration in the historical report.
 2. Add walk-forward subperiod and crisis attribution (e.g. 2015–19, 2020, 2021, 2022, 2023–26).
 3. Add a Monte Carlo convergence comparison between the discrete dual solver and the analytical Gaussian-prior formulas.
 4. Benchmark the dual solver against an independent primal solution and stress extreme/infeasible views and large J.
