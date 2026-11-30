@@ -751,9 +751,12 @@ def estimate_pagan_sossounov_calibration(
     sample = panel.loc[start:end, ["market_return"]].dropna()
     if price_index is None:
         dating_source = "compounded total-return proxy (fallback only)"
-        dating = (1.0 + sample["market_return"].astype(float)).groupby(
-            sample.index.to_period("M").to_series(index=sample.index).diff().ne(1).cumsum()
-        ).cumprod()
+        dating = pd.concat(
+            [
+                (1.0 + segment["market_return"].astype(float)).cumprod()
+                for segment in _contiguous_monthly_segments(sample)
+            ]
+        ).sort_index()
         dating.name = "price_index"
     else:
         dating_source = "Shiller S&P price-only index proxy"
