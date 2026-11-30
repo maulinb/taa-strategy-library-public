@@ -93,14 +93,18 @@ def expanding_grouped_pcr_combination(
     n_components=1,
     first_oos_index=PAPER_FIRST_OOS_ORIGIN_INDEX,
     predictors=PAPER_PREDICTORS,
-    standardize=False,
+    standardize=True,
 ):
     """Grouped PCR forecast combination (paper Table 4).
 
-    At each origin, each predictor's MA1..MAL block is centered and reduced
-    by an SVD fitted only on the expanding training window. Its first
-    n_components scores predict next-month excess return. The 14
-    predictor-specific forecasts are averaged equally.
+    At each origin, each predictor's MA1..MAL block is centered and
+    standardized, then reduced by an SVD fitted only on the expanding
+    training window. Its first n_components scores predict next-month
+    excess return. The 14 predictor-specific forecasts are averaged equally.
+
+    Standardization is performed within each expanding training window and
+    applied to the current observation using those same training moments.
+    Set standardize=False only for the centered-only diagnostic variant.
     """
     if not features.index.equals(target.index):
         raise ValueError("Feature and target indices must match.")
