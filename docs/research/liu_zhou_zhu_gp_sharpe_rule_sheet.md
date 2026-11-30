@@ -138,3 +138,15 @@ are mixed; and Yahoo historical total-return closes do not guarantee exact
 CRSP delisting-return treatment. No proxy result should be labeled a paper
 replication or used to replace the licensed-CRSP result. The focused CI suite
 and proxy workflow must pass before using its output.
+
+
+### First proxy run (2026-11-30)
+
+The first successful reduced-config proxy workflow produced 37,741 rows / 81 formation months (439–489 stocks/month), from 2020-01-31 through 2026-09-30. Pop=100, Gen=10, two runs, top-five ensemble:
+
+| Period | Months | Mean monthly spread | Annualized Sharpe | Compounded spread-wealth CAGR | Max drawdown |
+|---|---:|---:|---:|---:|---:|
+| Validation (Jan 2023–Dec 2024 labels) | 24 | 0.1484% | 0.130 | 0.876% | -16.61% |
+| OOS (Jan 2025–Oct 2026 labels) | 22 | 0.3098% | 0.374 | 3.304% | -9.76% |
+
+Gross descriptive spread results only; the compounded CAGR/drawdown are not a fully funded long-short portfolio performance series. The OOS window is too short to infer robustness, and the data/proxy caveats above remain. This is not a CRSP replication and does not qualify for production promotion. The next diagnostic adds one-characteristic baselines without changing the GP configuration or tuning on OOS.
