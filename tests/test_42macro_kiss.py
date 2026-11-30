@@ -19,22 +19,14 @@ SPEC.loader.exec_module(MODULE)
 
 def test_public_regime_weight_map_and_vams_scaling():
     bullish = {"VT": "BULLISH", "GLDM": "BULLISH", "FBTC": "BULLISH"}
-    assert MODULE.target_allocations("GOLDILOCKS", bullish) == {
-        "VT": 0.60, "GLDM": 0.30, "FBTC": 0.10, "USFR": 0.0
-    }
-    assert MODULE.target_allocations("INFLATION", bullish) == {
-        "VT": 0.30, "GLDM": 0.15, "FBTC": 0.05, "USFR": 0.50
-    }
-    assert MODULE.target_allocations("DEFLATION", bullish) == {
-        "VT": 0.30, "GLDM": 0.30, "FBTC": 0.05, "USFR": 0.35
-    }
+    assert MODULE.target_allocations("GOLDILOCKS", bullish) == {"VT": 0.60, "GLDM": 0.30, "FBTC": 0.10, "USFR": 0.0}
+    assert MODULE.target_allocations("INFLATION", bullish) == {"VT": 0.30, "GLDM": 0.15, "FBTC": 0.05, "USFR": 0.50}
+    assert MODULE.target_allocations("DEFLATION", bullish) == {"VT": 0.30, "GLDM": 0.30, "FBTC": 0.05, "USFR": 0.35}
     neutral = {asset: "NEUTRAL" for asset in MODULE.ASSETS}
     half = MODULE.target_allocations("REFLATION", neutral)
     assert half == {"VT": 0.30, "GLDM": 0.15, "FBTC": 0.05, "USFR": 0.50}
     bearish = {asset: "BEARISH" for asset in MODULE.ASSETS}
-    assert MODULE.target_allocations("REFLATION", bearish) == {
-        "VT": 0.0, "GLDM": 0.0, "FBTC": 0.0, "USFR": 1.0
-    }
+    assert MODULE.target_allocations("REFLATION", bearish) == {"VT": 0.0, "GLDM": 0.0, "FBTC": 0.0, "USFR": 1.0}
 
 
 def test_macro_quadrant_mapping():
