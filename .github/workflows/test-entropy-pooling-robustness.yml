@@ -3,7 +3,7 @@ name: Entropy Pooling robustness
 on:
   workflow_dispatch:
   push:
-    branches: [entropy-pooling-robustness*]
+    branches: [main, entropy-pooling-robustness*]
     paths:
       - "research/sandbox/sandbox_strategy_entropy_pooling.py"
       - "research/sandbox/run_entropy_pooling_backtest.py"
