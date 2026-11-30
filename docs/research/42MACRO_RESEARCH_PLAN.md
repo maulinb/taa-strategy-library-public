@@ -1,6 +1,6 @@
 # 42 Macro Strategy Research and Reconstruction Plan
 
-**Status:** KISS independent proxy implemented in research sandbox; BEA/BLS macro data acquisition and BTC-USD spot-history backtest added; live validation pending  
+**Status:** KISS historical proxy backtest completed; independent VAMS and 8-market Risk Matrix candidates implemented; cross-asset Dispersion proxy added; VAMS/Risk Matrix/Dispersion historical validation pending  
 **Repository:** `maulinb/taa-strategy-library-public`  
 **Initial implementation order:** KISS → VAMS → Macro Risk Matrix → Dispersion → Crowding  
 **Last updated:** 2026-11-30
@@ -250,3 +250,20 @@ Our first candidate (`sandbox_strategy_42macro_risk_matrix.py`) is deliberately 
 Official description: https://www.42macro.com/education (Chapter 3, Market Regime Confirmation).
 
 - 2026-11-29: Added the first eight-market Bayesian-style risk matrix proxy and synthetic tests. It is a transparent independent reconstruction; exact vendor universe and likelihood model remain proprietary. Historical validation pending.
+
+
+## 12. Independent cross-asset Dispersion proxy
+
+The public education material says the proprietary Dispersion Model tracks extremes in cross-asset performance alongside fund-flow and survey-data measures of consensus/crowding. The exact inputs, transformations, and thresholds are not public. See [42 Macro Education, Chapter 7](https://www.42macro.com/education).
+
+The sandbox candidate `research/sandbox/sandbox_strategy_42macro_dispersion.py` isolates one observable component and is explicitly **not** the vendor model:
+
+- Universe: VT, HYG, TLT, GLDM, DBC, UUP, and BTC-USD; USFR is the cash sleeve.
+- Signal: cross-sectional standard deviation of trailing 21-session simple returns.
+- Normalization: percentile against the prior 252 sessions; the current observation is excluded from its own reference distribution.
+- Exposure rule: equal-weight the risky sleeve in ordinary conditions; when the dispersion percentile reaches the configurable 90th-percentile default, scale the risky sleeve to 50% and put the residual in USFR.
+- Timing: close-timestamped signal; downstream execution must shift weights to the next session.
+- All thresholds and exposure scaling are independent research assumptions, not vendor parameters.
+
+Synthetic tests cover cross-sectional calculation, exclusion of current observation from the percentile history, cash warmup, fully invested weights, and configuration validation. Historical performance has not yet been measured. The new test is now included in the 42 Macro GitHub Actions workflow.
+
