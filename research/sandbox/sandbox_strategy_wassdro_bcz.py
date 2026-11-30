@@ -44,7 +44,7 @@ PAPER-UNIQUE ITEMS:
     worst-case mean shift along volatility and NOT covariance inflation.
   - Robust return constraint: mean'w >= alpha_bar + sqrt(delta)*||w||_2.
   - Daily closes are sampled at each month's last available trading day;
-    estimation uses 60 trailing monthly simple returns in the default modes. This is
+    estimation uses 120 trailing monthly simple returns (10 years), matching the paper's rolling estimation horizon. This is
     a practical rolling-horizon adaptation, not the paper's S&P 500
     single-stock empirical design.
   - Long-only and fully invested are additional library constraints.
@@ -93,17 +93,17 @@ WASSDRO_BCZ_MODE_REGISTRY = {
     "bcz_l2_control": {
         "label": "BCZ Theorem 1 control (delta=0)",
         "tickers": {"universe": ["SPY", "EFA", "EEM", "VNQ", "GLD", "DBC", "TLT", "IEF"]},
-        "params": {"lookback_months": 60, "delta": 0.0, "alpha_bar": 0.02},
+        "params": {"lookback_months": 120, "delta": 0.0, "alpha_bar": 0.02},
     },
     "bcz_l2_delta_1e4": {
         "label": "BCZ Theorem 1, p=2, delta=1e-4",
         "tickers": {"universe": ["SPY", "EFA", "EEM", "VNQ", "GLD", "DBC", "TLT", "IEF"]},
-        "params": {"lookback_months": 60, "delta": 1e-4, "alpha_bar": 0.02},
+        "params": {"lookback_months": 120, "delta": 1e-4, "alpha_bar": 0.02},
     },
     "bcz_l2_delta_4e4": {
         "label": "BCZ Theorem 1, p=2, delta=4e-4",
         "tickers": {"universe": ["SPY", "EFA", "EEM", "VNQ", "GLD", "DBC", "TLT", "IEF"]},
-        "params": {"lookback_months": 60, "delta": 4e-4, "alpha_bar": 0.02},
+        "params": {"lookback_months": 120, "delta": 4e-4, "alpha_bar": 0.02},
     },
 }
 
@@ -175,7 +175,7 @@ class WassersteinBCZ(Algo):
         cfg["params"].update(kwargs)
         return WassersteinBCZ(mode=key, tickers=cfg["tickers"], **cfg["params"])
 
-    def __init__(self, mode, tickers, lookback_months=60, delta=1e-4,
+    def __init__(self, mode, tickers, lookback_months=120, delta=1e-4,
                  alpha_bar=0.02, **kwargs):
         super().__init__(**kwargs)
         self.mode = mode
