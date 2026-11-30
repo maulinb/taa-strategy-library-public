@@ -705,6 +705,7 @@ class EntropyPooling(Algo):
             raise ValueError("view_confidence must be in [0, 1]")
         self.tickers = list(tickers or DEFAULT_TICKERS)
         self._month_ends = set()
+        self.diagnostics_history = []
 
     @classmethod
     def from_registry(cls, mode, **kwargs):
@@ -809,6 +810,38 @@ class EntropyPooling(Algo):
             "allocator": self.allocator,
             "date": date,
         }
+        full_posterior = np.asarray(
+            diag.get("full_confidence_probabilities", posterior), dtype=float
+        )
+        eps = np.finfo(float).tiny
+        actual_kl = float(
+            np.sum(posterior * np.log(np.maximum(posterior, eps) / prior))
+        )
+        self.diagnostics_history.append(
+            {
+                "date": date,
+                "actual_kl": actual_kl,
+                "full_confidence_kl": float(diag.get("kl_divergence", actual_kl)),
+                "effective_scenarios": float(1.0 / np.sum(posterior**2)),
+                "full_confidence_effective_scenarios": float(
+                    1.0 / np.sum(full_posterior**2)
+                ),
+                "max_scenario_probability": float(posterior.max()),
+                "full_confidence_max_probability": float(full_posterior.max()),
+                "prior_view_values": np.asarray(
+                    diag.get("prior_view_values", np.array([])), dtype=float
+                ).copy(),
+                "full_confidence_view_values": np.asarray(
+                    diag.get("full_confidence_view_values", np.array([])), dtype=float
+                ).copy(),
+                "lower": np.asarray(
+                    diag.get("lower", np.array([])), dtype=float
+                ).copy(),
+                "upper": np.asarray(
+                    diag.get("upper", np.array([])), dtype=float
+                ).copy(),
+            }
+        )
         return pd.Series(weights, index=self.tickers)
 
 
