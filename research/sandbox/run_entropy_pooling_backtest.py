@@ -73,6 +73,16 @@ def summarize(name: str, result, fee_bps: float, active_start: pd.Timestamp) -> 
     full = _metric_block(daily, turnover)
     active_daily = daily.loc[active_start:]
     active = _metric_block(active_daily, turnover)
+    period_stats = {}
+    subperiods = {
+        "pre2020": (active_start, pd.Timestamp("2019-12-31")),
+        "2020_2021": (pd.Timestamp("2020-01-01"), pd.Timestamp("2021-12-31")),
+        "2022": (pd.Timestamp("2022-01-01"), pd.Timestamp("2022-12-31")),
+        "2023_2026": (pd.Timestamp("2023-01-01"), daily.index[-1]),
+    }
+    for label, (start, end) in subperiods.items():
+        stats = _metric_block(daily.loc[start:end], turnover)
+        period_stats.update({f"{key}_{label}": value for key, value in stats.items()})
     return {
         "strategy": name,
         "fee_bps": fee_bps,
@@ -81,6 +91,7 @@ def summarize(name: str, result, fee_bps: float, active_start: pd.Timestamp) -> 
         "end": str(daily.index[-1].date()) if len(daily) else None,
         **{f"{key}_full": value for key, value in full.items()},
         **{f"{key}_active": value for key, value in active.items()},
+        **period_stats,
     }
 
 
