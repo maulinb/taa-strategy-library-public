@@ -76,7 +76,8 @@ def download_prices():
                 last_error = exc
                 if attempt < 2:
                     delay = 2 ** (attempt + 1)
-                    print(\n                        f"[prices] {ticker} attempt {attempt + 1} failed: {exc}; "
+                    print(
+                        f"[prices] {ticker} attempt {attempt + 1} failed: {exc}; "
                         f"retrying in {delay}s",
                         flush=True,
                     )
