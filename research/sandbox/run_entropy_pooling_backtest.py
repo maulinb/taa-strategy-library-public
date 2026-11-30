@@ -188,7 +188,7 @@ def main() -> None:
     # Align active-period metrics to the first EP prior allocation, then
     # start earning returns on the following trading session. Full-history
     # metrics remain in the output to show the cash/warmup period separately.
-    anchor = next(result for name, fee_bps, result in runs if name == "EP_prior_max_sharpe" and fee_bps == 0.0)
+    anchor = next(result for name, fee_bps, result, algo in runs if name == "EP_prior_max_sharpe" and fee_bps == 0.0)
     active_mask = anchor.B.sum(axis=1) > 1e-8
     active_positions = np.flatnonzero(active_mask.to_numpy())
     if len(active_positions) == 0 or active_positions[0] + 1 >= len(prices.index):
