@@ -79,7 +79,13 @@ def fetch(url: str, attempts: int = 3) -> bytes:
     raise RuntimeError(f"Failed to fetch {url}: {last}") from last
 
 
-def parse_archive(payload: bytes, n_portfolios: int, expected_start: str, name: str) -> pd.DataFrame:
+def parse_archive(
+    payload: bytes,
+    n_portfolios: int,
+    expected_start: str,
+    name: str,
+    rename_duplicate_columns: bool = False,
+) -> pd.DataFrame:
     with zipfile.ZipFile(io.BytesIO(payload)) as archive:
         members = [x for x in archive.namelist() if x.lower().endswith((".csv", ".txt"))]
         if len(members) != 1:
@@ -215,6 +221,13 @@ def parse_archive(payload: bytes, n_portfolios: int, expected_start: str, name: 
     else:
         positions = list(range(len(header)))
         columns = header
+    if len(set(columns)) != len(columns):
+        if not rename_duplicate_columns:
+            raise ValueError(f"{name}: duplicate column names found: {columns}")
+        # Some 32-portfolio international French archives split the sort
+        # hierarchy across header rows, leaving repeated final-level labels.
+        # Preserve the published column order with stable positional names.
+        columns = [f"P{i:02d}" for i in range(1, len(columns) + 1)]
     if len(columns) != n_portfolios:
         raise RuntimeError(f"{name}: expected {n_portfolios} columns, got {len(columns)}: {columns}")
 
