@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 
 MA_WINDOWS = (3, 5, 10, 20, 50, 100, 200, 400, 600, 800, 1000)
-REQUIRED = {"permno", "date", "prc", "ret", "shrout", "exchcd", "shrcd"}
+REQUIRED = {"permno", "date", "prc", "ret", "shrout", "exchcd", "shrcd", "siccd"}
 
 
 def _normalise_crsp_daily(data: pd.DataFrame) -> pd.DataFrame:
@@ -22,7 +22,7 @@ def _normalise_crsp_daily(data: pd.DataFrame) -> pd.DataFrame:
         raise ValueError("CRSP daily extract contains invalid dates")
     if frame.duplicated(["permno", "date"]).any():
         raise ValueError("CRSP daily extract has duplicate permno/date rows")
-    for col in ("permno", "prc", "ret", "shrout", "exchcd", "shrcd"):
+    for col in ("permno", "prc", "ret", "shrout", "exchcd", "shrcd", "siccd"):
         frame[col] = pd.to_numeric(frame[col], errors="coerce")
     # Legacy CRSP numeric extracts can encode missing returns with negative
     # sentinels (e.g. -44/-55/-66/-77/-88/-99). A valid simple return cannot
@@ -51,6 +51,7 @@ def _normalise_crsp_daily(data: pd.DataFrame) -> pd.DataFrame:
         & frame["shrout"].gt(0)
         & frame["exchcd"].isin([1, 2, 3])
         & frame["shrcd"].isin([10, 11])
+        & frame["siccd"].ne(6798)
     ].copy()
     if frame.empty:
         raise ValueError("no NYSE/AMEX/Nasdaq common-stock rows remain after CRSP filters")
@@ -62,10 +63,11 @@ def build_liu_zhou_zhu_gp_panel(
     daily_stock_data: pd.DataFrame,
     *,
     start_date: str = "1945-01-31",
-    end_date: str = "2019-12-31",
+    end_date: str = "2021-12-31",
     ma_windows: tuple[int, ...] = MA_WINDOWS,
     price_floor: float = 5.0,
     require_complete_monthly_returns: bool = True,
+    risk_free_monthly_percent: pd.Series | None = None,
 ) -> pd.DataFrame:
     """Build month-end features and next-month CRSP total-return labels.
 
@@ -85,6 +87,12 @@ def build_liu_zhou_zhu_gp_panel(
         raise ValueError("start_date must not be after end_date")
 
     daily = _normalise_crsp_daily(daily_stock_data)
+    if risk_free_monthly_percent is not None:
+        rf = pd.to_numeric(risk_free_monthly_percent, errors="coerce").copy()
+        rf.index = pd.to_datetime(rf.index).to_period("M")
+        if rf.index.has_duplicates:
+            raise ValueError("risk-free monthly series has duplicate month keys")
+        rf = rf / 100.0
     daily["market_equity"] = daily["price"] * daily["shrout"]
     for window in ma_windows:
         mean_price = daily.groupby("permno", sort=False)["price"].transform(
@@ -127,6 +135,9 @@ def build_liu_zhou_zhu_gp_panel(
     snapshots["size"] = np.log(snapshots["market_equity"].where(snapshots["market_equity"] > 0))
     snapshots["mcap"] = snapshots["market_equity"]
     snapshots["next_ret"] = by_asset.shift(-1)
+    if risk_free_monthly_percent is not None:
+        snapshots["next_rf"] = (snapshots["month"] + 1).map(rf)
+        snapshots["next_excess_ret"] = snapshots["next_ret"] - snapshots["next_rf"]
     snapshots["return_period_end"] = (snapshots["month"] + 1).map(month_last_dates)
 
     feature_cols = [
@@ -141,10 +152,17 @@ def build_liu_zhou_zhu_gp_panel(
         & snapshots["next_ret"].notna()
         & snapshots["return_period_end"].notna()
     )
+    if risk_free_monthly_percent is not None:
+        keep = keep & snapshots["next_excess_ret"].notna()
+    output_cols = [
+        "date", "permno", "feature_asof_date", "return_period_end",
+        *feature_cols, "next_ret", "mcap",
+    ]
+    if risk_free_monthly_percent is not None:
+        output_cols.extend(["next_rf", "next_excess_ret"])
     result = snapshots.loc[
         keep,
-        ["date", "permno", "feature_asof_date", "return_period_end",
-         *feature_cols, "next_ret", "mcap"],
+        output_cols,
     ].rename(columns={"permno": "asset"}).reset_index(drop=True)
     if result.empty:
         raise ValueError(
@@ -160,7 +178,7 @@ def main() -> None:
     parser.add_argument("--input", required=True, help="Licensed CRSP daily CSV extract")
     parser.add_argument("--output", required=True, help="Output CSV or Parquet")
     parser.add_argument("--start", default="1945-01-31")
-    parser.add_argument("--end", default="2019-12-31")
+    parser.add_argument("--end", default="2021-12-31")
     args = parser.parse_args()
     daily = pd.read_csv(args.input)
     panel = build_liu_zhou_zhu_gp_panel(daily, start_date=args.start, end_date=args.end)
