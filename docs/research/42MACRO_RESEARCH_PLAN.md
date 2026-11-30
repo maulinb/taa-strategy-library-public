@@ -17,9 +17,15 @@ This is **not** a claim that we can reproduce 42 Macro's complete proprietary mo
 
 Start with the public FAQ supplied for this research:
 
-- [42 Macro KISS FAQ / implementation rules](https://42macro.com/embed-kiss) — maximum asset-class exposures, regime-conditioned targets, VAMS multipliers, and default ETFs.\n- [42 Macro Education: GRID regimes](https://42macro.com/education) — bottom-up regime definitions and distinction between bottom-up and top-down confirming-market regime.\n- [42 Macro FAQ: Where are the allocations of the KISS Portfolio?](https://42macro.com/faq/where-are-the-allocations-of-the-kiss-portfolio/) — member allocation publication location.
+- [42 Macro KISS FAQ / implementation rules](https://42macro.com/embed-kiss) — maximum asset-class exposures, regime-conditioned targets, VAMS multipliers, and default ETFs.
+- [42 Macro Education: GRID regimes](https://42macro.com/education) — bottom-up regime definitions and distinction between bottom-up and top-down confirming-market regime.
+- [42 Macro FAQ: Where are the allocations of the KISS Portfolio?](https://42macro.com/faq/where-are-the-allocations-of-the-kiss-portfolio/) — member allocation publication location.
 
-Verified public KISS construction rules (checked 2026-11-29): maximum exposure is 60% stocks / 30% gold / 10% Bitcoin; risk-on regimes (GOLDILOCKS/REFLATION) target 60/30/10; INFLATION targets 30/15/5; DEFLATION targets 30/30/5. Bullish/Neutral/Bearish VAMS scales each asset-class target by 100%/50%/0%. Standard default ETFs disclosed in the KISS FAQ are VT, GLDM, FBTC, and USFR.\n\nThe exact top-down GRID confirming-market calculation and VAMS formula are not disclosed in these sources. The sandbox candidate therefore uses a separately labeled bottom-up GDP/CPI quadrant proxy and an independent risk-adjusted momentum/trend proxy. It is not an exact KISS replica. GDP uses current-vintage BEA NIPA real GDP (A191RX-Q, via DBnomics) with a conservative three-month lag; CPI uses the BLS seasonally adjusted CPI-U series (CUSR0000SA0) with a one-month lag. FRED is retained as a fallback. Historical GDP revisions remain a limitation; this is not an ALFRED point-in-time reconstruction.\n\nBefore coding any additional rule attributed to 42 Macro:
+Verified public KISS construction rules (checked 2026-11-29): maximum exposure is 60% stocks / 30% gold / 10% Bitcoin; risk-on regimes (GOLDILOCKS/REFLATION) target 60/30/10; INFLATION targets 30/15/5; DEFLATION targets 30/30/5. Bullish/Neutral/Bearish VAMS scales each asset-class target by 100%/50%/0%. Standard default ETFs disclosed in the KISS FAQ are VT, GLDM, FBTC, and USFR.
+
+The exact top-down GRID confirming-market calculation and VAMS formula are not disclosed in these sources. The sandbox candidate therefore uses a separately labeled bottom-up GDP/CPI quadrant proxy and an independent risk-adjusted momentum/trend proxy. It is not an exact KISS replica. GDP uses current-vintage BEA NIPA real GDP (A191RX-Q, via DBnomics) with a conservative three-month lag; CPI uses the BLS seasonally adjusted CPI-U series (CUSR0000SA0) with a one-month lag. FRED is retained as a fallback. Historical GDP revisions remain a limitation; this is not an ALFRED point-in-time reconstruction.
+
+Before coding any additional rule attributed to 42 Macro:
 
 1. Locate an official, publicly accessible source that states the rule.
 2. Record the exact source URL, title, publication/update date (if available), and the specific rule it supports.
@@ -202,7 +208,9 @@ Update this tracker as work is completed. Never mark a model implemented, valida
 
 ## 9. Decision log
 
-- 2026-11-29: Establish a separate 42 Macro-inspired research family.\n- 2026-11-29: Verified KISS target allocation and VAMS exposure multiplier rules against the official 42 Macro KISS FAQ; exact proprietary signal formulas remain unimplemented.\n- 2026-11-29: Added a sandbox KISS candidate, a lagged FRED GDP/CPI proxy cache builder, cache registration, and synthetic unit tests. Historical performance and CI are not yet validated.
+- 2026-11-29: Establish a separate 42 Macro-inspired research family.
+- 2026-11-29: Verified KISS target allocation and VAMS exposure multiplier rules against the official 42 Macro KISS FAQ; exact proprietary signal formulas remain unimplemented.
+- 2026-11-29: Added a sandbox KISS candidate, a lagged FRED GDP/CPI proxy cache builder, cache registration, and synthetic unit tests. Historical performance and CI are not yet validated.
 - 2026-11-29: Prioritize KISS, VAMS, Macro Risk Matrix, Dispersion, and Crowding.
 - 2026-11-29: Treat proprietary or undocumented formulas as unknown; use transparent independent reconstructions only.
 - 2026-11-29: Verify the KISS allocation details against authoritative public sources before encoding them.
