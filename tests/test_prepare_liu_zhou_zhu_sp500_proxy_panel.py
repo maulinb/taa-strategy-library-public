@@ -12,13 +12,13 @@ def _proxy_inputs():
     raw = pd.DataFrame({
         ("Close", "AAA"): 10.0 * (1.001 ** np.arange(len(dates))),
         ("Close", "BBB"): 12.0 * (1.001 ** np.arange(len(dates))),
-        ("Close", "CCC"): 3.0 * (1.001 ** np.arange(len(dates))),
+        ("Close", "CCC"): np.full(len(dates), 3.0),
     }, index=dates)
     raw.columns = pd.MultiIndex.from_tuples(raw.columns)
     total_return = pd.DataFrame({
         "AAA": 10.0 * (1.001 ** np.arange(len(dates))),
         "BBB": 12.0 * (1.001 ** np.arange(len(dates))),
-        "CCC": 3.0 * (1.001 ** np.arange(len(dates))),
+        "CCC": np.full(len(dates), 3.0),
     }, index=dates)
     share_dates = pd.date_range("2015-01-31", "2021-03-31", freq="ME")
     share_values = np.arange(len(share_dates), dtype=float) + 100.0
