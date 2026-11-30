@@ -197,8 +197,8 @@ Do not create empty placeholder strategies or add speculative entries to the liv
 | Order | Work item | Status | Exit condition |
 |---:|---|---|---|
 | 1 | Verify public KISS rules and source provenance | Complete | Official KISS FAQ and education pages recorded; exact top-down GRID/VAMS formulas marked proprietary/undisclosed |
-| 2 | Implement KISS disclosed baseline in sandbox | Implemented — BTC spot variant added; bundled macro inputs now remove live-data dependency; historical validation pending | `research/sandbox/sandbox_strategy_42macro_kiss.py`; disclosed target map + independently labeled macro/VAMS proxies; `tests/test_42macro_kiss.py`; run CI and historical backtest before promotion |
-| 3 | Build independent VAMS candidates | First standalone proxy implemented in research/sandbox/sandbox_strategy_42macro_vams.py; synthetic validation pending | Compare states, exposure scaling, turnover, and out-of-sample behavior |
+| 2 | Implement KISS disclosed baseline in sandbox | Implemented — BTC spot variant; first historical proxy backtest completed (11.21% net CAGR, -9.61% net MaxDD); broader validation pending | `research/sandbox/sandbox_strategy_42macro_kiss.py`; disclosed target map + independently labeled macro/VAMS proxies; `tests/test_42macro_kiss.py`; run CI and historical backtest before promotion |
+| 3 | Build independent VAMS candidates | First standalone proxy implemented; synthetic tests passed; historical validation pending | Compare states, exposure scaling, turnover, and out-of-sample behavior |
 | 4 | Build independent Macro Risk Matrix | Not started | Point-in-time regime history and transition tests |
 | 5 | Build Dispersion model | Not started | Defined universe, signal, and validated backtest |
 | 6 | Build Crowding proxy model | Not started | Data provenance, lag controls, and validated backtest |
@@ -218,3 +218,18 @@ Update this tracker as work is completed. Never mark a model implemented, valida
 - 2026-11-29: KISS CI confirmed all 7 unit/parser tests pass. Live macro download timed out; changed the builder to use the repository's committed INDPRO/CPIAUCSL panel first, explicitly labeling INDPRO as a real-activity proxy rather than GDP. Added an offline-cache test; rerun the live BTC spot backtest.
 
 - 2026-11-29: Added a standalone VAMS-style Algo candidate using the disclosed 100%/50%/0% multipliers and an explicitly independent 6-month risk-adjusted momentum / 10-month trend classifier. Added synthetic tests and wired them into the research CI workflow. This is not the proprietary vendor formula; historical performance remains unmeasured.
+
+## 10. First reproducible KISS backtest result (2026-11-29)
+
+A successful GitHub Actions run (workflow run 46354079191) completed the BTC spot-history KISS proxy backtest:
+
+- Window: 2018-06-26 through 2026-11-27; 2,118 daily observations.
+- Instruments: VT, GLDM, BTC-USD spot (substitute for FBTC), and USFR.
+- Macro inputs: bundled FRED INDPRO as a real-activity proxy (not GDP) and CPIAUCSL; one-month conservative availability lag.
+- Gross: CAGR 11.7301%, max drawdown -9.1475%, Sharpe 1.3158, annualized volatility 8.7386%, ending wealth 2.5449.
+- Net: CAGR 11.2117%, max drawdown -9.6143%, Sharpe 1.2620, annualized volatility 8.7421%, ending wealth 2.4472.
+- Trading cost: 10 bp per dollar of one-way traded notional; average daily turnover 1.8485%, cumulative turnover 39.1505.
+- Caveat: BTC spot is not FBTC ETF performance; the activity/inflation and VAMS signals are independent proxies, not 42 Macro's proprietary formulas. This single historical window is not out-of-sample validation or evidence of vendor replication.
+- Run: https://github.com/maulinb/taa-strategy-library-public/actions/runs/46354079191
+
+- 2026-11-29: First reproducible KISS BTC spot backtest completed in Actions run 46354079191: 11.73% gross / 11.21% net CAGR; -9.15% gross / -9.61% net MaxDD. Recorded full metrics and limitations in §10.
