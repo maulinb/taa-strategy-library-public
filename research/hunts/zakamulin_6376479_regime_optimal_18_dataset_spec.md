@@ -74,3 +74,8 @@ Successful workflow `46497072093`, commit `c0e7cd031f16bc9172fef5e47a06badd8ed06
 ## Table 8 aggregation diagnostic (2026-11-30)
 
 The total-return-volatility denominator rerun did not reduce the OPT-level gap. Added a separate diagnostic that computes each constituent portfolio's OOS strategy Sharpe individually, then reports the mean of those asset-level Sharpes by dataset and across the 18 datasets. This tests whether the paper's Table 8 statistic is the average of constituent-asset Sharpes rather than the Sharpe of an equal-weighted diversified portfolio. The diagnostic is deliberately separate from the canonical diversified-portfolio results and does not alter positions or weights. Added a unit test for its one-period lag and total-return-volatility denominator. Commits: `3593b8436535cc5895e5dcd10e3da3649a638c20`, `9ed916c09251a429a40073140fe517b972d5e4a7`, `3d3626c372daa0cd06dcc425c1c178b9c32ff134`. Full run pending.
+
+
+## Per-asset Sharpe aggregation diagnostic (2026-11-30)
+
+Successful run `46497852539`, commit `3d3626c372daa0cd06dcc425c1c178b9c32ff134`, artifact `15414966992`. The per-asset Sharpe diagnostic (average individual portfolio Sharpe within each dataset, then averaged across datasets) yields TSM2 0.1577, OPT2 0.4381, DSM4 0.3591, OPT4 0.4628. These are materially below Table 8 (0.208, 0.506, 0.496, 0.628), so Table 8 is not the simple average of constituent-asset Sharpes under the implemented per-asset signal/weighting. The diversified equal-weighted portfolio Sharpe remains the closer interpretation. This diagnostic does not change the primary results or weights. The full run passed compilation, focused tests, data construction, and OOS replication.
