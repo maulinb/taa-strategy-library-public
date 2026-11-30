@@ -90,10 +90,14 @@ def entropy_pooling_views(
     prior_values = p0 @ v
     if confidence == 0.0:
         return p0.copy(), {
-            "kl_divergence": 0.0, "view_values": prior_values,
-            "full_confidence_view_values": prior_values, "lower": lo,
-            "upper": hi, "prior_view_values": prior_values,
-            "success": True, "message": "Zero confidence: prior retained.",
+            "kl_divergence": 0.0,
+            "view_values": prior_values,
+            "full_confidence_view_values": prior_values,
+            "lower": lo,
+            "upper": hi,
+            "prior_view_values": prior_values,
+            "success": True,
+            "message": "Zero confidence: prior retained.",
             "dual_dimension": 0,
         }
 
@@ -121,7 +125,11 @@ def entropy_pooling_views(
         return float(value), grad
 
     result = minimize(
-        dual, np.zeros(2 * k), jac=True, method="L-BFGS-B", bounds=bounds,
+        dual,
+        np.zeros(2 * k),
+        jac=True,
+        method="L-BFGS-B",
+        bounds=bounds,
         options={"maxiter": maxiter, "ftol": tol, "gtol": 1e-8, "maxls": 50},
     )
     if not result.success and np.linalg.norm(result.jac, ord=np.inf) > 2e-5:
@@ -139,12 +147,14 @@ def entropy_pooling_views(
         "kl_divergence": kl,
         "view_values": p @ v,
         "full_confidence_view_values": full_values,
-        "lower": lo.copy(), "upper": hi.copy(),
+        "lower": lo.copy(),
+        "upper": hi.copy(),
         "prior_view_values": prior_values,
         "full_confidence_probabilities": p_full,
         "dual_variables": result.x.copy(),
         "dual_dimension": int(np.sum(np.r_[has_l, has_u])),
-        "success": True, "message": str(result.message),
+        "success": True,
+        "message": str(result.message),
     }
 
 
@@ -164,16 +174,15 @@ def entropy_pooling(
     if view_matrix is None:
         if view_lower is not None or view_upper is not None:
             raise ValueError("view bounds require view_matrix")
-        p = (
-            np.full(len(x), 1.0 / len(x))
-            if prior is None
-            else np.asarray(prior, dtype=float)
-        )
+        p = np.full(len(x), 1.0 / len(x)) if prior is None else np.asarray(prior, dtype=float)
         p = p / p.sum()
         return p.copy(), {
-            "kl_divergence": 0.0, "view_values": np.array([]),
-            "lower": np.array([]), "upper": np.array([]),
-            "prior_view_values": np.array([]), "success": True,
+            "kl_divergence": 0.0,
+            "view_values": np.array([]),
+            "lower": np.array([]),
+            "upper": np.array([]),
+            "prior_view_values": np.array([]),
+            "success": True,
             "message": "No views: posterior equals prior.",
         }
     a = np.asarray(view_matrix, dtype=float)
@@ -181,19 +190,16 @@ def entropy_pooling(
         a = a.reshape(1, -1)
     if a.ndim != 2 or a.shape[1] != x.shape[1]:
         raise ValueError("view_matrix must have shape (n_views, n_assets)")
-    lo = (
-        np.full(a.shape[0], -np.inf)
-        if view_lower is None
-        else np.asarray(view_lower, dtype=float)
-    )
-    hi = (
-        np.full(a.shape[0], np.inf)
-        if view_upper is None
-        else np.asarray(view_upper, dtype=float)
-    )
+    lo = np.full(a.shape[0], -np.inf) if view_lower is None else np.asarray(view_lower, dtype=float)
+    hi = np.full(a.shape[0], np.inf) if view_upper is None else np.asarray(view_upper, dtype=float)
     return entropy_pooling_views(
-        x @ a.T, prior=prior, lower=lo, upper=hi,
-        confidence=confidence, maxiter=maxiter, tol=tol,
+        x @ a.T,
+        prior=prior,
+        lower=lo,
+        upper=hi,
+        confidence=confidence,
+        maxiter=maxiter,
+        tol=tol,
     )
 
 
@@ -202,15 +208,8 @@ def pool_confidence(prior, full_confidence_posterior, confidence):
     p0 = np.asarray(prior, dtype=float)
     p1 = np.asarray(full_confidence_posterior, dtype=float)
     if p0.shape != p1.shape or not 0 <= confidence <= 1:
-        raise ValueError(
-            "probability shapes must match and confidence must be in [0, 1]"
-        )
-    if (
-        np.any(p0 < 0)
-        or np.any(p1 < 0)
-        or not np.isclose(p0.sum(), 1)
-        or not np.isclose(p1.sum(), 1)
-    ):
+        raise ValueError("probability shapes must match and confidence must be in [0, 1]")
+    if np.any(p0 < 0) or np.any(p1 < 0) or not np.isclose(p0.sum(), 1) or not np.isclose(p1.sum(), 1):
         raise ValueError("probabilities must be nonnegative and sum to one")
     return (1.0 - confidence) * p0 + confidence * p1
 
@@ -240,12 +239,7 @@ def ranking_view(values_left, values_right):
     """Return the scenario feature and lower bound for E[V_left] >= E[V_right]."""
     left = np.asarray(values_left, dtype=float)
     right = np.asarray(values_right, dtype=float)
-    if (
-        left.shape != right.shape
-        or left.ndim != 1
-        or not np.isfinite(left).all()
-        or not np.isfinite(right).all()
-    ):
+    if left.shape != right.shape or left.ndim != 1 or not np.isfinite(left).all() or not np.isfinite(right).all():
         raise ValueError("ranking views require finite, matching scenario vectors")
     return left - right, 0.0, np.inf
 
@@ -299,10 +293,7 @@ def correlation_moment_view(
         raise ValueError("target_correlation must be in [-1, 1]")
     if direction not in {"above", "below", "equal"}:
         raise ValueError("direction must be above, below, or equal")
-    target_cross_moment = (
-        np.mean(left) * np.mean(right)
-        + target_correlation * np.std(left) * np.std(right)
-    )
+    target_cross_moment = np.mean(left) * np.mean(right) + target_correlation * np.std(left) * np.std(right)
     feature = left * right
     if direction == "above":
         return feature, target_cross_moment, np.inf
@@ -311,9 +302,7 @@ def correlation_moment_view(
     return feature, target_cross_moment, target_cross_moment
 
 
-def tail_dependence_view(
-    rank_panel, thresholds, target_probability, *, direction="above"
-):
+def tail_dependence_view(rank_panel, thresholds, target_probability, *, direction="above"):
     """Constrain empirical copula tail mass using scenario rank uniforms."""
     ranks = np.asarray(rank_panel, dtype=float)
     thresholds = np.asarray(thresholds, dtype=float)
@@ -343,11 +332,7 @@ def entropy_pooling_multiuser(prior, view_sets, confidence_weights):
     if p0.ndim != 1 or np.any(p0 <= 0) or not np.isfinite(p0).all():
         raise ValueError("prior must be a strictly positive probability vector")
     p0 = p0 / p0.sum()
-    if (
-        weights.shape != (len(view_sets),)
-        or np.any(weights < 0)
-        or not np.isfinite(weights).all()
-    ):
+    if weights.shape != (len(view_sets),) or np.any(weights < 0) or not np.isfinite(weights).all():
         raise ValueError("one nonnegative confidence weight is required per user")
     if weights.sum() > 1.0 + 1e-12:
         raise ValueError("user confidence weights cannot sum above one")
@@ -397,9 +382,7 @@ def normal_linear_mean_posterior(mean, covariance, view_matrix, target_mean):
     ):
         raise ValueError("incompatible or non-finite normal-prior view inputs")
     projected_cov = q @ sigma @ q.T
-    adjustment = sigma @ q.T @ np.linalg.solve(
-        projected_cov, target - q @ mu
-    )
+    adjustment = sigma @ q.T @ np.linalg.solve(projected_cov, target - q @ mu)
     return mu + adjustment, sigma.copy()
 
 
@@ -424,12 +407,7 @@ def normal_linear_covariance_posterior(covariance, view_matrix, target_covarianc
         raise ValueError("incompatible or non-finite covariance-view inputs")
     projected = g @ sigma @ g.T
     inv_projected = np.linalg.inv(projected)
-    adjusted = (
-        sigma
-        + sigma @ g.T @ inv_projected
-        @ (target - projected)
-        @ inv_projected @ g @ sigma
-    )
+    adjusted = sigma + sigma @ g.T @ inv_projected @ (target - projected) @ inv_projected @ g @ sigma
     adjusted = (adjusted + adjusted.T) / 2.0
     if np.linalg.eigvalsh(adjusted).min() <= 0:
         raise ValueError("target covariance produces a non-positive-definite posterior")
@@ -439,12 +417,7 @@ def normal_linear_covariance_posterior(covariance, view_matrix, target_covarianc
 def posterior_moments(scenarios: np.ndarray, probabilities: np.ndarray):
     x = np.asarray(scenarios, dtype=float)
     p = np.asarray(probabilities, dtype=float)
-    if (
-        x.ndim != 2
-        or p.shape != (len(x),)
-        or np.any(p < 0)
-        or not np.isclose(p.sum(), 1.0)
-    ):
+    if x.ndim != 2 or p.shape != (len(x),) or np.any(p < 0) or not np.isclose(p.sum(), 1.0):
         raise ValueError("invalid scenarios or posterior probabilities")
     mu = p @ x
     centered = x - mu
@@ -548,25 +521,15 @@ def entropy_pooling_view_confidence(
         raise ValueError("prior must contain J strictly positive probabilities")
     if lo.shape != (k,) or hi.shape != (k,) or np.any(lo > hi):
         raise ValueError("lower and upper bounds must have one valid value per view")
-    if (
-        confidence.shape != (k,)
-        or not np.isfinite(confidence).all()
-        or np.any((confidence < 0) | (confidence > 1))
-    ):
+    if confidence.shape != (k,) or not np.isfinite(confidence).all() or np.any((confidence < 0) | (confidence > 1)):
         raise ValueError("confidences must be K finite values in [0, 1]")
     if k > max_views:
         raise ValueError(f"{k} views exceed max_views={max_views}; subset pooling is exponential")
 
-    subsets = [
-        subset
-        for size in range(k, 0, -1)
-        for subset in combinations(range(k), size)
-    ]
+    subsets = [subset for size in range(k, 0, -1) for subset in combinations(range(k), size)]
     masses = {}
     for subset in subsets:
-        supersets_mass = sum(
-            mass for superset, mass in masses.items() if set(subset) < set(superset)
-        )
+        supersets_mass = sum(mass for superset, mass in masses.items() if set(subset) < set(superset))
         masses[subset] = float(np.min(confidence[list(subset)]) - supersets_mass)
         if masses[subset] < -1e-10:
             raise ValueError("view confidences imply negative subset probability mass")
@@ -582,9 +545,7 @@ def entropy_pooling_view_confidence(
         if mass <= 1e-12:
             continue
         idx = list(subset)
-        q, diag = entropy_pooling_views(
-            v[:, idx], prior=p0, lower=lo[idx], upper=hi[idx]
-        )
+        q, diag = entropy_pooling_views(v[:, idx], prior=p0, lower=lo[idx], upper=hi[idx])
         posterior += mass * q
         subset_diagnostics[subset] = diag
     posterior /= posterior.sum()
@@ -612,9 +573,7 @@ def entropy_pooling_multiuser_view_confidence(prior, user_view_sets, *, max_view
         if panel.ndim == 1:
             panel = panel.reshape(-1, 1)
         if panel.ndim != 2 or panel.shape[0] != n_scenarios:
-            raise ValueError(
-                "all users must supply scenario panels with the same J rows"
-            )
+            raise ValueError("all users must supply scenario panels with the same J rows")
         k = panel.shape[1]
         lower = np.asarray(user["lower"], dtype=float)
         upper = np.asarray(user["upper"], dtype=float)
@@ -679,23 +638,22 @@ def mean_cvar_weights(
     a_ub[:, n_assets + 1 :] = -np.eye(n_scenarios)
     a_eq = np.zeros((1, n_assets + 1 + n_scenarios))
     a_eq[0, :n_assets] = 1.0
-    bounds = (
-        [(0.0, max_weight)] * n_assets
-        + [(None, None)]
-        + [(0.0, None)] * n_scenarios
-    )
+    bounds = [(0.0, max_weight)] * n_assets + [(None, None)] + [(0.0, None)] * n_scenarios
     result = linprog(
-        objective, A_ub=a_ub, b_ub=np.zeros(n_scenarios),
-        A_eq=a_eq, b_eq=np.array([1.0]), bounds=bounds, method="highs",
+        objective,
+        A_ub=a_ub,
+        b_ub=np.zeros(n_scenarios),
+        A_eq=a_eq,
+        b_eq=np.array([1.0]),
+        bounds=bounds,
+        method="highs",
     )
     if not result.success:
         raise ValueError(f"mean-CVaR allocation failed: {result.message}")
     return result.x[:n_assets]
 
 
-def _momentum_view(
-    monthly_prices: pd.DataFrame, scenarios: np.ndarray, strength: float
-):
+def _momentum_view(monthly_prices: pd.DataFrame, scenarios: np.ndarray, strength: float):
     """Build one causal cross-sectional 12-minus-1 momentum-spread view."""
     if len(monthly_prices) < 13:
         raise ValueError("at least 13 month-end prices are required for 12-1 momentum")
@@ -777,10 +735,7 @@ class EntropyPooling(Algo):
         """
         self.compute_validity_dates(X)
         if self.min_history_offset_date is None:
-            raise ValueError(
-                "No date with valid (non-NaN) data for all tickers; "
-                "cannot compute weights."
-            )
+            raise ValueError("No date with valid (non-NaN) data for all tickers; cannot compute weights.")
         B = X.copy() * 0.0
         last_b = self.init_weights(X.columns)
         if isinstance(last_b, np.ndarray):
@@ -826,9 +781,7 @@ class EntropyPooling(Algo):
         prior = np.full(len(scenarios), 1.0 / len(scenarios))
         view_matrix = view_lower = None
         if self.mode == "ep_mom":
-            view_matrix, view_lower = _momentum_view(
-                monthly_prices, scenarios, self.view_strength
-            )
+            view_matrix, view_lower = _momentum_view(monthly_prices, scenarios, self.view_strength)
         posterior, diag = entropy_pooling(
             scenarios,
             prior=prior,
@@ -839,12 +792,17 @@ class EntropyPooling(Algo):
         mean, covariance = posterior_moments(scenarios, posterior)
         if self.allocator == "mean_cvar":
             weights = mean_cvar_weights(
-                scenarios, posterior, risk_aversion=self.risk_aversion,
-                alpha=self.cvar_alpha, max_weight=self.max_weight,
+                scenarios,
+                posterior,
+                risk_aversion=self.risk_aversion,
+                alpha=self.cvar_alpha,
+                max_weight=self.max_weight,
             )
         else:
             weights = max_sharpe_weights(
-                mean, covariance, risk_free=self.risk_free_monthly,
+                mean,
+                covariance,
+                risk_free=self.risk_free_monthly,
                 max_weight=self.max_weight,
             )
         self.last_diagnostics = {
