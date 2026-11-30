@@ -18,11 +18,41 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import numpy as np
+import pandas as pd
 
 import strategy_carter12_2026 as c12
 
 
+def test_missing_signal_data_does_not_create_or_carry_positions():
+    algo = c12.Carter122026.from_registry("carter12_2026")
+    dates = pd.date_range("2020-01-31", periods=7, freq="ME")
+    tickers = algo.required_tickers()
+    px = pd.DataFrame(index=dates, columns=tickers, dtype=float)
+    slopes = {
+        "SPY": 1.10, "QQQ": 1.20, "MDY": 1.15,
+        "BIL": 1.01, "JNK": 1.05, "TLT": 1.03,
+        "USDU": 1.02, "SHY": 1.005,
+    }
+    for ticker in tickers:
+        px[ticker] = 100.0 * slopes[ticker] ** np.arange(len(dates))
+
+    # SHY has a current price at month 3 but no price three months earlier:
+    # its 3m momentum is undefined, so the relative cash trigger is unknown.
+    px.loc[dates[0], "SHY"] = np.nan
+    # A later isolated missing hedge price creates one incomplete signal month.
+    px.loc[dates[5], "USDU"] = np.nan
+
+    monthly, _ = algo._compute_monthly_weights(px)
+    assert monthly.loc[dates[3]].sum() == 0.0, "missing SHY momentum must suppress the signal"
+    assert np.isclose(monthly.loc[dates[4]].sum(), 1.0), "complete signal month should allocate"
+    assert monthly.loc[dates[5]].sum() == 0.0, "incomplete signal month must remain uninvested"
+    assert np.isclose(monthly.loc[dates[6]].sum(), 1.0), "allocation should resume when data is complete"
+
+
 def main():
+    test_missing_signal_data_does_not_create_or_carry_positions()
+    print("missing-data / gap-month regression OK")
+
     # 1. Registry + construction
     assert hasattr(c12, "MODE_REGISTRY"), "MODE_REGISTRY missing"
     modes = list(c12.MODE_REGISTRY.keys())
