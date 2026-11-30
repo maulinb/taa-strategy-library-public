@@ -338,6 +338,7 @@ def test_multiuser_view_specific_confidence_uses_user_times_view_confidence():
     assert np.allclose(diag["effective_view_confidences"], [0.10, 0.30])
     assert np.allclose(multiuser, individual)
 
+
 def test_dual_solution_matches_independent_primal_kl_optimization():
     from scipy.optimize import minimize
 
@@ -369,6 +370,7 @@ def test_dual_solution_matches_independent_primal_kl_optimization():
     )
     assert primal.success
     assert np.allclose(posterior_dual, primal.x, atol=2e-5)
+
 
 def test_no_view_wrapper_rejects_invalid_scenarios_and_priors():
     with pytest.raises(ValueError, match="scenarios"):
