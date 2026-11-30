@@ -140,7 +140,7 @@ def paper_hyperparameter_grid(base: GPConfig | None = None) -> list[GPConfig]:
 
 
 def _tree_depth(tree: Any) -> int:
-    if not isinstance(tree, tuple):
+    if not isinstance(tree, tuple) or tree[0] in {"x", "c"}:
         return 0
     return 1 + max((_tree_depth(x) for x in tree[1:]), default=0)
 
