@@ -42,7 +42,9 @@ SOURCE:
     - Execution: weights decided at month-end close apply from the
       next trading day (single B_d.shift(1)); no double-shifting.
     - No weights before the first month-end with full 3m momentum
-      for all eight ranked ETFs (no zero-filling through warmup).
+      for all seven ranked ETFs AND SHY (the cash benchmark); incomplete
+      signal months remain explicitly uninvested rather than carrying
+      stale prior-month holdings.
   - Our deviations / assumptions:
     - 60/40 split: the snippet states the hedge leg as 20% each
       (two picks = 40%); the equity leg is therefore the remaining
