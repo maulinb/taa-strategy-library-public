@@ -88,7 +88,7 @@ def parse_bls_cpi(payload, series_id=BLS_CPI_SERIES):
     """Parse the BLS whitespace-delimited CPI flat file for one SA series."""
     frame = pd.read_csv(
         io.BytesIO(payload) if isinstance(payload, bytes) else io.StringIO(payload),
-        sep=r"\\s+",
+        sep=r"\s+",
         dtype={"series_id": str, "year": str, "period": str, "value": str},
         engine="python",
     )
