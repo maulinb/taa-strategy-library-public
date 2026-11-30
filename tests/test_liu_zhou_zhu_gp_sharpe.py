@@ -3,7 +3,15 @@ import pandas as pd
 import pytest
 
 from research.sandbox.sandbox_strategy_liu_zhou_zhu_gp_sharpe import (
-    GPConfig, GeneticProgrammingSharpe, _eval, _monthly_spread, _random_tree,
+    GPConfig,
+    GeneticProgrammingSharpe,
+    _crossover_pair,
+    _eval,
+    _monthly_spread,
+    _random_tree,
+    _tree_depth,
+    paper_hyperparameter_grid,
+    select_validation_config,
 )
 
 
@@ -16,7 +24,24 @@ def _panel(seed=3, months=30, assets=40):
         y = 0.02 * x + rng.normal(scale=0.03, size=assets)
         for i in range(assets):
             rows.append((date, f"A{i}", y[i], float(i + 1), x[i], rng.normal()))
-    return pd.DataFrame(rows, columns=["date", "asset", "next_ret", "mcap", "signal", "noise"])
+    return pd.DataFrame(
+        rows, columns=["date", "asset", "next_ret", "mcap", "signal", "noise"]
+    )
+
+
+def _small_config(**overrides):
+    values = dict(
+        population=16,
+        generations=2,
+        ensemble_runs=2,
+        top_models=2,
+        max_depth=6,
+        initial_max_depth=3,
+        random_state=123,
+        min_assets_per_month=20,
+    )
+    values.update(overrides)
+    return GPConfig(**values)
 
 
 def test_expression_evaluator_is_finite_and_vectorized():
@@ -27,12 +52,36 @@ def test_expression_evaluator_is_finite_and_vectorized():
     assert np.isfinite(values).all()
 
 
+def test_cmp_primitive_is_boolean_indicator():
+    x = np.array([[2.0, 1.0], [1.0, 2.0], [2.0, 2.0]])
+    values = _eval(("cmp", ("x", 0), ("x", 1)), x)
+    np.testing.assert_array_equal(values, np.array([1.0, 0.0, 0.0]))
+
+
+def test_tree_depth_counts_function_levels_not_terminal_nodes():
+    assert _tree_depth(("x", 0)) == 0
+    assert _tree_depth(("add", ("x", 0), ("x", 1))) == 1
+    assert _tree_depth(("add", ("x", 0), ("mul", ("x", 1), ("c", 1.0)))) == 2
+
+
 def test_random_tree_respects_depth_limit():
     rng = np.random.default_rng(9)
     for _ in range(100):
         tree = _random_tree(rng, 4, 5)
         assert isinstance(tree, tuple)
         assert len(tree) >= 2
+        assert _tree_depth(tree) <= 5
+
+
+def test_crossover_swaps_subtrees_and_respects_depth_limit():
+    rng = np.random.default_rng(19)
+    parent_a = ("add", ("x", 0), ("mul", ("x", 1), ("c", 1.0)))
+    parent_b = ("sub", ("abs", ("x", 1)), ("x", 0))
+    child_a, child_b = _crossover_pair(parent_a, parent_b, rng, max_depth=5)
+    assert _tree_depth(child_a) <= 5
+    assert _tree_depth(child_b) <= 5
+    assert isinstance(child_a, tuple)
+    assert isinstance(child_b, tuple)
 
 
 def test_monthly_spread_uses_value_weights_and_deciles():
@@ -45,17 +94,66 @@ def test_monthly_spread_uses_value_weights_and_deciles():
 
 def test_fit_predict_and_spread_are_reproducible():
     panel = _panel()
-    cfg = GPConfig(population=16, generations=2, ensemble_runs=2, top_models=2,
-                   max_depth=6, random_state=123, min_assets_per_month=20)
+    cfg = _small_config()
     a = GeneticProgrammingSharpe(cfg).fit(panel, ["signal", "noise"])
     b = GeneticProgrammingSharpe(cfg).fit(panel, ["signal", "noise"])
     pa, pb = a.predict(panel), b.predict(panel)
     np.testing.assert_allclose(pa.to_numpy(), pb.to_numpy())
+    assert len(a.models_) == cfg.top_models
     assert len(a.spread_returns(panel)) >= 12
+
+
+def test_predict_does_not_require_realized_next_month_return_or_market_cap():
+    panel = _panel()
+    model = GeneticProgrammingSharpe(_small_config()).fit(panel, ["signal", "noise"])
+    live_features = panel.drop(columns=["next_ret", "mcap"])
+    scores = model.predict(live_features)
+    assert len(scores) == len(panel)
+    assert np.isfinite(scores.to_numpy()).all()
+
+
+def test_paper_hyperparameter_grid_has_nine_combinations():
+    grid = paper_hyperparameter_grid(_small_config())
+    assert len(grid) == 9
+    assert {(cfg.population, cfg.generations) for cfg in grid} == {
+        (pop, gen)
+        for pop in (100, 200, 400)
+        for gen in (10, 20, 40)
+    }
+    assert GPConfig().population == 200
+    assert GPConfig().generations == 40
+    assert all(cfg.ensemble_runs == 2 for cfg in grid)
+
+
+def test_validation_selection_requires_strictly_later_dates():
+    panel = _panel(months=15)
+    cfg = _small_config(population=8, generations=1, ensemble_runs=1, top_models=1)
+    with pytest.raises(ValueError, match="strictly before"):
+        select_validation_config(panel, panel, ["signal", "noise"], [cfg])
+
+
+def test_validation_selection_uses_separate_later_panel():
+    training = _panel(seed=1, months=15)
+    validation = _panel(seed=2, months=12)
+    first_validation_month = training["date"].max() + pd.offsets.MonthEnd(1)
+    validation["date"] = pd.date_range(
+        first_validation_month, periods=12, freq="ME"
+    )
+    cfg = _small_config(population=8, generations=1, ensemble_runs=1, top_models=1)
+    selected, score = select_validation_config(
+        training, validation, ["signal", "noise"], [cfg]
+    )
+    assert selected == cfg
+    assert np.isfinite(score)
 
 
 def test_duplicate_asset_month_rejected():
     panel = _panel(months=12)
     panel = pd.concat([panel, panel.iloc[[0]]], ignore_index=True)
     with pytest.raises(ValueError, match="at most one"):
-        GeneticProgrammingSharpe().fit(panel, ["signal", "noise"])
+        GeneticProgrammingSharpe(_small_config()).fit(panel, ["signal", "noise"])
+
+
+def test_invalid_gp_config_rejected():
+    with pytest.raises(ValueError, match="population"):
+        GPConfig(population=1)
