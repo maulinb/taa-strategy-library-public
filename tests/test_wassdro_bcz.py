@@ -2,6 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from research.sandbox.validate_wassdro_bcz import _rebalance_turnover
 from research.sandbox.wassdro_bcz_core import (
     calibrate_bcz_rwpi,
     select_top_momentum_assets,
@@ -97,3 +98,21 @@ def test_top_momentum_selector_uses_only_prior_months():
     prices.iloc[13] = [1.0, 1000.0, 2000.0]
     assert select_top_momentum_assets(prices, 13, 2) == selected
     assert select_top_momentum_assets(prices, 12, 2) == []
+
+
+
+def test_transaction_cost_turnover_is_charged_only_on_rebalance_dates():
+    dates = pd.date_range("2024-01-01", periods=4, freq="D")
+    targets = pd.DataFrame(
+        [[1.0, 0.0], [1.0, 0.0], [0.0, 1.0], [0.0, 1.0]],
+        index=dates,
+        columns=["A", "B"],
+    )
+    returns = pd.DataFrame(
+        [[0.0, 0.0], [0.10, 0.0], [0.0, 0.0], [0.0, 0.05]],
+        index=dates,
+        columns=["A", "B"],
+    )
+    gross_returns, turnover = _rebalance_turnover(targets, returns)
+    assert gross_returns.iloc[1] == pytest.approx(0.10)
+    assert turnover.tolist() == pytest.approx([1.0, 0.0, 1.0, 0.0])
