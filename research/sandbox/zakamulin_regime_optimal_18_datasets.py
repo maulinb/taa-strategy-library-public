@@ -103,9 +103,9 @@ def classify_asset_regimes(
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Create per-asset slow/fast signals and 2-/4-state labels at month t."""
     excess = asset_excess_returns.astype(float).sort_index()
-    slow_cumulative = (1.0 + excess).rolling(12, min_periods=12).apply(
-        np.prod, raw=True
-    ) - 1.0
+    # Table 2/5 parity audit confirms the paper's 12-month cumulative
+    # excess-return signal is the arithmetic sum, not compounded returns.
+    slow_cumulative = excess.rolling(12, min_periods=12).sum()
     slow_signal = pd.DataFrame(
         np.where(slow_cumulative > 0.0, 1.0, -1.0),
         index=excess.index,
