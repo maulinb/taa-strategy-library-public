@@ -268,10 +268,12 @@ def test_pagan_sossounov_turns_alternate_and_obey_phase_cycle_filters():
 
 
 def test_negative_binomial_duration_mle_profiles_success_probability():
-    durations = np.array([20, 22, 24, 26, 28, 30, 32, 34, 36, 38])
+    durations = np.array([4, 5, 6, 7, 8, 9])
     fits = fit_negative_binomial_durations(durations)
     assert set(fits["q"]) == set(range(1, 7))
-    assert np.allclose(fits["p"], fits["q"] / durations.mean())
+    assert np.allclose(fits["p"], fits["q"] / (fits["q"] + durations.mean()))
+    assert np.allclose(fits["mean_duration_implied"], durations.mean())
+    assert np.allclose(fits["markov_mean_duration"], fits["q"] / fits["p"])
     assert fits["is_best"].sum() == 1
 
 
