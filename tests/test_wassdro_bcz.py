@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from research.sandbox.wassdro_bcz_core import solve_bcz_weights
+from research.sandbox.wassdro_bcz_core import calibrate_bcz_rwpi, solve_bcz_weights
 
 
 def test_bcz_weights_are_long_only_and_fully_invested():
@@ -42,3 +42,34 @@ def test_bcz_raises_instead_of_relaxing_infeasible_return_floor():
     cov = np.eye(2) * 0.01
     with pytest.raises(RuntimeError):
         solve_bcz_weights(mu, cov, delta=0.1, alpha_bar=0.50)
+
+
+def test_rwpi_calibration_returns_positive_radius_and_finite_target():
+    rng = np.random.default_rng(8)
+    mean = np.array([0.009, 0.008, 0.007, 0.006])
+    covariance = np.array([
+        [0.020, 0.003, 0.002, 0.001],
+        [0.003, 0.015, 0.004, 0.002],
+        [0.002, 0.004, 0.012, 0.003],
+        [0.001, 0.002, 0.003, 0.010],
+    ])
+    returns = rng.multivariate_normal(mean, covariance, size=240)
+    result = calibrate_bcz_rwpi(
+        returns, target_return=0.0065, confidence=0.95,
+        simulations=3000, seed=17,
+    )
+    assert result["delta"] > 0
+    assert np.isfinite(result["alpha_bar"])
+    assert np.isfinite(result["lambda_1"])
+    assert len(result["classical_weights"]) == 4
+    assert result["classical_weights"].sum() == pytest.approx(1.0, abs=1e-6)
+
+
+def test_rwpi_rejects_infeasible_classical_target_return():
+    rng = np.random.default_rng(21)
+    returns = rng.normal(0.002, 0.01, size=(180, 4))
+    with pytest.raises(RuntimeError, match="infeasible"):
+        calibrate_bcz_rwpi(
+            returns, target_return=0.50, confidence=0.95,
+            simulations=3000,
+        )
