@@ -51,3 +51,8 @@ The empirical Pagan–Sossounov chronology must be dated on a monthly **price-on
 The P&S short-phase exception is applied to the total price change between adjacent turning points (`abs(P_right/P_left - 1) >= 20%`), not to any individual monthly return within the phase. A regression test covers an interim price spike that reverses before the right turning point.
 
 Implementation details and validation trail: `research/hunts/zakamulin_four_papers_fulltext_audit_20261128.md`. The first composite-source CI attempt exposed two test/parser issues; both were fixed, and the current full validation run is pending. Do not promote or publish the updated Table 2/NB4 figures until the composite-source workflow passes and its artifacts have been reviewed.
+
+
+## Source-aligned chronology result and return-moment audit (2026-11-30)
+
+The Schwert/NBER/Shiller composite chronology run passed (workflow `46497466272`, artifact `15415506849`, 26 focused tests). It identifies 29 bull and 30 bear phases, matching the paper's counts; mean durations are 24.97/15.73 months vs 23.56/16.07, and minimum durations 4/5 match exactly. Conditional moments using dividend-inclusive market total returns are bull +26.94% / 15.76% volatility and bear -18.51% / 18.38%, versus paper +25.11% / 16.27% and -24.00% / 17.86%. NB duration MLE selects q=3 for both states, not the paper's q=4. A new diagnostic will also compute conditional moments from price-only index returns to test whether the paper's Table 2 state moments use capital gains rather than total returns; strategy OOS backtests continue to use total returns.
