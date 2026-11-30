@@ -226,14 +226,17 @@ A successful GitHub Actions run (workflow run 46364387235) completed the BTC spo
 - Window: 2018-06-26 through 2026-11-27; 2,118 daily observations.
 - Instruments: VT, GLDM, BTC-USD spot (substitute for FBTC), and USFR.
 - Macro inputs: committed `data/fred_cache.csv`, using INDPRO as a real-activity proxy (not GDP) and CPIAUCSL; each series has a one-month conservative availability lag. The builder produced 942 monthly observations from 1948-05-31 through 2026-10-31.
-- Gross: CAGR 11.7301%, max drawdown -9.1475%, Sharpe 1.3158, annualized volatility 8.7386%, ending wealth 2.5449.
-- Net: CAGR 11.2117%, max drawdown -9.6143%, Sharpe 1.2620, annualized volatility 8.7421%, ending wealth 2.4472.
+- Gross: CAGR 11.7206%, max drawdown -9.1474%, Sharpe 1.3158, annualized volatility 8.7365%, ending wealth 2.5454.
+- Net: CAGR 11.2026%, max drawdown -9.6143%, Sharpe 1.2619, annualized volatility 8.7405%, ending wealth 2.4476.
 - Trading cost: 10 bp per dollar of one-way traded notional; average daily turnover 1.8485%, cumulative turnover 39.1505.
+- Same-window benchmarks: VT buy-and-hold 11.10% CAGR / -34.24% MaxDD / 0.666 Sharpe; static initial 60/30/10 VT/GLDM/BTC buy-and-hold 15.12% / -43.62% / 0.738; USFR buy-and-hold 2.77% / -0.40% / 5.427. The 60/30/10 comparator is fixed initial holdings, not monthly rebalanced.
 - Caveat: BTC spot is not FBTC ETF performance; the activity/inflation and VAMS signals are independent proxies, not 42 Macro's proprietary formulas. This single historical window is not out-of-sample validation or evidence of vendor replication.
 - Validation: all 10 KISS tests, 4 VAMS tests, 4 Risk Matrix tests, 4 Dispersion tests, and 4 Crowding tests passed in the same workflow.
 - Run: https://github.com/maulinb/taa-strategy-library-public/actions/runs/46364387235
 
 - 2026-11-30: Re-ran KISS BTC spot backtest successfully in Actions run 46364387235 using the committed INDPRO/CPIAUCSL panel after live macro endpoints timed out. Results: 11.73% gross / 11.21% net CAGR; -9.15% gross / -9.61% net MaxDD. All five 42 Macro module test suites passed.
+- 2026-11-30: Added same-window benchmarks in Actions run 46449817954. KISS net CAGR 11.20%, -9.61% MaxDD, 1.262 Sharpe; VT 11.10% / -34.24% / 0.666; fixed-initial-weight 60/30/10 buy-and-hold 15.12% / -43.62% / 0.738. Added one-pass transaction-cost sensitivity reporting at 0/5/10/25/50 bp; pending CI on commit 172c06e.
+- 2026-11-30: Fixed the KISS-related Risk Matrix import-order lint issue. Full code-quality workflow also reports pre-existing lint errors in unrelated Liu/Zhou/Zhu and other sandbox/test files; those are outside this KISS change.
 
 ## 11. Independent Global Macro Risk Matrix proxy
 
