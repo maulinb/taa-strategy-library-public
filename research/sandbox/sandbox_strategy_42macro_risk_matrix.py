@@ -49,6 +49,8 @@ def vams_state_from_history(
     score_threshold=0.5,
 ):
     """Transparent VAMS proxy: volatility-adjusted momentum plus trend."""
+    if not np.isfinite(score_threshold) or score_threshold <= 0:
+        raise ValueError("score_threshold must be positive")
     prices = pd.Series(history).dropna()
     if len(prices) < max(momentum_days + 1, trend_days, min(63, volatility_days) + 1):
         return None
@@ -120,6 +122,8 @@ class GlobalMacroRiskMatrixProxy(Algo):
         self.score_threshold = float(
             cfg.get("risk_adjusted_momentum_threshold", 0.5)
         )
+        if not np.isfinite(self.score_threshold) or self.score_threshold <= 0:
+            raise ValueError("risk-adjusted momentum threshold must be positive")
         if set(self.indicators) - set(self.universe):
             raise ValueError("Every market indicator must be present in the price universe")
         if set(self.risk_assets) - set(self.universe) or self.cash not in self.universe:
