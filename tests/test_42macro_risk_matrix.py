@@ -129,3 +129,19 @@ def test_state_confirmation_rejects_zero_days():
         assert "at least 1" in str(exc)
     else:
         raise AssertionError("Expected invalid confirmation period to be rejected")
+
+
+def test_missing_observation_breaks_pending_confirmation_streak():
+    candidates, counts, confirmed = {}, {}, {}
+    update_confirmed_state(
+        "VT", "BULLISH", candidates, counts, confirmed, confirmation_days=2
+    )
+    update_confirmed_state(
+        "VT", None, candidates, counts, confirmed, confirmation_days=2
+    )
+    assert update_confirmed_state(
+        "VT", "BULLISH", candidates, counts, confirmed, confirmation_days=2
+    ) is None
+    assert update_confirmed_state(
+        "VT", "BULLISH", candidates, counts, confirmed, confirmation_days=2
+    ) == "BULLISH"
