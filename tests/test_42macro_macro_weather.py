@@ -29,16 +29,17 @@ def make_inputs():
         prices[ticker] = 100 * np.exp(
             np.cumsum(drift + rng.normal(0, 0.008, len(dates)))
         )
-    macro = pd.DataFrame(index=dates)
+    series_data = {}
     for series_id, spec in SERIES_CONFIG.items():
         freq = spec["frequency"]
-        rule = {"daily": "B", "weekly": "W-FRI", "monthly": "ME", "quarterly": "QE"}[freq]
+        rule = {"daily": "B", "weekly": "W-FRI", "monthly": "ME", "quarterly": "QS"}[freq]
         ix = pd.date_range("1998-01-01", dates[-1], freq=rule)
         trend = np.linspace(0, 1, len(ix))
-        macro[series_id] = pd.Series(
+        series_data[series_id] = pd.Series(
             100 * np.exp(0.002 * trend + rng.normal(0, 0.015, len(ix))),
             index=ix,
-        ).reindex(dates)
+        )
+    macro = pd.DataFrame(series_data)
     return prices, macro
 
 
@@ -68,7 +69,9 @@ def test_macro_weather_weights_fully_funded_and_outlook_multipliers_apply():
     prices, _ = make_inputs()
     components = pd.DataFrame(0.0, index=prices.index, columns=COMPONENTS)
     components.loc[:, :] = 1.5
-    components.iloc[-1] = -1.5
+    month_ends = prices.groupby(prices.index.to_period("M")).tail(1).index
+    components.loc[month_ends[-2]] = 1.5
+    components.loc[month_ends[-1]] = -1.5
     algo = MacroWeatherIndependentProxy.from_registry(
         macro_weather_components=components,
         minimum_components=7,
