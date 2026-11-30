@@ -5,6 +5,8 @@ on:
   push:
     paths:
       - "scripts/replication/han_lu_zhou_2026/**"
+      - "research/sandbox/sandbox_strategy_han_lu_zhou_2026_macro_trends.py"
+      - "tests/test_han_lu_zhou_2026_macro_trends.py"
       - ".github/workflows/han-lu-zhou-author-archive.yml"
 
 permissions:
