@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Focused unit tests for the live-ETF HAA Quartet implementation."""
 
-import numpy as np
+import numpy as np  # noqa: I001
 import pandas as pd
 
 from strategy_haa_quartet import (
