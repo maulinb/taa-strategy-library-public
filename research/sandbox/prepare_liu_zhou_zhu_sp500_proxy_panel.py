@@ -82,6 +82,7 @@ def build_sp500_proxy_panel(
     end_date: str = "2026-10-31",
     ma_windows: tuple[int, ...] = MA_WINDOWS,
     price_floor: float = 5.0,
+    risk_free_monthly_percent: pd.Series | None = None,
 ) -> pd.DataFrame:
     """Build month-end S&P 500 member rows with next-month total-return labels."""
     if not isinstance(raw_ohlcv.columns, pd.MultiIndex) or "Close" not in raw_ohlcv.columns.get_level_values(0):
@@ -95,6 +96,12 @@ def build_sp500_proxy_panel(
     adjusted = adjusted.T.groupby(level=0, sort=False).first().T.sort_index()
     shares = _normalise_wide(pit_shares)
     spells = _membership_lookup(membership)
+    if risk_free_monthly_percent is not None:
+        rf = pd.to_numeric(risk_free_monthly_percent, errors="coerce").copy()
+        rf.index = pd.to_datetime(rf.index).to_period("M")
+        if rf.index.has_duplicates:
+            raise ValueError("risk-free monthly series has duplicate month keys")
+        rf = rf / 100.0
 
     # Use the raw FMP trading calendar for formation/MA signals.
     month_last_dates = pd.Series(raw_close.index, index=raw_close.index).groupby(
@@ -140,6 +147,9 @@ def build_sp500_proxy_panel(
         data["mcap"] = raw_month * shares_month
         data["size"] = np.log(data["mcap"].where(data["mcap"] > 0))
         data["next_ret"] = month_ret.shift(-1)
+        if risk_free_monthly_percent is not None:
+            data["next_rf"] = rf.reindex(periods).shift(-1)
+            data["next_excess_ret"] = data["next_ret"] - data["next_rf"]
         data["price"] = raw_month
         data["date"] = [month_last_dates.get(p, pd.NaT) for p in periods]
         data["return_period_end"] = [month_last_dates.get(p + 1, pd.NaT) for p in periods]
@@ -159,6 +169,47 @@ def build_sp500_proxy_panel(
             & data["mcap"].gt(0)
             & data["next_ret"].notna()
             & data["return_period_end"].notna()
+        )
+        if risk_free_monthly_percent is not None:
+            valid = valid & data["next_excess_ret"].notna()
+        if valid.any():
+            output_cols = [
+                "date", "asset", "feature_asof_date", "return_period_end",
+                *feature_cols, "next_ret", "mcap",
+            ]
+            if risk_free_monthly_percent is not None:
+                output_cols.extend(["next_rf", "next_excess_ret"])
+            rows.append(data.loc[valid, output_cols].reset_index(drop=True))
+
+    if not rows:
+        raise ValueError("no complete S&P 500 proxy rows remain after lookback and membership filters")
+    result = pd.concat(rows, ignore_index=True)
+    result = result.sort_values(["date", "asset"]).reset_index(drop=True)
+    return validate_point_in_time_panel(result)
+
+
+def load_and_build(
+    data_dir: str | Path = "data",
+    *,
+    start_date: str = "2020-01-31",
+    end_date: str = "2026-10-31",
+) -> pd.DataFrame:
+    data_dir = Path(data_dir)
+    raw = pd.read_parquet(data_dir / "sp500_ohlcv.parquet")
+    current = pd.read_parquet(data_dir / "sp500_prices.parquet")
+    removed = pd.read_parquet(data_dir / "sp500_removed_prices.parquet")
+    membership = pd.read_csv(data_dir / "membership" / "sp500.csv")
+    shares = _extract_pit_shares(data_dir / "stock_pit_panels.pkl")
+    factors = pd.read_parquet(data_dir / "french_ff3_monthly.parquet")
+    return build_sp500_proxy_panel(
+        raw, current, removed, shares, membership,
+        start_date=start_date, end_date=end_date,
+        risk_free_monthly_percent=factors["RF"],
+    )
+
+
+# Retain the main spread-GP proxy's no-RF behavior when a caller supplies
+# already-built data; the all-stock GP requires next_excess_ret.
         )
         if valid.any():
             rows.append(data.loc[valid, [
