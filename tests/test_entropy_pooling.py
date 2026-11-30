@@ -6,20 +6,20 @@ import pytest
 
 from research.sandbox.sandbox_strategy_entropy_pooling import (
     EntropyPooling,
-    entropy_pooling,
-    entropy_pooling_views,
-    entropy_pooling_multiuser,
-    pool_confidence,
-    quantile_threshold_view,
-    ranking_view,
-    volatility_moment_view,
     correlation_moment_view,
-    tail_dependence_view,
+    entropy_pooling,
+    entropy_pooling_multiuser,
+    entropy_pooling_views,
     max_sharpe_weights,
     mean_cvar_weights,
-    posterior_moments,
-    normal_linear_mean_posterior,
     normal_linear_covariance_posterior,
+    normal_linear_mean_posterior,
+    pool_confidence,
+    posterior_moments,
+    quantile_threshold_view,
+    ranking_view,
+    tail_dependence_view,
+    volatility_moment_view,
 )
 
 
