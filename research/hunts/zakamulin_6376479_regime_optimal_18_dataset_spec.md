@@ -79,3 +79,8 @@ The total-return-volatility denominator rerun did not reduce the OPT-level gap. 
 ## Per-asset Sharpe aggregation diagnostic (2026-11-30)
 
 Successful run `46497852539`, commit `3d3626c372daa0cd06dcc425c1c178b9c32ff134`, artifact `15415990073`. The per-asset Sharpe diagnostic (average individual portfolio Sharpe within each dataset, then averaged across datasets) yields TSM2 0.1577, OPT2 0.4381, DSM4 0.3591, OPT4 0.4628. These are materially below Table 8 (0.208, 0.506, 0.496, 0.628), so Table 8 is not the simple average of constituent-asset Sharpes under the implemented per-asset signal/weighting. The diversified equal-weighted portfolio Sharpe remains the closer interpretation. This diagnostic does not change the primary results or weights. The full run passed compilation, focused tests, data construction, and OOS replication.
+
+
+## Sharpe denominator convention resolved from full text (2026-11-30)
+
+The full-text method defines the 18-dataset strategy return as a weighted **excess-return** stream; its Table 8 Sharpe therefore uses the standard deviation of that excess-return stream. The prior total-return-volatility run (`46497072093`) is retained as a sensitivity only, not the canonical Table 8 replication. Restored excess-return volatility as the primary denominator and retained total-return volatility in separate `*_totalvol_sharpe` diagnostic columns. The per-asset aggregation diagnostic now also uses excess-return volatility. The total-vol variant did not reduce the Table 8 OPT-level gap. Commits: `25a6ad6aebb569efefbb60e338cfc2c460ba36c5`, `4abfb63d37d2b96f4647ef71e68d2583db11165b`, `b86c318ea7ed8bee3ed9a3eb505a89b294bbbdc3`, `40c2a825efb67b27a6f7a30c1f45418c8d68a5ad`.
