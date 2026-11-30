@@ -12,6 +12,7 @@ from research.sandbox.sandbox_strategy_liu_zhou_zhu_gp_sharpe import (
     _tree_depth,
     paper_hyperparameter_grid,
     select_validation_config,
+    validate_point_in_time_panel,
 )
 
 
@@ -156,3 +157,33 @@ def test_duplicate_asset_month_rejected():
 def test_invalid_gp_config_rejected():
     with pytest.raises(ValueError, match="population"):
         GPConfig(population=1)
+
+
+
+def test_point_in_time_gate_accepts_lagged_features_and_forward_labels():
+    panel = pd.DataFrame({
+        "date": pd.to_datetime(["2020-01-31", "2020-01-31"]),
+        "asset": ["A", "B"],
+        "feature_asof_date": pd.to_datetime(["2020-01-30", "2020-01-31"]),
+        "return_period_end": pd.to_datetime(["2020-02-29", "2020-02-29"]),
+    })
+    checked = validate_point_in_time_panel(panel)
+    assert checked["date"].max() == pd.Timestamp("2020-01-31")
+
+
+@pytest.mark.parametrize(
+    "feature_date,return_end,message",
+    [
+        ("2020-02-01", "2020-02-29", "after its formation"),
+        ("2020-01-31", "2020-01-31", "strictly after"),
+    ],
+)
+def test_point_in_time_gate_rejects_lookahead(feature_date, return_end, message):
+    panel = pd.DataFrame({
+        "date": pd.to_datetime(["2020-01-31"]),
+        "asset": ["A"],
+        "feature_asof_date": pd.to_datetime([feature_date]),
+        "return_period_end": pd.to_datetime([return_end]),
+    })
+    with pytest.raises(ValueError, match=message):
+        validate_point_in_time_panel(panel)
