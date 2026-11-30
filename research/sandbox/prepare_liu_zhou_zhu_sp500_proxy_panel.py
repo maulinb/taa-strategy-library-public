@@ -207,36 +207,3 @@ def load_and_build(
         risk_free_monthly_percent=factors["RF"],
     )
 
-
-# Retain the main spread-GP proxy's no-RF behavior when a caller supplies
-# already-built data; the all-stock GP requires next_excess_ret.
-        )
-        if valid.any():
-            rows.append(data.loc[valid, [
-                "date", "asset", "feature_asof_date", "return_period_end",
-                *feature_cols, "next_ret", "mcap",
-            ]].reset_index(drop=True))
-
-    if not rows:
-        raise ValueError("no complete S&P 500 proxy rows remain after lookback and membership filters")
-    result = pd.concat(rows, ignore_index=True)
-    result = result.sort_values(["date", "asset"]).reset_index(drop=True)
-    return validate_point_in_time_panel(result)
-
-
-def load_and_build(
-    data_dir: str | Path = "data",
-    *,
-    start_date: str = "2020-01-31",
-    end_date: str = "2026-10-31",
-) -> pd.DataFrame:
-    data_dir = Path(data_dir)
-    raw = pd.read_parquet(data_dir / "sp500_ohlcv.parquet")
-    current = pd.read_parquet(data_dir / "sp500_prices.parquet")
-    removed = pd.read_parquet(data_dir / "sp500_removed_prices.parquet")
-    membership = pd.read_csv(data_dir / "membership" / "sp500.csv")
-    shares = _extract_pit_shares(data_dir / "stock_pit_panels.pkl")
-    return build_sp500_proxy_panel(
-        raw, current, removed, shares, membership,
-        start_date=start_date, end_date=end_date,
-    )
