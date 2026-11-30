@@ -4,8 +4,8 @@
 Public 42 Macro sample reports show lower/upper probable-range boundaries and
 mean five-day forward returns after price breaches either boundary. The
 vendor's range formula and calibration parameters are not public. This module
-uses a transparent, prior-only rolling empirical distribution of trailing five-session
-returns; it is a diagnostic/event-study proxy, not a vendor replication.
+uses a transparent, prior-only rolling empirical distribution of trailing
+five-session returns; it is a diagnostic/event-study proxy, not a vendor replication.
 
 At close t, boundaries use only historical five-session returns ending before
 t. A breach is detected at t+1 against the boundaries published at t, and the
@@ -43,19 +43,16 @@ def build_probable_range(
     if price_frame.empty or (price_frame <= 0).any().any():
         raise ValueError("prices must be non-empty and strictly positive")
     daily_returns = price_frame.pct_change(fill_method=None)
-    horizon_returns = (
-        (1.0 + daily_returns)
-        .rolling(int(horizon), min_periods=int(horizon))
-        .apply(np.prod, raw=True)
-        - 1.0
-    )
+    horizon_returns = (1.0 + daily_returns).rolling(int(horizon), min_periods=int(horizon)).apply(
+        np.prod, raw=True
+    ) - 1.0
     prior_horizon_returns = horizon_returns.shift(1)
-    lower_returns = prior_horizon_returns.rolling(
-        int(lookback), min_periods=int(min_periods)
-    ).quantile(float(lower_quantile))
-    upper_returns = prior_horizon_returns.rolling(
-        int(lookback), min_periods=int(min_periods)
-    ).quantile(float(upper_quantile))
+    lower_returns = prior_horizon_returns.rolling(int(lookback), min_periods=int(min_periods)).quantile(
+        float(lower_quantile)
+    )
+    upper_returns = prior_horizon_returns.rolling(int(lookback), min_periods=int(min_periods)).quantile(
+        float(upper_quantile)
+    )
     lower_boundary = price_frame * (1.0 + lower_returns)
     upper_boundary = price_frame * (1.0 + upper_returns)
 
@@ -111,9 +108,7 @@ def summarize_probable_range_events(
     forward = probable_range["forward_returns"]
     rows = []
     for ticker in forward.columns:
-        events = _select_events(
-            lower[ticker], upper[ticker], forward[ticker], horizon, nonoverlap
-        )
+        events = _select_events(lower[ticker], upper[ticker], forward[ticker], horizon, nonoverlap)
         baseline = forward[ticker].dropna()
         baseline_mean = float(baseline.mean()) if len(baseline) else np.nan
         for side in ("LOWER", "UPPER"):
@@ -177,7 +172,5 @@ def run_probable_range_event_study(
         upper_quantile=upper_quantile,
         min_periods=min_periods,
     )
-    summary = summarize_probable_range_events(
-        result, horizon=horizon, nonoverlap=nonoverlap
-    )
+    summary = summarize_probable_range_events(result, horizon=horizon, nonoverlap=nonoverlap)
     return result, summary

@@ -195,14 +195,21 @@ def kiss_risk_matrix_blend_sensitivity(prices):
         )
 
 
-
 def probable_range_event_study(prices):
     """Report causal five-session range-breach event studies."""
     tickers = [
         ticker
         for ticker in (
-            "VT", "SPY", "QQQ", "HYG", "TLT",
-            "GLDM", "DBC", "UUP", "VIXY", "BTC-USD",
+            "VT",
+            "SPY",
+            "QQQ",
+            "HYG",
+            "TLT",
+            "GLDM",
+            "DBC",
+            "UUP",
+            "VIXY",
+            "BTC-USD",
         )
         if ticker in prices.columns
     ]
@@ -217,11 +224,7 @@ def probable_range_event_study(prices):
             min_periods=126,
             nonoverlap=True,
         )
-        print(
-            "PROBABLE_RANGE_GRID="
-            f"lookback:252,horizon:5,lower_q:{lower_q:.2f},"
-            f"upper_q:{upper_q:.2f},nonoverlap:true"
-        )
+        print(f"PROBABLE_RANGE_GRID=lookback:252,horizon:5,lower_q:{lower_q:.2f},upper_q:{upper_q:.2f},nonoverlap:true")
         for row in summary.to_dict(orient="records"):
             print(f"PROBABLE_RANGE_EVENT={row}")
 
@@ -241,9 +244,7 @@ def main():
     positioning_indicators = build_positioning_indicators(prices, aaii)
     evaluate(
         "Positioning Model 14-feature public-data independent proxy",
-        PositioningIndependentProxy.from_registry(
-            positioning_data=positioning_indicators
-        ),
+        PositioningIndependentProxy.from_registry(positioning_data=positioning_indicators),
         prices[["SPY", "QQQ", "USFR"]],
         ["SPY", "QQQ"],
     )
@@ -259,14 +260,10 @@ def main():
             check=True,
         )
     weather_macro = pd.read_csv(weather_path, index_col=0, parse_dates=True)
-    weather_components = build_macro_weather_components(
-        weather_macro, prices, aaii_sentiment=aaii
-    )
+    weather_components = build_macro_weather_components(weather_macro, prices, aaii_sentiment=aaii)
     evaluate(
         "Macro Weather ten-component public-data independent proxy",
-        MacroWeatherIndependentProxy.from_registry(
-            macro_weather_components=weather_components
-        ),
+        MacroWeatherIndependentProxy.from_registry(macro_weather_components=weather_components),
         prices[["SPY", "TLT", "UUP", "DBC", "BTC-USD", "USFR"]],
         ["SPY", "TLT", "UUP", "DBC", "BTC-USD"],
     )

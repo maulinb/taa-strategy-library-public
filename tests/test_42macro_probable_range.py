@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Synthetic tests for the independent Probable Range proxy."""
+
 import os
 import sys
 
@@ -32,9 +33,7 @@ def make_prices(n=1100):
 
 def test_probable_range_boundaries_are_ordered_and_warmup_safe():
     prices = make_prices()
-    result = build_probable_range(
-        prices, lookback=100, horizon=5, min_periods=60
-    )
+    result = build_probable_range(prices, lookback=100, horizon=5, min_periods=60)
     lower = result["lower_boundary"]
     upper = result["upper_boundary"]
     assert lower.index.equals(prices.index)
@@ -53,13 +52,9 @@ def test_breach_uses_previous_close_boundary_and_forward_five_day_return():
     prices = make_prices(900)
     ticker = "SPY"
     shock_i = 700
-    prices.iloc[shock_i, prices.columns.get_loc(ticker)] = (
-        prices.iloc[shock_i - 1][ticker] * 0.88
-    )
+    prices.iloc[shock_i, prices.columns.get_loc(ticker)] = prices.iloc[shock_i - 1][ticker] * 0.88
     for step in range(1, 6):
-        prices.iloc[shock_i + step, prices.columns.get_loc(ticker)] = (
-            prices.iloc[shock_i + step - 1][ticker] * 1.01
-        )
+        prices.iloc[shock_i + step, prices.columns.get_loc(ticker)] = prices.iloc[shock_i + step - 1][ticker] * 1.01
     result = build_probable_range(
         prices[[ticker]],
         lookback=252,
@@ -86,9 +81,7 @@ def test_probable_range_boundaries_and_signals_are_future_invariant():
         "lower_breach",
         "upper_breach",
     ):
-        pd.testing.assert_frame_equal(
-            original[key].loc[:cutoff], altered[key].loc[:cutoff]
-        )
+        pd.testing.assert_frame_equal(original[key].loc[:cutoff], altered[key].loc[:cutoff])
 
 
 def test_event_summary_uses_nonoverlapping_events_across_both_sides():
@@ -103,9 +96,7 @@ def test_event_summary_uses_nonoverlapping_events_across_both_sides():
         "upper_breach": upper,
         "forward_returns": forward,
     }
-    summary = summarize_probable_range_events(
-        result, horizon=5, nonoverlap=True
-    ).set_index("side")
+    summary = summarize_probable_range_events(result, horizon=5, nonoverlap=True).set_index("side")
     assert summary.loc["LOWER", "n_events"] == 2
     assert summary.loc["UPPER", "n_events"] == 0
     assert summary.loc["LOWER", "contrarian_hit_rate"] == 1.0
