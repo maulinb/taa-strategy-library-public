@@ -454,8 +454,7 @@ Tests cover valid fully funded weights, cash residuals, warmup behavior, future-
 
 ### Remaining public-model queue
 
-1. **Positioning Model** — implement next. Public descriptions indicate 14 indices compared with their own historical time series and threshold breaches associated with cyclical equity peaks/troughs. Use only reproducible public surveys, CFTC positioning, valuation, volatility, and flow series; preserve publication lags and distinguish direct positioning data from market proxies.
-2. **Macro Weather Model** — build a separate multi-cycle, three-month asset-class nowcast. Publicly named components include growth, inflation, employment, corporate profits, fiscal policy, liquidity, credit, interest rates, fear, and greed. Begin with transparent public series and a regularized/standardized composite; do not claim to reproduce proprietary principal components.
+1. **Macro Weather Model** — next. Build a separate multi-cycle, three-month asset-class nowcast. Publicly named components include growth, inflation, employment, corporate profits, fiscal policy, liquidity, credit, interest rates, fear, and greed. Begin with transparent public series and a regularized/standardized composite; do not claim to reproduce proprietary principal components.
 3. **Probable Range Model** — build an independent empirical range estimator and event-study harness. Public sample reports display upper/lower probable-range boundaries and conditional five-session forward returns after price crosses those boundaries, but do not publish the boundary formula. Freeze the quantile/volatility alternatives before evaluating.
 4. **Four Horsemen of Economic Risk** — research as a macro diagnostic dashboard (demographics, leverage, politics, balance of payments), not initially a trading strategy.
 5. **Global Liquidity Monitor** — research after Macro Weather; public descriptions identify global liquidity as a leading macro cycle but do not disclose a complete model formula.
@@ -505,4 +504,21 @@ Official/public data references:
 - CFTC release calendar: https://www.cftc.gov/MarketReports/CommitmentsofTraders/ReleaseSchedule/index.htm
 - NAAIM Exposure Index public access and delay note: https://naaim.org/programs/naaim-exposure-index/
 
-Next: validate the Dr. Mo and Positioning runs; only after their tests and backtests complete should Macro Weather become the next implementation target.
+### Completed historical validation (2026-11-30)
+
+The main-branch focused GitHub Actions run completed successfully on 2,119 daily observations from 2018-06-26 through 2026-11-30. All seven synthetic strategy test suites passed, the live BTC spot-history check passed, and the shared historical validation completed.
+
+| Metric | Full sample | 2018–2022 | 2023–2026 |
+|---|---:|---:|---:|
+| Gross CAGR | 11.58% | 6.36% | 17.96% |
+| Net CAGR (10 bp) | 11.20% | 5.77% | 17.85% |
+| Net max drawdown | -25.65% | -25.65% | -14.36% |
+| Net Sharpe | 0.77 | 0.41 | 1.32 |
+
+Full-sample net volatility was 15.34%, average daily turnover 1.36%, total turnover 28.8 (sum of absolute weight changes), and mean risky exposure 54.49%. The equal-weight risky benchmark returned 16.18% CAGR with -30.86% max drawdown and 0.81 Sharpe; cash returned 2.78% CAGR. These are descriptive historical results, not evidence of a stable predictive edge.
+
+**Assessment:** The proxy reduced drawdown versus the fully invested risky benchmark, but the -25.65% full-sample drawdown and 0.77 Sharpe are not compelling relative to the existing VAMS/KISS candidates. It had a materially weaker 2018–2022 period and a stronger 2023–2026 period. Keep it as a research candidate / possible exposure overlay, not a promoted standalone allocation strategy. Do not tune the thresholds against this same full sample. The missing direct CFTC positioning inputs and the short AAII cache are important limitations.
+
+The focused workflow completed successfully: https://github.com/maulinb/taa-strategy-library-public/actions/runs/46527996120
+
+**Positioning proxy status: implemented, tested, historically validated, documented; not promoted.** Next research target: Macro Weather, as a separately labeled public-data proxy.
