@@ -104,7 +104,7 @@ def pull_bis(flow, version, key, output_name):
     )
     url = (
         f"https://stats.bis.org/api/v2/data/dataflow/BIS/{flow}/{version}/"
-        f"{urllib.parse.quote(key, safe='.+') }?{query}"
+        f"{urllib.parse.quote(key, safe='.+')}?{query}"
     )
     payload = _request(url)
     frame = pd.read_csv(io.BytesIO(payload))

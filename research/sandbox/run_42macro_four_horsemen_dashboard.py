@@ -2,15 +2,17 @@
 """Build and print the public-data Four Horsemen country risk dashboard."""
 
 import os
+import sys
 
 import pandas as pd
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, ROOT)
 
 from research.sandbox.sandbox_strategy_42macro_four_horsemen import (
     PILLARS,
     build_four_horsemen_dashboard,
 )
-
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DATA_DIR = os.path.join(ROOT, "data", "four_horsemen")
 
 

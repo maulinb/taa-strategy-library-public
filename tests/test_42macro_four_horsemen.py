@@ -149,6 +149,11 @@ def test_politics_and_balance_of_payments_enforce_staleness_limits():
         & (world_bank["indicator"] == "SI.POV.GINI"),
         "year",
     ] = 2010
+    world_bank.loc[
+        (world_bank["iso3"] == "AAA")
+        & (world_bank["indicator"] == "BN.CAB.XOKA.GD.ZS"),
+        "year",
+    ] = 2020
     ilo = make_ilo()
     ilo.loc[ilo["iso3"] == "AAA", "year"] = 2019
     politics = build_politics(world_bank, ilo, current_year=2026).set_index("iso3")

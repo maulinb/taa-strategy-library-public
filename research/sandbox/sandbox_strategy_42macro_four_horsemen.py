@@ -54,6 +54,7 @@ def build_demographics(wpp, base_year=2026, forecast_years=5):
         .groupby(["iso3", "country", "year", "population_group"])["population"]
         .sum()
         .unstack("population_group")
+        .reindex(columns=["working_age", "older"])
         .reset_index()
     )
     base = grouped[grouped["year"] == base_year].drop(columns="year").rename(
