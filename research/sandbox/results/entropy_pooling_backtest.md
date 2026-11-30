@@ -3,6 +3,7 @@
 **Core metrics run:** [GitHub Actions #12](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46491584039), commit `c97ac787af38a58d82ee3bea745d175060c5e154`  
 **View-sensitivity run:** [GitHub Actions #17](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46492394546), commit `d488dee8181edb18ebe27691ae053e16cdd41745`  
 **Subperiod + final grid run:** [GitHub Actions #28](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46494331243), commit `c968d28e80ecd72cbdd985119c2807f6307788a3`  
+**Monthly posterior diagnostics run:** [GitHub Actions #31](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46495097502), commit `30e9aff28e7a123545ed783444876ee741435018`  
 **Panel:** checked-in adjusted-close data for SPY, QQQ, IEF, GLD, DBC, BIL  
 **History:** 4,878 daily observations, 2007-05-30 through 2026-10-16  
 **Common active period:** 2012-08-01 through 2026-10-16 (3,573 daily observations)  
@@ -74,3 +75,32 @@ These are descriptive regime slices, not independent out-of-sample tests. Each s
 | 2023-2026 | 16.30% / 1.85 / -8.56% | 11.01% / 2.03 / -4.94% | 8.86% / 1.62 / -5.85% |
 
 **Interpretation:** the drawdown reduction is visible in every subperiod, including 2020–21 and 2022. The EP portfolios lag in strong equity advances and can still lose money (notably 2022). In 2023–26, EP prior/max-Sharpe has higher Sharpe but lower CAGR than equal weight. This is a defensive allocation profile, not a return-maximizing strategy.
+
+
+## Monthly posterior diagnostics
+
+There were 172 actual month-end EP decisions in the active strategy history. The no-view prior control retains all 60 equally weighted scenarios at every rebalance: mean KL = 0, effective scenario count = 60, and maximum scenario probability = 1/60.
+
+For the default momentum view (strength 0.10, confidence 1.00):
+
+- The view changed the posterior in 20.93% of monthly decisions.
+- Mean actual KL divergence from the prior was only 0.0015 nats.
+- Mean effective scenario count was 59.82 of 60; the minimum was 54.90.
+- Mean maximum scenario probability was 1.76% (prior is 1.67%).
+- All active full-confidence views satisfied their constraints.
+
+The sensitivity grid confirms that stronger views change the distribution more often and more strongly, but do not improve performance:
+
+| Strength | Confidence | Active-view months | Mean actual KL | Mean full-confidence KL | Mean effective scenarios | Minimum effective scenarios |
+|---:|---:|---:|---:|---:|---:|---:|
+| 0.05 | 0.25 | 13.95% | 0.0000 | 0.0007 | 59.99 | 59.76 |
+| 0.05 | 0.50 | 13.95% | 0.0002 | 0.0007 | 59.98 | 59.06 |
+| 0.05 | 1.00 | 13.95% | 0.0007 | 0.0007 | 59.91 | 56.41 |
+| 0.10 | 0.25 | 20.93% | 0.0001 | 0.0015 | 59.99 | 59.65 |
+| 0.10 | 0.50 | 20.93% | 0.0004 | 0.0015 | 59.95 | 58.64 |
+| 0.10 | 1.00 | 20.93% | 0.0015 | 0.0015 | 59.82 | 54.90 |
+| 0.20 | 0.25 | 36.05% | 0.0003 | 0.0047 | 59.96 | 59.37 |
+| 0.20 | 0.50 | 36.05% | 0.0012 | 0.0047 | 59.86 | 57.56 |
+| 0.20 | 1.00 | 36.05% | 0.0047 | 0.0047 | 59.45 | 51.31 |
+
+Every active full-confidence view was satisfied. Even at strength 0.20 and full confidence, the posterior remains close to the prior on average. This is consistent with the tiny return differences versus EP prior; the momentum view is not delivering a meaningful distributional edge in this sample.
