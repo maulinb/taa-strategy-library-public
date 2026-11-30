@@ -521,3 +521,11 @@ The user explicitly clarified that the deliverable must be algorithms that can a
 ### SSRN 7318318 — fail-closed turnover data handling (2026-11-30)
 
 The drift-aware cost validator previously could silently skip a missing return for a nonzero prior holding during portfolio drift. It now fails closed for missing/non-finite held-asset returns while safely ignoring missing returns on zero-weight assets; focused regression tests cover both behaviors. This hardens data integrity only and does not change strategy signals or performance claims. Await the next workflow artifact for execution verification.
+
+
+### SSRN 6376479 — regime-convention artifact inspected (2026-11-30)
+
+- The corrected U.S. market workflow [46459931556](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46459931556) completed successfully on commit `62c244a`; its artifact `zakamulin-6376479-us-market-results` was downloaded and inspected. It contains 32 paper-table OOS rows, 96 regime-convention audit rows, 96 fitted-weight rows, and 160 cost-grid rows.
+- At the 1968 training cutoff, the arithmetic-sum trailing-12-month regime convention reproduces the paper's published results closely: 2-state OPT Sharpe 0.5583 vs 0.559, 2-state TSM 0.4128 vs 0.413, 4-state OPT 0.6242 vs 0.625, and 4-state DSM 0.5035 vs 0.504. The fitted OPT regime weights also align: 2-state bear 0.0523 vs 0.05; 4-state correction 0.6084 vs 0.61, bear 0.0072 vs 0.01, rebound 0.0893 vs 0.09.
+- By contrast, compounded-simple/log regimes produce 0.5018 / 0.3000 / 0.5723 / 0.4488 Sharpe for those four rows and materially different weights. The arithmetic-sum result is not being adopted solely because it matches: the remaining source-level gate is to confirm that the paper's exact regime equation defines cumulative excess return as the arithmetic sum of monthly excess returns. Until that equation is checked, the production convention remains unchanged and the audit is diagnostic only.
+- The 4-state DSM convex-mixing bounds correction and its regression test are included in this successful workflow. The artifact still shows the benchmark weight outputs, but it does not itself close the broader data-vintage / transaction-cost gates. Do not mark SSRN 6376479 READY.
