@@ -351,7 +351,7 @@ def entropy_pooling_multiuser(prior, view_sets, confidence_weights):
         raise ValueError("user confidence weights cannot sum above one")
     posterior = (1.0 - weights.sum()) * p0
     diagnostics = []
-    for view_set, confidence in zip(view_sets, weights):
+    for view_set, confidence in zip(view_sets, weights, strict=True):
         q, diag = entropy_pooling_views(
             view_set["scenario_views"],
             prior=p0,
