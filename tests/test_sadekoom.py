@@ -23,7 +23,25 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import strategy_sadekoom as sad
 
 
+def test_daily_timer_hysteresis_and_one_session_lag():
+    import pandas as pd
+
+    ratios = pd.Series([0.04, 0.02, -0.03, -0.06, -0.04, 0.04])
+    states, flips = sad._timer_positions(ratios)
+    # Initial state is seeded from ratio[0]. A close signal at t affects t+1.
+    assert states.tolist() == [True, True, True, True, False, False]
+    assert flips == 1
+
+    # The dead band must preserve the prior state; missing signals do too.
+    ratios = pd.Series([0.04, float("nan"), -0.01, -0.06, float("nan"), 0.04])
+    states, flips = sad._timer_positions(ratios)
+    assert states.tolist() == [True, True, True, True, False, False]
+    assert flips == 1
+
+
 def main():
+    test_daily_timer_hysteresis_and_one_session_lag()
+    print("daily timer hysteresis + T+1 timing: OK")
     # 1. Registry + construction
     assert hasattr(sad, "MODE_REGISTRY"), "MODE_REGISTRY missing"
     modes = list(sad.MODE_REGISTRY.keys())
