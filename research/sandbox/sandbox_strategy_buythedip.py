@@ -357,17 +357,24 @@ def _load_panel(tk: dict) -> pd.DataFrame:
     sq.index = sq.index.as_unit("ns")
     px["SQQQ"] = sq
     px = px[px.index.dayofweek < 5]
-    return px.replace(0, np.nan).ffill()
+    # Do not forward-fill missing closes: that manufactures zero returns,
+    # extends stale observations into the RSI/SMA, and can hide data gaps.
+    return px.replace(0, np.nan)
+
+
+def _daily_returns(close: pd.Series) -> pd.Series:
+    """Daily close returns without pandas' implicit missing-value padding."""
+    return close.pct_change(fill_method=None)
 
 
 def _leg_returns(px: pd.DataFrame, tk: dict, simulated: bool) -> pd.DataFrame:
     """Daily leg returns; real ETFs, or D2 labeled chains if simulated."""
     idx = px.index
-    qqq_r = px[tk["signal"]].pct_change()
+    qqq_r = _daily_returns(px[tk["signal"]])
     legs = pd.DataFrame(index=idx)
 
     def real_or(ticker, synth_r, incept):
-        r = px[ticker].pct_change()
+        r = _daily_returns(px[ticker])
         if not simulated:
             return r
         use_real = r.notna() & (idx >= pd.Timestamp(incept))
@@ -377,22 +384,22 @@ def _leg_returns(px: pd.DataFrame, tk: dict, simulated: bool) -> pd.DataFrame:
     legs[tk["oversold_leg"]] = real_or(tk["oversold_leg"], 3.0 * qqq_r - fee_d, TQQQ_INCEPT)
     legs[tk["overheated_leg"]] = real_or(tk["overheated_leg"], -3.0 * qqq_r - fee_d, SQQQ_INCEPT)
     legs[tk["levered_gold"]] = real_or(
-        tk["levered_gold"], 2.0 * px[tk["gold_underlying"]].pct_change() - fee_d, UGL_INCEPT
+        tk["levered_gold"], 2.0 * _daily_returns(px[tk["gold_underlying"]]) - fee_d, UGL_INCEPT
     )
-    legs[tk["long_bonds"]] = real_or(tk["long_bonds"], px[tk["duration_proxy"]].pct_change(), ZROZ_INCEPT)
-    legs[tk["low_vol"]] = real_or(tk["low_vol"], px[tk["lowvol_proxy"]].pct_change(), USMV_INCEPT)
+    legs[tk["long_bonds"]] = real_or(tk["long_bonds"], _daily_returns(px[tk["duration_proxy"]]), ZROZ_INCEPT)
+    legs[tk["low_vol"]] = real_or(tk["low_vol"], _daily_returns(px[tk["lowvol_proxy"]]), USMV_INCEPT)
 
-    dbmf_r = px[tk["managed_futures"]].pct_change()
+    dbmf_r = _daily_returns(px[tk["managed_futures"]])
     if simulated:
         cta_path = ensure_cache("grdg_cta_proxy.csv")
         rymfx = pd.read_csv(cta_path, index_col=0, parse_dates=True)
         rymfx.index = pd.to_datetime(rymfx.index).tz_localize(None)
         rymfx.index = rymfx.index.as_unit("ns")
-        r_rymfx = rymfx.iloc[:, 0].pct_change()
+        r_rymfx = _daily_returns(rymfx.iloc[:, 0])
         use_real = dbmf_r.notna() & (idx >= pd.Timestamp(DBMF_INCEPT))
         dbmf_r = dbmf_r.where(use_real, r_rymfx.reindex(idx))
     legs[tk["managed_futures"]] = dbmf_r
-    legs[tk["interm_bonds"]] = px[tk["interm_bonds"]].pct_change()
+    legs[tk["interm_bonds"]] = _daily_returns(px[tk["interm_bonds"]])
     return legs
 
 
@@ -472,6 +479,14 @@ class BuyTheDip(Algo):
         ok = legs.notna().all(axis=1) & states_all.reindex(legs.index).notna()
         start = legs.index[ok][0]
         idx = legs.index[legs.index >= start]
+        # A post-start missing return is not a zero-return observation. Fail
+        # closed rather than silently skipping/forward-filling a session.
+        incomplete = legs.loc[idx].isna().any(axis=1)
+        if incomplete.any():
+            first_bad = incomplete[incomplete].index[0]
+            raise ValueError(
+                f"Buy the Dip panel has missing leg returns after tradable start: {first_bad.date()}"
+            )
         states = states_all.reindex(idx)
         targets = _targets(tk)
         B = pd.DataFrame(0.0, index=idx, columns=leg_cols)
