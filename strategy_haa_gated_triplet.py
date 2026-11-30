@@ -173,7 +173,9 @@ class HAAGatedTriplet(Algo):
         start = self.compute_valid_start_date(prices_daily)
         self._start_date = start
         px = prices_daily[self.investable].loc[start:].sort_index()
-        X = px.pct_change().add(1.0).fillna(1.0)
+        # Do not forward-fill across missing observations: an absent close
+        # must not manufacture a return from a stale price.
+        X = px.pct_change(fill_method=None).add(1.0).fillna(1.0)
         decided = weights.notna().any(axis=1)
         weights = weights.copy()
         weights.loc[decided] = weights.loc[decided].fillna(0.0)
