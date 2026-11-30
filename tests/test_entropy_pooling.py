@@ -10,6 +10,8 @@ from research.sandbox.sandbox_strategy_entropy_pooling import (
     entropy_pooling_views,
     entropy_pooling_multiuser,
     pool_confidence,
+    quantile_threshold_view,
+    ranking_view,
     max_sharpe_weights,
     mean_cvar_weights,
     posterior_moments,
@@ -187,3 +189,26 @@ def test_mean_cvar_allocator_is_feasible_and_long_only():
     assert weights.sum() == pytest.approx(1.0)
     assert np.all(weights >= -1e-9)
     assert np.all(weights <= 0.60 + 1e-8)
+
+
+
+def test_quantile_median_view_uses_scenario_probability_mass():
+    values = np.array([0.0, 0.1, 0.2, 0.3, 0.4, 0.5])
+    feature, lower, upper = quantile_threshold_view(
+        values, 0.3, quantile=0.5, direction="above"
+    )
+    posterior, _ = entropy_pooling_views(
+        feature, lower=np.array([lower]), upper=np.array([upper])
+    )
+    assert posterior[values < 0.3].sum() <= 0.5 + 2e-6
+    assert posterior.sum() == pytest.approx(1.0)
+
+
+def test_ranking_view_encodes_expected_ordering():
+    left = np.array([0.3, 0.2, -0.1, 0.1])
+    right = np.array([0.1, 0.1, 0.0, 0.0])
+    feature, lower, upper = ranking_view(left, right)
+    posterior, _ = entropy_pooling_views(
+        feature, lower=np.array([lower]), upper=np.array([upper])
+    )
+    assert posterior @ (left - right) >= -2e-6
