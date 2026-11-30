@@ -6,6 +6,8 @@ on:
       - "tests/test_liu_zhou_zhu_gp_sharpe.py"
       - "research/sandbox/prepare_liu_zhou_zhu_gp_crsp_panel.py"
       - "tests/test_prepare_liu_zhou_zhu_gp_crsp_panel.py"
+      - "research/sandbox/prepare_liu_zhou_zhu_sp500_proxy_panel.py"
+      - "tests/test_prepare_liu_zhou_zhu_sp500_proxy_panel.py"
       - ".github/workflows/test-zhou-gp-sharpe.yml"
   pull_request:
     paths:
@@ -24,4 +26,4 @@ jobs:
         with:
           python-version: "3.11"
       - run: python -m pip install --upgrade pip numpy pandas pytest
-      - run: python -m pytest -q tests/test_liu_zhou_zhu_gp_sharpe.py tests/test_prepare_liu_zhou_zhu_gp_crsp_panel.py
+      - run: python -m pytest -q tests/test_liu_zhou_zhu_gp_sharpe.py tests/test_prepare_liu_zhou_zhu_gp_crsp_panel.py tests/test_prepare_liu_zhou_zhu_sp500_proxy_panel.py
