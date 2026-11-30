@@ -68,9 +68,7 @@ def test_risk_matrix_algo_outputs_fully_invested_weights_without_lookahead():
         },
         index=index,
     )
-    algo = GlobalMacroRiskMatrixProxy.from_registry(
-        momentum_days=63, trend_days=100, volatility_days=63
-    )
+    algo = GlobalMacroRiskMatrixProxy.from_registry(momentum_days=63, trend_days=100, volatility_days=63)
     result = algo.run(prices)
     assert result.B.index.equals(result.X.index)
     assert np.allclose(result.B.sum(axis=1), 1.0, atol=1e-10)
@@ -103,29 +101,18 @@ def test_risk_matrix_past_weights_are_invariant_to_future_price_changes():
     cutoff = index[280]
     altered = prices.copy()
     future = altered.index > cutoff
-    altered.loc[future, :] *= np.array(
-        [0.7, 1.3, 0.5, 1.0, 0.8, 1.2, 0.9, 1.1, 1.4]
-    )
+    altered.loc[future, :] *= np.array([0.7, 1.3, 0.5, 1.0, 0.8, 1.2, 0.9, 1.1, 1.4])
     kwargs = {"momentum_days": 63, "trend_days": 100, "volatility_days": 63}
-    original_weights = GlobalMacroRiskMatrixProxy.from_registry(**kwargs).run(
-        prices
-    ).B
-    altered_weights = GlobalMacroRiskMatrixProxy.from_registry(**kwargs).run(
-        altered
-    ).B
-    pd.testing.assert_frame_equal(
-        original_weights.loc[:cutoff], altered_weights.loc[:cutoff]
-    )
+    original_weights = GlobalMacroRiskMatrixProxy.from_registry(**kwargs).run(prices).B
+    altered_weights = GlobalMacroRiskMatrixProxy.from_registry(**kwargs).run(altered).B
+    pd.testing.assert_frame_equal(original_weights.loc[:cutoff], altered_weights.loc[:cutoff])
 
 
 def test_state_confirmation_requires_consecutive_identical_states():
     candidates, counts, confirmed = {}, {}, {}
     sequence = ["BULLISH", "BEARISH", "BULLISH", "BULLISH", "BULLISH"]
     outputs = [
-        update_confirmed_state(
-            "VT", state, candidates, counts, confirmed, confirmation_days=3
-        )
-        for state in sequence
+        update_confirmed_state("VT", state, candidates, counts, confirmed, confirmation_days=3) for state in sequence
     ]
     assert outputs == [None, None, None, None, "BULLISH"]
 
@@ -133,27 +120,10 @@ def test_state_confirmation_requires_consecutive_identical_states():
 def test_state_confirmation_holds_last_confirmed_state_through_missing_signal():
     candidates, counts, confirmed = {}, {}, {}
     for state in ["BULLISH", "BULLISH"]:
-        update_confirmed_state(
-            "VT", state, candidates, counts, confirmed, confirmation_days=2
-        )
-    assert (
-        update_confirmed_state(
-            "VT", None, candidates, counts, confirmed, confirmation_days=2
-        )
-        == "BULLISH"
-    )
-    assert (
-        update_confirmed_state(
-            "VT", "BEARISH", candidates, counts, confirmed, confirmation_days=2
-        )
-        == "BULLISH"
-    )
-    assert (
-        update_confirmed_state(
-            "VT", "BEARISH", candidates, counts, confirmed, confirmation_days=2
-        )
-        == "BEARISH"
-    )
+        update_confirmed_state("VT", state, candidates, counts, confirmed, confirmation_days=2)
+    assert update_confirmed_state("VT", None, candidates, counts, confirmed, confirmation_days=2) == "BULLISH"
+    assert update_confirmed_state("VT", "BEARISH", candidates, counts, confirmed, confirmation_days=2) == "BULLISH"
+    assert update_confirmed_state("VT", "BEARISH", candidates, counts, confirmed, confirmation_days=2) == "BEARISH"
 
 
 def test_state_confirmation_rejects_zero_days():
@@ -167,21 +137,7 @@ def test_state_confirmation_rejects_zero_days():
 
 def test_missing_observation_breaks_pending_confirmation_streak():
     candidates, counts, confirmed = {}, {}, {}
-    update_confirmed_state(
-        "VT", "BULLISH", candidates, counts, confirmed, confirmation_days=2
-    )
-    update_confirmed_state(
-        "VT", None, candidates, counts, confirmed, confirmation_days=2
-    )
-    assert (
-        update_confirmed_state(
-            "VT", "BULLISH", candidates, counts, confirmed, confirmation_days=2
-        )
-        is None
-    )
-    assert (
-        update_confirmed_state(
-            "VT", "BULLISH", candidates, counts, confirmed, confirmation_days=2
-        )
-        == "BULLISH"
-    )
+    update_confirmed_state("VT", "BULLISH", candidates, counts, confirmed, confirmation_days=2)
+    update_confirmed_state("VT", None, candidates, counts, confirmed, confirmation_days=2)
+    assert update_confirmed_state("VT", "BULLISH", candidates, counts, confirmed, confirmation_days=2) is None
+    assert update_confirmed_state("VT", "BULLISH", candidates, counts, confirmed, confirmation_days=2) == "BULLISH"
