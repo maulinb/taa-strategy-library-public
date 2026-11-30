@@ -179,6 +179,48 @@ def normalized_ar_return_weights(
     return weights / total
 
 
+
+def fit_semi_markov_optimal_weights(
+    bull_durations: np.ndarray | list[int],
+    bear_durations: np.ndarray | list[int],
+    bull_mean: float,
+    bear_mean: float,
+    bull_std: float,
+    bear_std: float,
+    *,
+    max_duration_shape: int = 6,
+    ar_order: int = 100,
+    n_weights: int = 30,
+) -> dict[str, object]:
+    """Fit both NB duration models and construct the paper's ESMSM return weights."""
+    bull_fit = fit_negative_binomial_duration(bull_durations, max_duration_shape)
+    bear_fit = fit_negative_binomial_duration(bear_durations, max_duration_shape)
+    alpha = bull_fit.p / bull_fit.q
+    beta = bear_fit.p / bear_fit.q
+    transition = expanded_state_transition_matrix(
+        bull_fit.q, bear_fit.q, alpha, beta
+    )
+    p_ab, p_ba = macro_transition_probabilities(
+        transition, bull_fit.q, bear_fit.q, ar_order
+    )
+    rho = regime_return_autocorrelations(
+        p_ab, p_ba, alpha, beta,
+        bull_mean, bear_mean, bull_std, bear_std,
+    )
+    phi = ar_coefficients_from_autocorrelations(rho, order=ar_order)
+    weights = normalized_ar_return_weights(phi, n_weights=n_weights)
+    return {
+        "bull_duration_fit": bull_fit,
+        "bear_duration_fit": bear_fit,
+        "alpha": float(alpha),
+        "beta": float(beta),
+        "transition_matrix": transition,
+        "autocorrelations": rho,
+        "ar_coefficients": phi,
+        "return_weights": weights,
+    }
+
+
 def markov_ema_parameters(
     alpha: float,
     beta: float,
