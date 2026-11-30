@@ -47,4 +47,4 @@ The generic solver handles linear constraints on expectations of supplied scenar
 - Add analytical normal-case benchmark tests against the paper's closed-form formulas.
 - Add a numerical-vs-analytical dual/primal benchmark and stress extreme views / large J.
 - Run the strategy wrapper on the repository's historical panel with next-session execution and transaction costs. Do not publish CAGR/Sharpe/MaxDD until that run is complete.
-- Correlation, covariance, additional quantile/median threshold and ranking builders have tests; general tail-dependence and copula builders still need their own tests; the generic view-panel API is the foundation, not proof that every high-level view constructor is complete.
+- Correlation, covariance, additional quantile/median threshold and ranking builders have tests; basic volatility, correlation-moment, and empirical-copula tail-mass builders are now tested; full copula fitting and multi-view confidence subsets remain future work; the generic view-panel API is the foundation, not proof that every high-level view constructor is complete.
