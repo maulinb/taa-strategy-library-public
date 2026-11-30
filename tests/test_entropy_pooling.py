@@ -5,12 +5,12 @@ import pandas as pd
 import pytest
 
 from research.sandbox.sandbox_strategy_entropy_pooling import (
-    EntropyPooling,
     correlation_moment_view,
+    EntropyPooling,
     entropy_pooling,
     entropy_pooling_multiuser,
-    entropy_pooling_view_confidence,
     entropy_pooling_multiuser_view_confidence,
+    entropy_pooling_view_confidence,
     entropy_pooling_views,
     max_sharpe_weights,
     mean_cvar_weights,
