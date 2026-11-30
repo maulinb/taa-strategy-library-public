@@ -102,3 +102,19 @@ def test_period_windows_include_full_oos_and_decade_slices():
     from research.sandbox.zakamulin_7318318_cost_validation import PERIOD_WINDOWS
     assert set(PERIOD_WINDOWS) == {"full_oos", "1990s", "2000s", "2010s", "2020s"}
     assert PERIOD_WINDOWS["2000s"] == ("2000-01-01", "2009-12-31")
+
+
+def test_turnover_rejects_nonpositive_drifted_portfolio_wealth():
+    index = pd.date_range("2020-01-31", periods=2, freq="ME")
+    target = pd.DataFrame(
+        [[1.0, 0.0], [1.0, 0.0]], index=index, columns=["A", "CASH"]
+    )
+    relatives = pd.DataFrame(
+        [[1.0, 1.0], [-0.5, 1.0]], index=index, columns=target.columns
+    )
+    try:
+        drift_aware_one_way_turnover(target, relatives)
+    except ValueError as exc:
+        assert "Non-positive" in str(exc)
+    else:
+        raise AssertionError("Non-positive portfolio wealth must not be skipped")
