@@ -320,7 +320,7 @@ def per_asset_sharpe_ratios(
             asset: annualized_sharpe(asset_excess[asset], asset_total[asset])
             for asset in asset_excess.columns
         }
-    return pd.DataFrame(rows).T.T.rename_axis("asset")
+    return pd.DataFrame(rows).rename_axis("asset")
 
 
 def backtest_dataset(
