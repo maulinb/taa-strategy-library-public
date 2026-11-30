@@ -241,6 +241,75 @@ def expanding_grouped_pls_combination(
     return pd.concat([combined, individual], axis=1)
 
 
+
+def expanding_grouped_pls_combination(
+    features,
+    target,
+    max_lag=12,
+    first_oos_index=PAPER_FIRST_OOS_ORIGIN_INDEX,
+    predictors=PAPER_PREDICTORS,
+):
+    """Grouped one-factor PLS forecast combination (paper Table 4).
+
+    For each predictor, the MA1..MAL block is centered on the expanding
+    training window. The first PLS direction is proportional to X' y, the
+    single-response PLS1 direction. Its scores enter a second-stage OLS
+    regression with an intercept. The 14 predictor-specific forecasts are
+    averaged equally. All centering and weights are estimated at origin t
+    using only target observations through t.
+    """
+    if not features.index.equals(target.index):
+        raise ValueError("Feature and target indices must match.")
+    if not isinstance(max_lag, int) or max_lag < 1:
+        raise ValueError("max_lag must be a positive integer.")
+    if first_oos_index < 2 or first_oos_index >= len(target):
+        raise ValueError("Invalid first_oos_index.")
+
+    groups = []
+    for predictor in predictors:
+        columns = [f"{predictor}__MA{lag}" for lag in range(1, max_lag + 1)]
+        missing = [column for column in columns if column not in features]
+        if missing:
+            raise ValueError(
+                f"Missing grouped trend columns for {predictor}: {missing}"
+            )
+        groups.append(features.loc[:, columns].to_numpy(dtype=float))
+
+    y = target.to_numpy(dtype=float)
+    forecasts = np.full((len(target), len(groups)), np.nan)
+    for t in range(first_oos_index, len(target) - 1):
+        train_y_all = y[1 : t + 1]
+        for group_id, x in enumerate(groups):
+            train_x_all = x[:t]
+            valid = np.isfinite(train_y_all) & np.isfinite(train_x_all).all(axis=1)
+            if valid.sum() < 2 or not np.isfinite(x[t]).all():
+                continue
+            sample = train_x_all[valid]
+            response = train_y_all[valid]
+            x_mean = sample.mean(axis=0)
+            y_mean = float(response.mean())
+            centered_x = sample - x_mean
+            centered_y = response - y_mean
+            direction = centered_x.T @ centered_y
+            norm = float(np.linalg.norm(direction))
+            if not np.isfinite(norm) or norm <= np.finfo(float).eps:
+                continue
+            direction = direction / norm
+            scores = centered_x @ direction
+            current_score = float((x[t] - x_mean) @ direction)
+            design = np.column_stack([np.ones(len(scores)), scores])
+            beta, *_ = np.linalg.lstsq(design, response, rcond=None)
+            forecasts[t + 1, group_id] = beta[0] + beta[1] * current_score
+
+    individual = pd.DataFrame(
+        forecasts,
+        index=features.index,
+        columns=[f"forecast__PLS__{predictor}" for predictor in predictors],
+    )
+    combined = individual.mean(axis=1, skipna=False).rename("forecast")
+    return pd.concat([combined, individual], axis=1)
+
+
 def historical_mean_forecast(
     target, first_oos_index=PAPER_FIRST_OOS_ORIGIN_INDEX
 ):
