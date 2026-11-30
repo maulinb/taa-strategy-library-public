@@ -314,12 +314,14 @@ def expanding_grouped_spcr_combination(
     slope, extract the first J PCs from the scaled group, and estimate an
     OLS forecast on those scores. The 14 group forecasts are equally averaged.
 
-    The article describes scaling by predictive slopes, but the numeric J and
-    some implementation conventions are not fully specified. This explicit
-    variant uses contemporaneous expanding-window slopes, centered scaled
-    inputs, and J=1 by default. It is causal and collapses to the univariate
-    regression when max_lag=1. Compare its full path with archived FC_SPCA;
-    do not silently tune conventions to the archive.
+    At origin t, estimate each signal's predictive slope from observed
+    pairs (X_s, y_{s+1}) for s < t. Use the observed predictor panel through
+    X_t to estimate the centered scaled-PCA basis, then regress the observed
+    targets on historical factor scores only and forecast from the current
+    factor score. Thus X_t enters factor extraction but y_{t+1} never enters
+    estimation. The paper/appendix do not specify numeric J; J=1 is the default
+    and the replication script reports J=1,2,3 sensitivity. This is a labeled
+    reconstruction until its path is checked against archived FC_SPCA.
     """
     if not features.index.equals(target.index):
         raise ValueError("Feature and target indices must match.")
