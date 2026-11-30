@@ -2,6 +2,7 @@
 
 **Core metrics run:** [GitHub Actions #12](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46491584039), commit `c97ac787af38a58d82ee3bea745d175060c5e154`  
 **View-sensitivity run:** [GitHub Actions #17](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46492394546), commit `d488dee8181edb18ebe27691ae053e16cdd41745`  
+**Subperiod + final grid run:** [GitHub Actions #28](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46494331243), commit `c968d28e80ecd72cbdd985119c2807f6307788a3`  
 **Panel:** checked-in adjusted-close data for SPY, QQQ, IEF, GLD, DBC, BIL  
 **History:** 4,878 daily observations, 2007-05-30 through 2026-10-16  
 **Common active period:** 2012-08-01 through 2026-10-16 (3,573 daily observations)  
@@ -59,3 +60,17 @@ The follow-up grid used the same active period and no transaction costs. The no-
 | 0.20 | 1.00 | 5.43% | 1.284 | -6.96% | 0.95x |
 
 **Finding:** no tested momentum-view strength/confidence combination beats the no-view control on CAGR or Sharpe. Some settings move MaxDD by a few basis points, but require more turnover. The momentum view should therefore remain a demonstration of flexible views, not a promoted alpha signal.
+
+
+## Subperiod analysis (zero-cost, common active window)
+
+These are descriptive regime slices, not independent out-of-sample tests. Each strategy remains fully systematic and uses rolling data available at each date.
+
+| Period | Daily EW: CAGR / Sharpe / MaxDD | EP prior + max-Sharpe | EP prior + mean-CVaR |
+|---|---:|---:|---:|
+| 2012-08 to 2019-12 | 4.83% / 0.78 / -12.68% | 4.33% / 1.20 / -4.56% | 2.39% / 1.25 / -3.05% |
+| 2020-2021 | 15.26% / 1.29 / -15.39% | 4.60% / 1.47 / -2.83% | 3.69% / 1.19 / -3.70% |
+| 2022 | -7.88% / -0.59 / -13.60% | -4.37% / -0.94 / -6.54% | -2.85% / -0.68 / -6.35% |
+| 2023-2026 | 16.30% / 1.85 / -8.56% | 11.01% / 2.03 / -4.94% | 8.86% / 1.62 / -5.85% |
+
+**Interpretation:** the drawdown reduction is visible in every subperiod, including 2020–21 and 2022. The EP portfolios lag in strong equity advances and can still lose money (notably 2022). In 2023–26, EP prior/max-Sharpe has higher Sharpe but lower CAGR than equal weight. This is a defensive allocation profile, not a return-maximizing strategy.
