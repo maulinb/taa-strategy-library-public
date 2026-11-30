@@ -1,20 +1,21 @@
-name: 42 Macro KISS Bitcoin proxy backtest
+name: 42 Macro KISS and proxy model backtests
 
 on:
   pull_request:
     branches: [main]
     paths:
       - "research/sandbox/sandbox_strategy_42macro_kiss.py"
-      - "research/sandbox/run_42macro_kiss_backtest.py"\n      - "research/sandbox/run_42macro_proxy_validation.py"
+      - "research/sandbox/run_42macro_kiss_backtest.py"
+      - "research/sandbox/run_42macro_proxy_validation.py"
+      - "research/sandbox/sandbox_strategy_42macro_vams.py"
+      - "research/sandbox/sandbox_strategy_42macro_risk_matrix.py"
+      - "research/sandbox/sandbox_strategy_42macro_dispersion.py"
+      - "research/sandbox/sandbox_strategy_42macro_crowding.py"
       - "data/pull_42macro_kiss_macro.py"
       - "tests/test_42macro_kiss.py"
       - "tests/test_42macro_vams.py"
-      - "research/sandbox/sandbox_strategy_42macro_vams.py"
-      - "research/sandbox/sandbox_strategy_42macro_risk_matrix.py"
       - "tests/test_42macro_risk_matrix.py"
-      - "research/sandbox/sandbox_strategy_42macro_dispersion.py"
       - "tests/test_42macro_dispersion.py"
-      - "research/sandbox/sandbox_strategy_42macro_crowding.py"
       - "tests/test_42macro_crowding.py"
       - ".github/workflows/42macro-kiss-backtest.yml"
   workflow_dispatch:
@@ -25,7 +26,7 @@ permissions:
 jobs:
   backtest:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
@@ -47,3 +48,7 @@ jobs:
         env:
           TAA_OFFLINE: "0"
         run: python research/sandbox/run_42macro_kiss_backtest.py
+      - name: Run historical proxy model validation
+        env:
+          TAA_OFFLINE: "0"
+        run: python research/sandbox/run_42macro_proxy_validation.py
