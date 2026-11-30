@@ -1,0 +1,71 @@
+name: 42 Macro KISS and proxy model backtests
+
+on:
+  push:
+    branches: [42macro-kiss-baseline]
+    paths:
+      - "research/sandbox/sandbox_strategy_42macro_kiss.py"
+      - "data/pull_42macro_kiss_macro.py"
+      - "tests/test_42macro_kiss.py"
+      - "research/sandbox/run_42macro_kiss_backtest.py"
+      - "research/sandbox/run_42macro_proxy_validation.py"
+      - "research/sandbox/sandbox_strategy_42macro_vams.py"
+      - "research/sandbox/sandbox_strategy_42macro_risk_matrix.py"
+      - "research/sandbox/sandbox_strategy_42macro_dispersion.py"
+      - "research/sandbox/sandbox_strategy_42macro_crowding.py"
+      - "tests/test_42macro_vams.py"
+      - "tests/test_42macro_risk_matrix.py"
+      - "tests/test_42macro_dispersion.py"
+      - "tests/test_42macro_crowding.py"
+      - ".github/workflows/42macro-kiss-backtest.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "research/sandbox/sandbox_strategy_42macro_kiss.py"
+      - "research/sandbox/run_42macro_kiss_backtest.py"
+      - "research/sandbox/run_42macro_proxy_validation.py"
+      - "research/sandbox/sandbox_strategy_42macro_vams.py"
+      - "research/sandbox/sandbox_strategy_42macro_risk_matrix.py"
+      - "research/sandbox/sandbox_strategy_42macro_dispersion.py"
+      - "research/sandbox/sandbox_strategy_42macro_crowding.py"
+      - "data/pull_42macro_kiss_macro.py"
+      - "tests/test_42macro_kiss.py"
+      - "tests/test_42macro_vams.py"
+      - "tests/test_42macro_risk_matrix.py"
+      - "tests/test_42macro_dispersion.py"
+      - "tests/test_42macro_crowding.py"
+      - ".github/workflows/42macro-kiss-backtest.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install focused backtest dependencies
+        run: pip install numpy==2.5.4 pandas==3.1.1 scipy==1.18.1 matplotlib==3.11.2 tqdm==4.70.1 yfinance==1.7.0 pandas-datareader==0.11.1 cvxopt==1.3.3 statsmodels==0.15.0 pytest==9.2.0
+      - name: Run synthetic KISS tests
+        run: python -m pytest tests/test_42macro_kiss.py -v
+      - name: Run synthetic VAMS tests
+        run: python -m pytest tests/test_42macro_vams.py -v
+      - name: Run synthetic Global Macro Risk Matrix tests
+        run: python -m pytest tests/test_42macro_risk_matrix.py -v
+      - name: Run synthetic Dispersion tests
+        run: python -m pytest tests/test_42macro_dispersion.py -v
+      - name: Run synthetic Crowding tests
+        run: python -m pytest tests/test_42macro_crowding.py -v
+      - name: Run live BTC spot-history backtest
+        env:
+          TAA_OFFLINE: "0"
+        run: python research/sandbox/run_42macro_kiss_backtest.py
+      - name: Run historical proxy model validation
+        env:
+          TAA_OFFLINE: "0"
+        run: python research/sandbox/run_42macro_proxy_validation.py
