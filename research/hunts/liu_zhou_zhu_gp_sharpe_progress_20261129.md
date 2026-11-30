@@ -1,0 +1,68 @@
+# Liu, Zhou & Zhu (SSRN 3726609) — implementation progress log
+
+Last updated: 2026-11-29
+
+## Current paper
+
+Yang Liu, Guofu Zhou, Yingzi Zhu, *Maximizing the Sharpe Ratio: A Genetic Programming Approach*, SSRN 3726609. SSRN lists a latest revision dated 2026-07-12. Primary landing page: https://papers.ssrn.com/sol3/papers.cfm?abstract_id=3726609
+
+The current 84-page SSRN delivery PDF was indexed but returned HTTP 403 when opened in this run. The authors' working-paper page lists a February 2025 version and an online appendix; its linked appendix PDF currently returns 404. I audited the accessible earlier full text and online appendix hosted by the 2020 China Finance Review International Conference: https://www.acem.sjtu.edu.cn/sffs/2020/pdf/paper3.pdf. Treat this as the original spread-GP specification, not proof that the July 2026 revision is identical.
+
+## Paper method recovered
+
+- Score stock i at month t with a function of lagged characteristics: G(X(i,t-1)).
+- Sort the cross-section monthly and form a value-weighted top-decile minus bottom-decile spread.
+- Maximize the annualized Sharpe ratio of monthly spread returns directly.
+- Main feature set: size; one-month reversal R(-1); momentum R(-12,-2); long-term reversal R(-60,-13); and 11 price/MA signals at 3, 5, 10, 20, 50, 100, 200, 400, 600, 800, and 1000 trading days. Standardize each characteristic cross-sectionally each month.
+- Function primitives: ADD, MINUS, NEGATIVE, MULTIPLY, DIVIDE, SIN, COS, ABS, and boolean-type CMP. Maximum function-tree depth 30.
+- Five independent runs; average the top M=5 models by training Sharpe.
+- Validation grid: Pop={100,200,400}, Gen={10,20,40}; the accessible 2020 paper reports <200,40> as the best main-sample validation pair.
+- Original split: train 1945:01–1980:12; validation 1981:01–1990:12; OOS 1991:01–2019:12.
+- The current 2026 SSRN abstract also describes a separate all-underlying-stocks/SDF optimization application. That objective is not part of the spread-GP class and remains unimplemented.
+
+## Repository work completed this run
+
+All changes were committed directly to main; no new branch was created.
+
+1. `c1db07f` — improved `research/sandbox/sandbox_strategy_liu_zhou_zhu_gp_sharpe.py`:
+   - Default GP config now reflects the paper's main <Pop,Gen> choice of <200,40>, with five runs and top-five ensemble.
+   - Added the nine-combination paper hyperparameter grid.
+   - Added CMP as the explicit boolean convention 1[a>b].
+   - Crossover now exchanges subtrees in both directions and returns two offspring.
+   - Survivor selection compares parents and offspring together before truncating to Pop.
+   - Split feature-only preparation from training/evaluation preparation, so `predict` no longer requires future realized returns or market caps.
+   - Enforced chronological separation between training and validation panels.
+2. `a028876` — expanded `tests/test_liu_zhou_zhu_gp_sharpe.py` to 13 focused tests covering primitives, tree depth, crossover, decile spreads, reproducibility, prediction without realized returns, the paper grid, chronological validation, duplicate asset-months, and invalid configurations.
+3. `a1f98b3` — corrected tree-depth accounting so terminal nodes have depth zero and the 30-level cap counts function levels.
+4. `8246c9f` — expanded `docs/research/liu_zhou_zhu_gp_sharpe_rule_sheet.md` with source provenance, rules, deviations, and data gates.
+
+The focused workflow is configured at `.github/workflows/test-zhou-gp-sharpe.yml`. Commit/status inspection did not return a completed workflow result in this run. Therefore **no test pass is claimed yet**.
+
+## Explicit reconstruction choices (not verified as author-code settings)
+
+The accessible paper says parent selection is probabilistically biased toward fitter individuals, and describes crossover, mutation, and survivor selection, but does not provide a complete exact probability law in the accessible text/appendix. The code currently uses tournament parent selection, mutation probability 0.25, initial depth capped at 4, constants uniform on [-2,2], protected division, CMP=1[a>b], and top-Pop truncation among parents plus offspring. These are clearly labeled reconstruction conventions, not verified paper parameters. The current online appendix link is unavailable, so do not silently present these choices as exact replication.
+
+## Empirical status and data blockers
+
+The current code is a research model that consumes an already prepared panel. It does not yet build the paper's 15 characteristics or construct the point-in-time CRSP universe.
+
+Required source panel:
+- CRSP domestic common stocks on NYSE, AMEX, and Nasdaq (share codes 10/11), with the paper's non-common-security exclusions and $5 price filter.
+- Monthly total returns and market equity plus daily price history for the 11 MA signals.
+- Reliable historical security identifiers, delisting treatment, and formation/holding-period alignment.
+- Lagged characteristic values at formation month t-1 aligned only to subsequent month t returns.
+
+No qualifying CRSP panel was available in the public repository during this run. No CAGR, Sharpe, or MaxDD is claimed from local code. The accessible 2020 paper reports 1.71% average monthly spread return, 4.47% monthly volatility, and 1.32 annualized Sharpe for 1991–2019; these are published paper figures, not reproduced results. The 2026 abstract reports a 75% Sharpe improvement for its all-stock SDF application; that is also not reproduced.
+
+## Exact next steps
+
+1. Retrieve the full July 2026 SSRN manuscript and a working copy of its current online appendix. Resolve CMP semantics, terminal/constant rules, initialization, parent-selection probabilities, crossover/mutation rates, survivor selection, and the all-stock SDF equations.
+2. Build a point-in-time CRSP daily/monthly panel for 1945–2019. Implement and test all 15 features, security filters, price filter, and lagged feature/next-month return alignment. Do not substitute the S&P 500 or French size portfolios for the paper's stock universe.
+3. Confirm the 13 focused tests pass in GitHub Actions. Then run the nine Pop/Gen combinations on the original train/validation split, freeze the best pair, and evaluate OOS 1991–2019 plus the post-2003 subperiod.
+4. Compare the resulting spread-return series and Table 1 statistics to the accessible paper. Record discrepancies rather than tuning away data or specification differences.
+5. Implement the 2026 all-stock SDF objective as a separate module only after its equations and data requirements are verified.
+6. Do not mark this paper complete or move its status to production until the CRSP replication gates are satisfied.
+
+## Zakamulin workstream handoff
+
+The separate tracker remains `research/hunts/zakamulin_45_paper_review_tracker_20261128.md`. Its latest logged item is SSRN 1951931 monthly forecasting replication: the focused workflow passed, but the monthly data-vintage audit, remaining forecast horizons, and bootstrap inference are still open. No Zakamulin code or status was changed in this Zhou-focused run; continue from those exact gates after the current Zhou paper reaches a defensible stop point.
