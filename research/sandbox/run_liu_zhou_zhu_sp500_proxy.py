@@ -16,6 +16,7 @@ from research.sandbox.sandbox_strategy_liu_zhou_zhu_gp_sharpe import (
     GPConfig,
     GeneticProgrammingSharpe,
     PAPER_FEATURES,
+    _monthly_spread,
     _sharpe,
 )
 
@@ -89,6 +90,13 @@ def main() -> None:
     model = GeneticProgrammingSharpe(config).fit(train, list(PAPER_FEATURES))
     validation_returns = model.spread_returns(validation)
     oos_returns = model.spread_returns(oos)
+    baseline_features = ("size", "srev_1m", "mom_12_2", "lrev_60_13", "ma_50d", "ma_200d")
+    baselines = {}
+    for feature in baseline_features:
+        baselines[feature] = {
+            "validation": _stats(_monthly_spread(validation, validation[feature].to_numpy(), 50)),
+            "oos": _stats(_monthly_spread(oos, oos[feature].to_numpy(), 50)),
+        }
     result = {
         "status": "exploratory_proxy_not_CRSP_replication",
         "data": "FMP split-adjusted prices + Yahoo auto-adjusted total-return closes + lagged FMP PIT diluted shares + PIT S&P 500 membership spells",
@@ -103,6 +111,7 @@ def main() -> None:
         "coverage": coverage,
         "validation": _stats(validation_returns),
         "oos": _stats(oos_returns),
+        "single_characteristic_baselines": baselines,
         "caveats": [
             "S&P 500 subset, not all NYSE/AMEX/Nasdaq common stocks.",
             "Price history in the raw OHLCV panel starts in 2015; 1000-day and 60-month lookbacks leave a short usable sample from 2020.",
