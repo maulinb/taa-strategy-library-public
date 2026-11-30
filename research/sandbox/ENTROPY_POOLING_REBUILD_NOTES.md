@@ -54,12 +54,12 @@ The strategy inherits repository `Algo.run()`. Its `weights()` override writes t
 - Historical comparison runner uses the repository's checked-in adjusted-close panel for SPY, QQQ, IEF, GLD, DBC, BIL and calls inherited `Algo.run()` / `AlgoResult`.
 - It reports full-history metrics (including EP warmup), common active-period metrics, subperiods (pre-2020, 2020–21, 2022, 2023–26), and monthly posterior diagnostics (view activation, actual/full-confidence KL, effective scenarios, maximum probability, and view satisfaction), with zero-cost and 10-bp transaction-cost cases.
 - Initial results are in `research/sandbox/results/entropy_pooling_backtest.md`. EP prior/max-Sharpe lowered active-period MaxDD to about 6.9% versus 15.4% for daily equal weight and improved Sharpe, but CAGR fell. The momentum view barely changed the no-view control.
-- The runner tests momentum-view strength (0.05, 0.10, 0.20) crossed with view confidence (0.25, 0.50, 1.00). None beat the no-view control on CAGR or Sharpe; results are tabulated in `research/sandbox/results/entropy_pooling_backtest.md`. These are sensitivity checks, not parameter selection.
+- The runner tests momentum-view strength (0.05, 0.10, 0.20) crossed with view confidence (0.25, 0.50, 1.00), and mean-CVaR risk aversion (0.25, 0.50, 1.00, 2.00). None beat the no-view control on CAGR or Sharpe; results are tabulated in `research/sandbox/results/entropy_pooling_backtest.md`. These are sensitivity checks, not parameter selection.
 
 ## Remaining work
 
 1. Review monthly diagnostics for posterior concentration, view activation, and any infeasible-view months.
-2. Add crisis-specific attribution (e.g. COVID selloff, 2022 inflation/rates shock) to explain the drawdown differences.
+2. Review the mean-CVaR risk-aversion frontier and add crisis-specific attribution (e.g. COVID selloff, 2022 inflation/rates shock).
 3. Add a Monte Carlo convergence comparison between the discrete dual solver and the analytical Gaussian-prior formulas.
 4. Stress extreme/infeasible views and large J, including runtime and numerical conditioning.
 5. Only consider promotion if view improvements persist out of sample and after costs. No claim is made that entropy pooling itself predicts returns or protects against crashes.
