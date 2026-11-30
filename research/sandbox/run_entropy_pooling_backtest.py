@@ -16,7 +16,6 @@ import numpy as np
 import pandas as pd
 
 
-
 ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = ROOT / "research" / "sandbox" / "data"
 OUTPUT = ROOT / "research" / "sandbox" / "results" / "entropy_pooling_backtest.csv"
@@ -56,9 +55,7 @@ def _metric_block(daily: pd.Series, turnover: pd.Series) -> dict:
     sharpe = float(excess.mean() / std * np.sqrt(252.0)) if std > 0 else np.nan
     equity = daily.cumprod()
     max_drawdown = float((equity / equity.cummax() - 1.0).min())
-    annualized_turnover = float(
-        0.5 * turnover.reindex(daily.index).fillna(0.0).mean() * 252.0
-    )
+    annualized_turnover = float(0.5 * turnover.reindex(daily.index).fillna(0.0).mean() * 252.0)
     return {
         "observations": periods,
         "CAGR": cagr,
@@ -123,15 +120,11 @@ def main() -> None:
         ("EP_momentum_max_sharpe", lambda: EntropyPooling(mode="ep_mom")),
         (
             "EP_prior_mean_cvar",
-            lambda: EntropyPooling(
-                mode="ep_prior", allocator="mean_cvar", risk_aversion=1.0
-            ),
+            lambda: EntropyPooling(mode="ep_prior", allocator="mean_cvar", risk_aversion=1.0),
         ),
         (
             "EP_momentum_mean_cvar",
-            lambda: EntropyPooling(
-                mode="ep_mom", allocator="mean_cvar", risk_aversion=1.0
-            ),
+            lambda: EntropyPooling(mode="ep_mom", allocator="mean_cvar", risk_aversion=1.0),
         ),
     ]
     sensitivity_specs = [
@@ -160,21 +153,14 @@ def main() -> None:
     # Align active-period metrics to the first EP prior allocation, then
     # start earning returns on the following trading session. Full-history
     # metrics remain in the output to show the cash/warmup period separately.
-    anchor = next(
-        result
-        for name, fee_bps, result in runs
-        if name == "EP_prior_max_sharpe" and fee_bps == 0.0
-    )
+    anchor = next(result for name, fee_bps, result in runs if name == "EP_prior_max_sharpe" and fee_bps == 0.0)
     active_mask = anchor.B.sum(axis=1) > 1e-8
     active_positions = np.flatnonzero(active_mask.to_numpy())
     if len(active_positions) == 0 or active_positions[0] + 1 >= len(prices.index):
         raise RuntimeError("Entropy Pooling never produced an executable allocation")
     active_start = prices.index[active_positions[0] + 1]
 
-    rows = [
-        summarize(name, result, fee_bps, active_start)
-        for name, fee_bps, result in runs
-    ]
+    rows = [summarize(name, result, fee_bps, active_start) for name, fee_bps, result in runs]
     output = pd.DataFrame(rows)
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     output.to_csv(OUTPUT, index=False)
