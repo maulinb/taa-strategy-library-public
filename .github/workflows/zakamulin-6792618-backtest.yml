@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "research/sandbox/zakamulin_indrot_fulltext.py"
+      - "tests/test_zakamulin_indrot_fulltext.py"
       - "research/sandbox/zakamulin_regime_optimal_fulltext.py"
       - "research/sandbox/zakamulin_momentum_risk_timing.py"
       - "research/sandbox/zakamulin_common_signal_tsmom.py"
@@ -78,6 +79,7 @@ jobs:
           name: zakamulin-6792618-backtest-and-french-caches
           path: |
             zakamulin_6792618_backtest.txt
+            research/sandbox/results/zakamulin_6792618_drawdown_convention_audit.csv
             zakamulin_6376479_backtest.txt
             zakamulin_6910478_backtest.txt
             zakamulin_7318318_backtest.txt
