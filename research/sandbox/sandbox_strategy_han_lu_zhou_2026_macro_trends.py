@@ -355,35 +355,40 @@ def expanding_grouped_spcr_combination(
                 continue
             sample = train_x_all[valid]
             response = train_y_all[valid]
-            x_mean = sample.mean(axis=0)
-            y_mean = float(response.mean())
-            centered_x = sample - x_mean
-            centered_y = response - y_mean
-            variance = np.einsum("ij,ij->j", centered_x, centered_x)
-            covariance = centered_x.T @ centered_y
+            # Estimate the supervised scaling slopes from observed pairs only.
+            x_train_mean = sample.mean(axis=0)
+            centered_train = sample - x_train_mean
+            variance = np.einsum("ij,ij->j", centered_train, centered_train)
+            covariance = centered_train.T @ (response - response.mean())
             slopes = np.divide(
                 covariance,
                 variance,
                 out=np.zeros_like(covariance),
                 where=variance > np.finfo(float).eps,
             )
-            scaled_train = centered_x * slopes
-            scaled_current = (x[t] - x_mean) * slopes
+
+            # At origin t, X_t is already observable. Use it when estimating
+            # predictor moments and the PCA basis, but never pair it with y_t+1
+            # in the slope or forecast regression (that return is unknown).
+            available_x = x[: t + 1]
+            x_mean = available_x.mean(axis=0)
+            scaled_available = (available_x - x_mean) * slopes
             _, singular_values, vt = np.linalg.svd(
-                scaled_train, full_matrices=False
+                scaled_available, full_matrices=False
             )
             threshold = (
                 np.finfo(float).eps
-                * max(scaled_train.shape)
+                * max(scaled_available.shape)
                 * (singular_values[0] if len(singular_values) else 0.0)
             )
             rank = int(np.sum(singular_values > threshold))
             components = vt[: min(n_components, rank)]
             if components.shape[0] == 0:
                 continue
-            scores = scaled_train @ components.T
-            current_score = scaled_current @ components.T
-            design = np.column_stack([np.ones(len(scores)), scores])
+            all_scores = scaled_available @ components.T
+            train_scores = all_scores[:t]
+            current_score = all_scores[t]
+            design = np.column_stack([np.ones(len(train_scores)), train_scores])
             beta, *_ = np.linalg.lstsq(design, response, rcond=None)
             forecasts[t + 1, group_id] = beta[0] + current_score @ beta[1:]
 
