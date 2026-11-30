@@ -5,6 +5,7 @@ from research.sandbox.zakamulin_optimal_trend_following import (
     ar_coefficients_from_autocorrelations,
     expanded_state_transition_matrix,
     fit_negative_binomial_duration,
+    fit_semi_markov_optimal_weights,
     long_cash_strategy_returns,
     macro_transition_probabilities,
     markov_ema_parameters,
@@ -88,3 +89,19 @@ def test_long_cash_execution_lags_signal_exactly_one_period():
 def test_invalid_transition_probabilities_fail_closed():
     with pytest.raises(ValueError):
         expanded_state_transition_matrix(q=4, s=4, alpha=0.3, beta=0.1)
+
+def test_end_to_end_semi_markov_weight_builder_returns_30_finite_weights():
+    bull_durations = [12, 15, 17, 18, 20, 22, 24, 27, 29, 31, 35, 40, 44, 48]
+    bear_durations = [8, 10, 11, 12, 13, 15, 17, 19, 21, 23, 25, 28, 31, 34]
+    result = fit_semi_markov_optimal_weights(
+        bull_durations, bear_durations,
+        bull_mean=0.25 / 12, bear_mean=-0.24 / 12,
+        bull_std=0.1627 / np.sqrt(12), bear_std=0.1786 / np.sqrt(12),
+    )
+    weights = result["return_weights"]
+    assert len(weights) == 30
+    assert np.isfinite(weights).all()
+    assert np.isclose(weights.sum(), 1.0)
+    assert result["transition_matrix"].shape == (
+        result["bull_duration_fit"].q + result["bear_duration_fit"].q,
+    ) * 2
