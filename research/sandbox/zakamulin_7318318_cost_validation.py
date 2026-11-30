@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""Drift-aware transaction-cost sensitivity for SSRN 7318318's ten datasets."""
+from __future__ import annotations
+from pathlib import Path
+import sys
+import numpy as np
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from research.sandbox.zakamulin_ten_dataset_tsmom import (
+    DATASET_SPECS, MODE_REGISTRY, MAIN_START, SAMPLE_END,
+    load_dataset_inputs, build_decision_weights,
+)
+
+COST_BPS = (0.0, 5.0, 10.0, 25.0, 50.0)
+ANNUALIZATION = 12.0
+
+
+def drift_aware_one_way_turnover(target_weights: pd.DataFrame, relatives: pd.DataFrame) -> pd.Series:
+    """Half-L1 target change after marking prior holdings to the current month's return."""
+    if not target_weights.index.equals(relatives.index) or list(target_weights.columns) != list(relatives.columns):
+        raise ValueError("Weights and return relatives must have identical indexes and columns.")
+    previous = target_weights.shift(1)
+    turnover = pd.Series(np.nan, index=target_weights.index, name="one_way_turnover")
+    for date in target_weights.index:
+        target = target_weights.loc[date]
+        if target.isna().any():
+            continue
+        prior = previous.loc[date]
+        if prior.isna().all():
+            drifted = pd.Series(0.0, index=target.index)
+            drifted.loc["CASH"] = 1.0
+        elif prior.isna().any():
+            continue
+        else:
+            wealth_factor = float((prior * relatives.loc[date]).sum())
+            if not np.isfinite(wealth_factor) or wealth_factor <= 0.0:
+                continue
+            drifted = prior * relatives.loc[date] / wealth_factor
+        turnover.loc[date] = 0.5 * float((target - drifted).abs().sum())
+    return turnover
+
+
+def _metrics(total: pd.Series, rf: pd.Series) -> dict[str, float]:
+    data = pd.concat([total.rename("total"), rf.rename("rf")], axis=1).dropna()
+    r = data.total
+    excess = r - data.rf
+    n = len(r)
+    if n < 2:
+        raise ValueError("Insufficient OOS observations.")
+    wealth = float((1.0 + r).prod())
+    cagr = wealth ** (12.0 / n) - 1.0 if wealth > 0 else np.nan
+    vol = float(r.std(ddof=1) * np.sqrt(12.0))
+    sharpe = float(excess.mean() * 12.0 / vol) if vol > 0 else np.nan
+    curve = pd.concat([pd.Series([1.0]), (1.0 + r).cumprod().reset_index(drop=True)])
+    mdd = float((curve / curve.cummax() - 1.0).min())
+    return {"CAGR": cagr, "MeanExcess": float(excess.mean() * 12.0),
+            "TotalVolatility": vol, "Sharpe": sharpe, "MaxDD": mdd,
+            "Observations": int(n)}
+
+
+def validate_dataset(dataset: str) -> pd.DataFrame:
+    industry_total, industry_excess, market_excess, rf, volatility = load_dataset_inputs(dataset)
+    relatives = 1.0 + industry_total.copy()
+    relatives["CASH"] = 1.0 + rf
+    rows = []
+    for mode, spec in MODE_REGISTRY.items():
+        target, _ = build_decision_weights(industry_excess, market_excess, volatility, mode)
+        target = target.reindex(columns=relatives.columns)
+        turnover = drift_aware_one_way_turnover(target, relatives)
+        gross_total = (target.shift(1) * relatives).sum(axis=1, min_count=len(relatives.columns))
+        mask = (gross_total.index >= pd.Timestamp(MAIN_START)) & (gross_total.index <= pd.Timestamp(SAMPLE_END))
+        gross = gross_total.loc[mask]
+        rf_oos = rf.reindex(gross.index)
+        turnover_exec = turnover.shift(1).reindex(gross.index).fillna(0.0)
+        gross_stats = _metrics(gross, rf_oos)
+        annual_turnover = float(turnover_exec.mean() * 12.0)
+        for bps in COST_BPS:
+            net = (1.0 - (bps / 10000.0) * turnover_exec) * (1.0 + gross) - 1.0
+            stats = _metrics(net, rf_oos)
+            rows.append({"dataset": dataset, "dataset_label": DATASET_SPECS[dataset]["label"],
+                         "mode": mode, "strategy": spec["label"], "cost_bps_one_way": bps,
+                         **{f"Gross{k}": v for k, v in gross_stats.items() if k != "Observations"},
+                         **stats, "AnnualizedOneWayTurnover": annual_turnover})
+    return pd.DataFrame(rows)
+
+
+def main() -> None:
+    results = pd.concat([validate_dataset(k) for k in DATASET_SPECS], ignore_index=True)
+    output = ROOT / "research/sandbox/results/zakamulin_7318318_cost_validation.csv"
+    output.parent.mkdir(parents=True, exist_ok=True)
+    results.to_csv(output, index=False)
+    summary = results.groupby(["mode", "cost_bps_one_way"], as_index=False).agg(
+        datasets=("dataset", "nunique"), MedianNetCAGR=("CAGR", "median"),
+        MedianNetSharpe=("Sharpe", "median"), MedianNetMaxDD=("MaxDD", "median"),
+        MedianAnnualTurnover=("AnnualizedOneWayTurnover", "median"),
+        MedianGrossCAGR=("GrossCAGR", "median"), MedianGrossSharpe=("GrossSharpe", "median"))
+    print(summary.to_string(index=False, float_format=lambda x: f"{x:.4f}"))
+    print(f"Saved: {output}")
+
+
+if __name__ == "__main__":
+    main()
