@@ -127,3 +127,14 @@ At the paper's 1968 training cutoff (1969-01 through 2025-12), 2-state OPT is 10
 **Interpretation:** the optimized exposure rules retain positive risk-adjusted performance under the modeled 5–25 bp cost range. The 4-state OPT incurs materially higher turnover (about 3.24x annually) than 2-state OPT (0.75x), so it is more sensitive to costs. The benchmark gap is not fixed by the cost overlay: all four paper-table Sharpe values remain below the published values at the 1968 cutoff.
 
 **Remaining blockers:** explain the persistent gross benchmark/OPT Sharpe shortfall and data-vintage / return-convention differences; inspect all cutoff-level outputs and regime weights; validate the cost assumption against actual market implementation (spread, impact, financing/borrow and rebalance timing); add alternate market-data vintages and subperiod robustness. Status remains **NEEDS_REPLICATION / NEEDS_COST_VALIDATION**, not READY.
+
+## Regime-convention discrepancy audit started — 2026-11-29
+
+The 1968-cutoff results artifact was inspected directly. The current 2-state OPT fit produces Bull/Bear weights 1.0000 / 0.1005, versus the paper's reported 1.00 / 0.05. The 4-state fit produces 1.0000 / 0.6332 / -0.0120 / 0.1753, versus 1.00 / 0.61 / 0.01 / 0.09. This makes the 12-month regime-return convention a priority to audit before attributing the remaining Sharpe gap to data vintage or execution.
+
+Added diagnostic-only comparison of compounded simple returns (current convention), arithmetic-sum trailing excess returns, and log-compounded returns:
+- `research/sandbox/zakamulin_6376479_regime_convention_audit.py`
+- `tests/test_zakamulin_6376479_regime_convention_audit.py`
+- CI workflow now runs the diagnostic and focused tests and uploads the convention/cutoff results CSV.
+
+These alternatives are diagnostics, not approved substitutes for the paper's exact definition. No strategy weights or reported results were changed. Awaiting the new CI artifact before selecting the correct convention. Status remains **NEEDS_REPLICATION**.
