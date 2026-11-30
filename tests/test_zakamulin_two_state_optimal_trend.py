@@ -385,6 +385,15 @@ def test_4217513_nb_duration_fit_uses_full_price_history_not_table2_window():
     summary, nb_fits = estimate_pagan_sossounov_calibration(
         panel, start="1875-01-31", end="1974-12-31", price_index=price_index
     )
-    assert summary["number_of_states"].max() < nb_fits["nb_fit_number_of_states"].min()
-    assert pd.to_datetime(nb_fits["nb_fit_scope_start"]).min() < pd.Timestamp("1875-01-31")
-    assert pd.to_datetime(nb_fits["nb_fit_scope_end"]).max() > pd.Timestamp("1974-12-31")
+    full_scope = nb_fits.loc[
+        nb_fits["nb_fit_scope"].eq("full_price_history_1835_1997")
+    ]
+    table2_scope = nb_fits.loc[
+        nb_fits["nb_fit_scope"].eq("table2_1875_1974")
+    ]
+    assert summary["number_of_states"].max() < full_scope["nb_fit_number_of_states"].min()
+    assert pd.to_datetime(full_scope["nb_fit_scope_start"]).min() < pd.Timestamp("1875-01-31")
+    assert pd.to_datetime(full_scope["nb_fit_scope_end"]).max() > pd.Timestamp("1974-12-31")
+    assert set(table2_scope["nb_fit_number_of_states"]) == set(
+        summary["number_of_states"]
+    )
