@@ -741,22 +741,23 @@ def estimate_pagan_sossounov_calibration(
     end: str = "1974-12-31",
     price_index: pd.Series | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Date bull/bear phases on price-only data, then fit NB(1..6) durations.
+    """Date phases on continuous price history; align returns only afterward.
 
-    The preferred input is a separate price-only index. If omitted, a
-    compounded-return proxy is retained only for synthetic/unit-test
-    compatibility and is explicitly labeled in the output. Missing calendar
-    months split each input segment; neither returns nor prices are imputed.
+    This distinction matters when the return panel has missing months: a
+    missing return must not create a fictitious price-series boundary or cause
+    the retrospective turning-point algorithm to be re-run on a shorter
+    sample. Phase durations therefore come from price dates, while conditional
+    return moments use whatever observed market returns fall inside each phase.
     """
-    sample = panel.loc[start:end, ["market_return"]].dropna()
+    sample = panel.loc[start:end, ["market_return"]].copy()
+    sample["market_return"] = pd.to_numeric(sample["market_return"], errors="coerce")
     if price_index is None:
         dating_source = "compounded total-return proxy (fallback only)"
-        dating = pd.concat(
-            [
-                (1.0 + segment["market_return"].astype(float)).cumprod()
-                for segment in _contiguous_monthly_segments(sample)
-            ]
-        ).sort_index()
+        dating_parts = [
+            (1.0 + segment["market_return"].astype(float)).cumprod()
+            for segment in _contiguous_monthly_segments(sample.dropna())
+        ]
+        dating = pd.concat(dating_parts).sort_index()
         dating.name = "price_index"
     else:
         dating_source = "Shiller S&P price-only index proxy"
@@ -767,56 +768,57 @@ def estimate_pagan_sossounov_calibration(
             raise ValueError("Price-only dating index has duplicate dates or nonpositive values.")
 
     phase_rows: list[dict[str, object]] = []
+    return_rows: list[dict[str, object]] = []
     dating_frame = pd.DataFrame({"price_index": dating})
-    aligned_segment_id = 0
-    for price_segment in _contiguous_monthly_segments(dating_frame):
+    for segment_id, price_segment in enumerate(_contiguous_monthly_segments(dating_frame)):
         price = price_segment["price_index"].astype(float)
-        returns = sample["market_return"].reindex(price.index)
-        # A price series may cover a month for which the return panel does not.
-        # Keep the date alignment explicit and split again rather than bridge.
-        aligned = pd.DataFrame({"price": price, "market_return": returns}).dropna()
-        for aligned_segment in _contiguous_monthly_segments(aligned):
-            segment_id = aligned_segment_id
-            aligned_segment_id += 1
-            price = aligned_segment["price"].astype(float)
-            returns = aligned_segment["market_return"].astype(float)
-            turns = pagan_sossounov_turning_points(price)
-            for phase_id, (left, right) in enumerate(zip(
-                turns.to_dict("records")[:-1],
-                turns.to_dict("records")[1:],
-                strict=True,
-            )):
-                state = "bear" if left["turn"] == "peak" else "bull"
-                duration = int(right["position"] - left["position"])
-                phase_returns = returns.iloc[int(left["position"]) + 1 : int(right["position"]) + 1]
-                if len(phase_returns) != duration:
-                    raise ValueError("Pagan-Sossounov phase return alignment is inconsistent.")
-                for date, value in phase_returns.items():
-                    phase_rows.append(
-                        {
-                            "segment": segment_id,
-                            "phase_id": phase_id,
-                            "state": state,
-                            "date": date,
-                            "return": float(value),
-                            "duration": duration,
-                            "dating_price_source": dating_source,
-                        }
-                    )
+        turns = pagan_sossounov_turning_points(price)
+        for phase_id, (left, right) in enumerate(zip(
+            turns.to_dict("records")[:-1],
+            turns.to_dict("records")[1:],
+            strict=True,
+        )):
+            left_pos = int(left["position"])
+            right_pos = int(right["position"])
+            duration = right_pos - left_pos
+            state = "bear" if left["turn"] == "peak" else "bull"
+            phase_dates = price.index[left_pos + 1 : right_pos + 1]
+            phase_rows.append(
+                {
+                    "segment": segment_id,
+                    "phase_id": phase_id,
+                    "state": state,
+                    "start_date": price.index[left_pos],
+                    "end_date": price.index[right_pos],
+                    "duration": duration,
+                    "dating_price_source": dating_source,
+                }
+            )
+            observed_returns = sample["market_return"].reindex(phase_dates).dropna()
+            for date, value in observed_returns.items():
+                return_rows.append(
+                    {
+                        "segment": segment_id,
+                        "phase_id": phase_id,
+                        "state": state,
+                        "date": date,
+                        "return": float(value),
+                        "duration": duration,
+                        "dating_price_source": dating_source,
+                    }
+                )
     phases = pd.DataFrame(phase_rows)
+    observed = pd.DataFrame(return_rows)
     if phases.empty:
         raise ValueError("No completed Pagan-Sossounov phases were identified.")
     summary_rows = []
     nb_rows = []
     for state in ("bull", "bear"):
         state_phases = phases.loc[phases["state"].eq(state)]
-        durations = (
-            state_phases[["segment", "phase_id", "duration"]]
-            .drop_duplicates()["duration"]
-            .astype(int)
-            .to_numpy()
-        )
-        returns = state_phases["return"].astype(float)
+        durations = state_phases["duration"].astype(int).to_numpy()
+        state_returns = observed.loc[observed["state"].eq(state), "return"].astype(float)
+        if state_returns.empty:
+            raise ValueError(f"No observed market returns are available for {state} phases.")
         summary_rows.append(
             {
                 "state": state,
@@ -825,8 +827,9 @@ def estimate_pagan_sossounov_calibration(
                 "minimum_duration": int(durations.min()),
                 "mean_duration": float(durations.mean()),
                 "maximum_duration": int(durations.max()),
-                "annualized_mean_return": float(returns.mean() * 12.0),
-                "annualized_volatility": float(returns.std(ddof=1) * np.sqrt(12.0)),
+                "annualized_mean_return": float(state_returns.mean() * 12.0),
+                "annualized_volatility": float(state_returns.std(ddof=1) * np.sqrt(12.0)),
+                "observed_return_months": int(len(state_returns)),
                 "paper_number_of_states": 29 if state == "bull" else 30,
                 "paper_mean_duration": 23.56 if state == "bull" else 16.07,
                 "paper_annualized_mean_return": 0.2511 if state == "bull" else -0.2400,
