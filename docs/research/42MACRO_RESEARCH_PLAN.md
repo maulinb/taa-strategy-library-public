@@ -201,7 +201,7 @@ Do not create empty placeholder strategies or add speculative entries to the liv
 | 3 | Build independent VAMS candidates | First standalone proxy implemented; synthetic tests passed; historical validation pending | Compare states, exposure scaling, turnover, and out-of-sample behavior |
 | 4 | Build independent Macro Risk Matrix | First 8-market Bayesian-style proxy implemented in research/sandbox/sandbox_strategy_42macro_risk_matrix.py; synthetic validation pending | Expand market coverage, calibrate likelihoods without leakage, and validate daily regime transitions |
 | 5 | Build Dispersion model | Not started | Defined universe, signal, and validated backtest |
-| 6 | Build Crowding proxy model | Not started | Data provenance, lag controls, and validated backtest |
+| 6 | Build Crowding proxy model | Price-based breadth/correlation consensus proxy implemented in research/sandbox/sandbox_strategy_42macro_crowding.py; synthetic tests added; CI execution newly wired | Validate thresholds, turnover, historical robustness, and compare with Dispersion |
 | 7 | Compare standalone and combined results | Not started | Out-of-sample comparison with existing library strategies |
 
 Update this tracker as work is completed. Never mark a model implemented, validated, or source-faithful solely because a design document exists.
@@ -267,3 +267,18 @@ The sandbox candidate `research/sandbox/sandbox_strategy_42macro_dispersion.py` 
 
 Synthetic tests cover cross-sectional calculation, exclusion of current observation from the percentile history, cash warmup, fully invested weights, and configuration validation. Historical performance has not yet been measured. The new test is now included in the 42 Macro GitHub Actions workflow.
 
+
+
+## 13. Independent cross-asset Crowding proxy
+
+42 Macro publicly describes its proprietary Dispersion/Crowding work in terms of cross-asset extremes, fund flows, and survey measures of consensus. Exact inputs and formulae are not disclosed. The candidate `research/sandbox/sandbox_strategy_42macro_crowding.py` deliberately uses a simpler, reproducible price-only approximation; it is **not** the vendor model and does not claim to measure actual investor positioning.
+
+- Universe: VT, SPY, QQQ, HYG, TLT, GLDM, DBC, and UUP; USFR is the cash sleeve.
+- Breadth: fraction of risk assets with positive trailing 63-session returns.
+- Consensus: mean pairwise correlation of daily asset returns over the trailing 63 sessions.
+- Normalization: the correlation value's percentile versus the prior 252 sessions; current observation excluded.
+- Risk rule: if breadth is at least 85% and correlation percentile is at least 75%, scale equal-weight risk exposure to 50%, holding the residual in USFR.
+- Signal is close-dated; downstream execution must shift it to the next session.
+- Parameters are independent defaults for testing, not vendor parameters.
+
+Synthetic tests check correlation/breadth behavior, prior-only percentile history, portfolio weight sums, cash behavior, and parameter validation. Historical performance is not yet measured. CI includes this test suite.
