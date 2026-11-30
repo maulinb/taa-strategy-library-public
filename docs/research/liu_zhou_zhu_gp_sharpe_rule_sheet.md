@@ -122,8 +122,12 @@ formation rows begin around 2020. This allows a short train/validation/OOS
 feasibility experiment, not a 1945-2019 paper replication.
 
 The runner `research/sandbox/run_liu_zhou_zhu_sp500_proxy.py` uses a reduced
-GP setup (Pop=100, Gen=10, two independent runs) and splits 2020-2022 train,
-2023-2024 validation, and 2025-2026 OOS. It reports spread mean, annualized
+GP setup (Pop=100, Gen=10, two independent runs) and splits by realized
+return-period end: Feb 2020-Dec 2022 training labels, Jan 2023-Dec 2024
+validation labels, and Jan 2025-Oct 2026 OOS labels. The first validation
+formation date is no earlier than the last training label date, and the first
+OOS formation date is no earlier than the last validation label date; this
+avoids using next-month labels across split boundaries. It reports spread mean, annualized
 Sharpe, compounded spread-wealth CAGR, and drawdown. Those CAGR/drawdown
 figures are descriptive for a long-short spread and are not a fully funded
 investable-portfolio CAGR/MaxDD.
