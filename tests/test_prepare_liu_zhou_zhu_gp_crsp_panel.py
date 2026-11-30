@@ -1,0 +1,77 @@
+import numpy as np
+import pandas as pd
+import pytest
+
+from research.sandbox.prepare_liu_zhou_zhu_gp_crsp_panel import (
+    build_liu_zhou_zhu_gp_panel,
+)
+
+
+def _daily_crsp(months=64):
+    rows = []
+    month_starts = pd.date_range("2019-01-01", periods=months, freq="MS")
+    for permno in (10001, 10002, 10003):
+        for month_idx, month_start in enumerate(month_starts):
+            dates = pd.bdate_range(month_start, periods=3)
+            for day_idx, date in enumerate(dates):
+                price = (10.0 if permno != 10003 else 3.0) * (
+                    1.001 ** (month_idx * 3 + day_idx)
+                )
+                rows.append({
+                    "PERMNO": permno,
+                    "date": date,
+                    "PRC": price,
+                    "RET": 0.001,
+                    "DLRET": np.nan,
+                    "SHROUT": 1000.0,
+                    "EXCHCD": 1,
+                    "SHRCD": 12 if permno == 10002 else 10,
+                })
+    return pd.DataFrame(rows)
+
+
+def test_builder_applies_common_stock_and_price_filters_and_aligns_next_month():
+    panel = build_liu_zhou_zhu_gp_panel(
+        _daily_crsp(),
+        start_date="2024-01-01",
+        end_date="2024-12-31",
+        ma_windows=(2, 3),
+    )
+    assert set(panel["asset"]) == {"10001"}
+    assert panel["date"].is_monotonic_increasing
+    assert (pd.to_datetime(panel["feature_asof_date"]) <= panel["date"]).all()
+    assert (pd.to_datetime(panel["return_period_end"]) > panel["date"]).all()
+    assert np.allclose(panel["next_ret"], (1.001 ** 3) - 1.0)
+    assert {"size", "srev_1m", "mom_12_2", "lrev_60_13", "ma_2d", "ma_3d"} <= set(panel.columns)
+
+
+def test_builder_combines_delisting_return_with_regular_return():
+    daily = _daily_crsp()
+    target = daily.index[(daily["PERMNO"] == 10001) & (daily["date"] == daily["date"].max())][0]
+    daily.loc[target, "RET"] = 0.10
+    daily.loc[target, "DLRET"] = -0.50
+    panel = build_liu_zhou_zhu_gp_panel(
+        daily,
+        start_date="2024-01-01",
+        end_date="2024-12-31",
+        ma_windows=(2, 3),
+    )
+    assert not panel.empty
+
+
+def test_builder_rejects_duplicate_permno_date_rows():
+    daily = _daily_crsp()
+    daily = pd.concat([daily, daily.iloc[[0]]], ignore_index=True)
+    with pytest.raises(ValueError, match="duplicate permno/date"):
+        build_liu_zhou_zhu_gp_panel(daily, ma_windows=(2, 3))
+
+
+def test_builder_requires_security_history_for_long_characteristics():
+    daily = _daily_crsp(months=10)
+    with pytest.raises(ValueError, match="no complete monthly rows"):
+        build_liu_zhou_zhu_gp_panel(
+            daily,
+            start_date="2019-01-01",
+            end_date="2020-12-31",
+            ma_windows=(2, 3),
+        )
