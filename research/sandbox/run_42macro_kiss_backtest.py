@@ -10,6 +10,7 @@ import argparse
 import os
 import subprocess
 import sys
+import time
 
 import numpy as np
 import pandas as pd
@@ -41,10 +42,13 @@ def extract_close_series(raw, ticker):
         elif len(close.columns) == 1:
             close = close.iloc[:, 0]
         else:
-            raise RuntimeError(f"Ambiguous Close columns for {ticker}: {list(close.columns)}")
+            raise RuntimeError(
+                f"Ambiguous Close columns for {ticker}: {list(close.columns)}"
+            )
     close = pd.to_numeric(close, errors="coerce").dropna()
     close.name = ticker
     return close
+
 
 def download_prices():
     """Download sequentially to avoid yfinance's shared SQLite cache lock."""
@@ -71,9 +75,11 @@ def download_prices():
             except Exception as exc:
                 last_error = exc
                 if attempt < 2:
-                    import time
                     delay = 2 ** (attempt + 1)
-                    print(f"[prices] {ticker} attempt {attempt + 1} failed: {exc}; retrying in {delay}s", flush=True)
+                    print(\n                        f"[prices] {ticker} attempt {attempt + 1} failed: {exc}; "
+                        f"retrying in {delay}s",
+                        flush=True,
+                    )
                     time.sleep(delay)
         else:
             errors[ticker] = str(last_error)
@@ -83,13 +89,24 @@ def download_prices():
     prices.index = pd.to_datetime(prices.index).tz_localize(None)
     if prices.empty or len(prices) < 260:
         coverage = {k: (v.index.min().date(), v.index.max().date(), len(v)) for k, v in series.items()}
-        raise RuntimeError(f"Insufficient common ETF history: {prices.shape}; individual coverage={coverage}")
+        raise RuntimeError(
+            f"Insufficient common ETF history: {prices.shape}; "
+            f"individual coverage={coverage}"
+        )
     return prices.sort_index()
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--fee-bps", type=float, default=10.0,
-                        help="Transaction cost in basis points per dollar of one-way traded notional (0 disables fees; default: 10).")
+    parser.add_argument(
+        "--fee-bps",
+        type=float,
+        default=10.0,
+        help=(
+            "Transaction cost in basis points per dollar of one-way traded "
+            "notional (0 disables fees; default: 10)."
+        ),
+    )
     args = parser.parse_args()
     if args.fee_bps < 0:
         parser.error("--fee-bps must be non-negative")
@@ -133,7 +150,10 @@ def main():
             "FinalWealth": float(wealth.iloc[-1]),
         }
 
-    print("MODEL=42 Macro KISS independent public-rule proxy (BTC-USD spot substituted for FBTC)")
+    print(
+        "MODEL=42 Macro KISS independent public-rule proxy "
+        "(BTC-USD spot substituted for FBTC)"
+    )
     print(f"PERIOD={gross_daily.index[0].date()} to {gross_daily.index[-1].date()}")
     print(f"OBSERVATIONS={len(gross_daily)}")
     print(f"COMMON_HISTORY_START={prices.index[0].date()}")
@@ -155,11 +175,15 @@ def main():
     for momentum_months in (3, 6, 9, 12):
         for trend_months in (6, 8, 10, 12):
             variant = KISSIndependentProxy.from_registry(
-                "kiss_btc_proxy", macro_data=macro,
-                momentum_months=momentum_months, trend_months=trend_months,
+                "kiss_btc_proxy",
+                macro_data=macro,
+                momentum_months=momentum_months,
+                trend_months=trend_months,
             )
             variant_result = variant.run(prices)
-            variant_weights = variant_result.B.shift(1).fillna(0.0).reindex(variant_result.X.index)
+            variant_weights = variant_result.B.shift(1).fillna(0.0).reindex(
+                variant_result.X.index
+            )
             variant_returns = variant_result.X.fillna(1.0) - 1.0
             variant_gross = (variant_weights * variant_returns).sum(axis=1)
             variant_turnover = variant_result.B.diff().abs().sum(axis=1).fillna(0.0)
@@ -211,7 +235,10 @@ def main():
     )
     cash_wealth = (1.0 + aligned_returns["USFR"]).cumprod()
     print(f"BENCHMARK_VT_BUY_HOLD={metrics(vt_wealth.pct_change().fillna(0.0), vt_wealth)}")
-    print(f"BENCHMARK_60_30_10_BUY_HOLD={metrics(static_mix_wealth.pct_change().fillna(0.0), static_mix_wealth)}")
+    print(
+        "BENCHMARK_60_30_10_BUY_HOLD="
+        f"{metrics(static_mix_wealth.pct_change().fillna(0.0), static_mix_wealth)}"
+    )
     print(f"BENCHMARK_USFR_BUY_HOLD={metrics(cash_wealth.pct_change().fillna(0.0), cash_wealth)}")
 
 
