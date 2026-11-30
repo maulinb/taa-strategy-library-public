@@ -2,9 +2,11 @@
 
 Uses the checked-in acanto8a adjusted-close panel, actual Algo.run() timing,
 AlgoResult fee accounting, and regime subperiod metrics. This is a reproducible
-research harness, not
-a claim that the momentum view is part of Meucci's original method.
+research harness, not a claim that the momentum view is part of Meucci's original method.
 """
+
+# Ruff's isort rule misclassifies the namespace-package research import in this runner.
+# ruff: noqa: I001
 from __future__ import annotations
 
 from pathlib import Path
