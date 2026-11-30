@@ -50,16 +50,16 @@ The strategy inherits repository `Algo.run()`. Its `weights()` override writes t
 
 ## Validation
 
-- 24 focused tests cover no-view identity, lower/equality/two-sided and infeasible views, nonlinear feature panels, single/multi-user confidence pooling, individual-view confidence subsets, quantile/ranking/volatility/correlation/tail helpers, Gaussian analytical formulas, an independent primal-vs-dual KL comparison, posterior moments, both allocators, month-end decisions, and next-session execution.
+- 25 focused tests cover no-view identity, lower/equality/two-sided and infeasible views, nonlinear feature panels, single/multi-user confidence pooling, individual-view confidence subsets, quantile/ranking/volatility/correlation/tail helpers, Gaussian analytical formulas, an independent primal-vs-dual KL comparison, posterior moments, both allocators, month-end decisions, and next-session execution.
 - Historical comparison runner uses the repository's checked-in adjusted-close panel for SPY, QQQ, IEF, GLD, DBC, BIL and calls inherited `Algo.run()` / `AlgoResult`.
-- It reports full-history metrics (including EP warmup), common active-period metrics, subperiods (pre-2020, 2020–21, 2022, 2023–26), and monthly posterior diagnostics (view activation, actual/full-confidence KL, effective scenarios, maximum probability, and view satisfaction), with zero-cost metrics by default. The optional `--include-cost-sensitivity` flag adds a separate 10-bp stress case; no transaction cost is assumed in the base results.
+- It reports full-history metrics (including EP warmup), common active-period metrics, subperiods (pre-2020, 2020–21, 2022, 2023–26), dedicated COVID selloff and 2022 rates-shock windows, and monthly posterior diagnostics (view activation, actual/full-confidence KL, effective scenarios, maximum probability, and view satisfaction), with zero-cost metrics by default. The optional `--include-cost-sensitivity` flag adds a separate 10-bp stress case; no transaction cost is assumed in the base results.
 - Initial results are in `research/sandbox/results/entropy_pooling_backtest.md`. EP prior/max-Sharpe lowered active-period MaxDD to about 6.9% versus 15.4% for daily equal weight and improved Sharpe, but CAGR fell. The momentum view barely changed the no-view control.
 - The runner tests momentum-view strength (0.05, 0.10, 0.20) crossed with view confidence (0.25, 0.50, 1.00), and mean-CVaR risk aversion (0.25, 0.50, 1.00, 2.00). None beat the no-view control on CAGR or Sharpe; results are tabulated in `research/sandbox/results/entropy_pooling_backtest.md`. These are sensitivity checks, not parameter selection.
 
 ## Remaining work
 
 1. Review monthly diagnostics for posterior concentration, view activation, and any infeasible-view months.
-2. Review the mean-CVaR risk-aversion frontier and add crisis-specific attribution (e.g. COVID selloff, 2022 inflation/rates shock).
-3. Add a Monte Carlo convergence comparison between the discrete dual solver and the analytical Gaussian-prior formulas.
+2. Review the mean-CVaR risk-aversion frontier and interpret the new COVID selloff and 2022 inflation/rates-shock attribution output.
+3. Monte Carlo convergence comparison between the discrete dual solver and analytical Gaussian-prior mean-view formulas is now covered by a deterministic 50,000-scenario test; extend this to covariance views and sample-size convergence.
 4. Stress extreme/infeasible views and large J, including runtime and numerical conditioning.
 5. Default all strategy evaluation to zero transaction costs unless explicitly requested otherwise; use `--include-cost-sensitivity` for the optional 10-bp stress test. Only consider promotion if view improvements persist out of sample and under separately reported cost assumptions. No claim is made that entropy pooling itself predicts returns or protects against crashes.
