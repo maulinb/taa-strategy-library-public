@@ -30,10 +30,8 @@ def _equity(result):
 def _trend_cash_overlay(base_curve, prices, sma_window=200):
     """Gate a base strategy with prior-close SPY/SMA and BIL cash returns."""
     base_returns = base_curve.pct_change().fillna(0.0)
-    trend_signal = prices["SPY"] > prices["SPY"].rolling(
-        sma_window, min_periods=sma_window
-    ).mean()
-    risk_on = trend_signal.shift(1).fillna(False)
+    trend_signal = prices["SPY"] > prices["SPY"].rolling(sma_window, min_periods=sma_window).mean()
+    risk_on = trend_signal.shift(1).fillna(False).astype(bool)
     cash_returns = prices["BIL"].pct_change(fill_method=None).fillna(0.0)
     overlay_returns = base_returns.where(risk_on, cash_returns)
     curve = (1.0 + overlay_returns).cumprod()
@@ -41,11 +39,9 @@ def _trend_cash_overlay(base_curve, prices, sma_window=200):
     diagnostics = {
         "sma_window": int(sma_window),
         "risk_on_pct": float(risk_on.mean() * 100.0),
-        "switches_per_year": float(
-            risk_on.astype(int).diff().abs().sum() / years
-        ),
+        "switches_per_year": float(risk_on.astype(int).diff().abs().sum() / years),
     }
-    return curve, diagnostics
+    return curve, risk_on
 
 
 
@@ -64,7 +60,7 @@ def _cost_metrics(result, prices, common_start, common_end, cost_bps=10, sma_win
         trend_signal = prices["SPY"] > prices["SPY"].rolling(
             sma_window, min_periods=sma_window
         ).mean()
-        risk_on = trend_signal.shift(1).fillna(False)
+        risk_on = trend_signal.shift(1).fillna(False).astype(bool)
         risk_off = ~risk_on
         effective_weights.loc[risk_off, universe] = 0.0
         effective_weights.loc[risk_off, "BIL"] = 1.0
@@ -131,9 +127,7 @@ def main():
     px = prices[["SPY", "EFA", "EEM", "VNQ", "GLD", "DBC", "TLT", "IEF"]].dropna(how="any")
     daily_rets = px.pct_change(fill_method=None)
     curves["SPY_buy_hold"] = (1.0 + daily_rets["SPY"].fillna(0.0)).cumprod()
-    equal_weights = pd.DataFrame(
-        1.0 / len(px.columns), index=px.index, columns=px.columns
-    )
+    equal_weights = pd.DataFrame(1.0 / len(px.columns), index=px.index, columns=px.columns)
     monthly_rebalance_dates = px.groupby(px.index.to_period("M")).tail(1).index
     equal_decisions = pd.DataFrame(np.nan, index=px.index, columns=px.columns)
     equal_decisions.loc[monthly_rebalance_dates] = equal_weights.loc[monthly_rebalance_dates]
@@ -143,7 +137,8 @@ def main():
 
     # Defensive overlays use the previous day's SPY-vs-SMA signal; when
     # risk-off, they hold BIL rather than earning a synthetic zero cash return.
-    overlay_diagnostics = {}
+    overlay_signals = {}
+    overlay_windows = {}
     for base_mode in (
         "bcz_l2_rwpi_90",
         "bcz_l2_rwpi_95",
@@ -153,11 +148,10 @@ def main():
             continue
         for window in (100, 150, 200, 250):
             name = f"{base_mode}_sma{window}_bil"
-            curve, diagnostics = _trend_cash_overlay(
-                curves[base_mode], prices, sma_window=window
-            )
+            curve, signal = _trend_cash_overlay(curves[base_mode], prices, sma_window=window)
             curves[name] = curve
-            overlay_diagnostics[name] = diagnostics
+            overlay_signals[name] = signal
+            overlay_windows[name] = window
 
     if not curves:
         raise RuntimeError("No strategy or benchmark produced an equity curve")
@@ -178,6 +172,17 @@ def main():
     # allocation, rather than shortening the common comparison window.
     common_start = max(baseline_starts)
     common_end = min(curve.last_valid_index() for curve in curves.values())
+    evaluation_years = max((common_end - common_start).days / 365.25, 1e-9)
+    overlay_diagnostics = {}
+    for name, signal in overlay_signals.items():
+        evaluation_signal = signal.loc[common_start:common_end].astype(bool)
+        overlay_diagnostics[name] = {
+            "sma_window": int(overlay_windows[name]),
+            "risk_on_pct": float(evaluation_signal.mean() * 100.0),
+            "switches_per_year": float(
+                evaluation_signal.astype(int).diff().abs().sum() / evaluation_years
+            ),
+        }
     rows = []
     for name, curve in curves.items():
         extra = overlay_diagnostics.get(name, {})
@@ -192,12 +197,8 @@ def main():
             }
             if name in results:
                 log = getattr(results[name], "calibration_log", pd.DataFrame())
-                extra["calibration_successes"] = int(
-                    log.get("delta", pd.Series(dtype=float)).notna().sum()
-                )
-                extra["calibration_failures"] = int(
-                    log.get("error", pd.Series(dtype=object)).notna().sum()
-                )
+                extra["calibration_successes"] = int(log.get("delta", pd.Series(dtype=float)).notna().sum())
+                extra["calibration_failures"] = int(log.get("error", pd.Series(dtype=object)).notna().sum())
                 if "delta" in log:
                     extra["calibration_delta_median"] = log["delta"].median()
                     extra["calibration_delta_min"] = log["delta"].min()
@@ -208,9 +209,7 @@ def main():
         if name in results:
             row.update(_cost_metrics(results[name], prices, common_start, common_end))
         elif name in overlay_diagnostics:
-            base_mode = next(
-                mode for mode in results if name.startswith(mode + "_sma")
-            )
+            base_mode = next(mode for mode in results if name.startswith(mode + "_sma"))
             row.update(
                 _cost_metrics(
                     results[base_mode],
