@@ -37,3 +37,23 @@ The replication workflow also calculates Campbell–Thompson OOS R-squared relat
 ## Limitations
 Neural-network, scaled-PCR, LASSO/ENet, global-market and economic-utility extensions are not yet implemented. No CAGR/Sharpe is claimed because the paper's core object is a forecast, not a portfolio NAV. A separate investable SPY/cash overlay can be evaluated after forecast replication.
 Sources: https://doi.org/10.1093/rapstu/raaf014 ; https://doi.org/10.7910/DVN/7APSCU
+
+
+## Verified out-of-sample scorecard (696 months)
+The author-archive workflow completed successfully on 2026-11-30 (workflow run 46493583202, commit 43d88997c6a5c6770b51022ea1beca4d54da1427). The workflow downloaded the official archive, verified its MD5, extracted the MATLAB files, recomputed the forecast paths, and uploaded `forecast_path_comparison.json`. OOS R-squared below is reported in percentage points (the JSON stores decimals) against the archived `FC_HA` historical-average path, using the same 696 target months for every model.
+
+| Forecast path | MA1 | MA1–6 | MA1–12 | MA1–24 | MA1–36 |
+|---|---:|---:|---:|---:|---:|
+| Local linear | 0.599% | 0.699% | 0.805% | 0.796% | 0.730% |
+| Local standardized PCR (J=1) | 0.599% | 0.740% | 0.915% | 0.935% | 0.789% |
+| Local grouped PLS | 0.599% | 0.791% | 0.942% | 0.977% | 0.878% |
+| Author LASSO | -0.310% | 0.858% | 1.111% | 0.720% | 0.573% |
+| Author Elastic Net | -0.345% | 0.589% | 1.178% | 0.862% | 0.684% |
+| Author sparse PCR | 0.599% | 0.796% | 0.919% | 0.990% | 0.936% |
+
+The author NN1–NN5 archived paths are also scored and retained in the JSON artifact; they are intentionally not collapsed into one neural-net result because each is a separate architecture/path. Local linear and PLS forecast paths match the corresponding author paths to floating-point precision (maximum absolute errors below 4e-15). Local standardized PCR has maximum absolute path errors 0.0013–0.0031 and RMSE 0.00017–0.00073; centered-only PCR is materially worse. The linear and PLS path parity is an important independent check beyond similar summary R-squared values.
+
+The table labels MA1–6 etc. mean the full trailing moving-average ladder MA1 through MA-L, not a single MA-L signal. The historical-mean benchmark here is the authors' archived `FC_HA`; this avoids silently changing the benchmark convention when comparing methods. These figures measure predictive accuracy, not portfolio CAGR or Sharpe.
+
+## Next method in queue: scaled PCR (S-PCR)
+S-PCR is the next distinct Table 4 method. Its defining idea is supervised scaling: estimate each input's predictive slope using only the expanding training window, scale the input columns by those slopes, then extract principal components and forecast with the resulting factors. The implementation must be checked against the archived `FC_SPCA` path at all five ladder lengths. The precise slope-scaling and factor-regression conventions will be recorded as assumptions if the Internet Appendix does not fully pin them down; archive-path parity, not an attractive OOS R-squared, is the acceptance test.
