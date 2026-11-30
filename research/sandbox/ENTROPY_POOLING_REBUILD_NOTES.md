@@ -2,7 +2,7 @@
 
 ## Source and scope
 
-Primary source: Attilio Meucci, “Fully Flexible Views: Theory and Practice,” *Risk*, October 2008, pp. 97–102. The paper's core is a change of measure on a fixed joint-scenario panel. It is not a momentum strategy and does not prescribe a portfolio objective.
+Primary source: Attilio Meucci, “Fully Flexible Views: Theory and Practice,” *Risk*, October 2008, pp. 97–102; expanded full-paper version: [arXiv:1012.2848](https://arxiv.org/abs/1012.2848), especially Appendix A.3 (dual entropy minimization) and A.4 (confidence specification). The paper's core is a change of measure on a fixed joint-scenario panel. It is not a momentum strategy and does not prescribe a portfolio objective.
 
 The paper defines the full-confidence posterior as the distribution closest to the prior in relative entropy, subject to constraints on features of the scenario distribution. In the discrete case:
 
