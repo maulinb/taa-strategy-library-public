@@ -4,7 +4,10 @@
 import numpy as np
 import pandas as pd
 
-from strategy_haa_quartet import HAAQuartet, MODE_REGISTRY
+from strategy_haa_quartet import (
+    HAAQuartet,
+    MODE_REGISTRY,
+)
 
 
 def _panel():
