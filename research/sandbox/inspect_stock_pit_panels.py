@@ -1,0 +1,48 @@
+"""Inspect the tracked stock PIT pickle schema without exposing observations."""
+from __future__ import annotations
+
+import pickle
+import sys
+from pathlib import Path
+
+import pandas as pd
+
+
+def describe(value, label="root", depth=0):
+    prefix = "  " * depth
+    print(f"{prefix}{label}: {type(value).__name__}")
+    if isinstance(value, pd.DataFrame):
+        print(f"{prefix}  shape={value.shape}")
+        print(f"{prefix}  columns={list(value.columns)[:80]}")
+        if len(value.index):
+            try:
+                print(f"{prefix}  index_min={value.index.min()} index_max={value.index.max()}")
+            except Exception:
+                pass
+        print(f"{prefix}  dtypes={value.dtypes.astype(str).to_dict()}")
+    elif isinstance(value, pd.Series):
+        print(f"{prefix}  shape={value.shape} name={value.name!r}")
+        print(f"{prefix}  dtype={value.dtype}")
+    elif isinstance(value, dict):
+        print(f"{prefix}  keys_sample={list(value.keys())[:30]}")
+        if depth < 2:
+            for key, child in list(value.items())[:8]:
+                describe(child, repr(key), depth + 1)
+    elif isinstance(value, (list, tuple)):
+        print(f"{prefix}  length={len(value)}")
+        if depth < 2 and value:
+            describe(value[0], "first_item", depth + 1)
+    else:
+        print(f"{prefix}  repr={repr(value)[:240]}")
+
+
+def main(path: str) -> None:
+    file_path = Path(path)
+    print(f"file={file_path} bytes={file_path.stat().st_size:,}")
+    with file_path.open("rb") as handle:
+        value = pickle.load(handle)
+    describe(value)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1] if len(sys.argv) > 1 else "data/stock_pit_panels.pkl")
