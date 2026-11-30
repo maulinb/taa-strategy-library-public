@@ -11,13 +11,13 @@ PAPER METHOD:
 STRATEGY WRAPPER:
   ep_prior is the no-view control. ep_mom is an illustrative, researcher-
   specified 12-minus-1 momentum view; Meucci does not prescribe momentum.
-  Posterior moments are passed to a separate long-only max-Sharpe allocator.
-  That allocator is a research choice, not part of entropy pooling itself.
+  The posterior distribution feeds a separate long-only max-Sharpe or
+  mean-CVaR allocator. Allocation is a research choice, not part of EP.
 
 LIMITATIONS:
   Generic nonlinear scenario features and expectation bounds are supported.
-  Dedicated constructors and validation are still needed for every higher-
-  level statistic (quantiles, copulas, covariance/correlation stress, etc.).
+  Helpers cover quantile, ranking, volatility, correlation-moment, and tail-
+  mass views; full parametric copula/marginal fitting remains unimplemented.
   The method is not inherently a crash filter or return predictor.
 
 TIMING:
