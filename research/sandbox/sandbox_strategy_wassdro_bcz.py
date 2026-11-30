@@ -90,9 +90,14 @@ TAA_PRICES = os.path.join(DATA, "wassdro_bcz_prices.csv")
 
 WASSDRO_BCZ_MODE_REGISTRY = {
     "bcz_l2_control": {
-        "label": "BCZ Theorem 1 control (delta=0)",
+        "label": "BCZ delta=0 control (2% annual return floor)",
         "tickers": {"universe": ["SPY", "EFA", "EEM", "VNQ", "GLD", "DBC", "TLT", "IEF"]},
         "params": {"lookback_months": 120, "delta": 0.0, "alpha_bar": 0.02},
+    },
+    "bcz_l2_target10_control": {
+        "label": "Classical minimum-variance control (10% annual target)",
+        "tickers": {"universe": ["SPY", "EFA", "EEM", "VNQ", "GLD", "DBC", "TLT", "IEF"]},
+        "params": {"lookback_months": 120, "delta": 0.0, "alpha_bar": 0.10},
     },
     "bcz_l2_delta_1e4": {
         "label": "BCZ Theorem 1, p=2, delta=1e-4",
