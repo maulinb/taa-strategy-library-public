@@ -40,6 +40,7 @@ jobs:
           path: |
             data/wassdro_bcz_prices.csv
             data/wassdro_bcz_validation.csv
+            data/wassdro_bcz_temporal_stability.csv
             data/wassdro_bcz_calibration.csv
             data/wassdro_bcz_failures.csv
           if-no-files-found: warn
