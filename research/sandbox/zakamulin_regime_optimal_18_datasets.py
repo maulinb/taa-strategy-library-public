@@ -301,6 +301,28 @@ def annualized_sharpe(
     )
 
 
+def per_asset_sharpe_ratios(
+    positions: dict[str, pd.DataFrame],
+    asset_excess_returns: pd.DataFrame,
+    risk_free: pd.Series,
+    oos_start: str = OOS_START,
+    oos_end: str = OOS_END,
+) -> pd.DataFrame:
+    """Diagnostic: compute each constituent asset's strategy Sharpe separately."""
+    rf = risk_free.reindex(asset_excess_returns.index)
+    rows = {}
+    for name, decision_positions in positions.items():
+        asset_excess = decision_positions.shift(1) * asset_excess_returns
+        asset_total = asset_excess.add(rf, axis=0)
+        asset_excess = asset_excess.loc[oos_start:oos_end]
+        asset_total = asset_total.loc[oos_start:oos_end]
+        rows[name] = {
+            asset: annualized_sharpe(asset_excess[asset], asset_total[asset])
+            for asset in asset_excess.columns
+        }
+    return pd.DataFrame(rows).T.T.rename_axis("asset")
+
+
 def backtest_dataset(
     dataset: str,
     total_returns: pd.DataFrame,
@@ -345,6 +367,8 @@ def backtest_dataset(
         name: annualized_sharpe(strategy_returns[name], strategy_total_returns[name])
         for name in STRATEGIES
     }
+    asset_sharpes = per_asset_sharpe_ratios(positions, excess, rf)
+    asset_average_sharpes = asset_sharpes.mean(axis=0)
     paper = PAPER_TABLE8[dataset]
     result: dict[str, float | int | str] = {
         "dataset": dataset,
@@ -362,6 +386,10 @@ def backtest_dataset(
         "paper_DSM_4state_sharpe": paper[3],
         "paper_OPT_4state_sharpe": paper[4],
         "paper_DIF_4state_sharpe": paper[5],
+        "asset_average_TSM_2state_sharpe": float(asset_average_sharpes["TSM_2state"]),
+        "asset_average_OPT_2state_sharpe": float(asset_average_sharpes["OPT_2state"]),
+        "asset_average_DSM_4state_sharpe": float(asset_average_sharpes["DSM_4state"]),
+        "asset_average_OPT_4state_sharpe": float(asset_average_sharpes["OPT_4state"]),
     }
     for metric in (
         "TSM_2state",
@@ -381,6 +409,7 @@ def backtest_dataset(
         "opt_4state_counts": counts4,
         "dsm_coefficients": dsm_alpha,
         "dsm_state_counts": dsm_counts,
+        "individual_asset_sharpes": asset_sharpes,
     }
     return result, diagnostics, strategy_returns
 
@@ -415,6 +444,9 @@ def run_all_datasets() -> tuple[
     for actual, published in metric_pairs:
         average[actual] = float(dataset_results[actual].mean())
         average[published] = PAPER_AVERAGE[actual.replace("_sharpe", "")]
+    for metric in ("TSM_2state", "OPT_2state", "DSM_4state", "OPT_4state"):
+        column = f"asset_average_{metric}_sharpe"
+        average[column] = float(dataset_results[column].mean())
     summary = pd.DataFrame([average])
     return dataset_results, summary, diagnostics, returns
 
