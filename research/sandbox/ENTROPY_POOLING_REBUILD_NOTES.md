@@ -58,7 +58,7 @@ The strategy inherits repository `Algo.run()`. Its `weights()` override writes t
 ## Remaining work
 
 1. Add explicit per-month diagnostics for view feasibility and posterior KL / concentration in the historical report.
-2. Review the new pre-2020 / 2020–21 / 2022 / 2023–26 results and add crisis-specific attribution.
+2. Add crisis-specific attribution (e.g. COVID selloff, 2022 inflation/rates shock) to explain the drawdown differences.
 3. Add a Monte Carlo convergence comparison between the discrete dual solver and the analytical Gaussian-prior formulas.
 4. Stress extreme/infeasible views and large J, including runtime and numerical conditioning.
 5. Only consider promotion if view improvements persist out of sample and after costs. No claim is made that entropy pooling itself predicts returns or protects against crashes.
