@@ -176,6 +176,19 @@ def main() -> None:
         for strength in (0.05, 0.10, 0.20)
         for confidence in (0.25, 0.50, 1.00)
     ]
+    sensitivity_specs.extend(
+        [
+            (
+                f"EP_prior_mean_cvar_lambda_{risk_aversion:.2f}",
+                lambda risk_aversion=risk_aversion: EntropyPooling(
+                    mode="ep_prior",
+                    allocator="mean_cvar",
+                    risk_aversion=risk_aversion,
+                ),
+            )
+            for risk_aversion in (0.25, 0.50, 2.00)
+        ]
+    )
     runs = []
     for fee_bps in (0.0, 10.0):
         for name, factory in core_specs:
