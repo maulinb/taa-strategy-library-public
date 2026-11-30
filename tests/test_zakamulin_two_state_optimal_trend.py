@@ -318,6 +318,7 @@ def test_pagan_sossounov_calibration_uses_supplied_price_only_index():
     ).all()
     assert summary["number_of_states"].sum() == len(expected_durations)
     assert summary["mean_duration"].notna().all()
+    assert summary["price_only_observed_return_months"].gt(0).all()
 
 
 def test_price_only_dating_keeps_phase_ids_unique_across_return_panel_gaps():
