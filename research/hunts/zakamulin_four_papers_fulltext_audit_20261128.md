@@ -224,3 +224,8 @@ Implemented from equations in the paper: NB(q) duration MLE, expanded-state Mark
 **Not yet empirically replicated:** no Pagan–Sossounov turning-point implementation or validated 1875–1974 monthly source panel has been connected. Do not claim Table 3/4 reproduction or production readiness. There is also a source-text discrepancy: Table 2 minimum durations are 4/5 months while Table 3 reports NB shapes through q=6; the code respects standard NB support and records this issue rather than inventing likelihoods. The paper's reported Table 3 q=4 estimates (p=0.143 bull, p=0.192 bear) remain the first target for validation.
 
 Next: verify the NB(q) parameterization against the complete PDF, reproduce the paper's turning points and duration MLE, then compare NB(4) weights and international-market Sharpe results against Table 4. The empirical design uses US-fitted weights from Jan 1875–Dec 1974, US OOS Jan 1975–Dec 2020, and full available samples for 15 non-US markets; compare with 12-month momentum, 10-month SMA, and buy-and-hold.
+
+
+### 4217513 theory-engine follow-through
+
+Added an end-to-end `fit_semi_markov_optimal_weights` wrapper that fits bull/bear NB durations separately, derives per-substate transition probabilities, computes 100 autocorrelations/AR coefficients, and returns normalized 30-lag weights. Added a wrapper-level synthetic test and a guard/test requiring positive Markov persistence for the closed-form EMA solution. Latest code/test commits: `fee9fb4`, `561c6d0`. GitHub Actions test execution is not confirmed in this session; these tests are committed but should be run in the repository CI before empirical use.
