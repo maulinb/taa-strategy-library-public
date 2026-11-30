@@ -21,18 +21,27 @@ VAMS_REGISTRY = {
         "momentum_months": 6,
         "trend_months": 10,
         "volatility_days": 126,
+        "risk_adjusted_momentum_threshold": 0.5,
     }
 }
 
 
-def classify_vams_state(momentum, annualized_vol, above_trend):
-    """Return the independent Bullish/Neutral/Bearish proxy state."""
-    if not np.isfinite(momentum) or not np.isfinite(annualized_vol) or annualized_vol <= 0:
+def classify_vams_state(
+    momentum, annualized_vol, above_trend, threshold=0.5
+):
+    """Classify volatility-adjusted momentum using an explicit proxy threshold."""
+    if (
+        not np.isfinite(momentum)
+        or not np.isfinite(annualized_vol)
+        or annualized_vol <= 0
+    ):
         return None
+    if not np.isfinite(threshold) or threshold <= 0:
+        raise ValueError("risk-adjusted momentum threshold must be positive")
     score = momentum / annualized_vol
-    if score > 0 and above_trend:
+    if score >= threshold and above_trend:
         return "BULLISH"
-    if score < 0 and not above_trend:
+    if score <= -threshold and not above_trend:
         return "BEARISH"
     return "NEUTRAL"
 
@@ -66,6 +75,9 @@ class VAMSIndependentProxy(Algo):
         self.momentum_months = int(cfg.get("momentum_months", 6))
         self.trend_months = int(cfg.get("trend_months", 10))
         self.volatility_days = int(cfg.get("volatility_days", 126))
+        self.score_threshold = float(
+            cfg.get("risk_adjusted_momentum_threshold", 0.5)
+        )
         if set(self.risk_assets) != set(self.base_weights):
             raise ValueError("Every VAMS risk asset must have exactly one base weight")
         if sum(self.base_weights.values()) > 1.0 + 1e-12:
@@ -85,7 +97,12 @@ class VAMSIndependentProxy(Algo):
         if len(returns) < min(63, self.volatility_days):
             return None
         vol = float(returns.std(ddof=1) * np.sqrt(252))
-        return classify_vams_state(momentum, vol, float(hist.iloc[-1]) > trend)
+        return classify_vams_state(
+            momentum,
+            vol,
+            float(hist.iloc[-1]) > trend,
+            threshold=self.score_threshold,
+        )
 
     def run(self, S):
         S = S.reindex(columns=self.universe).sort_index().ffill()
