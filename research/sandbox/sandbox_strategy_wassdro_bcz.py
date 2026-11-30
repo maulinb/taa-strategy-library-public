@@ -117,6 +117,42 @@ WASSDRO_BCZ_MODE_REGISTRY = {
         "tickers": {"universe": ["SPY", "EFA", "EEM", "VNQ", "GLD", "DBC", "TLT", "IEF"]},
         "params": {"lookback_months": 120, "target_return": 0.10, "confidence": 0.95, "calibrate_rwpi": True},
     },
+    "bcz_l2_rwpi_top3_95": {
+        "label": "BCZ RWPI 95% calibrated, top-3 trailing 12-month momentum universe",
+        "tickers": {"universe": ["SPY", "EFA", "EEM", "VNQ", "GLD", "DBC", "TLT", "IEF"]},
+        "params": {
+            "lookback_months": 120,
+            "target_return": 0.10,
+            "confidence": 0.95,
+            "calibrate_rwpi": True,
+            "momentum_top_n": 3,
+            "momentum_lookback_months": 12,
+        },
+    },
+    "bcz_l2_rwpi_top5_95": {
+        "label": "BCZ RWPI 95% calibrated, top-5 trailing 12-month momentum universe",
+        "tickers": {"universe": ["SPY", "EFA", "EEM", "VNQ", "GLD", "DBC", "TLT", "IEF"]},
+        "params": {
+            "lookback_months": 120,
+            "target_return": 0.10,
+            "confidence": 0.95,
+            "calibrate_rwpi": True,
+            "momentum_top_n": 5,
+            "momentum_lookback_months": 12,
+        },
+    },
+    "bcz_l2_rwpi_top4_6m_95": {
+        "label": "BCZ RWPI 95% calibrated, top-4 trailing 6-month momentum universe",
+        "tickers": {"universe": ["SPY", "EFA", "EEM", "VNQ", "GLD", "DBC", "TLT", "IEF"]},
+        "params": {
+            "lookback_months": 120,
+            "target_return": 0.10,
+            "confidence": 0.95,
+            "calibrate_rwpi": True,
+            "momentum_top_n": 4,
+            "momentum_lookback_months": 6,
+        },
+    },
     "bcz_l2_rwpi_top4_95": {
         "label": "BCZ RWPI 95% calibrated, top-4 trailing 12-month momentum universe",
         "tickers": {"universe": ["SPY", "EFA", "EEM", "VNQ", "GLD", "DBC", "TLT", "IEF"]},
@@ -187,7 +223,8 @@ class WassersteinBCZ(Algo):
 
     def __init__(self, mode, tickers, lookback_months=120, delta=1e-4,
                  alpha_bar=0.02, target_return=0.10, confidence=0.95,
-                 calibrate_rwpi=False, momentum_top_n=None, **kwargs):
+                 calibrate_rwpi=False, momentum_top_n=None,
+                 momentum_lookback_months=12, **kwargs):
         super().__init__(**kwargs)
         self.mode = mode
         self.universe = list(tickers["universe"])
@@ -200,6 +237,7 @@ class WassersteinBCZ(Algo):
         self.momentum_top_n = (
             None if momentum_top_n is None else int(momentum_top_n)
         )
+        self.momentum_lookback_months = int(momentum_lookback_months)
         self.calibration_log = []
         if self.lookback_months < 2:
             raise ValueError("lookback_months must be >= 2")
@@ -213,7 +251,10 @@ class WassersteinBCZ(Algo):
             selected = self.universe
             if self.momentum_top_n is not None:
                 selected = select_top_momentum_assets(
-                    monthly_px[self.universe], i, self.momentum_top_n, 12
+                    monthly_px[self.universe],
+                    i,
+                    self.momentum_top_n,
+                    self.momentum_lookback_months
                 )
                 if len(selected) < self.momentum_top_n:
                     continue
