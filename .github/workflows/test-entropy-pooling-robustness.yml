@@ -1,0 +1,35 @@
+name: Entropy Pooling robustness
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [entropy-pooling-robustness*]
+    paths:
+      - "research/sandbox/sandbox_strategy_entropy_pooling.py"
+      - "research/sandbox/run_entropy_pooling_backtest.py"
+      - "research/sandbox/run_entropy_pooling_robustness.py"
+      - ".github/workflows/test-entropy-pooling-robustness.yml"
+
+jobs:
+  robustness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install research dependencies
+        run: pip install numpy pandas scipy tqdm cvxopt pandas_datareader statsmodels matplotlib tabulate
+      - name: Run focused Entropy Pooling tests
+        run: python -m pytest tests/test_entropy_pooling.py -q
+      - name: Run walk-forward and numerical stress checks
+        run: python -m research.sandbox.run_entropy_pooling_robustness
+      - name: Upload robustness reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: entropy-pooling-robustness
+          path: |
+            research/sandbox/results/entropy_pooling_robustness.md
+            research/sandbox/results/entropy_pooling_walk_forward.csv
+            research/sandbox/results/entropy_pooling_numerical_stress.csv
