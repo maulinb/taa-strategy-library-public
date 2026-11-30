@@ -9,6 +9,7 @@ from research.sandbox.sandbox_strategy_entropy_pooling import (
     correlation_moment_view,
     entropy_pooling,
     entropy_pooling_multiuser,
+    entropy_pooling_view_confidence,
     entropy_pooling_views,
     max_sharpe_weights,
     mean_cvar_weights,
@@ -315,3 +316,27 @@ def test_base_run_executes_entropy_pooling_close_signal_next_session():
     result = algo.run(prices, log_progress=False)
     assert result.B.iloc[0]["SPY"] == pytest.approx(1.0)
     assert result.r.iloc[1] == pytest.approx(1.01)
+
+
+
+def test_per_view_confidence_matches_meucci_subset_probabilities():
+    scenarios = np.array([-0.2, -0.1, 0.0, 0.1, 0.2])
+    view_panel = np.column_stack([scenarios, scenarios**2])
+    prior = np.full(len(scenarios), 1.0 / len(scenarios))
+    lower = np.array([0.05, 0.03])
+    upper = np.array([np.inf, np.inf])
+    posterior, diag = entropy_pooling_view_confidence(
+        prior, view_panel, lower, upper, np.array([0.10, 0.30])
+    )
+    q_second, _ = entropy_pooling_views(
+        view_panel[:, [1]], lower=lower[[1]], upper=upper[[1]]
+    )
+    q_both, _ = entropy_pooling_views(
+        view_panel, lower=lower, upper=upper
+    )
+    expected = 0.70 * prior + 0.20 * q_second + 0.10 * q_both
+    assert diag["subset_confidences"][(0, 1)] == pytest.approx(0.10)
+    assert diag["subset_confidences"][(0,)] == pytest.approx(0.0)
+    assert diag["subset_confidences"][(1,)] == pytest.approx(0.20)
+    assert diag["subset_confidences"][()] == pytest.approx(0.70)
+    assert np.allclose(posterior, expected)
