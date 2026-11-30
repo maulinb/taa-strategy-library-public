@@ -44,9 +44,13 @@ def test_run_contract_and_no_double_shift():
     assert result.B.index.equals(result.X.index)
     assert list(result.B.columns) == algo.investable
     assert np.allclose(result.B.sum(axis=1), 1.0)
-    # AlgoResult normalizes scalar fees to a per-asset Series.
+    # Fees are optional and default to zero.
     assert isinstance(result.fee, pd.Series)
-    assert np.allclose(result.fee.to_numpy(dtype=float), 0.001)
+    assert np.allclose(result.fee.to_numpy(dtype=float), 0.0)
+
+    # A caller can opt into the documented 10 bps one-way assumption.
+    fee_result = HAAQuartet.from_registry("haa_quartet", fee=0.001).run(_panel())
+    assert np.allclose(fee_result.fee.to_numpy(dtype=float), 0.001)
     # The signal-date weights are retained as decisions; the framework
     # performs the single execution shift. The first valid B row is not
     # shifted a second time inside the strategy.
