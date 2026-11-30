@@ -224,6 +224,41 @@ def pool_confidence(prior, full_confidence_posterior, confidence):
     return (1.0 - confidence) * p0 + confidence * p1
 
 
+def entropy_pooling_multiuser(prior, view_sets, confidence_weights):
+    """Pool independent full-confidence user posteriors as in Meucci (2008).
+
+    Each view_sets item is a dict with scenario_views and optional lower/upper
+    bounds. Confidence weights are assigned to each user's posterior; any
+    unallocated confidence remains on the reference prior.
+    """
+    p0 = np.asarray(prior, dtype=float)
+    weights = np.asarray(confidence_weights, dtype=float)
+    if p0.ndim != 1 or np.any(p0 <= 0) or not np.isfinite(p0).all():
+        raise ValueError("prior must be a strictly positive probability vector")
+    p0 = p0 / p0.sum()
+    if weights.shape != (len(view_sets),) or np.any(weights < 0) or not np.isfinite(weights).all():
+        raise ValueError("one nonnegative confidence weight is required per user")
+    if weights.sum() > 1.0 + 1e-12:
+        raise ValueError("user confidence weights cannot sum above one")
+    posterior = (1.0 - weights.sum()) * p0
+    diagnostics = []
+    for view_set, confidence in zip(view_sets, weights):
+        q, diag = entropy_pooling_views(
+            view_set["scenario_views"],
+            prior=p0,
+            lower=view_set.get("lower"),
+            upper=view_set.get("upper"),
+            confidence=1.0,
+        )
+        posterior += confidence * q
+        diagnostics.append(diag)
+    return posterior / posterior.sum(), {
+        "user_diagnostics": diagnostics,
+        "confidence_weights": weights.copy(),
+        "prior_confidence": float(1.0 - weights.sum()),
+    }
+
+
 def posterior_moments(scenarios: np.ndarray, probabilities: np.ndarray):
     x = np.asarray(scenarios, dtype=float)
     p = np.asarray(probabilities, dtype=float)
