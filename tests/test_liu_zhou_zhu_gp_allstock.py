@@ -6,6 +6,8 @@ from research.sandbox.sandbox_strategy_liu_zhou_zhu_gp_allstock import (
     GeneticProgrammingMaxSharpePortfolio,
     paper_allstock_generation_grid,
     select_allstock_validation_config,
+    covariance_implied_expected_returns,
+    paper_implied_return_lookbacks,
 )
 from research.sandbox.sandbox_strategy_liu_zhou_zhu_gp_sharpe import GPConfig
 
@@ -110,3 +112,63 @@ def test_allstock_weights_align_to_shuffled_input_index():
     assert weights.index.equals(panel.index)
     gross = weights.groupby(panel["date"]).apply(lambda x: x.abs().sum())
     np.testing.assert_allclose(gross.to_numpy(), 0.5, atol=1e-10)
+
+
+
+def test_covariance_implied_expected_returns_matches_sigma_times_weights():
+    rng = np.random.default_rng(91)
+    dates = pd.bdate_range("2022-01-03", periods=80)
+    daily = pd.DataFrame(
+        rng.normal(0.0002, 0.01, size=(80, 3)),
+        index=dates,
+        columns=["A", "B", "C"],
+    )
+    formation_date = dates[-1]
+    weights = pd.DataFrame({
+        "date": [formation_date] * 3,
+        "asset": ["A", "B", "C"],
+        "weight": [0.5, -0.3, 0.2],
+    })
+    result = covariance_implied_expected_returns(
+        weights, daily, lookback_days=63
+    ).set_index("asset")["implied_expected_return"]
+    expected = daily.tail(63).cov().dot(
+        pd.Series({"A": 0.5, "B": -0.3, "C": 0.2})
+    )
+    np.testing.assert_allclose(result.loc[expected.index], expected.to_numpy())
+
+
+def test_covariance_implied_expected_returns_does_not_use_future_daily_returns():
+    rng = np.random.default_rng(12)
+    dates = pd.bdate_range("2023-01-02", periods=70)
+    daily = pd.DataFrame(rng.normal(0, 0.01, size=(70, 2)), index=dates, columns=["A", "B"])
+    formation_date = dates[-10]
+    weights = pd.DataFrame({
+        "date": [formation_date, formation_date],
+        "asset": ["A", "B"],
+        "weight": [0.6, -0.4],
+    })
+    base = covariance_implied_expected_returns(weights, daily, lookback_days=30)
+    future = pd.DataFrame(
+        100.0,
+        index=pd.bdate_range(dates[-1] + pd.offsets.BDay(1), periods=10),
+        columns=daily.columns,
+    )
+    extended = pd.concat([daily, future])
+    changed = covariance_implied_expected_returns(weights, extended, lookback_days=30)
+    np.testing.assert_allclose(
+        base["implied_expected_return"].to_numpy(),
+        changed["implied_expected_return"].to_numpy(),
+    )
+
+
+def test_covariance_implied_expected_returns_rejects_insufficient_history():
+    dates = pd.bdate_range("2024-01-01", periods=20)
+    daily = pd.DataFrame({"A": np.zeros(20)}, index=dates)
+    weights = pd.DataFrame({"date": [dates[-1]], "asset": ["A"], "weight": [1.0]})
+    with pytest.raises(ValueError, match="insufficient daily history"):
+        covariance_implied_expected_returns(weights, daily, lookback_days=63)
+
+
+def test_paper_implied_return_lookbacks_are_three_six_and_twelve_months():
+    assert paper_implied_return_lookbacks() == (63, 126, 252)
