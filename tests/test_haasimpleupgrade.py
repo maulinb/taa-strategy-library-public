@@ -35,10 +35,10 @@ def _independent_monthly_holdings(prices_m: pd.DataFrame) -> pd.Series:
     13612U gate on TIP/SPY, defensive best of IEF/BIL, else SPY unless
     all four BAA canaries are 13612W-positive, then best of SPY/QQQ/EEM
     by average 3/6/12m momentum. First decision Nov 2013 month-end."""
-    u = sum(prices_m.pct_change(k) for k in (1, 3, 6, 12)) / 4.0
-    w = 12 * prices_m.pct_change(1) + 4 * prices_m.pct_change(3)
-    w = w + 2 * prices_m.pct_change(6) + prices_m.pct_change(12)
-    a = sum(prices_m.pct_change(k) for k in (3, 6, 12)) / 3.0
+    u = sum(prices_m.pct_change(k, fill_method=None) for k in (1, 3, 6, 12)) / 4.0
+    w = 12 * prices_m.pct_change(1, fill_method=None) + 4 * prices_m.pct_change(3, fill_method=None)
+    w = w + 2 * prices_m.pct_change(6, fill_method=None) + prices_m.pct_change(12, fill_method=None)
+    a = sum(prices_m.pct_change(k, fill_method=None) for k in (3, 6, 12)) / 3.0
     holdings = pd.Series(index=prices_m.index, dtype=object)
     for t in prices_m.index:
         if pd.isna(u.loc[t, "TIP"]) or pd.isna(u.loc[t, "SPY"]):
@@ -53,7 +53,18 @@ def _independent_monthly_holdings(prices_m: pd.DataFrame) -> pd.Series:
     return holdings.loc["2013-11-30":]
 
 
+def test_momentum_helpers_do_not_forward_fill_missing_month_ends():
+    prices = pd.DataFrame(
+        {"TIP": [100.0, 102.0, np.nan, 108.0, 110.0]},
+        index=pd.date_range("2020-01-31", periods=5, freq="ME"),
+    )
+    assert pd.isna(hsu._mom_13612u(prices).loc[prices.index[2], "TIP"])
+    assert pd.isna(hsu._mom_13612w(prices).loc[prices.index[2], "TIP"])
+    assert pd.isna(hsu._avg_3612(prices).loc[prices.index[2], "TIP"])
+
+
 def main():
+    test_momentum_helpers_do_not_forward_fill_missing_month_ends()
     # 1. Registry + construction
     assert hasattr(hsu, "MODE_REGISTRY"), "MODE_REGISTRY missing"
     modes = list(hsu.MODE_REGISTRY.keys())
