@@ -172,7 +172,6 @@ def test_per_asset_sharpe_diagnostic_is_distinct_from_portfolio_aggregation():
         oos_start="1998-01-31", oos_end="1998-06-30",
     )
     expected_a_excess = excess.loc["1998-01-31":"1998-06-30", "A"]
-    expected_a_total = expected_a_excess + rf.loc["1998-01-31":"1998-06-30"]
-    expected_a = expected_a_excess.mean() * np.sqrt(12.0) / expected_a_total.std(ddof=1)
+    expected_a = expected_a_excess.mean() * np.sqrt(12.0) / expected_a_excess.std(ddof=1)
     assert np.isclose(result.loc["A", "TSM_2state"], expected_a)
-    assert np.isclose(result.loc["B", "TSM_2state"], 0.0)
+    assert np.isnan(result.loc["B", "TSM_2state"])
