@@ -234,8 +234,8 @@ def markov_ema_parameters(
     Returns ARMA persistence phi, invertible MA coefficient theta, EMA decay
     lambda=theta, and the equivalent SMA average-lag window n=(1+theta)/(1-theta).
     """
-    if alpha <= 0 or beta <= 0 or alpha + beta >= 2:
-        raise ValueError("Invalid Markov transition probabilities")
+    if alpha <= 0 or beta <= 0 or alpha >= 1 or beta >= 1 or alpha + beta >= 1:
+        raise ValueError("Require positive Markov transition probabilities with alpha+beta<1")
     if bull_std <= 0 or bear_std <= 0:
         raise ValueError("State standard deviations must be positive")
     phi = 1.0 - alpha - beta
