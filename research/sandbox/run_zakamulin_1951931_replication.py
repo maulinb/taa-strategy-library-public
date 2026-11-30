@@ -35,7 +35,18 @@ def _month_end_index(frame: pd.DataFrame) -> pd.DataFrame:
     return result.sort_index()
 
 
-def load_monthly_sources() -> tuple[pd.Series, pd.DataFrame, pd.Series, pd.Series]:
+def _monthly_fred_panel(frame: pd.DataFrame) -> pd.DataFrame:
+    """Keep monthly BAA/AAA observations and collapse mixed-frequency FRED rows."""
+    required = ["BAA", "AAA"]
+    missing = [column for column in required if column not in frame.columns]
+    if missing:
+        raise ValueError(f"FRED panel is missing required series: {missing}")
+    monthly = frame.loc[:, required].dropna(how="all").copy()
+    monthly.index = pd.DatetimeIndex(monthly.index).to_period("M").to_timestamp("M")
+    return monthly.groupby(level=0).last().sort_index()
+
+
+def load_monthly_sources() -> tuple[pd.Series, pd.DataFrame, pd.DataFrame, pd.Series]:
     """Load exact French SMB/HML/MOM/size/MKT/YLD and Shiller/FRED predictors."""
     total_path = ensure_cache("french_1951931_size_total_monthly.parquet")
     exdiv_path = ensure_cache("french_1951931_size_exdiv_monthly.parquet")
@@ -70,10 +81,8 @@ def load_monthly_sources() -> tuple[pd.Series, pd.DataFrame, pd.Series, pd.Serie
         12, min_periods=1
     ).sum()
     fred_path = DATA_DIR / "fred_cache.csv"
-    fred = pd.read_csv(fred_path, index_col=0, parse_dates=True).sort_index()
-    fred = _month_end_index(fred)
-    if not {"BAA", "AAA"}.issubset(fred.columns):
-        raise ValueError("fred_cache.csv must contain BAA and AAA for the DEF spread.")
+    fred_raw = pd.read_csv(fred_path, index_col=0, parse_dates=True).sort_index()
+    fred = _monthly_fred_panel(fred_raw)
 
     rf = ff3["RF"].replace([-99.99, -999.0, -99.0], np.nan)
     macro = pd.DataFrame(index=ff3.index)
@@ -249,7 +258,7 @@ def run_replication() -> tuple[
                 "yld_definition": "12-month moving sum of Hi 20 total minus ex-dividend returns",
                 "tbl_definition": "French FF3 one-month RF return proxy for Ibbotson T-bill return",
                 "trm_definition": "Shiller long-term government bond Rate minus French RF; proxy for paper 30-year yield spread",
-                "def_definition": "FRED Moody's BAA minus AAA",
+                "def_definition": "FRED monthly BAA minus AAA; mixed-frequency rows collapsed by month-end",
                 "inf_definition": "Shiller CPI month-over-month percent change",
                 "round_trip_cost_pct": ROUND_TRIP_COST_PCT,
                 "cost_method": "0.5 percentage points on each full S_i-to-S10 or S10-to-S_i switch; no initial entry charge",
