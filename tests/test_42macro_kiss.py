@@ -101,3 +101,47 @@ def test_btc_spot_mode_runs_with_spot_price_column():
     assert list(result.B.columns) == ["VT", "GLDM", "BTC-USD", "USFR"]
     assert np.allclose(result.B.sum(axis=1), 1.0, atol=1e-10)
     assert result.B["BTC-USD"].max() > 0.0
+
+
+DATA_MODULE_PATH = os.path.join(ROOT, "data", "pull_42macro_kiss_macro.py")
+DATA_SPEC = importlib.util.spec_from_file_location("pull_42macro_kiss_macro", DATA_MODULE_PATH)
+DATA_MODULE = importlib.util.module_from_spec(DATA_SPEC)
+DATA_SPEC.loader.exec_module(DATA_MODULE)
+
+
+def test_parse_bea_dbnomics_quarterly_real_gdp():
+    payload = {
+        "series": {
+            "docs": [
+                {
+                    "series_code": "A191RX-Q",
+                    "period": ["2020-Q1", "2020-Q2", "2020-Q3"],
+                    "value": [2182681.0, 2150000.0, 2200000.0],
+                }
+            ]
+        }
+    }
+    result = DATA_MODULE.parse_dbnomics_gdp(__import__("json").dumps(payload))
+    assert list(result.index) == [
+        pd.Timestamp("2020-03-31"),
+        pd.Timestamp("2020-06-30"),
+        pd.Timestamp("2020-09-30"),
+    ]
+    assert result.iloc[0] == 2182681.0
+
+
+def test_parse_bls_seasonally_adjusted_cpi_flat_file():
+    payload = (
+        "series_id year period value footnote_codes\\n"
+        "CUSR0000SA0 2024 M01 308.417\\n"
+        "CUSR0000SA0 2024 M02 309.685\\n"
+        "CUUR0000SA0 2024 M01 308.417\\n"
+        "CUSR0000SA0 2024 M03 310.326\\n"
+    )
+    result = DATA_MODULE.parse_bls_cpi(payload)
+    assert list(result.index) == [
+        pd.Timestamp("2024-01-01"),
+        pd.Timestamp("2024-02-01"),
+        pd.Timestamp("2024-03-01"),
+    ]
+    assert np.allclose(result.to_numpy(), [308.417, 309.685, 310.326])
