@@ -10,7 +10,7 @@ from research.sandbox.prepare_liu_zhou_zhu_gp_crsp_panel import (
 def _daily_crsp(months=64):
     rows = []
     month_starts = pd.date_range("2019-01-01", periods=months, freq="MS")
-    for permno in (10001, 10002, 10003):
+    for permno in (10001, 10002, 10003, 10004):
         for month_idx, month_start in enumerate(month_starts):
             dates = pd.bdate_range(month_start, periods=3)
             for day_idx, date in enumerate(dates):
@@ -26,6 +26,7 @@ def _daily_crsp(months=64):
                     "SHROUT": 1000.0,
                     "EXCHCD": 1,
                     "SHRCD": 12 if permno == 10002 else 10,
+                    "SICCD": 6798 if permno == 10004 else 1234,
                 })
     return pd.DataFrame(rows)
 
@@ -104,3 +105,23 @@ def test_builder_treats_legacy_crsp_negative_return_codes_as_missing():
     assert not (
         pd.to_datetime(panel["date"]).dt.to_period("M") == preceding_month
     ).any()
+
+
+
+def test_crsp_builder_adds_forward_excess_return_using_french_rf_percent():
+    daily = _daily_crsp()
+    rf_dates = pd.date_range("2019-01-01", "2024-04-01", freq="MS")
+    rf = pd.Series(0.25, index=rf_dates)
+    panel = build_liu_zhou_zhu_gp_panel(
+        daily,
+        start_date="2024-01-01",
+        end_date="2024-12-31",
+        ma_windows=(2, 3),
+        risk_free_monthly_percent=rf,
+    )
+    assert not panel.empty
+    assert np.allclose(panel["next_rf"], 0.0025)
+    np.testing.assert_allclose(
+        panel["next_excess_ret"].to_numpy(),
+        panel["next_ret"].to_numpy() - 0.0025,
+    )
