@@ -6,7 +6,6 @@ a claim that the momentum view is part of Meucci's original method.
 """
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 import numpy as np
@@ -109,11 +108,15 @@ def main() -> None:
         ("EP_momentum_max_sharpe", lambda: EntropyPooling(mode="ep_mom")),
         (
             "EP_prior_mean_cvar",
-            lambda: EntropyPooling(mode="ep_prior", allocator="mean_cvar", risk_aversion=1.0),
+            lambda: EntropyPooling(
+                mode="ep_prior", allocator="mean_cvar", risk_aversion=1.0
+            ),
         ),
         (
             "EP_momentum_mean_cvar",
-            lambda: EntropyPooling(mode="ep_mom", allocator="mean_cvar", risk_aversion=1.0),
+            lambda: EntropyPooling(
+                mode="ep_mom", allocator="mean_cvar", risk_aversion=1.0
+            ),
         ),
     ]
     for fee_bps in (0.0, 10.0):
