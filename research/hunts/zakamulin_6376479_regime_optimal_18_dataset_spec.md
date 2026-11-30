@@ -84,3 +84,21 @@ Successful run `46497852539`, commit `3d3626c372daa0cd06dcc425c1c178b9c32ff134`,
 ## Sharpe denominator convention resolved from full text (2026-11-30)
 
 The full-text method defines the 18-dataset strategy return as a weighted **excess-return** stream; its Table 8 Sharpe therefore uses the standard deviation of that excess-return stream. The prior total-return-volatility run (`46497072093`) is retained as a sensitivity only, not the canonical Table 8 replication. Restored excess-return volatility as the primary denominator and retained total-return volatility in separate `*_totalvol_sharpe` diagnostic columns. The per-asset aggregation diagnostic now also uses excess-return volatility. The total-vol variant did not reduce the Table 8 OPT-level gap. Commits: `25a6ad6aebb569efefbb60e338cfc2c460ba36c5`, `4abfb63d37d2b96f4647ef71e68d2583db11165b`, `b86c318ea7ed8bee3ed9a3eb505a89b294bbbdc3`, `40c2a825efb67b27a6f7a30c1f45418c8d68a5ad`.
+
+
+## Final excess-volatility Table 8 and horizon sensitivity (2026-11-30)
+
+Successful run `46499530709`, commit `40c2a825efb67b27a6f7a30c1f45418c8d68a5ad`, artifact `15417111142`; all compile, focused tests, 18 data panels, and OOS steps passed. This is the current canonical Table 8 convention (mean excess return / standard deviation of excess return), with total-return-volatility results retained in parallel sensitivity columns.
+
+| Metric | 1998–2025 replication | Paper Table 8 | Difference |
+|---|---:|---:|---:|
+| TSM 2-state | 0.2123 | 0.2080 | +0.0043 |
+| OPT 2-state | 0.5398 | 0.5060 | +0.0338 |
+| DSM 4-state | 0.5211 | 0.4960 | +0.0251 |
+| OPT 4-state | 0.6548 | 0.6280 | +0.0268 |
+| OPT−TSM 2-state | 0.3276 | 0.2990 | +0.0286 |
+| OPT−DSM 4-state | 0.1337 | 0.1320 | +0.0017 |
+
+The current **excess-volatility** average individual-asset Sharpes are TSM2 0.1576, OPT2 0.4400, DSM4 0.3585, OPT4 0.4618, materially below Table 8; the table is therefore not a simple average of individual-asset Sharpes under this implementation. The total-volatility sensitivity is TSM2 0.2128, OPT2 0.5417, DSM4 0.5228, OPT4 0.6573.
+
+A horizon sensitivity calculated from the saved OOS return streams gives 1998–2024 averages TSM2 0.2144, OPT2 0.5372, DSM4 0.5058, OPT4 0.6425. Ending in 2024 instead of 2025 reduces the 4-state discrepancies but does not resolve OPT2/OPT4 parity. The paper's reported end date remains 2025 per the source specification; this is diagnostic only.
