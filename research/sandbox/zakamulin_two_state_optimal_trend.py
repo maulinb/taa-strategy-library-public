@@ -955,24 +955,29 @@ def estimate_pagan_sossounov_calibration(
                 "paper_annualized_volatility": 0.1627 if state == "bull" else 0.1786,
             }
         )
-        nb_durations = (
-            full_phases.loc[full_phases["state"].eq(state), "duration"]
-            .astype(int).to_numpy()
-        )
-        fitted = fit_negative_binomial_durations(nb_durations)
-        for row in fitted.to_dict("records"):
-            nb_rows.append(
-                {
-                    "state": state,
-                    "nb_fit_scope_start": str(full_phases["start_date"].min().date()),
-                    "nb_fit_scope_end": str(full_phases["end_date"].max().date()),
-                    "nb_fit_number_of_states": int(len(nb_durations)),
-                    "nb_fit_minimum_duration": int(nb_durations.min()),
-                    "nb_fit_mean_duration": float(nb_durations.mean()),
-                    "nb_fit_maximum_duration": int(nb_durations.max()),
-                    **row,
-                }
+        for scope_name, scope_phases in (
+            ("table2_1875_1974", phases),
+            ("full_price_history_1835_1997", full_phases),
+        ):
+            nb_durations = (
+                scope_phases.loc[scope_phases["state"].eq(state), "duration"]
+                .astype(int).to_numpy()
             )
+            fitted = fit_negative_binomial_durations(nb_durations)
+            for row in fitted.to_dict("records"):
+                nb_rows.append(
+                    {
+                        "state": state,
+                        "nb_fit_scope": scope_name,
+                        "nb_fit_scope_start": str(scope_phases["start_date"].min().date()),
+                        "nb_fit_scope_end": str(scope_phases["end_date"].max().date()),
+                        "nb_fit_number_of_states": int(len(nb_durations)),
+                        "nb_fit_minimum_duration": int(nb_durations.min()),
+                        "nb_fit_mean_duration": float(nb_durations.mean()),
+                        "nb_fit_maximum_duration": int(nb_durations.max()),
+                        **row,
+                    }
+                )
     return pd.DataFrame(summary_rows), pd.DataFrame(nb_rows)
 
 
