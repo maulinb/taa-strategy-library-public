@@ -37,6 +37,26 @@ The replication workflow also calculates Campbell–Thompson OOS R-squared relat
 ## Scaled-PCR implementation status
 An expanding grouped S-PCR prototype is now implemented in `expanding_grouped_spcr_combination`. It estimates each MA signal's univariate predictive slope on the training window, scales the centered signal by that slope, extracts the leading within-group PCs, and fits the group forecast. It is explicitly labeled a reconstruction because the paper's high-level scaling description leaves some finite-sample conventions open. The new tests require exact collapse to the univariate combination at MA1 and prove that future target changes cannot alter earlier forecasts. The author-archive comparison script now also compares its 696-month path with `FC_SPCA`; acceptance remains pending that run and review of the resulting path errors.
 
+## Archived forecast-family benchmark
+
+The refreshed author-archive workflow also computes Campbell–Thompson OOS R-squared against the archived historical-average forecast (`FC_HA`) on the identical 696-month target series. The table reports each archived model's best value among MA1/6/12/24/36; it is a descriptive horizon scan, not a newly tuned strategy result.
+
+| Archived forecast path | Best OOS R² | MA ladder |
+|---|---:|---:|
+| LASSO | 0.01111 | MA12 |
+| Elastic Net | 0.01178 | MA12 |
+| Sparse PCR | 0.00990 | MA24 |
+| Neural network 1 | 0.01228 | MA12 |
+| Neural network 2 | 0.01515 | MA12 |
+| Neural network 3 | 0.01772 | MA6 |
+| Neural network 4 | 0.01276 | MA12 |
+| Neural network 5 | 0.00011 | MA12 |
+| Local grouped PLS | 0.00977 | MA24 |
+| Local standardized grouped PCR | 0.00935 | MA24 |
+| Local linear combination | 0.00805 | MA12 |
+
+The neural-network 3 path has the largest best-horizon R² in this comparison, but results vary materially by network and MA ladder. The archive comparison evaluates stored author forecasts; it does **not** independently reproduce LASSO, Elastic Net or neural-network estimation. Those methods remain unimplemented pending source-code inspection and exact expanding-window reconstruction.
+
 ## Limitations
 Neural-network, LASSO/ENet, global-market and economic-utility extensions are not yet implemented. No CAGR/Sharpe is claimed because the paper's core object is a forecast, not a portfolio NAV. A separate investable SPY/cash overlay can be evaluated after forecast replication.
 Sources: https://doi.org/10.1093/rapstu/raaf014 ; https://doi.org/10.7910/DVN/7APSCU
