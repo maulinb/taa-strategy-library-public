@@ -23,7 +23,7 @@ Start with the public FAQ supplied for this research:
 
 Verified public KISS construction rules (checked 2026-11-29): maximum exposure is 60% stocks / 30% gold / 10% Bitcoin; risk-on regimes (GOLDILOCKS/REFLATION) target 60/30/10; INFLATION targets 30/15/5; DEFLATION targets 30/30/5. Bullish/Neutral/Bearish VAMS scales each asset-class target by 100%/50%/0%. Standard default ETFs disclosed in the KISS FAQ are VT, GLDM, FBTC, and USFR.
 
-The exact top-down GRID confirming-market calculation and VAMS formula are not disclosed in these sources. The sandbox candidate therefore uses a separately labeled bottom-up GDP/CPI quadrant proxy and an independent risk-adjusted momentum/trend proxy. It is not an exact KISS replica. GDP uses current-vintage BEA NIPA real GDP (A191RX-Q, via DBnomics) with a conservative three-month lag; CPI uses the BLS seasonally adjusted CPI-U series (CUSR0000SA0) with a one-month lag. FRED is retained as a fallback. Historical GDP revisions remain a limitation; this is not an ALFRED point-in-time reconstruction.
+The exact top-down GRID confirming-market calculation and VAMS formula are not disclosed in these sources. The sandbox candidate therefore uses a separately labeled bottom-up industrial-production/CPI quadrant proxy and an independent risk-adjusted momentum/trend proxy. It is not an exact KISS replica. The reproducible baseline reads the repository's committed FRED panel: INDPRO (industrial production, used explicitly as an activity proxy rather than GDP) and CPIAUCSL (CPI-U), each with a one-month conservative availability lag. The panel contains revised current-vintage observations, not frozen ALFRED vintages; historical revision bias remains a limitation.
 
 Before coding any additional rule attributed to 42 Macro:
 
@@ -219,20 +219,21 @@ Update this tracker as work is completed. Never mark a model implemented, valida
 
 - 2026-11-29: Added a standalone VAMS-style Algo candidate using the disclosed 100%/50%/0% multipliers and an explicitly independent 6-month risk-adjusted momentum / 10-month trend classifier. Added synthetic tests and wired them into the research CI workflow. This is not the proprietary vendor formula; historical performance remains unmeasured.
 
-## 10. First reproducible KISS backtest result (2026-11-29)
+## 10. First reproducible KISS backtest result (updated 2026-11-30)
 
-A successful GitHub Actions run (workflow run 46354079191) completed the BTC spot-history KISS proxy backtest:
+A successful GitHub Actions run (workflow run 46364387235) completed the BTC spot-history KISS proxy backtest:
 
 - Window: 2018-06-26 through 2026-11-27; 2,118 daily observations.
 - Instruments: VT, GLDM, BTC-USD spot (substitute for FBTC), and USFR.
-- Macro inputs: bundled FRED INDPRO as a real-activity proxy (not GDP) and CPIAUCSL; one-month conservative availability lag.
+- Macro inputs: committed `data/fred_cache.csv`, using INDPRO as a real-activity proxy (not GDP) and CPIAUCSL; each series has a one-month conservative availability lag. The builder produced 942 monthly observations from 1948-05-31 through 2026-10-31.
 - Gross: CAGR 11.7301%, max drawdown -9.1475%, Sharpe 1.3158, annualized volatility 8.7386%, ending wealth 2.5449.
 - Net: CAGR 11.2117%, max drawdown -9.6143%, Sharpe 1.2620, annualized volatility 8.7421%, ending wealth 2.4472.
 - Trading cost: 10 bp per dollar of one-way traded notional; average daily turnover 1.8485%, cumulative turnover 39.1505.
 - Caveat: BTC spot is not FBTC ETF performance; the activity/inflation and VAMS signals are independent proxies, not 42 Macro's proprietary formulas. This single historical window is not out-of-sample validation or evidence of vendor replication.
-- Run: https://github.com/maulinb/taa-strategy-library-public/actions/runs/46354079191
+- Validation: all 10 KISS tests, 4 VAMS tests, 4 Risk Matrix tests, 4 Dispersion tests, and 4 Crowding tests passed in the same workflow.
+- Run: https://github.com/maulinb/taa-strategy-library-public/actions/runs/46364387235
 
-- 2026-11-29: First reproducible KISS BTC spot backtest completed in Actions run 46354079191: 11.73% gross / 11.21% net CAGR; -9.15% gross / -9.61% net MaxDD. Recorded full metrics and limitations in §10.
+- 2026-11-30: Re-ran KISS BTC spot backtest successfully in Actions run 46364387235 using the committed INDPRO/CPIAUCSL panel after live macro endpoints timed out. Results: 11.73% gross / 11.21% net CAGR; -9.15% gross / -9.61% net MaxDD. All five 42 Macro module test suites passed.
 
 ## 11. Independent Global Macro Risk Matrix proxy
 
