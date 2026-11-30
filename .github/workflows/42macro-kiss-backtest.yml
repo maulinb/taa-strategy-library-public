@@ -1,0 +1,33 @@
+name: 42 Macro KISS proxy backtest
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "research/sandbox/sandbox_strategy_42macro_kiss.py"
+      - "research/sandbox/run_42macro_kiss_backtest.py"
+      - "data/pull_42macro_kiss_macro.py"
+      - "tests/test_42macro_kiss.py"
+      - ".github/workflows/42macro-kiss-backtest.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install project dependencies
+        run: pip install -r requirements.txt
+      - name: Run synthetic KISS tests
+        run: python -m pytest tests/test_42macro_kiss.py -v
+      - name: Run live ETF-history backtest
+        env:
+          TAA_OFFLINE: "0"
+        run: python research/sandbox/run_42macro_kiss_backtest.py
