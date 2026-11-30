@@ -180,3 +180,22 @@ def test_extract_close_series_from_both_multiindex_layouts():
         raw = pd.DataFrame([10.0, 11.0, 12.0], index=idx, columns=columns)
         result = RUNNER.extract_close_series(raw, "GLDM")
         assert result.tolist() == [10.0, 11.0, 12.0]
+
+
+def test_kiss_vams_proxy_uses_volatility_adjusted_threshold():
+    assert MODULE.classify_vams_proxy(0.10, 0.10, True) == "BULLISH"
+    assert MODULE.classify_vams_proxy(0.10, 0.40, True) == "NEUTRAL"
+    assert MODULE.classify_vams_proxy(-0.10, 0.10, False) == "BEARISH"
+    assert MODULE.classify_vams_proxy(0.10, 0.10, False) == "NEUTRAL"
+
+
+def test_kiss_rejects_invalid_vams_threshold():
+    try:
+        MODULE.KISSIndependentProxy(
+            macro_data=pd.DataFrame({"regime": ["REFLATION"]}),
+            risk_adjusted_momentum_threshold=0.0,
+        )
+    except ValueError as exc:
+        assert "threshold must be positive" in str(exc)
+    else:
+        raise AssertionError("Expected invalid KISS VAMS threshold to be rejected")
