@@ -43,25 +43,22 @@ def _trend_cash_overlay(base_curve, prices, sma_window=200):
 def _cost_metrics_from_weights(
     decision_weights, asset_returns, prices, common_start, common_end, sma_window=None
 ):
-    """Estimate costs using drifted pre-trade weights and scheduled decisions."""
+    """Estimate costs under the library's daily target-weight return convention."""
     universe = list(decision_weights.columns)
     target_weights = decision_weights.reindex(prices.index).ffill().fillna(0.0)
     returns = asset_returns.reindex(prices.index).fillna(0.0)
 
-    trend_switch = pd.Series(False, index=prices.index)
     if sma_window is not None:
         target_weights = target_weights.copy()
         target_weights["BIL"] = 0.0
         trend_signal = prices["SPY"] > prices["SPY"].rolling(
             sma_window, min_periods=sma_window
         ).mean()
-        trend_signal = trend_signal.fillna(False).astype(bool)
-        risk_off = ~trend_signal
+        risk_off = ~trend_signal.fillna(False).astype(bool)
         target_weights.loc[risk_off, universe] = 0.0
         target_weights.loc[risk_off, "BIL"] = 1.0
         returns = returns.copy()
         returns["BIL"] = prices["BIL"].pct_change(fill_method=None).fillna(0.0)
-        trend_switch = trend_signal.ne(trend_signal.shift(1).fillna(False))
 
     held_weights = target_weights.shift(1).fillna(0.0)
     gross_returns = (held_weights * returns).sum(axis=1)
@@ -75,18 +72,11 @@ def _cost_metrics_from_weights(
         + (target_cash - pretrade_cash).abs()
     )
 
-    month_end_dates = prices.groupby(prices.index.to_period("M")).tail(1).index
-    decision_mask = pd.Series(prices.index.isin(month_end_dates), index=prices.index)
-    if sma_window is not None:
-        decision_mask |= trend_switch
-    turnover = turnover.where(decision_mask, 0.0)
-    cost_turnover = turnover.shift(1).fillna(0.0)
-
     years = max((common_end - common_start).days / 365.25, 1e-9)
     annual_turnover = float(turnover.loc[common_start:common_end].sum() / years)
     metrics = {"annual_one_way_turnover": annual_turnover}
     for cost_bps in (5, 10, 20):
-        net_returns = gross_returns - (cost_bps / 10000.0) * cost_turnover
+        net_returns = gross_returns - (cost_bps / 10000.0) * turnover
         net_equity = (1.0 + net_returns).cumprod()
         stats = perf_stats(net_equity.loc[common_start:common_end])
         metrics[f"CAGR_{cost_bps}bp"] = stats["CAGR"]
