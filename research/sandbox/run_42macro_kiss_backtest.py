@@ -170,6 +170,36 @@ def main():
                 f"{metrics(variant_net, variant_wealth)} "
                 f"avg_turnover={variant_turnover.mean():.6f}"
             )
+            # Chronological holdout-style diagnostics. These are descriptive
+            # subperiods, not a parameter-training/test protocol: no parameters
+            # are selected from either segment for the other.
+            for period_name, period_mask in (
+                ("2018_2022", variant_net.index <= "2022-12-31"),
+                ("2023_2026", variant_net.index >= "2023-01-01"),
+            ):
+                period_returns = variant_net.loc[period_mask]
+                if len(period_returns) < 2:
+                    continue
+                period_wealth = (1.0 + period_returns).cumprod()
+                period_years = (
+                    period_returns.index[-1] - period_returns.index[0]
+                ).days / 365.25
+                period_vol = period_returns.std(ddof=1) * np.sqrt(252.0)
+                period_sharpe = (
+                    period_returns.mean() / period_returns.std(ddof=1) * np.sqrt(252.0)
+                    if period_returns.std(ddof=1) else np.nan
+                )
+                period_dd = (period_wealth / period_wealth.cummax() - 1.0).min()
+                period_cagr = (
+                    period_wealth.iloc[-1] ** (1.0 / period_years) - 1.0
+                    if period_years > 0 else np.nan
+                )
+                print(
+                    f"SUBPERIOD_{period_name}_mom{momentum_months}_trend{trend_months}="
+                    f"CAGR:{period_cagr:.6f},MaxDD:{period_dd:.6f},"
+                    f"Sharpe:{period_sharpe:.6f},Vol:{period_vol:.6f},"
+                    f"n:{len(period_returns)}"
+                )
 
     # Buy-and-hold benchmarks on the exact same common-history dates.
     aligned_returns = asset_returns.reindex(gross_daily.index).fillna(0.0)
