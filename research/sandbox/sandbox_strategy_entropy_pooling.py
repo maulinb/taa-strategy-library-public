@@ -214,7 +214,6 @@ def pool_confidence(prior, full_confidence_posterior, confidence):
     return (1.0 - confidence) * p0 + confidence * p1
 
 
-
 def quantile_threshold_view(values, threshold, *, quantile=0.5, direction="above"):
     """Encode a posterior quantile-vs-threshold statement as a mass view.
 
@@ -242,7 +241,6 @@ def ranking_view(values_left, values_right):
     if left.shape != right.shape or left.ndim != 1 or not np.isfinite(left).all() or not np.isfinite(right).all():
         raise ValueError("ranking views require finite, matching scenario vectors")
     return left - right, 0.0, np.inf
-
 
 
 def volatility_moment_view(
@@ -355,7 +353,6 @@ def entropy_pooling_multiuser(prior, view_sets, confidence_weights):
     }
 
 
-
 def normal_linear_mean_posterior(mean, covariance, view_matrix, target_mean):
     """Meucci's closed-form normal-prior posterior for linear mean views.
 
@@ -384,7 +381,6 @@ def normal_linear_mean_posterior(mean, covariance, view_matrix, target_mean):
     projected_cov = q @ sigma @ q.T
     adjustment = sigma @ q.T @ np.linalg.solve(projected_cov, target - q @ mu)
     return mu + adjustment, sigma.copy()
-
 
 
 def normal_linear_covariance_posterior(covariance, view_matrix, target_covariance):
@@ -485,8 +481,6 @@ def max_sharpe_weights(
     return w
 
 
-
-
 def entropy_pooling_view_confidence(
     prior,
     scenario_views,
@@ -555,7 +549,6 @@ def entropy_pooling_view_confidence(
         "subset_diagnostics": subset_diagnostics,
         "success": True,
     }
-
 
 
 def entropy_pooling_multiuser_view_confidence(prior, user_view_sets, *, max_views=10):
