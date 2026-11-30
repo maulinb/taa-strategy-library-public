@@ -1,59 +1,29 @@
-"""Meucci (2008/2010) Entropy Pooling — sandbox implementation.
+"""Meucci (2008) Fully Flexible Views / Entropy Pooling — sandbox.
 
-SOURCE:
-  Attilio Meucci, "Fully Flexible Views: Theory and Practice" (2008),
-  and "The Black-Litterman Approach: Original Model and Extensions"
-  / "Theory and Practice of Portfolio Allocation with Flexible Views"
-  (2010-era entropy-pooling framework). Entropy pooling changes scenario
-  probabilities by the minimum-KL adjustment needed to satisfy investor
-  views, then computes portfolio moments from the posterior scenarios.
-  This is a transparent discrete-scenario implementation, not a claim to
-  reproduce every feature of Meucci's full flexible-view framework.
+PAPER METHOD:
+  Keep the joint scenario panel fixed and change only its probabilities.
+  The full-confidence posterior minimizes discrete KL divergence from the
+  prior subject to lower/upper bounds on arbitrary scenario-view functions.
+  The dual optimizer has dimension proportional to the number of active
+  views, not the number of scenarios. Confidence and multiple-user opinions
+  are combined by probability pooling.
 
-ALGORITHM INTUITION:
-  Start with equally weighted historical monthly return scenarios. In
-  ep_prior, leave their probabilities unchanged. In ep_mom, impose one
-  inequality view: the posterior expected return of the cross-sectional
-  12-minus-1 momentum spread must be positive. Choose the posterior
-  probabilities closest to the prior in relative-entropy (KL) distance,
-  subject to that view. Estimate posterior mean/covariance and choose a
-  long-only, fully-invested maximum-Sharpe portfolio.
+STRATEGY WRAPPER:
+  ep_prior is the no-view control. ep_mom is an illustrative, researcher-
+  specified 12-minus-1 momentum view; Meucci does not prescribe momentum.
+  Posterior moments are passed to a separate long-only max-Sharpe allocator.
+  That allocator is a research choice, not part of entropy pooling itself.
 
-WHEN IT WORKS:
-  The view can help when cross-sectional momentum contains information
-  about the next holding period and the scenario sample is representative.
+LIMITATIONS:
+  Generic nonlinear scenario features and expectation bounds are supported.
+  Dedicated constructors and validation are still needed for every higher-
+  level statistic (quantiles, copulas, covariance/correlation stress, etc.).
+  The method is not inherently a crash filter or return predictor.
 
-WHEN IT DOESN'T:
-  A wrong or unstable momentum view can distort the scenario distribution;
-  small scenario sets and highly correlated assets make portfolio moments
-  noisy. Entropy pooling does not create predictive information by itself.
-
-PAPER-UNIQUE ITEMS:
-  - Posterior probabilities solve min_p sum_i p_i log(p_i/p0_i).
-  - Scenario probabilities are nonnegative and sum to one.
-  - ep_mom imposes a one-sided inequality view; ep_prior is the no-view
-    control and must reproduce the prior scenario moments.
-  - The max-Sharpe portfolio is a separate downstream step, not part of
-    the entropy-pooling optimization.
-  - Monthly decisions use only prices available at the month-end close;
-    resulting weights apply from the next trading day.
-
-DRAWDOWN ANATOMY:
-  Not yet empirically validated. Entropy pooling is an estimator, not a
-  crash filter; the long-only portfolio can remain fully invested during
-  correlated market selloffs. Do not interpret this as downside protection.
-
-WHERE TO FIND RESULTS:
-  Run tests/test_entropy_pooling.py for deterministic math and
-  timing tests. Backtest modes through the repository's standard runner;
-  results are not claimed until that runner has been executed on the full
-  historical price panel.
-
-MAINTENANCE NOTE:
-  Preserve the prior-vs-posterior separation and the causal month-end
-  timing. Do not silently convert the inequality momentum view to an
-  equality view, and do not describe the max-Sharpe stage as Meucci's
-  entropy-pooling algorithm.
+TIMING:
+  Decisions are formed from actual month-end closes; weights take effect on
+  the next trading day through the repository Algo execution convention.
+  See research/sandbox/ENTROPY_POOLING_REBUILD_NOTES.md for scope and tests.
 """
 
 from __future__ import annotations
