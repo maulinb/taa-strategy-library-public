@@ -74,3 +74,31 @@ def test_missing_return_for_zero_weight_asset_does_not_break_turnover():
     )
     turnover = drift_aware_one_way_turnover(target, relatives)
     assert np.isclose(turnover.iloc[1], 0.0)
+
+
+def test_lagged_portfolio_returns_fail_on_missing_held_asset_but_ignore_zero_weight_nan():
+    from research.sandbox.zakamulin_7318318_cost_validation import lagged_portfolio_total_returns
+    index = pd.date_range("2020-01-31", periods=2, freq="ME")
+    target = pd.DataFrame(
+        [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+        index=index, columns=["A", "B", "CASH"],
+    )
+    relatives = pd.DataFrame(
+        [[1.0, 1.0, 1.0], [1.1, np.nan, 1.0]],
+        index=index, columns=target.columns,
+    )
+    result = lagged_portfolio_total_returns(target, relatives)
+    assert np.isclose(result.iloc[1], 0.10)
+    relatives.loc[index[1], "A"] = np.nan
+    try:
+        lagged_portfolio_total_returns(target, relatives)
+    except ValueError as exc:
+        assert "held assets" in str(exc)
+    else:
+        raise AssertionError("Missing held-asset return must fail closed")
+
+
+def test_period_windows_include_full_oos_and_decade_slices():
+    from research.sandbox.zakamulin_7318318_cost_validation import PERIOD_WINDOWS
+    assert set(PERIOD_WINDOWS) == {"full_oos", "1990s", "2000s", "2010s", "2020s"}
+    assert PERIOD_WINDOWS["2000s"] == ("2000-01-01", "2009-12-31")
