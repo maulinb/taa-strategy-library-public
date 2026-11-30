@@ -719,7 +719,7 @@ def load_us_monthly_price_index() -> pd.Series:
 
     The Schwert portion is local-only and is never uploaded by CI. The NBER
     series is the Cowles/S&P monthly index through 1956; Shiller P extends the
-    S&P price-only series through the paper's 1974 calibration endpoint.
+    S&P price-only series through the paper's 1997 source endpoint.
     """
     from data.ensure_cache import ensure_cache
 
@@ -733,7 +733,7 @@ def load_us_monthly_price_index() -> pd.Series:
     expected = pd.date_range("1835-01-31", "1997-05-31", freq="ME")
     if not price.index.equals(expected) or price.index.has_duplicates or (price <= 0.0).any():
         raise ValueError("Composite P&S price index is incomplete, duplicated, or nonpositive.")
-    price.attrs["source"] = "Schwert 1835-1870 + NBER 1871-1956 + Shiller P 1957-1974"
+    price.attrs["source"] = "Schwert 1835-1870 + NBER 1871-1956 + Shiller P 1957-1997"
     return price
 
 
