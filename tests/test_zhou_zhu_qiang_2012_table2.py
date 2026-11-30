@@ -52,5 +52,34 @@ class TestZhou2012Table2Diagnostics(unittest.TestCase):
             conditional_return_statistics(returns, signal)
 
 
+    def test_unconditional_statistics_use_same_lagged_signal_sample(self):
+        dates = pd.bdate_range("1926-01-02", periods=12)
+        returns = pd.Series(
+            [0.01, -0.02, 0.03, 0.04, -0.01, 0.02, 0.015, -0.005, 0.025, 0.01, -0.015, 0.02],
+            index=dates,
+        )
+        signal = pd.Series(
+            [1.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0],
+            index=dates,
+        )
+        result = conditional_return_statistics(returns, signal)
+        paired = pd.DataFrame({"r": returns, "s": signal.shift(1)}).dropna()
+        self.assertEqual(
+            result.loc["all", "observations"],
+            result.loc["buy", "observations"] + result.loc["sell", "observations"],
+        )
+        self.assertAlmostEqual(
+            result.loc["all", "mean_ann_pct"],
+            paired["r"].mean() * 252.0 * 100.0,
+        )
+        self.assertAlmostEqual(
+            result.loc["all", "std_ann_pct"],
+            paired["r"].std(ddof=1) * np.sqrt(252.0) * 100.0,
+        )
+        self.assertAlmostEqual(
+            result.loc["buy", "fraction"] + result.loc["sell", "fraction"],
+            1.0,
+        )
+
 if __name__ == "__main__":
     unittest.main()
