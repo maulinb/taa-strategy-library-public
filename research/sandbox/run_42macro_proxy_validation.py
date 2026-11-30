@@ -77,14 +77,8 @@ def evaluate(name, algo, prices, risky_assets, cash="USFR"):
         period_daily = daily.loc[mask]
         period_turnover = turnover.loc[period_daily.index]
         if len(period_daily) > 1:
-            print(
-                f"SUBPERIOD_{period_name}_GROSS="
-                f"{summarize(period_daily, period_turnover, fee_bps=0.0)}"
-            )
-            print(
-                f"SUBPERIOD_{period_name}_NET="
-                f"{summarize(period_daily, period_turnover, fee_bps=FEE_BPS)}"
-            )
+            print(f"SUBPERIOD_{period_name}_GROSS={summarize(period_daily, period_turnover, fee_bps=0.0)}")
+            print(f"SUBPERIOD_{period_name}_NET={summarize(period_daily, period_turnover, fee_bps=FEE_BPS)}")
     active_days = int((result.B.diff().abs().sum(axis=1) > 1e-10).sum())
     print(
         "EXPOSURE="
@@ -96,10 +90,7 @@ def evaluate(name, algo, prices, risky_assets, cash="USFR"):
     # Same-universe equal-weight risky benchmark and cash benchmark.
     ew_daily = returns[risky_assets].mean(axis=1)
     ew_turnover = pd.Series(0.0, index=ew_daily.index)
-    print(
-        "BENCHMARK_DAILY_REBALANCED_EQUAL_WEIGHT_RISKY_ZERO_COST="
-        f"{summarize(ew_daily, ew_turnover, 0.0)}"
-    )
+    print(f"BENCHMARK_DAILY_REBALANCED_EQUAL_WEIGHT_RISKY_ZERO_COST={summarize(ew_daily, ew_turnover, 0.0)}")
     print(f"BENCHMARK_CASH={summarize(returns[cash], ew_turnover, 0.0)}")
     return net_metrics
 
@@ -118,7 +109,9 @@ def threshold_sensitivity(name, factory, prices, thresholds=(0.25, 0.5, 0.75, 1.
         net = summarize(daily, turnover, fee_bps=FEE_BPS)
         early = daily.index <= "2022-12-31"
         late = daily.index >= "2023-01-01"
-        early_metrics = summarize(daily.loc[early], turnover.loc[daily.index[early]], FEE_BPS) if early.sum() > 1 else {}
+        early_metrics = (
+            summarize(daily.loc[early], turnover.loc[daily.index[early]], FEE_BPS) if early.sum() > 1 else {}
+        )
         late_metrics = summarize(daily.loc[late], turnover.loc[daily.index[late]], FEE_BPS) if late.sum() > 1 else {}
         print(
             f"THRESHOLD_RESULT={name};threshold={threshold:.2f};"
@@ -133,14 +126,10 @@ def threshold_sensitivity(name, factory, prices, thresholds=(0.25, 0.5, 0.75, 1.
 
 def confirmation_sensitivity(prices, confirmation_days=(1, 3, 5)):
     """Measure Risk Matrix turnover/performance under state-persistence filters."""
-    subset = prices[
-        ["VT", "GLDM", "BTC-USD", "USFR", "HYG", "DBC", "TLT", "UUP", "VIXY"]
-    ]
+    subset = prices[["VT", "GLDM", "BTC-USD", "USFR", "HYG", "DBC", "TLT", "UUP", "VIXY"]]
     print(f"RISK_MATRIX_CONFIRMATION_GRID={list(confirmation_days)}; fee_bps={FEE_BPS:g}")
     for days in confirmation_days:
-        result = GlobalMacroRiskMatrixProxy.from_registry(
-            state_confirmation_days=days
-        ).run(subset)
+        result = GlobalMacroRiskMatrixProxy.from_registry(state_confirmation_days=days).run(subset)
         weights = result.B.shift(1).fillna(0.0).reindex(result.X.index)
         returns = result.X.fillna(1.0) - 1.0
         daily = (weights * returns).sum(axis=1)
@@ -172,24 +161,15 @@ def kiss_risk_matrix_blend_sensitivity(prices):
         )
     macro = pd.read_csv(macro_path, index_col=0, parse_dates=True)
     kiss_prices = prices[["VT", "GLDM", "BTC-USD", "USFR"]]
-    matrix_prices = prices[
-        ["VT", "GLDM", "BTC-USD", "USFR", "HYG", "DBC", "TLT", "UUP", "VIXY"]
-    ]
-    kiss_result = KISSIndependentProxy.from_registry(
-        "kiss_btc_proxy", macro_data=macro
-    ).run(kiss_prices)
-    matrix_result = GlobalMacroRiskMatrixProxy.from_registry(
-        state_confirmation_days=3
-    ).run(matrix_prices)
+    matrix_prices = prices[["VT", "GLDM", "BTC-USD", "USFR", "HYG", "DBC", "TLT", "UUP", "VIXY"]]
+    kiss_result = KISSIndependentProxy.from_registry("kiss_btc_proxy", macro_data=macro).run(kiss_prices)
+    matrix_result = GlobalMacroRiskMatrixProxy.from_registry(state_confirmation_days=3).run(matrix_prices)
     matrix_weights = matrix_result.B.reindex(columns=kiss_result.B.columns).fillna(0.0)
     matrix_weights = matrix_weights.reindex(kiss_result.B.index).fillna(0.0)
     asset_returns = kiss_result.X.fillna(1.0) - 1.0
     print("KISS_RISK_MATRIX_BLEND_GRID=KISS_share[0.25,0.50,0.75];RiskMatrix_confirmation=3d")
     for kiss_share in (0.25, 0.50, 0.75):
-        blend_weights = (
-            kiss_share * kiss_result.B
-            + (1.0 - kiss_share) * matrix_weights
-        )
+        blend_weights = kiss_share * kiss_result.B + (1.0 - kiss_share) * matrix_weights
         held_weights = blend_weights.shift(1).fillna(0.0)
         daily = (held_weights * asset_returns).sum(axis=1)
         turnover = blend_weights.diff().abs().sum(axis=1).fillna(0.0)
@@ -206,14 +186,8 @@ def kiss_risk_matrix_blend_sensitivity(prices):
 
 def main():
     prices = download_prices()
-    print(
-        "VALIDATION=independent 42 Macro proxy models; "
-        "close signal / next-session holdings"
-    )
-    print(
-        f"PRICE_PANEL={prices.index[0].date()} to "
-        f"{prices.index[-1].date()}, n={len(prices)}"
-    )
+    print("VALIDATION=independent 42 Macro proxy models; close signal / next-session holdings")
+    print(f"PRICE_PANEL={prices.index[0].date()} to {prices.index[-1].date()}, n={len(prices)}")
     evaluate(
         "VAMS independent proxy",
         VAMSIndependentProxy.from_registry(),
@@ -223,9 +197,7 @@ def main():
     evaluate(
         "Global Macro Risk Matrix independent proxy",
         GlobalMacroRiskMatrixProxy.from_registry(),
-        prices[
-            ["VT", "GLDM", "BTC-USD", "USFR", "HYG", "DBC", "TLT", "UUP", "VIXY"]
-        ],
+        prices[["VT", "GLDM", "BTC-USD", "USFR", "HYG", "DBC", "TLT", "UUP", "VIXY"]],
         ["VT", "GLDM", "BTC-USD"],
     )
     evaluate(
@@ -246,19 +218,13 @@ def main():
     # invitation to select the best full-sample parameter.
     threshold_sensitivity(
         "VAMS",
-        lambda threshold: VAMSIndependentProxy.from_registry(
-            risk_adjusted_momentum_threshold=threshold
-        ),
+        lambda threshold: VAMSIndependentProxy.from_registry(risk_adjusted_momentum_threshold=threshold),
         prices[["VT", "GLDM", "BTC-USD", "USFR"]],
     )
     threshold_sensitivity(
         "Global Macro Risk Matrix",
-        lambda threshold: GlobalMacroRiskMatrixProxy.from_registry(
-            risk_adjusted_momentum_threshold=threshold
-        ),
-        prices[
-            ["VT", "GLDM", "BTC-USD", "USFR", "HYG", "DBC", "TLT", "UUP", "VIXY"]
-        ],
+        lambda threshold: GlobalMacroRiskMatrixProxy.from_registry(risk_adjusted_momentum_threshold=threshold),
+        prices[["VT", "GLDM", "BTC-USD", "USFR", "HYG", "DBC", "TLT", "UUP", "VIXY"]],
     )
     confirmation_sensitivity(prices)
     kiss_risk_matrix_blend_sensitivity(prices)
