@@ -125,11 +125,17 @@ def pull_bis_cbta():
                     flush=True,
                 )
         raise RuntimeError("No G6 break-adjusted quarterly USD CBTA observations")
+    if "unit_mult" not in selected.columns:
+        raise ValueError("BIS CBTA data has no unit multiplier for USD conversion")
+    unit_multiplier = pd.to_numeric(selected["unit_mult"], errors="coerce")
+    value_usd_bn = pd.to_numeric(selected["obs_value"], errors="coerce") * (
+        10.0 ** (unit_multiplier - 9.0)
+    )
     output = pd.DataFrame(
         {
             "iso2": selected["iso2"],
             "period": selected["time_period"].astype(str),
-            "value_usd_bn": pd.to_numeric(selected["obs_value"], errors="coerce"),
+            "value_usd_bn": value_usd_bn,
         }
     ).dropna(subset=["iso2", "period", "value_usd_bn"])
     _save(output, "bis_cbta.csv")
