@@ -77,9 +77,7 @@ def diagnostics_summary(algo) -> dict:
     actual_kl = np.array([item["actual_kl"] for item in history], dtype=float)
     full_kl = np.array([item["full_confidence_kl"] for item in history], dtype=float)
     effective = np.array([item["effective_scenarios"] for item in history], dtype=float)
-    max_probability = np.array(
-        [item["max_scenario_probability"] for item in history], dtype=float
-    )
+    max_probability = np.array([item["max_scenario_probability"] for item in history], dtype=float)
     active = full_kl > 1e-10
     satisfaction = []
     for item in history:
@@ -87,9 +85,7 @@ def diagnostics_summary(algo) -> dict:
         lower = item["lower"]
         upper = item["upper"]
         if len(values):
-            satisfaction.append(
-                bool(np.all(values >= lower - 2e-6) and np.all(values <= upper + 2e-6))
-            )
+            satisfaction.append(bool(np.all(values >= lower - 2e-6) and np.all(values <= upper + 2e-6)))
     return {
         "EP_decisions": len(history),
         "view_active_pct": float(active.mean() * 100.0),
