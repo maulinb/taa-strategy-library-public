@@ -86,10 +86,17 @@ def download_prices():
             errors[ticker] = str(last_error)
     if errors:
         raise RuntimeError(f"Unable to download required price history: {errors}")
-    prices = pd.concat(series.values(), axis=1).reindex(columns=tickers).dropna(how="any")
+    prices = (
+        pd.concat(series.values(), axis=1)
+        .reindex(columns=tickers)
+        .dropna(how="any")
+    )
     prices.index = pd.to_datetime(prices.index).tz_localize(None)
     if prices.empty or len(prices) < 260:
-        coverage = {k: (v.index.min().date(), v.index.max().date(), len(v)) for k, v in series.items()}
+        coverage = {
+            k: (v.index.min().date(), v.index.max().date(), len(v))
+            for k, v in series.items()
+        }
         raise RuntimeError(
             f"Insufficient common ETF history: {prices.shape}; "
             f"individual coverage={coverage}"
@@ -115,7 +122,11 @@ def main():
     macro_path = os.path.join(ROOT, "data", "42macro_kiss_macro.csv")
     if not os.path.exists(macro_path):
         subprocess.run(
-            [sys.executable, os.path.join(ROOT, "data", "pull_42macro_kiss_macro.py"), "--force"],
+            [
+                sys.executable,
+                os.path.join(ROOT, "data", "pull_42macro_kiss_macro.py"),
+                "--force",
+            ],
             cwd=ROOT,
             check=True,
         )
@@ -142,7 +153,11 @@ def main():
         peak = wealth.cummax()
         drawdown = wealth / peak - 1.0
         vol = daily.std(ddof=1) * np.sqrt(252.0)
-        sharpe = daily.mean() / daily.std(ddof=1) * np.sqrt(252.0) if daily.std(ddof=1) else np.nan
+        sharpe = (
+            daily.mean() / daily.std(ddof=1) * np.sqrt(252.0)
+            if daily.std(ddof=1)
+            else np.nan
+        )
         return {
             "CAGR": float(wealth.iloc[-1] ** (1.0 / years) - 1.0),
             "MaxDD": float(drawdown.min()),
@@ -172,7 +187,10 @@ def main():
 
     # Predeclared parameter robustness grid. Reuse the same downloaded panel and
     # macro vintage; vary only the independent VAMS proxy lookbacks.
-    print("ROBUSTNESS_GRID=momentum_months[3,6,9,12] x trend_months[6,8,10,12]; fee_bps=10")
+    print(
+        "ROBUSTNESS_GRID=momentum_months[3,6,9,12] "
+        "x trend_months[6,8,10,12]; fee_bps=10"
+    )
     for momentum_months in (3, 6, 9, 12):
         for trend_months in (6, 8, 10, 12):
             variant = KISSIndependentProxy.from_registry(
@@ -235,12 +253,18 @@ def main():
         + 0.10 * (1.0 + aligned_returns["BTC-USD"]).cumprod()
     )
     cash_wealth = (1.0 + aligned_returns["USFR"]).cumprod()
-    print(f"BENCHMARK_VT_BUY_HOLD={metrics(vt_wealth.pct_change().fillna(0.0), vt_wealth)}")
+    print(
+        "BENCHMARK_VT_BUY_HOLD="
+        f"{metrics(vt_wealth.pct_change().fillna(0.0), vt_wealth)}"
+    )
     print(
         "BENCHMARK_60_30_10_BUY_HOLD="
         f"{metrics(static_mix_wealth.pct_change().fillna(0.0), static_mix_wealth)}"
     )
-    print(f"BENCHMARK_USFR_BUY_HOLD={metrics(cash_wealth.pct_change().fillna(0.0), cash_wealth)}")
+    print(
+        "BENCHMARK_USFR_BUY_HOLD="
+        f"{metrics(cash_wealth.pct_change().fillna(0.0), cash_wealth)}"
+    )
 
 
 if __name__ == "__main__":
