@@ -95,7 +95,6 @@ def evaluate(name, algo, prices, risky_assets, cash="USFR"):
     return net_metrics
 
 
-
 def threshold_sensitivity(name, factory, prices, thresholds=(0.25, 0.5, 0.75, 1.0)):
     """Run a predeclared threshold grid without selecting a full-sample winner."""
     print(f"THRESHOLD_GRID={name}; values={list(thresholds)}; fee_bps={FEE_BPS:g}")
@@ -123,7 +122,6 @@ def threshold_sensitivity(name, factory, prices, thresholds=(0.25, 0.5, 0.75, 1.
         )
 
 
-
 def confirmation_sensitivity(prices, confirmation_days=(1, 3, 5)):
     """Measure Risk Matrix turnover/performance under state-persistence filters."""
     subset = prices[["VT", "GLDM", "BTC-USD", "USFR", "HYG", "DBC", "TLT", "UUP", "VIXY"]]
@@ -143,7 +141,6 @@ def confirmation_sensitivity(prices, confirmation_days=(1, 3, 5)):
             f"avg_daily_turnover:{metrics['AvgDailyTurnover']:.6f};"
             f"total_turnover:{metrics['TotalTurnover']:.4f}"
         )
-
 
 
 def kiss_risk_matrix_blend_sensitivity(prices):
@@ -213,7 +210,6 @@ def main():
         ["VT", "SPY", "QQQ", "HYG", "TLT", "GLDM", "DBC", "UUP"],
     )
 
-
     # Predeclared threshold grid: descriptive robustness only, not an
     # invitation to select the best full-sample parameter.
     threshold_sensitivity(
@@ -228,6 +224,7 @@ def main():
     )
     confirmation_sensitivity(prices)
     kiss_risk_matrix_blend_sensitivity(prices)
+
 
 if __name__ == "__main__":
     main()
