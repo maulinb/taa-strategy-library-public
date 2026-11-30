@@ -1,6 +1,6 @@
 # 42 Macro Strategy Research and Reconstruction Plan
 
-**Status:** KISS independent proxy implemented in research sandbox; automated tests added; historical backtest and CI validation pending  
+**Status:** KISS independent proxy implemented in research sandbox; automated tests added; BTC-USD spot-history backtest added; historical CAGR and CI validation pending  
 **Repository:** `maulinb/taa-strategy-library-public`  
 **Initial implementation order:** KISS → VAMS → Macro Risk Matrix → Dispersion → Crowding  
 **Last updated:** 2026-11-29
@@ -191,7 +191,7 @@ Do not create empty placeholder strategies or add speculative entries to the liv
 | Order | Work item | Status | Exit condition |
 |---:|---|---|---|
 | 1 | Verify public KISS rules and source provenance | Complete | Official KISS FAQ and education pages recorded; exact top-down GRID/VAMS formulas marked proprietary/undisclosed |
-| 2 | Implement KISS disclosed baseline in sandbox | Implemented — validation pending | `research/sandbox/sandbox_strategy_42macro_kiss.py`; disclosed target map + independently labeled macro/VAMS proxies; `tests/test_42macro_kiss.py`; run CI and historical backtest before promotion |
+| 2 | Implement KISS disclosed baseline in sandbox | Implemented — BTC spot variant added; validation pending | `research/sandbox/sandbox_strategy_42macro_kiss.py`; disclosed target map + independently labeled macro/VAMS proxies; `tests/test_42macro_kiss.py`; run CI and historical backtest before promotion |
 | 3 | Build independent VAMS candidates | Not started | Reproducible signal comparison and validation |
 | 4 | Build independent Macro Risk Matrix | Not started | Point-in-time regime history and transition tests |
 | 5 | Build Dispersion model | Not started | Defined universe, signal, and validated backtest |
