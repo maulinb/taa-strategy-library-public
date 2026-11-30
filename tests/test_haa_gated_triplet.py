@@ -85,6 +85,18 @@ def test_run_uses_month_end_decision_for_following_period_once():
     assert result.r.iloc[1] == pytest.approx(expected_next)
 
 
+
+def test_daily_returns_do_not_forward_fill_missing_prices():
+    p = _panel(n=72)
+    missing_date = p.index[-2]
+    p.loc[missing_date, "SPY"] = np.nan
+    result = HAAGatedTriplet.from_registry().run_daily_direct(p)
+    # A missing close and the first close after it cannot form a valid
+    # one-period return; the adapter represents both as neutral, not stale.
+    assert result.X.loc[missing_date, "SPY"] == pytest.approx(1.0)
+    assert result.X.iloc[-1]["SPY"] == pytest.approx(1.0)
+
+
 def test_risk_on_selects_three_equal_weight_assets():
     p = _panel(n=72)
     t = np.arange(len(p), dtype=float)
