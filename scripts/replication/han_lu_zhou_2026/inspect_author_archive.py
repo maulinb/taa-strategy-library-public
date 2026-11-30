@@ -28,6 +28,15 @@ def main() -> None:
     with py7zr.SevenZipFile(archive, mode="r") as bundle:
         bundle.extractall(path=extracted)
 
+    extracted_files = [
+        {
+            "path": str(file.relative_to(extracted)),
+            "suffix": file.suffix.lower(),
+            "size_bytes": file.stat().st_size,
+        }
+        for file in sorted(extracted.rglob("*"))
+        if file.is_file()
+    ]
     report = []
     for mat_path in sorted(extracted.rglob("*.mat")):
         variables = loadmat(mat_path, squeeze_me=True, struct_as_record=False)
@@ -49,8 +58,9 @@ def main() -> None:
     if not report:
         raise RuntimeError("No MATLAB .mat files found in the authors' archive.")
     output = args.data_dir / "archive_inventory.json"
-    output.write_text(json.dumps(report, indent=2), encoding="utf-8")
-    print(json.dumps(report, indent=2))
+    inventory = {"files": extracted_files, "matlab_data": report}
+    output.write_text(json.dumps(inventory, indent=2), encoding="utf-8")
+    print(json.dumps(inventory, indent=2))
     print(f"Inventory written to {output}")
 
 
