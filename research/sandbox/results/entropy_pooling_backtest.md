@@ -104,3 +104,18 @@ The sensitivity grid confirms that stronger views change the distribution more o
 | 0.20 | 1.00 | 36.05% | 0.0047 | 0.0047 | 59.45 | 51.31 |
 
 Every active full-confidence view was satisfied. Even at strength 0.20 and full confidence, the posterior remains close to the prior on average. This is consistent with the tiny return differences versus EP prior; the momentum view is not delivering a meaningful distributional edge in this sample.
+
+## Mean-CVaR risk-aversion frontier (zero cost)
+
+The runner also evaluates the EP-prior mean-CVaR allocator at risk-aversion values 0.25, 0.50, 1.00, and 2.00. On the common active period:
+
+| Risk aversion | CAGR | Sharpe | MaxDD | Annualized one-way turnover |
+|---:|---:|---:|---:|---:|
+| 0.25 | 8.02% | 0.95 | -16.62% | 1.59x |
+| 0.50 | 5.05% | 1.22 | -7.27% | 0.94x |
+| 1.00 | 3.88% | 1.11 | -6.35% | 0.47x |
+| 2.00 | 3.67% | 1.16 | -6.35% | 0.39x |
+
+The 0.25 setting is too aggressive: turnover rises sharply and maximum drawdown is worse than the daily equal-weight benchmark. Higher risk aversion reduces turnover and drawdown, but also materially reduces CAGR. No single value dominates; risk aversion must be selected from an explicit risk budget, not tuned to maximize this historical sample.
+
+The latest backtest runner additionally reports event-window return and anchored maximum drawdown for the COVID selloff (2020-02-19 to 2020-03-23) and the 2022 rates shock (2022-01-03 to 2022-10-12). Those fields are generated in the machine-readable CSV and are intended as attribution, not as independent validation.
