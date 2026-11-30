@@ -791,11 +791,13 @@ def estimate_pagan_sossounov_calibration(
     phase_rows: list[dict[str, object]] = []
     return_rows: list[dict[str, object]] = []
     price_return_rows: list[dict[str, object]] = []
-    price_returns = dating.pct_change()
+    price_returns = (
+        dating.pct_change() if price_index is not None else pd.Series(dtype=float)
+    )
     splice_dates = {
         pd.Timestamp(value) for value in getattr(price_index, "attrs", {}).get("splice_dates", [])
     }
-    if splice_dates:
+    if splice_dates and not price_returns.empty:
         price_returns.loc[price_returns.index.intersection(splice_dates)] = np.nan
     dating_frame = pd.DataFrame({"price_index": dating})
     for segment_id, price_segment in enumerate(_contiguous_monthly_segments(dating_frame)):
