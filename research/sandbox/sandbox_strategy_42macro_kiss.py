@@ -113,6 +113,14 @@ KISS_REGISTRY = {
         "momentum_months": 6,
         "trend_months": 10,
         "volatility_days": 126,
+    },
+    "kiss_btc_proxy": {
+        "label": "42 Macro KISS — independent proxy (BTC spot history)",
+        "tickers": ["VT", "GLDM", "BTC-USD", "USFR"],
+        "bitcoin_ticker": "BTC-USD",
+        "momentum_months": 6,
+        "trend_months": 10,
+        "volatility_days": 126,
     }
 }
 
@@ -132,7 +140,7 @@ def classify_macro_regime(growth_delta_3m, inflation_delta_3m):
     return "DEFLATION"
 
 
-def target_allocations(regime, vams_states):
+def target_allocations(regime, vams_states, bitcoin_ticker="FBTC"):
     """Return disclosed KISS asset targets after Bullish/Neutral/Bearish sizing."""
     if regime in ("GOLDILOCKS", "REFLATION"):
         targets = {"VT": 0.60, "GLDM": 0.30, "FBTC": 0.10}
@@ -148,6 +156,8 @@ def target_allocations(regime, vams_states):
         asset: weight * multipliers.get(str(vams_states.get(asset, "BEARISH")).upper(), 0.0)
         for asset, weight in targets.items()
     }
+    if bitcoin_ticker != "FBTC":
+        out[bitcoin_ticker] = out.pop("FBTC")
     out["USFR"] = 1.0 - sum(out.values())
     # Protect against floating-point drift while preserving the cash residual.
     out["USFR"] = max(0.0, out["USFR"])
@@ -174,6 +184,7 @@ class KISSIndependentProxy(Algo):
         super().__init__(min_history_months=10)
         self.config = cfg
         self.universe = list(cfg.get("tickers", list(ASSETS) + [CASH]))
+        self.bitcoin_ticker = str(cfg.get("bitcoin_ticker", "FBTC"))
         self.PANEL_UNIVERSE = set(self.universe)
         self.momentum_months = int(cfg.get("momentum_months", 6))
         self.trend_months = int(cfg.get("trend_months", 10))
@@ -227,7 +238,7 @@ class KISSIndependentProxy(Algo):
         S = S.reindex(columns=self.universe).sort_index().ffill()
         valid = S.dropna(how="any")
         if valid.empty:
-            raise ValueError("42 Macro KISS proxy has no common price history for VT/GLDM/FBTC/USFR")
+            raise ValueError(f"42 Macro KISS proxy has no common price history for {self.universe}")
         S = S.loc[valid.index[0] :]
         if S.empty:
             raise ValueError("42 Macro KISS proxy has no usable prices")
@@ -252,9 +263,12 @@ class KISSIndependentProxy(Algo):
 
             if dt in month_ends:
                 regime = self._macro_regime_at(dt)
-                states = {asset: self._vams_proxy(S.loc[:dt], dt, asset) for asset in ASSETS}
+                price_columns = {"VT": "VT", "GLDM": "GLDM", "FBTC": self.bitcoin_ticker}
+                states = {asset: self._vams_proxy(S.loc[:dt], dt, price_columns[asset]) for asset in ASSETS}
                 if regime is not None and all(state is not None for state in states.values()):
-                    new_target = pd.Series(target_allocations(regime, states), index=self.universe)
+                    new_target = pd.Series(
+                        target_allocations(regime, states, self.bitcoin_ticker), index=self.universe
+                    )
                     # KISS is signal-driven: do not mechanically rebalance each month
                     # when none of the underlying macro/VAMS states changed.
                     if last_signal_target is None or not new_target.equals(last_signal_target):
