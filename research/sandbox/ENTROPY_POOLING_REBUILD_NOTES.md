@@ -31,7 +31,8 @@ Any feature that can be evaluated scenario-by-scenario can be placed in the J-by
 - nonlinear payoff: absolute returns, option P&L, spreads, or macro transformations;
 - volatility: use scenario-level first and second moments with appropriate moment constraints (or a nonlinear statistic/iterative outer construction);
 - quantile/median: encode probability mass in threshold sets, as in the paper's example;
-- ranking/order: encode ordering of expected view functions as linear inequalities;
+- ranking/order: use `ranking_view(left, right)` to encode expected ordering as a linear inequality;
+- quantiles/medians: use `quantile_threshold_view` to constrain posterior probability mass below/above a threshold, matching the paper's median example;
 - correlation/covariance: encode raw cross-moments and means, then derive covariance/correlation constraints (nonlinear constraints require an outer/iterative construction).
 
 The generic solver handles linear constraints on expectations of supplied scenario features. It does not automatically infer a view from prose; callers must construct the scenario feature panel and bounds explicitly.
@@ -46,4 +47,4 @@ The generic solver handles linear constraints on expectations of supplied scenar
 - Add analytical normal-case benchmark tests against the paper's closed-form formulas.
 - Add a numerical-vs-analytical dual/primal benchmark and stress extreme views / large J.
 - Run the strategy wrapper on the repository's historical panel with next-session execution and transaction costs. Do not publish CAGR/Sharpe/MaxDD until that run is complete.
-- Correlation, covariance, quantile, median, and tail-dependence builders need their own tests; the generic view-panel API is the foundation, not proof that every high-level view constructor is complete.
+- Correlation, covariance, additional quantile/median threshold and ranking builders have tests; general tail-dependence and copula builders still need their own tests; the generic view-panel API is the foundation, not proof that every high-level view constructor is complete.
