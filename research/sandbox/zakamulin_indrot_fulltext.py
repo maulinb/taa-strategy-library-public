@@ -55,6 +55,7 @@ MAINTENANCE NOTE
 from __future__ import annotations
 
 import math
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -80,6 +81,63 @@ MODE_REGISTRY = {
         "label": "Zakamulin 6792618 long-only extension",
     },
 }
+
+
+def _max_drawdown_from_returns(
+    returns: pd.Series,
+    include_initial_capital: bool = True,
+) -> tuple[float, str | None, str | None]:
+    """Compute peak-to-trough drawdown from monthly returns with explicit start convention."""
+    values = pd.to_numeric(returns, errors="coerce").dropna().astype(float)
+    if values.empty:
+        return float("nan"), None, None
+    wealth = (1.0 + values).cumprod()
+    if include_initial_capital:
+        anchor = values.index[0] - pd.offsets.MonthEnd(1)
+        wealth = pd.concat([pd.Series([1.0], index=[anchor]), wealth])
+    drawdown = wealth / wealth.cummax() - 1.0
+    trough = drawdown.idxmin()
+    peak = wealth.loc[:trough].idxmax()
+    return float(drawdown.loc[trough]), str(peak.date()), str(trough.date())
+
+
+def drawdown_convention_audit(
+    total_returns: pd.Series,
+    risk_free_returns: pd.Series,
+    result_equity: pd.Series | None = None,
+) -> dict[str, float | str | None]:
+    """Compare common drawdown conventions without changing the strategy."""
+    total = pd.to_numeric(total_returns, errors="coerce").dropna().astype(float)
+    rf = pd.to_numeric(risk_free_returns.reindex(total.index), errors="coerce")
+    aligned = pd.concat([total.rename("total"), rf.rename("rf")], axis=1).dropna()
+    excess = aligned["total"] - aligned["rf"]
+    total_with, peak, trough = _max_drawdown_from_returns(
+        aligned["total"], include_initial_capital=True
+    )
+    total_without, _, _ = _max_drawdown_from_returns(
+        aligned["total"], include_initial_capital=False
+    )
+    excess_with, _, _ = _max_drawdown_from_returns(
+        excess, include_initial_capital=True
+    )
+    excess_without, _, _ = _max_drawdown_from_returns(
+        excess, include_initial_capital=False
+    )
+    equity_maxdd = float("nan")
+    if result_equity is not None:
+        equity = pd.to_numeric(result_equity, errors="coerce").dropna().astype(float)
+        if len(equity) > 1:
+            equity_maxdd = float((equity / equity.cummax() - 1.0).min())
+    return {
+        "total_with_initial_capital": total_with,
+        "total_without_initial_capital": total_without,
+        "excess_with_initial_capital": excess_with,
+        "excess_without_initial_capital": excess_without,
+        "result_equity_maxdd": equity_maxdd,
+        "total_peak_date": peak,
+        "total_trough_date": trough,
+        "paper_reported_maxdd": -0.2092,
+    }
 
 
 def market_state_features(market_excess: pd.Series) -> pd.DataFrame:
@@ -330,6 +388,7 @@ def main():
     from taa_common.metrics import monthly_stats_v2
 
     print("Zakamulin SSRN 6792618 — 30-industry paper baseline and 48-industry robustness; OOS 1990-01 through 2025-12.")
+    drawdown_rows = []
     for universe in ("30", "48"):
         for mode in MODE_REGISTRY:
             algo = ZakamulinIndustryRotationFullText(mode=mode, universe=universe)
@@ -352,6 +411,12 @@ def main():
                 f"CAGR={stats['CAGR']:.2%} MeanExcess={annualized_mean_excess:.2%} "
                 f"Vol={annualized_vol:.2%} SharpeExcess={excess_sharpe:.2f} "
                 f"MaxDD={stats['MaxDD']:.2%}"
+            )
+            audit = drawdown_convention_audit(
+                oos_returns, oos_rf, result_equity=equity_window
+            )
+            drawdown_rows.append(
+                {"universe": universe, "mode": mode, **audit}
             )
             if mode == "zakamulin_indrot_paper_longshort":
                 executed_weights = (
@@ -386,6 +451,11 @@ def main():
             f"Vol={passive_vol:.2%} SharpeExcess={passive_sharpe:.2f} "
             f"MaxDD={passive['MaxDD']:.2%}"
         )
+    results_dir = Path(__file__).resolve().parent / "results"
+    results_dir.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(drawdown_rows).to_csv(
+        results_dir / "zakamulin_6792618_drawdown_convention_audit.csv", index=False
+    )
 
 
 if __name__ == "__main__":
