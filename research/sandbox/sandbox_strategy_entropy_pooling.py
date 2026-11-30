@@ -294,6 +294,47 @@ def max_sharpe_weights(
     return w
 
 
+
+def mean_cvar_weights(
+    scenarios,
+    probabilities,
+    *,
+    risk_aversion=1.0,
+    alpha=0.95,
+    max_weight=0.60,
+):
+    """Long-only mean-CVaR allocation via the Rockafellar-Uryasev LP."""
+    from scipy.optimize import linprog
+
+    x = np.asarray(scenarios, dtype=float)
+    p = np.asarray(probabilities, dtype=float)
+    if x.ndim != 2 or p.shape != (len(x),) or not np.isfinite(x).all():
+        raise ValueError("scenarios and probabilities have incompatible dimensions")
+    if np.any(p < 0) or not np.isclose(p.sum(), 1.0):
+        raise ValueError("probabilities must be nonnegative and sum to one")
+    if risk_aversion <= 0 or not 0 < alpha < 1:
+        raise ValueError("risk_aversion must be positive and alpha must be in (0, 1)")
+    n_assets = x.shape[1]
+    if not 1.0 / n_assets <= max_weight <= 1.0:
+        raise ValueError("max_weight must be in [1/N, 1]")
+    n_scenarios = x.shape[0]
+    objective = np.r_[-(p @ x), risk_aversion, risk_aversion * p / (1.0 - alpha)]
+    a_ub = np.zeros((n_scenarios, n_assets + 1 + n_scenarios))
+    a_ub[:, :n_assets] = -x
+    a_ub[:, n_assets] = -1.0
+    a_ub[:, n_assets + 1 :] = -np.eye(n_scenarios)
+    a_eq = np.zeros((1, n_assets + 1 + n_scenarios))
+    a_eq[0, :n_assets] = 1.0
+    bounds = [(0.0, max_weight)] * n_assets + [(None, None)] + [(0.0, None)] * n_scenarios
+    result = linprog(
+        objective, A_ub=a_ub, b_ub=np.zeros(n_scenarios),
+        A_eq=a_eq, b_eq=np.array([1.0]), bounds=bounds, method="highs",
+    )
+    if not result.success:
+        raise ValueError(f"mean-CVaR allocation failed: {result.message}")
+    return result.x[:n_assets]
+
+
 def _momentum_view(monthly_prices: pd.DataFrame, scenarios: np.ndarray, strength: float):
     """Build one causal cross-sectional 12-minus-1 momentum-spread view."""
     if len(monthly_prices) < 13:
@@ -327,6 +368,9 @@ class EntropyPooling(Algo):
         view_strength=0.10,
         risk_free_monthly=0.0,
         view_confidence=1.0,
+        allocator="max_sharpe",
+        risk_aversion=1.0,
+        cvar_alpha=0.95,
         tickers=None,
         **kwargs,
     ):
@@ -341,6 +385,11 @@ class EntropyPooling(Algo):
         self.view_strength = float(view_strength)
         self.risk_free_monthly = float(risk_free_monthly)
         self.view_confidence = float(view_confidence)
+        if allocator not in {"max_sharpe", "mean_cvar"}:
+            raise ValueError("allocator must be max_sharpe or mean_cvar")
+        self.allocator = allocator
+        self.risk_aversion = float(risk_aversion)
+        self.cvar_alpha = float(cvar_alpha)
         if not 0.0 <= self.view_confidence <= 1.0:
             raise ValueError("view_confidence must be in [0, 1]")
         self.tickers = list(tickers or DEFAULT_TICKERS)
@@ -378,12 +427,16 @@ class EntropyPooling(Algo):
             view_matrix, view_lower = _momentum_view(monthly_prices, scenarios, self.view_strength)
         posterior, diag = entropy_pooling(scenarios, prior=prior, view_matrix=view_matrix, view_lower=view_lower, confidence=self.view_confidence)
         mean, covariance = posterior_moments(scenarios, posterior)
-        weights = max_sharpe_weights(
-            mean,
-            covariance,
-            risk_free=self.risk_free_monthly,
-            max_weight=self.max_weight,
-        )
+        if self.allocator == "mean_cvar":
+            weights = mean_cvar_weights(
+                scenarios, posterior, risk_aversion=self.risk_aversion,
+                alpha=self.cvar_alpha, max_weight=self.max_weight,
+            )
+        else:
+            weights = max_sharpe_weights(
+                mean, covariance, risk_free=self.risk_free_monthly,
+                max_weight=self.max_weight,
+            )
         self.last_diagnostics = {
             **diag,
             "posterior_mean": mean,
@@ -392,6 +445,7 @@ class EntropyPooling(Algo):
             "prior_probabilities": prior,
             "weights": weights,
             "view_confidence": self.view_confidence,
+            "allocator": self.allocator,
             "date": date,
         }
         return pd.Series(weights, index=self.tickers)
