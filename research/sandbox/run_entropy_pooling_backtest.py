@@ -98,9 +98,7 @@ def diagnostics_summary(algo) -> dict:
         "mean_effective_scenarios": float(effective.mean()),
         "min_effective_scenarios": float(effective.min()),
         "mean_max_scenario_probability": float(max_probability.mean()),
-        "view_satisfaction_pct": (
-            float(np.mean(satisfaction) * 100.0) if satisfaction else np.nan
-        ),
+        "view_satisfaction_pct": (float(np.mean(satisfaction) * 100.0) if satisfaction else np.nan),
     }
 
 
@@ -222,10 +220,7 @@ def main() -> None:
         raise RuntimeError("Entropy Pooling never produced an executable allocation")
     active_start = prices.index[active_positions[0] + 1]
 
-    rows = [
-        summarize(name, result, fee_bps, active_start, algo)
-        for name, fee_bps, result, algo in runs
-    ]
+    rows = [summarize(name, result, fee_bps, active_start, algo) for name, fee_bps, result, algo in runs]
     output = pd.DataFrame(rows)
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     output.to_csv(OUTPUT, index=False)
