@@ -83,7 +83,7 @@ Stale documentation is worse than no documentation. When in doubt, mark a sectio
 full procedural guide.
 """
 
-import os
+import os  # noqa: I001 -- local algo/result/research imports are intentionally grouped below
 
 import numpy as np
 import pandas as pd
