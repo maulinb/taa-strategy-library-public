@@ -14,10 +14,12 @@ on:
       - "research/sandbox/sandbox_strategy_42macro_risk_matrix.py"
       - "research/sandbox/sandbox_strategy_42macro_dispersion.py"
       - "research/sandbox/sandbox_strategy_42macro_crowding.py"
+      - "research/sandbox/sandbox_strategy_42macro_drmo.py"
       - "tests/test_42macro_vams.py"
       - "tests/test_42macro_risk_matrix.py"
       - "tests/test_42macro_dispersion.py"
       - "tests/test_42macro_crowding.py"
+      - "tests/test_42macro_drmo.py"
       - ".github/workflows/42macro-kiss-backtest.yml"
   pull_request:
     branches: [main]
@@ -62,6 +64,8 @@ jobs:
         run: python -m pytest tests/test_42macro_dispersion.py -v
       - name: Run synthetic Crowding tests
         run: python -m pytest tests/test_42macro_crowding.py -v
+      - name: Run synthetic Dr. Mo proxy tests
+        run: python -m pytest tests/test_42macro_drmo.py -v
       - name: Run live BTC spot-history backtest
         env:
           TAA_OFFLINE: "0"
