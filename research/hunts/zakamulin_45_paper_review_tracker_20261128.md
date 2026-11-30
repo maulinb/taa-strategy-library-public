@@ -516,3 +516,8 @@ The user explicitly clarified that the deliverable must be algorithms that can a
 - Drift-aware turnover compares each decision-date target with prior holdings after marking them to the intervening month's total returns. The cost is applied before the following month's return; this preserves the paper's t-to-t+1 execution lag.
 - Net Sharpe uses annualized mean excess return divided by annualized total-return volatility, consistent with the 7318318 paper. Per-dataset results are retained; summary medians are not pooled portfolio results.
 - Added focused turnover tests and integrated the cost grid into `.github/workflows/zakamulin-7318318-ten-dataset.yml`. The next gate is to inspect the workflow artifact, verify cost monotonicity and turnover behavior across every dataset, and then perform subperiod / data-vintage robustness. No cost-adjusted performance result is claimed until that run completes.
+
+
+### SSRN 7318318 — fail-closed turnover data handling (2026-11-30)
+
+The drift-aware cost validator previously could silently skip a missing return for a nonzero prior holding during portfolio drift. It now fails closed for missing/non-finite held-asset returns while safely ignoring missing returns on zero-weight assets; focused regression tests cover both behaviors. This hardens data integrity only and does not change strategy signals or performance claims. Await the next workflow artifact for execution verification.
