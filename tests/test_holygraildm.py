@@ -113,6 +113,23 @@ def main():
     assert eq2.notna().all() and (eq2 > 0).all(), "hentea degenerate equity!"
     print("hentea run OK")
 
+    # 6. Gold-chain extension is a separate, labeled mode. After the
+    # first common held month (which has a different initial-entry cost
+    # because the extension begins earlier), it must match the original
+    # GLD mode exactly: the chain is GLD from the seam onward.
+    ext = hg.HolyGrailDmAlgo.from_registry("schwoerer_ext_gcf").run(None)
+    ext_rets = ext.returns.dropna()
+    common = rets.index.intersection(ext_rets.index)
+    assert len(common) > 200, "extension/original overlap unexpectedly short"
+    assert ext_rets.index[0] < rets.index[0], "gold chain did not extend the start"
+    np.testing.assert_allclose(
+        ext_rets.reindex(common).iloc[1:].to_numpy(),
+        rets.reindex(common).iloc[1:].to_numpy(),
+        rtol=0.0,
+        atol=1e-12,
+    )
+    print(f"schwoerer_ext_gcf run OK; overlap matches after initial common month ({len(common)} months)")
+
     print("ALL HOLYGRAILDM TESTS PASSED")
     return 0
 
