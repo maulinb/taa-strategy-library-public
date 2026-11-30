@@ -1,4 +1,4 @@
-name: 42 Macro KISS proxy backtest
+name: 42 Macro KISS Bitcoin proxy backtest
 
 on:
   pull_request:
