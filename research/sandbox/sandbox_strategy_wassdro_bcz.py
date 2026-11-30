@@ -117,6 +117,30 @@ WASSDRO_BCZ_MODE_REGISTRY = {
         "tickers": {"universe": ["SPY", "EFA", "EEM", "VNQ", "GLD", "DBC", "TLT", "IEF"]},
         "params": {"lookback_months": 120, "target_return": 0.10, "confidence": 0.95, "calibrate_rwpi": True},
     },
+    "bcz_l2_rwpi_top4_3m_95": {
+        "label": "BCZ RWPI 95% calibrated, top-4 trailing 3-month momentum universe",
+        "tickers": {"universe": ["SPY", "EFA", "EEM", "VNQ", "GLD", "DBC", "TLT", "IEF"]},
+        "params": {
+            "lookback_months": 120,
+            "target_return": 0.10,
+            "confidence": 0.95,
+            "calibrate_rwpi": True,
+            "momentum_top_n": 4,
+            "momentum_lookback_months": 3,
+        },
+    },
+    "bcz_l2_rwpi_top4_9m_95": {
+        "label": "BCZ RWPI 95% calibrated, top-4 trailing 9-month momentum universe",
+        "tickers": {"universe": ["SPY", "EFA", "EEM", "VNQ", "GLD", "DBC", "TLT", "IEF"]},
+        "params": {
+            "lookback_months": 120,
+            "target_return": 0.10,
+            "confidence": 0.95,
+            "calibrate_rwpi": True,
+            "momentum_top_n": 4,
+            "momentum_lookback_months": 9,
+        },
+    },
     "bcz_l2_rwpi_top3_95": {
         "label": "BCZ RWPI 95% calibrated, top-3 trailing 12-month momentum universe",
         "tickers": {"universe": ["SPY", "EFA", "EEM", "VNQ", "GLD", "DBC", "TLT", "IEF"]},
