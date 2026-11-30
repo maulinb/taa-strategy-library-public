@@ -7,6 +7,10 @@ a claim that the momentum view is part of Meucci's original method.
 from __future__ import annotations
 
 from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
 
 import numpy as np
 import pandas as pd
@@ -15,7 +19,6 @@ from algo import Algo
 from research.sandbox.sandbox_strategy_entropy_pooling import EntropyPooling
 
 
-ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = ROOT / "research" / "sandbox" / "data"
 OUTPUT = ROOT / "research" / "sandbox" / "results" / "entropy_pooling_backtest.csv"
 TICKERS = ("SPY", "QQQ", "IEF", "GLD", "DBC", "BIL")
