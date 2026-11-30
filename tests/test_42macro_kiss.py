@@ -132,11 +132,11 @@ def test_parse_bea_dbnomics_quarterly_real_gdp():
 
 def test_parse_bls_seasonally_adjusted_cpi_flat_file():
     payload = (
-        "series_id year period value footnote_codes\\n"
-        "CUSR0000SA0 2024 M01 308.417\\n"
-        "CUSR0000SA0 2024 M02 309.685\\n"
-        "CUUR0000SA0 2024 M01 308.417\\n"
-        "CUSR0000SA0 2024 M03 310.326\\n"
+        "series_id year period value footnote_codes\n"
+        "CUSR0000SA0 2024 M01 308.417\n"
+        "CUSR0000SA0 2024 M02 309.685\n"
+        "CUUR0000SA0 2024 M01 308.417\n"
+        "CUSR0000SA0 2024 M03 310.326\n"
     )
     result = DATA_MODULE.parse_bls_cpi(payload)
     assert list(result.index) == [
