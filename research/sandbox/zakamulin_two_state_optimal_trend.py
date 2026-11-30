@@ -795,6 +795,7 @@ def estimate_pagan_sossounov_calibration(
             raise ValueError("Price-only dating index has duplicate dates or nonpositive values.")
 
     phase_rows: list[dict[str, object]] = []
+    full_phase_rows: list[dict[str, object]] = []
     return_rows: list[dict[str, object]] = []
     excess_return_rows: list[dict[str, object]] = []
     price_return_rows: list[dict[str, object]] = []
@@ -819,12 +820,25 @@ def estimate_pagan_sossounov_calibration(
             right_pos = int(right["position"])
             left_date = price.index[left_pos]
             right_date = price.index[right_pos]
-            # Use pre/post sample prices to establish turning points, but fit
-            # only fully completed phases contained in Jan-1875..Dec-1974.
-            if left_date < pd.Timestamp(start) or right_date > pd.Timestamp(end):
-                continue
             duration = right_pos - left_pos
             state = "bear" if left["turn"] == "peak" else "bull"
+            # Table 3's NB duration distribution is estimated on the complete
+            # 1835-1997 P&S chronology, whereas Table 2's state moments are
+            # reported for the narrower 1875-1974 calibration window.
+            full_phase_rows.append(
+                {
+                    "segment": segment_id,
+                    "phase_id": phase_id,
+                    "state": state,
+                    "start_date": left_date,
+                    "end_date": right_date,
+                    "duration": duration,
+                    "dating_price_source": dating_source,
+                }
+            )
+            # Table 2 only scores phases wholly contained in Jan-1875..Dec-1974.
+            if left_date < pd.Timestamp(start) or right_date > pd.Timestamp(end):
+                continue
             phase_dates = price.index[left_pos + 1 : right_pos + 1]
             phase_rows.append(
                 {
@@ -879,6 +893,7 @@ def estimate_pagan_sossounov_calibration(
                     }
                 )
     phases = pd.DataFrame(phase_rows)
+    full_phases = pd.DataFrame(full_phase_rows)
     observed = pd.DataFrame(return_rows)
     observed_excess = pd.DataFrame(excess_return_rows)
     observed_price = pd.DataFrame(price_return_rows)
@@ -934,9 +949,24 @@ def estimate_pagan_sossounov_calibration(
                 "paper_annualized_volatility": 0.1627 if state == "bull" else 0.1786,
             }
         )
-        fitted = fit_negative_binomial_durations(durations)
+        nb_durations = (
+            full_phases.loc[full_phases["state"].eq(state), "duration"]
+            .astype(int).to_numpy()
+        )
+        fitted = fit_negative_binomial_durations(nb_durations)
         for row in fitted.to_dict("records"):
-            nb_rows.append({"state": state, **row})
+            nb_rows.append(
+                {
+                    "state": state,
+                    "nb_fit_scope_start": str(full_phases["start_date"].min().date()),
+                    "nb_fit_scope_end": str(full_phases["end_date"].max().date()),
+                    "nb_fit_number_of_states": int(len(nb_durations)),
+                    "nb_fit_minimum_duration": int(nb_durations.min()),
+                    "nb_fit_mean_duration": float(nb_durations.mean()),
+                    "nb_fit_maximum_duration": int(nb_durations.max()),
+                    **row,
+                }
+            )
     return pd.DataFrame(summary_rows), pd.DataFrame(nb_rows)
 
 
