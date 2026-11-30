@@ -53,9 +53,13 @@
    `mom = P[M] / P[M-3] - 1`, on month-end closes, point-in-time
    only (calendar months, not 63 trading days — materially
    identical, monthly cadence matches the monthly rebalance).
-4. A month with any missing momentum (equity or hedge sleeve)
-   or a missing SHY close gets NO weights (no zero-filling
-   through warmup).
+4. A month with any missing momentum (equity, hedge, or SHY cash
+   benchmark) gets NO weights (no zero-filling through warmup).
+   A missing SHY momentum is not treated as a false cash trigger.
+   An incomplete signal month after the first valid signal remains
+   explicitly uninvested; prior-month weights are not carried through
+   that gap. Allocations resume when all required momentum inputs
+   are valid again.
 
 ## Portfolio construction
 
@@ -75,8 +79,9 @@
   explicit 0 weights, not prior holdings: before the first active
   month weights are 0, and a gap month after the first signal
   also holds 0 (zero return that month) until the next signal.
-  Daily weights are forward-filled from the monthly signal rows,
-  so a signal month's weights persist across its days.
+  Daily weights are forward-filled from the monthly signal rows
+  between month-end decision dates; explicit zero-weight gap months
+  remain zero rather than inheriting stale holdings.
 - Costs: 2 bps on traded value (one-way turnover / 2 convention
   in code: `turnover = B_s.diff().abs().sum(axis=1) / 2`).
   This cost assumption is the builder's, carried over from the
