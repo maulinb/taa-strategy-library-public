@@ -21,11 +21,44 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import numpy as np
+import pandas as pd
+import pytest
 
 import strategy_holygraildm as hg
 
 
+def test_monthly_returns_do_not_forward_fill_missing_prices():
+    prices = pd.DataFrame(
+        {"ASSET": [100.0, np.nan, 121.0, 133.1]},
+        index=pd.date_range("2020-01-31", periods=4, freq="ME"),
+    )
+    got = hg._monthly_returns(prices)["ASSET"]
+    assert got.iloc[0] == 0.0
+    assert got.iloc[1] == 0.0
+    assert got.iloc[2] == 0.0
+    assert got.iloc[3] == pytest.approx(0.10)
+
+
+def test_gold_chain_link_preserves_returns_and_no_preinception_fill():
+    idx = pd.date_range("2004-11-17", periods=4, freq="D")
+    prices = pd.DataFrame(
+        {
+            "GC=F": [100.0, 110.0, 121.0, 133.1],
+            "GLD": [np.nan, np.nan, 200.0, 220.0],
+        },
+        index=idx,
+    )
+    gold = hg._splice_gold_prices(prices)
+    assert pd.isna(gold.iloc[0])
+    assert gold.iloc[1] == pytest.approx(200.0 * 110.0 / 121.0)
+    assert gold.pct_change(fill_method=None).iloc[2] == pytest.approx(0.10)
+    assert gold.loc[idx[2]:].equals(prices["GLD"].loc[idx[2]:])
+
+
 def main():
+    test_monthly_returns_do_not_forward_fill_missing_prices()
+    test_gold_chain_link_preserves_returns_and_no_preinception_fill()
+    print("monthly missing-price + gold-chain tests: OK")
     # 1. Registry + construction
     assert hasattr(hg, "MODE_REGISTRY"), "MODE_REGISTRY missing"
     modes = list(hg.MODE_REGISTRY.keys())
