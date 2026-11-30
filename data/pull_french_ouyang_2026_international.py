@@ -101,7 +101,13 @@ def main() -> int:
                     print(f"REFRESH {key}: unreadable cache: {exc}")
             url = discover_archive(region, construction, html)
             print(f"FETCH {key}: {url}", flush=True)
-            frame = parse_archive(fetch(url), 32, FIRST_MONTH, key)
+            frame = parse_archive(
+                fetch(url),
+                32,
+                FIRST_MONTH,
+                key,
+                rename_duplicate_columns=True,
+            )
             if frame.shape[1] != 32 or frame.empty:
                 raise RuntimeError(f"{key}: expected nonempty 32-column panel")
             if frame.index.has_duplicates or not frame.index.is_monotonic_increasing:
