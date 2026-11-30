@@ -2,9 +2,14 @@
 from __future__ import annotations
 
 import json
+import sys
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
 
 from research.sandbox.prepare_liu_zhou_zhu_sp500_proxy_panel import load_and_build
 from research.sandbox.sandbox_strategy_liu_zhou_zhu_gp_sharpe import (
