@@ -11,13 +11,19 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from research.sandbox.prepare_liu_zhou_zhu_sp500_proxy_panel import load_and_build
+from research.sandbox.prepare_liu_zhou_zhu_sp500_proxy_panel import (
+    load_and_build,
+    load_daily_excess_returns,
+)
 from research.sandbox.sandbox_strategy_liu_zhou_zhu_gp_allstock import (
     GeneticProgrammingMaxSharpePortfolio,
+    covariance_implied_expected_returns,
+    paper_implied_return_lookbacks,
 )
 from research.sandbox.sandbox_strategy_liu_zhou_zhu_gp_sharpe import (
     GPConfig,
     PAPER_FEATURES,
+    _monthly_spread,
     _sharpe,
 )
 
@@ -74,6 +80,29 @@ def main() -> None:
     oos_weights = model.portfolio_weights(oos, gross_exposure=0.5)
     gross = oos_weights.abs().groupby(oos["date"]).sum()
     net = oos_weights.groupby(oos["date"]).sum()
+    weight_frame = oos[["date", "asset"]].copy()
+    weight_frame["weight"] = oos_weights
+    daily_excess = load_daily_excess_returns()
+    implied_er_spreads = {}
+    for lookback in paper_implied_return_lookbacks():
+        er_scores = covariance_implied_expected_returns(
+            weight_frame, daily_excess, lookback_days=lookback
+        )
+        joined = oos.merge(er_scores, on=["date", "asset"], how="inner", validate="one_to_one")
+        er_returns = _monthly_spread(
+            joined, joined["implied_expected_return"].to_numpy(),
+            config.min_assets_per_month,
+        )
+        implied_er_spreads[f"{lookback}_trading_days"] = _stats(er_returns)
+    identity_scores = weight_frame.rename(columns={"weight": "implied_expected_return"})
+    identity_joined = oos.merge(
+        identity_scores, on=["date", "asset"], how="inner", validate="one_to_one"
+    )
+    identity_returns = _monthly_spread(
+        identity_joined, identity_joined["implied_expected_return"].to_numpy(),
+        config.min_assets_per_month,
+    )
+    implied_er_spreads["identity_matrix"] = _stats(identity_returns)
     result = {
         "status": "exploratory_s_and_p_500_proxy_not_CRSP_replication",
         "objective": "maximize Sharpe of all-stock portfolio excess returns",
@@ -98,6 +127,7 @@ def main() -> None:
         },
         "validation": _stats(validation_returns),
         "oos": _stats(oos_returns),
+        "implied_expected_return_decile_spreads": implied_er_spreads,
         "oos_gross_exposure_min_median_max": [
             float(gross.min()), float(gross.median()), float(gross.max())
         ],
