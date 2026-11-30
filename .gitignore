@@ -29,3 +29,6 @@ research/sandbox/data/zhou_zhu_qiang_2012_daily.csv
 # Restricted Schwert historical data: cache locally only; never commit or redistribute.
 data/schwert_monthly_private.parquet
 data/historical_us_rf_monthly.parquet
+
+# Local-only P&S chronology cache contains restricted Schwert source data.
+data/zakamulin_4217513_price_index_private.parquet
