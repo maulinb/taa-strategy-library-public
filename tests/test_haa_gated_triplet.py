@@ -2,6 +2,7 @@ import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import numpy as np
 import pandas as pd
+import pytest
 from strategy_haa_gated_triplet import HAAGatedTriplet
 
 
@@ -72,10 +73,23 @@ def test_risk_off_uses_best_defensive():
     assert len(last) == 1 and last.index[0] == "IEF"
 
 
+def test_run_uses_month_end_decision_for_following_period_once():
+    p = _panel(n=72)
+    algo = HAAGatedTriplet.from_registry()
+    result = algo.run_daily_direct(p)
+    assert result.B.index.equals(result.X.index)
+    assert np.allclose(result.B.sum(axis=1), 1.0)
+    # Convention A: the decision stored at t earns the return in t+1.
+    # AlgoResult itself applies the one-period shift; the strategy must not.
+    expected_next = 1.0 + ((result.X.iloc[1] - 1.0) * result.B.iloc[0]).sum()
+    assert result.r.iloc[1] == pytest.approx(expected_next)
+
+
 if __name__ == "__main__":
     test_registry_constructs()
     test_monthly_weights_are_valid()
     test_future_prices_do_not_change_prior_decisions()
     test_score_does_not_fill_missing_months()
     test_risk_off_uses_best_defensive()
+    test_run_uses_month_end_decision_for_following_period_once()
     print("HAA-Gated Triplet tests passed")
