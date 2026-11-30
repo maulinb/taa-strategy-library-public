@@ -18,7 +18,7 @@ def test_compound_simple_and_log_regimes_match_for_small_returns():
 
 def test_arithmetic_sum_is_a_distinct_explicit_convention():
     idx = pd.date_range("2000-01-31", periods=12, freq="ME")
-    r = pd.Series([0.20, -0.15] * 6, index=idx)
+    r = pd.Series([0.20, -0.18] * 6, index=idx)
     compounded = regime_labels(r, 2, "compound_simple")
     summed = regime_labels(r, 2, "arithmetic_sum")
     assert compounded.iloc[-1] != summed.iloc[-1]
