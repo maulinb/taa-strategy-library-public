@@ -292,3 +292,28 @@ def test_pagan_sossounov_calibration_does_not_bridge_missing_months():
     assert set(summary["state"]) == {"bull", "bear"}
     assert summary["number_of_states"].gt(0).all()
     assert set(nb_fits["state"]) == {"bull", "bear"}
+
+
+def test_pagan_sossounov_calibration_uses_supplied_price_only_index():
+    idx = pd.date_range("1875-01-31", periods=360, freq="ME")
+    t = np.arange(len(idx), dtype=float)
+    market_returns = pd.Series(
+        0.004 + 0.025 * np.sin(2.0 * np.pi * t / 36.0), index=idx
+    )
+    panel = pd.DataFrame({"market_return": market_returns})
+    # Deliberately different price-only cycle: the dating algorithm must use
+    # this input, not reconstruct its extrema from dividend-reinvested returns.
+    price_index = pd.Series(
+        np.exp(0.0002 * t + 0.10 * np.sin(2.0 * np.pi * t / 24.0)), index=idx
+    )
+    summary, _ = estimate_pagan_sossounov_calibration(
+        panel, start=str(idx[0].date()), end=str(idx[-1].date()),
+        price_index=price_index,
+    )
+    expected_turns = pagan_sossounov_turning_points(price_index)
+    expected_durations = np.diff(expected_turns["position"].to_numpy())
+    assert summary["dating_price_source"].eq(
+        "Shiller S&P price-only index proxy"
+    ).all()
+    assert summary["number_of_states"].sum() == len(expected_durations)
+    assert summary["mean_duration"].notna().all()
