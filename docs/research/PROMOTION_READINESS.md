@@ -171,3 +171,22 @@ A code audit found that a missing return on a held asset could be silently skipp
 - Turnover now fails closed if drifted portfolio wealth is non-positive/non-finite. The cost grid also rejects internal missing-turnover observations rather than silently treating them as zero; only the first observation in a requested sample may have zero modeled pre-sample rebalance cost.
 - Added focused regression tests for missing held returns, zero-weight missing returns, subperiod definitions, and non-positive portfolio wealth.
 - These changes improve accounting and add robustness slices; no new backtest results are claimed. The latest workflow still needs to run and its CSV artifact must be inspected before reporting cost-adjusted or subperiod performance.
+
+
+### SSRN 7318318 — cost/subperiod artifact inspected (2026-11-30)
+
+The latest dedicated workflow [46449957327](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46449957327) completed successfully on commit `682bf72d7714b2c9de1eee6019f867ec4f43996a`. All steps passed: compilation, focused math/causality tests, ten-dataset French backtest, drift-aware cost grid, and artifact upload. The artifact `zakamulin-7318318-ten-dataset-results` was downloaded and inspected. It contains 200 base rows and 2,500 cost-validation rows (10 datasets × 10 variants × 5 cost levels × 5 periods).
+
+The cost grid has full OOS (1990-01 to 2025-12; 432 months) and decade slices: 1990s, 2000s, 2010s (120 months each), and 2020-2025 (72 months). At 10 bp one-way costs, median across the ten datasets for full OOS:
+
+| Variant | Median net CAGR | Median net Sharpe | Median MaxDD |
+|---|---:|---:|---:|
+| Buy-and-hold | 11.41% | 0.580 | -53.10% |
+| Market momentum long-only | 11.03% | 0.674 | -30.62% |
+| Market momentum long-only + volatility timing | 7.89% | 0.669 | -19.10% |
+| Own momentum long-only | 9.38% | 0.644 | -22.61% |
+| Own momentum long-only + volatility timing | 7.04% | 0.638 | -14.79% |
+
+At the same 10 bp cost, median market-momentum long-only CAGR / Sharpe / MaxDD by decade: 1990s 16.7% / 0.913 / -19.5%; 2000s 7.1% / 0.458 / -12.8%; 2010s 9.3% / 0.676 / -21.7%; 2020-2025 11.4% / 0.580 / -27.8%. The volatility-timed market variant had lower median drawdown in each of those slices, but also materially lower CAGR; 2020-2025 Sharpe fell to 0.314, so the risk overlay is not uniformly beneficial.
+
+These are medians of separate dataset-level results, not pooled portfolio returns. The cost model is a one-way bps sensitivity on drift-aware turnover; it does not include empirically calibrated spreads/market impact, borrow charges, or a complete implementation-cost model. The result supports continued research but does not close the promotion gates. Status remains **NEEDS_COST_VALIDATION**.
