@@ -23,6 +23,6 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install focused dependencies
-        run: pip install numpy pandas scipy pytest tqdm
+        run: pip install numpy pandas scipy pytest tqdm cvxopt
       - name: Run Entropy Pooling tests
         run: python -m pytest tests/test_entropy_pooling.py -q
