@@ -24,10 +24,14 @@ jobs:
         run: python scripts/replication/han_lu_zhou_2026/download_author_archive.py
       - name: Extract and inventory MATLAB files
         run: python scripts/replication/han_lu_zhou_2026/inspect_author_archive.py
-      - name: Upload archive inventory
+      - name: Compare local forecasts with author paths
+        run: python scripts/replication/han_lu_zhou_2026/compare_author_forecasts.py
+      - name: Upload replication outputs
         uses: actions/upload-artifact@v4
         with:
-          name: han-lu-zhou-author-archive-inventory
-          path: data/han_lu_zhou_2026/archive_inventory.json
+          name: han-lu-zhou-author-replication
+          path: |
+            data/han_lu_zhou_2026/archive_inventory.json
+            data/han_lu_zhou_2026/forecast_path_comparison.json
           if-no-files-found: error
           retention-days: 7
