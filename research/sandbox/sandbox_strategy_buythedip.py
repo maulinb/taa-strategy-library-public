@@ -70,7 +70,9 @@ SOURCE:
          fill_method=None; if any required tradable leg has a missing
          return after the common tradable start, validation stops with
          an explicit error rather than treating the missing session as
-         zero or silently shifting the next return.
+         zero or silently shifting the next return. In simulated mode,
+         proxy chains are used strictly before each ETF's inception;
+         a post-inception real-data gap is never patched with proxy data.
   - Our deviations:
       D1 (real-data window): the published 1985 start predates every
          leg (QQQ 1999, TQQQ/SQQQ 2010, DBMF 2019-05-08 is binding).
