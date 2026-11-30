@@ -23,7 +23,7 @@ The paper forecasts the Fama-French small-minus-big (SMB) factor at monthly, qua
 5. Initial estimation period: January 1927–December 1946. First OOS forecast: January 1947. Main OOS period ends December 2010; the paper also reports a post-1975 subperiod.
 6. Re-estimate the selected subset and coefficients recursively as each new observation becomes available. Do not use full-sample model selection for OOS forecasts.
 
-**Paper-text discrepancy to resolve:** Table 1 lists eight predictors (MKT, YLD, HML, MOM, DEF, TBL, TRM, INF), while the model-selection discussion describes 2^N models with N=9. The first implementation should use the eight explicitly listed variables (256 subsets) and flag the discrepancy, unless another ninth variable is identified in the complete appendix.
+**Predictor-count clarification from the complete source PDF:** there is no discrepancy. The model-selection section defines N=9 as the eight Table 1 predictors plus the lagged SMB return. The implementation therefore searches all 2^9 = 512 subsets, including the intercept-only model.
 
 ## Active portfolio rule
 
@@ -40,15 +40,14 @@ For each i in {1,2,3,4,5}, create a separate long-only strategy:
 
 | Variable | Intended source | Repository source / implementation |
 |---|---|---|
-| SMB, HML, MKT-RF, RF | Kenneth French monthly factor data | french_ff3_monthly.parquet |
+| SMB, HML, RF | Kenneth French monthly factor data | french_ff3_monthly.parquet |
 | MOM | Kenneth French monthly momentum factor | french_mom_monthly.parquet |
-| S1–S10 | Kenneth French monthly value-weighted size deciles | french_softmax_size_10_monthly.parquet from the 5539560 monthly builder |
+| S1–S10 and MKT | Kenneth French monthly value-weighted size portfolios | french_1951931_size_total_monthly.parquet; S1–S10 are size deciles and MKT is the exact Hi 20 top market-cap quintile |
+| YLD | Dividend yield of the large-stock MKT portfolio | Difference between Hi 20 total and ex-dividend monthly returns, summed over the preceding 12 months using french_1951931_size_total_monthly.parquet and french_1951931_size_exdiv_monthly.parquet |
 | DEF | Moody's Baa minus Aaa corporate yield | fred_cache.csv (BAA - AAA) |
-| TBL | Treasury-bill rate | fred_cache.csv (TB3MS or exact one-month source if available) |
-| TRM | Long Treasury yield minus bill rate | fred_cache.csv (GS10 - TB3MS) |
-| INF | CPI inflation | fred_cache.csv (CPIAUCSL monthly percentage change) |
-| MKT top quintile | Large-stock portfolio return | Need exact French source/portfolio aggregation; do not silently substitute market-wide Mkt-RF |
-| YLD | Dividend yield of the large-stock portfolio | Need exact French source; Shiller D/P is only a proxy and must be labeled as such |
+| TBL | Ibbotson monthly T-bill return | French FF3 RF is used as a documented one-month risk-free proxy; exact Ibbotson series is not currently cached |
+| TRM | Long-term government bond yield minus T-bill return | Shiller Rate minus French RF is used as a documented long-yield proxy; exact paper 30-year yield series is not currently cached |
+| INF | CPI inflation | Shiller CPI month-over-month percentage change |
 
 The French factor files and size-decile panel provide most of the required data. Exact parity depends on recovering the paper's large-stock MKT and YLD series. If the exact series cannot be identified, run a clearly labeled proxy version and do not call it an exact replication.
 
@@ -58,9 +57,9 @@ The French factor files and size-decile panel provide most of the required data.
 2. Build a monthly predictor panel with explicit source and vintage columns; align all series to month-end and lag predictors so the forecast is strictly point-in-time.
 3. Implement recursive AIC subset selection over the eight Table 1 predictors. Use deterministic tie-breaking and retain the selected model, coefficients, AIC, and forecast each month.
 4. Implement the five S_i-versus-S_10 active portfolios with exactly one execution lag.
-5. Add tests for AIC subset selection, recursive timing, future-data invariance, signal-to-holding alignment, and active portfolio returns.
-6. Reproduce the paper's monthly OOS forecast metrics and active-portfolio tables for 1947–2010 and 1976–2010.
-7. Only after the U.S. monthly results are close, add quarterly/semiannual/annual forecast horizons.
+6. Add tests for AIC subset selection, recursive timing, future-data invariance, signal-to-holding alignment, active portfolio returns, and transaction-cost timing.
+7. Reproduce the paper's monthly OOS forecast metrics and active-portfolio tables for 1947–2010 and 1976–2010, including MSFE-R versus the recursively estimated historical-mean benchmark and gross/net 0.5% round-trip-cost results.
+8. Only after the monthly implementation and data parity are validated, add quarterly/semiannual/annual forecast horizons.
 
 ## No-lookahead requirements
 
@@ -87,9 +86,15 @@ Do not mark the paper complete until the exact predictor data are sourced (or pr
 ## Current implementation status
 
 - Code: research/sandbox/zakamulin_size_premium_forecast.py
+- Runner: research/sandbox/run_zakamulin_1951931_replication.py
+- Data builder: data/pull_french_1951931_monthly.py
 - Tests: tests/test_zakamulin_size_premium_forecast.py
-- Implemented: exhaustive AIC subset selection (including intercept-only), deterministic tie-breaking, expanding-window one-month-ahead forecasts, and five S_i/S10 long-only switches.
-- The module requires the predictor panel to be pre-aligned to the SMB target month, with each row containing only information observed at the prior month-end. The initial 240 observations train the first forecast for January 1947.
-- Synthetic tests cover predictive-subset recovery, future-data invariance, the first OOS forecast date/estimation size, and active portfolio switching.
-- Remaining blocker: build and verify the exact MKT top-quintile return and large-stock YLD series, then integrate the existing monthly French/FRED caches and compare the 1947–2010 OOS tables.
+- Implemented: exhaustive AIC subset selection over all 512 subsets (including intercept-only), deterministic tie-breaking, expanding-window one-month-ahead forecasts, and five S_i/S10 long-only switches.
+- The monthly predictor builder now uses the French Hi 20 portfolio for MKT, derives the trailing-12-month dividend yield from its total and ex-dividend returns, and uses French size deciles S1-S10 for the active allocation.
+- The recursive forecast output retains the historical-mean forecast at each origin, enabling the paper's restricted-versus-unrestricted MSFE ratio to be reported without look-ahead.
+- The active backtest now emits gross returns, net returns, and per-switch costs using the paper's 0.5% round-trip assumption. The Sharpe calculation uses the standard deviation of excess returns.
+- The predictor panel is aligned to the SMB target month, with every predictor observed at the prior month-end. The initial 240 observations train the first forecast for January 1947.
+- TBL and TRM remain transparent proxies: French one-month RF for the Ibbotson T-bill return, and Shiller long-term government bond Rate for the paper's 30-year yield. These differences prevent an exact source-data replication claim.
+- Synthetic tests now cover predictive-subset recovery, future-data invariance, the first OOS forecast date/estimation size, active portfolio switching, and round-trip cost timing.
+- Next validation gate: run the dedicated workflow; inspect all downloaded panel coverage, the 1947-2010 forecast metrics, gross/net active results, and 0.5% switch costs. No empirical performance claim is made until the artifact is inspected.
 
