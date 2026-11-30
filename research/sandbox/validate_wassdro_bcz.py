@@ -111,6 +111,7 @@ def main():
                 "delta": params.get("delta", np.nan),
                 "alpha_bar": params.get("alpha_bar", np.nan),
                 "target_return_annual": params.get("target_return", np.nan),
+                "lookback_months": params.get("lookback_months", np.nan),
                 "confidence": params.get("confidence", np.nan),
             }
             if name in results:
