@@ -108,10 +108,14 @@ def test_strategy_rebalances_only_at_actual_month_end():
     before_month_end = prices.loc[:"2021-01-28"]
     unchanged = algo.step(before_month_end.iloc[-1], last, before_month_end)
     assert np.allclose(unchanged.to_numpy(), last.to_numpy())
+    assert algo.diagnostics_history == []
     month_end = prices.loc[:"2021-01-29"]
     changed = algo.step(month_end.iloc[-1], last, month_end)
     assert changed.sum() == pytest.approx(1.0, abs=1e-6)
     assert np.all(changed.to_numpy() >= -1e-9)
+    assert len(algo.diagnostics_history) == 1
+    assert algo.diagnostics_history[0]["actual_kl"] == pytest.approx(0.0)
+    assert algo.diagnostics_history[0]["effective_scenarios"] == pytest.approx(12.0)
 
 
 def test_dual_solver_handles_nonlinear_views_and_two_sided_bounds():
