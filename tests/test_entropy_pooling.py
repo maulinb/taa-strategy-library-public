@@ -368,3 +368,11 @@ def test_dual_solution_matches_independent_primal_kl_optimization():
     )
     assert primal.success
     assert np.allclose(posterior_dual, primal.x, atol=2e-5)
+
+
+
+def test_no_view_wrapper_rejects_invalid_scenarios_and_priors():
+    with pytest.raises(ValueError, match="scenarios"):
+        entropy_pooling(np.ones((2, 2)))
+    with pytest.raises(ValueError, match="prior"):
+        entropy_pooling(np.ones((4, 2)), prior=np.zeros(4))
