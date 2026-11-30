@@ -82,3 +82,25 @@ def test_builder_requires_security_history_for_long_characteristics():
             end_date="2020-12-31",
             ma_windows=(2, 3),
         )
+
+
+
+def test_builder_treats_legacy_crsp_negative_return_codes_as_missing():
+    daily = _daily_crsp()
+    months = daily["date"].dt.to_period("M").drop_duplicates().sort_values().tolist()
+    missing_month = months[-2]
+    target = daily.index[
+        (daily["PERMNO"] == 10001)
+        & (daily["date"].dt.to_period("M") == missing_month)
+    ][0]
+    daily.loc[target, "RET"] = -66.0
+    panel = build_liu_zhou_zhu_gp_panel(
+        daily,
+        start_date="2024-01-01",
+        end_date="2024-12-31",
+        ma_windows=(2, 3),
+    )
+    preceding_month = months[-3]
+    assert not (
+        pd.to_datetime(panel["date"]).dt.to_period("M") == preceding_month
+    ).any()
