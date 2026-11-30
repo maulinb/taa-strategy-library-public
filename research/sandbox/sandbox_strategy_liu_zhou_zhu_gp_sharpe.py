@@ -228,8 +228,9 @@ def _subtree(tree: Any, path: tuple[int, ...]) -> Any:
 
 
 def _paths(tree: Any, prefix: tuple[int, ...] = ()) -> list[tuple[int, ...]]:
+    """Return valid node paths; terminal payloads are not tree nodes."""
     result = [prefix]
-    if isinstance(tree, tuple):
+    if isinstance(tree, tuple) and tree and tree[0] not in {"x", "c"}:
         for i in range(1, len(tree)):
             result.extend(_paths(tree[i], prefix + (i,)))
     return result
