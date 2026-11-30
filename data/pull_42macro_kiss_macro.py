@@ -2,17 +2,18 @@
 """Build lagged GDP/CPI macro-quadrant inputs for the 42 Macro KISS proxy.
 
 Primary sources:
-- Real GDP: BEA NIPA Table 1.2.6 via the public DBnomics API (A191RX-Q).
-- CPI-U, seasonally adjusted: BLS public flat file (CUSR0000SA0).
+Primary reproducible inputs:
+- Activity: committed data/fred_cache.csv, INDPRO (industrial production)
+  as a real-activity proxy; this is NOT GDP.
+- Inflation: committed data/fred_cache.csv, CPIAUCSL (CPI-U level).
+- Optional network fallback: BEA/DBnomics real GDP and BLS CPI, then FRED.
 
-FRED remains a fallback source. The output is an independently reconstructed
-bottom-up macro regime proxy, NOT 42 Macro's proprietary top-down GRID
-confirming-market regime.
+The output is an independently reconstructed bottom-up macro regime proxy,
+NOT 42 Macro's proprietary top-down GRID confirming-market regime.
 
-GDP observations are shifted by three calendar months and CPI by one month
-before monthly alignment. This is a conservative publication-lag proxy,
-not an ALFRED vintage reconstruction: historical GDP revisions remain a
-known point-in-time limitation.
+The bundled INDPRO and CPI series are lagged one month before monthly
+alignment. The shared cache contains revised current-vintage observations,
+not frozen ALFRED vintages; this remains a point-in-time limitation.
 """
 
 import argparse
@@ -129,6 +130,29 @@ def fetch_fred(series_id):
     return values.dropna().sort_index()
 
 
+def load_bundled_fred_macro():
+    """Use the repository's committed FRED panel; avoids fragile live downloads.
+
+    INDPRO is used as a transparent real-activity proxy because the shared
+    panel does not contain real GDP. CPIAUCSL is the monthly CPI-U level.
+    Both are lagged one month before they can affect a regime label.
+    """
+    cache_path = os.path.join(HERE, "fred_cache.csv")
+    if not os.path.isfile(cache_path) or os.path.getsize(cache_path) == 0:
+        raise FileNotFoundError(f"Bundled macro panel is unavailable: {cache_path}")
+    frame = pd.read_csv(cache_path, index_col=0, parse_dates=True)
+    required = {"INDPRO", "CPIAUCSL"}
+    if not required.issubset(frame.columns):
+        raise ValueError(f"Bundled FRED panel lacks {sorted(required - set(frame.columns))}")
+    activity = pd.to_numeric(frame["INDPRO"], errors="coerce").dropna()
+    cpi = pd.to_numeric(frame["CPIAUCSL"], errors="coerce").dropna()
+    if len(activity) < 24 or len(cpi) < 24:
+        raise ValueError("Bundled INDPRO/CPIAUCSL history is too short")
+    activity.name = "industrial_production"
+    cpi.name = "headline_cpi"
+    return activity.sort_index(), cpi.sort_index()
+
+
 def fetch_macro_series():
     errors = []
     try:
@@ -183,14 +207,22 @@ def classify(growth_delta, inflation_delta):
 
 
 def build():
-    real_gdp, headline_cpi = fetch_macro_series()
-    gdp_yoy = real_gdp.pct_change(4) * 100.0
-    cpi_yoy = headline_cpi.pct_change(12) * 100.0
+    try:
+        activity, headline_cpi = load_bundled_fred_macro()
+        activity_source = "bundled FRED INDPRO (industrial-production activity proxy)"
+        activity_yoy = activity.pct_change(12) * 100.0
+        activity_available = available_monthly(activity_yoy, lag_months=1).rename("activity_yoy")
+    except (FileNotFoundError, ValueError, KeyError) as cache_error:
+        print(f"[42macro] Bundled macro cache unavailable ({cache_error}); using live sources", flush=True)
+        real_gdp, headline_cpi = fetch_macro_series()
+        activity_source = "BEA real GDP"
+        activity_yoy = real_gdp.pct_change(4) * 100.0
+        activity_available = available_monthly(activity_yoy, lag_months=3).rename("activity_yoy")
 
-    gdp_available = available_monthly(gdp_yoy, lag_months=3).rename("real_gdp_yoy")
+    cpi_yoy = headline_cpi.pct_change(12) * 100.0
     cpi_available = available_monthly(cpi_yoy, lag_months=1).rename("headline_cpi_yoy")
-    panel = pd.concat([gdp_available, cpi_available], axis=1).sort_index().ffill()
-    panel["growth_delta_3m"] = panel["real_gdp_yoy"].diff(3)
+    panel = pd.concat([activity_available, cpi_available], axis=1).sort_index().ffill()
+    panel["growth_delta_3m"] = panel["activity_yoy"].diff(3)
     panel["inflation_delta_3m"] = panel["headline_cpi_yoy"].diff(3)
     panel["regime"] = [
         classify(g, p)
@@ -203,9 +235,11 @@ def build():
     from atomic_io import atomic_write_csv
 
     atomic_write_csv(panel, OUT)
+    panel["activity_source"] = activity_source
     print(
         f"Wrote {OUT}: {len(panel)} monthly observations, "
-        f"{panel.index.min().date()} -> {panel.index.max().date()}"
+        f"{panel.index.min().date()} -> {panel.index.max().date()}; "
+        f"activity input={activity_source}"
     )
 
 
