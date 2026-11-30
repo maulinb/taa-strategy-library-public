@@ -15,6 +15,7 @@ from result import AlgoResult
 from strategy_buythedip import BuyTheDip as ProductionBuyTheDip
 from research.sandbox.sandbox_strategy_buythedip import (
     BTD_MODE_REGISTRY,
+    _daily_returns,
     _state_machine,
     _targets,
     _wilder_rsi,
@@ -69,6 +70,13 @@ class TestBuyTheDipAdapter(unittest.TestCase):
         self.assertAlmostEqual(sum(targets["FALLBACK"].values()), 1.0)
         self.assertNotIn("TQQQ", targets["FALLBACK"])
         self.assertEqual(targets["FALLBACK"]["IEI"], 0.20)
+
+    def test_missing_close_does_not_become_a_zero_return(self):
+        close = pd.Series([100.0, float("nan"), 110.0, 121.0])
+        returns = _daily_returns(close)
+        self.assertTrue(pd.isna(returns.iloc[1]))
+        self.assertTrue(pd.isna(returns.iloc[2]))
+        self.assertAlmostEqual(returns.iloc[3], 0.10)
 
     def test_wilder_rsi_is_warmup_gated(self):
         close = pd.Series(
