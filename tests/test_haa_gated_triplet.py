@@ -85,6 +85,22 @@ def test_run_uses_month_end_decision_for_following_period_once():
     assert result.r.iloc[1] == pytest.approx(expected_next)
 
 
+def test_risk_on_selects_three_equal_weight_assets():
+    p = _panel(n=72)
+    t = np.arange(len(p), dtype=float)
+    p["TIP"] = 100.0 * (1.012 ** t)
+    p["BIL"] = 100.0 * (1.001 ** t)
+    for j, asset in enumerate(["SPY", "QQQ", "IWM", "VNQ", "IEF",
+                               "TLT", "IEFA", "EEM", "PDBC", "GLDM"]):
+        p[asset] = 100.0 * (1.014 ** t) * (
+            1.0 + 0.003 * np.sin(t * (0.17 + 0.013 * j) + j)
+        )
+    w = HAAGatedTriplet.from_registry()._compute_monthly_weights(p)
+    selected = w.iloc[-1].dropna()
+    assert len(selected) == 3
+    assert np.allclose(selected.to_numpy(), 1.0 / 3.0)
+
+
 if __name__ == "__main__":
     test_registry_constructs()
     test_monthly_weights_are_valid()
@@ -92,4 +108,5 @@ if __name__ == "__main__":
     test_score_does_not_fill_missing_months()
     test_risk_off_uses_best_defensive()
     test_run_uses_month_end_decision_for_following_period_once()
+    test_risk_on_selects_three_equal_weight_assets()
     print("HAA-Gated Triplet tests passed")
