@@ -84,7 +84,7 @@ def discover_archive(region: str, construction: str, html: str) -> str:
 def main() -> int:
     html = fetch(LIBRARY_URL).decode("utf-8", errors="replace")
     for region in REGIONS:
-        for construction in CONSTRUCTIONS:
+        for construction in ARCHIVE_SUFFIXES:
             key = f"{region}_{construction}"
             filename = f"french_ouyang_2026_international_{key}_32_monthly.parquet"
             destination = HERE / filename
