@@ -4,6 +4,7 @@ import pytest
 
 from research.sandbox.prepare_liu_zhou_zhu_sp500_proxy_panel import (
     build_sp500_proxy_panel,
+    make_daily_excess_return_panel,
 )
 
 
@@ -90,3 +91,15 @@ def test_proxy_panel_converts_french_rf_percent_to_next_month_excess_return():
     ].iloc[0]
     assert jan["next_rf"] == pytest.approx(0.0025)
     assert jan["next_excess_ret"] == pytest.approx(jan["next_ret"] - 0.0025)
+
+
+
+def test_daily_excess_return_panel_combines_current_removed_and_subtracts_rf():
+    dates = pd.bdate_range("2024-01-02", periods=3)
+    current = pd.DataFrame({"AAA": [100.0, 101.0, 102.01]}, index=dates)
+    removed = pd.DataFrame({"BBB": [50.0, 50.5, 51.005]}, index=dates)
+    rf = pd.Series(0.1, index=dates)
+    daily = make_daily_excess_return_panel(current, removed, rf)
+    assert set(daily.columns) == {"AAA", "BBB"}
+    assert daily.loc[dates[1], "AAA"] == pytest.approx(0.009)
+    assert daily.loc[dates[1], "BBB"] == pytest.approx(0.009)
