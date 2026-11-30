@@ -38,7 +38,9 @@ def test_nb_duration_fit_recovers_integer_shape_and_mle_probability():
     durations = np.array([4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15])
     fit = fit_negative_binomial_duration(durations, max_q=6)
     assert 1 <= fit.q <= 6
-    assert np.isclose(fit.p, fit.q / durations.mean())
+    assert np.isclose(fit.p, fit.q / (fit.q + durations.mean()))
+    assert np.isclose(fit.mean_duration, durations.mean())
+    assert np.isclose(fit.markov_mean_duration, fit.q / fit.p)
     assert np.isfinite(fit.log_likelihood)
 
 
