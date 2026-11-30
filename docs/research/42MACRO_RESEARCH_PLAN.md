@@ -1,6 +1,6 @@
 # 42 Macro Strategy Research and Reconstruction Plan
 
-**Status:** KISS historical proxy backtest completed; independent VAMS and 8-market Risk Matrix candidates implemented; cross-asset Dispersion proxy added; VAMS/Risk Matrix/Dispersion historical validation pending  
+**Status:** KISS, VAMS, Risk Matrix, Dispersion, Crowding, Dr. Mo, and Positioning independent proxies implemented; Macro Weather proxy implemented and entering validation  
 **Repository:** `maulinb/taa-strategy-library-public`  
 **Initial implementation order:** KISS → VAMS → Macro Risk Matrix → Dispersion → Crowding  
 **Last updated:** 2026-11-30
@@ -522,3 +522,63 @@ Full-sample net volatility was 15.34%, average daily turnover 1.36%, total turno
 The focused workflow completed successfully: https://github.com/maulinb/taa-strategy-library-public/actions/runs/46527996120
 
 **Positioning proxy status: implemented, tested, historically validated, documented; not promoted.** Next research target: Macro Weather, as a separately labeled public-data proxy.
+
+
+## 21. Macro Weather independent public-data proxy (2026-11-30)
+
+42 Macro publicly describes Macro Weather as a three-month outlook for stocks, bonds, the US dollar, commodities, and Bitcoin. Its ten named components are growth, inflation, unemployment, corporate profits, fiscal policy, global liquidity, credit, interest rates, fear, and greed. Public descriptions do not disclose the proprietary indicator list, principal-component loadings, forecast equations, or thresholds. This repository implementation is an independent public-data proxy, not a reproduction of those proprietary calculations.
+
+### Inputs
+
+The public FRED cache is created by `data/pull_42macro_weather_macro.py` and saved to `data/42macro_weather_macro.csv`. It uses 18 series across the ten components:
+
+| Component | Public indicators |
+|---|---|
+| Growth | INDPRO, RSAFS |
+| Inflation | CPIAUCSL, PCEPI |
+| Unemployment | UNRATE, PAYEMS |
+| Corporate profits | CPATAX, A466RD3Q052SBEA |
+| Fiscal policy | FGEXPND, FGRECPT |
+| Global liquidity | WALCL, M2SL |
+| Credit | BAMLH0A0HYM2, NFCI |
+| Interest rates | DGS10, T10Y2Y |
+| Fear | VIXCLS, STLFSI4 |
+| Greed | SPY 63-session momentum; optional AAII bull/bear spread |
+
+The indicators are public economic/market proxies; several are US-only and do not constitute a complete global-liquidity dataset. CPATAX and A466RD3Q052SBEA are related BEA corporate-profit series, not independent sources of corporate earnings expectations.
+
+### Signal construction and execution
+
+- Each input is transformed into a trailing approximately three-month change: 3 monthly observations, 1 quarterly observation, 13 weekly observations, or 63 daily observations. Rate/spread series use absolute changes; index/level series use percentage changes.
+- Each transformed series is standardized against its own prior ten-year history. The current observation is excluded from its reference mean and standard deviation.
+- Conservative fixed availability lags are applied before daily forward-fill: 45 calendar days for monthly data, 120 days for quarterly, 7 days for weekly, and 1 day for daily. These are deliberately conservative approximations, not exact historical release calendars.
+- The ten component scores are equal-weighted averages of available constituent z-scores. Each asset-class score is a transparent signed weighted combination of the ten components; the loading table is explicit in the source code and is not estimated from full-sample returns.
+- A score at or above +0.50 produces a bullish outlook and 100% of that asset class's 20% base allocation; a score at or below -0.50 produces a bearish outlook and 0%; intermediate scores receive 50% of base allocation. Missing asset-class scores remain in USFR. The portfolio is long-only, fully funded, and capped at 100%.
+- Rebalance monthly at the last trading session of each month; close-dated signals are applied from the next session. No transaction costs are embedded in the strategy; the shared runner reports gross and the standard 10 bp turnover-cost sensitivity.
+
+The 10-year rolling z-score is motivated by the public sample report's presentation of trailing-10-year delta-adjusted z-scores, but our transformation, loadings, thresholds, and portfolio rules are independent assumptions.
+
+### Known limitations
+
+- Fixed lag approximations prevent use of observations immediately at their reference-period dates, but do not fully recreate the exact release calendar. The panel is current-vintage FRED history, not point-in-time ALFRED vintages; historical revisions can still create look-ahead bias in revised macro values.
+- AAII sentiment is optional and its currently committed local cache has much shorter history than the 10-year normalization window; the SPY momentum proxy is the greed feature with full daily coverage.
+- US macro series are used as a proxy for the ten named macro cycles. The model does not include full global liquidity, country-specific policy, or a true cross-country cycle decomposition.
+- Asset-class loadings are qualitative hypotheses and must not be tuned on the full evaluation period. Treat the output as a research candidate pending walk-forward and subperiod validation.
+
+### Tests and integration
+
+Added:
+- `research/sandbox/sandbox_strategy_42macro_macro_weather.py`
+- `data/pull_42macro_weather_macro.py`
+- `tests/test_42macro_macro_weather.py`
+
+Integrated the Macro Weather candidate into `research/sandbox/run_42macro_proxy_validation.py` and the main-branch 42 Macro workflow. Synthetic tests cover ten-component construction, prior-only normalization, minimum component coverage, month-end allocation changes, fully funded long-only weights, and invariance of historical weights to future component changes.
+
+Official/public references:
+- 42 Macro, “The 42 Macro Investment Process”: https://www.42macro.com/the-42-macro-investment-process
+- 42 Macro, “A Glimpse Into How 42 Macro Models Work”: https://www.42macro.com/a-glimpse-into-how-42-macro-models-work
+- 42 Macro, “A Crude Reality for Stocks?” (ten named components): https://www.42macro.com/a-crude-reality-for-stocks
+- FRED API documentation: https://fred.stlouisfed.org/docs/api/fred/
+- FRED series documentation for corporate profits, federal government receipts/expenditures, and financial stress: https://fred.stlouisfed.org/series/CPATAX ; https://fred.stlouisfed.org/series/FGEXPND ; https://fred.stlouisfed.org/series/FGRECPT ; https://fred.stlouisfed.org/series/STLFSI4
+
+Next: run the focused synthetic tests, strict lint/format checks, and shared historical validation. Do not promote the Macro Weather proxy solely on the basis of its full-sample CAGR.
