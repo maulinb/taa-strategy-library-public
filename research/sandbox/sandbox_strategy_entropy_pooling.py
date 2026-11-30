@@ -63,6 +63,7 @@ import os
 import numpy as np
 import pandas as pd
 from scipy.optimize import minimize
+from scipy.special import logsumexp
 
 from algo import Algo
 
@@ -78,98 +79,150 @@ HERE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 DEFAULT_TICKERS = ("SPY", "QQQ", "IEF", "GLD", "DBC", "BIL")
 
 
-def entropy_pooling(
-    scenarios: np.ndarray,
+def entropy_pooling_views(
+    scenario_views,
     *,
-    prior: np.ndarray | None = None,
-    view_matrix: np.ndarray | None = None,
-    view_lower: np.ndarray | None = None,
-    maxiter: int = 2000,
-    tol: float = 1e-10,
-) -> tuple[np.ndarray, dict]:
-    """Minimum-KL posterior probabilities subject to linear expectation views.
+    prior=None,
+    lower=None,
+    upper=None,
+    confidence=1.0,
+    maxiter=2000,
+    tol=1e-10,
+):
+    """Meucci discrete EP via a dual problem with dimension tied to views.
 
-    scenarios has shape (n_scenarios, n_assets). view_matrix has shape
-    (n_views, n_assets), and view_lower specifies lower bounds on
-    view_matrix @ E_p[scenario]. The inequality form avoids infeasible
-    exact equalities for noisy finite samples.
+    scenario_views is J-by-K and contains arbitrary functions of joint
+    scenarios. The posterior minimizes KL subject to lower/upper bounds on
+    their expectations. Infinite bounds omit a side of a view.
     """
-    x = np.asarray(scenarios, dtype=float)
-    if x.ndim != 2 or x.shape[0] < 3 or x.shape[1] < 1 or not np.isfinite(x).all():
-        raise ValueError("scenarios must be a finite T-by-N array with T>=3")
-    t = x.shape[0]
-    p0 = np.full(t, 1.0 / t) if prior is None else np.asarray(prior, dtype=float)
-    if p0.shape != (t,) or not np.isfinite(p0).all() or np.any(p0 <= 0):
-        raise ValueError("prior must contain T finite, strictly positive probabilities")
+    from scipy.special import logsumexp
+
+    v = np.asarray(scenario_views, dtype=float)
+    if v.ndim == 1:
+        v = v.reshape(-1, 1)
+    if v.ndim != 2 or v.shape[0] < 2 or v.shape[1] < 1 or not np.isfinite(v).all():
+        raise ValueError("scenario_views must be a finite J-by-K array")
+    j, k = v.shape
+    p0 = np.full(j, 1.0 / j) if prior is None else np.asarray(prior, dtype=float)
+    if p0.shape != (j,) or not np.isfinite(p0).all() or np.any(p0 <= 0):
+        raise ValueError("prior must contain J strictly positive probabilities")
     p0 = p0 / p0.sum()
-    if view_matrix is None:
-        if view_lower is not None:
-            raise ValueError("view_lower requires view_matrix")
+    lo = np.full(k, -np.inf) if lower is None else np.asarray(lower, dtype=float)
+    hi = np.full(k, np.inf) if upper is None else np.asarray(upper, dtype=float)
+    if lo.shape != (k,) or hi.shape != (k,) or np.isnan(lo).any() or np.isnan(hi).any():
+        raise ValueError("bounds must have one non-NaN value per view")
+    if np.any(lo > hi) or np.any(~np.isfinite(lo) & ~np.isfinite(hi)):
+        raise ValueError("each view requires valid lower or upper bounds")
+    if not 0.0 <= confidence <= 1.0:
+        raise ValueError("confidence must be in [0, 1]")
+
+    prior_values = p0 @ v
+    if confidence == 0.0:
         return p0.copy(), {
-            "kl_divergence": 0.0,
-            "view_values": np.array([]),
-            "view_lower": np.array([]),
-            "success": True,
+            "kl_divergence": 0.0, "view_values": prior_values,
+            "full_confidence_view_values": prior_values, "lower": lo,
+            "upper": hi, "prior_view_values": prior_values,
+            "success": True, "message": "Zero confidence: prior retained.",
+            "dual_dimension": 0,
+        }
+
+    # Scale the view features. Dual variables are nonnegative multipliers
+    # for lower and upper inequalities, so the solve is at most 2*K dimensional.
+    scale = np.std(v, axis=0)
+    scale = np.where(scale > 1e-12, scale, 1.0)
+    z = (v - prior_values) / scale
+    lz = (lo - prior_values) / scale
+    uz = (hi - prior_values) / scale
+    has_l, has_u = np.isfinite(lz), np.isfinite(uz)
+    bounds = [(0.0, None) if flag else (0.0, 0.0) for flag in np.r_[has_l, has_u]]
+
+    def dual(theta):
+        lam, mu = theta[:k], theta[k:]
+        logits = np.log(p0) + z @ (lam - mu)
+        log_z = logsumexp(logits)
+        q = np.exp(logits - log_z)
+        mean_z = q @ z
+        value = log_z - np.dot(lam[has_l], lz[has_l]) + np.dot(mu[has_u], uz[has_u])
+        grad = np.r_[
+            mean_z - np.where(has_l, lz, 0.0),
+            np.where(has_u, uz, 0.0) - mean_z,
+        ]
+        return float(value), grad
+
+    result = minimize(
+        dual, np.zeros(2 * k), jac=True, method="L-BFGS-B", bounds=bounds,
+        options={"maxiter": maxiter, "ftol": tol, "gtol": 1e-8, "maxls": 50},
+    )
+    if not result.success and np.linalg.norm(result.jac, ord=np.inf) > 2e-5:
+        raise ValueError(f"entropy-pooling dual optimization failed: {result.message}")
+    lam, mu = result.x[:k], result.x[k:]
+    logits = np.log(p0) + z @ (lam - mu)
+    p_full = np.exp(logits - logsumexp(logits))
+    full_values = p_full @ v
+    if np.any(full_values < lo - 2e-6) or np.any(full_values > hi + 2e-6):
+        raise ValueError("entropy-pooling dual solution violates requested views")
+    p = (1.0 - confidence) * p0 + confidence * p_full
+    eps = np.finfo(float).tiny
+    kl = float(np.sum(p_full * np.log(np.maximum(p_full, eps) / p0)))
+    return p, {
+        "kl_divergence": kl,
+        "view_values": p @ v,
+        "full_confidence_view_values": full_values,
+        "lower": lo.copy(), "upper": hi.copy(),
+        "prior_view_values": prior_values,
+        "full_confidence_probabilities": p_full,
+        "dual_variables": result.x.copy(),
+        "dual_dimension": int(np.sum(np.r_[has_l, has_u])),
+        "success": True, "message": str(result.message),
+    }
+
+
+def entropy_pooling(
+    scenarios,
+    *,
+    prior=None,
+    view_matrix=None,
+    view_lower=None,
+    view_upper=None,
+    confidence=1.0,
+    maxiter=2000,
+    tol=1e-10,
+):
+    """Compatibility wrapper for linear views on scenario-factor returns."""
+    x = np.asarray(scenarios, dtype=float)
+    if view_matrix is None:
+        if view_lower is not None or view_upper is not None:
+            raise ValueError("view bounds require view_matrix")
+        p = np.full(len(x), 1.0 / len(x)) if prior is None else np.asarray(prior, dtype=float)
+        p = p / p.sum()
+        return p.copy(), {
+            "kl_divergence": 0.0, "view_values": np.array([]),
+            "lower": np.array([]), "upper": np.array([]),
+            "prior_view_values": np.array([]), "success": True,
             "message": "No views: posterior equals prior.",
         }
     a = np.asarray(view_matrix, dtype=float)
-    b = np.asarray(view_lower, dtype=float)
     if a.ndim == 1:
         a = a.reshape(1, -1)
-    if a.ndim != 2 or a.shape[1] != x.shape[1] or not np.isfinite(a).all():
+    if a.ndim != 2 or a.shape[1] != x.shape[1]:
         raise ValueError("view_matrix must have shape (n_views, n_assets)")
-    if b.shape != (a.shape[0],) or not np.isfinite(b).all():
-        raise ValueError("view_lower must have one finite lower bound per view")
-
-    scenario_views = x @ a.T  # T x K; each column is a scenario view payoff
-    prior_views = p0 @ scenario_views
-    # A feasible initial point is not guaranteed. SLSQP reports infeasibility;
-    # fail loudly rather than silently dropping or weakening an investor view.
-    eps = np.finfo(float).tiny
-
-    def objective(p):
-        return float(np.sum(p * np.log(np.maximum(p, eps) / p0)))
-
-    def gradient(p):
-        return np.log(np.maximum(p, eps) / p0) + 1.0
-
-    constraints = [
-        {
-            "type": "eq",
-            "fun": lambda p: np.sum(p) - 1.0,
-            "jac": lambda p: np.ones_like(p),
-        },
-        {
-            "type": "ineq",
-            "fun": lambda p: p @ scenario_views - b,
-            "jac": lambda p: scenario_views.T,
-        },
-    ]
-    result = minimize(
-        objective,
-        p0.copy(),
-        jac=gradient,
-        method="SLSQP",
-        bounds=[(1e-14, 1.0)] * t,
-        constraints=constraints,
-        options={"maxiter": maxiter, "ftol": tol, "disp": False},
+    lo = np.full(a.shape[0], -np.inf) if view_lower is None else np.asarray(view_lower, dtype=float)
+    hi = np.full(a.shape[0], np.inf) if view_upper is None else np.asarray(view_upper, dtype=float)
+    return entropy_pooling_views(
+        x @ a.T, prior=prior, lower=lo, upper=hi,
+        confidence=confidence, maxiter=maxiter, tol=tol,
     )
-    if not result.success:
-        raise ValueError(f"entropy-pooling optimization failed: {result.message}")
-    p = np.maximum(result.x, 0.0)
-    p /= p.sum()
-    values = p @ scenario_views
-    if np.any(values < b - 5e-7):
-        raise ValueError("entropy-pooling optimizer returned a posterior violating views")
-    kl = float(np.sum(p * np.log(np.maximum(p, eps) / p0)))
-    return p, {
-        "kl_divergence": kl,
-        "view_values": values,
-        "view_lower": b.copy(),
-        "prior_view_values": prior_views,
-        "success": True,
-        "message": str(result.message),
-    }
+
+
+def pool_confidence(prior, full_confidence_posterior, confidence):
+    """Meucci opinion pooling: (1-c)*prior + c*full-confidence posterior."""
+    p0 = np.asarray(prior, dtype=float)
+    p1 = np.asarray(full_confidence_posterior, dtype=float)
+    if p0.shape != p1.shape or not 0 <= confidence <= 1:
+        raise ValueError("probability shapes must match and confidence must be in [0, 1]")
+    if np.any(p0 < 0) or np.any(p1 < 0) or not np.isclose(p0.sum(), 1) or not np.isclose(p1.sum(), 1):
+        raise ValueError("probabilities must be nonnegative and sum to one")
+    return (1.0 - confidence) * p0 + confidence * p1
 
 
 def posterior_moments(scenarios: np.ndarray, probabilities: np.ndarray):
@@ -269,6 +322,7 @@ class EntropyPooling(Algo):
         max_weight=0.60,
         view_strength=0.10,
         risk_free_monthly=0.0,
+        view_confidence=1.0,
         tickers=None,
         **kwargs,
     ):
@@ -282,6 +336,9 @@ class EntropyPooling(Algo):
         self.max_weight = float(max_weight)
         self.view_strength = float(view_strength)
         self.risk_free_monthly = float(risk_free_monthly)
+        self.view_confidence = float(view_confidence)
+        if not 0.0 <= self.view_confidence <= 1.0:
+            raise ValueError("view_confidence must be in [0, 1]")
         self.tickers = list(tickers or DEFAULT_TICKERS)
         self._month_ends = set()
 
@@ -315,7 +372,7 @@ class EntropyPooling(Algo):
         view_matrix = view_lower = None
         if self.mode == "ep_mom":
             view_matrix, view_lower = _momentum_view(monthly_prices, scenarios, self.view_strength)
-        posterior, diag = entropy_pooling(scenarios, prior=prior, view_matrix=view_matrix, view_lower=view_lower)
+        posterior, diag = entropy_pooling(scenarios, prior=prior, view_matrix=view_matrix, view_lower=view_lower, confidence=self.view_confidence)
         mean, covariance = posterior_moments(scenarios, posterior)
         weights = max_sharpe_weights(
             mean,
@@ -330,6 +387,7 @@ class EntropyPooling(Algo):
             "posterior_probabilities": posterior,
             "prior_probabilities": prior,
             "weights": weights,
+            "view_confidence": self.view_confidence,
             "date": date,
         }
         return pd.Series(weights, index=self.tickers)
