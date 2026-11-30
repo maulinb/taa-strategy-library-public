@@ -7,6 +7,7 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from lazy_portfolios import portfolios
+from lp_algo import LazyPortfolioAlgo
 
 
 class TestBestFolioWeirdPortfolio(unittest.TestCase):
@@ -20,6 +21,32 @@ class TestBestFolioWeirdPortfolio(unittest.TestCase):
         self.assertEqual(set(p["tickers"]), set(expected))
         self.assertEqual(p["default_rebalance"], 252)
         self.assertNotIn("GLD", p["tickers"])
+
+    def test_annual_rebalance_drifts_then_resets_on_day_252(self):
+        # LazyPortfolioAlgo uses a 252-session interval. Its step() result is
+        # the next-session allocation; the current row is recorded beforehand
+        # by Algo.weights(), so the reset must not be applied to day 252 itself.
+        algo = LazyPortfolioAlgo({"IJS": 0.20, "SCZ": 0.20, "VNQ": 0.10,
+                                  "VNQI": 0.10, "TLT": 0.20, "GLDM": 0.20},
+                                 rebalance_period=252)
+        last = portfolios["Weird Portfolio (Value Stock Geek)"]["weights"]
+        import pandas as pd
+
+        last_b = pd.Series(last, dtype=float)
+        relatives = pd.Series({ticker: 1.0 for ticker in last_b.index})
+        relatives["IJS"] = 1.5
+
+        # 251 elapsed sessions: holdings drift, no periodic reset yet.
+        history_251 = pd.DataFrame(index=range(251))
+        drifted = algo.step(relatives, last_b, history_251)
+        expected_drift = last_b * relatives
+        expected_drift /= expected_drift.sum()
+        pd.testing.assert_series_equal(drifted, expected_drift)
+
+        # At t=252 the state machine emits target weights for the next row.
+        history_252 = pd.DataFrame(index=range(252))
+        reset = algo.step(relatives, drifted, history_252)
+        pd.testing.assert_series_equal(reset, last_b)
 
     def test_five_fund_variant_is_separate_and_equal_weighted(self):
         p = portfolios["Weird Portfolio Five-Fund Variation (Value Stock Geek)"]
