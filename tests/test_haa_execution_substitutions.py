@@ -59,3 +59,28 @@ def test_haa_gold_2x_extended_scores_gld_and_holds_real_ugl():
     assert "GLD" in algo.full_universe
     assert "UGL" in algo.PANEL_UNIVERSE
     _assert_fully_invested(weights)
+
+
+
+def test_monthly_haa_signals_are_invariant_to_future_prices():
+    """Appending future observations must not rewrite prior month-end signals."""
+    from strategy_haa3 import HybridAssetAllocation
+
+    algo = HybridAssetAllocation.from_registry("haa_balanced_g9t4")
+    idx = pd.bdate_range("2018-01-02", "2025-12-31")
+    t = np.arange(len(idx), dtype=float)
+    columns = sorted(algo.full_universe)
+    panel = pd.DataFrame(
+        {
+            ticker: 100.0 + (0.005 + 0.0007 * i) * t
+            for i, ticker in enumerate(columns)
+        },
+        index=idx,
+    )
+
+    full_weights = algo._compute_monthly_weights_haa(panel)
+    cutoff = panel.groupby(panel.index.to_period("M")).tail(1).index[-25]
+    truncated_weights = algo._compute_monthly_weights_haa(panel.loc[:cutoff])
+
+    expected = full_weights.loc[truncated_weights.index]
+    pd.testing.assert_frame_equal(truncated_weights, expected)
