@@ -11,6 +11,7 @@ original method.
 
 from __future__ import annotations
 
+import argparse
 from pathlib import Path
 
 import numpy as np
@@ -134,6 +135,14 @@ def summarize(name: str, result, fee_bps: float, active_start: pd.Timestamp, alg
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--include-cost-sensitivity",
+        action="store_true",
+        help="Also run the 10-bp transaction-cost stress case (default: zero costs).",
+    )
+    args = parser.parse_args()
+
     from research.sandbox.sandbox_strategy_entropy_pooling import EntropyPooling
 
     class EqualWeight(EntropyPooling):
@@ -190,7 +199,8 @@ def main() -> None:
         ]
     )
     runs = []
-    for fee_bps in (0.0, 10.0):
+    fee_scenarios = (0.0, 10.0) if args.include_cost_sensitivity else (0.0,)
+    for fee_bps in fee_scenarios:
         for name, factory in core_specs:
             algo = factory()
             result = algo.run(prices, log_progress=False)
@@ -199,6 +209,7 @@ def main() -> None:
     for name, factory in sensitivity_specs:
         algo = factory()
         result = algo.run(prices, log_progress=False)
+        result.fee = 0.0
         runs.append((name, 0.0, result, algo))
 
     # Align active-period metrics to the first EP prior allocation, then
