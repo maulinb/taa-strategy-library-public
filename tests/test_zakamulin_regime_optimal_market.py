@@ -6,6 +6,7 @@ from research.sandbox.zakamulin_regime_optimal_market import (
     _oos_strategy,
     fit_dsm_weights,
 )
+from research.sandbox.zakamulin_regime_optimal_fulltext import market_regimes
 
 
 def test_four_state_dsm_weights_keep_bull_bear_fixed_and_transition_weights_bounded():
@@ -64,3 +65,13 @@ def test_dsm_excess_sharpe_weights_are_invariant_to_risk_free_series():
     low = fit_dsm_weights(excess, rf_low, states, index[-1])
     high = fit_dsm_weights(excess, rf_high, states, index[-1])
     assert low == high
+
+
+def test_paper_12_month_market_regime_signal_is_arithmetic_sum():
+    index = pd.date_range("2000-01-31", periods=12, freq="ME")
+    excess = pd.Series([0.20, -0.18] * 6, index=index)
+    # Arithmetic sum is positive (+12%), while compounded return is negative.
+    assert excess.sum() > 0.0
+    assert (1.0 + excess).prod() - 1.0 < 0.0
+    regimes = market_regimes(excess, n_regimes=2)
+    assert regimes.iloc[-1] == 0.0
