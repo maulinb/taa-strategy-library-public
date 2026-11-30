@@ -154,7 +154,8 @@ def test_active_size_decile_backtest_rejects_invalid_cost():
             round_trip_cost=-0.01,
         )
 
-def test_recursive_forecasts_keep_calendar_origin_with_one_documented_boundary_gap():
+
+def test_recursive_forecasts_allow_one_initial_boundary_gap():
     raw_index = pd.date_range("1926-12-31", periods=246, freq="ME")
     target_index = raw_index[1:]
     rng = np.random.default_rng(1951934)
