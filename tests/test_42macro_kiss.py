@@ -199,3 +199,31 @@ def test_kiss_rejects_invalid_vams_threshold():
         assert "threshold must be positive" in str(exc)
     else:
         raise AssertionError("Expected invalid KISS VAMS threshold to be rejected")
+
+
+def test_kiss_past_weights_are_invariant_to_future_prices_and_macro_regimes():
+    index = pd.bdate_range("2022-01-03", periods=520)
+    t = np.arange(len(index), dtype=float)
+    prices = pd.DataFrame(
+        {
+            "VT": 100.0 * np.exp(t * 0.0005),
+            "GLDM": 100.0 * np.exp(t * 0.0003),
+            "BTC-USD": 20000.0 * np.exp(t * 0.0010),
+            "USFR": 50.0 * np.exp(t * 0.00005),
+        },
+        index=index,
+    )
+    macro_index = pd.date_range(index[0], index[-1], freq="ME")
+    macro = pd.DataFrame({"regime": "REFLATION"}, index=macro_index)
+    cutoff = index[400]
+    altered_prices = prices.copy()
+    altered_prices.loc[altered_prices.index > cutoff, :] *= np.array(
+        [0.7, 1.3, 0.5, 1.0]
+    )
+    altered_macro = macro.copy()
+    altered_macro.loc[altered_macro.index > cutoff, "regime"] = "DEFLATION"
+    original = MODULE.KISSIndependentProxy(macro_data=macro).run(prices).B
+    changed = MODULE.KISSIndependentProxy(macro_data=altered_macro).run(
+        altered_prices
+    ).B
+    pd.testing.assert_frame_equal(original.loc[:cutoff], changed.loc[:cutoff])
