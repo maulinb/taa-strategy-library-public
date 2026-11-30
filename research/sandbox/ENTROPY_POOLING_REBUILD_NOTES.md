@@ -49,3 +49,8 @@ The generic solver handles linear constraints on expectations of supplied scenar
 - Add a numerical-vs-analytical dual/primal benchmark and stress extreme views / large J.
 - Run the strategy wrapper on the repository's historical panel with next-session execution and transaction costs. Do not publish CAGR/Sharpe/MaxDD until that run is complete.
 - Correlation, covariance, additional quantile/median threshold and ranking builders have tests; basic volatility, correlation-moment, and empirical-copula tail-mass builders are now tested; full copula fitting and multi-view confidence subsets remain future work; the generic view-panel API is the foundation, not proof that every high-level view constructor is complete.
+
+
+## Historical comparison runner
+
+Run `python research/sandbox/run_entropy_pooling_backtest.py` to compare daily-rebalanced equal weight, EP prior, EP momentum view, and both posterior allocators on the checked-in six-ETF adjusted-close panel. It calls the repository's `Algo.run()` and `AlgoResult` paths, preserves next-session execution, and reports zero-cost and 10-bp fee cases. The `Entropy Pooling historical backtest` GitHub Actions workflow uploads the resulting CSV as an artifact. The annualized turnover field is explicitly a simple weight-change proxy, not exact exchange turnover.
