@@ -288,14 +288,21 @@ def test_international_archive_discovery_matches_region_and_construction():
 
     html = """
     <table>
-      <tr><td>32 European Portfolios Formed on Size, Book-to-Market,
-      and Operating Profitability</td><td><a href="ftp/europe_bmop.zip">TXT</a></td></tr>
-      <tr><td>32 Japanese Portfolios Formed on Size, Operating Profitability,
-      and Investment</td><td><a href="ftp/japan_opinv.zip">TXT</a></td></tr>
+      <tr><td>European 32 portfolios</td><td><a href="ftp/Europe_32_Portfolios_ME_BE-ME_OP_2x4x4_TXT.zip">TXT</a></td></tr>
+      <tr><td>Japanese 32 portfolios</td><td><a href="ftp/Japan_32_Portfolios_ME_INV(TA)_OP_2x4x4_TXT.zip">TXT</a></td></tr>
+      <tr><td>European investment portfolios</td><td><a href="ftp/Europe_32_Portfolios_ME_INV(TA)_OP_2x4x4_TXT.zip">TXT</a></td></tr>
+      <tr><td>Unrelated archive</td><td><a href="ftp/F-F_Research_Data_Factors_CSV.zip">CSV</a></td></tr>
     </table>
     """
-    assert discover_archive("europe", "size_bm_op", html).endswith("/ftp/europe_bmop.zip")
-    assert discover_archive("japan", "size_op_inv", html).endswith("/ftp/japan_opinv.zip")
+    assert discover_archive("europe", "size_bm_op", html).endswith(
+        "/ftp/Europe_32_Portfolios_ME_BE-ME_OP_2x4x4_TXT.zip"
+    )
+    assert discover_archive("japan", "size_op_inv", html).endswith(
+        "/ftp/Japan_32_Portfolios_ME_INV(TA)_OP_2x4x4_TXT.zip"
+    )
+    assert discover_archive("europe", "size_op_inv", html).endswith(
+        "/ftp/Europe_32_Portfolios_ME_INV(TA)_OP_2x4x4_TXT.zip"
+    )
     with pytest.raises(RuntimeError, match="exactly one"):
         discover_archive("north_america", "size_bm_op", html)
 
