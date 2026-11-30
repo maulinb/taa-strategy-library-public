@@ -116,3 +116,6 @@ Workflow 46442632951 completed successfully. The builder produced 37,741 monthly
 Reduced GP feasibility configuration: Pop=100, Gen=10, two runs, top-five ensemble, seed 42. Validation: 0.1484% mean monthly spread, 0.1301 annualized Sharpe, 0.8763% compounded spread-wealth CAGR, -16.61% max drawdown (24 months). OOS: 0.3098% mean monthly spread, 0.3738 annualized Sharpe, 3.3038% compounded spread-wealth CAGR, -9.76% max drawdown (22 months), ending spread-wealth multiple 1.0614.
 
 These are gross, short-sample S&P 500 proxy figures—not CRSP replication results, not an investable fully funded portfolio CAGR, and not evidence of a robust edge. The OOS window is only 22 months, the universe is an S&P 500 subset, market equity uses lagged FMP diluted shares, and Yahoo/FMP corporate-action/delisting handling differs from CRSP. The result is modest and does not justify production promotion. A diagnostic run adding single-characteristic baselines is underway; do not tune against this OOS window.
+
+- `46442826766` — sparse-checkout focused workflow also passed **23/23 tests**. This confirms the workflow can run from the minimal source/test subset, not just a full repository checkout.
+- Baseline diagnostic runner update `1b6bfb0` adds simple size, reversal, momentum, and MA decile-spread comparisons; workflow 46443350089 is queued.
