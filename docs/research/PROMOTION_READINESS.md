@@ -1,0 +1,85 @@
+# Promotion Readiness — Research Strategies
+
+Last reviewed: 2026-11-29  
+Target: production strategy registry and `data/paper_algorithm_map.csv`  
+Scope: candidate implementations surfaced by the Zhou and Zakamulin research work. This is a promotion gate, not a claim that a paper replication is exact.
+
+## Decision policy
+
+A strategy is **not production-ready merely because code exists, unit tests pass, or a paper-level Sharpe ratio is close**. Before registry promotion, require:
+
+1. Primary-paper rule and timing independently checked against the source text.
+2. Causal signal formation and execution timing tests (including perturbing future data).
+3. Full-sample and genuinely out-of-sample results with the stated universe and data vintage.
+4. Turnover, realistic transaction costs, cash return, dividends/total returns, and borrow/shorting costs where relevant.
+5. Robustness across start dates, assets/universes, parameter neighborhoods, and market regimes.
+6. Reproducible CI, saved metrics/artifacts, and a clear comparison with existing production strategies.
+7. A documented operational contract: rebalance frequency, required data, missing-data policy, constraints, and failure behavior.
+
+Status meanings:
+- **READY** — all gates above passed; none of the current candidates qualify.
+- **NEEDS_COST_VALIDATION** — promising replication/results, but costs, turnover, or execution realism remain.
+- **NEEDS_REPLICATION** — important paper/data/specification discrepancy remains.
+- **DATA_BLOCKED** — required primary or licensed data are unavailable/incomplete.
+- **RESEARCH_ONLY** — useful research implementation, but not a sufficiently validated standalone production strategy.
+- **NO_GO** — evidence currently argues against promotion.
+
+## Promotion queue
+
+### Tier 1 — nearest to a promotion decision
+
+| Rank | Candidate | Status | Evidence currently available | Required work before promotion |
+|---:|---|---|---|---|
+| 1 | Zakamulin, SSRN 6376479 — *Rethinking Trend Following: Optimal Regime-Dependent Allocation* | **NEEDS_COST_VALIDATION** | 18-dataset OOS replication completed; 336 monthly OOS observations (1998-01 to 2025-12) with frozen 1963-01 to 1997-12 training. Average dataset-level Sharpe: TSM 2-state 0.1631 vs paper 0.2080; OPT 2-state 0.5441 vs 0.5060; DSM 4-state 0.5110 vs 0.4960; OPT 4-state 0.6567 vs 0.6280. Optimized variants are close/slightly above reported averages; TSM baseline is below. | Reconcile the remaining TSM baseline gap and fixed-training/execution conventions; run realistic turnover and cost deductions; verify total-return/cash accounting; test sensitivity to training windows and regime boundaries; compare with existing regime/trend strategies. Do not describe as exact replication until discrepancies are resolved. |
+| 2 | Zakamulin, SSRN 7318318 — *Rethinking Time-Series Momentum in Equity Portfolios* | **NEEDS_COST_VALIDATION** | Ten French datasets and focused math/causality tests completed. Market-momentum long-only: 11.05% average CAGR, 0.669 Sharpe, -31.40% MaxDD versus buy-hold 11.33%, 0.578, -53.10%. Own-momentum long-only: 9.44%, 0.630, -21.98%. Volatility-timed variants reduce risk further but also reduce CAGR. | Add realistic turnover/spread/impact costs and total-return checks; validate daily EWMA volatility forecast and delta convention; inspect portfolio construction and execution lag; stress test across datasets and subperiods. Metrics are averages of dataset-level metrics, not pooled portfolio results. |
+| 3 | Zakamulin, SSRN 5539560 — *Entropy-Regularized Portfolio Selection via Softmax Sharpe Allocation* | **NEEDS_REPLICATION** | Twelve-universe OOS workflow completed; 618 monthly observations per complete series (1973-07 to 2024-12). Median annualized Sharpe at theta=25 is 0.6148 vs paper 0.61; several benchmark medians are also close. | Resolve the material turnover discrepancy: 7.72% average monthly one-way turnover vs paper 3.65%. Audit exponent/temperature scaling and turnover definition without tuning to fit. Reconcile one-month French RF with paper's 90-day T-bill, rerun net of realistic costs, and verify covariance/constraint conventions. |
+
+### Tier 2 — promising, but replication or data gaps remain
+
+| Candidate | Status | Evidence / blocker | Next gate |
+|---|---|---|---|
+| Zakamulin, SSRN 6792618 — *Industry Rotation Using Market-State Similarity* | **NEEDS_REPLICATION** | Full-text implementation and 30-/48-industry empirical workflows exist. The paper requires a 3-dimensional standardized/winsorized state, 3D Euclidean analogue distance, subsequent excess industry returns, and signed 1/N weights across industries. Prior one-dimensional / 100%-long-short reconstruction is not the paper rule. | Verify all paper details and exact data vintage; reconcile the 89-vs-96 neighbour and execution/accounting discrepancies documented in the audit; rerun exact baseline and robustness; add costs and compare with existing industry strategies. |
+| Zakamulin, SSRN 2612307 — *Robust Moving Average Selection* | **NEEDS_REPLICATION** | 300 shapes, 15 windows, 27 complete ten-year blocks were evaluated. Local rankings do not reproduce the paper's selected convex EMA parameters; Shiller proxy differs from the paper's stitched source data and early blocks are unavailable. Cost-grid runs exist but do not repair the replication mismatch. | Audit source data, exact weighting-shape formula, aggregation/ranking procedure, and missing early blocks. Do not promote a locally selected parameter set as the paper's selected strategy. |
+| Zakamulin, SSRN 4282126 — *Optimal Trend-Following With Transaction Costs* | **NEEDS_REPLICATION** | Attractive holdout results at low modeled costs, but the French Lo20 value-weighted proxy distribution materially differs from paper Table 1 (notably mean, volatility, skew and kurtosis). | Obtain matching small-stock data vintage and reproduce Table 1 before relying on holdout performance; stress costs, turnover and calibration. |
+| Zakamulin, SSRN 1951931 — monthly forecasting | **RESEARCH_ONLY** | OOS forecasting workflow completed (768 forecasts, 1947–2010); MSFE-R 1.02197 vs paper 1.038 and HM-S 1.13663 vs 1.159; OOS R² 2.15% vs paper approx. 3.66%. | Reconcile OOS R² and bootstrap inference. A forecast paper is not itself a tradable strategy: define and separately validate a causal portfolio rule before promotion. |
+| Zakamulin, SSRN 4217513 — two-state regime-switching trend rules | **NEEDS_REPLICATION** | Theoretical reconstruction and frozen-weight US OOS run completed. NB(4) reduces drawdown versus buy-hold but does not beat buy-hold Sharpe; 10-month SMA slightly leads Sharpe. Independent historical bull/bear durations differ from paper. | Reconcile regime-duration and sample conventions; test exact paper rule and realistic costs. Current results are diagnostic, not promotion evidence. |
+| Zhou, Zhu & Qiang (2012) — *Asset Allocation: Can Technical Analysis Add Value?* | **RESEARCH_ONLY** | Causal GMA/GARCH implementation and 26 focused tests passed. Live SPY GARCH GMA: 2.59% CAGR / 0.148 Sharpe / -11.56% MaxDD gross; at 25 bps: 2.16% / 0.039 / -12.69%. Live 200-day MA and buy-hold have higher CAGR/Sharpe. Historical proxy is not CRSP-identical; GARCH window/refit are implementation conventions. | Complete pending cost-accounting CI, reconcile original paper tables and GARCH choices, and decide whether the lower drawdown has a justified portfolio role. Not a standalone promotion candidate on current evidence. |
+| Han, Liu, Xu & Zhou (2026), SSRN 5511318 — *Sharpe Ratio Timing with Stop Loss and Reentry* | **NEEDS_REPLICATION** | Partial reconstruction and focused tests; daily total-return MaxDD convention corrected. Full-sample rerun after correction is pending; Yahoo S&P 500/French RF panel is a proxy. | Review corrected Table 2 outputs, reconcile monthly moments and stop/re-entry attribution, and validate on paper-matched data. |
+| Kan, Wang & Zhou (2022) — *Optimal Portfolio Choice with Estimation Risk: No Risk-Free Asset Case* | **NEEDS_REPLICATION** | Sandbox implementation and focused validation passed; only the French 10-momentum panel has been run. | Run the other seven paper datasets and reproduce main tables/appendix; then add costs and compare with optimizer baselines. |
+| Zhou, Ouyang et al. (2026), SSRN 6959079 — *Unified Shrinkage for High-Dimensional Portfolio Choice* | **DATA_BLOCKED** | Implementation and replication harness committed, with seven shrinkage variants and 1/N. Current French source panels contain -99.99 sentinels / missing observations; latest grid fails closed at data construction. No full empirical grid results exist. | Obtain verified complete source vintage or adopt a paper-supported complete-case policy. Never impute sentinel values or force a 240-month window. Rebuild ten panels, run US/international grids, resolve singular-covariance convention, and compare Tables 4–7. |
+| Liu, Tang & Zhou (2019) — *Volatility-Managed Portfolio: Does It Really Work?* | **NEEDS_REPLICATION** | Several alternative real-time volatility-management rules are represented and tested. Ferson–Siegel conditional-information allocation is missing; realized-variance convention and CRSP vintage unresolved. | Implement/verify the missing method and reproduce the paper's datasets/tables before comparing net performance. |
+
+### Tier 3 — retain in research sandbox; do not promote
+
+| Candidate | Status | Reason |
+|---|---|---|
+| SLMOM 15% gap-aware stop-market adaptation | **RESEARCH_ONLY** | Preliminary US point-in-time long-only result uses only 128 monthly observations (2016-02 to 2026-09), price returns omit dividends, costs are a simple slippage proxy, and spread/impact/delisting/borrow/partial fills are not fully modeled. Not the paper's original Asian-market WML replication. |
+| Liu–Zhou–Zhu genetic-programming adaptation, SSRN 3726609 | **DATA_BLOCKED** | GP engine and chronological train/validation design exist, but CRSP point-in-time 15-characteristic data are missing and empirical validation has not been established. |
+| Zhou & Zhu (2009), SSRN 968216 — moving-average asset allocation | **NO_GO** | Live SPY reconstruction collapses unconstrained (-23.23% CAGR / -99.98% MaxDD); long-only overlay underperforms the geometric 200-day MA on both CAGR and Sharpe. Keep as a negative research result. |
+| Han, Yang & Zhou (2013), SSRN 1656460 | **DATA_BLOCKED** | Proxy workflows pass, but French value-weighted size-decile results are not the paper's primary equal-weighted NYSE/Amex volatility-decile design. Licensed CRSP daily data and exact historical predictor vintages are required. |
+| Zakamulin, SSRN 3678004 — five-state HSMM | **RESEARCH_ONLY** | HSMM engine exists, but allocation hypotheses are adaptations rather than verified paper rules; cash return and test/performance validation are incomplete. |
+| Zakamulin, SSRN 2357881 — unexpected-volatility allocation | **RESEARCH_ONLY** | Original article/formulas are not fully available; current rules are secondary-source adaptations and tests/backtests are incomplete. |
+| Zakamulin lag-5 predictability | **RESEARCH_ONLY** | Abstract-level information does not establish exact regression/trading rules; current expanding-OLS approach is explicitly an adaptation. |
+| Zhou 2013/2014 moving-average trading theory (SSRN 2326650) | **NOT A STANDALONE STRATEGY** | Theory paper does not provide a complete portfolio rule. Do not invent position sizing or register it as a paper strategy. |
+| Zhou 2012 GMA, Zhou 968216, and other partial reconstructions | **NO PROMOTION** | Their current replication gaps and/or weak live performance are documented above; retain as research benchmarks, not production strategies. |
+
+## Recommended execution order
+
+1. **6376479:** complete cost-aware validation and resolve the TSM baseline gap.
+2. **7318318:** cost-aware horse race of market-level long-only momentum against buy-hold and own-momentum.
+3. **5539560:** reconcile turnover before any cost-adjusted performance claim.
+4. **6792618:** exact-paper replication and execution/accounting reconciliation.
+5. **2612307:** resolve data and ranking discrepancy; do not optimize around it.
+6. **5511318 / Kan–Wang–Zhou 2022:** finish pending full-sample or multi-dataset replication.
+7. **6959079 Unified Shrinkage:** unblock clean French data and finish the full empirical grid.
+
+## Promotion rule
+
+No candidate in this review is currently labeled **READY**. The first three are closest to a decision, not approved for production. Promotion should occur only after the remaining gates are met, results are independently reproducible in CI, and the production registry/map are updated in a separate reviewed change. Preserve the paper-specific implementation and benchmark as distinct entries; do not silently merge variants or rename adaptations as exact replications.
+
+## Source-of-truth research records
+
+- [Zhou author-paper inventory](ZHOU_AUTHOR_PAPER_INVENTORY.md)
+- [Zakamulin 45-paper review tracker](../../research/hunts/zakamulin_45_paper_review_tracker_20261128.md)
+- [Zakamulin four-paper full-text audit](../../research/hunts/zakamulin_four_papers_fulltext_audit_20261128.md)
+- [Zakamulin existing-implementation audit](../../research/hunts/zakamulin_existing_implementation_audit_20261128.md)
