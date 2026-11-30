@@ -83,3 +83,19 @@ No candidate in this review is currently labeled **READY**. The first three are 
 - [Zakamulin 45-paper review tracker](../../research/hunts/zakamulin_45_paper_review_tracker_20261128.md)
 - [Zakamulin four-paper full-text audit](../../research/hunts/zakamulin_four_papers_fulltext_audit_20261128.md)
 - [Zakamulin existing-implementation audit](../../research/hunts/zakamulin_existing_implementation_audit_20261128.md)
+
+
+## Cost-aware validation work started — 2026-11-29
+
+For SSRN 6376479, added a separate U.S. market cost-validation module:
+- `research/sandbox/zakamulin_6376479_cost_validation.py`
+- `tests/test_zakamulin_6376479_cost_validation.py`
+- Extended `.github/workflows/zakamulin-6376479-market.yml` to run the cost grid and upload `zakamulin_6376479_cost_validation.csv`.
+
+The validation uses the existing paper-faithful FF3 market excess-return/RF panel, the same two-/four-state definitions, and each paper fixed training cutoff. It compares OPT with TSM (two-state) or DSM (four-state) at 0, 5, 10, 25 and 50 bps one-way costs. Turnover is computed from the drifted risky weight before each rebalance; the OOS portfolio begins in cash, and the prior-month decision signal is applied to the next month's return. Net CAGR, net excess Sharpe, max drawdown and turnover are reported separately from gross/paper Sharpe.
+
+**Validation is pending GitHub Actions.** Runs triggered by the latest commits:
+- [Cost-validation workflow, latest source commit](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46355595191)
+- [Default CI](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46355595205)
+
+Do not promote 6376479 until the new artifact is inspected, the cost grid is reconciled, and the previously documented 2-state TSM baseline gap (replicated Sharpe 0.300 vs paper 0.413 at the 1968 cutoff) is explained. The cost overlay is an explicit implementation assumption; it does not alter the paper's published gross replication.
