@@ -88,12 +88,12 @@ import os
 import numpy as np
 import pandas as pd
 from algo import Algo
-from result import AlgoResult
 from research.sandbox.wassdro_bcz_core import (
     calibrate_bcz_rwpi,
     select_top_momentum_assets,
     solve_bcz_weights,
 )
+from result import AlgoResult
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
