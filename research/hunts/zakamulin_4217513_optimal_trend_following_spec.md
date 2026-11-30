@@ -42,3 +42,12 @@ Primary source: Valeriy Zakamulin and Javier Giner, “Optimal Trend Following R
 ## Important replication caveat — duration likelihood support
 
 The current NB MLE correctly enforces the standard NB(q) support n >= q, so candidate shapes larger than the shortest observed spell are excluded. The paper's Table 2 reports minimum durations of 4 bull months and 5 bear months, yet Table 3 reports finite likelihoods for q=5 and q=6. That is not reconciled by the accessible text transcription. The implementation must not silently relax the NB support or fabricate likelihood values to force Table 3. The selected q=4 result is testable from the reported sample minima; exact Table 3 reproduction for q=5/6 needs clarification from the source PDF / author's duration convention.
+
+
+## Historical regime-dating source correction (2026-11-30)
+
+The empirical Pagan–Sossounov chronology must be dated on a monthly **price-only** index, not on dividend-reinvested total-return wealth. The source-aligned reconstruction now uses Schwert unadjusted capital returns to build the 1835–1870 price segment, NBER Macrohistory M1125AUSM343NNBR for 1871–1956, and Shiller P for 1957–1997. The four documented NYSE closure months in Aug–Nov 1914 are linearly interpolated only in the price index. The full 1835–1997 series supplies symmetric-window and endpoint-censor context; only fully completed phases within Jan-1875–Dec-1974 enter the calibration. Schwert-derived source cache is local-only/git-ignored and must not be uploaded or redistributed.
+
+The P&S short-phase exception is applied to the total price change between adjacent turning points (`abs(P_right/P_left - 1) >= 20%`), not to any individual monthly return within the phase. A regression test covers an interim price spike that reverses before the right turning point.
+
+Implementation details and validation trail: `research/hunts/zakamulin_four_papers_fulltext_audit_20261128.md`. The first composite-source CI attempt exposed two test/parser issues; both were fixed, and the current full validation run is pending. Do not promote or publish the updated Table 2/NB4 figures until the composite-source workflow passes and its artifacts have been reviewed.
