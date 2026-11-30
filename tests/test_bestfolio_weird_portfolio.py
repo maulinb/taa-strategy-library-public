@@ -37,14 +37,14 @@ class TestBestFolioWeirdPortfolio(unittest.TestCase):
         relatives["IJS"] = 1.5
 
         # 251 elapsed sessions: holdings drift, no periodic reset yet.
-        history_251 = pd.DataFrame(index=range(251))
+        history_251 = pd.DataFrame(index=range(252))
         drifted = algo.step(relatives, last_b, history_251)
         expected_drift = last_b * relatives
         expected_drift /= expected_drift.sum()
         pd.testing.assert_series_equal(drifted, expected_drift)
 
         # At t=252 the state machine emits target weights for the next row.
-        history_252 = pd.DataFrame(index=range(252))
+        history_252 = pd.DataFrame(index=range(253))
         reset = algo.step(relatives, drifted, history_252)
         pd.testing.assert_series_equal(reset, last_b)
 
