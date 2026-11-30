@@ -122,7 +122,9 @@ def market_regimes(market_excess: pd.Series, n_regimes: int = 2) -> pd.Series:
     if n_regimes not in REGIME_NAMES:
         raise ValueError("n_regimes must be 2 or 4")
     r = market_excess.astype(float).sort_index()
-    slow = (1.0 + r).rolling(12, min_periods=12).apply(np.prod, raw=True) - 1.0
+    # The paper's trailing 12-month cumulative excess-return signal is the
+    # arithmetic sum of monthly excess returns (validated against Table 2/5).
+    slow = r.rolling(12, min_periods=12).sum()
     fast_positive = r > 0.0
     slow_positive = slow > 0.0
     labels = pd.Series(np.nan, index=r.index, name="regime", dtype=float)
