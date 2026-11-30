@@ -1,0 +1,46 @@
+name: Zakamulin 1951931 monthly size-premium timing
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "research/sandbox/zakamulin_size_premium_forecast.py"
+      - "research/sandbox/run_zakamulin_1951931_replication.py"
+      - "research/hunts/zakamulin_1951931_size_premium_spec.md"
+      - "tests/test_zakamulin_size_premium_forecast.py"
+      - "data/pull_french_1951931_monthly.py"
+      - ".github/workflows/zakamulin-1951931.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  monthly-paper-replication:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install focused research dependencies
+        run: python -m pip install --disable-pip-version-check numpy pandas pyarrow pytest requests
+      - name: Compile implementation and source builder
+        run: |
+          python -m py_compile research/sandbox/zakamulin_size_premium_forecast.py
+          python -m py_compile research/sandbox/run_zakamulin_1951931_replication.py
+          python -m py_compile data/pull_french_1951931_monthly.py
+      - name: Run focused causality, AIC, and transaction-cost tests
+        run: python -m pytest -q tests/test_zakamulin_size_premium_forecast.py
+      - name: Build/reuse exact monthly French panels and run the OOS backtest
+        env:
+          PYTHONUNBUFFERED: "1"
+        run: python research/sandbox/run_zakamulin_1951931_replication.py
+      - name: Upload forecast, source-audit, and gross/net performance results
+        uses: actions/upload-artifact@v4
+        with:
+          name: zakamulin-1951931-monthly-results
+          path: research/sandbox/results/zakamulin_1951931_*.csv
+          if-no-files-found: error
+          retention-days: 30
