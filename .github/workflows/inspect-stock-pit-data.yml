@@ -14,6 +14,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          sparse-checkout: |
+            data/stock_pit_panels.pkl
+            data/sp500_ohlcv_tr.parquet
+            data/sp500_removed_prices.parquet
+            data/sp500_pit_prices.parquet
+            research/sandbox/inspect_stock_pit_panels.py
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
