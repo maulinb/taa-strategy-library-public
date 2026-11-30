@@ -7,6 +7,8 @@ on:
       - "research/sandbox/prepare_liu_zhou_zhu_gp_crsp_panel.py"
       - "tests/test_prepare_liu_zhou_zhu_gp_crsp_panel.py"
       - "research/sandbox/prepare_liu_zhou_zhu_sp500_proxy_panel.py"
+      - "research/sandbox/sandbox_strategy_liu_zhou_zhu_gp_allstock.py"
+      - "tests/test_liu_zhou_zhu_gp_allstock.py"
       - "tests/test_prepare_liu_zhou_zhu_sp500_proxy_panel.py"
       - ".github/workflows/test-zhou-gp-sharpe.yml"
   pull_request:
@@ -30,6 +32,8 @@ jobs:
             research/sandbox/sandbox_strategy_liu_zhou_zhu_gp_sharpe.py
             research/sandbox/prepare_liu_zhou_zhu_gp_crsp_panel.py
             research/sandbox/prepare_liu_zhou_zhu_sp500_proxy_panel.py
+            research/sandbox/sandbox_strategy_liu_zhou_zhu_gp_allstock.py
+            tests/test_liu_zhou_zhu_gp_allstock.py
             tests/test_liu_zhou_zhu_gp_sharpe.py
             tests/test_prepare_liu_zhou_zhu_gp_crsp_panel.py
             tests/test_prepare_liu_zhou_zhu_sp500_proxy_panel.py
