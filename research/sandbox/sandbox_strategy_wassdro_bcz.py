@@ -48,10 +48,12 @@ PAPER-UNIQUE ITEMS:
     a practical rolling-horizon adaptation, not the paper's S&P 500
     single-stock empirical design.
   - Long-only and fully invested are additional library constraints.
-  - Delta and alpha_bar are explicit sensitivity parameters in this
-    first implementation. The paper's RWPI / asymptotic data-driven
-    calibration of delta and alpha_bar is not yet implemented; fixed
-    values must not be described as paper-calibrated.
+  - The bcz_l2_rwpi_95 mode estimates delta from the Theorem 2 / p=2
+    limiting RWP statistic and alpha_bar from Proposition 1, using plug-in
+    estimates and Newey-West HAC covariance for monthly data. This is an
+    asymptotic time-series adaptation; long-only constraints are a library
+    extension and not part of the paper theorem. Fixed-delta modes remain
+    sensitivity controls, not calibrated paper replications.
 
 DRAWDOWN ANATOMY:
   - Needs review: no historical run has yet been executed for this
@@ -61,8 +63,9 @@ DRAWDOWN ANATOMY:
 WHERE TO FIND RESULTS:
   - Source PDF: docs/literature/ (to be added after source archival).
   - Strategy: research/sandbox/sandbox_strategy_wassdro_bcz.py
-  - Validation: research/sandbox/validate_wassdro_bcz.py (planned).
-  - Results: not yet measured; no CAGR, Sharpe, or MaxDD claim is made.
+  - Validation: research/sandbox/validate_wassdro_bcz.py.
+  - Results: see data/wassdro_bcz_validation.csv after the historical run;
+    no performance claim is made until that artifact is generated.
 
 MAINTENANCE NOTE FOR AI AGENTS: This file follows the TAA Strategy Library standard.
 If you modify the strategy logic, thresholds, universe, rebalancing rules, or data sources,
@@ -98,6 +101,11 @@ WASSDRO_BCZ_MODE_REGISTRY = {
         "tickers": {"universe": ["SPY", "EFA", "EEM", "VNQ", "GLD", "DBC", "TLT", "IEF"]},
         "params": {"lookback_months": 120, "delta": 1e-4, "alpha_bar": 0.02},
     },
+    "bcz_l2_rwpi_95": {
+        "label": "BCZ Theorem 1 with 95% plug-in RWPI calibration",
+        "tickers": {"universe": ["SPY", "EFA", "EEM", "VNQ", "GLD", "DBC", "TLT", "IEF"]},
+        "params": {"lookback_months": 120, "target_return": 0.10, "confidence": 0.95, "calibrate_rwpi": True},
+    },
     "bcz_l2_delta_4e4": {
         "label": "BCZ Theorem 1, p=2, delta=4e-4",
         "tickers": {"universe": ["SPY", "EFA", "EEM", "VNQ", "GLD", "DBC", "TLT", "IEF"]},
@@ -109,7 +117,7 @@ MODE_REGISTRY = WASSDRO_BCZ_MODE_REGISTRY
 MODES = {"WassersteinBCZ": list(WASSDRO_BCZ_MODE_REGISTRY)}
 
 
-from research.sandbox.wassdro_bcz_core import solve_bcz_weights
+from research.sandbox.wassdro_bcz_core import calibrate_bcz_rwpi, solve_bcz_weights
 
 
 class WassersteinBCZ(Algo):
@@ -129,13 +137,18 @@ class WassersteinBCZ(Algo):
         return WassersteinBCZ(mode=key, tickers=cfg["tickers"], **cfg["params"])
 
     def __init__(self, mode, tickers, lookback_months=120, delta=1e-4,
-                 alpha_bar=0.02, **kwargs):
+                 alpha_bar=0.02, target_return=0.10, confidence=0.95,
+                 calibrate_rwpi=False, **kwargs):
         super().__init__(**kwargs)
         self.mode = mode
         self.universe = list(tickers["universe"])
         self.lookback_months = int(lookback_months)
         self.delta = float(delta)
         self.alpha_bar = float(alpha_bar)
+        self.target_return = float(target_return)
+        self.confidence = float(confidence)
+        self.calibrate_rwpi = bool(calibrate_rwpi)
+        self.calibration_log = []
         if self.lookback_months < 2:
             raise ValueError("lookback_months must be >= 2")
 
@@ -148,9 +161,34 @@ class WassersteinBCZ(Algo):
             sample = monthly_returns.iloc[i - self.lookback_months:i].dropna(how="any")
             if len(sample) < self.lookback_months:
                 continue
-            mu = sample.mean().to_numpy(dtype=float) * 12.0
-            # P_n uses the empirical (1/n) covariance, not pandas' n-1 sample covariance.\n            cov = np.cov(sample.to_numpy(dtype=float), rowvar=False, ddof=0) * 12.0
-            B.iloc[i] = solve_bcz_weights(mu, cov, self.delta, self.alpha_bar)
+            sample_values = sample.to_numpy(dtype=float)
+            if self.calibrate_rwpi:
+                try:
+                    calibration = calibrate_bcz_rwpi(
+                        sample_values,
+                        target_return=self.target_return / 12.0,
+                        confidence=self.confidence,
+                    )
+                    mu = sample.mean().to_numpy(dtype=float)
+                    cov = np.cov(sample_values, rowvar=False, ddof=0)
+                    B.iloc[i] = solve_bcz_weights(
+                        mu, cov, calibration["delta"], calibration["alpha_bar"]
+                    )
+                    self.calibration_log.append({
+                        "date": monthly_returns.index[i],
+                        **{k: v for k, v in calibration.items()
+                           if np.isscalar(v) and k != "classical_weights"},
+                    })
+                except (RuntimeError, ValueError) as exc:
+                    self.calibration_log.append({
+                        "date": monthly_returns.index[i], "error": str(exc)
+                    })
+                    continue
+            else:
+                mu = sample.mean().to_numpy(dtype=float) * 12.0
+                # P_n uses the empirical (1/n) covariance, not pandas' n-1 sample covariance.
+                cov = np.cov(sample_values, rowvar=False, ddof=0) * 12.0
+                B.iloc[i] = solve_bcz_weights(mu, cov, self.delta, self.alpha_bar)
         return B
 
     def run_daily_direct(self, prices_daily, initial_wealth=1.0) -> AlgoResult:
@@ -169,6 +207,7 @@ class WassersteinBCZ(Algo):
         B = B.reindex(columns=self.universe)
         res = AlgoResult(X, B, initial_wealth=initial_wealth)
         res.mode = self.mode
+        res.calibration_log = pd.DataFrame(self.calibration_log)
         return res
 
     def run(self, S, n_jobs=1, log_progress=True):
