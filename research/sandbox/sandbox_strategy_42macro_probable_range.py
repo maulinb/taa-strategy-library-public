@@ -4,7 +4,7 @@
 Public 42 Macro sample reports show lower/upper probable-range boundaries and
 mean five-day forward returns after price breaches either boundary. The
 vendor's range formula and calibration parameters are not public. This module
-uses a transparent rolling empirical distribution of trailing five-session
+uses a transparent, prior-only rolling empirical distribution of trailing five-session
 returns; it is a diagnostic/event-study proxy, not a vendor replication.
 
 At close t, boundaries use only historical five-session returns ending before

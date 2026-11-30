@@ -41,7 +41,9 @@ def test_probable_range_boundaries_are_ordered_and_warmup_safe():
     assert upper.index.equals(prices.index)
     valid = lower.notna() & upper.notna()
     assert valid.any().any()
-    assert (lower[valid] <= upper[valid]).all().all()
+    lower_values = lower.to_numpy()[valid.to_numpy()]
+    upper_values = upper.to_numpy()[valid.to_numpy()]
+    assert (lower_values <= upper_values).all()
     assert result["lower_breach"].dtypes.eq(bool).all()
     assert result["upper_breach"].dtypes.eq(bool).all()
     assert result["lower_boundary"].iloc[:65].isna().all().all()
