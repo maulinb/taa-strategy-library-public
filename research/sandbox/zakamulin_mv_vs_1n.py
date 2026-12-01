@@ -288,8 +288,10 @@ def global_median_sharpe_bootstrap(
     p = float(np.mean((medians - observed_median) >= observed_median))
     return {
         "observations": n_obs,
+        "selected_observations": int(mask.sum()),
         "datasets": n_data,
         "n_bootstrap": n_bootstrap,
+        "valid_bootstrap_reps": int(len(medians)),
         "expected_block_length": block,
         "observed_median_sharpe_difference": observed_median,
         "one_sided_p_value": p,
