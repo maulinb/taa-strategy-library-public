@@ -183,6 +183,14 @@ def pull_world_bank():
     frame = pd.DataFrame(rows)
     if frame.empty:
         raise RuntimeError("World Bank returned no G6 liquidity observations")
+    for indicator, group in frame.groupby("indicator"):
+        valid = group.dropna(subset=["value"])
+        print(
+            f"WORLD_BANK_G6_COVERAGE={indicator}:"
+            f"countries={sorted(valid['iso3'].unique().tolist())},"
+            f"years={valid['year'].min()}-{valid['year'].max()}",
+            flush=True,
+        )
     _save(frame, "world_bank.csv")
 
 
