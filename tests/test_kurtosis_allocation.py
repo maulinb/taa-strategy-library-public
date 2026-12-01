@@ -65,6 +65,15 @@ def test_mixed_risk_homogeneous_euler_identity():
                       rtol=1e-9, atol=1e-10)
 
 
+def test_standard_pgp_returns_feasible_weights_for_paper_preferences():
+    x = _panel(n_obs=180, n_assets=4)
+    for lam in (0.25, 0.50, 0.75):
+        w = standard_pgp_weights(x, lam=lam, n_random_starts=3, maxiter=1000)
+        assert np.all(np.isfinite(w))
+        assert np.all(w >= -1e-10)
+        assert np.isclose(w.sum(), 1.0, atol=1e-8)
+
+
 if __name__ == "__main__":
     for fn in (test_fourth_moment_gradient_and_euler_homogeneity,
                test_minimum_kurtosis_feasible_and_no_worse_than_equal_weight,
