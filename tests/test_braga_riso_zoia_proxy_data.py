@@ -33,6 +33,12 @@ def test_monthly_and_weekly_proxy_returns_are_common_date_complete():
     assert weekly.index.is_monotonic_increasing
     assert monthly.notna().all().all()
     assert weekly.notna().all().all()
+    # A missing Friday observation invalidates that week and the next return;
+    # no implicit carry-forward or multi-week bridging is permitted.
+    assert pd.Timestamp("2024-03-29") not in weekly.index
+    assert pd.Timestamp("2024-04-05") not in weekly.index
+    assert pd.Timestamp("2024-03-31") not in monthly.index
+    assert pd.Timestamp("2024-04-30") not in monthly.index
     assert monthly.shape[1] == 2 and weekly.shape[1] == 2
 
 
