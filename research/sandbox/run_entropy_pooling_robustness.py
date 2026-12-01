@@ -6,8 +6,6 @@ lookback; no parameters are selected on the evaluation windows. Costs are
 zero by default, matching the repository's research convention.
 """
 from __future__ import annotations
-
-import json
 import time
 from pathlib import Path
 
