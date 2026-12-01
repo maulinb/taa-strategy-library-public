@@ -446,18 +446,132 @@ def run_paper_replication(
     )
 
 
+def industry_hhi_from_firm_size(
+    average_firm_size: pd.DataFrame,
+    number_of_firms: pd.DataFrame,
+) -> pd.Series:
+    """Reconstruct 49-industry capitalization shares and monthly HHI."""
+    size = average_firm_size.astype(float).sort_index()
+    count = number_of_firms.astype(float).reindex(index=size.index, columns=size.columns)
+    if size.shape[1] != 49 or size.columns.has_duplicates:
+        raise ValueError("HHI reconstruction requires the 49 canonical French industries.")
+    if not np.isfinite(size.to_numpy()).all() or not np.isfinite(count.to_numpy()).all():
+        raise ValueError("Firm-size and firm-count panels must be complete.")
+    if (size.to_numpy() <= 0).any() or (count.to_numpy() <= 0).any():
+        raise ValueError("Firm size and firm counts must be positive.")
+    capitalization = size * count
+    weights = capitalization.div(capitalization.sum(axis=1), axis=0)
+    hhi = weights.pow(2).sum(axis=1)
+    hhi.name = "HHI"
+    return hhi
+
+
+def load_hhi_series() -> pd.DataFrame:
+    """Load French 49-industry firm size/count and compute the OOS HHI."""
+    from data.ensure_cache import ensure_cache
+
+    size_path = ensure_cache("french_49_industry_avg_firm_size_monthly.parquet")
+    count_path = ensure_cache("french_49_industry_n_firms_monthly.parquet")
+    size = pd.read_parquet(size_path)
+    count = pd.read_parquet(count_path)
+    size.index = pd.DatetimeIndex(size.index).to_period("M").to_timestamp("M")
+    count.index = pd.DatetimeIndex(count.index).to_period("M").to_timestamp("M")
+    hhi = industry_hhi_from_firm_size(size, count)
+    hhi = hhi.loc[(hhi.index >= OOS_START) & (hhi.index <= SAMPLE_END)]
+    if len(hhi) != 623:
+        raise ValueError(f"Expected 623 OOS HHI observations, got {len(hhi)}.")
+    threshold = float(hhi.median())
+    result = pd.DataFrame(
+        {
+            "HHI": hhi,
+            "effective_industries": 1.0 / hhi,
+            "high_concentration": hhi > threshold,
+            "median_hhi_threshold": threshold,
+        }
+    )
+    return result
+
+
+def run_concentration_regime_analysis(
+    oos_returns: pd.DataFrame,
+    hhi: pd.DataFrame,
+    n_bootstrap: int = 5000,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Conditional SR and synchronous bootstrap by high/low HHI regime."""
+    baseline = oos_returns.loc[oos_returns["window_months"] == 120].copy()
+    mv = baseline.pivot(index="Date", columns="dataset", values="MV_excess").sort_index()
+    one_n = baseline.pivot(index="Date", columns="dataset", values="1N_excess").sort_index()
+    hhi_aligned = hhi.reindex(mv.index)
+    if hhi_aligned["HHI"].isna().any():
+        raise ValueError("HHI series does not align with the baseline OOS return dates.")
+    dataset_rows, summary_rows = [], []
+    for regime, mask in (
+        ("low_concentration", ~hhi_aligned["high_concentration"].to_numpy(dtype=bool)),
+        ("high_concentration", hhi_aligned["high_concentration"].to_numpy(dtype=bool)),
+    ):
+        if int(mask.sum()) < 2:
+            raise ValueError(f"Insufficient observations in {regime}.")
+        differences = []
+        mv_srs, one_n_srs = [], []
+        for name in mv.columns:
+            sr_mv = annualized_sharpe(mv.loc[mask, name])
+            sr_1n = annualized_sharpe(one_n.loc[mask, name])
+            differences.append(sr_mv - sr_1n)
+            mv_srs.append(sr_mv)
+            one_n_srs.append(sr_1n)
+            dataset_rows.append(
+                {
+                    "regime": regime,
+                    "dataset": name,
+                    "observations": int(mask.sum()),
+                    "mv_sharpe": sr_mv,
+                    "one_n_sharpe": sr_1n,
+                    "sharpe_difference": sr_mv - sr_1n,
+                }
+            )
+        test = global_median_sharpe_bootstrap(
+            mv,
+            one_n,
+            n_bootstrap=n_bootstrap,
+            expected_block_length=len(mv) ** (1.0 / 3.0),
+            seed=5527300 + int(mask.sum()),
+            sample_mask=mask,
+        )
+        summary_rows.append(
+            {
+                "regime": regime,
+                "observations": int(mask.sum()),
+                "median_hhi": float(hhi_aligned.loc[mask, "HHI"].median()),
+                "median_mv_sharpe": float(np.median(mv_srs)),
+                "median_one_n_sharpe": float(np.median(one_n_srs)),
+                "median_sharpe_difference": float(np.median(differences)),
+                "mv_wins": int(np.sum(np.asarray(differences) > 0)),
+                "one_n_wins": int(np.sum(np.asarray(differences) < 0)),
+                **test,
+            }
+        )
+    return pd.DataFrame(dataset_rows), pd.DataFrame(summary_rows)
+
+
 def main() -> None:
     panels, risk_free = load_paper_data()
     print(f"Loaded {len(panels)} French datasets; common sample {TRAIN_START.date()} to {SAMPLE_END.date()}.")
     for name, panel in panels.items():
         print(f"{name}: {panel.shape}")
     results, global_tests, block_sensitivity, oos_returns = run_paper_replication(panels, risk_free)
+    hhi = load_hhi_series()
+    concentration_datasets, concentration_summary = run_concentration_regime_analysis(
+        oos_returns, hhi
+    )
     out = ROOT / "research" / "sandbox" / "results"
     out.mkdir(parents=True, exist_ok=True)
     results.to_csv(out / "zakamulin_5527080_dataset_results.csv", index=False)
     global_tests.to_csv(out / "zakamulin_5527080_global_tests.csv", index=False)
     block_sensitivity.to_csv(out / "zakamulin_5527080_block_sensitivity.csv", index=False)
     oos_returns.to_csv(out / "zakamulin_5527080_oos_returns.csv", index=False)
+    hhi.to_csv(out / "zakamulin_5527080_hhi_series.csv", index_label="Date")
+    concentration_datasets.to_csv(out / "zakamulin_5527080_concentration_dataset_results.csv", index=False)
+    concentration_summary.to_csv(out / "zakamulin_5527080_concentration_summary.csv", index=False)
     print("DATASET RESULTS")
     print(results.to_string(index=False, float_format=lambda value: f"{value:.4f}"))
     print("GLOBAL MEDIAN-SHARPE TEST")
