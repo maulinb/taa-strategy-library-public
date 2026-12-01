@@ -23,8 +23,26 @@ def make_inputs(start=2010, end=2025):
     direct_bis = ("US", "GB", "JP", "CN", "CH")
     direct_wb = ("USA", "GBR", "JPN", "CHN", "CHE")
     euro_members = (
-        "AUT", "BEL", "HRV", "CYP", "EST", "FIN", "FRA", "DEU", "GRC", "IRL",
-        "ITA", "LVA", "LTU", "LUX", "MLT", "NLD", "PRT", "SVK", "SVN", "ESP",
+        "AUT",
+        "BEL",
+        "HRV",
+        "CYP",
+        "EST",
+        "FIN",
+        "FRA",
+        "DEU",
+        "GRC",
+        "IRL",
+        "ITA",
+        "LVA",
+        "LTU",
+        "LUX",
+        "MLT",
+        "NLD",
+        "PRT",
+        "SVK",
+        "SVN",
+        "ESP",
     )
     for year in range(start, end + 1):
         growth = year - start
@@ -105,9 +123,10 @@ def test_global_liquidity_proxy_sums_six_usd_components():
     panel = build_global_liquidity_proxy(cbta, world_bank, move)
     row = panel.loc[panel["year"] == 2025].iloc[0]
     expected_cbta = sum((100.0 + 25.0 * i) * 1.04 for i in range(5)) + 150.0 * 1.04
-    expected_broad_money = sum(
-        (1e12 * 1.05) * (80.0 + i) / 100.0 / 1e9 for i in range(5)
-    ) + 20 * (5e10 * 1.05) * 80.0 / 100.0 / 1e9
+    expected_broad_money = (
+        sum((1e12 * 1.05) * (80.0 + i) / 100.0 / 1e9 for i in range(5))
+        + 20 * (5e10 * 1.05) * 80.0 / 100.0 / 1e9
+    )
     expected_reserves = 6 * (1e11 * 1.03) / 1e9
     assert np.isclose(row["global_central_bank_assets_usd_bn"], expected_cbta)
     assert np.isclose(row["global_broad_money_usd_bn"], expected_broad_money)
@@ -143,9 +162,7 @@ def test_move_adjustment_is_separate_and_uses_log10_move():
 
 def test_growth_zscore_uses_only_prior_annual_observations():
     cbta, world_bank, move = make_inputs(2000, 2015)
-    panel = build_global_liquidity_proxy(
-        cbta, world_bank, move, zscore_years=3
-    ).set_index("year")
+    panel = build_global_liquidity_proxy(cbta, world_bank, move, zscore_years=3).set_index("year")
     assert pd.isna(panel.loc[2003, "global_liquidity_growth_z3y"])
     assert np.isfinite(panel.loc[2004, "global_liquidity_growth_z3y"])
 
@@ -157,16 +174,10 @@ def test_historical_proxy_is_invariant_to_future_input_changes():
     changed_cbta = cbta.copy()
     changed_wb = world_bank.copy()
     changed_move = move.copy()
-    changed_cbta.loc[
-        changed_cbta["period"].str[:4].astype(int) > cutoff, "value_usd_bn"
-    ] *= 1.5
+    changed_cbta.loc[changed_cbta["period"].str[:4].astype(int) > cutoff, "value_usd_bn"] *= 1.5
     changed_wb.loc[changed_wb["year"] > cutoff, "value"] *= 0.5
-    changed_move.loc[
-        pd.to_datetime(changed_move["date"]).dt.year > cutoff, "value"
-    ] *= 2.0
-    altered = build_global_liquidity_proxy(
-        changed_cbta, changed_wb, changed_move
-    )
+    changed_move.loc[pd.to_datetime(changed_move["date"]).dt.year > cutoff, "value"] *= 2.0
+    altered = build_global_liquidity_proxy(changed_cbta, changed_wb, changed_move)
     columns = [
         "global_liquidity_proxy_usd_bn",
         "global_liquidity_yoy_pct",
@@ -183,10 +194,6 @@ def test_latest_snapshot_reports_component_shares_and_current_impulse():
     panel = build_global_liquidity_proxy(cbta, world_bank, move)
     snapshot = latest_global_liquidity_snapshot(panel)
     assert snapshot["year"] == 2025
-    shares = (
-        snapshot["central_bank_assets_share"]
-        + snapshot["broad_money_share"]
-        + snapshot["fx_reserves_share"]
-    )
+    shares = snapshot["central_bank_assets_share"] + snapshot["broad_money_share"] + snapshot["fx_reserves_share"]
     assert np.isclose(shares, 1.0)
     assert np.isfinite(snapshot["global_liquidity_yoy_pct"])

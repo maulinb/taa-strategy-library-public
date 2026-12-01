@@ -7,14 +7,33 @@ later public slide adds a log-volatility denominator. This module implements
 the transparent G6 sum and reports a separate MOVE-adjusted sensitivity;
 neither is an exact Bloomberg/vendor reconstruction.
 """
+
 import numpy as np
 import pandas as pd
 
 G6_BIS = ("US", "XM", "GB", "JP", "CN", "CH")
 G6_WB = ("USA", "EMU", "GBR", "JPN", "CHN", "CHE")
 EURO_AREA_MEMBERS = (
-    "AUT", "BEL", "HRV", "CYP", "EST", "FIN", "FRA", "DEU", "GRC", "IRL",
-    "ITA", "LVA", "LTU", "LUX", "MLT", "NLD", "PRT", "SVK", "SVN", "ESP",
+    "AUT",
+    "BEL",
+    "HRV",
+    "CYP",
+    "EST",
+    "FIN",
+    "FRA",
+    "DEU",
+    "GRC",
+    "IRL",
+    "ITA",
+    "LVA",
+    "LTU",
+    "LUX",
+    "MLT",
+    "NLD",
+    "PRT",
+    "SVK",
+    "SVN",
+    "ESP",
 )
 WB_INDICATORS = {
     "FM.LBL.BMNY.GD.ZS": "broad_money_pct_gdp",
@@ -30,16 +49,13 @@ def _require_columns(frame, columns, label):
 
 
 def _g6_world_bank_annual(world_bank):
-    _require_columns(
-        world_bank, ["iso3", "indicator", "year", "value"], "World Bank data"
-    )
+    _require_columns(world_bank, ["iso3", "indicator", "year", "value"], "World Bank data")
     data = world_bank.copy()
     data["year"] = pd.to_numeric(data["year"], errors="coerce")
     data["value"] = pd.to_numeric(data["value"], errors="coerce")
-    data = data[
-        data["iso3"].isin((*G6_WB, *EURO_AREA_MEMBERS))
-        & data["indicator"].isin(WB_INDICATORS)
-    ].dropna(subset=["year", "value"])
+    data = data[data["iso3"].isin((*G6_WB, *EURO_AREA_MEMBERS)) & data["indicator"].isin(WB_INDICATORS)].dropna(
+        subset=["year", "value"]
+    )
     panel = data.pivot_table(
         index=["iso3", "year"],
         columns="indicator",
@@ -50,9 +66,7 @@ def _g6_world_bank_annual(world_bank):
     for column in required:
         if column not in panel.columns:
             panel[column] = np.nan
-    panel["broad_money_usd_bn"] = (
-        panel["NY.GDP.MKTP.CD"] * panel["FM.LBL.BMNY.GD.ZS"] / 100.0 / 1e9
-    )
+    panel["broad_money_usd_bn"] = panel["NY.GDP.MKTP.CD"] * panel["FM.LBL.BMNY.GD.ZS"] / 100.0 / 1e9
     panel["fx_reserves_ex_gold_usd_bn"] = panel["FI.RES.XGLD.CD"] / 1e9
     return panel
 
@@ -99,14 +113,10 @@ def _annual_world_bank_components(world_bank):
             {
                 "year": int(year),
                 "global_broad_money_usd_bn": (
-                    float(direct["broad_money_usd_bn"].sum()) + emu_broad
-                    if complete
-                    else np.nan
+                    float(direct["broad_money_usd_bn"].sum()) + emu_broad if complete else np.nan
                 ),
                 "global_fx_reserves_ex_gold_usd_bn": (
-                    float(direct["fx_reserves_ex_gold_usd_bn"].sum()) + emu_fx
-                    if complete
-                    else np.nan
+                    float(direct["fx_reserves_ex_gold_usd_bn"].sum()) + emu_fx if complete else np.nan
                 ),
                 "wdi_g6_coverage": coverage,
                 "euro_area_broad_money_member_count": euro_money_count,

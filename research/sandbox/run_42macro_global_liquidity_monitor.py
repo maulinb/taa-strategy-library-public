@@ -20,9 +20,7 @@ DATA_DIR = os.path.join(ROOT, "data", "global_liquidity")
 def read_input(name):
     path = os.path.join(DATA_DIR, name)
     if not os.path.exists(path):
-        raise FileNotFoundError(
-            f"Missing {path}; run data/pull_42macro_global_liquidity_data.py first"
-        )
+        raise FileNotFoundError(f"Missing {path}; run data/pull_42macro_global_liquidity_data.py first")
     return pd.read_csv(path)
 
 
