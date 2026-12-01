@@ -126,4 +126,3 @@ def _annual_world_bank_components(world_bank):
             }
         )
     return pd.DataFrame(rows)
-
