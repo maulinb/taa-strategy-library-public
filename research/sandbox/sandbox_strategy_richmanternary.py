@@ -30,9 +30,11 @@ SOURCE:
     (20) — a plateau across EMA 10-20. Sub-period TRAF CAGRs
     (Exhibit 4): 1977-82: 12.1% / -6.2%; 1983-99: 17.9% / -10.4%;
     2000-09: 5.4% / -14.1%; 2010-21: 13.5% / -11.1%; 2022-26:
-    9.1% / -13.8% (CAGR / MaxDD). The paper also posts replication
-    code at https://www.traderounds.com/p/replication-code-traf
-    (author's Substack; code file not fetched — open follow-up).
+    9.1% / -13.8% (CAGR / MaxDD). The author's replication code was
+    fetched Nov 8, 2026 and is archived at
+    docs/literature/richman-6683618-replication-code.txt. It implements
+    the same stated slope rule and next-month timing; on our panel it
+    also fails to reproduce the published headline statistics.
   - Measured (this build, paper-faithful rule, 0 bps; __main__ prints
     measured vs published per mode):
       Paper window Jan 1977-Feb 2026 (590 months):
@@ -284,10 +286,12 @@ WHERE TO FIND RESULTS:
     Ulcer 12.23. Full window to Sep 2026: ema13 10.76%/0.56/
     -24.18%/6.86; ema11 10.86%/0.57/-24.18%/6.69; ema15 10.56%/
     0.54/-24.18%/7.23.
-  - Source: full PDF verified (see SOURCE). Replication code linked
-    in the paper (https://www.traderounds.com/p/replication-code-traf)
-    was NOT fetched — the one open follow-up that could close or
-    explain the remaining gap.
+  - Source: full PDF and the author's replication code are both
+    archived and reviewed (see SOURCE). The author's code reproduces
+    our result on our panel, not the paper's published headline
+    statistics. The remaining data-level follow-up is to obtain the
+    author's exact input CSVs, if they become available; do not infer
+    that code inspection alone resolves the paper-side discrepancy.
 
 MAINTENANCE NOTE FOR AI AGENTS:
   Modifying logic/thresholds/universe/rebalance/data MUST update the matching
@@ -298,12 +302,11 @@ MAINTENANCE NOTE FOR AI AGENTS:
   RESULTS; any change to the equity splice or the T-bill leg -> assumption
   A5 + SOURCE validation targets. The histogram rule is SLOPE (A2) — do
   NOT revert to histogram sign; the sign variant's regime counts
-  (G361/R113/B116) prove it is not the paper's rule. If the author's
-  replication code was fetched Nov 8, 2026 (docs/literature/
-  richman-6683618-replication-code.txt) and run on our panel:
-  10.77%/0.56/-24.18%/Ulcer 6.88 — the gap is confirmed against
-  the author's own code. If his input CSVs ever surface, re-run
-  the comparison against them first and update SOURCE verdict +
+  (G361/R113/B116) prove it is not the paper's rule. The author's
+  replication code is archived at docs/literature/
+  richman-6683618-replication-code.txt and has been run on our panel
+  (10.77%/0.56/-24.18%/Ulcer 6.88). If the author's exact input CSVs
+  become available, rerun the comparison and update SOURCE verdict +
   DRAWDOWN ANATOMY with what they show.
   New validation run -> WHERE TO FIND RESULTS (replace the
   measured-numbers lines with the new run's figures, do not delete the
