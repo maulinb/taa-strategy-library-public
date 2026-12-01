@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from research.sandbox.run_entropy_pooling_backtest import rebalance_turnover_gross
 from research.sandbox.sandbox_strategy_entropy_pooling import (
     EntropyPooling,
     correlation_moment_view,
@@ -443,3 +444,33 @@ def test_monte_carlo_covariance_view_converges_and_scales_with_sample_size():
     # the smaller panel has a looser bound because of finite-sample skewness.
     assert errors[50000] < 0.008
     assert errors[10000] < 0.015
+
+
+def test_monthly_allocation_weights_drift_between_rebalances():
+    dates = pd.bdate_range("2021-01-04", periods=4)
+    prices = pd.DataFrame(
+        {
+            "SPY": [100.0, 200.0, 200.0, 200.0],
+            "QQQ": [100.0, 100.0, 100.0, 200.0],
+        },
+        index=dates,
+    )
+    algo = EntropyPooling(mode="ep_prior", tickers=["SPY", "QQQ"], lookback=12)
+    algo.min_history_months = 0
+
+    def rebalance_once(x, last_b, history):
+        if history.index[-1] == dates[0]:
+            return pd.Series([0.5, 0.5], index=prices.columns)
+        return last_b
+
+    algo.step = rebalance_once
+    result = algo.run(prices, log_progress=False)
+
+    assert result.B.loc[dates[1], "SPY"] == pytest.approx(2.0 / 3.0)
+    assert result.B.loc[dates[1], "QQQ"] == pytest.approx(1.0 / 3.0)
+    assert result.B.loc[dates[3], "SPY"] == pytest.approx(0.5)
+    assert result.B.loc[dates[3], "QQQ"] == pytest.approx(0.5)
+    assert result.r.loc[dates[1]] == pytest.approx(1.5)
+    assert result.r.loc[dates[3]] == pytest.approx(4.0 / 3.0)
+    turnover = rebalance_turnover_gross(result)
+    assert turnover.loc[dates[1:]].to_numpy() == pytest.approx(np.zeros(3), abs=1e-10)
