@@ -47,6 +47,13 @@ The paper's empirical section uses historical S&P Composite and DJIA source seri
 
 ## Validation
 
-Workflow: [see the SSRN 3997837 model workflow](https://github.com/maulinb/taa-strategy-library-public/actions/workflows/zakamulin-3997837.yml).
+Workflow [46556583704](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46556583704) completed successfully: compilation, all 6 paper-specific mathematical tests, model-table generation, and artifact upload passed.
+
+The generated model summary reports:
+- S&P Composite NB(4): return ACF first turns negative at lag **11**; AC1(k) first turns negative at horizon **12**.
+- DJIA NB(4): return ACF first turns negative at lag **10**; AC1(k) first turns negative at horizon **11**.
+- NB(1) remains positive and monotonically decays for both markets. NB(2) and NB(3) show intermediate degrees of duration dependence and reversal.
+
+These are model-implied curves from the paper's Table 1 parameter values and the paper's stated mean-duration calibration; they are not empirical ACF estimates from the historical S&P/DJIA observations. The full historical empirical calibration remains open because the exact DJIA and S&P Composite source panels, FAST-MCD estimates, and 1,000-permutation confidence bands have not been reproduced.
 
 No production registry entry is appropriate because the paper does not specify an investable strategy.
