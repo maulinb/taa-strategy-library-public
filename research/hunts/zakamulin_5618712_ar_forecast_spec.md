@@ -117,3 +117,41 @@ The paper-baseline remains in_sample; this sensitivity is not substituted into t
 A review of the metric implementation found that the earlier reported Sharpe used mean excess return divided by the standard deviation of total portfolio returns. The conventional Sharpe denominator is the standard deviation of excess returns. This distinction is especially relevant to OCA because its leveraged risky/cash weights make the risk-free contribution time-varying. The metric has been corrected; the previous tables remain historical diagnostics and must not be compared as final paper parity. The new report will expose both conventional excess-volatility Sharpe and the former total-volatility-denominator diagnostic.
 
 The expanding-OOS moment sensitivity from run 46560630629 improved mean OCA Sharpe from 0.2485 to 0.3598 for industries and 0.3254 to 0.4075 for size deciles under the old denominator. These are diagnostic only pending the corrected Sharpe rerun. All 22 expanding-OOS OCA paths were solvent at theta=1 in that run.
+
+
+### Corrected Sharpe rerun and disposition — 2026-12-01
+
+The conventional excess-return Sharpe denominator correction was validated by the dedicated main-branch workflow [46561083084](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46561083084), which completed successfully. It compiled the implementation, passed the focused AR math/causality tests, rebuilt both French panels, ran all 22 portfolios, and uploaded the three result CSVs.
+
+Corrected paper-baseline summary from artifact `zakamulin-5618712-ar-active-results`:
+
+| Universe | Strategy | Mean Sharpe | Paper | Difference | Solvent paths at theta=1 |
+|---|---|---:|---:|---:|---:|
+| 12 industries | B&H | 0.4056 | 0.413 | −0.0074 | 12/12 |
+| 12 industries | TF | 0.4259 | 0.465 | −0.0391 | 12/12 |
+| 12 industries | OCA | 0.2486 | 0.407 | −0.1584 | 0/12 |
+| 10 size deciles | B&H | 0.4384 | 0.445 | −0.0066 | 10/10 |
+| 10 size deciles | TF | 0.4830 | 0.543 | −0.0600 | 10/10 |
+| 10 size deciles | OCA | 0.3254 | 0.505 | −0.1796 | 3/10 |
+
+The corrected Sharpe denominator changes the baseline averages only slightly and does not explain the OCA discrepancy. Buy-and-hold remains close to the published averages; TF remains modestly below them. Baseline OCA is not acceptable as a replication: it has a large Sharpe shortfall and fails to maintain positive wealth in most portfolios under the documented theta=1 path diagnostic.
+
+The separate expanding-OOS forecast-moment sensitivity (not the paper baseline) is:
+
+| Universe | Mean Sharpe | Solvent paths | Mean max drawdown |
+|---|---:|---:|---:|
+| 12 industries | 0.3592 | 12/12 | −85.6% |
+| 10 size deciles | 0.4067 | 10/10 | −79.9% |
+
+All 22 expanding-OOS sensitivity streams match the raw strategy-return reconstruction and remain solvent at theta=1. This is a useful stability diagnostic, but the deep drawdowns and remaining Sharpe gaps mean it is not a paper-parity result and must not replace the baseline without textual/source evidence.
+
+#### Final research disposition
+
+- **Implementation:** present in `research/sandbox/zakamulin_autoregressive_active.py`; paper rule, annual expanding AR(12) refits, no-look-ahead timing, standard `Algo.run()` execution, zero default transaction costs, and labeled estimator sensitivities are implemented.
+- **Focused validation:** passed in workflow 46561083084, including the dedicated AR causality/math tests and 22-portfolio execution.
+- **Replication:** **not signed off**. B&H is close; TF and especially OCA remain below paper targets. OCA baseline solvency is poor.
+- **Promotion:** do not move this to the production strategy registry or present it as a validated paper replication. Keep it in research/sandbox.
+- **Remaining research question:** determine from the original paper's definitions, equations, and any supplementary materials whether OCA forecast moments are estimated from a different forecast/return pairing or training window, and whether the published Sharpe is based on the same monthly excess-return convention. Any new estimator must be separately labeled, causal, and justified by source evidence. Do not tune weights to the published Sharpe.
+- **Inference:** the paper's synchronous stationary-bootstrap joint test remains unimplemented and should follow, not precede, resolution of individual-portfolio return/Sharpe conventions.
+
+The dedicated replication workflow passed; this does not imply the repository-wide CI is green. The latest repository CI run on main (46561617125) has separate failures in the Holy Grail gold-chain test and two monthly-input-contract assertion messages for the other Zakamulin strategies. Those failures are outside this AR(12) implementation and are not represented as passing here.
