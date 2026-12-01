@@ -28,7 +28,7 @@ def test_monthly_walk_forward_uses_trailing_60_and_rebalances_every_three():
     np.testing.assert_allclose(seen[0], returns.iloc[:60].to_numpy())
     np.testing.assert_allclose(seen[1], returns.iloc[3:63].to_numpy())
     assert (weights.iloc[:59].to_numpy() == 0).all()
-    np.testing.assert_allclose(weights.iloc[59:].to_numpy(), [0.7, 0.3])
+    np.testing.assert_allclose(weights.iloc[59:].to_numpy(), np.tile([0.7, 0.3], (11, 1)))
 
 
 def test_weekly_walk_forward_uses_52_weeks_and_four_week_step():
@@ -47,7 +47,7 @@ def test_weekly_walk_forward_uses_52_weeks_and_four_week_step():
     assert len(seen) == 4
     np.testing.assert_allclose(seen[0], returns.iloc[:52].to_numpy())
     np.testing.assert_allclose(seen[1], returns.iloc[4:56].to_numpy())
-    np.testing.assert_allclose(weights.iloc[51:].to_numpy(), [0.4, 0.6])
+    np.testing.assert_allclose(weights.iloc[51:].to_numpy(), np.tile([0.4, 0.6], (14, 1)))
 
 
 def test_walk_forward_rejects_missing_or_invalid_panels():
