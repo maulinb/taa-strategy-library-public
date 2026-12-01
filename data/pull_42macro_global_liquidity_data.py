@@ -301,9 +301,7 @@ def pull_boe_uk_m4():
     value_columns = [column for column in frame.columns if column != date_column]
     if len(value_columns) != 1:
         raise ValueError(f"Unexpected Bank of England M4 CSV schema: {list(frame.columns)}")
-    output = frame[[date_column, value_columns[0]]].rename(
-        columns={date_column: "date", value_columns[0]: "m4_gbp_mn"}
-    )
+    output = frame[[date_column, value_columns[0]]].rename(columns={date_column: "date", value_columns[0]: "m4_gbp_mn"})
     output["date"] = pd.to_datetime(output["date"], errors="coerce", dayfirst=True)
     output["m4_gbp_mn"] = pd.to_numeric(output["m4_gbp_mn"], errors="coerce")
     output = output.dropna(subset=["date", "m4_gbp_mn"])
