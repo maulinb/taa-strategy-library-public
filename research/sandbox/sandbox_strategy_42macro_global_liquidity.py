@@ -108,7 +108,7 @@ def _annual_world_bank_components(world_bank, euro_area_m3=None, swiss_m3=None):
         if "CHE" not in broad_codes and int(year) in swiss_annual:
             che = group[group["iso3"] == "CHE"]
             chf_per_usd = (
-                float(che["local_currency_per_usd"].iloc[-1])
+                float(che["PA.NUS.FCRF"].iloc[-1])
                 if not che.empty and pd.notna(che["local_currency_per_usd"].iloc[-1])
                 else np.nan
             )
