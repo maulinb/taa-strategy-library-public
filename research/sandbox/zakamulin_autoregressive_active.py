@@ -55,10 +55,11 @@ def fit_ar_ols(
 ) -> ARForecastFit:
     """Fit an AR(order) with an intercept by OLS and estimate in-sample moments.
 
-    Lag columns are ordered [r(t-1), ..., r(t-order)]. The OCA correlation and
-    forecast moments are computed from the fitted training-sample forecasts,
-    paired with their realized target returns. All inputs are decimal monthly
-    total returns, except that the RF series is used to form excess returns.
+    Lag columns are ordered [r(t-1), ..., r(t-order)]. By default, OCA forecast
+    moments use in-sample fitted values paired with realized targets. The
+    expanding_oos_annual sensitivity instead uses historical pseudo-OOS
+    forecasts from annual expanding refits. All inputs are decimal monthly
+    total returns, except that RF forms the excess-return mean.
     """
     if not isinstance(order, int) or order < 1:
         raise ValueError("AR order must be a positive integer.")
