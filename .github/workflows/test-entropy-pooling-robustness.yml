@@ -20,7 +20,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install research dependencies
-        run: pip install numpy pandas scipy tqdm cvxopt pandas_datareader statsmodels matplotlib tabulate
+        run: pip install numpy pandas scipy tqdm cvxopt pandas_datareader statsmodels matplotlib tabulate pytest
       - name: Run focused Entropy Pooling tests
         run: python -m pytest tests/test_entropy_pooling.py -q
       - name: Run walk-forward and numerical stress checks
