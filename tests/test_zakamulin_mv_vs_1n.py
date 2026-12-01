@@ -97,14 +97,15 @@ def test_annualized_sharpe_uses_monthly_excess_returns():
     assert np.isclose(annualized_sharpe(values), expected)
 
 
-def test_jobson_korkie_memmel_test_is_paired_and_symmetric():
+def test_jobson_korkie_memmel_test_uses_one_sided_paper_alternative():
     rng = np.random.default_rng(5527080)
     benchmark = rng.normal(0.006, 0.04, size=300)
     mv = benchmark + rng.normal(0.002, 0.01, size=300)
     forward = jobson_korkie_memmel_test(mv, benchmark)
     reverse = jobson_korkie_memmel_test(benchmark, mv)
     assert np.isclose(forward["jk_memmel_z"], -reverse["jk_memmel_z"])
-    assert np.isclose(forward["jk_memmel_p_value"], reverse["jk_memmel_p_value"])
+    assert np.isclose(forward["jk_memmel_p_value"] + reverse["jk_memmel_p_value"], 1.0)
+    assert np.isclose(forward["jk_memmel_two_sided_p_value"], reverse["jk_memmel_two_sided_p_value"])
     assert 0.0 <= forward["jk_memmel_p_value"] <= 1.0
 
 
