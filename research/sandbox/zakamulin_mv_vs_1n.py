@@ -240,3 +240,138 @@ def global_median_sharpe_bootstrap(
         "observed_median_sharpe_difference": observed_median,
         "one_sided_p_value": p,
     }
+
+
+PAPER_DATASETS = {
+    "01_size_beme_25": ("french_softmax_size_beme_25_vw_monthly.parquet", 25),
+    "02_size_accruals_25": ("french_5527080_size_accruals_25_vw_monthly.parquet", 25),
+    "03_size_market_beta_25": ("french_5527080_size_market_beta_25_vw_monthly.parquet", 25),
+    "04_size_investment_25": ("french_5527080_size_investment_25_vw_monthly.parquet", 25),
+    "05_size_net_share_issues_25": ("french_5527080_size_net_share_issues_25_vw_monthly.parquet", 25),
+    "06_size_operating_profitability_25": ("french_5527080_size_operating_profitability_25_vw_monthly.parquet", 25),
+    "07_size_short_reversal_25": ("french_softmax_size_strev_25_vw_monthly.parquet", 25),
+    "08_size_momentum_25": ("french_5527080_size_momentum_25_vw_monthly.parquet", 25),
+    "09_size_long_reversal_25": ("french_softmax_size_ltrev_25_vw_monthly.parquet", 25),
+    "10_size_residual_variance_25": ("french_5527080_size_residual_variance_25_vw_monthly.parquet", 25),
+    "11_size_variance_25": ("french_5527080_size_variance_25_vw_monthly.parquet", 25),
+    "12_operating_profitability_investment_25": ("french_5527080_operating_profitability_investment_25_vw_monthly.parquet", 25),
+    "13_beme_op_25": ("french_softmax_beme_op_25_vw_monthly.parquet", 25),
+    "14_beme_inv_25": ("french_softmax_beme_inv_25_vw_monthly.parquet", 25),
+    "15_industry_30": ("french_5527080_industry_30_vw_monthly.parquet", 30),
+    "16_size_beme_investment_32": ("french_5527080_size_beme_investment_32_vw_monthly.parquet", 32),
+    "17_size_beme_operating_profitability_32": ("french_5527080_size_beme_operating_profitability_32_vw_monthly.parquet", 32),
+    "18_size_operating_profitability_investment_32": ("french_5527080_size_operating_profitability_investment_32_vw_monthly.parquet", 32),
+}
+
+
+def load_paper_data() -> tuple[dict[str, pd.DataFrame], pd.Series]:
+    """Load all 18 French U.S. datasets and monthly RF for the paper sample."""
+    from data.ensure_cache import ensure_cache
+
+    expected = pd.date_range(TRAIN_START, SAMPLE_END, freq="ME")
+    panels: dict[str, pd.DataFrame] = {}
+    for name, (filename, n_assets) in PAPER_DATASETS.items():
+        path = ensure_cache(filename)
+        panel = pd.read_parquet(path).copy()
+        panel.index = pd.DatetimeIndex(panel.index).to_period("M").to_timestamp("M")
+        panel = panel.reindex(expected)
+        if panel.shape[1] != n_assets or panel.columns.has_duplicates:
+            raise ValueError(f"{name}: expected {n_assets} unique portfolios, got {panel.shape[1]}.")
+        if not np.isfinite(panel.to_numpy(dtype=float)).all():
+            missing = int(panel.isna().sum().sum())
+            raise ValueError(f"{name}: {missing} missing values in July-1963 to May-2025 sample.")
+        panels[name] = panel.astype(float)
+
+    ff3_path = ensure_cache("french_ff3_monthly.parquet")
+    ff3 = pd.read_parquet(ff3_path)
+    if "RF" not in ff3.columns:
+        raise ValueError("French FF3 monthly cache has no RF column.")
+    rf = pd.to_numeric(ff3["RF"], errors="coerce") / 100.0
+    rf.index = pd.DatetimeIndex(rf.index).to_period("M").to_timestamp("M")
+    rf = rf.reindex(expected)
+    if not np.isfinite(rf.to_numpy(dtype=float)).all():
+        raise ValueError("French monthly RF is incomplete over the paper sample.")
+    return panels, rf.astype(float)
+
+
+def run_paper_replication(
+    panels: dict[str, pd.DataFrame],
+    risk_free: pd.Series,
+    windows: tuple[int, ...] = WINDOWS,
+    n_bootstrap: int = 5000,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Run the 18-dataset OOS replication and synchronous global tests."""
+    dataset_rows = []
+    bootstrap_rows = []
+    for window in windows:
+        mv_series: dict[str, pd.Series] = {}
+        one_n_series: dict[str, pd.Series] = {}
+        for name, panel in panels.items():
+            returns, weights = run_rolling_oos(panel, risk_free, window=window)
+            mv_excess = returns["MV_excess"]
+            one_n_excess = returns["1N_excess"]
+            mv_series[name] = mv_excess
+            one_n_series[name] = one_n_excess
+            dataset_rows.append(
+                {
+                    "dataset": name,
+                    "window_months": window,
+                    "n_assets": panel.shape[1],
+                    "observations": len(returns),
+                    "mv_sharpe": annualized_sharpe(mv_excess),
+                    "one_n_sharpe": annualized_sharpe(one_n_excess),
+                    "sharpe_difference": annualized_sharpe(mv_excess) - annualized_sharpe(one_n_excess),
+                    "mv_annualized_mean_excess": float(mv_excess.mean() * MONTHS_PER_YEAR),
+                    "one_n_annualized_mean_excess": float(one_n_excess.mean() * MONTHS_PER_YEAR),
+                    "mv_cagr": float((1.0 + returns["MV_total"]).prod() ** (MONTHS_PER_YEAR / len(returns)) - 1.0)
+                    if (1.0 + returns["MV_total"]).gt(0.0).all() else np.nan,
+                    "one_n_cagr": float((1.0 + returns["1N_total"]).prod() ** (MONTHS_PER_YEAR / len(returns)) - 1.0)
+                    if (1.0 + returns["1N_total"]).gt(0.0).all() else np.nan,
+                }
+            )
+        mv_frame = pd.DataFrame(mv_series)
+        one_n_frame = pd.DataFrame(one_n_series)
+        test = global_median_sharpe_bootstrap(
+            mv_frame,
+            one_n_frame,
+            n_bootstrap=n_bootstrap,
+            expected_block_length=len(mv_frame) ** (1.0 / 3.0),
+            seed=5527080 + window,
+        )
+        differences = [
+            annualized_sharpe(mv_frame[name]) - annualized_sharpe(one_n_frame[name])
+            for name in mv_frame.columns
+        ]
+        bootstrap_rows.append(
+            {
+                "window_months": window,
+                "datasets": len(panels),
+                "mv_median_sharpe": float(np.median([annualized_sharpe(mv_frame[name]) for name in mv_frame])),
+                "one_n_median_sharpe": float(np.median([annualized_sharpe(one_n_frame[name]) for name in one_n_frame])),
+                "median_sharpe_difference": float(np.median(differences)),
+                "mv_wins": int(np.sum(np.asarray(differences) > 0.0)),
+                "one_n_wins": int(np.sum(np.asarray(differences) < 0.0)),
+                **test,
+            }
+        )
+    return pd.DataFrame(dataset_rows), pd.DataFrame(bootstrap_rows)
+
+
+def main() -> None:
+    panels, risk_free = load_paper_data()
+    print(f"Loaded {len(panels)} French datasets; common sample {TRAIN_START.date()} to {SAMPLE_END.date()}.")
+    for name, panel in panels.items():
+        print(f"{name}: {panel.shape}")
+    results, global_tests = run_paper_replication(panels, risk_free)
+    out = ROOT / "research" / "sandbox" / "results"
+    out.mkdir(parents=True, exist_ok=True)
+    results.to_csv(out / "zakamulin_5527080_dataset_results.csv", index=False)
+    global_tests.to_csv(out / "zakamulin_5527080_global_tests.csv", index=False)
+    print("DATASET RESULTS")
+    print(results.to_string(index=False, float_format=lambda value: f"{value:.4f}"))
+    print("GLOBAL MEDIAN-SHARPE TEST")
+    print(global_tests.to_string(index=False, float_format=lambda value: f"{value:.4f}"))
+
+
+if __name__ == "__main__":
+    main()
