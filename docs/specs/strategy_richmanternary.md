@@ -66,7 +66,7 @@ Run the dedicated regression tests:
 python -m pytest tests/test_richmanternary.py -q
 ```
 
-The tests cover:
+The tests have been added but were not executed in this change (the connected runtime could not reach GitHub to obtain a runnable checkout). Run them in the repository environment before sign-off. They cover:
 - the three registered EMA modes and fixed MACD parameters;
 - Green / Red / Blue classification using both indicator slopes;
 - sticky Blue allocation and next-month signal execution, with a controlled monthly panel.
