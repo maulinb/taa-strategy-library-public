@@ -256,7 +256,7 @@ FF5_PATH = os.path.join(HERE, "data", "french_ff5_monthly.parquet")
 LOOKBACK_12M = 12  # slow momentum speed (months)
 BURNIN_MONTHS = 60  # no weights before this much history
 MIN_REGIME_OBS = 12  # in-regime obs before per-regime estimates are used
-COST_BPS = 0.0002  # 2 bps on traded value
+DEFAULT_COST_BPS = 0.0  # No transaction costs by default; pass cost_bps for sensitivity.
 
 TAA_UNIVERSE = ["SPY", "EFA", "IEF", "VNQ", "GLD", "DBC"]
 
@@ -418,6 +418,9 @@ class ZakamulinOptimalRegime(Algo):
         self.n_regimes = int(self.config.get("n_regimes", 2))
         self.long_only = bool(self.config.get("long_only", True))
         self.multi_asset = bool(self.config.get("multi_asset", False))
+        self.cost_bps = float(self.config.get("cost_bps", DEFAULT_COST_BPS))
+        if not np.isfinite(self.cost_bps) or self.cost_bps < 0:
+            raise ValueError("cost_bps must be finite and non-negative")
         self._m = None
         self._rf = None
 
@@ -534,7 +537,7 @@ class ZakamulinOptimalRegime(Algo):
             traded = held.diff().abs().fillna(held.abs())
             W = pd.DataFrame({a: w})
 
-        net = gross - COST_BPS * traded
+        net = gross - (self.cost_bps / 10000.0) * traded
         # The first row is the first decision month (nothing held yet);
         # the validated equity starts at the first holding month,
         # exactly as before the recording fix.
