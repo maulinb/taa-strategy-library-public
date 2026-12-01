@@ -175,3 +175,12 @@ The expanded proxy workflow 46443350089 completed successfully and added simple 
 - Table 1: 200-day gamma=4 GMA still clips to pure MA across GARCH windows 756/1,260/1,890 (unconstrained xi_fix about -0.15 and xi_mv about 1.24). Reconstructed 200-day pure-MA mean/volatility/Sharpe/MaxDD are 10.44%/11.47%/0.626/-42.02%, close but not exact versus 10.16%/11.58%/0.70/-40.85% in the paper. The 20-day result remains a much larger mismatch.
 - Corrected focused tests passed on workflow [46566066516](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46566066516); data rebuild also passed. The repeated proxy-backtest/GARCH job on that run was still in progress at this log update. A previous full proxy-backtest and GARCH sensitivity run succeeded on [46565746211](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46565746211).
 - Next blocker is the exact daily CRSP S&P 500 universe total-return and ex-dividend price series, plus a documented Jan–Jun 1926 daily T-bill RF series. Keep the reconstruction in research/sandbox until those inputs are reconciled; no production promotion.
+
+
+### Zhou, Zhu & Qiang (2012) — research closeout, 2026-11-30
+
+- **Disposition: research implementation complete; proxy replication only; not production-promoted.** No further data acquisition is planned for this pass because licensed CRSP S&P 500 daily price/total-return data and a documented January–June 1926 daily RF series are not available to the project.
+- The corrected implementation, historical proxy builder, source audit, rule sheet, and regression tests are committed on `main`. No separate branch or PR is required for this research-only closeout.
+- Final workflow run [46566066516](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46566066516) completed successfully: focused tests, proxy-data rebuild, and proxy backtest all **passed**.
+- The source audit records the remaining replication gap: the public historical series is a Dow/S&P Composite splice with reconstructed dividends, not the paper's exact daily S&P 500 series. The 20-day conditional Table 2 moments and constrained GMA Table 1 results remain materially different.
+- Do not describe the result as an exact paper replication, do not promote it to the production strategy library, and do not tune against the proxy discrepancies. Reopen only if an authoritative historical input or new primary-source clarification becomes available.
