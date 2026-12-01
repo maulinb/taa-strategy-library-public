@@ -142,3 +142,26 @@ def test_49_industry_hhi_uses_number_of_firms_times_average_firm_size():
     assert np.allclose(hhi.to_numpy(), expected)
     with pytest.raises(ValueError, match="49 canonical"):
         industry_hhi_from_firm_size(average_size.iloc[:, :48], firms.iloc[:, :48])
+
+
+def test_stationary_bootstrap_honors_explicit_block_length_and_seed():
+    rng = np.random.default_rng(5527200)
+    dates = pd.date_range("2000-01-31", periods=96, freq="ME")
+    mv = pd.DataFrame(rng.normal(0.012, 0.04, size=(96, 4)), index=dates, columns=list("ABCD"))
+    one_n = pd.DataFrame(rng.normal(0.008, 0.04, size=(96, 4)), index=dates, columns=list("ABCD"))
+
+    short_a = global_median_sharpe_bootstrap(
+        mv, one_n, n_bootstrap=80, expected_block_length=5.0, seed=5527205
+    )
+    short_b = global_median_sharpe_bootstrap(
+        mv, one_n, n_bootstrap=80, expected_block_length=5.0, seed=5527205
+    )
+    long_block = global_median_sharpe_bootstrap(
+        mv, one_n, n_bootstrap=80, expected_block_length=20.0, seed=5527220
+    )
+
+    assert short_a["expected_block_length"] == 5.0
+    assert long_block["expected_block_length"] == 20.0
+    assert short_a["one_sided_p_value"] == short_b["one_sided_p_value"]
+    assert short_a["valid_bootstrap_reps"] == 80
+    assert long_block["valid_bootstrap_reps"] == 80

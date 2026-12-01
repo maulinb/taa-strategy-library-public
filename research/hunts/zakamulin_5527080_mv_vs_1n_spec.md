@@ -141,14 +141,19 @@ The 60-, 90-, and 120-month median Sharpe levels closely reproduce the paper; th
 
 The current code includes the paper's one-sided Jobson–Korkie/Memmel test for the alternative that MV Sharpe exceeds 1/N Sharpe; the final dataset-level run reports 12/18 significant at 5%, matching the paper. A 5–20 month expected-block-length sensitivity was also run for T=120: p-values range from 0.0030 to 0.0060 (block length 9 gives 0.0050), so the global p-value gap versus the paper's 0.001 is not explained by the block-length choice.
 
-## Remaining scope after the first U.S. run
+## Updated remaining scope — 2026-12-01
 
-1. Verify all 18 datasets' coverage and missingness against the paper's common sample.
-2. Compare the 120-month OOS Sharpe table and global median-bootstrap p-value with Exhibit 3.
-3. Compare 40/50/60/90-month sensitivity with Exhibit 4; add 5–20 month block-length sensitivity.
-4. Implement and verify dataset-specific Jobson–Korkie/Memmel p-values.
-5. Reconstruct the 20 developed-country market portfolios plus U.S. and the Asia-Pacific, Europe, and Americas regional universes from the French international country-market return file.
-6. Reproduce the 49-industry market-concentration/HHI extension only if the required firm-level market-cap data can be obtained. Do not substitute industry portfolio weights for firm-level HHI.
-7. No production promotion until the 18-dataset paper results and inference are reproduced and independently reviewed.
+The following U.S. inference work is now implemented in the runner:
 
-No CAGR target is used as the paper's main validation metric; annualized OOS Sharpe is the primary comparison.
+1. The 5–20 month expected-block-length sensitivity is generated for the T=120 baseline and written to `zakamulin_5527080_block_sensitivity.csv`. The primary T^(1/3) block-length result remains unchanged.
+2. Dataset-level one-sided Jobson–Korkie/Memmel paired Sharpe tests are reported alongside the paper's synchronous stationary-bootstrap global test. The current U.S. replication reports 12/18 significant at 5%, matching the paper.
+3. The 49-industry HHI extension is implemented using firm counts multiplied by average firm size, not industry portfolio weights. The main runner calculates high/low concentration conditional Sharpe results and a synchronous bootstrap. The latest main-branch workflow must be rerun to publish the full HHI and block-sensitivity artifacts; earlier artifacts predate the expanded output set.
+
+The remaining research queue is:
+
+1. **International extension:** reconstruct the 20 developed-country market portfolios and the Asia-Pacific, Europe, and Americas regional universes from the exact French international country-market return file. Match the paper's sample dates, country inclusion, currency/return convention, and regional membership before running the same OOS estimators and bootstrap.
+2. **Short-window estimator audit:** investigate the remaining 40- and 50-month discrepancies, especially the 40-month MV median and global p-values at 40–60 months. Do not tune to the published table; test only documented estimator and numerical conventions.
+3. **Net Share Issues row audit:** reconcile the 1/N and MV Sharpe differences for this dataset against the source panel, portfolio column order, and paper table extraction.
+4. **Concentration extension sign-off:** inspect the 49-industry HHI conditional results and bootstrap artifacts after the fresh workflow. This is an exploratory extension, not part of the paper's primary U.S. replication.
+
+No production promotion until the international extension, unresolved short-window/Net Share Issues checks, and independent review are complete. The paper's baseline remains gross of transaction costs (zero costs by default).
