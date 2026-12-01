@@ -2,12 +2,14 @@
 
 No cache loading or repository runtime side effects occur on import.
 """
+
 import numpy as np
 from scipy.optimize import minimize
 
 
-def solve_bcz_weights(mean: np.ndarray, covariance: np.ndarray, delta: float,
-                      alpha_bar: float, initial: np.ndarray | None = None) -> np.ndarray:
+def solve_bcz_weights(
+    mean: np.ndarray, covariance: np.ndarray, delta: float, alpha_bar: float, initial: np.ndarray | None = None
+) -> np.ndarray:
     """Solve BCZ Theorem 1 (p=2) with long-only simplex constraints.
 
     Raises RuntimeError on solver failure or infeasible robust target.
@@ -37,7 +39,10 @@ def solve_bcz_weights(mean: np.ndarray, covariance: np.ndarray, delta: float,
         {"type": "ineq", "fun": lambda w: float(mu @ w - alpha_bar - root_delta * np.linalg.norm(w, 2))},
     ]
     result = minimize(
-        objective, x0, method="SLSQP", bounds=[(0.0, 1.0)] * n,
+        objective,
+        x0,
+        method="SLSQP",
+        bounds=[(0.0, 1.0)] * n,
         constraints=constraints,
         options={"maxiter": 1000, "ftol": 1e-12, "disp": False},
     )
@@ -45,15 +50,13 @@ def solve_bcz_weights(mean: np.ndarray, covariance: np.ndarray, delta: float,
         raise RuntimeError(f"BCZ optimizer failed: {result.message}")
     w = np.asarray(result.x, dtype=float)
     robust_slack = float(mu @ w - alpha_bar - root_delta * np.linalg.norm(w, 2))
-    if (w.min() < -1e-7 or abs(w.sum() - 1.0) > 1e-6 or robust_slack < -1e-7):
+    if w.min() < -1e-7 or abs(w.sum() - 1.0) > 1e-6 or robust_slack < -1e-7:
         raise RuntimeError(
             f"BCZ optimizer returned infeasible weights: min={w.min():.3g}, "
             f"sum={w.sum():.9f}, robust_slack={robust_slack:.3g}"
         )
     w = np.clip(w, 0.0, 1.0)
     return w / w.sum()
-
-
 
 
 def _newey_west_cov(values: np.ndarray, max_lag: int | None = None) -> np.ndarray:
@@ -97,8 +100,11 @@ def solve_classical_target_weights(
     ]
     bounds = [(0.0, 1.0)] * d if long_only else None
     result = minimize(
-        lambda w: float(w @ second @ w), x0, method="SLSQP",
-        bounds=bounds, constraints=constraints,
+        lambda w: float(w @ second @ w),
+        x0,
+        method="SLSQP",
+        bounds=bounds,
+        constraints=constraints,
         options={"maxiter": 1500, "ftol": 1e-12, "disp": False},
     )
     if not result.success:
@@ -114,13 +120,10 @@ def solve_classical_target_weights(
     design = np.column_stack([mu[free], np.ones(int(free.sum()))])
     multipliers, *_ = np.linalg.lstsq(design, 2.0 * (second @ w)[free], rcond=None)
     lambda_1 = float(multipliers[0])
-    stationarity_error = np.linalg.norm(
-        design @ multipliers - 2.0 * (second @ w)[free]
-    )
+    stationarity_error = np.linalg.norm(design @ multipliers - 2.0 * (second @ w)[free])
     if abs(lambda_1) <= 1e-10 or stationarity_error > 1e-5:
         raise RuntimeError(
-            f"RWPI KKT multiplier unstable (lambda_1={lambda_1:g}, "
-            f"stationarity_error={stationarity_error:g})"
+            f"RWPI KKT multiplier unstable (lambda_1={lambda_1:g}, stationarity_error={stationarity_error:g})"
         )
     return w, lambda_1
 
@@ -168,10 +171,7 @@ def calibrate_bcz_rwpi(
 
     portfolio_sample = r @ w
     projected = portfolio_sample
-    g = r + (
-        2.0 * projected[:, None] * r
-        - (projected ** 2)[:, None] * np.ones((1, d))
-    ) / lambda_1
+    g = r + (2.0 * projected[:, None] * r - (projected**2)[:, None] * np.ones((1, d))) / lambda_1
     y_g = _newey_west_cov(g)
     eigvals, eigvecs = np.linalg.eigh(y_g)
     eigvals = np.clip(eigvals, 0.0, None)
@@ -189,9 +189,7 @@ def calibrate_bcz_rwpi(
     z_conf = NormalDist().inv_cdf(confidence)
     root_delta_norm = np.sqrt(delta) * np.linalg.norm(w, 2)
     v0_prime = 1.0 + z_conf * np.sqrt(max(y_phi, 0.0)) / (np.sqrt(n * delta))
-    v0_double_prime = (
-        target_return - float(w @ mu) + root_delta_norm
-    ) / root_delta_norm
+    v0_double_prime = (target_return - float(w @ mu) + root_delta_norm) / root_delta_norm
     v0 = max(v0_prime, v0_double_prime)
     alpha_bar = float(target_return - root_delta_norm * v0)
     return {

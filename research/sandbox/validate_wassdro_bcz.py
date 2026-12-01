@@ -49,10 +49,7 @@ def _rebalance_turnover(target_weights, asset_returns):
     pretrade_weights = pretrade_weights.replace([np.inf, -np.inf], 0.0).fillna(0.0)
     pretrade_cash = 1.0 - pretrade_weights.sum(axis=1)
     target_cash = 1.0 - target_weights.sum(axis=1)
-    turnover = 0.5 * (
-        (target_weights - pretrade_weights).abs().sum(axis=1)
-        + (target_cash - pretrade_cash).abs()
-    )
+    turnover = 0.5 * ((target_weights - pretrade_weights).abs().sum(axis=1) + (target_cash - pretrade_cash).abs())
     trade_dates = target_weights.ne(target_weights.shift(1)).any(axis=1)
     return gross_returns, turnover.where(trade_dates, 0.0)
 
@@ -84,6 +81,7 @@ def _cost_metrics_from_weights(decision_weights, asset_returns, prices, common_s
         metrics[f"CAGR_{cost_bps}bp"] = stats["CAGR"]
         metrics[f"MaxDD_{cost_bps}bp"] = stats["MaxDD"]
     return metrics
+
 
 def _cost_metrics(result, prices, common_start, common_end, sma_window=None):
     return _cost_metrics_from_weights(

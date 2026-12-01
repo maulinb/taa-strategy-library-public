@@ -260,10 +260,20 @@ class WassersteinBCZ(Algo):
         cfg["params"].update(kwargs)
         return WassersteinBCZ(mode=key, tickers=cfg["tickers"], **cfg["params"])
 
-    def __init__(self, mode, tickers, lookback_months=120, delta=1e-4,
-                 alpha_bar=0.02, target_return=0.10, confidence=0.95,
-                 calibrate_rwpi=False, momentum_top_n=None,
-                 momentum_lookback_months=12, **kwargs):
+    def __init__(
+        self,
+        mode,
+        tickers,
+        lookback_months=120,
+        delta=1e-4,
+        alpha_bar=0.02,
+        target_return=0.10,
+        confidence=0.95,
+        calibrate_rwpi=False,
+        momentum_top_n=None,
+        momentum_lookback_months=12,
+        **kwargs,
+    ):
         super().__init__(**kwargs)
         self.mode = mode
         self.universe = list(tickers["universe"])
@@ -273,9 +283,7 @@ class WassersteinBCZ(Algo):
         self.target_return = float(target_return)
         self.confidence = float(confidence)
         self.calibrate_rwpi = bool(calibrate_rwpi)
-        self.momentum_top_n = (
-            None if momentum_top_n is None else int(momentum_top_n)
-        )
+        self.momentum_top_n = None if momentum_top_n is None else int(momentum_top_n)
         self.momentum_lookback_months = int(momentum_lookback_months)
         self.calibration_log = []
         if self.lookback_months < 2:
@@ -290,14 +298,11 @@ class WassersteinBCZ(Algo):
             selected = self.universe
             if self.momentum_top_n is not None:
                 selected = select_top_momentum_assets(
-                    monthly_px[self.universe],
-                    i,
-                    self.momentum_top_n,
-                    self.momentum_lookback_months
+                    monthly_px[self.universe], i, self.momentum_top_n, self.momentum_lookback_months
                 )
                 if len(selected) < self.momentum_top_n:
                     continue
-            sample = monthly_returns.iloc[i - self.lookback_months:i][selected]
+            sample = monthly_returns.iloc[i - self.lookback_months : i][selected]
             sample = sample.dropna(how="any")
             if len(sample) < self.lookback_months:
                 continue
@@ -311,23 +316,24 @@ class WassersteinBCZ(Algo):
                     )
                     mu = sample.mean().to_numpy(dtype=float)
                     cov = np.cov(sample_values, rowvar=False, ddof=0)
-                    weights = solve_bcz_weights(
-                        mu, cov, calibration["delta"], calibration["alpha_bar"]
-                    )
+                    weights = solve_bcz_weights(mu, cov, calibration["delta"], calibration["alpha_bar"])
                     B.iloc[i] = 0.0
                     B.loc[monthly_returns.index[i], selected] = weights
-                    self.calibration_log.append({
-                        "date": monthly_returns.index[i],
-                        "selected_assets": selected,
-                        **{k: v for k, v in calibration.items()
-                           if np.isscalar(v) and k != "classical_weights"},
-                    })
+                    self.calibration_log.append(
+                        {
+                            "date": monthly_returns.index[i],
+                            "selected_assets": selected,
+                            **{k: v for k, v in calibration.items() if np.isscalar(v) and k != "classical_weights"},
+                        }
+                    )
                 except (RuntimeError, ValueError) as exc:
-                    self.calibration_log.append({
-                        "date": monthly_returns.index[i],
-                        "selected_assets": selected,
-                        "error": str(exc),
-                    })
+                    self.calibration_log.append(
+                        {
+                            "date": monthly_returns.index[i],
+                            "selected_assets": selected,
+                            "error": str(exc),
+                        }
+                    )
                     continue
             else:
                 mu = sample.mean().to_numpy(dtype=float) * 12.0
@@ -337,16 +343,16 @@ class WassersteinBCZ(Algo):
                     weights = solve_bcz_weights(mu, cov, self.delta, self.alpha_bar)
                     B.iloc[i] = 0.0
                     B.loc[monthly_returns.index[i], selected] = weights
-                    self.calibration_log.append({
-                        "date": monthly_returns.index[i],
-                        "selected_assets": selected,
-                        "delta": self.delta,
-                        "alpha_bar": self.alpha_bar,
-                    })
+                    self.calibration_log.append(
+                        {
+                            "date": monthly_returns.index[i],
+                            "selected_assets": selected,
+                            "delta": self.delta,
+                            "alpha_bar": self.alpha_bar,
+                        }
+                    )
                 except (RuntimeError, ValueError) as exc:
-                    self.calibration_log.append({
-                        "date": monthly_returns.index[i], "error": str(exc)
-                    })
+                    self.calibration_log.append({"date": monthly_returns.index[i], "error": str(exc)})
                     continue
         return B
 

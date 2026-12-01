@@ -41,9 +41,7 @@ def test_bcz_rejects_negative_delta_and_non_psd_covariance():
     with pytest.raises(ValueError, match="delta"):
         solve_bcz_weights(mu, np.eye(2), delta=-1e-3, alpha_bar=0.01)
     with pytest.raises(ValueError, match="not PSD"):
-        solve_bcz_weights(
-            mu, np.array([[1.0, 2.0], [2.0, 1.0]]), delta=0.0, alpha_bar=0.01
-        )
+        solve_bcz_weights(mu, np.array([[1.0, 2.0], [2.0, 1.0]]), delta=0.0, alpha_bar=0.01)
 
 
 def test_bcz_raises_instead_of_relaxing_infeasible_return_floor():
@@ -74,9 +72,7 @@ def test_rwpi_calibration_returns_positive_radius_and_finite_target():
     )
     assert result["delta"] > 0
     assert result["v0"] > 1.0
-    assert result["alpha_bar"] < (
-        0.0065 - np.sqrt(result["delta"]) * np.linalg.norm(result["classical_weights"])
-    )
+    assert result["alpha_bar"] < (0.0065 - np.sqrt(result["delta"]) * np.linalg.norm(result["classical_weights"]))
     assert np.isfinite(result["alpha_bar"])
     assert np.isfinite(result["lambda_1"])
     assert len(result["classical_weights"]) == 4
@@ -87,9 +83,7 @@ def test_rwpi_rejects_infeasible_classical_target_return():
     rng = np.random.default_rng(21)
     returns = rng.normal(0.002, 0.01, size=(180, 4))
     with pytest.raises(RuntimeError, match="infeasible"):
-        calibrate_bcz_rwpi(
-            returns, target_return=0.50, confidence=0.95, simulations=3000
-        )
+        calibrate_bcz_rwpi(returns, target_return=0.50, confidence=0.95, simulations=3000)
 
 
 def test_top_momentum_selector_uses_only_prior_months():
