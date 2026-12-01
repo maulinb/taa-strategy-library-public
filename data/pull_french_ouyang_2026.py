@@ -69,9 +69,7 @@ def _validate_and_trim_panel(
     # July 1926. Permit that source convention, but the first complete row
     # must still leave 240 consecutive pre-OOS observations through June 1963.
     if key != "size_bm" and actual_start != expected_archive_start:
-        raise RuntimeError(
-            f"{key}: expected archive start {expected_archive_start.date()}, got {actual_start}"
-        )
+        raise RuntimeError(f"{key}: expected archive start {expected_archive_start.date()}, got {actual_start}")
     if not frame.index.is_unique or not frame.index.is_monotonic_increasing:
         raise RuntimeError(f"{key}: monthly index must be unique and increasing")
 
