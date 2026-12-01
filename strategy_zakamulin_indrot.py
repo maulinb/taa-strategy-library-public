@@ -347,7 +347,7 @@ class ZakamulinIndustryRotation(Algo):
                 month_index.min(), month_index.max(), freq="M"
             )
             if month_index.duplicated().any() or not month_index.equals(expected_months):
-                raise ValueError("Zakamulin industry rotation requires one observation for every calendar month.")
+                raise ValueError("Zakamulin industry rotation requires monthly input with one observation for every calendar month.")
         ind, mktrf, rf = self._load(prices_daily=prices_daily)
         W = self._monthly_weights(ind, mktrf)
         r = ind.loc[W.index]
