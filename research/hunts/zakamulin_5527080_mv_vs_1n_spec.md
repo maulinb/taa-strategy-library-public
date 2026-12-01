@@ -111,6 +111,36 @@ The implementation now includes the paper's one-sided Jobson–Korkie/Memmel pai
 - Focused tests: `tests/test_zakamulin_mv_vs_1n.py`
 - Workflow: `.github/workflows/zakamulin-5527080.yml`
 
+## First U.S. replication results — 2026-11-30
+
+Workflow [46558427318](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46558427318) completed successfully: all 18 French panels built/loaded, focused tests passed, all five rolling windows ran, and 5,000-replication synchronous stationary bootstraps were produced.
+
+### Baseline T=120 months
+
+| Statistic | Replication | Paper |
+|---|---:|---:|
+| Median MV Sharpe | 0.733 | 0.733 |
+| Median sample-scaled 1/N Sharpe | 0.322 | 0.322 |
+| Median of dataset-level Sharpe differences | 0.409 | 0.426 |
+| MV wins | 17/18 | 17/18 |
+| Global one-sided stationary-bootstrap p-value | 0.0056 | 0.001 |
+
+The 1/N Sharpe ratios match the paper to 0.001 in 17/18 datasets; the only material row-level exception is Size × Net Share Issues (replication 0.241 versus paper 0.299). MV Sharpe ratios are also close in 17/18 datasets, generally within 0.04; the same Net Share Issues row is the largest discrepancy (1.010 versus 1.095). The industry-portfolio dataset is the sole 1/N win, as in the paper.
+
+### Estimation-window sensitivity
+
+| T (months) | Median MV SR: replication / paper | Median 1/N SR: replication / paper | Median difference: replication / paper | Global p: replication / paper |
+|---:|---:|---:|---:|---:|
+| 40 | 0.332 / 0.258 | 0.210 / 0.210 | 0.136 / 0.075 | 0.1408 / 0.18 |
+| 50 | 0.441 / 0.367 | 0.309 / 0.276 | 0.136 / 0.115 | 0.1722 / 0.08 |
+| 60 | 0.463 / 0.476 | 0.246 / 0.255 | 0.208 / 0.200 | 0.0910 / 0.02 |
+| 90 | 0.601 / 0.602 | 0.259 / 0.256 | 0.335 / 0.334 | 0.0096 / 0.01 |
+| 120 | 0.733 / 0.733 | 0.322 / 0.322 | 0.409 / 0.426 | 0.0056 / 0.001 |
+
+The 60-, 90-, and 120-month median Sharpe levels closely reproduce the paper; the 90-month global p-value is almost exact. The 40- and 50-month MV medians and the global p-values at 40–60 months remain discrepant and require a focused estimator/bootstrap convention audit. Do not tune the model to these table values.
+
+The current code now includes the one-sided Jobson–Korkie/Memmel test for the paper's alternative that MV Sharpe exceeds 1/N Sharpe. The next workflow will report those dataset-specific p-values.
+
 ## Remaining scope after the first U.S. run
 
 1. Verify all 18 datasets' coverage and missingness against the paper's common sample.
