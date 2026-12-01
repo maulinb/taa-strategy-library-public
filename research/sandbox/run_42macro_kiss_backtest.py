@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Run the KISS public-rule proxy using Bitcoin spot history.
 
-Downloads adjusted closes for VT/GLDM/USFR and BTC-USD spot prices and the public FRED macro
-inputs. Reports gross and 10 bp-per-dollar-traded net CAGR, volatility,
-Sharpe, max drawdown, and turnover. This is a short live-ETF-history test,
-not a claim to reproduce 42 Macro's proprietary signals.
+Downloads adjusted closes for VT/GLDM/USFR and BTC-USD spot prices. Macro
+inputs can use the current-vintage lagged proxy or ALFRED real-time vintages
+(the latter requires FRED_API_KEY). Reports gross and optional transaction-
+cost sensitivity. This is not a claim to reproduce 42 Macro's proprietary signals.
 """
 import argparse
 import os
