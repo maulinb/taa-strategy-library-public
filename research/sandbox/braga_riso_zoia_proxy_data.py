@@ -65,6 +65,6 @@ def build_eur_proxy_returns(
         usd_adjusted_prices, eurusd_usd_per_eur
     )
     rule = "ME" if frequency == "monthly" else "W-FRI"
-    sampled = eur_prices.resample(rule).last()
+    sampled = eur_prices.resample(rule).apply(lambda column: column.iloc[-1])
     returns = sampled.pct_change(fill_method=None)
     return returns.dropna(how="any")
