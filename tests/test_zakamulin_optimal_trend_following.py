@@ -34,14 +34,31 @@ def test_macro_transition_probabilities_equal_one_period_macro_transition():
     np.testing.assert_allclose(p_ba, [0.15])
 
 
-def test_nb_duration_fit_recovers_integer_shape_and_mle_probability():
+def test_nb_duration_fit_uses_paper_total_duration_likelihood_and_mle():
     durations = np.array([4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15])
     fit = fit_negative_binomial_duration(durations, max_q=6)
     assert 1 <= fit.q <= 6
-    assert np.isclose(fit.p, fit.q / (fit.q + durations.mean()))
+    assert np.isclose(fit.p, fit.q / durations.mean())
     assert np.isclose(fit.mean_duration, durations.mean())
-    assert np.isclose(fit.markov_mean_duration, fit.q / fit.p)
-    assert np.isfinite(fit.log_likelihood)
+    assert np.isclose(fit.markov_mean_duration, durations.mean())
+
+    # Paper Eq. (11): f(d;q,p)=C(d-1,q-1)*p**q*(1-p)**(d-q).
+    from scipy.special import gammaln
+    failures = durations - fit.q
+    expected_ll = np.sum(
+        gammaln(durations) - gammaln(fit.q) - gammaln(failures + 1)
+        + fit.q * np.log(fit.p)
+        + failures * np.log1p(-fit.p)
+    )
+    assert np.isclose(fit.log_likelihood, expected_ll)
+
+
+def test_nb_duration_fit_recovers_geometric_mean_for_q_one():
+    durations = np.array([3, 5, 8, 12, 17, 21], dtype=int)
+    fit = fit_negative_binomial_duration(durations, max_q=1)
+    assert fit.q == 1
+    assert np.isclose(fit.p, 1.0 / durations.mean())
+    assert np.isclose(fit.markov_mean_duration, durations.mean())
 
 
 def test_regime_autocorrelation_and_yule_walker_are_finite():
