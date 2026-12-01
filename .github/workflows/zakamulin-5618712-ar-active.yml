@@ -42,5 +42,6 @@ jobs:
           path: |
             research/sandbox/results/zakamulin_5618712_asset_results.csv
             research/sandbox/results/zakamulin_5618712_summary.csv
+            research/sandbox/results/zakamulin_5618712_estimator_sensitivity.csv
           if-no-files-found: error
           retention-days: 90
