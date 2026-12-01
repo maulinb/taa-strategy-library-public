@@ -46,7 +46,7 @@ Full parametric copula fitting and marginal/joint-distribution fitting are not i
 
 `ep_prior` is the no-view control. `ep_mom` is an illustrative researcher-specified cross-sectional 12-minus-1 momentum view; Meucci does not prescribe momentum. The paper does not prescribe max-Sharpe ETF allocation. These are separable research choices.
 
-The strategy inherits repository `Algo.run()`. Its `weights()` override writes the close-t decision into B[t], so the repository `AlgoResult.B.shift(1)` return path applies the target on the next trading session. A dedicated integration test checks the next-session return explicitly.
+The strategy inherits repository `Algo.run()`. Its `weights()` override writes the close-t decision into B[t], so the repository `AlgoResult.B.shift(1)` return path applies the target on the next trading session. Between scheduled month-end decisions, B[t] stores the actual post-close holdings after close-to-close price drift; it does not repeat a static target and accidentally rebalance every day. At a rebalance, the new target is formed from history through that close and takes effect on the next session. Dedicated tests check both next-session execution and portfolio drift between rebalances.
 
 ## Validation
 
