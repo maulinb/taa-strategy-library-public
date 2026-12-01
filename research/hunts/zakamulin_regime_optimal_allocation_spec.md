@@ -112,3 +112,44 @@ A separate implementation now covers the paper's 18 diversified portfolio datase
 - The published Table 8 average Sharpe ratios are TSM(2-state) 0.208, OPT(2-state) 0.506, DIF 0.299; DSM(4-state) 0.496, OPT(4-state) 0.628, DIF 0.132. All 18 row-level Table 8 values are encoded for direct comparison.
 
 The French library currently uses CIZ-based monthly returns from January 2025 onward, while legacy FIZ monthly returns apply through December 2024. This is the contemporary French data vintage corresponding to the paper's Dec-2025 endpoint. The French FF3 RF field is the standard one-month bill return. The full data/backtest workflow is queued; do not claim Table 8 reproduced until the artifact is inspected.
+
+
+## Source-aligned U.S. Table 2 / Table 5 replication — 2026-12-01
+
+The earlier 1968-cutoff comparison above is superseded. It used the compound-return regime diagnostic and, for one intermediate revision, incorrectly constrained the direct DSM transitional exposures to [0,1]. The full paper's signal and equation (20) resolve both points:
+
+- The slow signal is the arithmetic sum of the current and preceding 11 monthly excess returns. The paper's 1968-cutoff Table 2 and Table 5 values independently identify this convention: it reproduces both benchmark and OPT Sharpe ratios to within 0.001.
+- In DSM, the mixing parameters alpha_Correction and alpha_Rebound are each constrained to [0,1]. The resulting direct portfolio exposures are w_Correction = 1 - 2*alpha_Correction and w_Rebound = -1 + 2*alpha_Rebound, so each exposure lies in [-1,1]. The implementation now optimizes alpha on [0,1] and explicitly maps alpha to signed exposure. It does not constrain direct exposures to [0,1].
+- The paper's OPT score remains m_s / q_s, where q_s is the conditional second moment; weights are normalized by the largest positive score and lower-clipped at -1. Fixed training windows are held unchanged OOS.
+
+Dedicated workflow [46548830030](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46548830030) passed compilation, focused tests, Tables 2/5 backtest, cost validation, regime-convention audit, and artifact upload on commit 19db0089ede6b296498e2e366a35c68cbe8fb000. Artifact zakamulin-6376479-us-market-results (15440501072) was downloaded and inspected.
+
+**U.S. market OOS replication, training July 1926–December 1968, OOS January 1969–December 2025:**
+
+| Metric | Paper | Replication | Absolute difference |
+|---|---:|---:|---:|
+| TSM 2-state Sharpe | 0.413 | 0.412799 | 0.000201 |
+| OPT 2-state Sharpe | 0.559 | 0.558265 | 0.000735 |
+| OPT Bear weight, 2-state | 0.05 | 0.052274 | 0.002274 |
+| DSM 4-state Sharpe | 0.504 | 0.503456 | 0.000544 |
+| OPT 4-state Sharpe | 0.625 | 0.624240 | 0.000760 |
+| OPT Correction weight | 0.61 | 0.608370 | 0.001630 |
+| OPT Bear weight | 0.01 | 0.007192 | 0.002808 |
+| OPT Rebound weight | 0.09 | 0.089289 | 0.000711 |
+
+Across all eight expanding training cutoffs (1968 through 2003), maximum absolute Sharpe error is 0.00250 for 2-state OPT, 0.00208 for 2-state TSM, 0.00209 for 4-state OPT, and 0.00190 for DSM. This is a close source-aligned reproduction of the paper's U.S. Tables 2 and 5; small residuals are consistent with published three-decimal rounding / data-vintage differences.
+
+**Cost sensitivity (medians across the eight fixed training cutoffs; one-way bps on drift-aware turnover):**
+
+| Strategy | Cost | Median net CAGR | Median net Sharpe | Median MaxDD |
+|---|---:|---:|---:|---:|
+| OPT 2-state | 0 bp | 11.18% | 0.6554 | -22.33% |
+| OPT 2-state | 10 bp | 11.10% | 0.6495 | -22.41% |
+| TSM 2-state | 10 bp | 9.92% | 0.4734 | -39.60% |
+| OPT 4-state | 0 bp | 9.63% | 0.7009 | -16.87% |
+| OPT 4-state | 10 bp | 9.26% | 0.6584 | -17.39% |
+| DSM 4-state | 10 bp | 9.47% | 0.5083 | -34.28% |
+
+These are median dataset/cutoff-level diagnostics, not a single pooled portfolio result. The cost model is a transparent one-way bps sensitivity and does not include calibrated spreads, market impact, financing, or short-borrow costs. Transaction costs remain zero by default in the strategy implementation.
+
+The U.S. market experiment is now **source-aligned and validated in the sandbox**. The separate 18-dataset Table 8 implementation still has a residual OPT-level Sharpe gap (+0.025 to +0.034 on the canonical excess-return Sharpe convention), so the overall paper implementation remains sandbox-only and is not promoted to the production registry. Existing strategy_zakamulin_opt.py remains untouched and retains its reconstruction label.
