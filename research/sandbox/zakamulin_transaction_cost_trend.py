@@ -22,9 +22,12 @@ from scipy.stats import norm
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-SIZE_PATH = ROOT / "data" / "french_7116239_size_vw_daily.parquet"
-SIZE_EW_PATH = ROOT / "data" / "french_7116239_size_ew_daily.parquet"
-RF_PATH = ROOT / "data" / "french_rf_daily.parquet"
+SIZE_FIZ_PATH = ROOT / "data" / "french_4282126_size_vw_fiz_daily.parquet"
+SIZE_EW_FIZ_PATH = ROOT / "data" / "french_4282126_size_ew_fiz_daily.parquet"
+RF_FIZ_PATH = ROOT / "data" / "french_4282126_rf_fiz_daily.parquet"
+SIZE_CURRENT_PATH = ROOT / "data" / "french_7116239_size_vw_daily.parquet"
+SIZE_EW_CURRENT_PATH = ROOT / "data" / "french_7116239_size_ew_daily.parquet"
+RF_CURRENT_PATH = ROOT / "data" / "french_rf_daily.parquet"
 SAMPLE_START = "1952-01-01"
 SAMPLE_END = "2021-12-31"
 SLOW_WINDOW = 25
@@ -128,14 +131,28 @@ def performance_stats(returns: pd.Series, rf: pd.Series) -> dict[str, float]:
     }
 
 
-def load_daily_inputs() -> tuple[pd.Series, pd.Series]:
-    """Load exact daily Lo 20 value-weighted portfolio and RF from French caches."""
+def load_daily_inputs(vintage: str = "fiz") -> tuple[pd.Series, pd.Series]:
+    """Load daily Lo 20 value-weighted returns and RF from a named French vintage.
+
+    FIZ pins the official December-2024 historical archive (CRSP Legacy
+    Format); current retains the newer current-library series as a sensitivity.
+    The paper result must not silently mix these vintages.
+    """
     from data.ensure_cache import ensure_cache
 
-    ensure_cache("french_7116239_size_vw_daily.parquet")
-    ensure_cache("french_rf_daily.parquet")
-    size = pd.read_parquet(SIZE_PATH)
-    rf = pd.read_parquet(RF_PATH)
+    if vintage == "fiz":
+        ensure_cache("french_4282126_size_vw_fiz_daily.parquet")
+        ensure_cache("french_4282126_rf_fiz_daily.parquet")
+        size_path, rf_path = SIZE_FIZ_PATH, RF_FIZ_PATH
+    elif vintage == "current":
+        ensure_cache("french_7116239_size_vw_daily.parquet")
+        ensure_cache("french_rf_daily.parquet")
+        size_path, rf_path = SIZE_CURRENT_PATH, RF_CURRENT_PATH
+    else:
+        raise ValueError("vintage must be 'fiz' or 'current'")
+
+    size = pd.read_parquet(size_path)
+    rf = pd.read_parquet(rf_path)
     if "Lo 20" not in size.columns:
         raise ValueError(f"Expected exact bottom-quintile 'Lo 20' column, got {list(size.columns)}")
     risky = size["Lo 20"].replace([-99.99, -999.0, -99.9], np.nan) / 100.0
@@ -147,7 +164,7 @@ def load_daily_inputs() -> tuple[pd.Series, pd.Series]:
     risky = risky.loc[keep]
     risk_free = risk_free.loc[keep]
     if risky.empty or risky.index[0] > pd.Timestamp("1952-01-31"):
-        raise ValueError("Lo 20 daily data do not cover the paper's January 1952 start.")
+        raise ValueError(f"Lo 20 {vintage} daily data do not cover the paper's January 1952 start.")
     return risky, risk_free
 
 
@@ -170,12 +187,19 @@ def _daily_return_moments_from_daily(returns: pd.Series) -> dict[str, float | in
 def build_input_data_audit(
     risky_value_weighted: pd.Series,
     risk_free: pd.Series,
+    vintage: str = "fiz",
 ) -> pd.DataFrame:
-    """Compare VW/EW Lo 20 and RF moments with the paper's Table 1."""
+    """Compare VW/EW Lo 20 and RF moments with Table 1 for one data vintage."""
     from data.ensure_cache import ensure_cache
 
-    ensure_cache("french_7116239_size_ew_daily.parquet")
-    equal_weighted = pd.read_parquet(SIZE_EW_PATH)
+    if vintage == "fiz":
+        ensure_cache("french_4282126_size_ew_fiz_daily.parquet")
+        equal_weighted = pd.read_parquet(SIZE_EW_FIZ_PATH)
+    elif vintage == "current":
+        ensure_cache("french_7116239_size_ew_daily.parquet")
+        equal_weighted = pd.read_parquet(SIZE_EW_CURRENT_PATH)
+    else:
+        raise ValueError("vintage must be 'fiz' or 'current'")
     if "Lo 20" not in equal_weighted.columns:
         raise ValueError("French EW size panel has no exact 'Lo 20' column.")
     ew = equal_weighted["Lo 20"].replace([-99.99, -999.0, -99.9], np.nan) / 100.0
@@ -186,7 +210,7 @@ def build_input_data_audit(
         ("small_stocks_equal_weighted", ew.loc[common]),
         ("risk_free", risk_free.loc[common]),
     ):
-        row = {"series": name, **_daily_return_moments_from_daily(series)}
+        row = {"data_vintage": vintage, "series": name, **_daily_return_moments_from_daily(series)}
         if name in ("small_stocks_value_weighted", "small_stocks_equal_weighted"):
             row.update(
                 {
@@ -196,22 +220,13 @@ def build_input_data_audit(
                     "paper_excess_kurtosis": 1.54,
                 }
             )
-        elif name == "risk_free":
+        else:
             row.update(
                 {
                     "paper_annualized_mean_return": 0.0414,
                     "paper_annualized_volatility": 0.0311,
                     "paper_skewness": 0.83,
                     "paper_excess_kurtosis": 0.74,
-                }
-            )
-        else:
-            row.update(
-                {
-                    "paper_annualized_mean_return": np.nan,
-                    "paper_annualized_volatility": np.nan,
-                    "paper_skewness": np.nan,
-                    "paper_excess_kurtosis": np.nan,
                 }
             )
         rows.append(row)
@@ -499,26 +514,40 @@ def run_backtest_grid(
 
 
 def main() -> None:
-    risky, rf = load_daily_inputs()
-    full, holdout = run_backtest_grid(risky, rf)
     out_dir = ROOT / "research" / "sandbox" / "results"
     out_dir.mkdir(parents=True, exist_ok=True)
-    full.to_csv(out_dir / "zakamulin_4282126_full_sample.csv", index=False)
-    holdout.to_csv(out_dir / "zakamulin_4282126_holdout.csv", index=False)
+    full_frames = []
+    holdout_frames = []
+    audit_frames = []
+    for vintage in ("fiz", "current"):
+        risky, rf = load_daily_inputs(vintage=vintage)
+        full, holdout = run_backtest_grid(risky, rf)
+        full.insert(0, "data_vintage", vintage)
+        holdout.insert(0, "data_vintage", vintage)
+        full_frames.append(full)
+        holdout_frames.append(holdout)
+        audit_frames.append(build_input_data_audit(risky, rf, vintage=vintage))
+        print(
+            f"Lo 20 / RF ({vintage}): {risky.index[0].date()} -> "
+            f"{risky.index[-1].date()}, {len(risky)} daily observations"
+        )
+    full_all = pd.concat(full_frames, ignore_index=True)
+    holdout_all = pd.concat(holdout_frames, ignore_index=True)
+    input_audit = pd.concat(audit_frames, ignore_index=True)
+    full_all.to_csv(out_dir / "zakamulin_4282126_full_sample.csv", index=False)
+    holdout_all.to_csv(out_dir / "zakamulin_4282126_holdout.csv", index=False)
     theory_smac = theoretical_smac_grid()
     theory_smac.to_csv(out_dir / "zakamulin_4282126_theoretical_smac_grid.csv", index=False)
     theory_metrics, theory_weights = theoretical_direct_optimization_grid()
     theory_metrics.to_csv(out_dir / "zakamulin_4282126_theoretical_direct_metrics.csv", index=False)
     theory_weights.to_csv(out_dir / "zakamulin_4282126_theoretical_direct_weights.csv", index=False)
-    input_audit = build_input_data_audit(risky, rf)
     input_audit.to_csv(out_dir / "zakamulin_4282126_input_data_audit.csv", index=False)
-    print(f"Lo 20 / RF: {risky.index[0].date()} -> {risky.index[-1].date()}, {len(risky)} daily observations")
     print("INPUT SOURCE PARITY (paper Table 1 vs French VW/EW blocks)")
     print(input_audit.to_string(index=False, float_format=lambda value: f"{value:.4f}"))
     print("FULL-SAMPLE PAPER-STYLE SEARCH (in-sample s selection)")
-    print(full.to_string(index=False, float_format=lambda value: f"{value:.4f}"))
+    print(full_all.to_string(index=False, float_format=lambda value: f"{value:.4f}"))
     print("CHRONOLOGICAL ROBUSTNESS (s selected on 1952-1986, held 1987-2021)")
-    print(holdout.to_string(index=False, float_format=lambda value: f"{value:.4f}"))
+    print(holdout_all.to_string(index=False, float_format=lambda value: f"{value:.4f}"))
 
 
 if __name__ == "__main__":
