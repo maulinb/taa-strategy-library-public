@@ -271,6 +271,47 @@ def pull_snb_swiss_m3():
     _save(output, "snb_swiss_m3.csv")
 
 
+
+def pull_china_m2():
+    url = "https://www.safe.gov.cn/safe/2026/0115/27062.html"
+    payload = _request(url, timeout=120)
+    html = payload.decode("utf-8", errors="replace")
+    match = re.search(r"M2余额为\\s*([0-9.]+)\\s*万亿元", html)
+    if match is None:
+        raise RuntimeError("Could not extract 2025 year-end China M2 from the official SAFE/PBOC release")
+    output = pd.DataFrame(
+        [{"date": "2025-12-31", "m2_cny_trn": float(match.group(1)), "source": "PBOC_2025_financial_statistics"}]
+    )
+    _save(output, "china_m2.csv")
+
+
+def pull_boe_uk_m4():
+    url = (
+        "https://www.bankofengland.co.uk/boeapps/database/_iadb-fromshowcolumns.asp"
+        "?csv.x=1&Datefrom=01/Jan/1990&Dateto=31/Dec/2025&SeriesCodes=LPMAUYN"
+        "&CSVF=TN&UsingCodes=Y&VPD=Y&VFD=N"
+    )
+    payload = _request(url, timeout=120)
+    frame = pd.read_csv(io.BytesIO(payload))
+    date_column = next(
+        (column for column in frame.columns if str(column).strip().lower() in {"date", "observation_date"}),
+        frame.columns[0],
+    )
+    value_columns = [column for column in frame.columns if column != date_column]
+    if len(value_columns) != 1:
+        raise ValueError(f"Unexpected Bank of England M4 CSV schema: {list(frame.columns)}")
+    output = frame[[date_column, value_columns[0]]].rename(
+        columns={date_column: "date", value_columns[0]: "m4_gbp_mn"}
+    )
+    output["date"] = pd.to_datetime(output["date"], errors="coerce", dayfirst=True)
+    output["m4_gbp_mn"] = pd.to_numeric(output["m4_gbp_mn"], errors="coerce")
+    output = output.dropna(subset=["date", "m4_gbp_mn"])
+    if output.empty:
+        raise RuntimeError("Bank of England returned no M4 observations")
+    _save(output, "boe_uk_m4.csv")
+
+
+
 def pull_move():
     try:
         import yfinance as yf
@@ -299,7 +340,7 @@ def main():
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args()
     os.makedirs(DATA_DIR, exist_ok=True)
-    expected = ("bis_cbta.csv", "world_bank.csv", "ecb_euro_area_m3.csv", "snb_swiss_m3.csv", "move.csv")
+    expected = ("bis_cbta.csv", "world_bank.csv", "ecb_euro_area_m3.csv", "snb_swiss_m3.csv", "china_m2.csv", "boe_uk_m4.csv", "move.csv")
     if not args.force and all(os.path.exists(os.path.join(DATA_DIR, name)) for name in expected):
         print(f"Using cached Global Liquidity inputs in {DATA_DIR}")
         return
@@ -307,6 +348,8 @@ def main():
     pull_world_bank()
     pull_ecb_euro_area_m3()
     pull_snb_swiss_m3()
+    pull_china_m2()
+    pull_boe_uk_m4()
     pull_move()
 
 
