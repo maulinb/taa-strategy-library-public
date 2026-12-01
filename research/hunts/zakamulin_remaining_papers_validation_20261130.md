@@ -66,15 +66,12 @@ The original run used the current French daily size portfolio series. It did not
 - FIZ and current value-weighted Lo 20 moments are nearly identical (FIZ: 12.75% annualized mean, 15.95% vol, skew −0.763, excess kurtosis 13.85; current: 12.86%, 15.97%, −0.764, 13.84). Both remain far from Table 1 (15.46%, 27.12%, +0.79, 1.54). Equal-weighted Lo 20 also fails the moment check.
 - The CRSP FIZ/CIZ vintage change is therefore not the explanation. The paper's stated data description is insufficient to resolve its reported moments; exact source-file/processing convention remains an open replication blocker. The FIZ builder and both-vintage comparison are retained, but no paper-parity or OOS performance claim is made.
 
-## Next paper — 3997837
+## 3997837 — A Regime-Switching Model of Stock Returns with Momentum and Mean Reversion
 
-**A Regime-Switching Model of Stock Returns with Momentum and Mean Reversion** is a theoretical model/calibration paper, not a standalone portfolio strategy. The full text has now been extracted and reviewed. Its key implementable object is an expanded-state Markov model (ESMSM) in which bull and bear macro-states each consist of (q) sequential Markov substates, producing negative-binomial state durations. The paper's empirical calibration selects (q=4) for both bull and bear durations and compares model-implied monthly-return ACF and overlapping multi-month first-order autocorrelation against S&P Composite and DJIA histories.
+**Status:** Paper-specific theoretical replication completed; historical empirical replication remains open. This is not a standalone portfolio strategy.
 
-Next implementation should be a transparent research model with:
-1. exact expanded-state transition matrix and macro-state transition probabilities;
-2. stationary distribution, macro-state duration PMFs, and ACF/AC1 calculations;
-3. NB(q) duration MLE for integer (q=1,ldots,6);
-4. Pagan–Sossounov turning-point chronology and robust autocorrelation diagnostics;
-5. a clear separation between model calibration and any investable trend strategy.
+The full text has been audited. The ESMSM engine is shared with SSRN 4217513 rather than duplicated. Added the exact overlapping k-month first-order autocorrelation AC1(k) calculation (Proposition 1 / Eq. 3), a paper-specific runner using the S&P Composite and DJIA Table 1 calibrations, tests, and a dedicated workflow. Workflow [46556583704](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46556583704) passed all 6 focused tests and generated the model-implied tables.
 
-Do not invent an ETF/portfolio CAGR for this paper. The model's contribution is an explanation/calibration of momentum and medium-term mean reversion, not a published trading rule.
+For NB(4), the model-implied return ACF first turns negative at lag **11** for the S&P Composite and lag **10** for the DJIA; AC1(k) first turns negative at horizons **12** and **11**, respectively. NB(1) remains positive and monotonically decays. These are model-implied theoretical results using published Table 1 moments and mean durations, not empirical ACF estimates from historical observations.
+
+Remaining empirical gate: reproduce the historical S&P Composite/DJIA input series, Pagan–Sossounov durations, FAST-MCD autocorrelations, and the paper's 1,000-permutation null confidence bands. Do not report CAGR or promote this model as an investable strategy.
