@@ -5,6 +5,7 @@ import argparse
 import io
 import json
 import os
+import re
 import time
 import urllib.error
 import urllib.request
@@ -276,7 +277,7 @@ def pull_china_m2():
     url = "https://www.safe.gov.cn/safe/2026/0115/27062.html"
     payload = _request(url, timeout=120)
     html = payload.decode("utf-8", errors="replace")
-    match = re.search(r"M2余额为\\s*([0-9.]+)\\s*万亿元", html)
+    match = re.search(r"M2余额为\s*([0-9.]+)\s*万亿元", html)
     if match is None:
         raise RuntimeError("Could not extract 2025 year-end China M2 from the official SAFE/PBOC release")
     output = pd.DataFrame(
