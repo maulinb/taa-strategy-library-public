@@ -374,11 +374,17 @@ def run_asset_backtest(
         weights = pd.DataFrame(0.0, index=prices.index, columns=[asset_name, CASH_COLUMN])
         weights[asset_name] = 1.0
         result = None
-    elif strategy == "TF":
-        result = ZakamulinAR12TrendFollowing().run(prices, log_progress=False)
+    elif strategy in ("TF", "TF_current_rf"):
+        mode = "current" if strategy == "TF_current_rf" else "training_mean"
+        result = ZakamulinAR12TrendFollowing(
+            rf_threshold_mode=mode
+        ).run(prices, log_progress=False)
         weights = result.B
-    elif strategy == "OCA":
-        result = ZakamulinAR12OptimalCapitalAllocation(theta=1.0).run(prices, log_progress=False)
+    elif strategy in ("OCA", "OCA_excess_sigma"):
+        sigma_method = "excess" if strategy == "OCA_excess_sigma" else "total"
+        result = ZakamulinAR12OptimalCapitalAllocation(
+            theta=1.0, sigma_r_method=sigma_method
+        ).run(prices, log_progress=False)
         weights = result.B
     else:
         raise ValueError("strategy must be one of B&H, TF, or OCA.")
@@ -470,16 +476,44 @@ def run_paper_replication(
     return results, summary
 
 
+def run_estimator_sensitivity(
+    industry: pd.DataFrame,
+    size: pd.DataFrame,
+    risk_free: pd.Series,
+) -> pd.DataFrame:
+    """Run explicitly labeled RF-threshold and OCA sigma estimator sensitivities."""
+    rows: list[dict[str, object]] = []
+    for universe, panel in (("industry_12", industry), ("size_10", size)):
+        for asset in panel.columns:
+            for strategy in ("TF_current_rf", "OCA_excess_sigma"):
+                rows.append(
+                    {
+                        "universe": universe,
+                        **run_asset_backtest(panel[asset], risk_free, str(asset), strategy),
+                    }
+                )
+    return pd.DataFrame(rows)
+
+
 def main() -> None:
     industry, size, rf = load_paper_data()
     results, summary = run_paper_replication(industry, size, rf)
+    sensitivity = run_estimator_sensitivity(industry, size, rf)
     out = ROOT / "research" / "sandbox" / "results"
     out.mkdir(parents=True, exist_ok=True)
     result_path = out / "zakamulin_5618712_asset_results.csv"
     summary_path = out / "zakamulin_5618712_summary.csv"
+    sensitivity_path = out / "zakamulin_5618712_estimator_sensitivity.csv"
     results.to_csv(result_path, index=False)
     summary.to_csv(summary_path, index=False)
+    sensitivity.to_csv(sensitivity_path, index=False)
     print(summary.to_string(index=False, float_format=lambda value: f"{value:.4f}"))
+    print("ESTIMATOR SENSITIVITY (not paper baseline)")
+    print(
+        sensitivity.groupby(["universe", "strategy"])["annualized_sharpe"]
+        .agg(["mean", "median"])
+        .to_string(float_format=lambda value: f"{value:.4f}")
+    )
     print(f"Saved asset results to {result_path}")
     print(f"Saved summary to {summary_path}")
 
