@@ -185,7 +185,7 @@ Z_MONTHS = 120  # rolling window for market-state standardization
 SIM_WINDOW = 480  # rolling window for similarity search
 EXCLUDE_RECENT = 36  # exclude latest 36 months from similarity candidates
 SIM_FRAC = 0.20  # most-similar 20% of states
-DEFAULT_DEFAULT_COST_BPS = 0.0  # No transaction costs by default; pass cost_bps for sensitivity.
+DEFAULT_COST_BPS = 0.0  # No transaction costs by default; pass cost_bps for sensitivity.
 
 ZAKAMULIN_INDROT_MODE_REGISTRY = {
     "zakamulin_indrot_longonly": {
