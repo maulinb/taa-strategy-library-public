@@ -41,7 +41,7 @@ Euler contributions are \(c_i(w)=w_i\partial R/\partial w_i\). Risk parity equal
 - Risk-parity optimization is numerically non-convex; multi-start is a safeguard, not proof of global optimality. Log convergence and contribution error before strategy use.
 - Fourth-moment estimates are outlier- and window-sensitive. Compare against equal weight, minimum variance, volatility risk parity, and paper benchmarks.
 - Standard PGP and modified PGP are deferred. The modified PGP's printed component-risk expressions need reconciliation with the paper's definitions before implementation; no guessed formula will be substituted.
-- No paper replication is claimed. The paper uses seven MSCI equity total-return indices in EUR (July 2002–June 2022), monthly 60-month windows/3-month rebalances and weekly 52-week windows/4-week rebalances. Compatible total-return data and currency convention must be sourced and verified before a backtest wrapper is built.
+- No paper replication is claimed. The paper uses seven MSCI equity total-return indices in EUR (MSCI EMU, UK, USA, Canada, Japan, Pacific ex-Japan, and Emerging Markets; July 2002–June 2022), monthly 60-month windows/3-month rebalances and weekly 52-week windows/4-week rebalances. The paper uses the Barclays 3-month Euribor Cash Index as the risk-free/MAR reference for performance ratios. These licensed index total-return series are not present in the repository, so ETF proxies must be explicitly labeled and cannot be called an exact replication. Compatible total-return data and currency convention must be sourced and verified before a backtest wrapper is built.
 
 ## Validation plan
 
