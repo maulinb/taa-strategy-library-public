@@ -81,7 +81,7 @@ SOURCE:
     leg; zero transaction costs by default; optional cost_bps sensitivity; OOS starts 2003-07 because the
     repo's FF monthly series begins 1963-07 (paper used 1926+ CRSP data).
   - Validation: ours (48 French industries, 2003-08-01->2026-08-01,
-    2 bps costs): long-only 11.46% / 0.71 / -50.72%; long-short
+    2 bps cost sensitivity (legacy reported figures): long-only 11.46% / 0.71 / -50.72%; long-short
     3.76% / 0.21 / -54.73% (Sharpe = canonical CAGR/Vol, proposal
     #34; pre-#34 mean/std Sharpe was 0.76 / 0.30). The paper's headline
     numbers are not publicly
