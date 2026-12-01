@@ -206,6 +206,36 @@ def test_snb_m3_fills_missing_swiss_world_bank_broad_money():
     assert row["wdi_broad_money_coverage"] == 6
 
 
+
+def test_pboc_m2_and_boe_m4_fill_2025_broad_money_gaps():
+    cbta, world_bank, move = make_inputs(2024, 2025)
+    missing = world_bank["year"].eq(2025) & world_bank["indicator"].eq("FM.LBL.BMNY.GD.ZS")
+    world_bank = world_bank[~(missing & world_bank["iso3"].isin(["CHN", "GBR"]))]
+    fx_rows = pd.DataFrame(
+        [
+            {"iso3": "CHN", "indicator": "PA.NUS.FCRF", "year": 2025, "value": 7.2},
+            {"iso3": "GBR", "indicator": "PA.NUS.FCRF", "year": 2025, "value": 0.8},
+        ]
+    )
+    world_bank = pd.concat([world_bank, fx_rows], ignore_index=True)
+    china_m2 = pd.DataFrame([{"date": "2025-12-31", "m2_cny_trn": 340.29}])
+    boe_m4 = pd.DataFrame([{"date": "2025-12-31", "m4_gbp_mn": 3_231_546.0}])
+    panel = build_global_liquidity_proxy(cbta, world_bank, move, china_m2=china_m2, boe_uk_m4=boe_m4)
+    row = panel.loc[panel["year"] == 2025].iloc[0]
+    other_direct = sum(1e12 * 1.05 * (80.0 + i) / 100.0 / 1e9 for i in (0, 2, 4))
+    china_usd_bn = 340.29 * 1000.0 / 7.2
+    uk_usd_bn = 3_231_546.0 / 0.8 / 1000.0
+    euro_area_broad_money = 20 * 5e10 * 1.05 * 80.0 / 100.0 / 1e9
+    assert np.isclose(
+        row["global_broad_money_usd_bn"],
+        other_direct + china_usd_bn + uk_usd_bn + euro_area_broad_money,
+    )
+    assert row["china_broad_money_source"] == "PBOC_M2_USD"
+    assert row["uk_broad_money_source"] == "BOE_M4_USD"
+    assert row["wdi_broad_money_coverage"] == 6
+
+
+
 def test_g6_complete_coverage_is_required_for_each_component():
     cbta, world_bank, move = make_inputs(2024, 2025)
     cbta = cbta[~((cbta["iso2"] == "CH") & (cbta["period"] == "2025-Q4"))]
