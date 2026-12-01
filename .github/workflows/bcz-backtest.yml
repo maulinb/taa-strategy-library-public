@@ -2,9 +2,27 @@ name: BCZ Wasserstein DRO backtest
 
 on:
   push:
-    branches: [research/bcz-wass-dro-v2]
+    branches: [main]
+    paths:
+      - "research/sandbox/sandbox_strategy_wassdro_bcz.py"
+      - "research/sandbox/wassdro_bcz_core.py"
+      - "research/sandbox/validate_wassdro_bcz.py"
+      - "research/sandbox/validate_wassdro_bcz_sector.py"
+      - "data/pull_wassdro_bcz_prices.py"
+      - "data/pull_wassdro_bcz_sector_prices.py"
+      - "tests/test_wassdro_bcz.py"
+      - ".github/workflows/bcz-backtest.yml"
   pull_request:
     branches: [main]
+    paths:
+      - "research/sandbox/sandbox_strategy_wassdro_bcz.py"
+      - "research/sandbox/wassdro_bcz_core.py"
+      - "research/sandbox/validate_wassdro_bcz.py"
+      - "research/sandbox/validate_wassdro_bcz_sector.py"
+      - "data/pull_wassdro_bcz_prices.py"
+      - "data/pull_wassdro_bcz_sector_prices.py"
+      - "tests/test_wassdro_bcz.py"
+      - ".github/workflows/bcz-backtest.yml"
 
 concurrency:
   group: bcz-wassdro-backtest-${{ github.ref }}
