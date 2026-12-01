@@ -1,13 +1,3 @@
-def load_daily() -> pd.DataFrame:
-    """GSPC close, Shiller earnings, monthly DGS10, and the French market."""
-    for cache in (
-        "gspc_ohlc_cache.csv",
-        "shiller_ie_monthly.parquet",
-        "fred_cache.csv",
-        "french_mkt_rf_daily.parquet",
-        "french_rf_daily.parquet",
-    ):
-        ensure_cache(cache)
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """Zakamulin crash-signal switching on the log bond-stock earnings yield.
