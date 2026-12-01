@@ -5,6 +5,7 @@ import pytest
 from research.sandbox.zakamulin_mv_vs_1n import (
     annualized_sharpe,
     global_median_sharpe_bootstrap,
+    jobson_korkie_memmel_test,
     kan_zhou_adjusted_theta2,
     mean_variance_weights,
     one_over_n_weights,
@@ -94,3 +95,21 @@ def test_annualized_sharpe_uses_monthly_excess_returns():
     values = np.array([0.01, 0.02, -0.01, 0.015, 0.005])
     expected = values.mean() / values.std(ddof=1) * np.sqrt(12.0)
     assert np.isclose(annualized_sharpe(values), expected)
+
+
+def test_jobson_korkie_memmel_test_is_paired_and_symmetric():
+    rng = np.random.default_rng(5527080)
+    benchmark = rng.normal(0.006, 0.04, size=300)
+    mv = benchmark + rng.normal(0.002, 0.01, size=300)
+    forward = jobson_korkie_memmel_test(mv, benchmark)
+    reverse = jobson_korkie_memmel_test(benchmark, mv)
+    assert np.isclose(forward["jk_memmel_z"], -reverse["jk_memmel_z"])
+    assert np.isclose(forward["jk_memmel_p_value"], reverse["jk_memmel_p_value"])
+    assert 0.0 <= forward["jk_memmel_p_value"] <= 1.0
+
+
+def test_jobson_korkie_memmel_requires_paired_finite_returns():
+    with pytest.raises(ValueError, match="equal length"):
+        jobson_korkie_memmel_test(np.ones(20), np.ones(19))
+    with pytest.raises(ValueError, match="positive volatility"):
+        jobson_korkie_memmel_test(np.ones(20), np.arange(20.0))
