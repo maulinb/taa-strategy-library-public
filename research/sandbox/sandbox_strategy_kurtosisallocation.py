@@ -17,10 +17,11 @@ from research.sandbox.kurtosis_allocation import (
     minimum_risk_weights,
     risk_parity_weights,
     standard_pgp_weights,
+    modified_pgp_weights,
 )
 
 METHODS = ("min_fourth", "kurtosis_rp", "mixed_min", "mixed_rp", "pgp",
-           "min_volatility", "volatility_rp")
+           "min_volatility", "volatility_rp", "modified_pgp")
 FREQUENCIES = {
     "monthly": {"period": "M", "window": 60, "step": 3},
     "weekly": {"period": "W-FRI", "window": 52, "step": 4},
@@ -41,6 +42,8 @@ def _optimize(window_returns, method, lam):
         return risk_parity_weights(window_returns, risk="mixed", lam=lam)
     if method == "pgp":
         return standard_pgp_weights(window_returns, lam=lam)
+    if method == "modified_pgp":
+        return modified_pgp_weights(window_returns, lam=lam)
     if method == "min_volatility":
         return minimum_risk_weights(window_returns, risk="volatility")
     return risk_parity_weights(window_returns, risk="volatility")
