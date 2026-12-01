@@ -124,5 +124,6 @@ class BragaRisoZoiaAllocation(Algo):
         B = B.reindex(X.index).fillna(0.0)
         res = AlgoResult(X, B, initial_wealth=1.0)
         res.mode = self.mode
+        res.fee = self.cost_bps / 10000.0
         res.cost_bps = self.cost_bps
         return res
