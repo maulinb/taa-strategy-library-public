@@ -250,7 +250,6 @@ def pull_ecb_euro_area_m3():
     _save(output, "ecb_euro_area_m3.csv")
 
 
-
 def pull_snb_swiss_m3():
     url = "https://data.snb.ch/api/cube/snbmonagg/data/csv/en?dimSel=D0(B),D1(GM3)&fromDate=1990-01&toDate=2025-12"
     payload = _request(url, timeout=120)
@@ -269,7 +268,6 @@ def pull_snb_swiss_m3():
     if output.empty:
         raise RuntimeError("SNB returned no Swiss M3 observations")
     _save(output, "snb_swiss_m3.csv")
-
 
 
 def pull_move():
