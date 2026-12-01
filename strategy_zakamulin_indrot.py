@@ -78,7 +78,7 @@ SOURCE:
   - Our deviations: 48 French industries (paper backtests 30, with
     robustness across 10/12/17/38/48 classifications — ours is one of the
     paper's robustness universes); FF monthly RF as the market risk-free
-    leg; 2 bps costs (our assumption); OOS starts 2003-07 because the
+    leg; zero transaction costs by default; optional cost_bps sensitivity; OOS starts 2003-07 because the
     repo's FF monthly series begins 1963-07 (paper used 1926+ CRSP data).
   - Validation: ours (48 French industries, 2003-08-01->2026-08-01,
     2 bps costs): long-only 11.46% / 0.71 / -50.72%; long-short
@@ -185,7 +185,7 @@ Z_MONTHS = 120  # rolling window for market-state standardization
 SIM_WINDOW = 480  # rolling window for similarity search
 EXCLUDE_RECENT = 36  # exclude latest 36 months from similarity candidates
 SIM_FRAC = 0.20  # most-similar 20% of states
-DEFAULT_COST_BPS = 0.0  # No transaction costs by default; pass cost_bps for sensitivity.
+DEFAULT_DEFAULT_COST_BPS = 0.0  # No transaction costs by default; pass cost_bps for sensitivity.
 
 ZAKAMULIN_INDROT_MODE_REGISTRY = {
     "zakamulin_indrot_longonly": {
