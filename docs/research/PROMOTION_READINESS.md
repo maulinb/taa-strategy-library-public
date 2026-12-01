@@ -141,12 +141,15 @@ These alternatives are diagnostics, not approved substitutes for the paper's exa
 
 ## Follow-on audit and next-paper cost gate — 2026-11-30
 
-### SSRN 6376479 — regime convention and benchmark accounting
+### SSRN 6376479 — source-aligned U.S. market replication (2026-12-01)
 
-- The paper specifies a trailing 12-month *cumulative* market excess return. Compounded simple returns are retained as the canonical interpretation; log compounding has the same sign classification for valid simple returns. Arithmetic summation is retained only as a sensitivity check, not substituted into the strategy.
-- Added `research/sandbox/zakamulin_6376479_regime_convention_audit.py` and focused tests to compare the three conventions at every fixed cutoff. A fixture that did not actually produce different classifications was corrected before validation.
-- The prior paper-table comparison also needs consistent Sharpe accounting. SSRN 7318318 explicitly defines Sharpe using total-return volatility; that convention must not be confused with excess-return volatility. Keep the 6376479 paper's own stated denominator and report any alternative separately.
-- The GitHub connector available in this session did not expose a workflow-dispatch/run-list action for the new diagnostic commit, so its output has **not** been claimed as executed. The workflow is configured to run it on the relevant main-branch changes. 6376479 remains **NEEDS_REPLICATION** pending inspection of that artifact and a source-to-code audit of the TSM/DSM benchmark.
+- The full-text U.S. slow regime is the arithmetic sum of the current and preceding 11 monthly excess returns. The compound-simple and compound-log alternatives remain diagnostics; arithmetic summation is now canonical because it reproduces the paper's Tables 2 and 5.
+- The four-state DSM paper constrains the *mixing coefficients* alpha_Correction and alpha_Rebound to [0,1]. The corresponding direct exposures are 1−2 alpha_Correction and −1+2 alpha_Rebound, each in [−1,1]. A previous intermediate revision incorrectly constrained direct exposures to [0,1]; the implementation now explicitly maps the paper's alpha parameters to signed exposures and tests the transform.
+- The OPT exposure remains based on conditional mean divided by conditional second moment, normalized by the largest positive score and lower-clipped at −1. Training-window exposures remain frozen OOS.
+- Dedicated run [46548830030](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46548830030) passed compilation, focused tests, U.S. Tables 2/5 replication, drift-aware cost grid, convention audit, and artifact upload. The artifact was downloaded and inspected.
+- At the paper's 1968 training cutoff, replication vs paper: 2-state TSM Sharpe 0.4128 vs 0.413; 2-state OPT 0.5583 vs 0.559 (Bear weight 0.0523 vs 0.05); 4-state DSM 0.5035 vs 0.504; 4-state OPT 0.6242 vs 0.625 (weights Bull 1.000, Correction 0.6084, Bear 0.0072, Rebound 0.0893 vs 1.00/0.61/0.01/0.09). Across all eight training cutoffs through 2003, maximum absolute Sharpe error is 0.0025.
+- Cost sensitivity (medians across eight cutoffs) at 10 bp one-way: 2-state OPT CAGR/Sharpe/MaxDD 11.10%/0.6495/−22.41%; TSM 9.92%/0.4734/−39.60%; 4-state OPT 9.26%/0.6584/−17.39%; DSM 9.47%/0.5083/−34.28%. These are modeled bps sensitivities, not calibrated market-impact or financing costs.
+- The U.S. market experiment is source-aligned and validated in the sandbox. The separate 18-dataset Table 8 experiment still has an OPT-level Sharpe gap of roughly +0.025 to +0.034; keep the overall paper implementation sandbox-only pending that separate audit. The production reconstruction remains untouched.
 
 ### SSRN 7318318 — cost-aware ten-dataset validation added
 
