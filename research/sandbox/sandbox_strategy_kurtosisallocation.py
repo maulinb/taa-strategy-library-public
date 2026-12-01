@@ -71,12 +71,12 @@ def walk_forward_weights(returns, frequency="monthly", method="mixed_rp",
     B = pd.DataFrame(0.0, index=r.index, columns=r.columns)
     last_weights = None
     for i, date in enumerate(r.index):
-        if i < window:
+        if i + 1 < window:
             continue
-        if (i - window) % rebalance_every == 0:
-            hist = r.iloc[i-window:i]
-            # Exclude return[i]: decision is at close i-1 in this
-            # returns-indexed helper; class adapter uses price period ends.
+        if (i + 1 - window) % rebalance_every == 0:
+            # Current row is observable at its close. AlgoResult shifts B
+            # by one period, so these weights earn only the next return.
+            hist = r.iloc[i-window+1:i+1]
             last_weights = _optimize(hist.to_numpy(), method, lam)
         if last_weights is not None:
             B.iloc[i] = last_weights
@@ -115,9 +115,8 @@ class BragaRisoZoiaAllocation(Algo):
         returns = sampled.pct_change(fill_method=None).dropna(how="any")
         if len(returns) <= FREQUENCIES[self.frequency]["window"]:
             raise ValueError("insufficient history for the paper's estimation window")
-        # Build weights on the sampled return index. The helper excludes the
-        # current row when forming the trailing window, so B[t] only uses
-        # returns known before the close labelled t.
+        # Current period return is known at its close; AlgoResult's B.shift(1)
+        # applies the resulting decision to the next period only.
         B = walk_forward_weights(
             returns, frequency=self.frequency, method=self.method, lam=self.lam
         )
