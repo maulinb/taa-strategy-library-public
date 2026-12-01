@@ -84,13 +84,12 @@ There are 19 branches visible, including `main`. Several research branches are m
 
 ## Recommended execution order
 
-1. Fix the two concrete Entropy robustness quality blockers (unused import and offline test-data fixture failure); retrieve and review the four-fold robustness artifact. Do not alter EP strategy logic unless a test exposes a real defect.
-2. Run the repository-wide CI/tier-2/cache checks on current main and resolve current failures before adding production strategies.
-3. Reconcile Zakamulin's existing root modules against the full-text findings; fix the timing/accounting defects in place and test against the recovered paper rules. Do not add duplicate modules.
-4. Rebase/recreate Wasserstein research selectively on current main, retain the optimizer as a research engine, and run untouched validation before judging any hybrid.
-5. Complete KISS ALFRED-vintage validation and baseline comparisons.
-6. Close paper-data gaps for Zhou candidates before promotion discussions.
-7. Only after the above gates, ask for a specific promotion decision. No automatic promotion.
+1. **Review actual CI results and artifacts** for the new main-branch test gates, Entropy walk-forward/numerical-stress workflow, and BCZ full-universe/sector validation workflow. The workflows are configured; do not assume green until their run logs and CSVs are inspected.
+2. **Run ALFRED KISS validation** using the manual `.github/workflows/42macro-alfred-validation.yml` workflow after configuring the repository Actions secret `FRED_API_KEY`. Compare the release-aware GDP/CPI result with the existing current-vintage INDPRO proxy and matched benchmarks.
+3. **Reconcile Zakamulin full-text findings** against the existing root production-path reconstructions. The recovered three-state-variable industry-rotation implementation remains in research/sandbox; do not replace the root modes or promote it without paper-table replication and explicit candidate approval.
+4. **Complete Wasserstein independent validation** on the current main workflow. Retain the optimizer as a research engine; the hybrid is not established as robust alpha.
+5. **Close paper-data gaps for Zhou candidates**, especially the CRSP-dependent studies, before promotion discussions.
+6. Only after the relevant gates are green and paper/data fidelity is documented, ask for a specific promotion decision. No automatic promotion.
 
 ## Source links
 
