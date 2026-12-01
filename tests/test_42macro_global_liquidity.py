@@ -206,7 +206,6 @@ def test_snb_m3_fills_missing_swiss_world_bank_broad_money():
     assert row["wdi_broad_money_coverage"] == 6
 
 
-
 def test_pboc_m2_and_boe_m4_fill_2025_broad_money_gaps():
     cbta, world_bank, move = make_inputs(2024, 2025)
     missing = world_bank["year"].eq(2025) & world_bank["indicator"].eq("FM.LBL.BMNY.GD.ZS")
@@ -233,7 +232,6 @@ def test_pboc_m2_and_boe_m4_fill_2025_broad_money_gaps():
     assert row["china_broad_money_source"] == "PBOC_M2_USD"
     assert row["uk_broad_money_source"] == "BOE_M4_USD"
     assert row["wdi_broad_money_coverage"] == 6
-
 
 
 def test_g6_complete_coverage_is_required_for_each_component():
