@@ -330,8 +330,10 @@ def build_panel(
         if len(sp_dates) > 1:
             sp_levels.iloc[1:] = 100.0 * (1.0 + sp_returns.iloc[1:]).cumprod().to_numpy()
         price_schwert.loc[sp_dates] = sp_levels
-        # The first 199 sessions after the Dow/S&P source change are warm-up.
-        price_schwert.loc[sp_dates[: min(199, len(sp_dates))]] = np.nan
+        # Start a fresh S&P price history at the source change. Each MA
+        # lookback then warms up naturally from these S&P observations; do not
+        # blank 199 sessions here, which would add an unintended second warm-up
+        # on top of the rolling lookback (especially damaging for L=20).
 
     close = pd.to_numeric(sp500_close, errors="coerce").dropna().sort_index()
     close.index = pd.to_datetime(close.index).tz_localize(None)
