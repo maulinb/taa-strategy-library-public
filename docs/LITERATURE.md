@@ -174,6 +174,12 @@ Added from legal open-access sources. See `docs/LITERATURE_GAPS.md` for the full
 | Han, Liu, Xu & Zhou | 2026 | Sharpe Ratio Timing with Stop Loss and Reentry (SSRN 5511318) | `research/sandbox/sandbox_strategy_ssrn5511318.py` | rule reconstruction implemented; proxy Table 2 reconciliation incomplete; 19 focused tests passed | `docs/literature/ssrn-5511318.pdf` | https://ssrn.com/abstract=5511318 |
 | Feng, Huang & Li | 2026 | Momentum Timing and Leverage: Crash Signals, Exposure Caps, and Portfolio Performance (SSRN 7681385) | sandbox implementation pending source-rule extraction | PDF present; full exposure, warning, and cost rules to be verified before replication | `literature/ssrn-7681385.pdf` | https://ssrn.com/abstract=7681385 |
 
+## Added 2026-11-30 — TRAF implementation audit
+
+| Authors | Year | Title | Algorithms / code | Status | Local PDF | Source |
+|---|---:|---|---|---|---|---|
+| Richman, Peter | 2026 | Beyond Binary: A Ternary Regime Framework for Tactical Asset Allocation (SSRN 6683618) | `research/sandbox/sandbox_strategy_richmanternary.py` | rule verified against full paper and author's replication code; performance discrepancy remains; sandbox only, not production-promoted | `docs/literature/ssrn-6683618.pdf` | https://ssrn.com/abstract=6683618 |
+
 ## Supplemental Guofu Zhou / coauthor research stream
 
 These sources were added after the core bibliography snapshot. They are tracked separately so the existing 129-source count is not misrepresented. Implementation status and data gates are in [the Zhou author-paper inventory](research/ZHOU_AUTHOR_PAPER_INVENTORY.md).
