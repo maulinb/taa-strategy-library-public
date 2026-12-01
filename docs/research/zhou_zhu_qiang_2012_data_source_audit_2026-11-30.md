@@ -79,3 +79,8 @@ Separately, obtain or reconstruct a documented daily Treasury-bill return series
 The focused test run on commit `77d1550` had 32 passes and one failure because the new synthetic fixture itself began in July 1926. The fixture was corrected to start in January in commit `8a36a51`; the corrected focused test job passed on run [46566066516](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46566066516). The proxy data rebuild also passed on that corrected run. Its proxy-backtest/GARCH rerun was still in progress when this audit was updated. The prior run [46565746211](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46565746211) completed both the proxy backtest and rolling-GARCH sensitivity successfully.
 
 **Disposition:** keep this implementation in `research/sandbox/`. Do not promote it as a paper-exact S&P 500 replication until the CRSP S&P 500 daily series and the RF boundary are reconciled.
+
+
+## Final closeout — 2026-11-30
+
+The final corrected workflow rerun [46566066516](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46566066516) has now completed successfully: focused tests, proxy-data rebuild, and proxy backtest all passed. This resolves the earlier “rerun still in progress” note above. The implementation is closed as a research/proxy reconstruction; the unresolved CRSP S&P 500 and early-1926 RF inputs are explicitly accepted as unavailable rather than treated as an open coding task. No production promotion is authorized or implied.
