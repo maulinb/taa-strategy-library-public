@@ -87,7 +87,7 @@ SOURCE:
     index portfolios; 60-month burn-in instead of the paper's fixed training
     windows (1926-1968 / through-1997 / through-2003); long-only variants and
     the multi-asset TAA mode are our extensions.
-  - Validation: ours (SPY monthly, 1999-03-31->2026-10-31, 2 bps costs;
+  - Validation: ours (SPY monthly, 1999-03-31->2026-10-31, 2 bps cost sensitivity (legacy reported figures);
     POST RF FIX, re-verified 2026-11-19):
       zakamulin_opt_2regime            8.06% / 0.58 / -33.03%
       zakamulin_opt_2regime_longonly   8.11% / 0.70 / -21.80%
@@ -256,7 +256,7 @@ FF5_PATH = os.path.join(HERE, "data", "french_ff5_monthly.parquet")
 LOOKBACK_12M = 12  # slow momentum speed (months)
 BURNIN_MONTHS = 60  # no weights before this much history
 MIN_REGIME_OBS = 12  # in-regime obs before per-regime estimates are used
-DEFAULT_COST_BPS = 0.0  # No transaction costs by default; pass cost_bps for sensitivity.
+DEFAULT_DEFAULT_COST_BPS = 0.0  # No transaction costs by default; pass cost_bps for sensitivity.
 
 TAA_UNIVERSE = ["SPY", "EFA", "IEF", "VNQ", "GLD", "DBC"]
 
