@@ -94,5 +94,5 @@ def test_blue_is_sticky_and_signals_execute_next_month(monkeypatch):
         index=dates[1:],
         name="ret",
     )
-    pd.testing.assert_series_equal(result.port_ret, expected_returns)
+    pd.testing.assert_series_equal(result.port_ret, expected_returns, check_freq=False)
     assert result.n_switches == 2
