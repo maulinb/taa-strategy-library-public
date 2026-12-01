@@ -25,7 +25,11 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BASE_SHA" 2>/dev/null; then
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            # Use the current main merge-base, not the event's possibly stale
+            # base SHA. This excludes unrelated main commits added after PR creation.
+            BASE_SHA=$(git merge-base origin/main HEAD 2>/dev/null || echo "$BASE_SHA")
+          elif [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BASE_SHA" 2>/dev/null; then
             BASE_SHA=$(git merge-base origin/main HEAD 2>/dev/null || git rev-parse HEAD~1)
           fi
           echo "Diff base: $BASE_SHA"
@@ -40,7 +44,11 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BASE_SHA" 2>/dev/null; then
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            # Use the current main merge-base, not the event's possibly stale
+            # base SHA. This excludes unrelated main commits added after PR creation.
+            BASE_SHA=$(git merge-base origin/main HEAD 2>/dev/null || echo "$BASE_SHA")
+          elif [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BASE_SHA" 2>/dev/null; then
             BASE_SHA=$(git merge-base origin/main HEAD 2>/dev/null || git rev-parse HEAD~1)
           fi
           FILES=$(git diff --name-only --diff-filter=ACMR "$BASE_SHA" HEAD -- '*.py')
