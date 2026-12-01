@@ -218,7 +218,6 @@ def pull_world_bank():
     _save(frame, "world_bank.csv")
 
 
-
 def _pull_ecb_series(dataset, key, start_period="1990-01", end_period="2025-12"):
     url = (
         f"https://data-api.ecb.europa.eu/service/data/{dataset}/{key}"
@@ -229,9 +228,7 @@ def _pull_ecb_series(dataset, key, start_period="1990-01", end_period="2025-12")
     required = {"TIME_PERIOD", "OBS_VALUE"}
     if not required.issubset(frame.columns):
         raise ValueError(f"Unexpected ECB CSV schema for {key}: {list(frame.columns)}")
-    result = frame[["TIME_PERIOD", "OBS_VALUE"]].rename(
-        columns={"TIME_PERIOD": "date", "OBS_VALUE": "value"}
-    )
+    result = frame[["TIME_PERIOD", "OBS_VALUE"]].rename(columns={"TIME_PERIOD": "date", "OBS_VALUE": "value"})
     result["date"] = pd.to_datetime(result["date"], errors="coerce")
     result["value"] = pd.to_numeric(result["value"], errors="coerce")
     return result.dropna(subset=["date", "value"])
