@@ -12,6 +12,17 @@ No stale branch was merged wholesale. No research strategy was promoted to the p
 - **42 Macro KISS**: relevant loader, proxy validation runner, and tests were already present on current `main`; no duplicate copies were made.
 - **SSRN 5511318 / 7681385**: strategy modules and tests were already present on current `main`; the missing 5511318 results note was brought forward.
 
+## Follow-up qualification work on main
+
+- The central CI workflow now includes the imported BCZ, G2 trend/crash, HZZ, Feng, Entropy Pooling, Zakamulin full-text, Zakamulin accounting, and ALFRED-vintage tests. The Sadek unit-test job now installs the repository-pinned PyArrow engine while remaining offline; the earlier broad network-rebuild workaround was removed.
+- Entropy Pooling's historical workflow now runs on `main` and also executes chronological walk-forward and numerical-stress checks, uploading their reports. The daily-rebalanced equal-weight control is labeled accurately. The runner retains zero transaction costs by default.
+- The full-text three-variable Zakamulin 6792618 industry-rotation implementation remains in `research/sandbox`; its methodology tests are now part of CI. The older root-level public-summary reconstruction is not silently relabeled as the full-text paper implementation.
+- Both existing root-level Zakamulin strategies now reject daily panels through their `run_daily_direct` entry point, use `AlgoResult` as the canonical source of portfolio returns and fee accounting, and default to zero costs. Optional `cost_bps` overrides are supported and have synthetic accounting regression tests.
+- An optional ALFRED real-time-period loader and KISS validation mode have been added. It reconstructs macro values using the vintage intervals available at each decision date and is tested with synthetic release/revision fixtures. A live download/backtest requires a user-configured `FRED_API_KEY`; no key is committed or embedded. The existing current-vintage proxy remains the default and is still labeled non-PIT.
+- The BCZ backtest workflow now runs from `main` when its research files change, rather than only from the stale research branch.
+
+These changes add validation gates and repair execution/data-handling contracts; they do not promote any sandbox strategy into the production registry. Latest push-workflow results were not exposed by the available GitHub status view during this session, so CI is configured but not claimed green.
+
 ## Intentionally not copied
 
 - Binary parquet/cache artifacts from stale branches. Data should be reproducibly built by the registered loaders rather than copied as opaque snapshots.
