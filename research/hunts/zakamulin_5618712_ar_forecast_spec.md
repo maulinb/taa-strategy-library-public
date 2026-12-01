@@ -89,7 +89,7 @@ The AlgoResult engine clips portfolio returns at zero after a period return fall
 
 The labeled sensitivity workflow [46557472703](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46557472703) passed after adding two non-default variants:
 
-- Using the current known month-end RF as the TF signal threshold raises mean Sharpe from **0.4264 to 0.4464** for industries and **0.4841 to 0.5142** for size portfolios. This moves closer to, but does not reach, paper means **0.465** and **0.543**. It is a sensitivity, not a replacement for the paper's constant-RF model assumption.
+- Using the current known month-end RF as the TF signal threshold raises mean Sharpe from **0.4260 to 0.4464** for industries and **0.4841 to 0.5142** for size portfolios. This moves closer to, but does not reach, paper means **0.465** and **0.543**. It is a sensitivity, not a replacement for the paper's constant-RF model assumption.
 - Estimating sigma_r from excess rather than total returns leaves OCA mean Sharpe essentially unchanged: **0.2485 → 0.2484** for industries and **0.3254 → 0.3252** for size portfolios. This is not the source of the OCA gap.
 
 The workflow now writes a separate estimator-sensitivity CSV; the paper-baseline result table is unchanged. The remaining OCA discrepancy likely requires an explicit audit of how the paper estimates forecast/return correlation and forecast moments, not another simple volatility convention.
