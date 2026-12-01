@@ -30,9 +30,7 @@ def main():
     move = read_input("move.csv")
     euro_area_m3 = read_input("ecb_euro_area_m3.csv")
     swiss_m3 = read_input("snb_swiss_m3.csv")
-    panel = build_global_liquidity_proxy(
-        cbta, world_bank, move, euro_area_m3=euro_area_m3, swiss_m3=swiss_m3
-    )
+    panel = build_global_liquidity_proxy(cbta, world_bank, move, euro_area_m3=euro_area_m3, swiss_m3=swiss_m3)
     snapshot = latest_global_liquidity_snapshot(panel)
     output = os.path.join(ROOT, "data", "global_liquidity_monitor.csv")
     panel.to_csv(output, index=False)
