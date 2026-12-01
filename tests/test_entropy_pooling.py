@@ -428,3 +428,36 @@ def test_monte_carlo_covariance_view_converges_to_normal_closed_form():
     assert posterior @ quadratic_view == pytest.approx(target_covariance.item(), abs=2e-6)
     assert np.allclose(posterior_mean, mean, atol=0.008)
     assert np.allclose(posterior_covariance, analytical_covariance, atol=0.004)
+
+
+def test_monthly_allocation_weights_drift_between_rebalances():
+    dates = pd.bdate_range("2021-01-04", periods=4)
+    prices = pd.DataFrame(
+        {
+            "SPY": [100.0, 200.0, 200.0, 200.0],
+            "QQQ": [100.0, 100.0, 100.0, 200.0],
+        },
+        index=dates,
+    )
+    algo = EntropyPooling(
+        mode="ep_prior", tickers=["SPY", "QQQ"], lookback=12
+    )
+    algo.min_history_months = 0
+
+    def rebalance_once(x, last_b, history):
+        if history.index[-1] == dates[0]:
+            return pd.Series([0.5, 0.5], index=prices.columns)
+        return last_b
+
+    algo.step = rebalance_once
+    result = algo.run(prices, log_progress=False)
+
+    # After SPY doubles, the untraded portfolio drifts from 50/50 to 2/3-1/3.
+    assert result.B.loc[dates[1], "SPY"] == pytest.approx(2.0 / 3.0)
+    assert result.B.loc[dates[1], "QQQ"] == pytest.approx(1.0 / 3.0)
+    # On the final day QQQ doubles; the close weights drift back to 50/50.
+    assert result.B.loc[dates[3], "SPY"] == pytest.approx(0.5)
+    assert result.B.loc[dates[3], "QQQ"] == pytest.approx(0.5)
+    # Day-2 return uses the prior close's actual 50/50 weights; day-4 uses 2/3-1/3.
+    assert result.r.loc[dates[1]] == pytest.approx(1.5)
+    assert result.r.loc[dates[3]] == pytest.approx(4.0 / 3.0)
