@@ -128,12 +128,16 @@ def main():
     prices = download_prices()
     if args.macro_source == "alfred":
         from data.ensure_cache import ensure_cache
-        from data.pull_42macro_alfred_vintages import build_asof_macro_panel
+        from data.pull_42macro_alfred_vintages import (
+            build_asof_macro_panel,
+            conservative_month_end_asof_dates,
+        )
 
         vintage_path = ensure_cache("42macro_alfred_vintages.parquet")
         vintages = pd.read_parquet(vintage_path)
         month_ends = prices.groupby(prices.index.to_period("M")).tail(1).index
-        macro = build_asof_macro_panel(vintages, month_ends)
+        asof_dates = conservative_month_end_asof_dates(month_ends)
+        macro = build_asof_macro_panel(vintages, asof_dates)
         macro_path = os.path.join(ROOT, "data", "42macro_kiss_alfred_macro.csv")
         macro.to_csv(macro_path)
         print("MACRO_SOURCE=ALFRED real-time vintages (release-date and revision aware)")

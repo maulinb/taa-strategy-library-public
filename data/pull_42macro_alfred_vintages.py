@@ -31,6 +31,18 @@ PERIODS_PER_YEAR = {"GDPC1": 4, "CPIAUCSL": 12}
 DELTA_PERIODS = {"GDPC1": 1, "CPIAUCSL": 3}
 
 
+def conservative_month_end_asof_dates(decision_dates) -> pd.DatetimeIndex:
+    """Use the prior calendar day as the information cutoff for close decisions.
+
+    ALFRED exposes vintage dates, not intraday release timestamps. A release
+    stamped on the same date as a month-end close may have arrived after that
+    close, so excluding the decision date avoids same-day release look-ahead.
+    The returned dates remain aligned one-for-one with the decision dates.
+    """
+    dates = pd.DatetimeIndex(pd.to_datetime(decision_dates))
+    return dates - pd.Timedelta(days=1)
+
+
 def parse_observations(payload: str | bytes, series_id: str) -> pd.DataFrame:
     """Parse FRED output_type=1 observations, preserving real-time validity."""
     data = json.loads(payload.decode("utf-8") if isinstance(payload, bytes) else payload)

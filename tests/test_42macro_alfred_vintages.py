@@ -7,6 +7,7 @@ import pandas as pd
 
 from data.pull_42macro_alfred_vintages import (
     build_asof_macro_panel,
+    conservative_month_end_asof_dates,
     parse_observations,
 )
 
@@ -104,3 +105,29 @@ def test_asof_panel_uses_the_revision_only_after_its_vintage_date():
     assert np.isfinite(before)
     assert np.isfinite(after)
     assert after != before
+
+
+def test_month_end_close_excludes_same_day_alfred_revisions():
+    vintages = _vintage_fixture()
+    latest_cpi = vintages.loc[
+        (vintages["series_id"] == "CPIAUCSL")
+        & (vintages["observation_date"] == pd.Timestamp("2019-06-01"))
+    ].iloc[-1].copy()
+    vintages.loc[
+        (vintages["series_id"] == "CPIAUCSL")
+        & (vintages["observation_date"] == pd.Timestamp("2019-06-01"))
+        & (vintages["realtime_start"] == "2019-07-15"),
+        "realtime_end",
+    ] = "2019-07-30"
+    latest_cpi["value"] = float(latest_cpi["value"]) * 1.05
+    latest_cpi["realtime_start"] = "2019-07-31"
+    latest_cpi["realtime_end"] = "2019-08-14"
+    vintages = pd.concat([vintages, latest_cpi.to_frame().T], ignore_index=True)
+
+    decision_date = pd.to_datetime(["2019-07-31"])
+    safe_asof = conservative_month_end_asof_dates(decision_date)
+    assert safe_asof[0] == pd.Timestamp("2019-07-30")
+
+    safe_panel = build_asof_macro_panel(vintages, safe_asof)
+    same_day_panel = build_asof_macro_panel(vintages, decision_date)
+    assert safe_panel.iloc[0]["headline_cpi_yoy"] != same_day_panel.iloc[0]["headline_cpi_yoy"]
