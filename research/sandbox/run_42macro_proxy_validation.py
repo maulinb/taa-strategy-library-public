@@ -6,6 +6,7 @@ Probable Range event studies measure forward five-session returns after breaches
 These are independent proxies, not proprietary 42 Macro implementations.
 """
 
+import argparse
 import os
 import subprocess
 import sys
@@ -41,7 +42,7 @@ from research.sandbox.sandbox_strategy_42macro_risk_matrix import (
 )
 from research.sandbox.sandbox_strategy_42macro_vams import VAMSIndependentProxy
 
-FEE_BPS = 10.0
+FEE_BPS = 0.0
 
 
 def summarize(daily, turnover, fee_bps=FEE_BPS):
@@ -230,6 +231,18 @@ def probable_range_event_study(prices):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--fee-bps",
+        type=float,
+        default=0.0,
+        help="Optional cost in bps per dollar of one-way traded notional (default: 0).",
+    )
+    args = parser.parse_args()
+    if args.fee_bps < 0:
+        parser.error("--fee-bps must be non-negative")
+    global FEE_BPS
+    FEE_BPS = float(args.fee_bps)
     prices = download_prices()
     print("VALIDATION=independent 42 Macro proxy models; close signal / next-session holdings")
     print(f"PRICE_PANEL={prices.index[0].date()} to {prices.index[-1].date()}, n={len(prices)}")
