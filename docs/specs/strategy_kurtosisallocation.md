@@ -31,7 +31,8 @@ Euler contributions are \(c_i(w)=w_i\partial R/\partial w_i\). Risk parity equal
 - Minimum fourth-root fourth-moment weights.
 - Kurtosis-based risk-parity weights.
 - Minimum mixed-risk weights and mixed-risk-parity weights.
-- Volatility-only endpoints as controls.\n- Standard PGP: separate minimum-volatility and minimum-fourth-moment ideal targets, followed by the paper's normalized Minkowski deviation objective at configurable \\(\\lambda\\). The paper's \\(0.25, 0.50, 0.75\\) preferences are tested.
+- Volatility-only endpoints as controls.
+- Standard PGP: separate minimum-volatility and minimum-fourth-moment ideal targets, followed by the paper's normalized Minkowski deviation objective at configurable \\(\\lambda\\). The paper's \\(0.25, 0.50, 0.75\\) preferences are tested.
 - Modified PGP (equation 21): first solve volatility and fourth-root-moment risk-parity problems to obtain target Euler-contribution vectors; then minimize normalized Euclidean distances from both target vectors, combined with the paper's Minkowski preference weights.
 - Deterministic multi-start SLSQP on the long-only simplex; returns are centered and commonly rescaled for numerical conditioning.
 - Research-only walk-forward adapter: monthly 60-return window / 3-month rebalance and weekly 52-return window / 4-week rebalance. Decisions are recorded at period close and applied to the following period through `AlgoResult` Convention A. Supported modes: minimum fourth moment, kurtosis risk parity, mixed minimum/risk parity, standard PGP, modified PGP, and volatility controls.
