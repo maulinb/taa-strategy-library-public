@@ -86,8 +86,14 @@ def fetch_series(series_id: str, api_key: str, observation_start: str) -> pd.Dat
         request = urllib.request.Request(
             url, headers={"User-Agent": "taa-strategy-library/1.0"}
         )
-        with urllib.request.urlopen(request, timeout=60) as response:
-            payload = response.read()
+        try:
+            with urllib.request.urlopen(request, timeout=60) as response:
+                payload = response.read()
+        except Exception as exc:
+            # Do not echo the request URL: it contains the user's API key.
+            raise RuntimeError(
+                f"{series_id}: ALFRED download failed ({type(exc).__name__})"
+            ) from None
         data = json.loads(payload.decode("utf-8"))
         batch = parse_observations(payload, series_id)
         rows.append(batch)
