@@ -62,12 +62,20 @@ For the 200-day signal, gross log-return conditional means are 13.313% on buy da
 
 The French broad-CRSP alternative has lower unconditional volatility (about 17.02%) than the paper's 18.19%, which is another reason not to silently substitute it for the S&P series.
 
+### Table 1 cross-check after the source-boundary correction
+
+The completed proxy-backtest and rolling-GARCH sensitivity jobs in run [46565746211](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46565746211) also show that the 200-day, gamma=4 full-sample constrained GMA still collapses to pure MA. Across GARCH windows of 756, 1,260 and 1,890 sessions, the unconstrained coefficients remain approximately xi_fix=-0.153 to -0.156 and xi_mv=1.239 to 1.246; enforcing the paper's 0–100% stock bound therefore produces sell-state weight 0 and buy-state weight 1 in every case.
+
+The reconstructed 200-day pure-MA/GMA result is 10.44% annualized mean, 11.47% volatility, 0.626 Sharpe and -42.02% max drawdown. The paper reports 10.16%, 11.58%, 0.70 and -40.85% for pure MA, and 8.57%, 9.28%, 0.70 and -32.29% for GMA. Pure-MA mean/volatility/drawdown are reasonably close, but Sharpe is lower; GMA remains materially different because the constrained coefficients saturate at the pure-MA endpoints.
+
+The 20-day pure-MA result is a larger discrepancy: reconstructed annualized mean is 10.66% versus the paper's 6.94%. Its Table 2 conditional means are also far from the published 8.29% buy / 8.44% sell. The 200-day conditional standard deviations, by contrast, are very close to the paper. This pattern strengthens the case that the remaining problem is the exact historical price/return series or an unreported paper data convention, rather than the rolling-GARCH window choice.
+
 ## Remaining blockers and recommended next step
 
 **The best next step is to obtain the exact daily CRSP S&P 500 universe series, ideally both total-return and ex-dividend price-index versions, for 1926-01 through 2011-03.** That would resolve the main universe, dividend and post-1962 splice uncertainty in one step. The current public proxy should remain labelled as such until this comparison is made.
 
 Separately, obtain or reconstruct a documented daily Treasury-bill return series for 1926-01 through 1926-06 if the GMA estimation sample must exactly match the paper's January 1926 start. Do not fill this gap with zero RF or a forward-filled July rate. Record the source and daily conversion convention.
 
-The focused test run on commit `77d1550` had 32 passes and one failure in the new synthetic fixture because that fixture itself began in July 1926; the fixture was corrected to start in January in commit `8a36a51`. The corrected focused workflow rerun is still pending. The proxy data rebuild and paper-rule backtest jobs completed successfully on run 46565746211; its rolling-GARCH sensitivity job was still running when this audit was written.
+The focused test run on commit `77d1550` had 32 passes and one failure because the new synthetic fixture itself began in July 1926. The fixture was corrected to start in January in commit `8a36a51`; the corrected focused test job passed on run [46566066516](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46566066516). The proxy data rebuild also passed on that corrected run. Its proxy-backtest/GARCH rerun was still in progress when this audit was updated. The prior run [46565746211](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46565746211) completed both the proxy backtest and rolling-GARCH sensitivity successfully.
 
 **Disposition:** keep this implementation in `research/sandbox/`. Do not promote it as a paper-exact S&P 500 replication until the CRSP S&P 500 daily series and the RF boundary are reconciled.
