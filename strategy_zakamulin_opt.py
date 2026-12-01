@@ -517,12 +517,6 @@ class ZakamulinOptimalRegime(Algo):
             W = W.div(tot.where(tot > 1e-12, np.nan), axis=0).fillna(0.0)
             W = W.loc[(W.abs().sum(axis=1) > 1e-12).idxmax() :]
             r = m[assets].loc[W.index].fillna(0.0)
-            # W is decision-indexed (Nov 17, 2026): held = W.shift(1).
-            H = W.shift(1).fillna(0.0)
-            gross = (H * r).sum(axis=1)
-            w_cash = 1.0 - H.sum(axis=1)
-            gross = gross + w_cash * rf_m.loc[W.index]
-            traded = H.diff().abs().sum(axis=1).fillna(H.abs().sum(axis=1))
         else:
             a = assets[0]
             excess = (m[a] - rf_m).dropna()
