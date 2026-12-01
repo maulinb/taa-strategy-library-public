@@ -401,3 +401,30 @@ def test_monte_carlo_mean_view_converges_to_normal_closed_form():
     assert diagnostics["success"]
     assert np.allclose(monte_carlo_mean, analytical_mean, atol=0.012)
     assert monte_carlo_mean[0] == pytest.approx(target[0], abs=2e-6)
+
+
+def test_monte_carlo_covariance_view_converges_to_normal_closed_form():
+    rng = np.random.default_rng(20261201)
+    mean = np.array([0.04, 0.02])
+    covariance = np.array([[0.04, 0.01], [0.01, 0.025]])
+    view = np.array([[1.0, -1.0]])
+    prior_projected = view @ covariance @ view.T
+    target_covariance = 0.70 * prior_projected
+    analytical_covariance = normal_linear_covariance_posterior(
+        covariance, view, target_covariance
+    )
+
+    scenarios = rng.multivariate_normal(mean, covariance, size=50000)
+    projected = (scenarios - mean) @ view.T
+    quadratic_view = projected[:, 0] ** 2
+    posterior, diagnostics = entropy_pooling_views(
+        quadratic_view,
+        lower=target_covariance.ravel(),
+        upper=target_covariance.ravel(),
+    )
+    posterior_mean, posterior_covariance = posterior_moments(scenarios, posterior)
+
+    assert diagnostics["success"]
+    assert posterior @ quadratic_view == pytest.approx(target_covariance.item(), abs=2e-6)
+    assert np.allclose(posterior_mean, mean, atol=0.008)
+    assert np.allclose(posterior_covariance, analytical_covariance, atol=0.004)
