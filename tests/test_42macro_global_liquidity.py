@@ -183,7 +183,9 @@ def test_ecb_m3_fills_missing_euro_area_world_bank_broad_money():
 
 def test_snb_m3_fills_missing_swiss_world_bank_broad_money():
     cbta, world_bank, move = make_inputs(2024, 2025)
-    world_bank = world_bank[\n        ~(world_bank["iso3"].eq("CHE") & world_bank["indicator"].eq("FM.LBL.BMNY.GD.ZS") & world_bank["year"].eq(2025))\n    ]
+    world_bank = world_bank[
+        ~(world_bank["iso3"].eq("CHE") & world_bank["indicator"].eq("FM.LBL.BMNY.GD.ZS") & world_bank["year"].eq(2025))
+    ]
     world_bank = pd.concat(
         [
             world_bank,
