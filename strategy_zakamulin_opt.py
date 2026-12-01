@@ -508,7 +508,7 @@ class ZakamulinOptimalRegime(Algo):
                 month_index.min(), month_index.max(), freq="M"
             )
             if month_index.duplicated().any() or not month_index.equals(expected_months):
-                raise ValueError("Zakamulin optimal regime allocation requires one observation for every calendar month.")
+                raise ValueError("Zakamulin optimal regime allocation requires monthly input with one observation for every calendar month.")
         m, rf = self._load(prices_daily=prices_daily)
         assets = [a for a in self.required_tickers() if a in m.columns]
         if not assets:
