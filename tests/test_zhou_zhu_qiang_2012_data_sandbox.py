@@ -69,12 +69,13 @@ class TestZhou2012DataSources(unittest.TestCase):
             },
             index=sch_dates,
         )
+        french_dates = dates[dates >= pd.Timestamp("1926-07-01")]
         french = pd.DataFrame(
             {
-                "market_return": np.full(len(dates), 0.0004),
-                "rf_return": np.full(len(dates), 0.00001),
+                "market_return": np.full(len(french_dates), 0.0004),
+                "rf_return": np.full(len(french_dates), 0.00001),
             },
-            index=dates,
+            index=french_dates,
         )
         close_dates = dates[dates >= pd.Timestamp("1962-07-02")]
         close = pd.Series(np.linspace(100.0, 101.0, len(close_dates)), index=close_dates)
@@ -86,6 +87,11 @@ class TestZhou2012DataSources(unittest.TestCase):
             close,
             sample_end=pd.Timestamp("1962-07-05"),
         )
+
+        self.assertEqual(panel.index.min(), dates[0])
+        self.assertTrue(panel["RF"].loc[: "1926-06-30"].isna().all())
+        self.assertEqual(panel["RF"].first_valid_index(), pd.Timestamp("1926-07-01"))
+        self.assertEqual(panel["FRENCH_MKT_TR"].first_valid_index(), pd.Timestamp("1926-07-01"))
 
         switch = pd.Timestamp("1928-01-04")
         self.assertEqual(panel.loc[switch - pd.offsets.BDay(1), "PRICE_SEGMENT"], "dow")
