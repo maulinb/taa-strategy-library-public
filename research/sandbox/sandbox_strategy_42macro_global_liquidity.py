@@ -149,7 +149,7 @@ def _annual_world_bank_components(world_bank, euro_area_m3=None, swiss_m3=None):
             emu_fx_source = "EMU_aggregate" if pd.notna(emu_fx) else "missing"
         euro_broad_complete = pd.notna(emu_broad)
         euro_fx_complete = pd.notna(emu_fx)
-        broad_coverage = int(direct_broad["iso3"].nunique()) + int(euro_broad_complete)
+        broad_coverage = len(broad_codes) + int(euro_broad_complete)
         fx_coverage = int(direct_fx["iso3"].nunique()) + int(euro_fx_complete)
         rows.append(
             {
