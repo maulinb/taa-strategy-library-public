@@ -209,3 +209,23 @@ def test_sharpe_uses_excess_return_volatility_not_total_return_volatility():
     assert np.isclose(metrics["annualized_sharpe"], expected)
     assert np.isclose(metrics["sharpe_total_volatility_denominator_diagnostic"], diagnostic)
     assert not np.isclose(expected, diagnostic)
+
+
+def test_oca_excess_target_mode_uses_excess_return_for_rho():
+    risky, rf = _ar_series(n=240, seed=20261130)
+    rf = pd.Series(np.linspace(-0.004, 0.008, len(risky)), index=risky.index)
+    total_fit = fit_ar_ols(risky, rf, order=12, rho_target_mode="total")
+    excess_fit = fit_ar_ols(risky, rf, order=12, rho_target_mode="excess")
+    target = risky.to_numpy()[12:]
+    target_rf = rf.to_numpy()[12:]
+    values = risky.to_numpy()
+    lagged = np.column_stack([values[12-lag:len(values)-lag] for lag in range(1, 13)])
+    design = np.column_stack([np.ones(len(target)), lagged])
+    beta, *_ = np.linalg.lstsq(design, target, rcond=None)
+    fitted = design @ beta
+    assert np.isclose(total_fit.rho, np.corrcoef(target, fitted)[0, 1])
+    assert np.isclose(excess_fit.rho, np.corrcoef(target - target_rf, fitted)[0, 1])
+    assert not np.isclose(total_fit.rho, excess_fit.rho)
+    assert np.isclose(excess_fit.mu_delta, np.mean(target - target_rf))
+    with pytest.raises(ValueError, match="rho_target_mode"):
+        fit_ar_ols(risky, rf, order=12, rho_target_mode="bad")
