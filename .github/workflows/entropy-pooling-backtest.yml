@@ -2,8 +2,13 @@ name: Entropy Pooling historical backtest
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - "research/sandbox/sandbox_strategy_entropy_pooling.py"
+      - "research/sandbox/run_entropy_pooling_backtest.py"
+      - ".github/workflows/entropy-pooling-backtest.yml"
   push:
-    branches: [entropy-pooling-implementation]
+    branches: [entropy-pooling-implementation, entropy-pooling-validation*]
     paths:
       - "research/sandbox/sandbox_strategy_entropy_pooling.py"
       - "research/sandbox/run_entropy_pooling_backtest.py"
