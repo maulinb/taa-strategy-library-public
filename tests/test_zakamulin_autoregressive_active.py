@@ -134,5 +134,5 @@ def test_ar_fit_rejects_missing_data_and_invalid_oca_risk_aversion():
         train_start=pd.Timestamp("2000-01-31"),
         train_end=pd.Timestamp("2004-02-29"),
     )
-    with pytest.raises(ValueError, match="risk aversion"):
+    with pytest.raises(ValueError, match="Risk aversion"):
         optimal_capital_weight(0.02, fit, theta=0.0)
