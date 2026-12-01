@@ -41,6 +41,7 @@ jobs:
         run: |
           pip install ruff==0.14.10
           ruff check research/sandbox/sandbox_strategy_42macro_global_liquidity.py research/sandbox/run_42macro_global_liquidity_monitor.py data/pull_42macro_global_liquidity_data.py tests/test_42macro_global_liquidity.py
+          ruff format --diff research/sandbox/sandbox_strategy_42macro_global_liquidity.py research/sandbox/run_42macro_global_liquidity_monitor.py data/pull_42macro_global_liquidity_data.py tests/test_42macro_global_liquidity.py || true
           ruff format --check research/sandbox/sandbox_strategy_42macro_global_liquidity.py research/sandbox/run_42macro_global_liquidity_monitor.py data/pull_42macro_global_liquidity_data.py tests/test_42macro_global_liquidity.py
       - name: Run synthetic Global Liquidity tests
         run: python -m pytest tests/test_42macro_global_liquidity.py -v
