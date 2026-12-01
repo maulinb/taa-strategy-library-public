@@ -208,3 +208,44 @@ def test_direct_optimizer_reproduces_paper_weight_shape_as_costs_rise():
         assert (weights > 0.0).all()
         assert int(np.argmax(weights)) == expected_peak
         assert np.isfinite(metrics["sharpe_after_cost"])
+
+
+
+def test_fiz_archive_builder_keeps_value_and_equal_weighted_lo20_separate():
+    import io
+    import zipfile
+
+    from data.pull_french_4282126_fiz import build_panels
+
+    size_text = """Average Value Weighted Returns -- Daily
+,Lo 20,Qnt 2,Qnt 3,Qnt 4,Hi 20
+19520102,1,2,3,4,5
+19520103,-99.99,2,3,4,5
+
+Average Equal Weighted Returns -- Daily
+,Lo 20,Qnt 2,Qnt 3,Qnt 4,Hi 20
+19520102,6,7,8,9,10
+19520103,11,12,13,14,15
+"""
+    factors_text = """,Mkt-RF,SMB,HML,RF
+19520102,0.1,0.2,0.3,0.01
+19520103,0.2,0.3,0.4,0.02
+"""
+
+    def archive_bytes(filename, text):
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr(filename, text)
+        return buffer.getvalue()
+
+    vw, ew, rf = build_panels(
+        archive_bytes("size.csv", size_text),
+        archive_bytes("factors.csv", factors_text),
+    )
+    assert vw.columns.tolist() == ["Lo 20", "Qnt 2", "Qnt 3", "Qnt 4", "Hi 20"]
+    assert ew.columns.tolist() == vw.columns.tolist()
+    assert np.isclose(vw.loc["1952-01-02", "Lo 20"], 1.0)
+    assert np.isnan(vw.loc["1952-01-03", "Lo 20"])
+    assert np.isclose(ew.loc["1952-01-02", "Lo 20"], 6.0)
+    assert np.isclose(rf.loc["1952-01-02", "RF"], 0.01)
+    assert np.isclose(rf.loc["1952-01-03", "RF"], 0.02)
