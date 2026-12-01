@@ -22,6 +22,13 @@ rule specificity, or engine fit. Updated as new candidates surface.
 - **Honest note:** paper's equal-weight factor benchmark Sharpe (1.41)
   exceeds the timing rules' — timing adds raw return, not Sharpe.
 
+### Richman (2026), "Beyond Binary: A Ternary Regime Framework for Tactical Asset Allocation" (SSRN 6683618) — IMPLEMENTED IN SANDBOX
+
+- **Status:** Rule verified against the full paper; implementation and author's replication code agree on our panel. Dedicated regression tests added, but execution/sign-off remains outstanding.
+- **Code:** `research/sandbox/sandbox_strategy_richmanternary.py`; specification: `docs/specs/strategy_richmanternary.md`.
+- **Replication caveat:** Our EMA-13 run is 10.64% CAGR / -24.18% MaxDD vs paper 11.21% / -14.15%. The author's code gives 10.77% / -24.18% on our panel. October 1987 exposure under the stated next-month rule makes the paper's -14.15% MaxDD inconsistent with the described method.
+- **Decision:** Do not reimplement or tune to force the published figures. Keep in sandbox pending regression-test execution and review. If promoted, label it explicitly as a paper-rule implementation with an unresolved published-performance discrepancy.
+
 ## BLOCKED ON DATA
 
 ### Novy-Marx & Medhat (2025, NBER WP 33601), "Profitability Retrospective"
