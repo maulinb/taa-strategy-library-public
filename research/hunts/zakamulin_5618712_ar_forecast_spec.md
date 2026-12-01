@@ -85,6 +85,15 @@ Buy-and-hold parity is close, which is evidence that the monthly French data, OO
 
 The AlgoResult engine clips portfolio returns at zero after a period return falls below −100%, so it cannot represent the raw unconstrained OCA wealth path exactly. The implementation therefore separately calculates raw OCA strategy returns from the unmodified decision weights and price relatives for Sharpe diagnostics. The base engine remains the required execution/alignment path, but its clipped wealth statistics must not be mistaken for the paper's unconstrained OCA path.
 
+### First estimator sensitivity results
+
+The labeled sensitivity workflow [46557472703](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46557472703) passed after adding two non-default variants:
+
+- Using the current known month-end RF as the TF signal threshold raises mean Sharpe from **0.4264 to 0.4464** for industries and **0.4841 to 0.5142** for size portfolios. This moves closer to, but does not reach, paper means **0.465** and **0.543**. It is a sensitivity, not a replacement for the paper's constant-RF model assumption.
+- Estimating sigma_r from excess rather than total returns leaves OCA mean Sharpe essentially unchanged: **0.2485 → 0.2484** for industries and **0.3254 → 0.3252** for size portfolios. This is not the source of the OCA gap.
+
+The workflow now writes a separate estimator-sensitivity CSV; the paper-baseline result table is unchanged. The remaining OCA discrepancy likely requires an explicit audit of how the paper estimates forecast/return correlation and forecast moments, not another simple volatility convention.
+
 ### Required next audit
 
 The paper does not fully specify how the five OCA moments are estimated in the expanding training window, and its empirical text does not state whether the TF threshold is the current monthly RF or a training-window constant. Do not tune parameters to the reported table. Test and label only defensible alternatives:
