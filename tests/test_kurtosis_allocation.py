@@ -79,6 +79,7 @@ if __name__ == "__main__":
                test_minimum_kurtosis_feasible_and_no_worse_than_equal_weight,
                test_kurtosis_risk_parity_equalizes_euler_contributions,
                test_mixed_risk_parity_equalizes_blended_contributions,
-               test_mixed_risk_homogeneous_euler_identity,\n               test_standard_pgp_returns_feasible_weights_for_paper_preferences):
+               test_mixed_risk_homogeneous_euler_identity,
+               test_standard_pgp_returns_feasible_weights_for_paper_preferences):
         fn()
         print("PASS:", fn.__name__)
