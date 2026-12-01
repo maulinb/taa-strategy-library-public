@@ -12,6 +12,10 @@ on:
       - "tests/test_zakamulin_mv_vs_1n.py"
       - ".github/workflows/zakamulin-5527080.yml"
 
+concurrency:
+  group: zakamulin-5527080-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
