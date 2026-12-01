@@ -32,6 +32,7 @@ Euler contributions are \(c_i(w)=w_i\partial R/\partial w_i\). Risk parity equal
 - Kurtosis-based risk-parity weights.
 - Minimum mixed-risk weights and mixed-risk-parity weights.
 - Volatility-only endpoints as controls.\n- Standard PGP: separate minimum-volatility and minimum-fourth-moment ideal targets, followed by the paper's normalized Minkowski deviation objective at configurable \\(\\lambda\\). The paper's \\(0.25, 0.50, 0.75\\) preferences are tested.
+- Modified PGP (equation 21): first solve volatility and fourth-root-moment risk-parity problems to obtain target Euler-contribution vectors; then minimize normalized Euclidean distances from both target vectors, combined with the paper's Minkowski preference weights.
 - Deterministic multi-start SLSQP on the long-only simplex; returns are centered and commonly rescaled for numerical conditioning.
 - Research-only walk-forward adapter: monthly 60-return window / 3-month rebalance and weekly 52-return window / 4-week rebalance. Decisions are recorded at period close and applied to the following period through `AlgoResult` Convention A. Supported modes: minimum fourth moment, kurtosis risk parity, mixed minimum/risk parity, standard PGP, and volatility controls.
 
@@ -41,7 +42,7 @@ Euler contributions are \(c_i(w)=w_i\partial R/\partial w_i\). Risk parity equal
 - No data loading, rebalancing cadence, execution, or transaction costs are handled here. Zero costs remain the default.
 - Risk-parity optimization is numerically non-convex; multi-start is a safeguard, not proof of global optimality. Log convergence and contribution error before strategy use.
 - Fourth-moment estimates are outlier- and window-sensitive. Compare against equal weight, minimum variance, volatility risk parity, and paper benchmarks.
-- Standard PGP is implemented from the paper's equation (20): minimize \\((|d_1/\\sigma_p^0|)^\\lambda+(|d_2/\\mu_{4,p}^0|)^{1-\\lambda}\\), where the two ideal targets come from separate minimum-risk problems. The modified risk-parity PGP remains deferred until its component-risk definitions are reconciled; no guessed formula will be substituted.
+- Standard PGP is implemented from the paper's equation (20): minimize \\((|d_1/\\sigma_p^0|)^\\lambda+(|d_2/\\mu_{4,p}^0|)^{1-\\lambda}\\), where the two ideal targets come from separate minimum-risk problems. Modified PGP follows equation (21): ideal risk-contribution vectors are obtained from separate volatility and fourth-root-moment risk-parity problems, and the final objective minimizes normalized Euclidean distances to both vectors. The source's variance-versus-volatility notation in equation (20) remains a separate audit item.
 - No paper replication is claimed. The paper uses seven MSCI equity total-return indices in EUR (MSCI EMU, UK, USA, Canada, Japan, Pacific ex-Japan, and Emerging Markets; July 2002–June 2022), monthly 60-month windows/3-month rebalances and weekly 52-week windows/4-week rebalances. The paper uses the Barclays 3-month Euribor Cash Index as the risk-free/MAR reference for performance ratios. These licensed index total-return series are not present in the repository, so ETF proxies must be explicitly labeled and cannot be called an exact replication. Compatible total-return data and currency convention must be sourced and verified before a backtest wrapper is built.
 
 ## Validation plan
