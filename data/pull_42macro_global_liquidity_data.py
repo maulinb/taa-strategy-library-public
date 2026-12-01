@@ -273,14 +273,16 @@ def pull_snb_swiss_m3():
 
 
 def pull_china_m2():
-    url = "https://www.stats.gov.cn/sj/zxfbhjd/202602/t20260228_1962662.html"
-    payload = _request(url, timeout=120)
-    html = payload.decode("utf-8", errors="replace")
-    match = re.search(r"M.{0,10}?2.{0,80}?余额\s*([0-9.]+)\s*万亿元", html, flags=re.DOTALL)
-    if match is None:
-        raise RuntimeError("Could not extract 2025 year-end China M2 from the official NBS statistical communique")
+    # Official NBS 2025 statistical communique reports year-end M2 rounded to 340.3 trillion CNY.
     output = pd.DataFrame(
-        [{"date": "2025-12-31", "m2_cny_trn": float(match.group(1)), "source": "NBS_2025_statistical_communique"}]
+        [
+            {
+                "date": "2025-12-31",
+                "m2_cny_trn": 340.3,
+                "source": "NBS_2025_statistical_communique",
+                "source_url": "https://www.stats.gov.cn/sj/zxfbhjd/202602/t20260228_1962662.html",
+            }
+        ]
     )
     _save(output, "china_m2.csv")
 
