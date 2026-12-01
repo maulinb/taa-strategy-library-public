@@ -138,19 +138,31 @@ def test_global_liquidity_proxy_sums_six_usd_components():
     assert row["euro_area_broad_money_member_count"] == 20
 
 
-
 def test_ecb_m3_fills_missing_euro_area_world_bank_broad_money():
     cbta, world_bank, move = make_inputs(2024, 2025)
     euro_members = {
-        "AUT", "BEL", "HRV", "CYP", "EST", "FIN", "FRA", "DEU", "GRC", "IRL",
-        "ITA", "LVA", "LTU", "LUX", "MLT", "NLD", "PRT", "SVK", "SVN", "ESP",
+        "AUT",
+        "BEL",
+        "HRV",
+        "CYP",
+        "EST",
+        "FIN",
+        "FRA",
+        "DEU",
+        "GRC",
+        "IRL",
+        "ITA",
+        "LVA",
+        "LTU",
+        "LUX",
+        "MLT",
+        "NLD",
+        "PRT",
+        "SVK",
+        "SVN",
+        "ESP",
     }
-    world_bank = world_bank[
-        ~(
-            world_bank["iso3"].isin(euro_members)
-            & world_bank["indicator"].eq("FM.LBL.BMNY.GD.ZS")
-        )
-    ]
+    world_bank = world_bank[~(world_bank["iso3"].isin(euro_members) & world_bank["indicator"].eq("FM.LBL.BMNY.GD.ZS"))]
     ecb = pd.DataFrame(
         [
             {"date": f"{year}-12-01", "m3_eur_mn": 1_000_000.0 + (year - 2024) * 100_000.0, "usd_per_eur": 1.1}
@@ -166,7 +178,6 @@ def test_ecb_m3_fills_missing_euro_area_world_bank_broad_money():
         direct_broad_money + expected_euro_area_m3_usd_bn,
     )
     assert row["euro_area_broad_money_source"] == "ECB_M3_USD"
-
 
 
 def test_g6_complete_coverage_is_required_for_each_component():
