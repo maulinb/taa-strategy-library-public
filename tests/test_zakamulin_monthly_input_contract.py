@@ -37,6 +37,8 @@ def test_zakamulin_transaction_costs_are_zero_by_default_and_overrideable():
     )
     assert indrot_costed.cost_bps == 10.0
     assert opt_costed.cost_bps == 10.0
+    assert ZakamulinIndustryRotation(cost_bps=5.0).cost_bps == 5.0
+    assert ZakamulinOptimalRegime(cost_bps=5.0).cost_bps == 5.0
 
 
 def test_zakamulin_rejects_negative_transaction_costs():
