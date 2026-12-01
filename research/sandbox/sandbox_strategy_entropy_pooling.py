@@ -767,6 +767,21 @@ class EntropyPooling(Algo):
             ascii=True,
         )
         for t, (date, x) in enumerate(iterator):
+            # B stores actual post-close portfolio weights, not a static target
+            # repeated every day. Between scheduled rebalances, let holdings
+            # drift with realized close-to-close asset returns. AlgoResult then
+            # applies B[t-1] to day-t returns and its turnover calculation sees
+            # trades only when a new target differs from drifted holdings.
+            if t > 0 and float(last_b.abs().sum()) > 0.0:
+                previous_prices = X.iloc[t - 1]
+                current_prices = X.iloc[t]
+                relatives = current_prices.div(previous_prices.replace(0.0, np.nan))
+                relatives = relatives.replace([np.inf, -np.inf], np.nan).fillna(1.0)
+                drifted = last_b.mul(relatives)
+                portfolio_gross = float(drifted.sum())
+                if np.isfinite(portfolio_gross) and portfolio_gross > 0.0:
+                    last_b = drifted / portfolio_gross
+
             if date < self.min_history_offset_date or date < self.warmup_offset_date:
                 B.iloc[t] = last_b
                 continue
@@ -776,7 +791,7 @@ class EntropyPooling(Algo):
             history = X.loc[:date]
             last_b = self.step(x, last_b, history)
             B.iloc[t] = last_b
-            if self.first_allocation_date is None:
+            if self.first_allocation_date is None and float(last_b.abs().sum()) > 0.0:
                 self.first_allocation_date = date
         return B
 
