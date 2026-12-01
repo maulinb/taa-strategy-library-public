@@ -21,3 +21,30 @@ def test_monthly_strategies_reject_daily_price_panels(factory):
     strategy = factory()
     with pytest.raises(ValueError, match="monthly"):
         strategy.run_daily_direct(prices_daily=daily)
+
+
+def test_zakamulin_transaction_costs_are_zero_by_default_and_overrideable():
+    indrot = ZakamulinIndustryRotation.from_registry("zakamulin_indrot_longonly")
+    opt = ZakamulinOptimalRegime.from_registry("zakamulin_opt_2regime_longonly")
+    assert indrot.cost_bps == 0.0
+    assert opt.cost_bps == 0.0
+
+    indrot_costed = ZakamulinIndustryRotation.from_registry(
+        "zakamulin_indrot_longonly", cost_bps=10.0
+    )
+    opt_costed = ZakamulinOptimalRegime.from_registry(
+        "zakamulin_opt_2regime_longonly", cost_bps=10.0
+    )
+    assert indrot_costed.cost_bps == 10.0
+    assert opt_costed.cost_bps == 10.0
+
+
+def test_zakamulin_rejects_negative_transaction_costs():
+    with pytest.raises(ValueError, match="cost_bps"):
+        ZakamulinIndustryRotation.from_registry(
+            "zakamulin_indrot_longonly", cost_bps=-1.0
+        )
+    with pytest.raises(ValueError, match="cost_bps"):
+        ZakamulinOptimalRegime.from_registry(
+            "zakamulin_opt_2regime_longonly", cost_bps=-1.0
+        )
