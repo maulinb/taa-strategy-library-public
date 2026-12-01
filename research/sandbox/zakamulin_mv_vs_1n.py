@@ -119,7 +119,7 @@ def jobson_korkie_memmel_test(
     mv_excess: pd.Series | np.ndarray,
     one_n_excess: pd.Series | np.ndarray,
 ) -> dict[str, float]:
-    """Two-sided Jobson–Korkie Sharpe-difference test with Memmel correction.
+    """One-sided Jobson–Korkie Sharpe-difference test with Memmel correction.
 
     The test uses per-period (monthly) Sharpe ratios and the sample correlation
     of the two paired excess-return series.
@@ -144,7 +144,8 @@ def jobson_korkie_memmel_test(
     z_stat = (sr_a - sr_b) / np.sqrt(variance)
     return {
         "jk_memmel_z": float(z_stat),
-        "jk_memmel_p_value": float(2.0 * norm.sf(abs(z_stat))),
+        "jk_memmel_p_value": float(norm.sf(z_stat)),
+        "jk_memmel_two_sided_p_value": float(2.0 * norm.sf(abs(z_stat))),
         "monthly_sharpe_mv": sr_a,
         "monthly_sharpe_1n": sr_b,
         "paired_excess_return_correlation": rho,
