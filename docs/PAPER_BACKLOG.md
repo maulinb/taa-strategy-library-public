@@ -87,14 +87,13 @@ rule specificity, or engine fit. Updated as new candidates surface.
 - **Source:** [2026 article](https://doi.org/10.1016/j.irfa.2025.104728); [2023 kurtosis risk-parity paper](https://doi.org/10.1080/14697688.2022.2145988); [2023 empirical comparison](https://doi.org/10.1016/j.frl.2023.103797).
 - **Status:** QUEUED — research/spec extraction and duplicate audit first; no implementation or performance claim yet.
 
-### Tsang, Sit & Wong (2025), "Adaptive Robust Online Portfolio Selection"
+### Tsang, Sit & Wong (2025), "Adaptive Robust Online Portfolio Selection" — ALREADY IN SANDBOX
 
-- **Publication:** European Journal of Operational Research, 321(1), 214–230 (16 February 2025). DOI: 10.1016/j.ejor.2024.09.002.
-- **Distinct contribution:** Sequential robust optimization for online portfolio selection, with an adaptive scheme that selects model parameters over time rather than fixing them from a benchmark calibration. The paper explicitly models transaction costs.
-- **Candidate implementation:** Reproduce the robust optimization model and adaptive parameter-selection/meta-scheme as separate, testable components. Preserve the paper's cost-aware experiment as a named research mode, but retain the repository's zero-cost default for standard comparisons.
-- **Research requirements:** Extract the uncertainty set, robust objective, constraints, parameter/expert grid, online update, and transaction-cost formulation from the full paper. Match the paper's datasets and cadence; compare against its OLPS benchmarks and the library's closest online/robust portfolio methods.
-- **Duplicate audit:** Not yet complete. Search existing robust/online portfolio-selection modules and registries before coding; do not assume that a similarly named robust optimizer is equivalent.
-- **Status:** QUEUED — full-method extraction and duplicate audit required.
+- **Publication:** European Journal of Operational Research, 321(1), 214–230 (16 February 2025). DOI: 10.1016/j.ejor.2024.09.002. The 2025 journal article is based on the authors' arXiv:2206.01064 preprint.
+- **Existing implementations:** Production strategy_olps_relp.py; detailed paper-settings reconstruction in research/sandbox/sandbox_strategy_adaptrobustolps.py. The sandbox file explicitly identifies itself as a validation duplicate of the production implementation, not a new strategy family.
+- **Distinct contribution:** Sequential robust optimization for online portfolio selection, with an adaptive scheme that selects model parameters over time. The paper explicitly models transaction costs.
+- **Decision:** Do NOT create another implementation. Treat the sandbox as a fidelity/validation exercise against the production implementation and the paper's SP500-21 test bed. Review its documented journal-vs-preprint and execution/cost-accounting deviations before considering promotion or replacement.
+- **Status:** EXISTING — duplicate check resolved; validation/reconciliation only.
 
 ### Shi & Palomar (2024), "SAOFTRL: A Novel Adaptive Algorithmic Framework for Enhancing Online Portfolio Selection"
 
