@@ -113,20 +113,29 @@ def main() -> None:
     if missing:
         raise ValueError(f"Missing panel columns: {sorted(missing)}")
 
-    market_returns = log_total_returns(panel["ASSET_TR"])
+    market_sources = [("schwert_sp500_shiller", "ASSET_TR")]
+    if "FRENCH_MKT_TR" in panel.columns:
+        market_sources.append(("french_crsp_value_weighted", "FRENCH_MKT_TR"))
+
     frames = []
-    for lookback in (20, 200, 250):
-        signal = arithmetic_ma_signal(
-            panel["PRICE"],
-            lookback=lookback,
-            segment=panel["PRICE_SEGMENT"] if "PRICE_SEGMENT" in panel.columns else None,
-        )
-        stats = conditional_return_statistics(market_returns, signal)
-        stats.insert(0, "lookback", lookback)
-        stats = stats.reset_index()
-        frames.append(stats)
-        print(f"\nL={lookback} days; paper targets: {PAPER_TABLE_2[lookback]}")
-        print(stats.to_string(index=False, float_format=lambda value: f"{value:.4f}"))
+    for source_name, market_col in market_sources:
+        market_returns = log_total_returns(panel[market_col])
+        for lookback in (20, 200, 250):
+            signal = arithmetic_ma_signal(
+                panel["PRICE"],
+                lookback=lookback,
+                segment=panel["PRICE_SEGMENT"] if "PRICE_SEGMENT" in panel.columns else None,
+            )
+            stats = conditional_return_statistics(market_returns, signal)
+            stats.insert(0, "lookback", lookback)
+            stats.insert(0, "market_source", source_name)
+            stats = stats.reset_index()
+            frames.append(stats)
+            print(
+                f"\nSource={source_name}; L={lookback} days; "
+                f"paper targets: {PAPER_TABLE_2[lookback]}"
+            )
+            print(stats.to_string(index=False, float_format=lambda value: f"{value:.4f}"))
 
     result = pd.concat(frames, ignore_index=True)
     output = Path(args.output)
