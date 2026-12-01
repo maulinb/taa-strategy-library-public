@@ -76,10 +76,11 @@ def fit_dsm_weights(
 ) -> dict[int, float]:
     """Fit paper's four-state DSM mixing coefficients in the training window.
 
-    Bull and Bear exposures are fixed at +1 and -1. In Correction and Rebound,
-    the paper's convex slow/fast mixture coefficients are constrained to [0, 1]. The two
-    free exposures are jointly selected to maximize the unconditional Sharpe
-    ratio over the training sample.
+    Bull and Bear exposures are fixed at +1 and -1. The paper constrains the
+    slow/fast mixing coefficients alpha_Correction and alpha_Rebound to [0, 1];
+    because the slow and fast signals disagree in those states, the resulting
+    Correction and Rebound exposures each range over [-1, 1]. The two mixing
+    coefficients are jointly selected to maximize the unconditional Sharpe ratio.
     """
     if not market_excess.index.equals(regimes.index) or not market_excess.index.equals(rf.index):
         raise ValueError("Market excess returns, RF, and regimes must share an exact index.")
@@ -94,9 +95,19 @@ def fit_dsm_weights(
     if set(state.unique()) != {0, 1, 2, 3}:
         raise ValueError("DSM training sample must contain all four regimes.")
 
+    def weights_from_mixing(alpha_correction: float, alpha_rebound: float) -> dict[int, float]:
+        # Equation (20): w_t = (1-alpha_s) * w_SLOW + alpha_s * w_FAST.
+        # In Correction (+1,-1), w=1-2*alpha; in Rebound (-1,+1),
+        # w=-1+2*alpha. Thus alpha is in [0,1], while each exposure is in [-1,1].
+        return {
+            0: 1.0,
+            1: 1.0 - 2.0 * float(alpha_correction),
+            2: -1.0,
+            3: -1.0 + 2.0 * float(alpha_rebound),
+        }
+
     def score(candidate: np.ndarray) -> float:
-        w_corr, w_rebound = map(float, candidate)
-        mapping = {0: 1.0, 1: w_corr, 2: -1.0, 3: w_rebound}
+        mapping = weights_from_mixing(*map(float, candidate))
         exposure = state.map(mapping).to_numpy(dtype=float)
         excess_strategy = exposure * x.to_numpy(dtype=float)
         vol = float(np.std(excess_strategy, ddof=1))
@@ -105,7 +116,7 @@ def fit_dsm_weights(
         return float(np.mean(excess_strategy) / vol)
 
     candidates = []
-    for initial in ([0.0, 0.0], [1.0, 1.0], [-1.0, -1.0], [1.0, -1.0], [-1.0, 1.0]):
+    for initial in ([0.0, 0.0], [1.0, 1.0], [0.5, 0.5], [0.0, 1.0], [1.0, 0.0]):
         fit = minimize(
             lambda value: -score(value),
             np.asarray(initial, dtype=float),
@@ -118,7 +129,7 @@ def fit_dsm_weights(
     if not candidates:
         raise RuntimeError("Four-state DSM Sharpe optimization did not converge.")
     _, best = min(candidates, key=lambda item: item[0])
-    return {0: 1.0, 1: float(best[0]), 2: -1.0, 3: float(best[1])}
+    return weights_from_mixing(*map(float, best))
 
 
 def _oos_strategy(
