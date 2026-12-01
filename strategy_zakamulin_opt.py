@@ -516,7 +516,6 @@ class ZakamulinOptimalRegime(Algo):
             tot = W.sum(axis=1)
             W = W.div(tot.where(tot > 1e-12, np.nan), axis=0).fillna(0.0)
             W = W.loc[(W.abs().sum(axis=1) > 1e-12).idxmax() :]
-            r = m[assets].loc[W.index].fillna(0.0)
         else:
             a = assets[0]
             excess = (m[a] - rf_m).dropna()
@@ -524,8 +523,6 @@ class ZakamulinOptimalRegime(Algo):
             if len(w) == 0:
                 raise ValueError("Insufficient history for burn-in")
             # funded construction: w in equity, (1-w) in T-bills
-            r_a = m[a].loc[w.index].fillna(0.0)
-            rf_w = rf_m.loc[w.index]
             W = pd.DataFrame({a: w})
 
         # Runner-facing B/X: W is decision-indexed, and the documented
@@ -539,7 +536,10 @@ class ZakamulinOptimalRegime(Algo):
         X = (1.0 + m.loc[W.index, assets]).fillna(1.0)
         X["RF"] = 1.0 + rf_m.loc[W.index].fillna(0.0)
         res = AlgoResult(X, W_out, initial_wealth=initial_wealth)
+        res.fee = self.cost_bps / 10000.0
         res.mode = self.mode
+        net = res.r - 1.0
+        equity = initial_wealth * res.equity
         res._port_net = net
         res._equity = equity
         return res
