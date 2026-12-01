@@ -257,7 +257,9 @@ def _annual_move(move):
     return data.groupby("year")["value"].mean().rename("move_annual_average").reset_index()
 
 
-def build_global_liquidity_proxy(cbta, world_bank, move=None, zscore_years=10, euro_area_m3=None, swiss_m3=None, china_m2=None, boe_uk_m4=None):
+def build_global_liquidity_proxy(
+    cbta, world_bank, move=None, zscore_years=10, euro_area_m3=None, swiss_m3=None, china_m2=None, boe_uk_m4=None
+):
     """Build the annual G6 global liquidity proxy and MOVE sensitivity.
 
     The main proxy is the sum of G6 central-bank assets, G6 broad money, and
