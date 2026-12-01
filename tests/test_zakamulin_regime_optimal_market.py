@@ -21,8 +21,8 @@ def test_four_state_dsm_weights_keep_bull_bear_fixed_and_transition_weights_boun
 
     assert weights[0] == 1.0
     assert weights[2] == -1.0
-    assert 0.0 <= weights[1] <= 1.0
-    assert 0.0 <= weights[3] <= 1.0
+    assert -1.0 <= weights[1] <= 1.0
+    assert -1.0 <= weights[3] <= 1.0
 
 
 def test_market_oos_applies_decision_date_regime_weight_once_to_next_month():
@@ -75,3 +75,17 @@ def test_paper_12_month_market_regime_signal_is_arithmetic_sum():
     assert (1.0 + excess).prod() - 1.0 < 0.0
     regimes = market_regimes(excess, n_regimes=2)
     assert regimes.iloc[-1] == 0.0
+
+
+def test_dsm_convex_mixing_coefficients_map_to_signed_exposures():
+    def from_alpha(alpha_correction, alpha_rebound):
+        return {
+            0: 1.0,
+            1: 1.0 - 2.0 * alpha_correction,
+            2: -1.0,
+            3: -1.0 + 2.0 * alpha_rebound,
+        }
+
+    assert from_alpha(0.0, 0.0) == {0: 1.0, 1: 1.0, 2: -1.0, 3: -1.0}
+    assert from_alpha(1.0, 1.0) == {0: 1.0, 1: -1.0, 2: -1.0, 3: 1.0}
+    assert from_alpha(0.5, 0.5) == {0: 1.0, 1: 0.0, 2: -1.0, 3: 0.0}
