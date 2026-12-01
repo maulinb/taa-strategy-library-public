@@ -69,6 +69,21 @@ def _metric_block(daily: pd.Series, turnover: pd.Series) -> dict:
     }
 
 
+def rebalance_turnover_gross(result) -> pd.Series:
+    """Gross absolute trades from prior-close holdings to current-close targets.
+
+    B[t] is the post-close weight vector and X[t] is the t-1 to t price
+    relative. This reconstructs pre-trade drifted weights using B[t-1] * X[t],
+    then measures the actual rebalance into B[t]. It does not count passive
+    weight drift as trading.
+    """
+    held = result.B.shift(1)
+    asset_values = held.mul(result.X)
+    portfolio_value = asset_values.sum(axis=1).replace(0.0, np.nan)
+    drifted = asset_values.div(portfolio_value, axis=0).fillna(0.0)
+    return result.B.sub(drifted).abs().sum(axis=1).fillna(0.0)
+
+
 def diagnostics_summary(algo) -> dict:
     """Aggregate monthly EP posterior diagnostics without storing full vectors."""
     history = getattr(algo, "diagnostics_history", [])
@@ -101,7 +116,7 @@ def diagnostics_summary(algo) -> dict:
 def summarize(name: str, result, fee_bps: float, active_start: pd.Timestamp, algo) -> dict:
     """Report full-history and common-active-period metrics."""
     daily = result.r.dropna().astype(float)
-    turnover = result._to_rebalance().abs().sum(axis=1)
+    turnover = rebalance_turnover_gross(result)
     full = _metric_block(daily, turnover)
     active_daily = daily.loc[active_start:]
     active = _metric_block(active_daily, turnover)
