@@ -526,9 +526,6 @@ class ZakamulinOptimalRegime(Algo):
             # funded construction: w in equity, (1-w) in T-bills
             r_a = m[a].loc[w.index].fillna(0.0)
             rf_w = rf_m.loc[w.index]
-            held = w.shift(1).fillna(0.0)
-            gross = held * r_a + (1.0 - held) * rf_w
-            traded = held.diff().abs().fillna(held.abs())
             W = pd.DataFrame({a: w})
 
         net = gross - (self.cost_bps / 10000.0) * traded
