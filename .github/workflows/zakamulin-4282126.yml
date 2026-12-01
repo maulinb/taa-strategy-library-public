@@ -9,6 +9,7 @@ on:
       - "tests/test_zakamulin_transaction_cost_trend.py"
       - "data/ensure_cache.py"
       - "data/pull_french_7116239_daily.py"
+      - "data/pull_french_4282126_fiz.py"
       - ".github/workflows/zakamulin-4282126.yml"
 
 permissions:
@@ -31,7 +32,9 @@ jobs:
         run: python -m py_compile research/sandbox/zakamulin_transaction_cost_trend.py
       - name: Run focused unit tests
         run: python -m pip install pytest && python -m pytest -q tests/test_zakamulin_transaction_cost_trend.py
-      - name: Run paper-period French-data backtest
+      - name: Build pinned December-2024 FIZ source panels
+        run: python data/pull_french_4282126_fiz.py
+      - name: Run paper-period French-data backtest (FIZ and current vintages)
         run: python research/sandbox/zakamulin_transaction_cost_trend.py
       - name: Upload results only (no French source caches)
         uses: actions/upload-artifact@v4
