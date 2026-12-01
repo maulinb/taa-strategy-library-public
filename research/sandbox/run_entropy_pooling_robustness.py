@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from research.sandbox.run_entropy_pooling_backtest import _metric_block
+from research.sandbox.run_entropy_pooling_backtest import _metric_block, rebalance_turnover_gross
 from research.sandbox.sandbox_strategy_entropy_pooling import (
     EntropyPooling,
     entropy_pooling_views,
@@ -103,7 +103,7 @@ def walk_forward() -> pd.DataFrame:
             result = algo.run(prices, log_progress=False)
             result.fee = 0.0
             returns = result.r.dropna().astype(float)
-            turnover = result._to_rebalance().abs().sum(axis=1)
+            turnover = rebalance_turnover_gross(result)
             for fold, (start, end) in FOLDS.items():
                 sample = returns.loc[start:end]
                 if len(sample) < 60:
