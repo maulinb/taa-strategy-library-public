@@ -1,7 +1,3 @@
-def load_premium_panel() -> pd.DataFrame:
-    """Shiller price, total-return equity premium, and the eight price signals."""
-    ensure_cache("shiller_ie_monthly.parquet")
-    ensure_cache("french_ff3_monthly.parquet")
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """Neely, Rapach, Tu and Zhou technical-indicator equity-premium timing.
@@ -253,7 +249,8 @@ def load_premium_panel() -> pd.DataFrame:
     return panel
 
 
-undefined    spy = pd.read_parquet(DATA / "spy_ohlc_daily.parquet").sort_index()
+def load_volume_signal() -> pd.Series:
+    spy = pd.read_parquet(DATA / "spy_ohlc_daily.parquet").sort_index()
     spy.index = pd.DatetimeIndex(spy.index).tz_localize(None)
     monthly_price = spy["close"].groupby(spy.index.to_period("M")).tail(1)
     monthly_price.index = monthly_price.index.to_period("M").to_timestamp("M")
