@@ -355,7 +355,8 @@ class ZakamulinIndustryRotation(Algo):
         # month, not by exact label, so month-end/weekend date differences
         # cannot silently zero the cash leg.
         rf_p = rf.copy()
-        rf_p.index = rf_p.index.to_period("M")
+        rf_p.index = (rf_p.index.asfreq("M") if isinstance(rf_p.index, pd.PeriodIndex)
+                      else pd.DatetimeIndex(rf_p.index).to_period("M"))
         rf_m = rf_p.reindex(W.index.to_period("M"))
         rf_m.index = W.index
         rf_m = rf_m.fillna(0.0)
