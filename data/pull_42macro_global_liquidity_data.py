@@ -245,7 +245,6 @@ def pull_ecb_euro_area_m3():
     _save(output, "ecb_euro_area_m3.csv")
 
 
-
 def pull_move():
     try:
         import yfinance as yf
