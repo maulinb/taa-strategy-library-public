@@ -209,10 +209,15 @@ def pull_world_bank():
         raise RuntimeError("World Bank returned no G6 liquidity observations")
     for indicator, group in frame.groupby("indicator"):
         valid = group.dropna(subset=["value"])
+        country_coverage = {
+            iso3: f"{country['year'].min()}-{country['year'].max()}"
+            for iso3, country in valid.groupby("iso3")
+        }
         print(
             f"WORLD_BANK_G6_COVERAGE={indicator}:"
             f"countries={sorted(valid['iso3'].unique().tolist())},"
-            f"years={valid['year'].min()}-{valid['year'].max()}",
+            f"years={valid['year'].min()}-{valid['year'].max()},"
+            f"by_country={country_coverage}",
             flush=True,
         )
     _save(frame, "world_bank.csv")
