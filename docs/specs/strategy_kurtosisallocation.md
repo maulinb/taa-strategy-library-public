@@ -1,0 +1,51 @@
+# Braga, Riso & Zoia (2026) — Kurtosis allocation research specification
+
+**Status:** Research implementation started; optimizer primitives are not yet a registered production strategy.  
+**Primary source:** Braga, Riso & Zoia (2026), *International Review of Financial Analysis* 109, article 104728, DOI 10.1016/j.irfa.2025.104728.  
+**Foundation:** Braga, Nava & Zoia (2023), *Quantitative Finance* 23(3), 453–469, DOI 10.1080/14697688.2022.2145988.
+
+## Mathematical definitions
+
+For demeaned asset-return vector \(\tilde r_t\) and fully invested weights \(w\):
+
+\[
+\mu_{4,P}(w)=E[(w'\tilde r)^4],\quad Q_4(w)=\mu_{4,P}(w)^{1/4}
+\]
+\[
+\sigma_P(w)=\sqrt{w'\Sigma w},\quad
+R_{Mix,\lambda}(w)=\lambda\sigma_P(w)+(1-\lambda)Q_4(w)
+\]
+
+The fourth-moment gradient is:
+\[
+\nabla_w\mu_{4,P}(w)=4E[\tilde r(w'\tilde r)^3]
+\]
+Therefore:
+\[
+\nabla_w Q_4(w)=E[\tilde r(w'\tilde r)^3]/\mu_{4,P}(w)^{3/4}
+\]
+Euler contributions are \(c_i(w)=w_i\partial R/\partial w_i\). Risk parity equalizes these contributions; mixed-risk parity uses the gradient of the blended risk measure, not a blend of independently computed weight vectors.
+
+## Implemented primitives
+
+- Minimum fourth-root fourth-moment weights.
+- Kurtosis-based risk-parity weights.
+- Minimum mixed-risk weights and mixed-risk-parity weights.
+- Volatility-only endpoints as controls.
+- Deterministic multi-start SLSQP on the long-only simplex; returns are centered and commonly rescaled for numerical conditioning.
+
+## Guardrails and limitations
+
+- Caller must supply a trailing point-in-time return matrix; no look-ahead is possible inside this helper.
+- No data loading, rebalancing cadence, execution, or transaction costs are handled here. Zero costs remain the default.
+- Risk-parity optimization is numerically non-convex; multi-start is a safeguard, not proof of global optimality. Log convergence and contribution error before strategy use.
+- Fourth-moment estimates are outlier- and window-sensitive. Compare against equal weight, minimum variance, volatility risk parity, and paper benchmarks.
+- Standard PGP and modified PGP are deferred. The modified PGP's printed component-risk expressions need reconciliation with the paper's definitions before implementation; no guessed formula will be substituted.
+- No paper replication is claimed. The paper uses seven MSCI equity total-return indices in EUR (July 2002–June 2022), monthly 60-month windows/3-month rebalances and weekly 52-week windows/4-week rebalances. Compatible total-return data and currency convention must be sourced and verified before a backtest wrapper is built.
+
+## Validation plan
+
+1. Unit tests: analytic gradient vs finite differences; Euler homogeneity; simplex constraints; equal risk contributions; deterministic repeatability.
+2. Reproduce the paper's seven-index universe and currency convention.
+3. Walk-forward weights computed only from trailing data and applied to the next holding period.
+4. Report CAGR, volatility, Sharpe, Sortino, Calmar, MaxDD, realized fourth moment/kurtosis, turnover, concentration, solver failures, and controls.
