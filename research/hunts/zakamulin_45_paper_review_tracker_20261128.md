@@ -12,7 +12,7 @@ A paper is **not** considered implementation-ready from its abstract alone. The 
 
 Candidate code stays in `research/sandbox/`. Do not modify the production registry or `data/paper_algorithm_map.csv` until a paper has passed full-text review and the implementation has tests.
 
-## Latest implementation and validation status (2026-11-30)\n\nThe current evidence for SSRN 6792618, 6376479, 6910478, 7318318, and 4282126 is recorded in [Zakamulin remaining-paper validation status](zakamulin_remaining_papers_validation_20261130.md). The 3997837 full text has now been extracted; it is a theoretical ESMSM calibration model, not a standalone investable strategy.\n\n## First-pass shortlist
+## Latest implementation and validation status (2026-11-30)\n\nThe current evidence for SSRN 6792618, 6376479, 6910478, 7318318, and 4282126 is recorded in [Zakamulin remaining-paper validation status](zakamulin_remaining_papers_validation_20261130.md). SSRN 3997837 is full-text audited and its paper-specific ESMSM/ACF/AC1 theoretical replication passed workflow [46556583704](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46556583704); the historical FAST-MCD empirical calibration remains open. It is not a standalone investable strategy.\n\n## First-pass shortlist
 
 | Priority | SSRN | Verified title | Initial assessment | Existing overlap / next action |
 |---:|---:|---|---|---|
