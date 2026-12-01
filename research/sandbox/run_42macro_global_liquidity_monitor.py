@@ -30,7 +30,17 @@ def main():
     move = read_input("move.csv")
     euro_area_m3 = read_input("ecb_euro_area_m3.csv")
     swiss_m3 = read_input("snb_swiss_m3.csv")
-    panel = build_global_liquidity_proxy(cbta, world_bank, move, euro_area_m3=euro_area_m3, swiss_m3=swiss_m3)
+    china_m2 = read_input("china_m2.csv")
+    boe_uk_m4 = read_input("boe_uk_m4.csv")
+    panel = build_global_liquidity_proxy(
+        cbta,
+        world_bank,
+        move,
+        euro_area_m3=euro_area_m3,
+        swiss_m3=swiss_m3,
+        china_m2=china_m2,
+        boe_uk_m4=boe_uk_m4,
+    )
     snapshot = latest_global_liquidity_snapshot(panel)
     output = os.path.join(ROOT, "data", "global_liquidity_monitor.csv")
     panel.to_csv(output, index=False)
@@ -47,6 +57,8 @@ def main():
                 "wdi_fx_reserves_coverage",
                 "direct_broad_money_missing",
                 "switzerland_broad_money_source",
+                "china_broad_money_source",
+                "uk_broad_money_source",
                 "direct_fx_reserves_missing",
                 "global_liquidity_proxy_usd_bn",
                 "global_liquidity_yoy_pct",
