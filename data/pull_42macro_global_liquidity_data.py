@@ -278,7 +278,9 @@ def pull_china_m2():
     html = payload.decode("utf-8", errors="replace")
     match = re.search(r"M2.{0,80}?余额\s*([0-9.]+)\s*万亿元", html, flags=re.DOTALL)
     if match is None:
-        raise RuntimeError("Could not extract 2025 year-end China M2 from the PBOC 2025 financial-statistics release mirror")
+        raise RuntimeError(
+            "Could not extract 2025 year-end China M2 from the PBOC 2025 financial-statistics release mirror"
+        )
     output = pd.DataFrame(
         [{"date": "2025-12-31", "m2_cny_trn": float(match.group(1)), "source": "PBOC_2025_financial_statistics"}]
     )
