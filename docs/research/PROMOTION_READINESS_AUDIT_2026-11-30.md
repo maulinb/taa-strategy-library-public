@@ -47,6 +47,20 @@ The closest candidates to finish qualifying are:
 - **42 Macro**: the public-rule and independent-proxy implementations are research assets. They are not a replication of undisclosed proprietary GRID/VAMS calculations.
 - **HAA family**: the main HAA index explicitly marks HAA × BAA and HAA + RSST as promoted. Other HAA, BestFolio-inspired and leveraged variants have separate statuses; module presence alone is not promotion approval. Use `docs/specs/haa_family_index.md`.
 
+
+## Follow-up implementation on main — 2026-11-30
+
+The audit's first qualification tasks have been implemented, but their CI outcomes have not yet been independently confirmed in this session:
+
+- The Sadek offline-cache failure was traced to the unit-test dependency install omitting `pyarrow`, which the cache validator needs to read the checked-in Parquet file. CI now installs `pyarrow==26.0.0` and keeps the test offline; the earlier network-rebuild workaround was removed.
+- The unused `json` import in the Entropy robustness runner was removed. Its workflow now runs on `main`, adds chronological walk-forward and numerical-stress checks, and uploads the reports. The equal-weight comparator is labeled daily-rebalanced. Results are pending artifact review.
+- CI now includes focused tests for the rescued BCZ, G2, HZZ, Feng, Entropy, Zakamulin full-text, Zakamulin execution/accounting, and ALFRED vintage modules. Data cache creation in the HZZ/G2 research adapters is deferred until an actual data-load operation, so pure unit tests do not need network caches.
+- The two existing root Zakamulin strategies now reject daily panels through `run_daily_direct`, use `AlgoResult` for canonical return/fee accounting, and default to zero transaction costs with optional `cost_bps` overrides. Synthetic regression tests check B/X accounting and fee effects. The full-text three-state-variable industry-rotation reconstruction remains research-only; it has not been promoted into the production registry.
+- An optional ALFRED real-time-period cache builder and KISS backtest mode (`--macro-source alfred`) are implemented and tested with synthetic release/revision fixtures. A live vintage download requires a configured `FRED_API_KEY`; the default remains the current-vintage proxy, explicitly non-PIT. INDPRO remains an activity proxy for GDP, and this is not an exact 42 Macro GRID/VAMS reproduction.
+- The BCZ validation workflow now triggers from `main` when its research inputs change.
+
+No strategy was automatically promoted. The latest push-workflow results were not available through the GitHub status view used for this audit, so these changes are not represented as CI-green.
+
 ## Current open PRs and branch hygiene
 
 Open draft PRs at audit time:
