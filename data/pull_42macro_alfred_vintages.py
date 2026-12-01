@@ -190,7 +190,7 @@ def build_asof_macro_panel(
             )
             observation_dates[series_id] = latest_date
 
-        activity = series_values["INDPRO"]
+        activity = series_values["GDPC1"]
         inflation = series_values["CPIAUCSL"]
         growth_delta = activity[1] if activity is not None else float("nan")
         inflation_delta = inflation[1] if inflation is not None else float("nan")
@@ -213,7 +213,7 @@ def build_asof_macro_panel(
                 "headline_cpi_yoy": inflation[0] if inflation is not None else float("nan"),
                 "growth_delta_3m": growth_delta,
                 "inflation_delta_3m": inflation_delta,
-                "activity_observation_date": observation_dates["INDPRO"],
+                "activity_observation_date": observation_dates["GDPC1"],
                 "inflation_observation_date": observation_dates["CPIAUCSL"],
                 "regime": regime,
                 "macro_source": "ALFRED real-time-period vintages",
