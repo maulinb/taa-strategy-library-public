@@ -66,6 +66,18 @@ The original run used the current French daily size portfolio series. It did not
 - FIZ and current value-weighted Lo 20 moments are nearly identical (FIZ: 12.75% annualized mean, 15.95% vol, skew −0.763, excess kurtosis 13.85; current: 12.86%, 15.97%, −0.764, 13.84). Both remain far from Table 1 (15.46%, 27.12%, +0.79, 1.54). Equal-weighted Lo 20 also fails the moment check.
 - The CRSP FIZ/CIZ vintage change is therefore not the explanation. The paper's stated data description is insufficient to resolve its reported moments; exact source-file/processing convention remains an open replication blocker. The FIZ builder and both-vintage comparison are retained, but no paper-parity or OOS performance claim is made.
 
+## 5618712 — The Fragility of Optimization (AR(12) Trend Following and OCA)
+
+**Status:** Initial implementation and complete 22-portfolio OOS run passed; paper Sharpe parity is not yet satisfactory. Research-only.
+
+- OOS: January 1960–December 2024, 780 months, 12 French value-weighted industries and 10 size portfolios.
+- Buy-and-hold mean Sharpe: **0.4063** vs paper **0.413** for industries; **0.4396** vs **0.445** for size portfolios.
+- Trend-following mean Sharpe: **0.4260** vs paper **0.465** for industries; **0.4841** vs **0.543** for size portfolios.
+- Optimal capital allocation mean Sharpe: **0.2485** vs paper **0.407** for industries; **0.3254** vs **0.505** for size portfolios.
+- OCA is unconstrained as specified, with mean risky weights around 1.93 (industries) and 1.66 (size) and some weights below −17 / above +20. At theta=1, none of the 12 industry streams and only 3/10 size streams remain solvent when compounded. The base AlgoResult wealth path clips returns below −100%; raw OCA returns are therefore separately calculated for Sharpe diagnostics.
+- Workflow [46555918344](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46555918344) passed tests, data build, and the OOS run.
+- Interpretation: buy-and-hold parity is close; TF is modestly below the paper; OCA has a material unexplained Sharpe gap. The paper does not fully specify the five OCA moment estimators or whether TF uses current-month RF versus an expanding-window constant. Next step is a labeled estimator-convention sensitivity audit, not parameter tuning. No production promotion.
+
 ## 3997837 — A Regime-Switching Model of Stock Returns with Momentum and Mean Reversion
 
 **Status:** Paper-specific theoretical replication completed; historical empirical replication remains open. This is not a standalone portfolio strategy.
