@@ -32,6 +32,8 @@ jobs:
       - name: Run focused AR math and causality tests
         run: python -m pytest -q tests/test_zakamulin_autoregressive_active.py
       - name: Build French monthly panels and replicate paper Tables 1 and 2
+        env:
+          TAA_OFFLINE: "0"
         run: python research/sandbox/zakamulin_autoregressive_active.py
       - name: Upload paper results only
         uses: actions/upload-artifact@v4
