@@ -7,8 +7,8 @@ import pandas as pd
 
 from research.sandbox.prepare_zhou_zhu_qiang_2012_data import (
     _month_key,
-    build_panel,
     build_live_spy_panel,
+    build_panel,
     load_cached_shiller_dividends,
     load_cached_sp500_close,
     parse_french_text,
