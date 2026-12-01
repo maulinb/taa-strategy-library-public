@@ -339,37 +339,14 @@ class ZakamulinIndustryRotation(Algo):
         ind, mktrf, rf = self._load(prices_daily=prices_daily)
         W = self._monthly_weights(ind, mktrf)
         r = ind.loc[W.index]
-        # W is decision-indexed (Nov 17, 2026): held weights during
-        # month t are the decision weights of month t-1.
-        H = W.shift(1).fillna(0.0)
-        gross = (H * r.fillna(0.0)).sum(axis=1)
-        # RF is month-start dated (French library). W.index is the
-        # industry panel's month-start index today, so a plain
-        # rf.reindex(W.index) happens to match — but align by calendar
-        # month (period), not by label, so a future panel-date change
-        # cannot silently zero the cash leg (Sadek D6 / zakamulin_opt
-        # Nov 19, 2026 pattern: rf.reindex(month-end index) matched 0
-        # of 563 months). Verified identical on current data: 0 NaN
-        # months over the 278-month window, same values.
+        # RF is month-start dated (French library). Align by calendar
+        # month, not by exact label, so month-end/weekend date differences
+        # cannot silently zero the cash leg.
         rf_p = rf.copy()
         rf_p.index = rf_p.index.to_period("M")
         rf_m = rf_p.reindex(W.index.to_period("M"))
         rf_m.index = W.index
         rf_m = rf_m.fillna(0.0)
-        if self.long_short:
-            # zero-net portfolio: no cash leg
-            net = gross
-            traded = H.diff().abs().sum(axis=1).fillna(H.abs().sum(axis=1))
-        else:
-            w_cash = 1.0 - H.sum(axis=1)
-            net = gross + w_cash * rf_m
-            traded = H.diff().abs().sum(axis=1).fillna(H.abs().sum(axis=1))
-        net = net - (self.cost_bps / 10000.0) * traded
-        # The first row is the first decision month (nothing held yet);
-        # the validated equity starts at the first holding month,
-        # exactly as before the recording fix.
-        net = net.iloc[1:]
-        equity = initial_wealth * (1.0 + net.fillna(0.0)).cumprod()
         X = (1.0 + r).fillna(1.0)
         B_out = W
         if not self.long_short:
