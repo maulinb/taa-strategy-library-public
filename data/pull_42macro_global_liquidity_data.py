@@ -253,23 +253,21 @@ def pull_ecb_euro_area_m3():
 def pull_snb_swiss_m3():
     url = "https://data.snb.ch/api/cube/snbmonagg/data/csv/en?dimSel=D0(B),D1(GM3)&fromDate=1990-01&toDate=2025-12"
     payload = _request(url, timeout=120)
-    frame = pd.read_csv(io.BytesIO(payload), sep=None, engine="python")
-    date_column = next(
-        (column for column in frame.columns if str(column).strip().lower() in {"date", "period", "time_period"}),
-        frame.columns[0],
-    )
-    value_columns = [column for column in frame.columns if column != date_column]
-    if len(value_columns) != 1:
+    frame = pd.read_csv(io.BytesIO(payload), sep=None, engine="python", encoding="utf-8-sig")
+    frame = frame.reset_index()
+    if len(frame.columns) < 4:
         raise ValueError(f"Unexpected SNB M3 CSV schema: {list(frame.columns)}")
-    output = frame[[date_column, value_columns[0]]].rename(columns={date_column: "date", value_columns[0]: "m3_chf_mn"})
-    output["date"] = pd.to_datetime(output["date"], errors="coerce")
+    date_column, dimension_column, cube_column, value_column = frame.columns[:4]
+    selected = frame[frame[dimension_column].astype(str).eq("B") & frame[cube_column].astype(str).eq("GM3")]
+    output = selected[[date_column, value_column]].rename(columns={date_column: "date", value_column: "m3_chf_mn"})
+    output["date"] = pd.to_datetime(output["date"], format="%Y-%m", errors="coerce")
     output["m3_chf_mn"] = pd.to_numeric(
         output["m3_chf_mn"].astype(str).str.replace("'", "", regex=False).str.replace(" ", "", regex=False),
         errors="coerce",
     )
     output = output.dropna(subset=["date", "m3_chf_mn"])
     if output.empty:
-        raise RuntimeError("SNB returned no Swiss M3 observations")
+        raise RuntimeError(f"SNB returned no Swiss M3 observations; parsed columns={list(frame.columns)}")
     _save(output, "snb_swiss_m3.csv")
 
 

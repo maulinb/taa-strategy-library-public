@@ -93,6 +93,28 @@ BUILDERS = {
     "french_48_industry_ew.parquet": "pull_french_panels.py",
     "french_ff5_monthly.parquet": "pull_french_panels.py",
     "french_ff3_monthly.parquet": "pull_french_ff3_monthly.py",
+    # --- SSRN 5527080: shared U.S. portfolio panels already used by the
+    # --- Softmax-Sharpe replication. The builder also creates its other caches.
+    "french_softmax_size_beme_25_vw_monthly.parquet": "pull_french_softmax_monthly.py",
+    "french_softmax_size_strev_25_vw_monthly.parquet": "pull_french_softmax_monthly.py",
+    "french_softmax_size_ltrev_25_vw_monthly.parquet": "pull_french_softmax_monthly.py",
+    "french_softmax_beme_op_25_vw_monthly.parquet": "pull_french_softmax_monthly.py",
+    "french_softmax_beme_inv_25_vw_monthly.parquet": "pull_french_softmax_monthly.py",
+    # --- SSRN 5527080: 13 additional monthly U.S. portfolio sorts.
+    "french_5527080_size_accruals_25_vw_monthly.parquet": "pull_french_5527080_monthly.py",
+    "french_5527080_size_market_beta_25_vw_monthly.parquet": "pull_french_5527080_monthly.py",
+    "french_5527080_size_investment_25_vw_monthly.parquet": "pull_french_5527080_monthly.py",
+    "french_5527080_size_net_share_issues_25_vw_monthly.parquet": "pull_french_5527080_monthly.py",
+    "french_5527080_size_operating_profitability_25_vw_monthly.parquet": "pull_french_5527080_monthly.py",
+    "french_5527080_size_momentum_25_vw_monthly.parquet": "pull_french_5527080_monthly.py",
+    "french_5527080_size_residual_variance_25_vw_monthly.parquet": "pull_french_5527080_monthly.py",
+    "french_5527080_size_variance_25_vw_monthly.parquet": "pull_french_5527080_monthly.py",
+    "french_5527080_operating_profitability_investment_25_vw_monthly.parquet": "pull_french_5527080_monthly.py",
+    "french_5527080_industry_30_vw_monthly.parquet": "pull_french_5527080_monthly.py",
+    "french_5527080_size_beme_investment_32_vw_monthly.parquet": "pull_french_5527080_monthly.py",
+    "french_5527080_size_beme_operating_profitability_32_vw_monthly.parquet": "pull_french_5527080_monthly.py",
+    "french_5527080_size_operating_profitability_investment_32_vw_monthly.parquet": "pull_french_5527080_monthly.py",
+
     # --- French 49-industry VW monthly panel (Comps split into
     # --- Hardw/Softw; decimals, sentinels as NaN) for AlgoEdge
     # --- Momentum 2.0 (strategy_momentum2.py). NOT interchangeable

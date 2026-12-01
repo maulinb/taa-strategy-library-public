@@ -32,7 +32,6 @@ data/historical_us_rf_monthly.parquet
 
 # Local-only P&S chronology cache contains restricted Schwert source data.
 data/zakamulin_4217513_price_index_private.parquet
-
 # BCZ Wasserstein DRO downloaded inputs and validation artifacts
 data/wassdro_bcz_prices.csv
 data/wassdro_bcz_validation.csv

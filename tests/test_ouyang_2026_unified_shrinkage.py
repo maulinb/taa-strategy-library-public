@@ -469,7 +469,7 @@ def test_rolling_estimator_uses_window_relative_lambda_bounds():
 def test_size_bm_ingestion_trims_only_leading_incomplete_months():
     from data.pull_french_ouyang_2026 import _validate_and_trim_panel
 
-    dates = pd.date_range("1943-07-31", periods=444, freq="ME")
+    dates = pd.date_range("1926-07-31", periods=444, freq="ME")
     panel = pd.DataFrame(
         {"P1": np.linspace(0.001, 0.02, len(dates)), "P2": np.linspace(0.002, 0.03, len(dates))},
         index=dates,
@@ -486,7 +486,7 @@ def test_size_bm_ingestion_trims_only_leading_incomplete_months():
 def test_size_bm_ingestion_rejects_internal_missing_months():
     from data.pull_french_ouyang_2026 import _validate_and_trim_panel
 
-    dates = pd.date_range("1943-07-31", periods=444, freq="ME")
+    dates = pd.date_range("1926-07-31", periods=444, freq="ME")
     panel = pd.DataFrame({"P1": 0.01, "P2": 0.02}, index=dates)
     panel.iloc[:3, 0] = np.nan
     panel.iloc[20, 1] = np.nan
@@ -498,7 +498,7 @@ def test_size_bm_ingestion_rejects_internal_missing_months():
 def test_size_bm_ingestion_rejects_insufficient_240_month_warmup():
     from data.pull_french_ouyang_2026 import _validate_and_trim_panel
 
-    dates = pd.date_range("1943-07-31", periods=444, freq="ME")
+    dates = pd.date_range("1926-07-31", periods=444, freq="ME")
     panel = pd.DataFrame({"P1": 0.01, "P2": 0.02}, index=dates)
     panel.iloc[:205, 0] = np.nan
 
@@ -509,7 +509,7 @@ def test_size_bm_ingestion_rejects_insufficient_240_month_warmup():
 def test_french_panel_ingestion_rejects_missing_calendar_months():
     from data.pull_french_ouyang_2026 import _validate_and_trim_panel
 
-    dates = pd.date_range("1943-07-31", periods=444, freq="ME").delete(100)
+    dates = pd.date_range("1926-07-31", periods=444, freq="ME").delete(100)
     panel = pd.DataFrame({"P1": 0.01, "P2": 0.02}, index=dates)
 
     with pytest.raises(RuntimeError, match="monthly index is not contiguous"):

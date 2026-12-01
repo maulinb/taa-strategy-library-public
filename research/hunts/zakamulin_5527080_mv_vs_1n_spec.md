@@ -1,0 +1,124 @@
+# SSRN 5527080 — Mean-Variance Strikes Back: Reassessing the Superiority of 1/N Diversification
+
+## Paper and scope
+
+Javier Giner and Valeriy Zakamulin, SSRN 5527080. This paper revisits the DeMiguel–Garlappi–Uppal 1/N benchmark using a bias-adjusted, out-of-sample-optimal mean–variance portfolio and a sample-scaled 1/N allocation.
+
+This is a direct portfolio-allocation strategy paper. The current implementation covers the paper's primary U.S. 18-dataset OOS experiment. The international country-universe and market-concentration extensions are tracked separately below and are not claimed as complete.
+
+## Exact rolling OOS design
+
+- Monthly value-weighted total returns and French RF.
+- Common estimation sample begins July 1963.
+- Baseline rolling estimation window: 120 months, July 1963–June 1973.
+- OOS period: July 1973–May 2025.
+- Window-length sensitivity: 40, 50, 60, 90, and 120 months, all evaluated over the same OOS dates.
+- The decision at month-end t uses only the preceding T completed monthly observations and is applied to month t+1.
+- Transaction costs default to zero; the paper's baseline is frictionless.
+- The residual wealth share is invested in/borrowed at the monthly risk-free rate. Risky weights are not clipped or normalized to long-only.
+
+## Mean–variance allocation
+
+For each rolling sample, let N be the number of risky portfolios, T the sample length, mu-hat the sample mean of excess returns, and Sigma-hat the unbiased sample covariance matrix.
+
+The sample squared maximum Sharpe ratio is:
+
+[
+hat\theta^2 = \hat\mu^\top \hat\Sigma^{-1}\hat\mu.
+]
+
+The Kan–Zhou bias-adjusted estimator used by the paper is:
+
+[
+\hat\theta_a^2 =
+\frac{(T-N-2)\hat\theta^2-N}{T}
++
+\frac{2(\hat\theta^2)^{N/2}(1+\hat\theta^2)^{-(T-2)/2}}
+{T\,B_{\hat\theta^2/(1+\hat\theta^2)}(N/2,(T-N)/2)},
+]
+
+where B_x is the unregularized incomplete beta function.
+
+The paper's OOS-optimal mean–variance weights are:
+
+[
+\hat w_{MV} =
+\frac{c_3}{\gamma}
+\frac{\hat\theta_a^2}{\hat\theta_a^2+N/T}
+\hat\Sigma^{-1}\hat\mu,
+\qquad
+c_3=\frac{(T-N-1)(T-N-4)}{T(T-2)}.
+]
+
+The code evaluates the incomplete beta through SciPy's regularized incomplete beta multiplied by the complete beta. It solves the covariance system directly; it does not silently add ridge regularization or use a pseudoinverse if the covariance is singular.
+
+## Sample-scaled 1/N benchmark
+
+The benchmark preserves equal relative weights across risky assets but estimates total risky exposure from the same training sample:
+
+[
+\hat w_{1/N} =
+\frac{1}{\gamma}
+\frac{\mathbf 1^\top\hat\mu}
+{\mathbf 1^\top\hat\Sigma\mathbf 1}
+\mathbf 1.
+]
+
+The residual weight (1-\mathbf 1^\top\hat w_{1/N}) is held in the risk-free asset. This is not the unscaled, fully invested 1/N rule and not an oracle benchmark with known population parameters.
+
+## U.S. 18-dataset universe
+
+The data builder uses the French monthly value-weighted total-return files. The 18 datasets are:
+
+1. Size × book-to-market (25 portfolios)
+2. Size × accruals (25)
+3. Size × market beta (25)
+4. Size × investment (25)
+5. Size × net share issues (25)
+6. Size × operating profitability (25)
+7. Size × short-term reversal (25)
+8. Size × momentum (25)
+9. Size × long-term reversal (25)
+10. Size × residual variance (25)
+11. Size × variance (25)
+12. Operating profitability × investment (25)
+13. Book-to-market × operating profitability (25)
+14. Book-to-market × investment (25)
+15. 30 industry portfolios
+16. Size × book-to-market × investment (32)
+17. Size × book-to-market × operating profitability (32)
+18. Size × operating profitability × investment (32)
+
+The five panels already used by the Softmax-Sharpe replication are reused from its shared cache builder; the additional 13 panels have a separate data builder. The data are sliced to July 1963–May 2025 and must be complete; missing portfolio returns are not forward-filled or imputed.
+
+## Global inference
+
+The paper's cross-dataset null is tested using a synchronous multivariate stationary bootstrap:
+- the MV and 1/N OOS excess-return series from all datasets are stacked into one matrix;
+- the same stationary-bootstrap time indices are applied to every column, preserving serial dependence and cross-dataset dependence;
+- the test statistic is the median dataset-level Sharpe difference;
+- the bootstrap distribution is recentered by subtracting the observed median difference;
+- the one-sided p-value follows the paper's recentered median test;
+- expected block length defaults to M^(1/3), with sensitivity checks at 5–20 months to be added.
+
+The implementation now includes the paper's one-sided Jobson–Korkie/Memmel paired Sharpe-difference test for H_A: SR_MV > SR_1/N, using monthly Sharpe ratios and paired excess-return correlation. A two-sided p-value is also retained as a diagnostic. It is reported alongside, not substituted for, the synchronous stationary-bootstrap global test. The parametric test assumes iid bivariate-normal returns; the global bootstrap is the paper's robustness test for dependence and cross-dataset structure.
+
+## Implementation
+
+- Core algorithm and OOS runner: `research/sandbox/zakamulin_mv_vs_1n.py`
+- Additional French data builder: `data/pull_french_5527080_monthly.py`
+- Cache registration: `data/ensure_cache.py`
+- Focused tests: `tests/test_zakamulin_mv_vs_1n.py`
+- Workflow: `.github/workflows/zakamulin-5527080.yml`
+
+## Remaining scope after the first U.S. run
+
+1. Verify all 18 datasets' coverage and missingness against the paper's common sample.
+2. Compare the 120-month OOS Sharpe table and global median-bootstrap p-value with Exhibit 3.
+3. Compare 40/50/60/90-month sensitivity with Exhibit 4; add 5–20 month block-length sensitivity.
+4. Implement and verify dataset-specific Jobson–Korkie/Memmel p-values.
+5. Reconstruct the 20 developed-country market portfolios plus U.S. and the Asia-Pacific, Europe, and Americas regional universes from the French international country-market return file.
+6. Reproduce the 49-industry market-concentration/HHI extension only if the required firm-level market-cap data can be obtained. Do not substitute industry portfolio weights for firm-level HHI.
+7. No production promotion until the 18-dataset paper results and inference are reproduced and independently reviewed.
+
+No CAGR target is used as the paper's main validation metric; annualized OOS Sharpe is the primary comparison.

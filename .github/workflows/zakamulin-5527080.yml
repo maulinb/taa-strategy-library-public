@@ -1,0 +1,50 @@
+name: Zakamulin 5527080 Bias-Adjusted MV vs 1-N Replication
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "research/sandbox/zakamulin_mv_vs_1n.py"
+      - "data/pull_french_5527080_monthly.py"
+      - "data/pull_french_softmax_monthly.py"
+      - "data/ensure_cache.py"
+      - "tests/test_zakamulin_mv_vs_1n.py"
+      - ".github/workflows/zakamulin-5527080.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  paper-replication:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      TAA_OFFLINE: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install research dependencies
+        run: python -m pip install --disable-pip-version-check numpy pandas scipy pyarrow pytest
+      - name: Compile implementation and run focused tests
+        run: |
+          python -m py_compile research/sandbox/zakamulin_mv_vs_1n.py
+          python -m py_compile data/pull_french_5527080_monthly.py
+          python -m pytest -q tests/test_zakamulin_mv_vs_1n.py
+      - name: Build shared French panels
+        run: python data/pull_french_softmax_monthly.py
+      - name: Build the 13 additional French panels
+        run: python data/pull_french_5527080_monthly.py
+      - name: Run 18-dataset OOS replication and stationary bootstrap
+        run: python research/sandbox/zakamulin_mv_vs_1n.py
+      - name: Upload paper replication outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: zakamulin-5527080-mv-vs-1n-results
+          path: |
+            research/sandbox/results/zakamulin_5527080_dataset_results.csv
+            research/sandbox/results/zakamulin_5527080_global_tests.csv
+          if-no-files-found: error
+          retention-days: 90
