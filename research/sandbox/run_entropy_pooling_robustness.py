@@ -1,6 +1,6 @@
 """Entropy Pooling multi-universe walk-forward and numerical robustness checks.
 
-Each fold is evaluated chronologically from one pre-specified rolling strategy.
+Each fold is evaluated chronologically from one pre-specified rolling strategy.\nPortfolio weights drift between month-end rebalances rather than being reset daily.
 The strategy may use data strictly before each decision date, including history
 prior to the fold start; no fold is used to select parameters. Base costs are
 zero. The asset universes are fixed ex ante from the repository's checked-in
