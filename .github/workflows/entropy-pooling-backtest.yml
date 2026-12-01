@@ -3,10 +3,11 @@ name: Entropy Pooling historical backtest
 on:
   workflow_dispatch:
   push:
-    branches: [entropy-pooling-implementation]
+    branches: [main]
     paths:
       - "research/sandbox/sandbox_strategy_entropy_pooling.py"
       - "research/sandbox/run_entropy_pooling_backtest.py"
+      - "research/sandbox/run_entropy_pooling_robustness.py"
       - ".github/workflows/entropy-pooling-backtest.yml"
 
 jobs:
@@ -19,7 +20,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install backtest dependencies
-        run: pip install numpy pandas scipy tqdm cvxopt pandas_datareader statsmodels matplotlib
+        run: pip install numpy pandas scipy tqdm cvxopt pandas_datareader statsmodels matplotlib tabulate
       - name: Run timing-correct historical comparison
         run: python -m research.sandbox.run_entropy_pooling_backtest
       - name: Upload metrics
@@ -27,3 +28,13 @@ jobs:
         with:
           name: entropy-pooling-historical-metrics
           path: research/sandbox/results/entropy_pooling_backtest.csv
+      - name: Run chronological walk-forward and numerical stress
+        run: python -m research.sandbox.run_entropy_pooling_robustness
+      - name: Upload robustness reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: entropy-pooling-robustness
+          path: |
+            research/sandbox/results/entropy_pooling_walk_forward.csv
+            research/sandbox/results/entropy_pooling_numerical_stress.csv
+            research/sandbox/results/entropy_pooling_robustness.md
