@@ -51,9 +51,7 @@ def load_prices(tickers: tuple[str, ...]) -> pd.DataFrame:
         path = DATA / f"acanto8a_{ticker}_daily.csv"
         if not path.exists():
             raise FileNotFoundError(f"Missing checked-in ETF history for {ticker}: {path}")
-        frame = pd.read_csv(
-            path, skiprows=3, header=None, names=CSV_COLUMNS, parse_dates=["Date"]
-        )
+        frame = pd.read_csv(path, skiprows=3, header=None, names=CSV_COLUMNS, parse_dates=["Date"])
         close = frame.set_index("Date")["Adj Close"].rename(ticker)
         columns.append(close)
     prices = pd.concat(columns, axis=1, join="inner").dropna().sort_index()
@@ -91,12 +89,10 @@ def walk_forward() -> pd.DataFrame:
                 mode="ep_prior", tickers=tickers, lookback=60, max_weight=0.60
             ),
             "EP_momentum_max_sharpe": lambda tickers=tickers: EntropyPooling(
-                mode="ep_mom", tickers=tickers, lookback=60, max_weight=0.60,
-                view_strength=0.10, view_confidence=1.0
+                mode="ep_mom", tickers=tickers, lookback=60, max_weight=0.60, view_strength=0.10, view_confidence=1.0
             ),
             "EP_prior_mean_cvar": lambda tickers=tickers: EntropyPooling(
-                mode="ep_prior", tickers=tickers, lookback=60, max_weight=0.60,
-                allocator="mean_cvar", risk_aversion=1.0
+                mode="ep_prior", tickers=tickers, lookback=60, max_weight=0.60, allocator="mean_cvar", risk_aversion=1.0
             ),
         }
         for strategy_name, factory in factories.items():
@@ -122,9 +118,7 @@ def walk_forward() -> pd.DataFrame:
                         "CAGR": metrics["CAGR"],
                         "Sharpe_rf0": metrics["Sharpe_rf0"],
                         "MaxDD": metrics["MaxDD"],
-                        "annualized_one_way_turnover_proxy": metrics[
-                            "annualized_one_way_turnover_proxy"
-                        ],
+                        "annualized_one_way_turnover_proxy": metrics["annualized_one_way_turnover_proxy"],
                         "fee_bps": 0.0,
                         "lookback_months": getattr(algo, "lookback", None),
                     }
@@ -156,7 +150,9 @@ def numerical_stress() -> pd.DataFrame:
                 "max_probability": float(posterior.max()),
                 "effective_scenarios": float(1.0 / np.sum(posterior**2)),
                 "kl_divergence": float(diag["kl_divergence"]),
-                "max_view_lower_violation": float(max(0.0, np.max(lower - posterior_views))),
+                "max_view_lower_violation": float(
+                    max(0.0, np.max(lower - posterior_views))
+                ),
                 "success": bool(diag["success"]),
                 "case": "near_collinear_feasible",
             }
