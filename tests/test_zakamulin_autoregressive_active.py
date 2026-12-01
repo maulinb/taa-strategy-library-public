@@ -11,6 +11,7 @@ from research.sandbox.zakamulin_autoregressive_active import (
     monthly_returns_to_prices,
     optimal_capital_weight,
     trend_following_weight,
+    _strategy_metrics,
 )
 
 
@@ -194,3 +195,17 @@ def test_expanding_oos_moment_mode_is_threaded_through_oca_algo():
     assert algo.forecast_moment_mode == "expanding_oos_annual"
     assert len(algo.fit_by_year) > 0
     assert np.isfinite(result.B.to_numpy()).all()
+
+
+def test_sharpe_uses_excess_return_volatility_not_total_return_volatility():
+    idx = pd.date_range("2000-01-31", periods=36, freq="ME")
+    rf = pd.Series(np.tile([0.0001, 0.0040, 0.0010], 12), index=idx)
+    excess = pd.Series(np.tile([-0.02, 0.01, 0.03], 12), index=idx)
+    total = excess + rf
+    weights = pd.Series(1.0, index=idx)
+    metrics = _strategy_metrics(total, rf, weights)
+    expected = excess.mean() * np.sqrt(12) / excess.std(ddof=1)
+    diagnostic = excess.mean() * np.sqrt(12) / total.std(ddof=1)
+    assert np.isclose(metrics["annualized_sharpe"], expected)
+    assert np.isclose(metrics["sharpe_total_volatility_denominator_diagnostic"], diagnostic)
+    assert not np.isclose(expected, diagnostic)
