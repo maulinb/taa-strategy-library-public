@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from research.sandbox.braga_riso_zoia_proxy_data import (
+from research.sandbox.braga_riso_zoia_proxy_data import (  # noqa: E402
     ETF_PROXY_TICKERS, FX_TICKER, build_eur_proxy_returns,
 )
 
