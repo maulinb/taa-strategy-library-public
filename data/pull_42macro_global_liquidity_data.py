@@ -210,8 +210,7 @@ def pull_world_bank():
     for indicator, group in frame.groupby("indicator"):
         valid = group.dropna(subset=["value"])
         country_coverage = {
-            iso3: f"{country['year'].min()}-{country['year'].max()}"
-            for iso3, country in valid.groupby("iso3")
+            iso3: f"{country['year'].min()}-{country['year'].max()}" for iso3, country in valid.groupby("iso3")
         }
         print(
             f"WORLD_BANK_G6_COVERAGE={indicator}:"
