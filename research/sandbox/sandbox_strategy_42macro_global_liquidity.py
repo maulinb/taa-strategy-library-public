@@ -71,9 +71,22 @@ def _g6_world_bank_annual(world_bank):
     return panel
 
 
-def _annual_world_bank_components(world_bank):
+def _annual_world_bank_components(world_bank, euro_area_m3=None):
     panel = _g6_world_bank_annual(world_bank)
     direct_codes = set(G6_WB) - {"EMU"}
+    ecb_annual = {}
+    if euro_area_m3 is not None and not euro_area_m3.empty:
+        _require_columns(euro_area_m3, ["date", "m3_eur_mn", "usd_per_eur"], "ECB euro-area M3 data")
+        ecb = euro_area_m3.copy()
+        ecb["date"] = pd.to_datetime(ecb["date"], errors="coerce")
+        ecb["m3_eur_mn"] = pd.to_numeric(ecb["m3_eur_mn"], errors="coerce")
+        ecb["usd_per_eur"] = pd.to_numeric(ecb["usd_per_eur"], errors="coerce")
+        ecb = ecb.dropna(subset=["date", "m3_eur_mn", "usd_per_eur"])
+        ecb = ecb[ecb["date"].dt.month == 12].sort_values("date")
+        ecb_annual = {
+            int(row.date.year): float(row.m3_eur_mn * row.usd_per_eur / 1000.0)
+            for row in ecb.itertuples(index=False)
+        }
     rows = []
     for year, group in panel.groupby("year"):
         direct = group[group["iso3"].isin(direct_codes)].dropna(
@@ -84,7 +97,7 @@ def _annual_world_bank_components(world_bank):
         emu_broad = (
             float(emu["broad_money_usd_bn"].iloc[-1])
             if not emu.empty and pd.notna(emu["broad_money_usd_bn"].iloc[-1])
-            else np.nan
+            else ecb_annual.get(int(year), np.nan)
         )
         emu_fx = (
             float(emu["fx_reserves_ex_gold_usd_bn"].iloc[-1])
@@ -99,8 +112,10 @@ def _annual_world_bank_components(world_bank):
         if pd.isna(emu_broad) and euro_money_count >= 15:
             emu_broad = float(euro_money["broad_money_usd_bn"].sum())
             emu_broad_source = f"member_sum_{euro_money_count}"
+        elif pd.notna(emu_broad):
+            emu_broad_source = "ECB_M3_USD" if int(year) in ecb_annual and (emu.empty or pd.isna(emu["broad_money_usd_bn"].iloc[-1])) else ("EMU_aggregate" if not emu.empty and pd.notna(emu["broad_money_usd_bn"].iloc[-1]) else "ECB_M3_USD")
         else:
-            emu_broad_source = "EMU_aggregate" if pd.notna(emu_broad) else "missing"
+            emu_broad_source = "missing"
         if pd.isna(emu_fx) and euro_fx_count >= 15:
             emu_fx = float(euro_fx["fx_reserves_ex_gold_usd_bn"].sum())
             emu_fx_source = f"member_sum_{euro_fx_count}"
@@ -164,7 +179,7 @@ def _annual_move(move):
     return data.groupby("year")["value"].mean().rename("move_annual_average").reset_index()
 
 
-def build_global_liquidity_proxy(cbta, world_bank, move=None, zscore_years=10):
+def build_global_liquidity_proxy(cbta, world_bank, move=None, zscore_years=10, euro_area_m3=None):
     """Build the annual G6 global liquidity proxy and MOVE sensitivity.
 
     The main proxy is the sum of G6 central-bank assets, G6 broad money, and
@@ -176,7 +191,7 @@ def build_global_liquidity_proxy(cbta, world_bank, move=None, zscore_years=10):
     if int(zscore_years) < 3:
         raise ValueError("zscore_years must be at least three")
     cbta_annual = _annual_cbta_components(cbta)
-    wb_annual = _annual_world_bank_components(world_bank)
+    wb_annual = _annual_world_bank_components(world_bank, euro_area_m3=euro_area_m3)
     result = cbta_annual.merge(wb_annual, on="year", how="outer")
     result = result.sort_values("year").reset_index(drop=True)
     result = result.merge(_annual_move(move), on="year", how="left")
