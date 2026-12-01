@@ -247,6 +247,7 @@ def global_median_sharpe_bootstrap(
     n_bootstrap: int = 5000,
     expected_block_length: float | None = None,
     seed: int = 5527080,
+    sample_mask: pd.Series | np.ndarray | None = None,
 ) -> dict[str, float | int]:
     """Synchronous stationary bootstrap and paper's recentered median test."""
     mv = mv_excess.astype(float)
@@ -257,18 +258,33 @@ def global_median_sharpe_bootstrap(
         raise ValueError("Bootstrap inputs must be complete and finite.")
     n_obs, n_data = mv.shape
     block = float(n_obs ** (1.0 / 3.0) if expected_block_length is None else expected_block_length)
-    observed = np.array([annualized_sharpe(mv[c]) - annualized_sharpe(one_n[c]) for c in mv.columns])
+    mask = np.ones(n_obs, dtype=bool) if sample_mask is None else np.asarray(sample_mask, dtype=bool)
+    if mask.ndim != 1 or len(mask) != n_obs or int(mask.sum()) < 2:
+        raise ValueError("Sample mask must select at least two aligned observations.")
+    observed = np.array([
+        annualized_sharpe(mv.loc[mask, c]) - annualized_sharpe(one_n.loc[mask, c])
+        for c in mv.columns
+    ])
     observed_median = float(np.median(observed))
     stacked = np.column_stack([mv.to_numpy(), one_n.to_numpy()])
     rng = np.random.default_rng(seed)
     medians = np.empty(n_bootstrap)
     for b in range(n_bootstrap):
-        sample = stacked[stationary_bootstrap_indices(n_obs, block, rng)]
+        idx = stationary_bootstrap_indices(n_obs, block, rng)
+        sample = stacked[idx]
+        sample_mask_b = mask[idx]
+        if int(sample_mask_b.sum()) < 2:
+            medians[b] = np.nan
+            continue
         differences = [
-            annualized_sharpe(sample[:, j]) - annualized_sharpe(sample[:, n_data + j])
+            annualized_sharpe(sample[sample_mask_b, j])
+            - annualized_sharpe(sample[sample_mask_b, n_data + j])
             for j in range(n_data)
         ]
         medians[b] = np.median(differences)
+    medians = medians[np.isfinite(medians)]
+    if len(medians) == 0:
+        raise ArithmeticError("All bootstrap samples had fewer than two selected observations.")
     p = float(np.mean((medians - observed_median) >= observed_median))
     return {
         "observations": n_obs,
