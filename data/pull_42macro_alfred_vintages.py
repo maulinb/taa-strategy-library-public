@@ -147,19 +147,30 @@ def build_asof_macro_panel(
             )
             sub = sub.drop_duplicates("observation_date", keep="last")
             values = sub.set_index("observation_date")["value"].dropna().sort_index()
+            values.index = values.index.to_period("M")
+            values = values[~values.index.duplicated(keep="last")]
+            if values.empty:
+                series_values[series_id] = None
+                observation_dates[series_id] = None
+                continue
+            full_months = pd.period_range(values.index.min(), values.index.max(), freq="M")
+            values = values.reindex(full_months)
             if len(values) < 16:
                 series_values[series_id] = None
                 observation_dates[series_id] = None
                 continue
             yoy = values.pct_change(12, fill_method=None)
-            latest_date = values.index[-1]
-            prior_date = latest_date - pd.DateOffset(months=3)
-            if latest_date not in yoy.index or prior_date not in yoy.index:
+            latest_period = values.last_valid_index()
+            prior_period = latest_period - 3
+            if latest_period not in yoy.index or prior_period not in yoy.index:
                 series_values[series_id] = None
-                observation_dates[series_id] = latest_date
+                observation_dates[series_id] = (
+                    latest_period.to_timestamp() if latest_period is not None else None
+                )
                 continue
-            latest_yoy = yoy.loc[latest_date]
-            prior_yoy = yoy.loc[prior_date]
+            latest_yoy = yoy.loc[latest_period]
+            prior_yoy = yoy.loc[prior_period]
+            latest_date = latest_period.to_timestamp()
             if pd.isna(latest_yoy) or pd.isna(prior_yoy):
                 series_values[series_id] = None
                 observation_dates[series_id] = latest_date
