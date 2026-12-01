@@ -50,6 +50,7 @@ def fit_ar_ols(
     risky_returns: pd.Series,
     risk_free_returns: pd.Series,
     order: int = AR_ORDER,
+    sigma_r_method: str = "total",
 ) -> ARForecastFit:
     """Fit an AR(order) with an intercept by OLS and estimate in-sample moments.
 
@@ -60,6 +61,8 @@ def fit_ar_ols(
     """
     if not isinstance(order, int) or order < 1:
         raise ValueError("AR order must be a positive integer.")
+    if sigma_r_method not in ("total", "excess"):
+        raise ValueError("sigma_r_method must be 'total' or 'excess'.")
     r = pd.Series(risky_returns, dtype=float).sort_index()
     rf = pd.Series(risk_free_returns, dtype=float).reindex(r.index)
     if not r.index.equals(rf.index):
@@ -80,7 +83,8 @@ def fit_ar_ols(
         raise ValueError("AR OLS design is rank deficient.")
     fitted = design @ beta
     target_rf = rf.to_numpy(dtype=float)[order:]
-    sigma_r = float(np.std(target, ddof=1))
+    sigma_source = target if sigma_r_method == "total" else target - target_rf
+    sigma_r = float(np.std(sigma_source, ddof=1))
     sigma_hat = float(np.std(fitted, ddof=1))
     if sigma_r <= 0.0 or sigma_hat <= 0.0:
         raise ValueError("AR training returns and fitted forecasts must have positive variance.")
