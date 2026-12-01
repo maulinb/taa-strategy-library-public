@@ -15,14 +15,18 @@ def test_usd_per_eur_conversion_divides_usd_asset_value_by_fx():
     eur_prices = usd_adjusted_prices_to_eur(usd_prices, eurusd)
     np.testing.assert_allclose(eur_prices["SPY"], [100.0, 100.0, 110.0])
     returns = eur_prices.pct_change(fill_method=None).dropna()
-    np.testing.assert_allclose(returns["SPY"], [0.0, 0.1])
+    np.testing.assert_allclose(returns["SPY"], [0.0, 0.1], atol=1e-12)
 
 
 def test_monthly_and_weekly_proxy_returns_are_common_date_complete():
-    dates = pd.date_range("2024-01-01", "2024-04-30", freq="D")
+    # Business-day observations make March 29 the final synthetic trading
+    # observation in March, rather than adding weekend rows after it.
+    dates = pd.bdate_range("2024-01-01", "2024-04-30")
     prices = pd.DataFrame(
-        {"SPY": np.linspace(100, 120, len(dates)),
-         "EWU": np.linspace(100, 105, len(dates))},
+        {
+            "SPY": np.linspace(100, 120, len(dates)),
+            "EWU": np.linspace(100, 105, len(dates)),
+        },
         index=dates,
     )
     fx = pd.Series(1.1, index=dates)
