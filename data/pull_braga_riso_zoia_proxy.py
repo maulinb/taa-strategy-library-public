@@ -10,16 +10,20 @@ Usage: python3 data/pull_braga_riso_zoia_proxy.py [--start 2002-07-01] [--force]
 from __future__ import annotations
 
 import argparse
+import sys
 from pathlib import Path
 
 import pandas as pd
 import yfinance as yf
 
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 from research.sandbox.braga_riso_zoia_proxy_data import (
     ETF_PROXY_TICKERS, FX_TICKER, build_eur_proxy_returns,
 )
 
-ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
 PRICE_CACHE = DATA / "braga_riso_zoia_proxy_usd_adjusted.parquet"
 FX_CACHE = DATA / "braga_riso_zoia_proxy_eurusd.parquet"
