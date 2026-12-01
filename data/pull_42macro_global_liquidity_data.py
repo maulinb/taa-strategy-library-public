@@ -39,6 +39,8 @@ EURO_AREA_MEMBERS = {
     "ESP",
 }
 G6_WB = {"USA", "EMU", "GBR", "JPN", "CHN", "CHE"} | EURO_AREA_MEMBERS
+ECB_M3_SERIES = "BSI.M.U2.Y.V.M30.X.1.U2.2300.Z01.E"
+ECB_USD_EUR_SERIES = "EXR.M.USD.EUR.SP00.A"
 WORLD_BANK_INDICATORS = (
     "FM.LBL.BMNY.GD.ZS",
     "NY.GDP.MKTP.CD",
@@ -216,6 +218,37 @@ def pull_world_bank():
     _save(frame, "world_bank.csv")
 
 
+
+def _pull_ecb_series(dataset, key, start_period="1990-01", end_period="2025-12"):
+    url = (
+        f"https://data-api.ecb.europa.eu/service/data/{dataset}/{key}"
+        f"?startPeriod={start_period}&endPeriod={end_period}&format=csvdata"
+    )
+    payload = _request(url, timeout=120)
+    frame = pd.read_csv(io.BytesIO(payload))
+    required = {"TIME_PERIOD", "OBS_VALUE"}
+    if not required.issubset(frame.columns):
+        raise ValueError(f"Unexpected ECB CSV schema for {key}: {list(frame.columns)}")
+    result = frame[["TIME_PERIOD", "OBS_VALUE"]].rename(
+        columns={"TIME_PERIOD": "date", "OBS_VALUE": "value"}
+    )
+    result["date"] = pd.to_datetime(result["date"], errors="coerce")
+    result["value"] = pd.to_numeric(result["value"], errors="coerce")
+    return result.dropna(subset=["date", "value"])
+
+
+def pull_ecb_euro_area_m3():
+    m3 = _pull_ecb_series("BSI", ECB_M3_SERIES)
+    fx = _pull_ecb_series("EXR", ECB_USD_EUR_SERIES)
+    m3 = m3.rename(columns={"value": "m3_eur_mn"})
+    fx = fx.rename(columns={"value": "usd_per_eur"})
+    output = m3.merge(fx, on="date", how="inner")
+    if output.empty:
+        raise RuntimeError("ECB returned no overlapping euro-area M3 and EUR/USD observations")
+    _save(output, "ecb_euro_area_m3.csv")
+
+
+
 def pull_move():
     try:
         import yfinance as yf
@@ -244,12 +277,13 @@ def main():
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args()
     os.makedirs(DATA_DIR, exist_ok=True)
-    expected = ("bis_cbta.csv", "world_bank.csv", "move.csv")
+    expected = ("bis_cbta.csv", "world_bank.csv", "ecb_euro_area_m3.csv", "move.csv")
     if not args.force and all(os.path.exists(os.path.join(DATA_DIR, name)) for name in expected):
         print(f"Using cached Global Liquidity inputs in {DATA_DIR}")
         return
     pull_bis_cbta()
     pull_world_bank()
+    pull_ecb_euro_area_m3()
     pull_move()
 
 
