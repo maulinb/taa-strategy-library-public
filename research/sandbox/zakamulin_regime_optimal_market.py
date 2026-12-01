@@ -68,6 +68,23 @@ def _regime_weight_series(regimes: pd.Series, weights: dict[int, float]) -> pd.S
     return regimes.map(weights).astype(float).rename("decision_exposure")
 
 
+def _dsm_weights_from_mixing(
+    alpha_correction: float,
+    alpha_rebound: float,
+) -> dict[int, float]:
+    """Map the paper's [0,1] mixing coefficients to DSM regime exposures."""
+    if not 0.0 <= alpha_correction <= 1.0 or not 0.0 <= alpha_rebound <= 1.0:
+        raise ValueError("DSM mixing coefficients must lie in [0, 1].")
+    # Equation (20): w_t = (1-alpha_s) * w_SLOW + alpha_s * w_FAST.
+    # Correction (+1,-1): w=1-2*alpha; Rebound (-1,+1): w=-1+2*alpha.
+    return {
+        0: 1.0,
+        1: 1.0 - 2.0 * float(alpha_correction),
+        2: -1.0,
+        3: -1.0 + 2.0 * float(alpha_rebound),
+    }
+
+
 def fit_dsm_weights(
     market_excess: pd.Series,
     rf: pd.Series,
@@ -95,19 +112,8 @@ def fit_dsm_weights(
     if set(state.unique()) != {0, 1, 2, 3}:
         raise ValueError("DSM training sample must contain all four regimes.")
 
-    def weights_from_mixing(alpha_correction: float, alpha_rebound: float) -> dict[int, float]:
-        # Equation (20): w_t = (1-alpha_s) * w_SLOW + alpha_s * w_FAST.
-        # In Correction (+1,-1), w=1-2*alpha; in Rebound (-1,+1),
-        # w=-1+2*alpha. Thus alpha is in [0,1], while each exposure is in [-1,1].
-        return {
-            0: 1.0,
-            1: 1.0 - 2.0 * float(alpha_correction),
-            2: -1.0,
-            3: -1.0 + 2.0 * float(alpha_rebound),
-        }
-
     def score(candidate: np.ndarray) -> float:
-        mapping = weights_from_mixing(*map(float, candidate))
+        mapping = _dsm_weights_from_mixing(*map(float, candidate))
         exposure = state.map(mapping).to_numpy(dtype=float)
         excess_strategy = exposure * x.to_numpy(dtype=float)
         vol = float(np.std(excess_strategy, ddof=1))
@@ -129,7 +135,7 @@ def fit_dsm_weights(
     if not candidates:
         raise RuntimeError("Four-state DSM Sharpe optimization did not converge.")
     _, best = min(candidates, key=lambda item: item[0])
-    return weights_from_mixing(*map(float, best))
+    return _dsm_weights_from_mixing(*map(float, best))
 
 
 def _oos_strategy(
