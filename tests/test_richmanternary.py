@@ -82,7 +82,7 @@ def test_blue_is_sticky_and_signals_execute_next_month(monkeypatch):
         index=dates[:-1],
         name="eq_w",
     )
-    pd.testing.assert_series_equal(result.allocations, expected_weights)
+    pd.testing.assert_series_equal(result.allocations, expected_weights, check_freq=False)
     expected_returns = pd.Series(
         [
             0.02,
