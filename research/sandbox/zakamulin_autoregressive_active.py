@@ -30,7 +30,7 @@ MONTHS_PER_YEAR = 12
 
 
 @dataclass(frozen=True)
-class AR12Fit:
+class ARForecastFit:
     """Training-window OLS fit and the five empirical OCA moments."""
 
     intercept: float
@@ -50,7 +50,7 @@ def fit_ar_ols(
     risky_returns: pd.Series,
     risk_free_returns: pd.Series,
     order: int = AR_ORDER,
-) -> AR12Fit:
+) -> ARForecastFit:
     """Fit an AR(order) with an intercept by OLS and estimate in-sample moments.
 
     Lag columns are ordered [r(t-1), ..., r(t-order)]. The OCA correlation and
@@ -88,7 +88,7 @@ def fit_ar_ols(
     if not np.isfinite(rho) or abs(rho) >= 1.0:
         raise ValueError("Estimated forecast-return correlation must be finite and strictly inside (-1, 1).")
 
-    return AR12Fit(
+    return ARForecastFit(
         intercept=float(beta[0]),
         coefficients=np.asarray(beta[1:], dtype=float),
         mu_delta=float(np.mean(target - target_rf)),
@@ -104,7 +104,7 @@ def fit_ar_ols(
 
 
 def forecast_next_return(
-    fit: AR12Fit,
+    fit: ARForecastFit,
     trailing_returns: pd.Series | np.ndarray,
 ) -> float:
     """Forecast next-month total return from the latest AR lags."""
@@ -126,7 +126,7 @@ def trend_following_weight(forecast: float, rf_mean: float) -> float:
 
 def optimal_capital_weight(
     forecast: float,
-    fit: AR12Fit,
+    fit: ARForecastFit,
     theta: float = 1.0,
 ) -> float:
     """Paper Eq. (2.15); intentionally permits shorting and leverage."""
@@ -160,10 +160,10 @@ class _ZakamulinAR12Base(Algo):
             raise ValueError("AR order must be a positive integer.")
         self.order = order
         self.first_train_end = pd.Timestamp(first_train_end)
-        self.fit_by_year: dict[int, AR12Fit] = {}
+        self.fit_by_year: dict[int, ARForecastFit] = {}
         super().__init__(**kwargs)
 
-    def risky_weight(self, forecast: float, fit: AR12Fit) -> float:
+    def risky_weight(self, forecast: float, fit: ARForecastFit) -> float:
         raise NotImplementedError
 
     def weights(self, X: pd.DataFrame, min_history=None, log_progress=True) -> pd.DataFrame:
@@ -187,7 +187,7 @@ class _ZakamulinAR12Base(Algo):
         B = pd.DataFrame(0.0, index=X.index, columns=X.columns, dtype=float)
         B[CASH_COLUMN] = 1.0
         self.fit_by_year = {}
-        current_fit: AR12Fit | None = None
+        current_fit: ARForecastFit | None = None
 
         # X's first row is the initial price anchor (relative 1.0), not a return.
         for position in range(1, len(X)):
@@ -212,7 +212,7 @@ class _ZakamulinAR12Base(Algo):
 class ZakamulinAR12TrendFollowing(_ZakamulinAR12Base):
     """Paper's long-only binary AR(12) trend-following strategy."""
 
-    def risky_weight(self, forecast: float, fit: AR12Fit) -> float:
+    def risky_weight(self, forecast: float, fit: ARForecastFit) -> float:
         return trend_following_weight(forecast, fit.rf_mean)
 
 
@@ -225,7 +225,7 @@ class ZakamulinAR12OptimalCapitalAllocation(_ZakamulinAR12Base):
         self.theta = float(theta)
         super().__init__(**kwargs)
 
-    def risky_weight(self, forecast: float, fit: AR12Fit) -> float:
+    def risky_weight(self, forecast: float, fit: ARForecastFit) -> float:
         return optimal_capital_weight(forecast, fit, theta=self.theta)
 
 
@@ -243,6 +243,9 @@ def monthly_returns_to_prices(
         raise ValueError("Monthly return indexes must be unique datetimes.")
     if not risky.index.to_period("M").is_unique:
         raise ValueError("Monthly return indexes must contain one row per month.")
+    month_ends = risky.index.to_period("M").to_timestamp("M")
+    if not risky.index.equals(month_ends):
+        raise ValueError("Monthly returns must be labeled at calendar month-end.")
     if not np.isfinite(risky.to_numpy()).all() or not np.isfinite(rf.to_numpy()).all():
         raise ValueError("Monthly risky and RF returns must be complete and finite.")
     if (risky.to_numpy() <= -1.0).any() or (rf.to_numpy() <= -1.0).any():
