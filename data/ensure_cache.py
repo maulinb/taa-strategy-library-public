@@ -198,6 +198,10 @@ BUILDERS = {
     "schwert_monthly_private.parquet": "pull_schwert_monthly.py",
     "historical_us_rf_monthly.parquet": "pull_historical_us_rf.py",
     # --- SSRN 7116239: daily size/B-M quintiles and ten value-weighted industries ---
+    # --- SSRN 4282126: pinned December-2024 CRSP FIZ daily vintage ---
+    "french_4282126_size_vw_fiz_daily.parquet": "pull_french_4282126_fiz.py",
+    "french_4282126_size_ew_fiz_daily.parquet": "pull_french_4282126_fiz.py",
+    "french_4282126_rf_fiz_daily.parquet": "pull_french_4282126_fiz.py",
     "french_7116239_size_vw_daily.parquet": "pull_french_7116239_daily.py",
     "french_7116239_size_ew_daily.parquet": "pull_french_7116239_daily.py",
     "french_7116239_beme_vw_daily.parquet": "pull_french_7116239_daily.py",
