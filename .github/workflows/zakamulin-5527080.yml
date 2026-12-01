@@ -7,6 +7,7 @@ on:
     paths:
       - "research/sandbox/zakamulin_mv_vs_1n.py"
       - "data/pull_french_5527080_monthly.py"
+      - "data/pull_french_5527080_industry_capitalization.py"
       - "data/pull_french_softmax_monthly.py"
       - "data/ensure_cache.py"
       - "tests/test_zakamulin_mv_vs_1n.py"
