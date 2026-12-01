@@ -312,7 +312,6 @@ def pull_boe_uk_m4():
     _save(output, "boe_uk_m4.csv")
 
 
-
 def pull_move():
     try:
         import yfinance as yf
@@ -341,7 +340,15 @@ def main():
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args()
     os.makedirs(DATA_DIR, exist_ok=True)
-    expected = ("bis_cbta.csv", "world_bank.csv", "ecb_euro_area_m3.csv", "snb_swiss_m3.csv", "china_m2.csv", "boe_uk_m4.csv", "move.csv")
+    expected = (
+        "bis_cbta.csv",
+        "world_bank.csv",
+        "ecb_euro_area_m3.csv",
+        "snb_swiss_m3.csv",
+        "china_m2.csv",
+        "boe_uk_m4.csv",
+        "move.csv",
+    )
     if not args.force and all(os.path.exists(os.path.join(DATA_DIR, name)) for name in expected):
         print(f"Using cached Global Liquidity inputs in {DATA_DIR}")
         return
