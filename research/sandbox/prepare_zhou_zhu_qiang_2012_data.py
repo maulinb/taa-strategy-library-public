@@ -357,6 +357,11 @@ def build_panel(
     after = close_scaled.loc[close_scaled.index > SCHWERT_END]
     price = pd.concat([price, after]).sort_index()
     price = price[~price.index.duplicated(keep="last")].reindex(dates)
+    # The price series changes source at 1928-01-04. Keep that boundary
+    # explicit so the MA calculation restarts instead of blending Dow and
+    # S&P observations into a single moving-average window.
+    price_segment = pd.Series("sp", index=dates, name="PRICE_SEGMENT", dtype=object)
+    price_segment.loc[dates < SCHWERT_INDEX_SWITCH] = "dow"
 
     # Schwert total returns end on 1962-07-02. Thereafter, reconstruct daily
     # S&P total returns from ^GSPC price changes plus Shiller monthly dividends.
@@ -393,7 +398,15 @@ def build_panel(
         raise ValueError("Missing aligned market/RF returns on %d sessions; inspect source coverage." % missing)
     asset_tr = 100.0 * (1.0 + asset_returns).cumprod()
     rf_index = 100.0 * (1.0 + rf_returns).cumprod()
-    panel = pd.DataFrame({"ASSET_TR": asset_tr, "PRICE": price, "RF": rf_index}, index=dates)
+    panel = pd.DataFrame(
+        {
+            "ASSET_TR": asset_tr,
+            "PRICE": price,
+            "PRICE_SEGMENT": price_segment,
+            "RF": rf_index,
+        },
+        index=dates,
+    )
     if panel["PRICE"].notna().sum() < 1000:
         raise ValueError("Insufficient daily ex-dividend price history after splicing.")
     return panel
