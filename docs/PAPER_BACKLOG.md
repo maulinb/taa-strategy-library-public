@@ -63,6 +63,30 @@ rule specificity, or engine fit. Updated as new candidates surface.
 ### Eksi & Roy (2025), VRP spread
 - **Blocker:** Needs implied-vol data.
 
+## QUEUED TO BUILD — PRIORITY 1
+
+### Braga, Riso & Zoia (2026), "The theoretical properties of novel risk-based asset allocation strategies using portfolio volatility and kurtosis"
+
+- **Priority:** FIRST new algorithm family to investigate and implement.
+- **Publication:** International Review of Financial Analysis, vol. 109 (January 2026), article 104728. DOI: 10.1016/j.irfa.2025.104728.
+- **Foundational method:** Braga, Nava & Zoia (2023), "Kurtosis-based risk parity: methodology and portfolio effects", Quantitative Finance, 23(3), 453–469. DOI: 10.1080/14697688.2022.2145988.
+- **Why it is distinct:** It allocates against portfolio fourth-moment risk, rather than relying only on variance/volatility, conventional risk parity, or momentum signals. The 2026 paper extends the framework to convex mixtures of volatility and the fourth root of the portfolio fourth central moment, and develops a polynomial-goal-programming (PGP) interpretation and a modified PGP formulation.
+- **Candidate methods to reproduce from the papers:**
+  1. Minimum-kurtosis portfolio (minimize the fourth root of portfolio fourth central moment).
+  2. Kurtosis-based risk parity (equalize the Euler contributions to the fourth-moment risk measure).
+  3. Minimum mixed-risk portfolio, using the paper's volatility/kurtosis convex combination.
+  4. Mixed-risk-parity portfolio, using the same mixed risk measure.
+  5. Standard PGP and the paper's modified PGP formulation, where fully specified and numerically reproducible.
+  6. Volatility-only minimum-risk and risk-parity controls, plus equal-weight benchmark, to isolate the incremental effect of kurtosis.
+- **Evidence / reported design:** The 2026 study evaluates monthly and weekly equity-return datasets, including 60-month / 3-month-rebalance and 52-week / 4-week-rebalance designs. It reports a hierarchy in portfolio kurtosis from minimum kurtosis, through kurtosis-based risk parity, to equal weighting. Do not treat this hierarchy as a guaranteed return or drawdown improvement.
+- **Initial implementation plan:** Start with a standalone optimizer/helper and a small set of registered Algo modes. Use trailing-only return windows; estimate all moments using data available at each rebalance; apply weights only to the following period. Use long-only, fully invested, sum-to-one constraints as the baseline only where consistent with the paper; document any constraint or estimator deviation. Add numerical safeguards for unstable fourth-moment optimization, and test multiple initializations / solver convergence.
+- **Validation:** Reproduce the paper's stated monthly and weekly experimental designs as closely as available data permits. Compare against equal weight, minimum variance, conventional volatility risk parity, and the existing risk-allocation strategies in the library. Report CAGR, volatility, Sharpe, Sortino, Calmar, MaxDD, turnover, realized portfolio kurtosis, solver failures, and weight concentration. Include out-of-sample walk-forward tests and stress-period diagnostics.
+- **Transaction costs:** Default to zero in the library baseline, consistent with the project convention; add explicit cost sensitivity separately if the paper or comparison requires it.
+- **Duplicate check:** Preliminary repository code search for "kurtosis", "fourth moment", and "polynomial goal programming" did not surface a matching implementation. This is not yet a definitive duplicate audit; before coding, inspect all risk-parity / higher-moment optimizer modules and registries.
+- **Risks / open questions:** Fourth-moment estimates are noisy and highly sensitive to outliers and window length. Optimization may be non-convex or numerically unstable. The paper's exact constraints, scaling, solver settings, and all lambda values must be extracted from the full text before claiming paper-faithful replication. If unavailable, do not invent them; implement only fully specified variants and label assumptions.
+- **Source:** [2026 article](https://doi.org/10.1016/j.irfa.2025.104728); [2023 kurtosis risk-parity paper](https://doi.org/10.1080/14697688.2022.2145988); [2023 empirical comparison](https://doi.org/10.1016/j.frl.2023.103797).
+- **Status:** QUEUED — research/spec extraction and duplicate audit first; no implementation or performance claim yet.
+
 ## QUEUED TO BUILD (machinery ready)
 
 ### Grobys (2011), "The less likely the better" (JAFB) — BUILT
