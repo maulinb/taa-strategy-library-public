@@ -1,7 +1,9 @@
 import numpy as np
 import pandas as pd
+import pytest
 
 import research.sandbox.sandbox_strategy_kurtosisallocation as brz
+from research.sandbox.sandbox_strategy_kurtosisallocation import BragaRisoZoiaAllocation
 
 
 def test_monthly_walk_forward_uses_trailing_60_and_rebalances_every_three():
@@ -58,3 +60,29 @@ def test_walk_forward_rejects_missing_or_invalid_panels():
         pass
     else:
         raise AssertionError("missing returns should be rejected")
+
+
+def test_algoresult_applies_close_signal_to_next_month_and_defaults_to_zero_fee(monkeypatch):
+    dates = pd.date_range('2000-01-31', periods=62, freq='ME')
+    monthly_returns = np.tile([0.01, 0.02], (61, 1))
+    prices = pd.DataFrame(
+        100.0 * np.vstack([np.ones(2), np.cumprod(1.0 + monthly_returns, axis=0)]),
+        index=dates, columns=['a', 'b'],
+    )
+    monkeypatch.setattr(brz, '_optimize', lambda window, method, lam: np.array([0.7, 0.3]))
+    result = BragaRisoZoiaAllocation(method='mixed_rp').run(prices)
+    assert result.B.iloc[59].to_numpy() == pytest.approx([0.7, 0.3])
+    assert result.r.iloc[60] == pytest.approx(0.7 * 1.01 + 0.3 * 1.02)
+    assert result.fee.eq(0.0).all()
+
+
+def test_algo_adapter_supports_explicit_fee_sensitivity(monkeypatch):
+    dates = pd.date_range('2000-01-31', periods=62, freq='ME')
+    monthly_returns = np.tile([0.01, 0.02], (61, 1))
+    prices = pd.DataFrame(
+        100.0 * np.vstack([np.ones(2), np.cumprod(1.0 + monthly_returns, axis=0)]),
+        index=dates, columns=['a', 'b'],
+    )
+    monkeypatch.setattr(brz, '_optimize', lambda window, method, lam: np.array([0.7, 0.3]))
+    result = BragaRisoZoiaAllocation(method='mixed_rp', cost_bps=10.0).run(prices)
+    assert result.fee.eq(0.001).all()
