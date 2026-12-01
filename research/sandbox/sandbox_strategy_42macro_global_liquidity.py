@@ -84,8 +84,7 @@ def _annual_world_bank_components(world_bank, euro_area_m3=None):
         ecb = ecb.dropna(subset=["date", "m3_eur_mn", "usd_per_eur"])
         ecb = ecb[ecb["date"].dt.month == 12].sort_values("date")
         ecb_annual = {
-            int(row.date.year): float(row.m3_eur_mn * row.usd_per_eur / 1000.0)
-            for row in ecb.itertuples(index=False)
+            int(row.date.year): float(row.m3_eur_mn * row.usd_per_eur / 1000.0) for row in ecb.itertuples(index=False)
         }
     rows = []
     for year, group in panel.groupby("year"):
@@ -113,7 +112,13 @@ def _annual_world_bank_components(world_bank, euro_area_m3=None):
             emu_broad = float(euro_money["broad_money_usd_bn"].sum())
             emu_broad_source = f"member_sum_{euro_money_count}"
         elif pd.notna(emu_broad):
-            emu_broad_source = "ECB_M3_USD" if int(year) in ecb_annual and (emu.empty or pd.isna(emu["broad_money_usd_bn"].iloc[-1])) else ("EMU_aggregate" if not emu.empty and pd.notna(emu["broad_money_usd_bn"].iloc[-1]) else "ECB_M3_USD")
+            emu_broad_source = (
+                "ECB_M3_USD"
+                if int(year) in ecb_annual and (emu.empty or pd.isna(emu["broad_money_usd_bn"].iloc[-1]))
+                else (
+                    "EMU_aggregate" if not emu.empty and pd.notna(emu["broad_money_usd_bn"].iloc[-1]) else "ECB_M3_USD"
+                )
+            )
         else:
             emu_broad_source = "missing"
         if pd.isna(emu_fx) and euro_fx_count >= 15:
