@@ -67,7 +67,7 @@ rule specificity, or engine fit. Updated as new candidates surface.
 
 ### Braga, Riso & Zoia (2026), "The theoretical properties of novel risk-based asset allocation strategies using portfolio volatility and kurtosis"
 
-- **Priority:** FIRST new algorithm family. **IN PROGRESS:** minimum-risk, risk-parity, mixed-risk, and standard PGP optimizer primitives are committed in `research/sandbox/kurtosis_allocation.py`; six numerical tests are wired into CI. This is not yet a registered strategy or paper replication.
+- **Priority:** FIRST new algorithm family. **IN PROGRESS:** minimum-risk, risk-parity, mixed-risk, standard PGP optimizer primitives, and a research-only monthly/weekly walk-forward `Algo` adapter are committed. The adapter implements 60-month/3-month and 52-week/4-week trailing-only schedules and zero-cost default; it is not registered for production and no paper replication is claimed. Numerical and walk-forward timing tests are wired into CI; latest run is pending.
 - **Publication:** International Review of Financial Analysis, vol. 109 (January 2026), article 104728. DOI: 10.1016/j.irfa.2025.104728.
 - **Foundational method:** Braga, Nava & Zoia (2023), "Kurtosis-based risk parity: methodology and portfolio effects", Quantitative Finance, 23(3), 453–469. DOI: 10.1080/14697688.2022.2145988.
 - **Why it is distinct:** It allocates against portfolio fourth-moment risk, rather than relying only on variance/volatility, conventional risk parity, or momentum signals. The 2026 paper extends the framework to convex mixtures of volatility and the fourth root of the portfolio fourth central moment, and develops a polynomial-goal-programming (PGP) interpretation and a modified PGP formulation.
