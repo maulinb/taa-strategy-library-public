@@ -1,0 +1,79 @@
+# Zakamulin remaining-paper validation status — 2026-11-30
+
+This note records the latest main-branch empirical validations for the four priority papers. These are research/sandbox replications and extensions, not production strategy promotions. Transaction costs are zero by default unless a paper-specific sensitivity grid is explicitly being reported.
+
+## 6792618 — Industry Rotation Using Market-State Similarity
+
+**Status:** Full-text rule implemented and OOS validation run; retain as research-only pending an independent timing/universe audit.
+
+- OOS: January 1990–December 2025.
+- Paper-style 30-industry long/short: CAGR **12.61%**, excess Sharpe **0.82**, volatility **12.16%**, MaxDD **−23.75%**.
+- 48-industry robustness: CAGR **12.50%**, excess Sharpe **0.84**, volatility **11.68%**, MaxDD **−18.97%**.
+- Long-only extensions are separately labeled and are not the paper's long/short rule.
+- Workflow: [46550331167](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46550331167), successful full-text validation job.
+- Interpretation: strong risk-adjusted historical result, but not evidence of forward performance. Keep the 30-industry paper rule distinct from the 48-industry robustness and the long-only variants.
+
+## 6376479 — Rethinking Trend Following: Optimal Regime-Dependent Allocation
+
+**Status:** Full-text implementation and multi-dataset replication run; remaining differences from the paper are explicitly documented. No production promotion.
+
+- The expanded 18-dataset replication covers **476 portfolios/assets**. Aggregate total-volatility Sharpe results:
+  - 2-state TSM: **0.2128** vs paper **0.208**.
+  - 2-state OPT: **0.5417** vs paper **0.506**.
+  - 4-state DSM: **0.5228** vs paper **0.496**.
+  - 4-state OPT: **0.6573** vs paper **0.628**.
+- Per-asset-average Sharpe values are lower than the aggregate total-volatility Sharpe values; do not conflate the two aggregation conventions.
+- U.S. market fixed-training OOS runs extend through December 2025. At the 1968 training cutoff, the two-state OPT Sharpe is **0.5583** vs paper **0.559**, and the four-state OPT Sharpe is **0.6242** vs paper **0.625**. The trailing-12-month arithmetic-sum convention is the closest match to the paper's reported calibration.
+- The 48-industry extension trained through 1968 and evaluated 1969–2025 has CAGR **10.39%**, Sharpe **0.50**, MaxDD **−27.70%**, versus a matched passive equal-weight benchmark CAGR **10.75%**, Sharpe **0.43**, MaxDD **−52.70%**. This is an extension, not the paper's primary result.
+- Workflows: [46550331324](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46550331324) (18 datasets) and [46550331218](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46550331218) (U.S. market/cost and convention audit), both successful.
+- Interpretation: close calibration on the fixed-training U.S. benchmark; the 18-dataset aggregates are modestly above paper Sharpe values. Retain the documented aggregation and universe caveats.
+
+## 6910478 — Does Momentum Time Risk Rather Than Returns?
+
+**Status:** Full-text log-GARCH-X volatility-timing implementation and OOS run completed; research-only.
+
+- OOS: January 1995–December 2025.
+- Buy-and-hold: CAGR **11.21%**, excess Sharpe **0.611**, MaxDD **−50.14%**.
+- Long-only momentum: CAGR **11.22%**, excess Sharpe **0.735**, MaxDD **−20.06%**.
+- Log-GARCH-X volatility timing: CAGR **9.54%**, excess Sharpe **0.759**, MaxDD **−17.33%**.
+- Long-short momentum: CAGR **10.23%**, excess Sharpe **0.552**, MaxDD **−38.79%**.
+- Workflow: [46550331167](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46550331167), successful full-text validation job.
+- Interpretation: volatility timing improves risk-adjusted performance and drawdown versus the buy-and-hold/long-only comparisons in this run, but it reduces CAGR. Keep the volatility forecast and exposure rule separate from the underlying momentum signal.
+
+## 7318318 — Rethinking Time-Series Momentum in Equity Portfolios
+
+**Status:** Ten-dataset paper replication and cost sensitivity completed; research-only.
+
+- OOS: January 1990–December 2025; ten characteristic-sorted datasets.
+- Equal-weighted average across datasets, zero costs:
+  - Market-signal long-only: CAGR **11.05%**, Sharpe **0.669**, MaxDD **−31.40%**.
+  - Own-signal long-only: CAGR **9.44%**, Sharpe **0.630**, MaxDD **−21.98%**.
+  - Market-signal long-only plus volatility timing: CAGR **7.99%**, Sharpe **0.657**, MaxDD **−19.95%**.
+  - Own-signal long-only plus volatility timing: CAGR **7.21%**, Sharpe **0.626**, MaxDD **−14.53%**.
+- A 0–50 bp one-way cost grid was run across ten datasets, five subperiods, and ten strategy modes (2,500 rows). At 50 bp, market-signal long-only averages CAGR **10.64%**, Sharpe **0.640**, MaxDD **−32.47%**; own-signal long-only averages CAGR **8.79%**, Sharpe **0.576**, MaxDD **−23.16%**. Cost effects are monotone in the expected direction across the tested grid.
+- Workflow: [46550331176](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46550331176), successful ten-dataset replication and cost-grid job.
+- Interpretation: common market signals and long-only positioning outperform own-signal and long-short alternatives on average Sharpe in this sample. Volatility timing reduces drawdown but does not improve average Sharpe or CAGR for the market-signal long-only baseline.
+
+## 4282126 — Optimal Trend-Following With Transaction Costs
+
+**Status:** Theoretical implementation and empirical diagnostics exist, but the empirical input series does not yet match the paper's Table 1 moments. Do not report the current headline backtest as a paper replication.
+
+The original run used the current French daily size portfolio series. It did not reproduce the paper's small-stock return moments. The official French library explains that CRSP FIZ was discontinued after the December-2024 release and CIZ was used from January 2025 onward. A separate December-2024 FIZ builder has now been added, with distinct VW, EW, and RF caches; the backtest compares FIZ and current vintages rather than silently mixing them.
+
+- Official archive: `https://mba.tuck.dartmouth.edu/pages/faculty/Ken.French/ftp_202412/`
+- Builder: `data/pull_french_4282126_fiz.py`
+- New validation workflow: [46556014433](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46556014433) (pending at the time of this note).
+- Next gate: inspect the FIZ-vintage Table 1 moments and only then interpret empirical SMA/cost results. If FIZ still fails, investigate the original data vintage/series definition; do not substitute a proxy to force a match.
+
+## Next paper — 3997837
+
+**A Regime-Switching Model of Stock Returns with Momentum and Mean Reversion** is a theoretical model/calibration paper, not a standalone portfolio strategy. The full text has now been extracted and reviewed. Its key implementable object is an expanded-state Markov model (ESMSM) in which bull and bear macro-states each consist of (q) sequential Markov substates, producing negative-binomial state durations. The paper's empirical calibration selects (q=4) for both bull and bear durations and compares model-implied monthly-return ACF and overlapping multi-month first-order autocorrelation against S&P Composite and DJIA histories.
+
+Next implementation should be a transparent research model with:
+1. exact expanded-state transition matrix and macro-state transition probabilities;
+2. stationary distribution, macro-state duration PMFs, and ACF/AC1 calculations;
+3. NB(q) duration MLE for integer (q=1,ldots,6);
+4. Pagan–Sossounov turning-point chronology and robust autocorrelation diagnostics;
+5. a clear separation between model calibration and any investable trend strategy.
+
+Do not invent an ETF/portfolio CAGR for this paper. The model's contribution is an explanation/calibration of momentum and medium-term mean reversion, not a published trading rule.
