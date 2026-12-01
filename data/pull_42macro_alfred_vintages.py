@@ -25,7 +25,10 @@ import pandas as pd
 HERE = Path(__file__).resolve().parent
 OUTPUT = HERE / "42macro_alfred_vintages.parquet"
 API_URL = "https://api.stlouisfed.org/fred/series/observations"
-SERIES = ("INDPRO", "CPIAUCSL")
+SERIES = ("GDPC1", "CPIAUCSL")
+PERIOD_FREQUENCY = {"GDPC1": "Q", "CPIAUCSL": "M"}
+PERIODS_PER_YEAR = {"GDPC1": 4, "CPIAUCSL": 12}
+DELTA_PERIODS = {"GDPC1": 1, "CPIAUCSL": 3}
 
 
 def parse_observations(payload: str | bytes, series_id: str) -> pd.DataFrame:
@@ -113,9 +116,10 @@ def build_asof_macro_panel(
     """Reconstruct monthly growth/inflation quadrants using only vintage-known data.
 
     For each decision date, choose each observation's value whose ALFRED
-    real-time period contains that date. Then compute the latest available
-    12-month growth rate and its 3-month change. No fixed release lag or
-    current-vintage backfill is used.
+    real-time period contains that date. GDP is quarterly (4-quarter growth,
+    change versus the prior quarter); CPI is monthly (12-month growth, change
+    versus three months prior). No fixed release lag or current-vintage
+    backfill is used.
     """
     required = {
         "series_id", "observation_date", "value", "realtime_start", "realtime_end"
@@ -147,21 +151,26 @@ def build_asof_macro_panel(
             )
             sub = sub.drop_duplicates("observation_date", keep="last")
             values = sub.set_index("observation_date")["value"].dropna().sort_index()
-            values.index = values.index.to_period("M")
+            frequency = PERIOD_FREQUENCY[series_id]
+            periods_per_year = PERIODS_PER_YEAR[series_id]
+            delta_periods = DELTA_PERIODS[series_id]
+            values.index = values.index.to_period(frequency)
             values = values[~values.index.duplicated(keep="last")]
             if values.empty:
                 series_values[series_id] = None
                 observation_dates[series_id] = None
                 continue
-            full_months = pd.period_range(values.index.min(), values.index.max(), freq="M")
-            values = values.reindex(full_months)
-            if len(values) < 16:
+            full_periods = pd.period_range(
+                values.index.min(), values.index.max(), freq=frequency
+            )
+            values = values.reindex(full_periods)
+            if len(values) < periods_per_year + delta_periods + 1:
                 series_values[series_id] = None
                 observation_dates[series_id] = None
                 continue
-            yoy = values.pct_change(12, fill_method=None)
+            yoy = values.pct_change(periods_per_year, fill_method=None)
             latest_period = values.last_valid_index()
-            prior_period = latest_period - 3
+            prior_period = latest_period - delta_periods
             if latest_period not in yoy.index or prior_period not in yoy.index:
                 series_values[series_id] = None
                 observation_dates[series_id] = (
