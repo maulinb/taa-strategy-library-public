@@ -89,9 +89,9 @@ Sources and construction:
 - **Robert Shiller monthly data** (https://www.econ.yale.edu/~shiller/data/ie_data.xls): monthly annualized dividend points, used to accrue dividends across each month's observed trading sessions after 1962.
 - **Yahoo Finance `^GSPC`**: daily S&P price-index closes after 1962-07-02. Raw Yahoo data remain local and are not committed.
 
-The builder creates three distinct fields: `ASSET_TR` (dividend-inclusive portfolio total-return index), `PRICE` (ex-dividend signal index), and `RF` (risk-free total-return index). The strategy code now accepts a separate `price_col`, so dividends do not leak into the MA signal. It also permits gaps in the signal-price series without dropping otherwise valid portfolio-return observations.
+The builder now creates `ASSET_TR` (dividend-inclusive portfolio total-return index), `PRICE` (ex-dividend signal index), `PRICE_SEGMENT` (Dow or S&P price-source regime), `RF` (risk-free total-return index), and `FRENCH_MKT_TR` (a separately labelled broad-CRSP comparison index). The strategy code accepts a separate `price_col`, so dividends do not leak into the MA signal.
 
-**Important limitations:** this is a best-available public-data proxy, not a CRSP-identical reproduction. The pre-1928 signal and equity-return history uses the Dow composite because that is the early portion of Schwert's daily series; the series switches to the S&P composite in 1928. A 200-session signal warm-up is imposed after that index-family switch. From July 1962 onward, daily dividends are reconstructed from Shiller's monthly dividend series and spread across that month's trading sessions. The daily RF series starts 1926-07-01, so the generated sample starts July 1926 rather than January 1926. These choices are explicit and must remain visible in every result table. The paper's exact S&P500/CRSP historical data source still requires licensed source verification if exact replication is the objective.
+**Important limitations:** this is a best-available public-data proxy, not a CRSP-identical reproduction. Schwert's early daily series uses the Dow composite through 1928-01-03 and the S&P composite from 1928-01-04 through 1962-07-02. The MA now restarts at that source boundary using `PRICE_SEGMENT`; the previous artificial 199-session blank plus a second full lookback has been removed. From July 1962 onward, the proxy combines Yahoo `^GSPC` ex-dividend closes with daily dividend accrual approximated from Shiller's monthly dividend series. The market-return panel now begins in January 1926, but the French daily RF series begins 1926-07-01, so the GMA excess-return backtest still begins in July 1926; the Table 2 unconditional market-return sample uses the full January 1926 market panel. The exact S&P 500/CRSP historical source remains unverified and likely requires licensed CRSP index data.
 
 The builder does not upload or commit the raw source files or the derived panel. The Schwert file's author explicitly says not to pass the data to others; users must download it directly from the source for their own permitted academic research.
 
@@ -290,26 +290,36 @@ The publisher-hosted primary article explicitly states that leverage and short s
 
 The paper further specifies full-sample long-term moments, rolling GARCH(1,1) conditional variance, ex-dividend prices for MA signals, and dividend-inclusive strategy returns. Since 756/1,260/1,890-session GARCH windows all retain the same boundary solution, the next audit is the independent Table 2 conditional market-return statistics and the precise daily risk-free/dividend/price alignment. Table 1 remains not replicated; this stays sandbox-only.
 
-### 2026-11-30 Table 2 proxy audit and volatility-method replacement
+### 2026-11-30 historical data-source investigation and corrected proxy audit
 
-The Table 2 diagnostic was run in GitHub Actions workflow [46450268165](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46450268165). The data-rebuild and proxy-backtest jobs completed successfully, including the Table 2 calculation and GARCH-window sensitivity audit. The focused-test job on that run failed two assertions because its test expectations still used the unlagged signal partition; 29 other tests passed. The test expectations have since been corrected on `main` to pair each return with the prior-close signal. Do not treat the earlier run as an all-green test run; a post-correction rerun is still required.
+The detailed source investigation is recorded in [`docs/research/zhou_zhu_qiang_2012_data_source_audit_2026-11-30.md`](zhou_zhu_qiang_2012_data_source_audit_2026-11-30.md). Key conclusions:
 
-Table 2 proxy results (annualized mean and standard deviation in %, daily skew and ordinary kurtosis):
+- Schwert's daily series is Dow Jones Composite through 1928-01-03 and S&P Composite from 1928-01-04 through 1962-07-02; it is not one continuous S&P 500 series.
+- Shiller's monthly dividends are interpolated from S&P four-quarter totals. Spreading these annualized monthly dividends evenly across daily sessions is an approximation, not exact daily cash dividends.
+- The French daily factor series starts 1926-07-01 and its market return is the broad CRSP universe, not S&P 500. `FRENCH_MKT_TR` is kept as a comparison only.
+- The historical market panel now spans 1926-01-02 to 2011-03-31 (22,590 rows). It contains 601 Dow-segment price observations and 21,989 S&P-segment observations. RF and French market series have 149 missing observations before 1926-07-01. The strategy's RF-dependent GMA sample therefore still begins in July 1926.
+- The Table 2 unconditional row is calculated over the full market-return sample, independently of signal warm-up. Buy/sell returns remain paired to the prior-close signal. The paper defines log excess returns in Section 2, but Table 2's note does not explicitly state simple versus log; the diagnostic uses gross log total returns as the primary reading and checks simple-return sensitivity separately.
+
+**Corrected Table 2 diagnostic** (gross log total returns; annualized mean/std in %, daily skew and ordinary kurtosis):
 
 | MA lag | State | Proxy mean | Paper mean | Proxy std | Paper std | Proxy skew | Paper skew | Proxy kurtosis | Paper kurtosis |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| 20 | Buy | 15.63 | 8.29 | 14.75 | 14.70 | 0.046 | -0.12 | 13.93 | 13.46 |
-| 20 | Sell | 2.82 | 8.44 | 22.31 | 22.23 | -0.080 | 0.04 | 18.69 | 18.06 |
-| 20 | All | 10.32 | 8.33 | 18.27 | 18.19 | -0.073 | -0.01 | 20.70 | 20.01 |
-| 200 | Buy | 14.18 | 12.27 | 14.29 | 14.27 | -0.231 | -0.27 | 15.06 | 15.28 |
-| 200 | Sell | 2.48 | 0.72 | 24.12 | 24.09 | 0.042 | 0.13 | 16.35 | 15.59 |
-| 200 | All | 10.09 | 8.33 | 18.34 | 18.19 | -0.069 | -0.01 | 20.70 | 20.01 |
-| 250 | Buy | 13.92 | 11.36 | 14.28 | 14.55 | -0.262 | -0.99 | 14.92 | 27.66 |
-| 250 | Sell | 2.43 | 2.31 | 24.38 | 24.01 | 0.058 | 0.46 | 16.16 | 12.60 |
-| 250 | All | 10.00 | 8.33 | 18.36 | 18.19 | -0.065 | -0.01 | 20.71 | 20.01 |
+| 20 | Buy | 14.79 | 8.29 | 14.70 | 14.70 | -0.14 | -0.12 | 13.90 | 13.46 |
+| 20 | Sell | 0.32 | 8.44 | 22.29 | 22.23 | -0.47 | 0.04 | 20.56 | 18.06 |
+| 20 | All | 8.76 | 8.33 | 18.22 | 18.19 | -0.43 | -0.01 | 22.50 | 20.01 |
+| 200 | Buy | 13.31 | 12.27 | 14.29 | 14.27 | -0.42 | -0.27 | 14.80 | 15.28 |
+| 200 | Sell | -0.35 | 0.72 | 24.14 | 24.09 | -0.33 | 0.13 | 18.07 | 15.59 |
+| 200 | All | 8.76 | 8.33 | 18.22 | 18.19 | -0.43 | -0.01 | 22.50 | 20.01 |
+| 250 | Buy | 13.25 | 11.36 | 14.29 | 14.55 | -0.46 | -0.99 | 14.66 | 27.66 |
+| 250 | Sell | -0.54 | 2.31 | 24.41 | 24.01 | -0.31 | 0.46 | 17.85 | 12.60 |
+| 250 | All | 8.76 | 8.33 | 18.22 | 18.19 | -0.43 | -0.01 | 22.50 | 20.01 |
 
-Interpretation: the proxy reproduces volatility closely, especially for the 200-day buy/sell partitions, but conditional means and higher moments differ materially for several lags. This is evidence of a remaining historical-input / dividend / price-splice mismatch, not a reason to alter the signal lag or relax the allocation constraint. The 200-day state means have the expected direction (buy > sell), but differ from the paper's magnitudes. The 20-day buy/sell mean pattern is especially far from the published table. Keep Table 1 labelled **not replicated**.
+The simple-return unconditional sensitivity is 10.42% mean, 18.20% std, -0.07 skew and 20.70 kurtosis, versus the paper's 8.33%, 18.19%, -0.01 and 20.01. The gross-log interpretation is closer on mean; both have similar volatility. Neither fully reproduces the higher moments. The 200-day conditional standard deviations closely match, but the 20-day conditional means remain far from the paper.
 
-**Volatility-method replacement recorded:** the paper-style full-sample Table 1 path now estimates rolling GARCH(1,1) conditional variance and passes it into the general GMA conditional-moment equations; this replaces the interim constant-variance shortcut for paper-faithful reconstruction. The constant-volatility estimator remains available only as an explicitly labelled diagnostic/control. The causal/tradable path is separate and must use `volatility_method="garch11"`; it estimates parameters from data strictly before each forecast date. GARCH window/refit cadence (currently 1,260 sessions / 21-session refits) remains an implementation choice, not a parameter specified by the paper.
+**Updated Table 1 result:** the 200-day / gamma=4 constrained GMA still collapses to pure MA across GARCH windows of 756, 1,260 and 1,890 sessions. The unconstrained coefficients are approximately xi_fix=-0.153 to -0.156 and xi_mv=1.239 to 1.246, so the source-supported [0,1] state-weight bounds produce sell=0 / buy=1. The reconstructed 200-day pure-MA/GMA result is 10.44% mean, 11.47% std, 0.626 Sharpe and -42.02% MaxDD; the paper's pure-MA target is 10.16%, 11.58%, 0.70 and -40.85%. The 20-day pure-MA mean is 10.66% versus the paper's 6.94%, a materially larger mismatch.
 
-The replacement does **not** resolve the Table 1 boundary collapse: at L=200 / gamma=4, all three GARCH windows still produce sell=0 / buy=1, identical GMA and pure-MA results (10.1701% annualized mean, 11.3736% volatility, 0.6075 Sharpe, -42.0216% MaxDD). The constrained optimizer remains source-supported and unchanged. Next work should trace the 1926–2011 proxy inputs (Dow/S&P splice, reconstructed dividends, daily RF alignment, and exact sample start) against the primary paper. No production promotion.
+**Volatility-method replacement retained:** the paper-style full-sample path uses rolling GARCH(1,1) conditional variance in the general GMA moment equations, replacing the interim constant-variance shortcut. Constant volatility remains a labelled diagnostic/control. The causal/tradable path uses `volatility_method="garch11"` with strictly prior observations. The 756/1,260/1,890-session windows and 21-session refit cadence are implementation sensitivity choices, not parameters specified by the paper.
+
+Focused tests passed (33 tests) on workflow [46566066516](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46566066516), and the proxy-data rebuild passed. The earlier proxy-backtest and rolling-GARCH sensitivity jobs completed successfully on [46565746211](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46565746211); the repeat backtest on the corrected test commit was still running at the time of this update.
+
+**Disposition:** keep this in `research/sandbox/`. Do not promote as a paper-exact S&P 500 replication until the licensed daily CRSP S&P 500 price and total-return series, and a documented Jan–Jun 1926 daily T-bill RF series, are reconciled.
