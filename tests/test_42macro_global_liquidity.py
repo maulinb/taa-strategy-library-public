@@ -180,6 +180,42 @@ def test_ecb_m3_fills_missing_euro_area_world_bank_broad_money():
     assert row["euro_area_broad_money_source"] == "ECB_M3_USD"
 
 
+
+def test_snb_m3_fills_missing_swiss_world_bank_broad_money():
+    cbta, world_bank, move = make_inputs(2024, 2025)
+    world_bank = world_bank[
+        ~(
+            world_bank["iso3"].eq("CHE")
+            & world_bank["indicator"].eq("FM.LBL.BMNY.GD.ZS")
+            & world_bank["year"].eq(2025)
+        )
+    ]
+    world_bank = pd.concat(
+        [
+            world_bank,
+            pd.DataFrame(
+                [{"iso3": "CHE", "indicator": "PA.NUS.FCRF", "year": 2025, "value": 0.9}]
+            ),
+        ],
+        ignore_index=True,
+    )
+    swiss_m3 = pd.DataFrame([{"date": "2025-12-01", "m3_chf_mn": 1_200_000.0}])
+    panel = build_global_liquidity_proxy(cbta, world_bank, move, swiss_m3=swiss_m3)
+    row = panel.loc[panel["year"] == 2025].iloc[0]
+    swiss_m3_usd_bn = 1_200_000.0 / 0.9 / 1000.0
+    other_direct_broad_money = sum(
+        1e12 * 1.05 * (80.0 + i) / 100.0 / 1e9 for i in range(4)
+    )
+    euro_area_broad_money = 20 * 5e10 * 1.05 * 80.0 / 100.0 / 1e9
+    assert np.isclose(
+        row["global_broad_money_usd_bn"],
+        other_direct_broad_money + swiss_m3_usd_bn + euro_area_broad_money,
+    )
+    assert row["switzerland_broad_money_source"] == "SNB_M3_USD"
+    assert row["wdi_broad_money_coverage"] == 6
+
+
+
 def test_g6_complete_coverage_is_required_for_each_component():
     cbta, world_bank, move = make_inputs(2024, 2025)
     cbta = cbta[~((cbta["iso2"] == "CH") & (cbta["period"] == "2025-Q4"))]
