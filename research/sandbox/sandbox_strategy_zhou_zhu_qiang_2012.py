@@ -39,6 +39,8 @@ def validate_panel(panel: pd.DataFrame, asset_col: str = "SPY", price_col: str |
     required = [asset_col, "RF"]
     if price_col and price_col not in required:
         required.append(price_col)
+    if price_col and "PRICE_SEGMENT" in panel.columns:
+        required.append("PRICE_SEGMENT")
     missing = [c for c in required if c not in panel.columns]
     if missing:
         raise ValueError("Panel missing columns: %s" % missing)
@@ -58,12 +60,24 @@ def validate_panel(panel: pd.DataFrame, asset_col: str = "SPY", price_col: str |
     return out
 
 
-def arithmetic_ma_signal(prices: pd.Series, lookback: int = 200) -> pd.Series:
-    """Binary close-t signal: ex-dividend close above its L-day arithmetic MA."""
+def arithmetic_ma_signal(
+    prices: pd.Series,
+    lookback: int = 200,
+    segment: pd.Series | None = None,
+) -> pd.Series:
+    """Binary close-t signal, optionally restarting its MA at source boundaries."""
     if not isinstance(lookback, int) or lookback < 2:
         raise ValueError("lookback must be an integer >= 2.")
     p = pd.to_numeric(prices, errors="coerce")
-    ma = p.rolling(lookback, min_periods=lookback).mean()
+    if segment is None:
+        ma = p.rolling(lookback, min_periods=lookback).mean()
+    else:
+        groups = pd.Series(segment, index=p.index).reindex(p.index)
+        if groups.isna().any():
+            raise ValueError("PRICE_SEGMENT must be non-missing wherever signal prices exist.")
+        ma = p.groupby(groups, sort=False, group_keys=False).transform(
+            lambda values: values.rolling(lookback, min_periods=lookback).mean()
+        )
     return (p > ma).astype(float).where(ma.notna()).rename("ma_signal")
 
 
@@ -422,7 +436,11 @@ def full_sample_gma_weights(
         raise ValueError("gamma must be positive and finite.")
     data = validate_panel(panel, asset_col, price_col)
     signal_prices = data[price_col] if price_col else data[asset_col]
-    signal = arithmetic_ma_signal(signal_prices, lookback)
+    signal = arithmetic_ma_signal(
+        signal_prices,
+        lookback,
+        segment=data["PRICE_SEGMENT"] if "PRICE_SEGMENT" in data.columns else None,
+    )
     excess = log_excess_returns(data[asset_col], data["RF"])
     coeff = estimate_full_sample_gma_coefficients(excess, signal, conditional_variance=conditional_variance)
     if constrain:
@@ -460,7 +478,11 @@ def full_sample_paper_backtest(
     )
     rows: list[dict[str, float | str]] = []
     for lookback in lookbacks:
-        signal = arithmetic_ma_signal(data["PRICE"], lookback)
+        signal = arithmetic_ma_signal(
+            data["PRICE"],
+            lookback,
+            segment=data["PRICE_SEGMENT"] if "PRICE_SEGMENT" in data.columns else None,
+        )
         coeff = estimate_full_sample_gma_coefficients(excess, signal, conditional_variance=h)
         for gamma in gammas:
             fixed_weight = float(np.clip(coeff["fixed_weight_unit_gamma"] / gamma, 0.0, 1.0))
@@ -548,7 +570,11 @@ def gma_weights(
         raise ValueError("gamma must be positive and finite.")
     data = validate_panel(panel, asset_col, price_col)
     signal_prices = data[price_col] if price_col else data[asset_col]
-    signal = arithmetic_ma_signal(signal_prices, lookback)
+    signal = arithmetic_ma_signal(
+        signal_prices,
+        lookback,
+        segment=data["PRICE_SEGMENT"] if "PRICE_SEGMENT" in data.columns else None,
+    )
     excess = log_excess_returns(data[asset_col], data["RF"])
     if volatility_method == "constant":
         coeff = estimate_constant_vol_coefficients(excess, signal, min_observations=min_observations).reindex(
@@ -757,7 +783,11 @@ def main() -> None:
     garch_returns = (garch_result.r - 1.0).rename("gma_garch_return")
     rf_returns = panel["RF"].pct_change()
     asset_returns = panel["ASSET_TR"].pct_change()
-    ma_signal = arithmetic_ma_signal(panel["PRICE"], lookback=200).shift(1).fillna(0.0)
+    ma_signal = arithmetic_ma_signal(
+        panel["PRICE"],
+        lookback=200,
+        segment=panel["PRICE_SEGMENT"] if "PRICE_SEGMENT" in panel.columns else None,
+    ).shift(1).fillna(0.0)
     ma_returns = (ma_signal * asset_returns + (1.0 - ma_signal) * rf_returns).rename("ma200_return")
     comparisons = {
         "GMA constant-vol": performance(total_returns, risk_free_returns=rf_returns),
