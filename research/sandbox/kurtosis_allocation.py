@@ -7,8 +7,9 @@ loading, or transaction costs are handled here (costs default to zero).
 
 Definitions: m4(w)=E[((r-E[r])@w)^4], q4=m4**(1/4),
 sigma=sqrt(w'Cov(r)w), and Rmix=lambda*sigma+(1-lambda)*q4.
-Euler contributions are w_i*dR/dw_i.  The standard and modified PGP
-variants are deliberately deferred pending a notation audit of the paper.
+Euler contributions are w_i*dR/dw_i.  Standard PGP is implemented from
+the paper equation; modified risk-parity PGP remains deferred pending a
+notation audit of its component-risk definitions.
 """
 from __future__ import annotations
 import numpy as np
