@@ -60,7 +60,6 @@ class TestZhou2012Table2Diagnostics(unittest.TestCase):
         with self.assertRaises(ValueError):
             conditional_return_statistics(returns, signal)
 
-
     def test_unconditional_statistics_use_same_lagged_signal_sample(self):
         dates = pd.bdate_range("1926-01-02", periods=12)
         returns = pd.Series(
@@ -89,6 +88,7 @@ class TestZhou2012Table2Diagnostics(unittest.TestCase):
             result.loc["buy", "fraction"] + result.loc["sell", "fraction"],
             1.0,
         )
+
 
 if __name__ == "__main__":
     unittest.main()
