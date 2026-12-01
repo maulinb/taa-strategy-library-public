@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from research.sandbox.run_entropy_pooling_backtest import rebalance_turnover_gross
 from research.sandbox.sandbox_strategy_entropy_pooling import (
     EntropyPooling,
     correlation_moment_view,
@@ -461,3 +462,6 @@ def test_monthly_allocation_weights_drift_between_rebalances():
     # Day-2 return uses the prior close's actual 50/50 weights; day-4 uses 2/3-1/3.
     assert result.r.loc[dates[1]] == pytest.approx(1.5)
     assert result.r.loc[dates[3]] == pytest.approx(4.0 / 3.0)
+    # Passive drift is not counted as a trade on non-rebalance days.
+    turnover = rebalance_turnover_gross(result)
+    assert turnover.loc[dates[1:]].to_numpy() == pytest.approx(np.zeros(3), abs=1e-10)
