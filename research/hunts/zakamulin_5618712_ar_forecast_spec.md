@@ -1,0 +1,68 @@
+# Zakamulin (2026), SSRN 5618712 — The Fragility of Optimization
+
+Source: `docs/literature/zakamulin/zakamulin_ssrn_5618712.pdf`  
+Author/date: Valeriy Zakamulin, February 19, 2026  
+Review status: full 51-page PDF text reviewed on 2026-11-30.  
+Implementation status: selected as the next unimplemented strategy; paper-faithful research implementation in progress.
+
+## Duplicate check
+
+No SSRN 5618712 implementation or spec existed in the repository before this work. The following are related but not duplicates:
+
+- `research/sandbox/zakamulin_optimal_trend_following.py` implements SSRN 4217513's semi-Markov / negative-binomial duration model and theoretical return weights, not AR(12) OLS forecasting.
+- `research/sandbox/zakamulin_regime_optimal_market.py` implements SSRN 6376479's regime-dependent conditional mean/second-moment allocation, not AR forecasts.
+- `research/sandbox/zakamulin_size_premium_forecast.py` uses recursive AIC model selection for SMB forecasts, not the paper's fixed-order AR(12) single-risky-asset strategies.
+
+## Paper's actual method
+
+The paper models a risky asset's monthly **total returns** as a weakly stationary AR(p) process and estimates a possibly misspecified AR(n) model by OLS:
+
+`r_t = gamma + sum_{j=1}^n phi_j r_{t-j} + eta_t`.
+
+The empirical experiment fixes `n=12`. At each annual refit date, OLS is estimated on the expanding sample from July 1926 through the current December. The fitted coefficients are held fixed for the next 12-month OOS block, while the one-step-ahead forecast is updated each month using the latest 12 realized monthly returns.
+
+Two long-only / risk-free active strategies are compared with buy-and-hold:
+
+1. **Trend following (TF):** risky weight 1 when the next-month forecast exceeds the constant risk-free rate; otherwise risky weight 0. The residual weight is held in cash. It does not short the risky asset.
+2. **Optimal capital allocation (OCA):** unconstrained continuous risky weight from the paper's Eq. (2.15):
+   `omega_t = [mu_delta + rho * sigma_r / sigma_hat * (forecast_t - mu_hat)] / [theta * sigma_r^2 * (1-rho^2)]`.
+   The residual `1-omega_t` is in cash. Negative weights and leverage above 100% are permitted; do not clip them.
+
+The five estimated inputs to OCA are the training-sample mean excess return `mu_delta`, risky-return standard deviation `sigma_r`, correlation `rho` between realized returns and in-sample fitted forecasts, fitted-forecast standard deviation `sigma_hat`, and fitted-forecast mean `mu_hat`. The paper's empirical paragraph does not fully spell out the finite-sample estimator for these moments; this implementation uses the standard sample moments of the OLS training fit, with fitted forecasts paired to their realized returns. The paper's risk-free rate is constant in the model; for the empirical implementation, the training-window average monthly French RF is held constant as the forecast threshold / `mu_delta` reference, while the cash sleeve earns the realized monthly French RF.
+
+Risk aversion `theta` is not specified for the reported empirical Sharpe tables. Set `theta=1` as a normalization: any positive constant `theta` scales all OCA risky weights by a positive constant and therefore does not change the OCA Sharpe ratio when there are no weight constraints. It does change leverage, CAGR and drawdown, so those path-dependent diagnostics must be labeled as `theta=1` and must not be presented as uniquely determined by the paper.
+
+## Data and timing
+
+- Kenneth French monthly **12 value-weighted industry portfolios** and **10 value-weighted size deciles**, plus the monthly one-month risk-free rate.
+- Sample: July 1926–December 2024.
+- Initial estimation window: July 1926–December 1959 (the first OOS month is January 1960).
+- Refit every December using all data from July 1926 through that December; simulate the next January–December block.
+- Forecasts use total risky-asset returns; RF is used for the cash sleeve and excess-return calculations.
+- The strategy decision at month-end t is stored in B[t] and applied to the next month's return by the existing AlgoResult single lag. No transaction costs are reported in the paper; default is zero.
+- The paper reports the arithmetic **average of individual portfolio Sharpe ratios**, not the Sharpe of one pooled cross-sectional portfolio.
+
+The paper's empirical section introduces a synchronous multivariate stationary-bootstrap joint test across datasets. That inference procedure is a separate follow-up item; it does not alter the portfolio rules or the Table 1/2 Sharpe calculations.
+
+## Reported empirical targets
+
+Annualized average Sharpe ratios (July 1926–December 2024 data; OOS January 1960–December 2024):
+
+| Universe / paper table | Buy & hold | Trend following | Optimal capital allocation |
+|---|---:|---:|---:|
+| 12 industries (Table 1) | 0.413 | 0.465 | 0.407 |
+| 10 size deciles (Table 2) | 0.445 | 0.543 | 0.505 |
+
+Reported one-sided joint-test p-values: industry TF vs B&H 0.098; industry OCA vs B&H 0.514; size TF vs B&H 0.056; size OCA vs B&H 0.191.
+
+The paper's theoretical AR(10) illustration uses annualized mean 10%, volatility 20%, RF 3%, and ten equal AR coefficients of 0.03. With parameters known, B&H / TF / OCA Sharpe are 0.35 / 0.427 / 0.518. This is a theoretical calibration, not the empirical OOS table.
+
+## Validation plan / unresolved details
+
+1. Build the exact French 12-industry monthly panel; reuse the existing French 10-size-decile cache and FF3 RF cache. Do not substitute the daily 12-industry file or the 30-industry monthly panel.
+2. Unit-test OLS lag ordering, the forecast horizon, annual expanding refits, exact TF binary long/cash rule, Eq. (2.15) OCA formula, leverage/short allowance, and one-period AlgoResult execution.
+3. Reproduce Table 1 and Table 2 average individual Sharpe ratios before interpreting CAGR / MaxDD.
+4. If Sharpe discrepancies remain, test only source-grounded estimator conventions (RF constant, sample moments, in-sample fitted forecast correlation) and document each sensitivity; do not tune to the table.
+5. Implement the paper's synchronous stationary-bootstrap joint test only after strategy returns and table parity are established.
+
+No production promotion until the source-to-code review, exact data vintage, no-look-ahead tests, and table comparisons are complete.
