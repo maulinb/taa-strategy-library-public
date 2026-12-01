@@ -391,16 +391,21 @@ def build_panel(
         asset_returns.loc[later_dates] = total_return_later.reindex(later_dates)
 
     rf_returns = french["rf_return"].reindex(dates)
+    french_market_returns = pd.to_numeric(
+        french["market_return"], errors="coerce"
+    ).reindex(dates)
     asset_returns = asset_returns.replace([np.inf, -np.inf], np.nan)
-    valid = asset_returns.notna() & rf_returns.notna()
+    valid = asset_returns.notna() & rf_returns.notna() & french_market_returns.notna()
     if not valid.all():
         missing = int((~valid).sum())
         raise ValueError("Missing aligned market/RF returns on %d sessions; inspect source coverage." % missing)
     asset_tr = 100.0 * (1.0 + asset_returns).cumprod()
+    french_market_tr = 100.0 * (1.0 + french_market_returns).cumprod()
     rf_index = 100.0 * (1.0 + rf_returns).cumprod()
     panel = pd.DataFrame(
         {
             "ASSET_TR": asset_tr,
+            "FRENCH_MKT_TR": french_market_tr,
             "PRICE": price,
             "PRICE_SEGMENT": price_segment,
             "RF": rf_index,
