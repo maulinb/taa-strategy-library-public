@@ -263,7 +263,10 @@ def pull_snb_swiss_m3():
         raise ValueError(f"Unexpected SNB M3 CSV schema: {list(frame.columns)}")
     output = frame[[date_column, value_columns[0]]].rename(columns={date_column: "date", value_columns[0]: "m3_chf_mn"})
     output["date"] = pd.to_datetime(output["date"], errors="coerce")
-    output["m3_chf_mn"] = pd.to_numeric(output["m3_chf_mn"], errors="coerce")
+    output["m3_chf_mn"] = pd.to_numeric(
+        output["m3_chf_mn"].astype(str).str.replace("'", "", regex=False).str.replace(" ", "", regex=False),
+        errors="coerce",
+    )
     output = output.dropna(subset=["date", "m3_chf_mn"])
     if output.empty:
         raise RuntimeError("SNB returned no Swiss M3 observations")
