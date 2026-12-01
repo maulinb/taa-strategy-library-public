@@ -1,3 +1,7 @@
+def load_premium_panel() -> pd.DataFrame:
+    """Shiller price, total-return equity premium, and the eight price signals."""
+    ensure_cache("shiller_ie_monthly.parquet")
+    ensure_cache("french_ff3_monthly.parquet")
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """Neely, Rapach, Tu and Zhou technical-indicator equity-premium timing.
@@ -126,10 +130,6 @@ from research.sandbox.g2_trend_common import (  # noqa: E402
 from research.sandbox.litscan_common import algo_result_from_weights  # noqa: E402
 
 ensure_offline()
-ensure_cache("shiller_ie_monthly.parquet")
-ensure_cache("french_ff3_monthly.parquet")
-ensure_cache("spy_ohlc_daily.parquet")
-
 GAMMA = 5.0
 WEIGHT_CAP = 1.5
 VAR_WINDOW = 60
