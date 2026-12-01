@@ -478,8 +478,10 @@ def load_hhi_series() -> pd.DataFrame:
     count = pd.read_parquet(count_path)
     size.index = pd.DatetimeIndex(size.index).to_period("M").to_timestamp("M")
     count.index = pd.DatetimeIndex(count.index).to_period("M").to_timestamp("M")
+    oos_mask = (size.index >= OOS_START) & (size.index <= SAMPLE_END)
+    size = size.loc[oos_mask]
+    count = count.reindex(size.index)
     hhi = industry_hhi_from_firm_size(size, count)
-    hhi = hhi.loc[(hhi.index >= OOS_START) & (hhi.index <= SAMPLE_END)]
     if len(hhi) != 623:
         raise ValueError(f"Expected 623 OOS HHI observations, got {len(hhi)}.")
     threshold = float(hhi.median())
