@@ -70,7 +70,7 @@ rule specificity, or engine fit. Updated as new candidates surface.
 - **Validation (1998-2026):** grobys_spy_0075 6.13%/0.50/-43.23%; grobys_spy_0050 6.73%/0.53/-41.38%. Better than Bulla's 4.30%/0.46/-43.97% but still honest negatives vs SPY buy-and-hold. The low-threshold insight helps but doesn't fix the late-in/late-out whipsaw.
 
 ---
-*Maintained by the research sweep. Last updated: 2026-10-11.*
+*Maintained by the research sweep. Last updated: 2026-11-30.*
 
 ## BLOCKED ON DATA (OPTIONS SENTIMENT)
 
