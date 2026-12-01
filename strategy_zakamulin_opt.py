@@ -498,6 +498,13 @@ class ZakamulinOptimalRegime(Algo):
         return w.loc[held.idxmax() :]
 
     def run_monthly_direct(self, initial_wealth=1.0, prices_daily=None):
+        if prices_daily is not None:
+            if isinstance(prices_daily.index, pd.PeriodIndex):
+                month_index = prices_daily.index.asfreq("M")
+            else:
+                month_index = pd.DatetimeIndex(prices_daily.index).to_period("M")
+            if month_index.duplicated().any():
+                raise ValueError("Zakamulin optimal regime allocation requires one monthly observation per calendar month.")
         m, rf = self._load(prices_daily=prices_daily)
         assets = [a for a in self.required_tickers() if a in m.columns]
         if not assets:
