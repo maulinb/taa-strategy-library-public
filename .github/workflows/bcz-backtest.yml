@@ -2,7 +2,7 @@ name: BCZ Wasserstein DRO backtest
 
 on:
   push:
-    branches: [research/bcz-wass-dro-v2]
+    branches: [research/bcz-sector-validation-mainline]
   pull_request:
     branches: [main]
 

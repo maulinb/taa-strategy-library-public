@@ -27,9 +27,9 @@ def _curve(result):
 
 
 def _equal_weight_top4(prices):
-    monthly = prices[UNIVERSE].dropna(how="any").groupby(
-        prices[UNIVERSE].dropna(how="any").index.to_period("M")
-    ).tail(1)
+    monthly = (
+        prices[UNIVERSE].dropna(how="any").groupby(prices[UNIVERSE].dropna(how="any").index.to_period("M")).tail(1)
+    )
     decisions = pd.DataFrame(np.nan, index=monthly.index, columns=UNIVERSE)
     for i in range(LOOKBACK, len(monthly)):
         selected = select_top_momentum_assets(monthly, i, 4, 6)
@@ -46,35 +46,37 @@ def main():
     prices = pd.read_csv(DATA, index_col=0, parse_dates=True).sort_index()
     prices = prices.dropna(subset=UNIVERSE + ["SPY", "SHY"], how="all")
     configs = {
-        "sector_bcz_rwpi_full": dict(
-            target_return=0.10, confidence=0.95, calibrate_rwpi=True
-        ),
+        "sector_bcz_rwpi_full": dict(target_return=0.10, confidence=0.95, calibrate_rwpi=True),
         "sector_classical_full": dict(delta=0.0, alpha_bar=0.10),
         "sector_bcz_rwpi_top4_6m": dict(
-            target_return=0.10, confidence=0.95, calibrate_rwpi=True,
-            momentum_top_n=4, momentum_lookback_months=6,
+            target_return=0.10,
+            confidence=0.95,
+            calibrate_rwpi=True,
+            momentum_top_n=4,
+            momentum_lookback_months=6,
         ),
         "sector_classical_top4_6m": dict(
-            delta=0.0, alpha_bar=0.10,
-            momentum_top_n=4, momentum_lookback_months=6,
+            delta=0.0,
+            alpha_bar=0.10,
+            momentum_top_n=4,
+            momentum_lookback_months=6,
         ),
     }
     curves = {}
     diagnostics = []
     for name, params in configs.items():
         print(f"Running {name} ...", flush=True)
-        algo = WassersteinBCZ(
-            mode=name, tickers={"universe": UNIVERSE},
-            lookback_months=LOOKBACK, **params
-        )
+        algo = WassersteinBCZ(mode=name, tickers={"universe": UNIVERSE}, lookback_months=LOOKBACK, **params)
         result = algo.run(prices[UNIVERSE])
         curves[name] = _curve(result).reindex(prices.index).ffill()
         log = getattr(result, "calibration_log", pd.DataFrame())
-        diagnostics.append({
-            "mode": name,
-            "feasible_months": int(log.get("delta", pd.Series(dtype=float)).notna().sum()),
-            "failed_months": int(log.get("error", pd.Series(dtype=object)).notna().sum()),
-        })
+        diagnostics.append(
+            {
+                "mode": name,
+                "feasible_months": int(log.get("delta", pd.Series(dtype=float)).notna().sum()),
+                "failed_months": int(log.get("error", pd.Series(dtype=object)).notna().sum()),
+            }
+        )
 
     curves["sector_equalweight_top4_6m"] = _equal_weight_top4(prices)
     spy_returns = prices["SPY"].pct_change(fill_method=None).fillna(0.0)
@@ -85,19 +87,23 @@ def main():
     for name, curve in curves.items():
         aligned = curve.loc[common_start:common_end].dropna()
         stats = perf_stats(aligned)
-        rows.append({
-            "mode": name, "start": str(aligned.index[0].date()),
-            "end": str(aligned.index[-1].date()), "observations": len(aligned),
-            "CAGR": stats["CAGR"], "Vol": stats["Vol"],
-            "Sharpe": stats["Sharpe"], "MaxDD": stats["MaxDD"],
-            "terminal_wealth": float(aligned.iloc[-1] / aligned.iloc[0]),
-        })
+        rows.append(
+            {
+                "mode": name,
+                "start": str(aligned.index[0].date()),
+                "end": str(aligned.index[-1].date()),
+                "observations": len(aligned),
+                "CAGR": stats["CAGR"],
+                "Vol": stats["Vol"],
+                "Sharpe": stats["Sharpe"],
+                "MaxDD": stats["MaxDD"],
+                "terminal_wealth": float(aligned.iloc[-1] / aligned.iloc[0]),
+            }
+        )
     out = DATA.with_name("wassdro_bcz_sector_validation.csv")
     report = pd.DataFrame(rows).sort_values("CAGR", ascending=False)
     report.to_csv(out, index=False)
-    pd.DataFrame(diagnostics).to_csv(
-        DATA.with_name("wassdro_bcz_sector_calibration.csv"), index=False
-    )
+    pd.DataFrame(diagnostics).to_csv(DATA.with_name("wassdro_bcz_sector_calibration.csv"), index=False)
     print("\n=== INDEPENDENT SECTOR-ETF UNIVERSE (GROSS) ===")
     print(report.to_string(index=False))
     print(f"Common evaluation window: {common_start.date()} -> {common_end.date()}")

@@ -8,8 +8,17 @@ import pandas as pd
 import yfinance as yf
 
 TICKERS = [
-    "XLK", "XLF", "XLI", "XLP", "XLY", "XLU", "XLV", "XLE", "XLB",
-    "SPY", "SHY",
+    "XLK",
+    "XLF",
+    "XLI",
+    "XLP",
+    "XLY",
+    "XLU",
+    "XLV",
+    "XLE",
+    "XLB",
+    "SPY",
+    "SHY",
 ]
 START = "2002-01-01"
 OUT = Path(__file__).with_name("wassdro_bcz_sector_prices.csv")
@@ -19,9 +28,7 @@ def _download_one(ticker: str) -> pd.Series:
     last_error = None
     for attempt in range(3):
         try:
-            data = yf.download(
-                ticker, start=START, auto_adjust=True, progress=False, threads=False
-            )
+            data = yf.download(ticker, start=START, auto_adjust=True, progress=False, threads=False)
             if not data.empty and "Close" in data:
                 close = data["Close"]
                 if isinstance(close, pd.DataFrame):
@@ -47,10 +54,7 @@ def main():
     close.index = pd.to_datetime(close.index).tz_localize(None)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     close.to_csv(OUT, index_label="Date")
-    print(
-        f"Wrote {OUT}: {len(close):,} rows, "
-        f"{close.index.min().date()} -> {close.index.max().date()}"
-    )
+    print(f"Wrote {OUT}: {len(close):,} rows, {close.index.min().date()} -> {close.index.max().date()}")
 
 
 if __name__ == "__main__":
