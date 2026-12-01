@@ -60,6 +60,6 @@ The strategy inherits repository `Algo.run()`. Its `weights()` override writes t
 
 1. Review monthly diagnostics for posterior concentration, view activation, and any infeasible-view months.
 2. Review the mean-CVaR risk-aversion frontier and interpret the new COVID selloff and 2022 inflation/rates-shock attribution output.
-3. Monte Carlo convergence comparison between the discrete dual solver and analytical Gaussian-prior mean-view formulas is now covered by a deterministic 50,000-scenario test; extend this to covariance views and sample-size convergence.
-4. Stress extreme/infeasible views and large J, including runtime and numerical conditioning.
+3. Gaussian-prior convergence is covered for both mean and covariance views. Deterministic 10,000- and 50,000-scenario covariance-view tests compare the discrete dual solution with Meucci's analytical Gaussian covariance update.
+4. Numerical stress covers 60, 250, 1,000, and 5,000 scenarios, near-collinear view features, posterior normalization, view violations, runtime, and explicit rejection of an infeasible view. Broader dimensions and more pathological conditioning remain future extensions, not blockers for this research sign-off.
 5. Default all strategy evaluation to zero transaction costs unless explicitly requested otherwise; use `--include-cost-sensitivity` for the optional 10-bp stress test. Only consider promotion if view improvements persist out of sample and under separately reported cost assumptions. No claim is made that entropy pooling itself predicts returns or protects against crashes.
