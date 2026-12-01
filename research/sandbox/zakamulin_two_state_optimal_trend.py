@@ -157,6 +157,32 @@ def regime_return_autocorrelations(
     return correlations, p
 
 
+def first_order_aggregated_return_autocorrelation(
+    autocorrelations: np.ndarray, aggregation_months: int
+) -> float:
+    """Paper 3997837 Eq. (3): AC1(k) for overlapping k-period log returns."""
+    rho = np.asarray(autocorrelations, dtype=float)
+    k = int(aggregation_months)
+    if k < 1 or len(rho) < 2 * k:
+        raise ValueError("Need rho[0] through rho[2k-1] for a positive aggregation horizon.")
+    if not np.isfinite(rho[: 2 * k]).all():
+        raise ValueError("Autocorrelations must be finite.")
+    r_matrix = np.fromfunction(
+        lambda i, j: rho[np.abs(i - j).astype(int)],
+        (k, k),
+        dtype=int,
+    )
+    u_matrix = np.fromfunction(
+        lambda i, j: rho[(k - i + j).astype(int)],
+        (k, k),
+        dtype=int,
+    )
+    denominator = float(r_matrix.sum())
+    if abs(denominator) < 1e-14:
+        raise ValueError("Variance of aggregated returns is numerically zero.")
+    return float(u_matrix.sum() / denominator)
+
+
 def yule_walker_ar_coefficients(
     autocorrelations: np.ndarray, order: int = 100
 ) -> np.ndarray:
