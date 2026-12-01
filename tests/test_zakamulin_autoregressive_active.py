@@ -4,6 +4,7 @@ import pytest
 
 from research.sandbox.zakamulin_autoregressive_active import (
     ARForecastFit,
+    ZakamulinAR12OptimalCapitalAllocation,
     ZakamulinAR12TrendFollowing,
     fit_ar_ols,
     forecast_next_return,
