@@ -136,3 +136,28 @@ def test_ar_fit_rejects_missing_data_and_invalid_oca_risk_aversion():
     )
     with pytest.raises(ValueError, match="Risk aversion"):
         optimal_capital_weight(0.02, fit, theta=0.0)
+
+
+def test_oca_sigma_r_can_use_excess_returns_as_an_explicit_sensitivity():
+    risky, rf = _ar_series(n=240, seed=20261130)
+    total_fit = fit_ar_ols(risky, rf, order=12, sigma_r_method="total")
+    excess_fit = fit_ar_ols(risky, rf, order=12, sigma_r_method="excess")
+    target = risky.to_numpy()[12:]
+    target_rf = rf.to_numpy()[12:]
+    assert np.isclose(total_fit.sigma_r, np.std(target, ddof=1))
+    assert np.isclose(excess_fit.sigma_r, np.std(target - target_rf, ddof=1))
+    with pytest.raises(ValueError, match="sigma_r_method"):
+        fit_ar_ols(risky, rf, order=12, sigma_r_method="unknown")
+
+
+def test_trend_following_current_rf_threshold_is_supported_without_changing_default():
+    risky, rf = _ar_series(n=120, seed=5618712)
+    fit = fit_ar_ols(risky, rf, order=2)
+    default_algo = ZakamulinAR12TrendFollowing()
+    current_rf_algo = ZakamulinAR12TrendFollowing(rf_threshold_mode="current")
+    assert default_algo.rf_threshold_mode == "training_mean"
+    assert current_rf_algo.rf_threshold_mode == "current"
+    assert default_algo.risky_weight(0.002, fit, rf_threshold=0.001) == 1.0
+    assert current_rf_algo.risky_weight(0.002, fit, rf_threshold=0.003) == 0.0
+    with pytest.raises(ValueError, match="rf_threshold_mode"):
+        ZakamulinAR12TrendFollowing(rf_threshold_mode="unknown")
