@@ -101,7 +101,7 @@ The paper's cross-dataset null is tested using a synchronous multivariate statio
 - the one-sided p-value follows the paper's recentered median test;
 - expected block length defaults to M^(1/3), with sensitivity checks at 5–20 months to be added.
 
-The initial implementation does not yet reproduce the paper's dataset-specific Jobson–Korkie/Memmel p-values. Those are a separate inference task, not a reason to alter the OOS returns.
+The implementation now includes the two-sided Jobson–Korkie/Memmel paired Sharpe-difference test using monthly Sharpe ratios and paired excess-return correlation. It is reported alongside, not substituted for, the synchronous stationary-bootstrap global test. The parametric test assumes iid bivariate-normal returns; the global bootstrap is the paper's robustness test for dependence and cross-dataset structure.
 
 ## Implementation
 
