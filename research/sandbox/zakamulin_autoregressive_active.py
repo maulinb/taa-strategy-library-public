@@ -376,7 +376,18 @@ def _strategy_metrics(
         raise ValueError("OOS strategy and RF returns must be complete and finite.")
     excess = total - rf
     total_vol = float(total.std(ddof=1))
-    sharpe = float(excess.mean() * np.sqrt(MONTHS_PER_YEAR) / total_vol) if total_vol > 0 else float("nan")
+    excess_vol = float(excess.std(ddof=1))
+    # Conventional Sharpe uses volatility of excess returns, not total returns.
+    sharpe = (
+        float(excess.mean() * np.sqrt(MONTHS_PER_YEAR) / excess_vol)
+        if excess_vol > 0
+        else float("nan")
+    )
+    total_vol_denom_sharpe = (
+        float(excess.mean() * np.sqrt(MONTHS_PER_YEAR) / total_vol)
+        if total_vol > 0
+        else float("nan")
+    )
     solvent = bool((1.0 + total > 0.0).all())
     if solvent:
         wealth = (1.0 + total).cumprod()
@@ -390,6 +401,8 @@ def _strategy_metrics(
         "annualized_sharpe": sharpe,
         "annualized_mean_excess": float(excess.mean() * MONTHS_PER_YEAR),
         "annualized_total_volatility": float(total_vol * np.sqrt(MONTHS_PER_YEAR)),
+        "annualized_excess_volatility": float(excess_vol * np.sqrt(MONTHS_PER_YEAR)),
+        "sharpe_total_volatility_denominator_diagnostic": total_vol_denom_sharpe,
         "cagr_theta_1": cagr,
         "max_drawdown_theta_1": max_dd,
         "solvent_theta_1": int(solvent),
