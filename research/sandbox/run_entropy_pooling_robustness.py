@@ -163,26 +163,26 @@ def numerical_stress() -> pd.DataFrame:
     # The target is above the largest attainable feature and must be rejected.
     infeasible_raised = False
     try:
-        entropy_pooling_views(
-            np.linspace(-1.0, 1.0, 100)[:, None], lower=np.array([1.01])
-        )
+        entropy_pooling_views(np.linspace(-1.0, 1.0, 100)[:, None], lower=np.array([1.01]))
     except ValueError:
         infeasible_raised = True
     if not infeasible_raised:
         raise AssertionError("An infeasible view was not rejected")
-    rows.append({
-        "scenario_count": 100,
-        "view_count": 1,
-        "elapsed_seconds": np.nan,
-        "posterior_sum_error": np.nan,
-        "min_probability": np.nan,
-        "max_probability": np.nan,
-        "effective_scenarios": np.nan,
-        "kl_divergence": np.nan,
-        "max_view_lower_violation": np.nan,
-        "success": True,
-        "case": "infeasible_view_rejected",
-    })
+    rows.append(
+        {
+            "scenario_count": 100,
+            "view_count": 1,
+            "elapsed_seconds": np.nan,
+            "posterior_sum_error": np.nan,
+            "min_probability": np.nan,
+            "max_probability": np.nan,
+            "effective_scenarios": np.nan,
+            "kl_divergence": np.nan,
+            "max_view_lower_violation": np.nan,
+            "success": True,
+            "case": "infeasible_view_rejected",
+        }
+    )
     return pd.DataFrame(rows)
 
 
