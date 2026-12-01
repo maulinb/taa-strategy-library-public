@@ -185,6 +185,23 @@ def main():
             "FinalWealth": float(wealth.iloc[-1]),
         }
 
+    summary_rows = []
+    summary_rows.append(
+        {
+            "variant": "strategy_gross",
+            "macro_source": args.macro_source,
+            "fee_bps": 0.0,
+            **metrics(gross_daily, gross_wealth),
+        }
+    )
+    summary_rows.append(
+        {
+            "variant": "strategy_requested_cost",
+            "macro_source": args.macro_source,
+            "fee_bps": args.fee_bps,
+            **metrics(net_daily, net_wealth),
+        }
+    )
     print(
         "MODEL=42 Macro KISS independent public-rule proxy "
         "(BTC-USD spot substituted for FBTC)"
@@ -203,6 +220,14 @@ def main():
         fee_daily = gross_daily - (fee_bps / 10000.0) * turnover
         fee_wealth = (1.0 + fee_daily).cumprod()
         print(f"FEE_SENSITIVITY_{fee_bps:g}BP={metrics(fee_daily, fee_wealth)}")
+        summary_rows.append(
+            {
+                "variant": f"fee_sensitivity_{fee_bps:g}bp",
+                "macro_source": args.macro_source,
+                "fee_bps": fee_bps,
+                **metrics(fee_daily, fee_wealth),
+            }
+        )
 
     # Predeclared parameter robustness grid. Reuse the same downloaded panel and
     # macro vintage; vary only the independent VAMS proxy lookbacks.
@@ -231,6 +256,15 @@ def main():
                 f"ROBUSTNESS_mom{momentum_months}_trend{trend_months}="
                 f"{metrics(variant_net, variant_wealth)} "
                 f"avg_turnover={variant_turnover.mean():.6f}"
+            )
+            summary_rows.append(
+                {
+                    "variant": f"robustness_mom{momentum_months}_trend{trend_months}",
+                    "macro_source": args.macro_source,
+                    "fee_bps": args.fee_bps,
+                    "avg_daily_turnover": float(variant_turnover.mean()),
+                    **metrics(variant_net, variant_wealth),
+                }
             )
             # Chronological holdout-style diagnostics. These are descriptive
             # subperiods, not a parameter-training/test protocol: no parameters
@@ -272,18 +306,25 @@ def main():
         + 0.10 * (1.0 + aligned_returns["BTC-USD"]).cumprod()
     )
     cash_wealth = (1.0 + aligned_returns["USFR"]).cumprod()
-    print(
-        "BENCHMARK_VT_BUY_HOLD="
-        f"{metrics(vt_wealth.pct_change().fillna(0.0), vt_wealth)}"
-    )
-    print(
-        "BENCHMARK_60_30_10_BUY_HOLD="
-        f"{metrics(static_mix_wealth.pct_change().fillna(0.0), static_mix_wealth)}"
-    )
-    print(
-        "BENCHMARK_USFR_BUY_HOLD="
-        f"{metrics(cash_wealth.pct_change().fillna(0.0), cash_wealth)}"
-    )
+    for name, wealth in (
+        ("benchmark_vt_buy_hold", vt_wealth),
+        ("benchmark_60_30_10_buy_hold", static_mix_wealth),
+        ("benchmark_usfr_buy_hold", cash_wealth),
+    ):
+        benchmark_returns = wealth.pct_change().fillna(0.0)
+        benchmark_metrics = metrics(benchmark_returns, wealth)
+        print(f"BENCHMARK_{name.upper()}={benchmark_metrics}")
+        summary_rows.append(
+            {
+                "variant": name,
+                "macro_source": args.macro_source,
+                "fee_bps": 0.0,
+                **benchmark_metrics,
+            }
+        )
+    summary_path = os.path.join(ROOT, "data", "42macro_kiss_backtest_summary.csv")
+    pd.DataFrame(summary_rows).to_csv(summary_path, index=False)
+    print(f"SUMMARY_CSV={summary_path}")
 
 
 if __name__ == "__main__":
