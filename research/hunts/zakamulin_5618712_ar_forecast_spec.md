@@ -103,3 +103,10 @@ The paper does not fully specify how the five OCA moments are estimated in the e
 4. an explicit raw-return path audit for OCA that distinguishes mathematical returns from the wealth clipping in AlgoResult.
 
 Keep the exact paper rule as the default candidate until source evidence justifies a change. Add the paper's synchronous stationary-bootstrap joint test only after individual-asset Sharpe parity is substantially closer. No production promotion.
+
+
+### Second estimator audit — expanding-OOS forecast moments
+
+A non-default expanding_oos_annual estimator has now been added as a labeled sensitivity. It estimates the forecast-return correlation and forecast mean/standard deviation from historical pseudo-out-of-sample forecasts: the first 60 months form the initial estimation window, coefficients are refit annually on an expanding history, and each 12-month forecast block uses only the coefficients available at its start. Realized returns inside a block enter only as lagged observations for subsequent forecasts. The full-sample mean excess return and risky-return volatility remain unchanged, so this isolates the three forecast-moment inputs rather than changing the OCA rule.
+
+The paper-baseline remains in_sample; this sensitivity is not substituted into the headline replication absent source support. It is included in the separate estimator-sensitivity CSV and is subject to explicit causality/unit tests. Once CI completes, record the 22-portfolio results here and decide whether the discrepancy is estimator-driven or remains unresolved. Do not optimize the estimator to force paper Sharpe parity.
