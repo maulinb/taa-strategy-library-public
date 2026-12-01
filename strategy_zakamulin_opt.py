@@ -528,12 +528,6 @@ class ZakamulinOptimalRegime(Algo):
             rf_w = rf_m.loc[w.index]
             W = pd.DataFrame({a: w})
 
-        net = gross - (self.cost_bps / 10000.0) * traded
-        # The first row is the first decision month (nothing held yet);
-        # the validated equity starts at the first holding month,
-        # exactly as before the recording fix.
-        net = net.iloc[1:]
-        equity = initial_wealth * (1.0 + net.fillna(0.0)).cumprod()
         # Runner-facing B/X: W is decision-indexed, and the documented
         # T-bill leg is carried as an explicit RF column (weight 1 - w,
         # relatives 1 + RF) so the runner reproduces the funded
