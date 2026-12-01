@@ -52,6 +52,7 @@ def fit_ar_ols(
     order: int = AR_ORDER,
     sigma_r_method: str = "total",
     forecast_moment_mode: str = "in_sample",
+    rho_target_mode: str = "total",
 ) -> ARForecastFit:
     """Fit an AR(order) with an intercept by OLS and estimate in-sample moments.
 
@@ -67,6 +68,8 @@ def fit_ar_ols(
         raise ValueError("sigma_r_method must be 'total' or 'excess'.")
     if forecast_moment_mode not in ("in_sample", "expanding_oos_annual"):
         raise ValueError("forecast_moment_mode must be 'in_sample' or 'expanding_oos_annual'.")
+    if rho_target_mode not in ("total", "excess"):
+        raise ValueError("Invalid rho_target_mode.")
     r = pd.Series(risky_returns, dtype=float).sort_index()
     rf = pd.Series(risk_free_returns, dtype=float).reindex(r.index)
     if not r.index.equals(rf.index):
@@ -97,6 +100,7 @@ def fit_ar_ols(
         values_all = r.to_numpy(dtype=float)
         pseudo_forecasts = []
         pseudo_targets = []
+        rf_values_all = rf.to_numpy(dtype=float)
         block_start = max(60, order + 3)
         while block_start < len(values_all):
             train = values_all[:block_start]
@@ -112,13 +116,13 @@ def fit_ar_ols(
             for t in range(block_start, block_end):
                 lag_values = values_all[t - order : t][::-1]
                 pseudo_forecasts.append(float(train_beta[0] + train_beta[1:] @ lag_values))
-                pseudo_targets.append(float(values_all[t]))
+                pseudo_targets.append(float(values_all[t] - rf_values_all[t]) if rho_target_mode == "excess" else float(values_all[t]))
             block_start = block_end
         fitted_for_moments = np.asarray(pseudo_forecasts, dtype=float)
         targets_for_moments = np.asarray(pseudo_targets, dtype=float)
     else:
         fitted_for_moments = fitted
-        targets_for_moments = target
+        targets_for_moments = target - target_rf if rho_target_mode == "excess" else target
 
     sigma_hat = float(np.std(fitted_for_moments, ddof=1))
     if sigma_r <= 0.0 or sigma_hat <= 0.0:
@@ -196,6 +200,7 @@ class _ZakamulinAR12Base(Algo):
         rf_threshold_mode: str = "training_mean",
         sigma_r_method: str = "total",
         forecast_moment_mode: str = "in_sample",
+        rho_target_mode: str = "total",
         **kwargs,
     ):
         if not isinstance(order, int) or order < 1:
@@ -206,6 +211,9 @@ class _ZakamulinAR12Base(Algo):
             raise ValueError("sigma_r_method must be 'total' or 'excess'.")
         if forecast_moment_mode not in ("in_sample", "expanding_oos_annual"):
             raise ValueError("forecast_moment_mode must be 'in_sample' or 'expanding_oos_annual'.")
+        if rho_target_mode not in ("total", "excess"):
+            raise ValueError("Invalid rho_target_mode.")
+        self.rho_target_mode = rho_target_mode
         self.forecast_moment_mode = forecast_moment_mode
         self.order = order
         self.first_train_end = pd.Timestamp(first_train_end)
@@ -255,6 +263,7 @@ class _ZakamulinAR12Base(Algo):
                     order=self.order,
                     sigma_r_method=self.sigma_r_method,
                     forecast_moment_mode=self.forecast_moment_mode,
+                    rho_target_mode=self.rho_target_mode,
                 )
                 self.fit_by_year[date.year] = current_fit
 
@@ -433,13 +442,15 @@ def run_asset_backtest(
             rf_threshold_mode=mode
         ).run(prices, log_progress=False)
         weights = result.B
-    elif strategy in ("OCA", "OCA_excess_sigma", "OCA_expanding_oos_moments"):
-        sigma_method = "excess" if strategy == "OCA_excess_sigma" else "total"
+    elif strategy in ("OCA", "OCA_excess_sigma", "OCA_expanding_oos_moments", "OCA_excess_target"):
+        sigma_method = "excess" if strategy in ("OCA_excess_sigma", "OCA_excess_target") else "total"
+        rho_target_mode = "excess" if strategy == "OCA_excess_target" else "total"
         moment_mode = "expanding_oos_annual" if strategy == "OCA_expanding_oos_moments" else "in_sample"
         result = ZakamulinAR12OptimalCapitalAllocation(
             theta=1.0,
             sigma_r_method=sigma_method,
             forecast_moment_mode=moment_mode,
+            rho_target_mode=rho_target_mode,
         ).run(prices, log_progress=False)
         weights = result.B
     else:
