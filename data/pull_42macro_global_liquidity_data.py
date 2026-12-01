@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Download G6 BIS central-bank assets, World Bank money/reserves, and MOVE."""
+
 import argparse
 import io
 import json
@@ -56,9 +57,7 @@ def pull_bis_cbta():
     if not csv_names:
         raise RuntimeError("BIS CBTA bulk ZIP contains no CSV file")
     frame = pd.read_csv(archive.open(csv_names[0]))
-    frame.columns = [
-        str(column).split(":")[0].strip().lower() for column in frame.columns
-    ]
+    frame.columns = [str(column).split(":")[0].strip().lower() for column in frame.columns]
     for dimension in (
         "freq",
         "ref_area",
@@ -68,9 +67,7 @@ def pull_bis_cbta():
         "transformation",
     ):
         if dimension in frame.columns:
-            frame[dimension] = (
-                frame[dimension].astype(str).str.split(":").str[0].str.strip()
-            )
+            frame[dimension] = frame[dimension].astype(str).str.split(":").str[0].str.strip()
     print(f"BIS_CBTA_COLUMNS={list(frame.columns)}", flush=True)
     if "series_key" in frame.columns:
         keys = frame["series_key"].dropna().astype(str)
@@ -85,9 +82,7 @@ def pull_bis_cbta():
     if "ref_area" in frame.columns:
         area = frame["ref_area"].astype(str)
     elif "series_key" in frame.columns:
-        area = frame["series_key"].map(
-            lambda value: key_parts(value)[1] if len(key_parts(value)) >= 2 else None
-        )
+        area = frame["series_key"].map(lambda value: key_parts(value)[1] if len(key_parts(value)) >= 2 else None)
     else:
         raise ValueError("BIS CBTA data has no reference-area dimension")
     selected = frame.copy()
@@ -96,9 +91,7 @@ def pull_bis_cbta():
         selected = selected[selected["freq"].astype(str).str.upper() == "Q"]
     elif "series_key" in selected.columns:
         selected = selected[
-            selected["series_key"].map(
-                lambda value: bool(key_parts(value)) and key_parts(value)[0] == "Q"
-            )
+            selected["series_key"].map(lambda value: bool(key_parts(value)) and key_parts(value)[0] == "Q")
         ]
     selected = selected[selected["iso2"].isin(G6_BIS)]
     dimension_filters = {
@@ -109,11 +102,7 @@ def pull_bis_cbta():
         if column in selected.columns:
             selected = selected[selected[column].astype(str).isin(allowed)]
     if {"unit_measure", "currency"}.issubset(selected.columns):
-        us_series = (
-            selected["ref_area"].eq("US")
-            & selected["unit_measure"].eq("XDC")
-            & selected["currency"].eq("USD")
-        )
+        us_series = selected["ref_area"].eq("US") & selected["unit_measure"].eq("XDC") & selected["currency"].eq("USD")
         non_us_series = (
             selected["ref_area"].isin(G6_BIS - {"US"})
             & selected["unit_measure"].eq("USD")
@@ -135,23 +124,18 @@ def pull_bis_cbta():
             )
         )
         selected = frame[mask].copy()
-        selected["iso2"] = selected["series_key"].map(
-            lambda value: key_parts(value)[1]
-        )
+        selected["iso2"] = selected["series_key"].map(lambda value: key_parts(value)[1])
     if selected.empty:
         for column in dimension_filters:
             if column in frame.columns:
                 print(
-                    f"BIS_CBTA_VALUES_{column}="
-                    f"{frame[column].dropna().astype(str).unique()[:20].tolist()}",
+                    f"BIS_CBTA_VALUES_{column}={frame[column].dropna().astype(str).unique()[:20].tolist()}",
                     flush=True,
                 )
         raise RuntimeError("No G6 break-adjusted quarterly USD CBTA observations")
     if "unit_mult" not in selected.columns:
         raise ValueError("BIS CBTA data has no unit multiplier for USD conversion")
-    selected["unit_mult"] = (
-        selected["unit_mult"].astype(str).str.split(":").str[0].str.strip()
-    )
+    selected["unit_mult"] = selected["unit_mult"].astype(str).str.split(":").str[0].str.strip()
     print(f"BIS_CBTA_SELECTED_ROWS={len(selected)}", flush=True)
     print(
         f"BIS_CBTA_UNIT_MULT={selected['unit_mult'].dropna().unique().tolist()}",
@@ -162,9 +146,7 @@ def pull_bis_cbta():
         flush=True,
     )
     unit_multiplier = pd.to_numeric(selected["unit_mult"], errors="coerce")
-    value_usd_bn = pd.to_numeric(selected["obs_value"], errors="coerce") * (
-        10.0 ** (unit_multiplier - 9.0)
-    )
+    value_usd_bn = pd.to_numeric(selected["obs_value"], errors="coerce") * (10.0 ** (unit_multiplier - 9.0))
     output = pd.DataFrame(
         {
             "iso2": selected["iso2"],
@@ -178,10 +160,7 @@ def pull_bis_cbta():
 def pull_world_bank():
     rows = []
     for indicator in WORLD_BANK_INDICATORS:
-        url = (
-            "https://api.worldbank.org/v2/country/all/indicator/"
-            f"{indicator}?format=json&date=1990:2025&per_page=20000"
-        )
+        url = f"https://api.worldbank.org/v2/country/all/indicator/{indicator}?format=json&date=1990:2025&per_page=20000"
         payload = json.loads(_request(url).decode("utf-8"))
         if len(payload) < 2 or payload[1] is None:
             continue
@@ -233,9 +212,7 @@ def main():
     args = parser.parse_args()
     os.makedirs(DATA_DIR, exist_ok=True)
     expected = ("bis_cbta.csv", "world_bank.csv", "move.csv")
-    if not args.force and all(
-        os.path.exists(os.path.join(DATA_DIR, name)) for name in expected
-    ):
+    if not args.force and all(os.path.exists(os.path.join(DATA_DIR, name)) for name in expected):
         print(f"Using cached Global Liquidity inputs in {DATA_DIR}")
         return
     pull_bis_cbta()
