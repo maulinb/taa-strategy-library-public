@@ -306,13 +306,12 @@ def build_panel(
     sample_end: pd.Timestamp = SAMPLE_END,
 ) -> pd.DataFrame:
     """Build ASSET_TR, PRICE (ex-dividend), and RF total-return indices."""
-    start = french.index.min()
-    dates = french.index[(french.index >= start) & (french.index <= sample_end)]
-    if dates.empty:
-        raise ValueError("French RF data do not overlap the requested sample.")
-    sch = schwert.loc[(schwert.index >= start) & (schwert.index <= SCHWERT_END)].copy()
-    if sch.empty or sch.index.min() > start:
-        raise ValueError("Schwert daily data do not cover the French sample start.")
+    sch = schwert.loc[
+        (schwert.index >= pd.Timestamp("1926-01-01"))
+        & (schwert.index <= SCHWERT_END)
+    ].copy()
+    if sch.empty or sch.index.min().to_period("M") > pd.Period("1926-01", freq="M"):
+        raise ValueError("Schwert daily data do not cover January 1926.")
     if SCHWERT_END not in sch.index:
         raise ValueError("Schwert data must include 1962-07-02 for a clean splice.")
 
@@ -342,6 +341,10 @@ def build_panel(
     # may extend years beyond SAMPLE_END, which must not create dividend-data
     # requirements for dates outside the study period.
     close = close.loc[close.index <= sample_end]
+    later_price_dates = close.index[close.index > SCHWERT_END]
+    dates = sch.index.union(later_price_dates).sort_values()
+    if dates.empty:
+        raise ValueError("No historical market dates overlap the requested sample.")
     overlap = close.index.intersection(pd.DatetimeIndex([SCHWERT_END]))
     if len(overlap) == 0:
         prior = close.index[close.index <= SCHWERT_END]
@@ -390,15 +393,24 @@ def build_panel(
         total_return_later = price_return + daily_dividend_yield
         asset_returns.loc[later_dates] = total_return_later.reindex(later_dates)
 
-    rf_returns = french["rf_return"].reindex(dates)
+    rf_returns = pd.to_numeric(french["rf_return"], errors="coerce").reindex(dates)
     french_market_returns = pd.to_numeric(
         french["market_return"], errors="coerce"
     ).reindex(dates)
     asset_returns = asset_returns.replace([np.inf, -np.inf], np.nan)
-    valid = asset_returns.notna() & rf_returns.notna() & french_market_returns.notna()
-    if not valid.all():
-        missing = int((~valid).sum())
-        raise ValueError("Missing aligned market/RF returns on %d sessions; inspect source coverage." % missing)
+    if asset_returns.isna().any():
+        missing = int(asset_returns.isna().sum())
+        raise ValueError("Missing market returns on %d sessions." % missing)
+
+    # Daily French RF/Mkt-RF starts 1926-07-01. Preserve Schwert market
+    # returns from January-June for the Table 2 unconditional sample, while
+    # leaving RF unavailable there so the GMA backtest cannot invent a cash
+    # return. From the first observed factor date onward, require full coverage.
+    for name, series in (("RF", rf_returns), ("French market", french_market_returns)):
+        first_valid = series.first_valid_index()
+        if first_valid is None or series.loc[first_valid:].isna().any():
+            raise ValueError("Missing %s observations inside its available sample." % name)
+
     asset_tr = 100.0 * (1.0 + asset_returns).cumprod()
     french_market_tr = 100.0 * (1.0 + french_market_returns).cumprod()
     rf_index = 100.0 * (1.0 + rf_returns).cumprod()
