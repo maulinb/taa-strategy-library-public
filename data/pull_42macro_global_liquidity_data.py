@@ -258,12 +258,8 @@ def pull_snb_swiss_m3():
     if len(frame.columns) < 4:
         raise ValueError(f"Unexpected SNB M3 CSV schema: {list(frame.columns)}")
     date_column, dimension_column, cube_column, value_column = frame.columns[:4]
-    selected = frame[
-        frame[dimension_column].astype(str).eq("B") & frame[cube_column].astype(str).eq("GM3")
-    ]
-    output = selected[[date_column, value_column]].rename(
-        columns={date_column: "date", value_column: "m3_chf_mn"}
-    )
+    selected = frame[frame[dimension_column].astype(str).eq("B") & frame[cube_column].astype(str).eq("GM3")]
+    output = selected[[date_column, value_column]].rename(columns={date_column: "date", value_column: "m3_chf_mn"})
     output["date"] = pd.to_datetime(output["date"], format="%Y-%m", errors="coerce")
     output["m3_chf_mn"] = pd.to_numeric(
         output["m3_chf_mn"].astype(str).str.replace("'", "", regex=False).str.replace(" ", "", regex=False),
