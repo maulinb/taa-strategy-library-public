@@ -503,8 +503,12 @@ class ZakamulinOptimalRegime(Algo):
                 month_index = prices_daily.index.asfreq("M")
             else:
                 month_index = pd.DatetimeIndex(prices_daily.index).to_period("M")
-            if month_index.duplicated().any():
-                raise ValueError("Zakamulin optimal regime allocation requires one monthly observation per calendar month.")
+            month_index = pd.PeriodIndex(month_index).sort_values()
+            expected_months = pd.period_range(
+                month_index.min(), month_index.max(), freq="M"
+            )
+            if month_index.duplicated().any() or not month_index.equals(expected_months):
+                raise ValueError("Zakamulin optimal regime allocation requires one observation for every calendar month.")
         m, rf = self._load(prices_daily=prices_daily)
         assets = [a for a in self.required_tickers() if a in m.columns]
         if not assets:
