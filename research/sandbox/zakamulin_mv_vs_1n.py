@@ -261,11 +261,20 @@ def global_median_sharpe_bootstrap(
     mask = np.ones(n_obs, dtype=bool) if sample_mask is None else np.asarray(sample_mask, dtype=bool)
     if mask.ndim != 1 or len(mask) != n_obs or int(mask.sum()) < 2:
         raise ValueError("Sample mask must select at least two aligned observations.")
-    observed = np.array([
-        annualized_sharpe(mv.loc[mask, c]) - annualized_sharpe(one_n.loc[mask, c])
-        for c in mv.columns
-    ])
-    observed_median = float(np.median(observed))
+    def column_sharpes(values: np.ndarray) -> np.ndarray:
+        means = values.mean(axis=0)
+        volatilities = values.std(axis=0, ddof=1)
+        return np.divide(
+            means * np.sqrt(MONTHS_PER_YEAR),
+            volatilities,
+            out=np.full_like(means, np.nan, dtype=float),
+            where=volatilities > 0,
+        )
+
+    observed_mv = mv.to_numpy()[mask]
+    observed_one_n = one_n.to_numpy()[mask]
+    observed = column_sharpes(observed_mv) - column_sharpes(observed_one_n)
+    observed_median = float(np.nanmedian(observed))
     stacked = np.column_stack([mv.to_numpy(), one_n.to_numpy()])
     rng = np.random.default_rng(seed)
     medians = np.empty(n_bootstrap)
@@ -276,12 +285,9 @@ def global_median_sharpe_bootstrap(
         if int(sample_mask_b.sum()) < 2:
             medians[b] = np.nan
             continue
-        differences = [
-            annualized_sharpe(sample[sample_mask_b, j])
-            - annualized_sharpe(sample[sample_mask_b, n_data + j])
-            for j in range(n_data)
-        ]
-        medians[b] = np.median(differences)
+        selected = sample[sample_mask_b]
+        differences = column_sharpes(selected[:, :n_data]) - column_sharpes(selected[:, n_data:])
+        medians[b] = float(np.nanmedian(differences))
     medians = medians[np.isfinite(medians)]
     if len(medians) == 0:
         raise ArithmeticError("All bootstrap samples had fewer than two selected observations.")
