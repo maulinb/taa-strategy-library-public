@@ -288,7 +288,7 @@ def pull_china_m2():
 def pull_boe_uk_m4():
     url = (
         "https://www.bankofengland.co.uk/boeapps/database/_iadb-fromshowcolumns.asp"
-        "?csv.x=1&Datefrom=01/Jan/1990&Dateto=31/Dec/2025&SeriesCodes=LPMAUYN"
+        "?csv.x=yes&Datefrom=01/Jan/1990&Dateto=31/Dec/2025&SeriesCodes=LPMAUYN"
         "&CSVF=TN&UsingCodes=Y&VPD=Y&VFD=N"
     )
     payload = _request(url, timeout=120)
