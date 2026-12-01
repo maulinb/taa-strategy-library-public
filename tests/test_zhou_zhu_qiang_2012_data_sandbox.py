@@ -59,7 +59,7 @@ class TestZhou2012DataSources(unittest.TestCase):
             self.assertAlmostEqual(close.iloc[0], 16.66)
 
     def test_historical_panel_tags_dow_splice_and_restarts_ma_warmup(self):
-        dates = pd.bdate_range("1926-07-01", "1962-07-05")
+        dates = pd.bdate_range("1926-01-04", "1962-07-05")
         sch_dates = dates[dates <= pd.Timestamp("1962-07-02")]
         schwert = pd.DataFrame(
             {
