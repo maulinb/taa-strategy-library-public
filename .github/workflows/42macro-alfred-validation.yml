@@ -1,6 +1,13 @@
 name: 42 Macro KISS ALFRED point-in-time validation
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "data/pull_42macro_alfred_vintages.py"
+      - "research/sandbox/run_42macro_kiss_backtest.py"
+      - "tests/test_42macro_alfred_vintages.py"
+      - ".github/workflows/42macro-alfred-validation.yml"
   workflow_dispatch:
     inputs:
       fee_bps:
@@ -22,20 +29,21 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Require FRED API key without exposing it
-        env:
-          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
-        run: test -n "$FRED_API_KEY"
       - name: Install strategy runtime dependencies
         run: python -m pip install -r requirements.txt
-      - name: Run ALFRED point-in-time validation
+      - name: Run synthetic ALFRED point-in-time tests
+        run: python -m pytest tests/test_42macro_alfred_vintages.py -v
+      - name: Run ALFRED point-in-time validation when credential is configured
         env:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
           TAA_OFFLINE: "0"
-        run: >
-          python -m research.sandbox.run_42macro_kiss_backtest
-          --macro-source alfred
-          --fee-bps "${{ inputs.fee_bps }}"
+        shell: bash
+        run: |
+          if [[ -z "${FRED_API_KEY:-}" ]]; then
+            echo "::warning::FRED_API_KEY secret is not configured; live ALFRED download/backtest skipped. Synthetic vintage tests still ran."
+            exit 0
+          fi
+          python -m research.sandbox.run_42macro_kiss_backtest --macro-source alfred --fee-bps "${{ inputs.fee_bps || '0' }}"
       - name: Upload vintage panel and performance report
         if: always()
         uses: actions/upload-artifact@v4
