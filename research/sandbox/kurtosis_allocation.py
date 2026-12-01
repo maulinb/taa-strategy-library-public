@@ -210,3 +210,58 @@ def standard_pgp_weights(returns, lam=0.5, n_random_starts=11,
         raise RuntimeError("standard PGP optimizer failed from all starts")
     weights = np.clip(best.x, 0.0, 1.0)
     return weights / weights.sum()
+
+
+def modified_pgp_weights(returns, lam=0.5, n_random_starts=11,
+                         seed=1729, maxiter=2000):
+    """Modified PGP (Braga-Riso-Zoia, eq. 21) targeting equal risk contributions.
+
+    First obtain ideal contribution vectors from separate volatility- and
+    fourth-root-moment risk-parity portfolios. Then minimize weighted
+    Minkowski distances from both target contribution vectors, normalized
+    by each target vector's Euclidean norm. lam is the volatility preference.
+    """
+    if not 0.0 <= lam <= 1.0:
+        raise ValueError("lam must be in [0, 1]")
+    x = _prepare_returns(returns)
+    n = x.shape[1]
+
+    w_sigma = risk_parity_weights(
+        x, risk="volatility", n_random_starts=n_random_starts,
+        seed=seed, maxiter=maxiter
+    )
+    w_fourth = risk_parity_weights(
+        x, risk="fourth", n_random_starts=n_random_starts,
+        seed=seed, maxiter=maxiter
+    )
+    target_sigma = portfolio_risk(x, w_sigma)["rc_volatility"]
+    target_fourth = portfolio_risk(x, w_fourth)["rc_fourth_root"]
+    norm_sigma = max(float(np.linalg.norm(target_sigma)), _EPS)
+    norm_fourth = max(float(np.linalg.norm(target_fourth)), _EPS)
+
+    def objective(w):
+        measures = portfolio_risk(x, w)
+        d_sigma = float(np.linalg.norm(measures["rc_volatility"] - target_sigma))
+        d_fourth = float(np.linalg.norm(measures["rc_fourth_root"] - target_fourth))
+        vol_term = 0.0 if lam == 0.0 else (d_sigma / norm_sigma) ** lam
+        fourth_term = 0.0 if lam == 1.0 else (d_fourth / norm_fourth) ** (1.0 - lam)
+        return float(vol_term + fourth_term)
+
+    starts = [w_sigma, w_fourth, np.full(n, 1.0 / n)]
+    starts.extend(_starts(n, n_random_starts, seed + 1))
+    best = None
+    for x0 in starts:
+        res = minimize(
+            objective, x0, method="SLSQP",
+            bounds=[(0.0, 1.0)] * n,
+            constraints=_constraints(n),
+            options={"maxiter": maxiter, "ftol": 1e-12},
+        )
+        if res.success and np.isfinite(res.fun) and (
+            best is None or res.fun < best.fun
+        ):
+            best = res
+    if best is None:
+        raise RuntimeError("modified PGP optimizer failed from all starts")
+    weights = np.clip(best.x, 0.0, 1.0)
+    return weights / weights.sum()
