@@ -29,7 +29,7 @@ FOLDS = {
 
 
 class EqualWeight(EntropyPooling):
-    """Daily equal-weight reference, using the inherited Algo.run()."""
+    """Daily-rebalanced equal-weight reference, using inherited Algo.run()."""
 
     def __init__(self):
         super().__init__(mode="ep_prior", lookback=12)
@@ -42,7 +42,7 @@ class EqualWeight(EntropyPooling):
 def walk_forward() -> pd.DataFrame:
     prices = load_prices()
     factories = {
-        "EW_monthly": EqualWeight,
+        "EW_daily": EqualWeight,
         "EP_prior_max_sharpe": lambda: EntropyPooling(mode="ep_prior", lookback=60),
         "EP_momentum_max_sharpe": lambda: EntropyPooling(
             mode="ep_mom", lookback=60, view_strength=0.10, view_confidence=1.0
