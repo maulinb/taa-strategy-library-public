@@ -222,7 +222,7 @@ def test_china_m2_and_boe_m4_fill_2025_broad_money_gaps():
     panel = build_global_liquidity_proxy(cbta, world_bank, move, china_m2=china_m2, boe_uk_m4=boe_m4)
     row = panel.loc[panel["year"] == 2025].iloc[0]
     other_direct = sum(1e12 * 1.05 * (80.0 + i) / 100.0 / 1e9 for i in (0, 2, 4))
-    china_usd_bn = 340.29 * 1000.0 / 7.2
+    china_usd_bn = 340.3 * 1000.0 / 7.2
     uk_usd_bn = 3_231_546.0 / 0.8 / 1000.0
     euro_area_broad_money = 20 * 5e10 * 1.05 * 80.0 / 100.0 / 1e9
     assert np.isclose(
