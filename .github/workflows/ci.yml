@@ -48,6 +48,8 @@ jobs:
         run: python3 -m pytest tests/test_zakamulin_indrot_fulltext.py -v
       - name: Zakamulin monthly execution-contract tests
         run: python3 -m pytest tests/test_zakamulin_monthly_input_contract.py -v
+      - name: Zakamulin B/X and transaction-cost accounting regressions
+        run: python3 -m pytest tests/test_zakamulin_result_accounting.py -v
       - name: ALFRED KISS point-in-time vintage tests
         run: python3 -m pytest tests/test_42macro_alfred_vintages.py -v
       - name: Wasserstein BCZ optimizer and adapter tests
