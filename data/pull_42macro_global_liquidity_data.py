@@ -273,16 +273,16 @@ def pull_snb_swiss_m3():
 
 
 def pull_china_m2():
-    url = "https://ebs.publicnow.com/view/FC7581B127F8E07209B218508CE44AEA1C2FBBA8"
+    url = "https://www.stats.gov.cn/sj/zxfbhjd/202602/t20260228_1962662.html"
     payload = _request(url, timeout=120)
     html = payload.decode("utf-8", errors="replace")
-    match = re.search(r"M2.{0,80}?余额\s*([0-9.]+)\s*万亿元", html, flags=re.DOTALL)
+    match = re.search(r"M.{0,10}?2.{0,80}?余额\s*([0-9.]+)\s*万亿元", html, flags=re.DOTALL)
     if match is None:
         raise RuntimeError(
-            "Could not extract 2025 year-end China M2 from the PBOC 2025 financial-statistics release mirror"
+            "Could not extract 2025 year-end China M2 from the official NBS statistical communique"
         )
     output = pd.DataFrame(
-        [{"date": "2025-12-31", "m2_cny_trn": float(match.group(1)), "source": "PBOC_2025_financial_statistics"}]
+        [{"date": "2025-12-31", "m2_cny_trn": float(match.group(1)), "source": "NBS_2025_statistical_communique"}]
     )
     _save(output, "china_m2.csv")
 
