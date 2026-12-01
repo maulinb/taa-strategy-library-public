@@ -4,6 +4,7 @@ import numpy as np
 from research.sandbox.kurtosis_allocation import (
     minimum_risk_weights, portfolio_risk,
     risk_contribution_error, risk_parity_weights, standard_pgp_weights,
+    modified_pgp_weights,
 )
 
 
@@ -83,3 +84,22 @@ if __name__ == "__main__":
                test_standard_pgp_returns_feasible_weights_for_paper_preferences):
         fn()
         print("PASS:", fn.__name__)
+
+
+def test_modified_pgp_returns_feasible_weights_for_paper_preferences():
+    x = _panel(n_obs=180, n_assets=4)
+    for lam in (0.25, 0.50, 0.75):
+        w = modified_pgp_weights(x, lam=lam, n_random_starts=3, maxiter=1200)
+        assert np.all(np.isfinite(w))
+        assert np.all(w >= -1e-10)
+        assert np.isclose(w.sum(), 1.0, atol=1e-8)
+
+
+def test_modified_pgp_endpoints_recover_component_risk_parity():
+    x = _panel(n_obs=180, n_assets=4)
+    w_vol = modified_pgp_weights(x, lam=1.0, n_random_starts=3, maxiter=1200)
+    w_fourth = modified_pgp_weights(x, lam=0.0, n_random_starts=3, maxiter=1200)
+    target_vol = risk_parity_weights(x, risk="volatility", n_random_starts=3)
+    target_fourth = risk_parity_weights(x, risk="fourth", n_random_starts=3)
+    np.testing.assert_allclose(w_vol, target_vol, atol=2e-3, rtol=2e-3)
+    np.testing.assert_allclose(w_fourth, target_fourth, atol=2e-3, rtol=2e-3)
