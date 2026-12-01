@@ -116,7 +116,9 @@ def diagnostics_summary(algo) -> dict:
 def summarize(name: str, result, fee_bps: float, active_start: pd.Timestamp, algo) -> dict:
     """Report full-history and common-active-period metrics."""
     daily = result.r.dropna().astype(float)
-    turnover = rebalance_turnover_gross(result)
+    turnover = rebalance_turnover_gross(result).reindex(daily.index).fillna(0.0)
+    if fee_bps:
+        daily = daily - (fee_bps / 10_000.0) * turnover
     full = _metric_block(daily, turnover)
     active_daily = daily.loc[active_start:]
     active = _metric_block(active_daily, turnover)
@@ -230,7 +232,7 @@ def main() -> None:
         for name, factory in core_specs:
             algo = factory()
             result = algo.run(prices, log_progress=False)
-            result.fee = fee_bps / 10_000.0
+            result.fee = 0.0
             runs.append((name, fee_bps, result, algo))
     for name, factory in sensitivity_specs:
         algo = factory()
