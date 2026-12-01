@@ -253,9 +253,7 @@ def load_premium_panel() -> pd.DataFrame:
     return panel
 
 
-def load_volume_signal() -> pd.Series:
-    """Monthly VOL(1,12) from SPY. Empty-aware: starts when volume exists."""
-    spy = pd.read_parquet(DATA / "spy_ohlc_daily.parquet").sort_index()
+undefined    spy = pd.read_parquet(DATA / "spy_ohlc_daily.parquet").sort_index()
     spy.index = pd.DatetimeIndex(spy.index).tz_localize(None)
     monthly_price = spy["close"].groupby(spy.index.to_period("M")).tail(1)
     monthly_price.index = monthly_price.index.to_period("M").to_timestamp("M")
