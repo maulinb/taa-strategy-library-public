@@ -1,0 +1,44 @@
+name: Zakamulin 3997837 ESMSM momentum-reversal model replication
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "research/sandbox/zakamulin_two_state_optimal_trend.py"
+      - "research/sandbox/zakamulin_3997837_model_acf.py"
+      - "tests/test_zakamulin_3997837_model_acf.py"
+      - ".github/workflows/zakamulin-3997837.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  model-replication:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install model dependencies
+        run: python -m pip install --disable-pip-version-check numpy pandas scipy pytest
+      - name: Compile shared ESMSM model and paper runner
+        run: |
+          python -m py_compile research/sandbox/zakamulin_two_state_optimal_trend.py
+          python -m py_compile research/sandbox/zakamulin_3997837_model_acf.py
+      - name: Run paper-specific mathematical tests
+        run: python -m pytest -q tests/test_zakamulin_3997837_model_acf.py
+      - name: Generate model-implied ACF and AC1 tables
+        run: python research/sandbox/zakamulin_3997837_model_acf.py
+      - name: Upload model tables only
+        uses: actions/upload-artifact@v4
+        with:
+          name: zakamulin-3997837-esmsm-model-results
+          path: |
+            research/sandbox/results/zakamulin_3997837_model_acf.csv
+            research/sandbox/results/zakamulin_3997837_model_ac1.csv
+            research/sandbox/results/zakamulin_3997837_model_summary.csv
+          if-no-files-found: error
+          retention-days: 90
