@@ -38,11 +38,17 @@ class TestZhou2012Table2Diagnostics(unittest.TestCase):
         )
 
     def test_annualization_and_ordinary_kurtosis(self):
-        dates = pd.bdate_range("2025-01-02", periods=7)
-        returns = pd.Series([0.01, -0.02, 0.03, -0.01, 0.02, -0.03, 0.04], index=dates)
-        signal = pd.Series([1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0], index=dates)
+        dates = pd.bdate_range("2025-01-02", periods=8)
+        returns = pd.Series(
+            [0.01, -0.02, 0.03, -0.01, 0.02, -0.03, 0.04, -0.01],
+            index=dates,
+        )
+        signal = pd.Series(
+            [1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0],
+            index=dates,
+        )
         result = conditional_return_statistics(returns, signal)
-        sample = returns.iloc[[1, 3, 5]]
+        sample = returns.iloc[[1, 3, 5, 7]]
         self.assertAlmostEqual(result.loc["buy", "mean_ann_pct"], sample.mean() * 252 * 100)
         self.assertAlmostEqual(result.loc["buy", "std_ann_pct"], sample.std(ddof=1) * np.sqrt(252) * 100)
         self.assertAlmostEqual(result.loc["buy", "kurtosis"], sample.kurt() + 3.0)
