@@ -118,3 +118,42 @@ def test_turnover_rejects_nonpositive_drifted_portfolio_wealth():
         assert "Non-positive" in str(exc)
     else:
         raise AssertionError("Non-positive portfolio wealth must not be skipped")
+
+
+def test_one_way_costs_reduce_monthly_wealth_monotonically():
+    from research.sandbox.zakamulin_7318318_cost_validation import (
+        apply_one_way_transaction_cost,
+    )
+
+    index = pd.date_range("2020-01-31", periods=4, freq="ME")
+    gross = pd.Series([0.02, -0.01, 0.03, 0.005], index=index)
+    turnover = pd.Series([0.0, 0.25, 0.75, 1.0], index=index)
+    net_0 = apply_one_way_transaction_cost(gross, turnover, 0.0)
+    net_5 = apply_one_way_transaction_cost(gross, turnover, 5.0)
+    net_25 = apply_one_way_transaction_cost(gross, turnover, 25.0)
+
+    np.testing.assert_allclose(net_0, gross, atol=1e-15)
+    assert (net_5 <= net_0 + 1e-15).all()
+    assert (net_25 <= net_5 + 1e-15).all()
+    wealth_0 = float((1.0 + net_0).prod())
+    wealth_5 = float((1.0 + net_5).prod())
+    wealth_25 = float((1.0 + net_25).prod())
+    assert wealth_25 <= wealth_5 <= wealth_0
+
+
+def test_one_way_cost_helper_rejects_invalid_inputs():
+    from research.sandbox.zakamulin_7318318_cost_validation import (
+        apply_one_way_transaction_cost,
+    )
+
+    index = pd.date_range("2020-01-31", periods=2, freq="ME")
+    gross = pd.Series([0.01, 0.02], index=index)
+    turnover = pd.Series([0.1, 0.2], index=index)
+    with pytest.raises(ValueError, match="non-negative"):
+        apply_one_way_transaction_cost(gross, turnover, -1.0)
+    with pytest.raises(ValueError, match="identical indexes"):
+        apply_one_way_transaction_cost(gross, turnover.iloc[::-1], 5.0)
+    with pytest.raises(ValueError, match="non-positive post-trade wealth"):
+        apply_one_way_transaction_cost(
+            gross, pd.Series([300.0, 0.2], index=index), 50.0
+        )
