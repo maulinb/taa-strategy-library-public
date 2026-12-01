@@ -341,6 +341,7 @@ def run_paper_replication(
     """Run the 18-dataset OOS replication and synchronous global tests."""
     dataset_rows = []
     bootstrap_rows = []
+    block_sensitivity_rows = []
     for window in windows:
         mv_series: dict[str, pd.Series] = {}
         one_n_series: dict[str, pd.Series] = {}
@@ -393,7 +394,27 @@ def run_paper_replication(
                 **test,
             }
         )
-    return pd.DataFrame(dataset_rows), pd.DataFrame(bootstrap_rows)
+        if window == 120:
+            for block_length in range(5, 21):
+                block_test = global_median_sharpe_bootstrap(
+                    mv_frame,
+                    one_n_frame,
+                    n_bootstrap=n_bootstrap,
+                    expected_block_length=float(block_length),
+                    seed=5527200 + block_length,
+                )
+                block_sensitivity_rows.append(
+                    {
+                        "window_months": window,
+                        "block_length_months": block_length,
+                        **block_test,
+                    }
+                )
+    return (
+        pd.DataFrame(dataset_rows),
+        pd.DataFrame(bootstrap_rows),
+        pd.DataFrame(block_sensitivity_rows),
+    )
 
 
 def main() -> None:
@@ -401,11 +422,12 @@ def main() -> None:
     print(f"Loaded {len(panels)} French datasets; common sample {TRAIN_START.date()} to {SAMPLE_END.date()}.")
     for name, panel in panels.items():
         print(f"{name}: {panel.shape}")
-    results, global_tests = run_paper_replication(panels, risk_free)
+    results, global_tests, block_sensitivity = run_paper_replication(panels, risk_free)
     out = ROOT / "research" / "sandbox" / "results"
     out.mkdir(parents=True, exist_ok=True)
     results.to_csv(out / "zakamulin_5527080_dataset_results.csv", index=False)
     global_tests.to_csv(out / "zakamulin_5527080_global_tests.csv", index=False)
+    block_sensitivity.to_csv(out / "zakamulin_5527080_block_sensitivity.csv", index=False)
     print("DATASET RESULTS")
     print(results.to_string(index=False, float_format=lambda value: f"{value:.4f}"))
     print("GLOBAL MEDIAN-SHARPE TEST")
