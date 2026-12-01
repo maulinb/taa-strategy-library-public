@@ -180,7 +180,6 @@ def test_ecb_m3_fills_missing_euro_area_world_bank_broad_money():
     assert row["euro_area_broad_money_source"] == "ECB_M3_USD"
 
 
-
 def test_snb_m3_fills_missing_swiss_world_bank_broad_money():
     cbta, world_bank, move = make_inputs(2024, 2025)
     world_bank = world_bank[
