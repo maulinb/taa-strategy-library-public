@@ -44,7 +44,7 @@ class EqualWeight(EntropyPooling):
 def walk_forward() -> pd.DataFrame:
     prices = load_prices()
     factories = {
-        "EW_daily": EqualWeight,
+        "EW_monthly": EqualWeight,
         "EP_prior_max_sharpe": lambda: EntropyPooling(mode="ep_prior", lookback=60),
         "EP_momentum_max_sharpe": lambda: EntropyPooling(
             mode="ep_mom", lookback=60, view_strength=0.10, view_confidence=1.0
