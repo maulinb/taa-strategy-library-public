@@ -113,6 +113,8 @@ jobs:
         run: python3 -m pytest tests/test_kurtosis_allocation.py -v
       - name: Braga-Riso-Zoia monthly and weekly walk-forward tests
         run: python3 -m pytest tests/test_braga_riso_zoia_walkforward.py -v
+      - name: Braga-Riso-Zoia EUR proxy conversion tests
+        run: python3 -m pytest tests/test_braga_riso_zoia_proxy_data.py -v
       - name: Richman TRAF ternary regime regression tests
         run: python3 -m pytest tests/test_richmanternary.py -v
       - name: Literature-scan sandbox checks (PR #76)
