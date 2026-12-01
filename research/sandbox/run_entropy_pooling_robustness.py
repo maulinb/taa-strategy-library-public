@@ -110,23 +110,25 @@ def walk_forward() -> pd.DataFrame:
                 if len(sample) < 60:
                     continue
                 metrics = _metric_block(sample, turnover)
-                rows.append({
-                    "universe": universe_name,
-                    "asset_count": len(tickers),
-                    "strategy": strategy_name,
-                    "fold": fold,
-                    "start": str(sample.index[0].date()),
-                    "end": str(sample.index[-1].date()),
-                    "observations": len(sample),
-                    "CAGR": metrics["CAGR"],
-                    "Sharpe_rf0": metrics["Sharpe_rf0"],
-                    "MaxDD": metrics["MaxDD"],
-                    "annualized_one_way_turnover_proxy": metrics[
-                        "annualized_one_way_turnover_proxy"
-                    ],
-                    "fee_bps": 0.0,
-                    "lookback_months": getattr(algo, "lookback", None),
-                })
+                rows.append(
+                    {
+                        "universe": universe_name,
+                        "asset_count": len(tickers),
+                        "strategy": strategy_name,
+                        "fold": fold,
+                        "start": str(sample.index[0].date()),
+                        "end": str(sample.index[-1].date()),
+                        "observations": len(sample),
+                        "CAGR": metrics["CAGR"],
+                        "Sharpe_rf0": metrics["Sharpe_rf0"],
+                        "MaxDD": metrics["MaxDD"],
+                        "annualized_one_way_turnover_proxy": metrics[
+                            "annualized_one_way_turnover_proxy"
+                        ],
+                        "fee_bps": 0.0,
+                        "lookback_months": getattr(algo, "lookback", None),
+                    }
+                )
     return pd.DataFrame(rows)
 
 
@@ -141,24 +143,24 @@ def numerical_stress() -> pd.DataFrame:
         prior = np.full(n, 1.0 / n)
         lower = np.array([0.35, 0.45])
         started = time.perf_counter()
-        posterior, diag = entropy_pooling_views(
-            views, prior=prior, lower=lower, upper=np.full(2, np.inf)
-        )
+        posterior, diag = entropy_pooling_views(views, prior=prior, lower=lower, upper=np.full(2, np.inf))
         elapsed = time.perf_counter() - started
         posterior_views = posterior @ views
-        rows.append({
-            "scenario_count": n,
-            "view_count": 2,
-            "elapsed_seconds": elapsed,
-            "posterior_sum_error": abs(float(posterior.sum()) - 1.0),
-            "min_probability": float(posterior.min()),
-            "max_probability": float(posterior.max()),
-            "effective_scenarios": float(1.0 / np.sum(posterior**2)),
-            "kl_divergence": float(diag["kl_divergence"]),
-            "max_view_lower_violation": float(max(0.0, np.max(lower - posterior_views))),
-            "success": bool(diag["success"]),
-            "case": "near_collinear_feasible",
-        })
+        rows.append(
+            {
+                "scenario_count": n,
+                "view_count": 2,
+                "elapsed_seconds": elapsed,
+                "posterior_sum_error": abs(float(posterior.sum()) - 1.0),
+                "min_probability": float(posterior.min()),
+                "max_probability": float(posterior.max()),
+                "effective_scenarios": float(1.0 / np.sum(posterior**2)),
+                "kl_divergence": float(diag["kl_divergence"]),
+                "max_view_lower_violation": float(max(0.0, np.max(lower - posterior_views))),
+                "success": bool(diag["success"]),
+                "case": "near_collinear_feasible",
+            }
+        )
 
     # The target is above the largest attainable feature and must be rejected.
     infeasible_raised = False
