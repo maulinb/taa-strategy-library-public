@@ -45,7 +45,7 @@ jobs:
           ruff format --check research/sandbox/sandbox_strategy_42macro_global_liquidity.py research/sandbox/run_42macro_global_liquidity_monitor.py data/pull_42macro_global_liquidity_data.py tests/test_42macro_global_liquidity.py
       - name: Run synthetic Global Liquidity tests
         run: python -m pytest tests/test_42macro_global_liquidity.py -v
-      - name: Pull public BIS, World Bank, ECB, SNB, and MOVE data
+      - name: Pull public BIS, World Bank, ECB, SNB, PBOC, BoE, and MOVE data
         run: python data/pull_42macro_global_liquidity_data.py --force
       - name: Build Global Liquidity Cycle Monitor
         run: python research/sandbox/run_42macro_global_liquidity_monitor.py
