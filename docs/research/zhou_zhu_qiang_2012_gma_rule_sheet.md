@@ -289,3 +289,27 @@ Conclusion: stop varying the GARCH window as the primary explanation. Next isola
 The publisher-hosted primary article explicitly states that leverage and short sales are disallowed and that stock-index allocations must remain between 0% and 100% (Section 3, pp. 51–52; https://www.inderscience.com/filter.php?aid=46908). Thus the implementation's constraints on both realized signal-state weights, `w_sell` and `w_buy`, are supported by the source. Equations (4), (8), and (11) confirm the GMA parameterization and unconstrained quadratic optimum. The current exact box-constrained optimizer should not be loosened or replaced with coefficient-wise clipping.
 
 The paper further specifies full-sample long-term moments, rolling GARCH(1,1) conditional variance, ex-dividend prices for MA signals, and dividend-inclusive strategy returns. Since 756/1,260/1,890-session GARCH windows all retain the same boundary solution, the next audit is the independent Table 2 conditional market-return statistics and the precise daily risk-free/dividend/price alignment. Table 1 remains not replicated; this stays sandbox-only.
+
+### 2026-11-30 Table 2 proxy audit and volatility-method replacement
+
+The Table 2 diagnostic was run in GitHub Actions workflow [46450268165](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46450268165). The data-rebuild and proxy-backtest jobs completed successfully, including the Table 2 calculation and GARCH-window sensitivity audit. The focused-test job on that run failed two assertions because its test expectations still used the unlagged signal partition; 29 other tests passed. The test expectations have since been corrected on `main` to pair each return with the prior-close signal. Do not treat the earlier run as an all-green test run; a post-correction rerun is still required.
+
+Table 2 proxy results (annualized mean and standard deviation in %, daily skew and ordinary kurtosis):
+
+| MA lag | State | Proxy mean | Paper mean | Proxy std | Paper std | Proxy skew | Paper skew | Proxy kurtosis | Paper kurtosis |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 20 | Buy | 15.63 | 8.29 | 14.75 | 14.70 | 0.046 | -0.12 | 13.93 | 13.46 |
+| 20 | Sell | 2.82 | 8.44 | 22.31 | 22.23 | -0.080 | 0.04 | 18.69 | 18.06 |
+| 20 | All | 10.32 | 8.33 | 18.27 | 18.19 | -0.073 | -0.01 | 20.70 | 20.01 |
+| 200 | Buy | 14.18 | 12.27 | 14.29 | 14.27 | -0.231 | -0.27 | 15.06 | 15.28 |
+| 200 | Sell | 2.48 | 0.72 | 24.12 | 24.09 | 0.042 | 0.13 | 16.35 | 15.59 |
+| 200 | All | 10.09 | 8.33 | 18.34 | 18.19 | -0.069 | -0.01 | 20.70 | 20.01 |
+| 250 | Buy | 13.92 | 11.36 | 14.28 | 14.55 | -0.262 | -0.99 | 14.92 | 27.66 |
+| 250 | Sell | 2.43 | 2.31 | 24.38 | 24.01 | 0.058 | 0.46 | 16.16 | 12.60 |
+| 250 | All | 10.00 | 8.33 | 18.36 | 18.19 | -0.065 | -0.01 | 20.71 | 20.01 |
+
+Interpretation: the proxy reproduces volatility closely, especially for the 200-day buy/sell partitions, but conditional means and higher moments differ materially for several lags. This is evidence of a remaining historical-input / dividend / price-splice mismatch, not a reason to alter the signal lag or relax the allocation constraint. The 200-day state means have the expected direction (buy > sell), but differ from the paper's magnitudes. The 20-day buy/sell mean pattern is especially far from the published table. Keep Table 1 labelled **not replicated**.
+
+**Volatility-method replacement recorded:** the paper-style full-sample Table 1 path now estimates rolling GARCH(1,1) conditional variance and passes it into the general GMA conditional-moment equations; this replaces the interim constant-variance shortcut for paper-faithful reconstruction. The constant-volatility estimator remains available only as an explicitly labelled diagnostic/control. The causal/tradable path is separate and must use `volatility_method="garch11"`; it estimates parameters from data strictly before each forecast date. GARCH window/refit cadence (currently 1,260 sessions / 21-session refits) remains an implementation choice, not a parameter specified by the paper.
+
+The replacement does **not** resolve the Table 1 boundary collapse: at L=200 / gamma=4, all three GARCH windows still produce sell=0 / buy=1, identical GMA and pure-MA results (10.1701% annualized mean, 11.3736% volatility, 0.6075 Sharpe, -42.0216% MaxDD). The constrained optimizer remains source-supported and unchanged. Next work should trace the 1926–2011 proxy inputs (Dow/S&P splice, reconstructed dividends, daily RF alignment, and exact sample start) against the primary paper. No production promotion.
