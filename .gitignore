@@ -32,3 +32,7 @@ data/historical_us_rf_monthly.parquet
 
 # Local-only P&S chronology cache contains restricted Schwert source data.
 data/zakamulin_4217513_price_index_private.parquet
+
+# ALFRED point-in-time KISS research cache (rebuild with FRED_API_KEY)
+data/42macro_alfred_vintages.parquet
+data/42macro_kiss_alfred_macro.csv
