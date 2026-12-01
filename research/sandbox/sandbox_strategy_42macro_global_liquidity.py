@@ -136,9 +136,7 @@ def _annual_cbta_components(cbta):
     data["year"] = pd.to_numeric(data["period"].astype(str).str[:4], errors="coerce")
     data = data.dropna(subset=["year"])
     data["year"] = data["year"].astype(int)
-    data = data.sort_values(["iso2", "period"]).drop_duplicates(
-        ["iso2", "year"], keep="last"
-    )
+    data = data.sort_values(["iso2", "period"]).drop_duplicates(["iso2", "year"], keep="last")
     rows = []
     for year, group in data.groupby("year"):
         coverage = int(group["iso2"].nunique())
@@ -146,9 +144,7 @@ def _annual_cbta_components(cbta):
             {
                 "year": int(year),
                 "global_central_bank_assets_usd_bn": (
-                    float(group["value_usd_bn"].sum())
-                    if set(group["iso2"]) == set(G6_BIS)
-                    else np.nan
+                    float(group["value_usd_bn"].sum()) if set(group["iso2"]) == set(G6_BIS) else np.nan
                 ),
                 "cbta_g6_coverage": coverage,
             }
@@ -165,12 +161,7 @@ def _annual_move(move):
     data["value"] = pd.to_numeric(data["value"], errors="coerce")
     data = data.dropna(subset=["date", "value"])
     data["year"] = data["date"].dt.year
-    return (
-        data.groupby("year")["value"]
-        .mean()
-        .rename("move_annual_average")
-        .reset_index()
-    )
+    return data.groupby("year")["value"].mean().rename("move_annual_average").reset_index()
 
 
 def build_global_liquidity_proxy(cbta, world_bank, move=None, zscore_years=10):
@@ -194,32 +185,16 @@ def build_global_liquidity_proxy(cbta, world_bank, move=None, zscore_years=10):
         "global_broad_money_usd_bn",
         "global_fx_reserves_ex_gold_usd_bn",
     ]
-    result["global_liquidity_proxy_usd_bn"] = result[component_columns].sum(
-        axis=1, min_count=3
-    )
-    result["global_liquidity_yoy_pct"] = (
-        result["global_liquidity_proxy_usd_bn"].pct_change(fill_method=None) * 100.0
-    )
-    result["global_liquidity_impulse_pp"] = result[
-        "global_liquidity_yoy_pct"
-    ].diff()
+    result["global_liquidity_proxy_usd_bn"] = result[component_columns].sum(axis=1, min_count=3)
+    result["global_liquidity_yoy_pct"] = result["global_liquidity_proxy_usd_bn"].pct_change(fill_method=None) * 100.0
+    result["global_liquidity_impulse_pp"] = result["global_liquidity_yoy_pct"].diff()
     prior_growth = result["global_liquidity_yoy_pct"].shift(1)
-    prior_mean = prior_growth.rolling(
-        int(zscore_years), min_periods=int(zscore_years)
-    ).mean()
-    prior_std = prior_growth.rolling(
-        int(zscore_years), min_periods=int(zscore_years)
-    ).std(ddof=1)
+    prior_mean = prior_growth.rolling(int(zscore_years), min_periods=int(zscore_years)).mean()
+    prior_std = prior_growth.rolling(int(zscore_years), min_periods=int(zscore_years)).std(ddof=1)
     zscore_column = f"global_liquidity_growth_z{int(zscore_years)}y"
-    result[zscore_column] = (
-        result["global_liquidity_yoy_pct"] - prior_mean
-    ) / prior_std.where(prior_std > 0)
-    log_volatility = np.log10(
-        result["move_annual_average"].where(result["move_annual_average"] > 1.0)
-    )
-    result["volatility_adjusted_proxy_usd_bn"] = (
-        result["global_liquidity_proxy_usd_bn"] / log_volatility
-    )
+    result[zscore_column] = (result["global_liquidity_yoy_pct"] - prior_mean) / prior_std.where(prior_std > 0)
+    log_volatility = np.log10(result["move_annual_average"].where(result["move_annual_average"] > 1.0))
+    result["volatility_adjusted_proxy_usd_bn"] = result["global_liquidity_proxy_usd_bn"] / log_volatility
     return result
 
 
@@ -242,20 +217,14 @@ def latest_global_liquidity_snapshot(panel):
     return {
         "year": int(row["year"]),
         "global_liquidity_proxy_usd_bn": total,
-        "central_bank_assets_share": float(
-            row["global_central_bank_assets_usd_bn"] / total
-        ),
+        "central_bank_assets_share": float(row["global_central_bank_assets_usd_bn"] / total),
         "broad_money_share": float(row["global_broad_money_usd_bn"] / total),
         "fx_reserves_share": float(row["global_fx_reserves_ex_gold_usd_bn"] / total),
         "global_liquidity_yoy_pct": float(row["global_liquidity_yoy_pct"]),
         "global_liquidity_impulse_pp": float(row["global_liquidity_impulse_pp"]),
         "growth_z10y": float(row["global_liquidity_growth_z10y"]),
-        "move_annual_average": float(row["move_annual_average"])
-        if pd.notna(row["move_annual_average"])
-        else np.nan,
-        "volatility_adjusted_proxy_usd_bn": float(
-            row["volatility_adjusted_proxy_usd_bn"]
-        )
+        "move_annual_average": float(row["move_annual_average"]) if pd.notna(row["move_annual_average"]) else np.nan,
+        "volatility_adjusted_proxy_usd_bn": float(row["volatility_adjusted_proxy_usd_bn"])
         if pd.notna(row["volatility_adjusted_proxy_usd_bn"])
         else np.nan,
     }
