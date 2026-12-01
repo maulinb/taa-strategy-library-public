@@ -158,16 +158,26 @@ class _ZakamulinAR12Base(Algo):
         self,
         order: int = AR_ORDER,
         first_train_end: str | pd.Timestamp = INITIAL_TRAIN_END,
+        rf_threshold_mode: str = "training_mean",
+        sigma_r_method: str = "total",
         **kwargs,
     ):
         if not isinstance(order, int) or order < 1:
             raise ValueError("AR order must be a positive integer.")
+        if rf_threshold_mode not in ("training_mean", "current"):
+            raise ValueError("rf_threshold_mode must be 'training_mean' or 'current'.")
+        if sigma_r_method not in ("total", "excess"):
+            raise ValueError("sigma_r_method must be 'total' or 'excess'.")
         self.order = order
         self.first_train_end = pd.Timestamp(first_train_end)
+        self.rf_threshold_mode = rf_threshold_mode
+        self.sigma_r_method = sigma_r_method
         self.fit_by_year: dict[int, ARForecastFit] = {}
         super().__init__(**kwargs)
 
-    def risky_weight(self, forecast: float, fit: ARForecastFit) -> float:
+    def risky_weight(
+        self, forecast: float, fit: ARForecastFit, rf_threshold: float | None = None
+    ) -> float:
         raise NotImplementedError
 
     def weights(self, X: pd.DataFrame, min_history=None, log_progress=True) -> pd.DataFrame:
@@ -200,13 +210,23 @@ class _ZakamulinAR12Base(Algo):
             history_rf = rf.iloc[1 : position + 1]
 
             if date >= self.first_train_end and date.month == 12:
-                current_fit = fit_ar_ols(history_r, history_rf, order=self.order)
+                current_fit = fit_ar_ols(
+                    history_r,
+                    history_rf,
+                    order=self.order,
+                    sigma_r_method=self.sigma_r_method,
+                )
                 self.fit_by_year[date.year] = current_fit
 
             if current_fit is None:
                 continue
             forecast = forecast_next_return(current_fit, history_r)
-            weight = self.risky_weight(forecast, current_fit)
+            rf_threshold = (
+                float(history_rf.iloc[-1])
+                if self.rf_threshold_mode == "current"
+                else current_fit.rf_mean
+            )
+            weight = self.risky_weight(forecast, current_fit, rf_threshold=rf_threshold)
             B.loc[date, asset] = weight
             B.loc[date, CASH_COLUMN] = 1.0 - weight
 
@@ -216,8 +236,11 @@ class _ZakamulinAR12Base(Algo):
 class ZakamulinAR12TrendFollowing(_ZakamulinAR12Base):
     """Paper's long-only binary AR(12) trend-following strategy."""
 
-    def risky_weight(self, forecast: float, fit: ARForecastFit) -> float:
-        return trend_following_weight(forecast, fit.rf_mean)
+    def risky_weight(
+        self, forecast: float, fit: ARForecastFit, rf_threshold: float | None = None
+    ) -> float:
+        threshold = fit.rf_mean if rf_threshold is None else rf_threshold
+        return trend_following_weight(forecast, threshold)
 
 
 class ZakamulinAR12OptimalCapitalAllocation(_ZakamulinAR12Base):
@@ -229,7 +252,9 @@ class ZakamulinAR12OptimalCapitalAllocation(_ZakamulinAR12Base):
         self.theta = float(theta)
         super().__init__(**kwargs)
 
-    def risky_weight(self, forecast: float, fit: ARForecastFit) -> float:
+    def risky_weight(
+        self, forecast: float, fit: ARForecastFit, rf_threshold: float | None = None
+    ) -> float:
         return optimal_capital_weight(forecast, fit, theta=self.theta)
 
 
