@@ -126,8 +126,8 @@ def build_panels(
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Parse FIZ value-weighted/equal-weighted Lo 20 and daily RF blocks."""
     size_text = _zip_csv(size_archive)
-    vw = _parse_daily_returns(size_text, "Average Value Weighted Returns -- Daily", SIZE_COLUMNS)
-    ew = _parse_daily_returns(size_text, "Average Equal Weighted Returns -- Daily", SIZE_COLUMNS)
+    vw = _parse_daily_returns(size_text, "Value Weighted Returns -- Daily", SIZE_COLUMNS)
+    ew = _parse_daily_returns(size_text, "Equal Weighted Returns -- Daily", SIZE_COLUMNS)
     rf = _parse_daily_factors(_zip_csv(factors_archive))
     return vw, ew, rf
 
