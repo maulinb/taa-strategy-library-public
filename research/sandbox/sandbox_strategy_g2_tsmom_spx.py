@@ -1,3 +1,7 @@
+def load_market() -> pd.DataFrame:
+    """Shiller total return and French RF on Shiller month-end dates."""
+    ensure_cache("shiller_ie_monthly.parquet")
+    ensure_cache("french_ff3_monthly.parquet")
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """Zakamulin and Giner time-series momentum on the S&P Composite.
@@ -117,9 +121,6 @@ from research.sandbox.g2_trend_common import (  # noqa: E402
 from research.sandbox.litscan_common import algo_result_from_weights  # noqa: E402
 
 ensure_offline()
-ensure_cache("shiller_ie_monthly.parquet")
-ensure_cache("french_ff3_monthly.parquet")
-
 PAPER_N = 9  # Table 3 whole-sample AR order; historical simulation uses n = p.
 
 TSMOM_SPX_MODE_REGISTRY = {
