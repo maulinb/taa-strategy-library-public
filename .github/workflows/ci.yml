@@ -104,7 +104,8 @@ jobs:
       - name: Sadek timer and out-of-market variants
         run: python3 tests/test_sadekoom.py
       - name: Sadek Diversified Momentum published and diagnostic modes
-        run: python3 tests/test_sadekdivmom.py
+        # This integration test needs the registered French FF5 cache; allow its public builder to run if the cache is absent.
+        run: TAA_OFFLINE=0 python3 tests/test_sadekdivmom.py
       - name: Olympus allocation and next-open tests
         run: python3 -m pytest tests/test_olympus.py -v
       - name: Buy the Dip state-machine and adapter tests
