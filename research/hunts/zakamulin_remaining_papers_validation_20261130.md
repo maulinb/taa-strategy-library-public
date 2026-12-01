@@ -62,8 +62,9 @@ The original run used the current French daily size portfolio series. It did not
 
 - Official archive: `https://mba.tuck.dartmouth.edu/pages/faculty/Ken.French/ftp_202412/`
 - Builder: `data/pull_french_4282126_fiz.py`
-- New validation workflow: [46556014433](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46556014433) (pending at the time of this note).
-- Next gate: inspect the FIZ-vintage Table 1 moments and only then interpret empirical SMA/cost results. If FIZ still fails, investigate the original data vintage/series definition; do not substitute a proxy to force a match.
+- Successful validation workflow: [46556421845](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46556421845): 16 focused tests passed; December-2024 FIZ source panels built; FIZ/current backtests and artifacts completed.
+- FIZ and current value-weighted Lo 20 moments are nearly identical (FIZ: 12.75% annualized mean, 15.95% vol, skew −0.763, excess kurtosis 13.85; current: 12.86%, 15.97%, −0.764, 13.84). Both remain far from Table 1 (15.46%, 27.12%, +0.79, 1.54). Equal-weighted Lo 20 also fails the moment check.
+- The CRSP FIZ/CIZ vintage change is therefore not the explanation. The paper's stated data description is insufficient to resolve its reported moments; exact source-file/processing convention remains an open replication blocker. The FIZ builder and both-vintage comparison are retained, but no paper-parity or OOS performance claim is made.
 
 ## Next paper — 3997837
 
