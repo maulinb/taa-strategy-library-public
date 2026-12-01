@@ -229,3 +229,39 @@ def test_oca_excess_target_mode_uses_excess_return_for_rho():
     assert np.isclose(excess_fit.mu_delta, np.mean(target - target_rf))
     with pytest.raises(ValueError, match="rho_target_mode"):
         fit_ar_ols(risky, rf, order=12, rho_target_mode="bad")
+
+
+def test_expanding_oos_excess_target_mode_uses_excess_returns_for_rho():
+    risky, rf = _ar_series(n=240, seed=20261201)
+    rf = pd.Series(np.linspace(-0.003, 0.006, len(risky)), index=risky.index)
+    fit = fit_ar_ols(
+        risky,
+        rf,
+        order=12,
+        forecast_moment_mode="expanding_oos_annual",
+        rho_target_mode="excess",
+    )
+
+    values = risky.to_numpy(dtype=float)
+    rf_values = rf.to_numpy(dtype=float)
+    forecasts = []
+    excess_targets = []
+    block_start = 60
+    while block_start < len(values):
+        train = values[:block_start]
+        train_target = train[12:]
+        train_lags = np.column_stack(
+            [train[12 - lag : len(train) - lag] for lag in range(1, 13)]
+        )
+        design = np.column_stack([np.ones(len(train_target)), train_lags])
+        beta, *_ = np.linalg.lstsq(design, train_target, rcond=None)
+        block_end = min(block_start + 12, len(values))
+        for t in range(block_start, block_end):
+            lag_values = values[t - 12 : t][::-1]
+            forecasts.append(float(beta[0] + beta[1:] @ lag_values))
+            excess_targets.append(float(values[t] - rf_values[t]))
+        block_start = block_end
+
+    assert np.isclose(fit.rho, np.corrcoef(excess_targets, forecasts)[0, 1])
+    assert np.isclose(fit.mu_hat, np.mean(forecasts))
+    assert np.isclose(fit.sigma_hat, np.std(forecasts, ddof=1))
