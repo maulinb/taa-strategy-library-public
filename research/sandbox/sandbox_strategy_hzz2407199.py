@@ -1,3 +1,7 @@
+def load_decile_panel(path: str | None = None, ff3_path: str | None = None) -> pd.DataFrame:
+    """French decile total returns and RF, in percent, month-start index."""
+    ensure_cache("french_10_mom_monthly.parquet")
+    ensure_cache("french_ff3_monthly.parquet")
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
@@ -115,9 +119,6 @@ if ROOT not in sys.path:
 from algo import Algo  # noqa: E402
 from data.ensure_cache import ensure_cache  # noqa: E402
 from result import AlgoResult  # noqa: E402
-
-ensure_cache("french_10_mom_monthly.parquet")
-ensure_cache("french_ff3_monthly.parquet")
 
 # Headline stop. Also the levels the paper tabulates. Not fitted.
 STOP_LEVELS = (0.10, 0.15, 0.20)

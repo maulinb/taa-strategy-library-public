@@ -72,7 +72,7 @@ def _g6_world_bank_annual(world_bank):
     return panel
 
 
-def _annual_world_bank_components(world_bank, euro_area_m3=None, swiss_m3=None):
+def _annual_world_bank_components(world_bank, euro_area_m3=None, swiss_m3=None, china_m2=None, boe_uk_m4=None):
     panel = _g6_world_bank_annual(world_bank)
     direct_codes = set(G6_WB) - {"EMU"}
     ecb_annual = {}
@@ -96,6 +96,24 @@ def _annual_world_bank_components(world_bank, euro_area_m3=None, swiss_m3=None):
         swiss = swiss.dropna(subset=["date", "m3_chf_mn"])
         swiss = swiss[swiss["date"].dt.month == 12].sort_values("date")
         swiss_annual = {int(row.date.year): float(row.m3_chf_mn) for row in swiss.itertuples(index=False)}
+    china_annual = {}
+    if china_m2 is not None and not china_m2.empty:
+        _require_columns(china_m2, ["date", "m2_cny_trn"], "PBOC China M2 data")
+        china = china_m2.copy()
+        china["date"] = pd.to_datetime(china["date"], errors="coerce")
+        china["m2_cny_trn"] = pd.to_numeric(china["m2_cny_trn"], errors="coerce")
+        china = china.dropna(subset=["date", "m2_cny_trn"])
+        china = china[china["date"].dt.month == 12].sort_values("date")
+        china_annual = {int(row.date.year): float(row.m2_cny_trn) for row in china.itertuples(index=False)}
+    uk_annual = {}
+    if boe_uk_m4 is not None and not boe_uk_m4.empty:
+        _require_columns(boe_uk_m4, ["date", "m4_gbp_mn"], "Bank of England M4 data")
+        uk = boe_uk_m4.copy()
+        uk["date"] = pd.to_datetime(uk["date"], errors="coerce")
+        uk["m4_gbp_mn"] = pd.to_numeric(uk["m4_gbp_mn"], errors="coerce")
+        uk = uk.dropna(subset=["date", "m4_gbp_mn"])
+        uk = uk[uk["date"].dt.month == 12].sort_values("date")
+        uk_annual = {int(row.date.year): float(row.m4_gbp_mn) for row in uk.itertuples(index=False)}
     rows = []
     for year, group in panel.groupby("year"):
         direct = group[group["iso3"].isin(direct_codes)]
@@ -116,6 +134,30 @@ def _annual_world_bank_components(world_bank, euro_area_m3=None, swiss_m3=None):
                 direct_broad_total += swiss_annual[int(year)] / chf_per_usd / 1000.0
                 broad_codes.add("CHE")
                 swiss_source = "SNB_M3_USD"
+        china_source = "World_Bank"
+        if "CHN" not in broad_codes and int(year) in china_annual:
+            china_row = group[group["iso3"] == "CHN"]
+            cny_per_usd = (
+                float(china_row["PA.NUS.FCRF"].iloc[-1])
+                if not china_row.empty and pd.notna(china_row["PA.NUS.FCRF"].iloc[-1])
+                else np.nan
+            )
+            if pd.notna(cny_per_usd) and cny_per_usd > 0:
+                direct_broad_total += china_annual[int(year)] * 1000.0 / cny_per_usd
+                broad_codes.add("CHN")
+                china_source = "PBOC_M2_USD"
+        uk_source = "World_Bank"
+        if "GBR" not in broad_codes and int(year) in uk_annual:
+            uk_row = group[group["iso3"] == "GBR"]
+            gbp_per_usd = (
+                float(uk_row["PA.NUS.FCRF"].iloc[-1])
+                if not uk_row.empty and pd.notna(uk_row["PA.NUS.FCRF"].iloc[-1])
+                else np.nan
+            )
+            if pd.notna(gbp_per_usd) and gbp_per_usd > 0:
+                direct_broad_total += uk_annual[int(year)] / gbp_per_usd / 1000.0
+                broad_codes.add("GBR")
+                uk_source = "BOE_M4_USD"
         direct_broad_complete = broad_codes == direct_codes
         direct_fx_complete = fx_codes == direct_codes
         emu = group[group["iso3"] == "EMU"]
@@ -158,6 +200,8 @@ def _annual_world_bank_components(world_bank, euro_area_m3=None, swiss_m3=None):
                     direct_broad_total + emu_broad if direct_broad_complete and euro_broad_complete else np.nan
                 ),
                 "switzerland_broad_money_source": swiss_source,
+                "china_broad_money_source": china_source,
+                "uk_broad_money_source": uk_source,
                 "global_fx_reserves_ex_gold_usd_bn": (
                     float(direct_fx["fx_reserves_ex_gold_usd_bn"].sum()) + emu_fx
                     if direct_fx_complete and euro_fx_complete
@@ -213,7 +257,9 @@ def _annual_move(move):
     return data.groupby("year")["value"].mean().rename("move_annual_average").reset_index()
 
 
-def build_global_liquidity_proxy(cbta, world_bank, move=None, zscore_years=10, euro_area_m3=None, swiss_m3=None):
+def build_global_liquidity_proxy(
+    cbta, world_bank, move=None, zscore_years=10, euro_area_m3=None, swiss_m3=None, china_m2=None, boe_uk_m4=None
+):
     """Build the annual G6 global liquidity proxy and MOVE sensitivity.
 
     The main proxy is the sum of G6 central-bank assets, G6 broad money, and
@@ -225,7 +271,9 @@ def build_global_liquidity_proxy(cbta, world_bank, move=None, zscore_years=10, e
     if int(zscore_years) < 3:
         raise ValueError("zscore_years must be at least three")
     cbta_annual = _annual_cbta_components(cbta)
-    wb_annual = _annual_world_bank_components(world_bank, euro_area_m3=euro_area_m3, swiss_m3=swiss_m3)
+    wb_annual = _annual_world_bank_components(
+        world_bank, euro_area_m3=euro_area_m3, swiss_m3=swiss_m3, china_m2=china_m2, boe_uk_m4=boe_uk_m4
+    )
     result = cbta_annual.merge(wb_annual, on="year", how="outer")
     result = result.sort_values("year").reset_index(drop=True)
     result = result.merge(_annual_move(move), on="year", how="left")

@@ -45,6 +45,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 BUILDERS = {
     # --- 42 Macro KISS independent bottom-up GDP/CPI regime proxy ---
     "42macro_kiss_macro.csv": "pull_42macro_kiss_macro.py",
+    "42macro_alfred_vintages.parquet": "pull_42macro_alfred_vintages.py",
     "payout_cache.csv": "pull_payout.py",
     "divyield_ttm.csv": "build_divyield_cache.py",
     "insider_stats_cache.csv": "insider_sentiment.py",
@@ -114,6 +115,8 @@ BUILDERS = {
     "french_5527080_size_beme_investment_32_vw_monthly.parquet": "pull_french_5527080_monthly.py",
     "french_5527080_size_beme_operating_profitability_32_vw_monthly.parquet": "pull_french_5527080_monthly.py",
     "french_5527080_size_operating_profitability_investment_32_vw_monthly.parquet": "pull_french_5527080_monthly.py",
+    "french_49_industry_avg_firm_size_monthly.parquet": "pull_french_5527080_industry_capitalization.py",
+    "french_49_industry_n_firms_monthly.parquet": "pull_french_5527080_industry_capitalization.py",
 
     # --- French 49-industry VW monthly panel (Comps split into
     # --- Hardw/Softw; decimals, sentinels as NaN) for AlgoEdge

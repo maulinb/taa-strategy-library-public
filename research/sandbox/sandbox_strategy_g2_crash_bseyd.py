@@ -1,3 +1,13 @@
+def load_daily() -> pd.DataFrame:
+    """GSPC close, Shiller earnings, monthly DGS10, and the French market."""
+    for cache in (
+        "gspc_ohlc_cache.csv",
+        "shiller_ie_monthly.parquet",
+        "fred_cache.csv",
+        "french_mkt_rf_daily.parquet",
+        "french_rf_daily.parquet",
+    ):
+        ensure_cache(cache)
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """Zakamulin crash-signal switching on the log bond-stock earnings yield.
@@ -128,12 +138,6 @@ from research.sandbox.g2_trend_common import (  # noqa: E402
 from research.sandbox.litscan_common import algo_result_from_weights  # noqa: E402
 
 ensure_offline()
-ensure_cache("gspc_ohlc_cache.csv")
-ensure_cache("shiller_ie_monthly.parquet")
-ensure_cache("fred_cache.csv")
-ensure_cache("french_mkt_rf_daily.parquet")
-ensure_cache("french_rf_daily.parquet")
-
 CANTELLI_K = np.sqrt(3.0)  # alpha = 0.25
 ROLL = 252
 SAMPLE_START = pd.Timestamp("1962-01-02")

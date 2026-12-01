@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Run the KISS public-rule proxy using Bitcoin spot history.
 
-Downloads adjusted closes for VT/GLDM/USFR and BTC-USD spot prices and the public FRED macro
-inputs. Reports gross and 10 bp-per-dollar-traded net CAGR, volatility,
-Sharpe, max drawdown, and turnover. This is a short live-ETF-history test,
-not a claim to reproduce 42 Macro's proprietary signals.
+Downloads adjusted closes for VT/GLDM/USFR and BTC-USD spot prices. Macro
+inputs can use the current-vintage lagged proxy or ALFRED real-time vintages
+(the latter requires FRED_API_KEY). Reports gross and optional transaction-
+cost sensitivity. This is not a claim to reproduce 42 Macro's proprietary signals.
 """
 import argparse
 import os
@@ -109,29 +109,48 @@ def main():
     parser.add_argument(
         "--fee-bps",
         type=float,
-        default=10.0,
+        default=0.0,
         help=(
-            "Transaction cost in basis points per dollar of one-way traded "
-            "notional (0 disables fees; default: 10)."
+            "Optional transaction cost in basis points per dollar of one-way "
+            "traded notional (default: 0; use 10 for the 10 bp sensitivity)."
         ),
+    )
+    parser.add_argument(
+        "--macro-source",
+        choices=("current", "alfred"),
+        default="current",
+        help="Macro data source: current-vintage proxy or ALFRED real-time vintages.",
     )
     args = parser.parse_args()
     if args.fee_bps < 0:
         parser.error("--fee-bps must be non-negative")
     os.environ["TAA_OFFLINE"] = "0"
-    macro_path = os.path.join(ROOT, "data", "42macro_kiss_macro.csv")
-    if not os.path.exists(macro_path):
-        subprocess.run(
-            [
-                sys.executable,
-                os.path.join(ROOT, "data", "pull_42macro_kiss_macro.py"),
-                "--force",
-            ],
-            cwd=ROOT,
-            check=True,
-        )
-    macro = pd.read_csv(macro_path, index_col=0, parse_dates=True)
     prices = download_prices()
+    if args.macro_source == "alfred":
+        from data.ensure_cache import ensure_cache
+        from data.pull_42macro_alfred_vintages import build_asof_macro_panel
+
+        vintage_path = ensure_cache("42macro_alfred_vintages.parquet")
+        vintages = pd.read_parquet(vintage_path)
+        month_ends = prices.groupby(prices.index.to_period("M")).tail(1).index
+        macro = build_asof_macro_panel(vintages, month_ends)
+        macro_path = os.path.join(ROOT, "data", "42macro_kiss_alfred_macro.csv")
+        macro.to_csv(macro_path)
+        print("MACRO_SOURCE=ALFRED real-time vintages (release-date and revision aware)")
+    else:
+        macro_path = os.path.join(ROOT, "data", "42macro_kiss_macro.csv")
+        if not os.path.exists(macro_path):
+            subprocess.run(
+                [
+                    sys.executable,
+                    os.path.join(ROOT, "data", "pull_42macro_kiss_macro.py"),
+                    "--force",
+                ],
+                cwd=ROOT,
+                check=True,
+            )
+        macro = pd.read_csv(macro_path, index_col=0, parse_dates=True)
+        print("MACRO_SOURCE=current-vintage lagged proxy (not revision point-in-time)")
     algo = KISSIndependentProxy.from_registry("kiss_btc_proxy", macro_data=macro)
     result = algo.run(prices)
 

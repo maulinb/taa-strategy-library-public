@@ -12,6 +12,10 @@ on:
       - "tests/test_zakamulin_mv_vs_1n.py"
       - ".github/workflows/zakamulin-5527080.yml"
 
+concurrency:
+  group: zakamulin-5527080-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -37,6 +41,8 @@ jobs:
         run: python data/pull_french_softmax_monthly.py
       - name: Build the 13 additional French panels
         run: python data/pull_french_5527080_monthly.py
+      - name: Build 49-industry firm-size and firm-count inputs
+        run: python data/pull_french_5527080_industry_capitalization.py
       - name: Run 18-dataset OOS replication and stationary bootstrap
         run: python research/sandbox/zakamulin_mv_vs_1n.py
       - name: Upload paper replication outputs
@@ -46,5 +52,10 @@ jobs:
           path: |
             research/sandbox/results/zakamulin_5527080_dataset_results.csv
             research/sandbox/results/zakamulin_5527080_global_tests.csv
+            research/sandbox/results/zakamulin_5527080_block_sensitivity.csv
+            research/sandbox/results/zakamulin_5527080_oos_returns.csv
+            research/sandbox/results/zakamulin_5527080_hhi_series.csv
+            research/sandbox/results/zakamulin_5527080_concentration_dataset_results.csv
+            research/sandbox/results/zakamulin_5527080_concentration_summary.csv
           if-no-files-found: error
           retention-days: 90

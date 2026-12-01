@@ -401,3 +401,45 @@ def test_monte_carlo_mean_view_converges_to_normal_closed_form():
     assert diagnostics["success"]
     assert np.allclose(monte_carlo_mean, analytical_mean, atol=0.012)
     assert monte_carlo_mean[0] == pytest.approx(target[0], abs=2e-6)
+
+def test_monte_carlo_covariance_view_converges_and_scales_with_sample_size():
+    """Discrete EP covariance views approach Meucci's Gaussian closed form."""
+    from research.sandbox.sandbox_strategy_entropy_pooling import (
+        normal_linear_covariance_posterior,
+    )
+
+    rng = np.random.default_rng(20261130)
+    mean = np.array([0.02, -0.01])
+    covariance = np.array([[0.04, 0.012], [0.012, 0.025]])
+    view = np.array([[1.0, -0.25]])
+    target_covariance = np.array([[0.018]])
+    scenarios = rng.multivariate_normal(mean, covariance, size=50000)
+
+    errors = {}
+    for sample_size in (10000, 50000):
+        sample = scenarios[:sample_size]
+        sample_mean = sample.mean(axis=0)
+        sample_covariance = np.cov(sample, rowvar=False, ddof=0)
+        projected = (sample - sample_mean) @ view.T
+        posterior, diagnostics = entropy_pooling_views(
+            projected**2,
+            lower=np.array([target_covariance[0, 0]]),
+            upper=np.array([target_covariance[0, 0]]),
+        )
+        posterior_mean, posterior_covariance = posterior_moments(sample, posterior)
+        analytical_covariance = normal_linear_covariance_posterior(
+            sample_covariance, view, target_covariance
+        )
+        errors[sample_size] = np.linalg.norm(
+            posterior_covariance - analytical_covariance, ord="fro"
+        )
+        assert diagnostics["success"]
+        assert posterior_mean.shape == (2,)
+        assert view @ posterior_covariance @ view.T == pytest.approx(
+            target_covariance, abs=2e-6
+        )
+
+    # The larger Monte Carlo panel must be close to the Gaussian result;
+    # the smaller panel has a looser bound because of finite-sample skewness.
+    assert errors[50000] < 0.008
+    assert errors[10000] < 0.015

@@ -247,6 +247,7 @@ def global_median_sharpe_bootstrap(
     n_bootstrap: int = 5000,
     expected_block_length: float | None = None,
     seed: int = 5527080,
+    sample_mask: pd.Series | np.ndarray | None = None,
 ) -> dict[str, float | int]:
     """Synchronous stationary bootstrap and paper's recentered median test."""
     mv = mv_excess.astype(float)
@@ -257,23 +258,40 @@ def global_median_sharpe_bootstrap(
         raise ValueError("Bootstrap inputs must be complete and finite.")
     n_obs, n_data = mv.shape
     block = float(n_obs ** (1.0 / 3.0) if expected_block_length is None else expected_block_length)
-    observed = np.array([annualized_sharpe(mv[c]) - annualized_sharpe(one_n[c]) for c in mv.columns])
+    mask = np.ones(n_obs, dtype=bool) if sample_mask is None else np.asarray(sample_mask, dtype=bool)
+    if mask.ndim != 1 or len(mask) != n_obs or int(mask.sum()) < 2:
+        raise ValueError("Sample mask must select at least two aligned observations.")
+    observed = np.array([
+        annualized_sharpe(mv.loc[mask, c]) - annualized_sharpe(one_n.loc[mask, c])
+        for c in mv.columns
+    ])
     observed_median = float(np.median(observed))
     stacked = np.column_stack([mv.to_numpy(), one_n.to_numpy()])
     rng = np.random.default_rng(seed)
     medians = np.empty(n_bootstrap)
     for b in range(n_bootstrap):
-        sample = stacked[stationary_bootstrap_indices(n_obs, block, rng)]
+        idx = stationary_bootstrap_indices(n_obs, block, rng)
+        sample = stacked[idx]
+        sample_mask_b = mask[idx]
+        if int(sample_mask_b.sum()) < 2:
+            medians[b] = np.nan
+            continue
         differences = [
-            annualized_sharpe(sample[:, j]) - annualized_sharpe(sample[:, n_data + j])
+            annualized_sharpe(sample[sample_mask_b, j])
+            - annualized_sharpe(sample[sample_mask_b, n_data + j])
             for j in range(n_data)
         ]
         medians[b] = np.median(differences)
+    medians = medians[np.isfinite(medians)]
+    if len(medians) == 0:
+        raise ArithmeticError("All bootstrap samples had fewer than two selected observations.")
     p = float(np.mean((medians - observed_median) >= observed_median))
     return {
         "observations": n_obs,
+        "selected_observations": int(mask.sum()),
         "datasets": n_data,
         "n_bootstrap": n_bootstrap,
+        "valid_bootstrap_reps": int(len(medians)),
         "expected_block_length": block,
         "observed_median_sharpe_difference": observed_median,
         "one_sided_p_value": p,
@@ -337,10 +355,12 @@ def run_paper_replication(
     risk_free: pd.Series,
     windows: tuple[int, ...] = WINDOWS,
     n_bootstrap: int = 5000,
-) -> tuple[pd.DataFrame, pd.DataFrame]:
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Run the 18-dataset OOS replication and synchronous global tests."""
     dataset_rows = []
     bootstrap_rows = []
+    block_sensitivity_rows = []
+    oos_return_rows = []
     for window in windows:
         mv_series: dict[str, pd.Series] = {}
         one_n_series: dict[str, pd.Series] = {}
@@ -350,6 +370,17 @@ def run_paper_replication(
             one_n_excess = returns["1N_excess"]
             mv_series[name] = mv_excess
             one_n_series[name] = one_n_excess
+            for date, row in returns.iterrows():
+                oos_return_rows.append(
+                    {
+                        "Date": date,
+                        "window_months": window,
+                        "dataset": name,
+                        "MV_excess": row["MV_excess"],
+                        "1N_excess": row["1N_excess"],
+                        "RF": row["RF"],
+                    }
+                )
             dataset_rows.append(
                 {
                     "dataset": name,
@@ -393,7 +424,137 @@ def run_paper_replication(
                 **test,
             }
         )
-    return pd.DataFrame(dataset_rows), pd.DataFrame(bootstrap_rows)
+        if window == 120:
+            for block_length in range(5, 21):
+                block_test = global_median_sharpe_bootstrap(
+                    mv_frame,
+                    one_n_frame,
+                    n_bootstrap=n_bootstrap,
+                    expected_block_length=float(block_length),
+                    seed=5527200 + block_length,
+                )
+                block_sensitivity_rows.append(
+                    {
+                        "window_months": window,
+                        "block_length_months": block_length,
+                        **block_test,
+                    }
+                )
+    return (
+        pd.DataFrame(dataset_rows),
+        pd.DataFrame(bootstrap_rows),
+        pd.DataFrame(block_sensitivity_rows),
+        pd.DataFrame(oos_return_rows),
+    )
+
+
+def industry_hhi_from_firm_size(
+    average_firm_size: pd.DataFrame,
+    number_of_firms: pd.DataFrame,
+) -> pd.Series:
+    """Reconstruct 49-industry capitalization shares and monthly HHI."""
+    size = average_firm_size.astype(float).sort_index()
+    count = number_of_firms.astype(float).reindex(index=size.index, columns=size.columns)
+    if size.shape[1] != 49 or size.columns.has_duplicates:
+        raise ValueError("HHI reconstruction requires the 49 canonical French industries.")
+    if not np.isfinite(size.to_numpy()).all() or not np.isfinite(count.to_numpy()).all():
+        raise ValueError("Firm-size and firm-count panels must be complete.")
+    if (size.to_numpy() <= 0).any() or (count.to_numpy() <= 0).any():
+        raise ValueError("Firm size and firm counts must be positive.")
+    capitalization = size * count
+    weights = capitalization.div(capitalization.sum(axis=1), axis=0)
+    hhi = weights.pow(2).sum(axis=1)
+    hhi.name = "HHI"
+    return hhi
+
+
+def load_hhi_series() -> pd.DataFrame:
+    """Load French 49-industry firm size/count and compute the OOS HHI."""
+    from data.ensure_cache import ensure_cache
+
+    size_path = ensure_cache("french_49_industry_avg_firm_size_monthly.parquet")
+    count_path = ensure_cache("french_49_industry_n_firms_monthly.parquet")
+    size = pd.read_parquet(size_path)
+    count = pd.read_parquet(count_path)
+    size.index = pd.DatetimeIndex(size.index).to_period("M").to_timestamp("M")
+    count.index = pd.DatetimeIndex(count.index).to_period("M").to_timestamp("M")
+    oos_mask = (size.index >= OOS_START) & (size.index <= SAMPLE_END)
+    size = size.loc[oos_mask]
+    count = count.reindex(size.index)
+    hhi = industry_hhi_from_firm_size(size, count)
+    if len(hhi) != 623:
+        raise ValueError(f"Expected 623 OOS HHI observations, got {len(hhi)}.")
+    threshold = float(hhi.median())
+    result = pd.DataFrame(
+        {
+            "HHI": hhi,
+            "effective_industries": 1.0 / hhi,
+            "high_concentration": hhi > threshold,
+            "median_hhi_threshold": threshold,
+        }
+    )
+    return result
+
+
+def run_concentration_regime_analysis(
+    oos_returns: pd.DataFrame,
+    hhi: pd.DataFrame,
+    n_bootstrap: int = 5000,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Conditional SR and synchronous bootstrap by high/low HHI regime."""
+    baseline = oos_returns.loc[oos_returns["window_months"] == 120].copy()
+    mv = baseline.pivot(index="Date", columns="dataset", values="MV_excess").sort_index()
+    one_n = baseline.pivot(index="Date", columns="dataset", values="1N_excess").sort_index()
+    hhi_aligned = hhi.reindex(mv.index)
+    if hhi_aligned["HHI"].isna().any():
+        raise ValueError("HHI series does not align with the baseline OOS return dates.")
+    dataset_rows, summary_rows = [], []
+    for regime, mask in (
+        ("low_concentration", ~hhi_aligned["high_concentration"].to_numpy(dtype=bool)),
+        ("high_concentration", hhi_aligned["high_concentration"].to_numpy(dtype=bool)),
+    ):
+        if int(mask.sum()) < 2:
+            raise ValueError(f"Insufficient observations in {regime}.")
+        differences = []
+        mv_srs, one_n_srs = [], []
+        for name in mv.columns:
+            sr_mv = annualized_sharpe(mv.loc[mask, name])
+            sr_1n = annualized_sharpe(one_n.loc[mask, name])
+            differences.append(sr_mv - sr_1n)
+            mv_srs.append(sr_mv)
+            one_n_srs.append(sr_1n)
+            dataset_rows.append(
+                {
+                    "regime": regime,
+                    "dataset": name,
+                    "observations": int(mask.sum()),
+                    "mv_sharpe": sr_mv,
+                    "one_n_sharpe": sr_1n,
+                    "sharpe_difference": sr_mv - sr_1n,
+                }
+            )
+        test = global_median_sharpe_bootstrap(
+            mv,
+            one_n,
+            n_bootstrap=n_bootstrap,
+            expected_block_length=len(mv) ** (1.0 / 3.0),
+            seed=5527300 + int(mask.sum()),
+            sample_mask=mask,
+        )
+        summary_rows.append(
+            {
+                "regime": regime,
+                "observations": int(mask.sum()),
+                "median_hhi": float(hhi_aligned.loc[mask, "HHI"].median()),
+                "median_mv_sharpe": float(np.median(mv_srs)),
+                "median_one_n_sharpe": float(np.median(one_n_srs)),
+                "median_sharpe_difference": float(np.median(differences)),
+                "mv_wins": int(np.sum(np.asarray(differences) > 0)),
+                "one_n_wins": int(np.sum(np.asarray(differences) < 0)),
+                **test,
+            }
+        )
+    return pd.DataFrame(dataset_rows), pd.DataFrame(summary_rows)
 
 
 def main() -> None:
@@ -401,11 +562,20 @@ def main() -> None:
     print(f"Loaded {len(panels)} French datasets; common sample {TRAIN_START.date()} to {SAMPLE_END.date()}.")
     for name, panel in panels.items():
         print(f"{name}: {panel.shape}")
-    results, global_tests = run_paper_replication(panels, risk_free)
+    results, global_tests, block_sensitivity, oos_returns = run_paper_replication(panels, risk_free)
+    hhi = load_hhi_series()
+    concentration_datasets, concentration_summary = run_concentration_regime_analysis(
+        oos_returns, hhi
+    )
     out = ROOT / "research" / "sandbox" / "results"
     out.mkdir(parents=True, exist_ok=True)
     results.to_csv(out / "zakamulin_5527080_dataset_results.csv", index=False)
     global_tests.to_csv(out / "zakamulin_5527080_global_tests.csv", index=False)
+    block_sensitivity.to_csv(out / "zakamulin_5527080_block_sensitivity.csv", index=False)
+    oos_returns.to_csv(out / "zakamulin_5527080_oos_returns.csv", index=False)
+    hhi.to_csv(out / "zakamulin_5527080_hhi_series.csv", index_label="Date")
+    concentration_datasets.to_csv(out / "zakamulin_5527080_concentration_dataset_results.csv", index=False)
+    concentration_summary.to_csv(out / "zakamulin_5527080_concentration_summary.csv", index=False)
     print("DATASET RESULTS")
     print(results.to_string(index=False, float_format=lambda value: f"{value:.4f}"))
     print("GLOBAL MEDIAN-SHARPE TEST")

@@ -87,3 +87,14 @@ The full text has been audited. The ESMSM engine is shared with SSRN 4217513 rat
 For NB(4), the model-implied return ACF first turns negative at lag **11** for the S&P Composite and lag **10** for the DJIA; AC1(k) first turns negative at horizons **12** and **11**, respectively. NB(1) remains positive and monotonically decays. These are model-implied theoretical results using published Table 1 moments and mean durations, not empirical ACF estimates from historical observations.
 
 Remaining empirical gate: reproduce the historical S&P Composite/DJIA input series, Pagan–Sossounov durations, FAST-MCD autocorrelations, and the paper's 1,000-permutation null confidence bands. Do not report CAGR or promote this model as an investable strategy.
+
+## 5527080 — Mean-Variance Strikes Back: Reassessing the Superiority of 1/N Diversification
+
+**Status:** U.S. 18-dataset replication implemented and first OOS comparison substantially reproduces the paper; international and concentration extensions remain open.
+
+Workflow [46558427318](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46558427318) built all 18 French value-weighted monthly panels, ran all five estimation windows, and completed 5,000 synchronous stationary-bootstrap replications.
+
+For T=120, median MV Sharpe is **0.733** versus paper **0.733**, median sample-scaled 1/N Sharpe **0.322** versus **0.322**, and MV wins **17/18** datasets as in the paper. The median dataset-level Sharpe difference is 0.409 versus paper 0.426; global stationary-bootstrap p-value is 0.0056 versus 0.001. Seventeen of eighteen 1/N dataset Sharpes match to 0.001; the largest row-level discrepancy is Size × Net Share Issues. The 90-month sensitivity also closely matches the paper. T=40/50 medians and 40–60 month global p-values remain discrepant.
+
+The paper's one-sided Jobson–Korkie/Memmel test has been added and is in the latest validation workflow. Remaining scope: investigate the Net Share Issues panel and short-window estimator conventions without tuning; compare final individual p-values; add expected-block-length 5–20 sensitivity; reproduce the 20 developed-country and regional portfolios; and only then assess the 49-industry HHI extension if firm-level market-cap inputs can be sourced. No production promotion yet.
+
