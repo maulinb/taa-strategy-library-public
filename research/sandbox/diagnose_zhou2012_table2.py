@@ -116,7 +116,11 @@ def main() -> None:
     market_returns = log_total_returns(panel["ASSET_TR"])
     frames = []
     for lookback in (20, 200, 250):
-        signal = arithmetic_ma_signal(panel["PRICE"], lookback=lookback)
+        signal = arithmetic_ma_signal(
+            panel["PRICE"],
+            lookback=lookback,
+            segment=panel["PRICE_SEGMENT"] if "PRICE_SEGMENT" in panel.columns else None,
+        )
         stats = conditional_return_statistics(market_returns, signal)
         stats.insert(0, "lookback", lookback)
         stats = stats.reset_index()
