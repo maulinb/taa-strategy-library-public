@@ -155,3 +155,26 @@ All 22 expanding-OOS sensitivity streams match the raw strategy-return reconstru
 - **Inference:** the paper's synchronous stationary-bootstrap joint test remains unimplemented and should follow, not precede, resolution of individual-portfolio return/Sharpe conventions.
 
 The dedicated replication workflow passed; this does not imply the repository-wide CI is green. The latest repository CI run on main (46561617125) has separate failures in the Holy Grail gold-chain test and two monthly-input-contract assertion messages for the other Zakamulin strategies. Those failures are outside this AR(12) implementation and are not represented as passing here.
+
+
+### Excess-return correlation sensitivity — 2026-12-01
+
+The next focused run, [46564825313](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46564825313), completed successfully on main. It passed compilation, all focused AR math/causality tests, French monthly panel construction, the 22-portfolio baseline replication, and artifact upload.
+
+A separately labeled `OCA_excess_target` sensitivity estimates the forecast/realized-return correlation against realized excess returns rather than total returns. This convention is mathematically equivalent under a constant risk-free rate; the empirical French RF series varies over time, so the alternative is a defensible diagnostic but not established as the paper's intended convention.
+
+It does not improve the replication:
+
+| Estimator sensitivity | 12 industries: mean Sharpe | Solvent | 10 size deciles: mean Sharpe | Solvent |
+|---|---:|---:|---:|---:|
+| OCA using excess-return sigma | 0.2484 | 0/12 | 0.3251 | 3/10 |
+| OCA expanding-OOS forecast moments | 0.3592 | 12/12 | 0.4067 | 10/10 |
+| OCA excess-return correlation target | 0.2486 | 0/12 | 0.3250 | 3/10 |
+
+The excess-target variant is numerically indistinguishable from the prior total-target baseline. The expanding-OOS moments sensitivity remains more solvent but has mean max drawdowns of approximately -85.6% for industries and -79.9% for size deciles, so it is not an acceptable production candidate or a signed-off paper replication.
+
+The result CSVs are retained in workflow artifact `zakamulin-5618712-ar-active-results`. A regression test now independently verifies the excess-target correlation calculation in the expanding-OOS estimator as well as the in-sample estimator.
+
+#### Next OCA investigation
+
+Do not continue changing only the RF treatment: its impact on OCA is negligible. The next audit should trace the paper's exact definitions and empirical implementation of `mu_delta`, `sigma_r`, `rho`, `mu_hat`, and `sigma_hat`, with particular attention to whether the reported OCA forecast moments are estimated from fitted AR values, forecast errors, or a different forecast/return pairing. Also audit whether the reported OCA Sharpe uses the same excess-return convention as the paper's tables. Preserve the original Eq. (2.15) baseline, keep all alternatives explicitly labeled, and do not impose a leverage cap or tune parameters to force the published Sharpe.
