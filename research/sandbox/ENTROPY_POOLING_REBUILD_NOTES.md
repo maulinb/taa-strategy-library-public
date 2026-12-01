@@ -61,7 +61,7 @@ The strategy inherits repository `Algo.run()`. Its `weights()` override writes t
 - The core six-ETF historical comparison has been rerun with drift-aware monthly holdings, realized-trade turnover, and zero-cost base assumptions. The corrected metrics and caveats are in `research/sandbox/results/entropy_pooling_backtest.md`.
 - Gaussian-prior Monte Carlo benchmarks now cover both mean and covariance views with deterministic 50,000-scenario samples.
 - Numerical stress checks cover 60, 250, 1,000, and 5,000 scenarios with near-collinear views, plus explicit infeasibility rejection.
-- The multi-universe walk-forward runner now evaluates 6-, 13-, and 17-ETF samples over four chronological folds against daily and monthly equal-weight controls. Its drift-aware results are being rerun in CI before being accepted into the report.
+- The multi-universe walk-forward runner now evaluates 6-, 13-, and 17-ETF samples over four chronological folds against daily and monthly equal-weight controls. The drift-aware run and focused tests passed; the summarized results are in `research/sandbox/results/entropy_pooling_robustness.md`, with machine-readable CSVs retained as workflow artifacts.
 - Keep the strategy in research/sandbox. Do not promote the illustrative momentum view or claim general crash protection unless it demonstrates stable out-of-sample improvement across universes and separately reported transaction-cost assumptions.
 
 All base-case evaluations use zero transaction costs unless explicitly requested otherwise. The optional 10-bp stress is separate from the base results.
