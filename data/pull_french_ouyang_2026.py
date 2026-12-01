@@ -56,9 +56,22 @@ def _validate_and_trim_panel(
     into a non-consecutive sample.
     """
     expected_archive_start = pd.Period(first_month, freq="M").to_timestamp("M")
-    if frame.empty or pd.Timestamp(frame.index.min()) != expected_archive_start:
-        actual = frame.index.min() if len(frame) else "empty panel"
-        raise RuntimeError(f"{key}: expected archive start {expected_archive_start.date()}, got {actual}")
+    if frame.empty:
+        raise RuntimeError(f"{key}: empty panel")
+    actual_start = pd.Timestamp(frame.index.min())
+    if actual_start < expected_archive_start:
+        raise RuntimeError(
+            f"{key}: data begins before the source archive start "
+            f"{expected_archive_start.date()}, got {actual_start.date()}"
+        )
+    # The French 100 Size/BM file may begin with its first fully populated
+    # portfolio month (July 1943), even though the archive metadata dates to
+    # July 1926. Permit that source convention, but the first complete row
+    # must still leave 240 consecutive pre-OOS observations through June 1963.
+    if key != "size_bm" and actual_start != expected_archive_start:
+        raise RuntimeError(
+            f"{key}: expected archive start {expected_archive_start.date()}, got {actual_start}"
+        )
     if not frame.index.is_unique or not frame.index.is_monotonic_increasing:
         raise RuntimeError(f"{key}: monthly index must be unique and increasing")
 
