@@ -183,9 +183,7 @@ def numerical_stress() -> pd.DataFrame:
                 "max_probability": float(posterior.max()),
                 "effective_scenarios": float(1.0 / np.sum(posterior**2)),
                 "kl_divergence": float(diag["kl_divergence"]),
-                "max_view_lower_violation": float(
-                    max(0.0, np.max(lower - posterior_views))
-                ),
+                "max_view_lower_violation": float(max(0.0, np.max(lower - posterior_views))),
                 "success": bool(diag["success"]),
                 "case": "near_collinear_feasible",
             }
@@ -252,9 +250,7 @@ def main() -> None:
         "These are numerical stability checks, not financial performance evidence.",
         "",
     ]
-    (OUT / "entropy_pooling_robustness.md").write_text(
-        "\n".join(report), encoding="utf-8"
-    )
+    (OUT / "entropy_pooling_robustness.md").write_text("\n".join(report), encoding="utf-8")
     print(wf.to_string(index=False))
     print(stress.to_string(index=False))
     print(f"Saved reports under {OUT.relative_to(ROOT)}")
