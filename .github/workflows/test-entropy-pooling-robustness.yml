@@ -5,6 +5,7 @@ on:
   pull_request:
     paths:
       - "research/sandbox/run_entropy_pooling_robustness.py"
+      - "tests/test_entropy_pooling.py"
       - ".github/workflows/test-entropy-pooling-robustness.yml"
   push:
     branches: [main, entropy-pooling-robustness*, entropy-pooling-validation*]
@@ -12,6 +13,7 @@ on:
       - "research/sandbox/sandbox_strategy_entropy_pooling.py"
       - "research/sandbox/run_entropy_pooling_backtest.py"
       - "research/sandbox/run_entropy_pooling_robustness.py"
+      - "tests/test_entropy_pooling.py"
       - ".github/workflows/test-entropy-pooling-robustness.yml"
 
 jobs:
