@@ -78,7 +78,9 @@ class TestZhou2012DataSources(unittest.TestCase):
             index=french_dates,
         )
         close_dates = dates[dates >= pd.Timestamp("1962-07-02")]
-        close = pd.Series(np.linspace(100.0, 101.0, len(close_dates)), index=close_dates)
+        close = pd.Series(
+            np.linspace(100.0, 101.0, len(close_dates)), index=close_dates
+        )
         dividends = pd.Series({"1962-07": 1.0})
         panel = build_panel(
             schwert,
@@ -91,7 +93,9 @@ class TestZhou2012DataSources(unittest.TestCase):
         self.assertEqual(panel.index.min(), dates[0])
         self.assertTrue(panel["RF"].loc[: "1926-06-30"].isna().all())
         self.assertEqual(panel["RF"].first_valid_index(), pd.Timestamp("1926-07-01"))
-        self.assertEqual(panel["FRENCH_MKT_TR"].first_valid_index(), pd.Timestamp("1926-07-01"))
+        self.assertEqual(
+            panel["FRENCH_MKT_TR"].first_valid_index(), pd.Timestamp("1926-07-01")
+        )
 
         switch = pd.Timestamp("1928-01-04")
         self.assertEqual(panel.loc[switch - pd.offsets.BDay(1), "PRICE_SEGMENT"], "dow")
@@ -119,7 +123,12 @@ class TestZhou2012DataSources(unittest.TestCase):
         panel = build_live_spy_panel(raw, rf, dividends)
 
         daily_total_returns = np.array(
-            [0.0, (49.0 + 0.5) / 50.0 - 1.0, 51.0 / 49.0 - 1.0, (52.0 + 0.5) / 51.0 - 1.0]
+            [
+                0.0,
+                (49.0 + 0.5) / 50.0 - 1.0,
+                51.0 / 49.0 - 1.0,
+                (52.0 + 0.5) / 51.0 - 1.0,
+            ]
         )
         np.testing.assert_allclose(
             panel["ASSET_TR"], 100.0 * np.cumprod(1.0 + daily_total_returns)
