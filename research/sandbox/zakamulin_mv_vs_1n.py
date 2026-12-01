@@ -353,11 +353,12 @@ def run_paper_replication(
     risk_free: pd.Series,
     windows: tuple[int, ...] = WINDOWS,
     n_bootstrap: int = 5000,
-) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Run the 18-dataset OOS replication and synchronous global tests."""
     dataset_rows = []
     bootstrap_rows = []
     block_sensitivity_rows = []
+    oos_return_rows = []
     for window in windows:
         mv_series: dict[str, pd.Series] = {}
         one_n_series: dict[str, pd.Series] = {}
@@ -367,6 +368,17 @@ def run_paper_replication(
             one_n_excess = returns["1N_excess"]
             mv_series[name] = mv_excess
             one_n_series[name] = one_n_excess
+            for date, row in returns.iterrows():
+                oos_return_rows.append(
+                    {
+                        "Date": date,
+                        "window_months": window,
+                        "dataset": name,
+                        "MV_excess": row["MV_excess"],
+                        "1N_excess": row["1N_excess"],
+                        "RF": row["RF"],
+                    }
+                )
             dataset_rows.append(
                 {
                     "dataset": name,
@@ -430,6 +442,7 @@ def run_paper_replication(
         pd.DataFrame(dataset_rows),
         pd.DataFrame(bootstrap_rows),
         pd.DataFrame(block_sensitivity_rows),
+        pd.DataFrame(oos_return_rows),
     )
 
 
@@ -438,12 +451,13 @@ def main() -> None:
     print(f"Loaded {len(panels)} French datasets; common sample {TRAIN_START.date()} to {SAMPLE_END.date()}.")
     for name, panel in panels.items():
         print(f"{name}: {panel.shape}")
-    results, global_tests, block_sensitivity = run_paper_replication(panels, risk_free)
+    results, global_tests, block_sensitivity, oos_returns = run_paper_replication(panels, risk_free)
     out = ROOT / "research" / "sandbox" / "results"
     out.mkdir(parents=True, exist_ok=True)
     results.to_csv(out / "zakamulin_5527080_dataset_results.csv", index=False)
     global_tests.to_csv(out / "zakamulin_5527080_global_tests.csv", index=False)
     block_sensitivity.to_csv(out / "zakamulin_5527080_block_sensitivity.csv", index=False)
+    oos_returns.to_csv(out / "zakamulin_5527080_oos_returns.csv", index=False)
     print("DATASET RESULTS")
     print(results.to_string(index=False, float_format=lambda value: f"{value:.4f}"))
     print("GLOBAL MEDIAN-SHARPE TEST")
