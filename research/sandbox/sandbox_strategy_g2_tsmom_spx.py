@@ -1,7 +1,3 @@
-def load_market() -> pd.DataFrame:
-    """Shiller total return and French RF on Shiller month-end dates."""
-    ensure_cache("shiller_ie_monthly.parquet")
-    ensure_cache("french_ff3_monthly.parquet")
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """Zakamulin and Giner time-series momentum on the S&P Composite.
