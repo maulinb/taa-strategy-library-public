@@ -1,7 +1,3 @@
-def load_decile_panel(path: str | None = None, ff3_path: str | None = None) -> pd.DataFrame:
-    """French decile total returns and RF, in percent, month-start index."""
-    ensure_cache("french_10_mom_monthly.parquet")
-    ensure_cache("french_ff3_monthly.parquet")
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
