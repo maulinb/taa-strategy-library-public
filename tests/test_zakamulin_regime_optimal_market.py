@@ -3,6 +3,7 @@ import pandas as pd
 
 from research.sandbox.zakamulin_regime_optimal_market import (
     _annualized_paper_sharpe,
+    _dsm_weights_from_mixing,
     _oos_strategy,
     fit_dsm_weights,
 )
@@ -78,14 +79,15 @@ def test_paper_12_month_market_regime_signal_is_arithmetic_sum():
 
 
 def test_dsm_convex_mixing_coefficients_map_to_signed_exposures():
-    def from_alpha(alpha_correction, alpha_rebound):
-        return {
-            0: 1.0,
-            1: 1.0 - 2.0 * alpha_correction,
-            2: -1.0,
-            3: -1.0 + 2.0 * alpha_rebound,
-        }
+    assert _dsm_weights_from_mixing(0.0, 0.0) == {0: 1.0, 1: 1.0, 2: -1.0, 3: -1.0}
+    assert _dsm_weights_from_mixing(1.0, 1.0) == {0: 1.0, 1: -1.0, 2: -1.0, 3: 1.0}
+    assert _dsm_weights_from_mixing(0.5, 0.5) == {0: 1.0, 1: 0.0, 2: -1.0, 3: 0.0}
 
-    assert from_alpha(0.0, 0.0) == {0: 1.0, 1: 1.0, 2: -1.0, 3: -1.0}
-    assert from_alpha(1.0, 1.0) == {0: 1.0, 1: -1.0, 2: -1.0, 3: 1.0}
-    assert from_alpha(0.5, 0.5) == {0: 1.0, 1: 0.0, 2: -1.0, 3: 0.0}
+
+def test_dsm_mixing_coefficients_reject_values_outside_paper_bounds():
+    import pytest
+
+    with pytest.raises(ValueError, match=r"\[0, 1\]"):
+        _dsm_weights_from_mixing(-0.01, 0.5)
+    with pytest.raises(ValueError, match=r"\[0, 1\]"):
+        _dsm_weights_from_mixing(0.5, 1.01)
