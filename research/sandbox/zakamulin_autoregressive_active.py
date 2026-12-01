@@ -552,7 +552,7 @@ def run_estimator_sensitivity(
     rows: list[dict[str, object]] = []
     for universe, panel in (("industry_12", industry), ("size_10", size)):
         for asset in panel.columns:
-            for strategy in ("TF_current_rf", "OCA_excess_sigma", "OCA_expanding_oos_moments"):
+            for strategy in ("TF_current_rf", "OCA_excess_sigma", "OCA_expanding_oos_moments", "OCA_excess_target"):
                 rows.append(
                     {
                         "universe": universe,
