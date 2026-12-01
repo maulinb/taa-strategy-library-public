@@ -124,8 +124,7 @@ def test_global_liquidity_proxy_sums_six_usd_components():
     row = panel.loc[panel["year"] == 2025].iloc[0]
     expected_cbta = sum((100.0 + 25.0 * i) * 1.04 for i in range(5)) + 150.0 * 1.04
     expected_broad_money = (
-        sum((1e12 * 1.05) * (80.0 + i) / 100.0 / 1e9 for i in range(5))
-        + 20 * (5e10 * 1.05) * 80.0 / 100.0 / 1e9
+        sum((1e12 * 1.05) * (80.0 + i) / 100.0 / 1e9 for i in range(5)) + 20 * (5e10 * 1.05) * 80.0 / 100.0 / 1e9
     )
     expected_reserves = 6 * (1e11 * 1.03) / 1e9
     assert np.isclose(row["global_central_bank_assets_usd_bn"], expected_cbta)
