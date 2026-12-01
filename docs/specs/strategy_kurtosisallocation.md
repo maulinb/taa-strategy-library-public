@@ -31,7 +31,7 @@ Euler contributions are \(c_i(w)=w_i\partial R/\partial w_i\). Risk parity equal
 - Minimum fourth-root fourth-moment weights.
 - Kurtosis-based risk-parity weights.
 - Minimum mixed-risk weights and mixed-risk-parity weights.
-- Volatility-only endpoints as controls.
+- Volatility-only endpoints as controls.\n- Standard PGP: separate minimum-volatility and minimum-fourth-moment ideal targets, followed by the paper's normalized Minkowski deviation objective at configurable \\(\\lambda\\). The paper's \\(0.25, 0.50, 0.75\\) preferences are tested.
 - Deterministic multi-start SLSQP on the long-only simplex; returns are centered and commonly rescaled for numerical conditioning.
 
 ## Guardrails and limitations
@@ -40,7 +40,7 @@ Euler contributions are \(c_i(w)=w_i\partial R/\partial w_i\). Risk parity equal
 - No data loading, rebalancing cadence, execution, or transaction costs are handled here. Zero costs remain the default.
 - Risk-parity optimization is numerically non-convex; multi-start is a safeguard, not proof of global optimality. Log convergence and contribution error before strategy use.
 - Fourth-moment estimates are outlier- and window-sensitive. Compare against equal weight, minimum variance, volatility risk parity, and paper benchmarks.
-- Standard PGP and modified PGP are deferred. The modified PGP's printed component-risk expressions need reconciliation with the paper's definitions before implementation; no guessed formula will be substituted.
+- Standard PGP is implemented from the paper's equation (20): minimize \\((|d_1/\\sigma_p^0|)^\\lambda+(|d_2/\\mu_{4,p}^0|)^{1-\\lambda}\\), where the two ideal targets come from separate minimum-risk problems. The modified risk-parity PGP remains deferred until its component-risk definitions are reconciled; no guessed formula will be substituted.
 - No paper replication is claimed. The paper uses seven MSCI equity total-return indices in EUR (MSCI EMU, UK, USA, Canada, Japan, Pacific ex-Japan, and Emerging Markets; July 2002–June 2022), monthly 60-month windows/3-month rebalances and weekly 52-week windows/4-week rebalances. The paper uses the Barclays 3-month Euribor Cash Index as the risk-free/MAR reference for performance ratios. These licensed index total-return series are not present in the repository, so ETF proxies must be explicitly labeled and cannot be called an exact replication. Compatible total-return data and currency convention must be sourced and verified before a backtest wrapper is built.
 
 ## Validation plan
