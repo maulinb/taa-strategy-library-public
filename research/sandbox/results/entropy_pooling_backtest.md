@@ -1,6 +1,6 @@
 # Meucci Entropy Pooling — historical comparison (drift-aware)
 
-**Corrected historical run:** [GitHub Actions #?](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46559341913)  
+**Corrected historical run:** [GitHub Actions run 46559341913](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46559341913)  
 **Panel:** checked-in adjusted-close data for SPY, QQQ, IEF, GLD, DBC, BIL  
 **History:** 4,878 daily observations, 2007-05-30 through 2026-10-16  
 **Common active period:** 2012-08-01 through 2026-10-16 (3,573 daily observations)  
