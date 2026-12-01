@@ -51,7 +51,15 @@ def _parse_daily_returns(text: str, marker_text: str, columns: list[str]) -> pd.
     lines = text.splitlines()
     marker = next((i for i, line in enumerate(lines) if marker_text in line), None)
     if marker is None or marker + 1 >= len(lines):
-        raise ValueError(f"Missing French section {marker_text!r}")
+        candidates = [
+            (i, line.strip())
+            for i, line in enumerate(lines)
+            if "average" in line.lower() or "daily" in line.lower()
+        ][:30]
+        raise ValueError(
+            f"Missing French section {marker_text!r}; archive section headers={candidates!r}; "
+            f"first lines={lines[:12]!r}"
+        )
     header = [part.strip() for part in lines[marker + 1].split(",")[1:]]
     while header and not header[-1]:
         header.pop()
