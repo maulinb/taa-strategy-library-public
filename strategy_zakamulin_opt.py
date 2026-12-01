@@ -560,7 +560,18 @@ class ZakamulinOptimalRegime(Algo):
         return self.run_monthly_direct()
 
     def run_daily_direct(self, prices_daily=None, initial_wealth=1.0):
-        return self.run_monthly_direct(initial_wealth=initial_wealth, prices_daily=prices_daily)
+        """Reject daily panels: regime estimation is defined on monthly data.
+
+        Passing daily prices would reinterpret the 12-month lookback and
+        expanding regime history as trading-day counts. The public run()
+        adapter self-loads the monthly French panel instead.
+        """
+        if prices_daily is not None:
+            raise ValueError(
+                "Zakamulin optimal regime allocation requires monthly prices; "
+                "run_daily_direct does not accept daily panels."
+            )
+        return self.run_monthly_direct(initial_wealth=initial_wealth)
 
 
 __all__ = ["ZakamulinOptimalRegime", "ZAKAMULIN_OPT_MODE_REGISTRY"]
