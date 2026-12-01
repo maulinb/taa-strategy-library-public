@@ -234,7 +234,8 @@ class ZakamulinIndustryRotation(Algo):
 
     def __init__(self, mode="zakamulin_indrot_longonly", config=None, **kwargs):
         super().__init__(**kwargs)
-        self.config = config if config is not None else {}
+        self.config = dict(config or {})
+        self.config.update(kwargs)
         self.mode = mode
         self.long_short = bool(self.config.get("long_short", False))
         self.cost_bps = float(self.config.get("cost_bps", DEFAULT_COST_BPS))
