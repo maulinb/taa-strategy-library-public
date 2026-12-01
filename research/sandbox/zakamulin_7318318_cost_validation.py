@@ -138,7 +138,7 @@ def validate_dataset(dataset: str) -> pd.DataFrame:
             gross_stats = _metrics(gross, rf_oos)
             annual_turnover = float(period_turnover.mean() * ANNUALIZATION)
             for bps in COST_BPS:
-                net = (1.0 - (bps / 10000.0) * period_turnover) * (1.0 + gross) - 1.0
+                net = apply_one_way_transaction_cost(gross, period_turnover, bps)
                 stats = _metrics(net, rf_oos)
                 rows.append({
                     "dataset": dataset,
@@ -154,6 +154,30 @@ def validate_dataset(dataset: str) -> pd.DataFrame:
                     "AnnualizedOneWayTurnover": annual_turnover,
                 })
     return pd.DataFrame(rows)
+
+
+def apply_one_way_transaction_cost(
+    gross_total_returns: pd.Series,
+    one_way_turnover: pd.Series,
+    cost_bps: float,
+) -> pd.Series:
+    """Deduct one-way turnover costs from monthly total returns."""
+    if not gross_total_returns.index.equals(one_way_turnover.index):
+        raise ValueError("Gross returns and turnover must have identical indexes.")
+    if not np.isfinite(cost_bps) or cost_bps < 0.0:
+        raise ValueError("cost_bps must be finite and non-negative.")
+    gross = gross_total_returns.astype(float)
+    turnover = one_way_turnover.astype(float)
+    if not np.isfinite(gross.to_numpy()).all() or (gross <= -1.0).any():
+        raise ValueError("Gross total returns must be finite and greater than -100%.")
+    if not np.isfinite(turnover.to_numpy()).all() or (turnover < 0.0).any():
+        raise ValueError("One-way turnover must be finite and non-negative.")
+    wealth_factor = 1.0 - (float(cost_bps) / 10000.0) * turnover
+    if (wealth_factor <= 0.0).any():
+        raise ValueError("Transaction costs imply non-positive post-trade wealth.")
+    result = wealth_factor * (1.0 + gross) - 1.0
+    result.name = "net_total_return"
+    return result
 
 
 def main() -> None:
