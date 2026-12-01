@@ -44,6 +44,8 @@ jobs:
         run: python3 -m pytest tests/test_zhou_ssrn1656460_sandbox.py tests/test_zhou_ssrn968216_sandbox.py -v
       - name: Zakamulin full-text industry-rotation methodology tests
         run: python3 -m pytest tests/test_zakamulin_indrot_fulltext.py -v
+      - name: Zakamulin monthly execution-contract tests
+        run: python3 -m pytest tests/test_zakamulin_monthly_input_contract.py -v
       - name: Wasserstein BCZ optimizer and adapter tests
         run: python3 -m pytest tests/test_wassdro_bcz.py -v
       - name: Trend and crash paper reconstruction tests
