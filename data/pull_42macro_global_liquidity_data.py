@@ -254,6 +254,7 @@ def pull_snb_swiss_m3():
     url = "https://data.snb.ch/api/cube/snbmonagg/data/csv/en?dimSel=D0(B),D1(GM3)&fromDate=1990-01&toDate=2025-12"
     payload = _request(url, timeout=120)
     frame = pd.read_csv(io.BytesIO(payload), sep=None, engine="python")
+    print(f"SNB_RAW_COLUMNS={list(frame.columns)} SNB_RAW_HEAD={frame.head(3).to_dict()}", flush=True)
     date_column = next(
         (column for column in frame.columns if str(column).strip().lower() in {"date", "period", "time_period"}),
         frame.columns[0],
