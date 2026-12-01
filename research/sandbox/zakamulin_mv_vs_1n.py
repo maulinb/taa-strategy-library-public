@@ -11,6 +11,7 @@ import numpy as np
 import pandas as pd
 from scipy.special import beta as beta_function
 from scipy.special import betainc
+from scipy.stats import norm
 
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
@@ -112,6 +113,42 @@ def one_over_n_weights(
     if not np.isfinite(weights).all():
         raise FloatingPointError("1/N weights are non-finite.")
     return weights
+
+
+def jobson_korkie_memmel_test(
+    mv_excess: pd.Series | np.ndarray,
+    one_n_excess: pd.Series | np.ndarray,
+) -> dict[str, float]:
+    """Two-sided Jobson–Korkie Sharpe-difference test with Memmel correction.
+
+    The test uses per-period (monthly) Sharpe ratios and the sample correlation
+    of the two paired excess-return series.
+    """
+    a = np.asarray(mv_excess, dtype=float)
+    b = np.asarray(one_n_excess, dtype=float)
+    if a.ndim != 1 or b.ndim != 1 or len(a) != len(b) or len(a) < 3:
+        raise ValueError("Paired excess-return series must have equal length >= 3.")
+    if not np.isfinite(a).all() or not np.isfinite(b).all():
+        raise ValueError("Paired excess returns must be finite.")
+    sigma_a, sigma_b = float(a.std(ddof=1)), float(b.std(ddof=1))
+    if sigma_a <= 0 or sigma_b <= 0:
+        raise ValueError("Both return series must have positive volatility.")
+    sr_a, sr_b = float(a.mean() / sigma_a), float(b.mean() / sigma_b)
+    rho = float(np.corrcoef(a, b)[0, 1])
+    variance = (
+        2.0 - 2.0 * rho
+        + 0.5 * (sr_a**2 + sr_b**2 - 2.0 * sr_a * sr_b * rho**2)
+    ) / len(a)
+    if variance <= 0 or not np.isfinite(variance):
+        raise ArithmeticError("Memmel Sharpe-difference variance is invalid.")
+    z_stat = (sr_a - sr_b) / np.sqrt(variance)
+    return {
+        "jk_memmel_z": float(z_stat),
+        "jk_memmel_p_value": float(2.0 * norm.sf(abs(z_stat))),
+        "monthly_sharpe_mv": sr_a,
+        "monthly_sharpe_1n": sr_b,
+        "paired_excess_return_correlation": rho,
+    }
 
 
 def annualized_sharpe(excess_returns: pd.Series | np.ndarray) -> float:
@@ -321,6 +358,7 @@ def run_paper_replication(
                     "mv_sharpe": annualized_sharpe(mv_excess),
                     "one_n_sharpe": annualized_sharpe(one_n_excess),
                     "sharpe_difference": annualized_sharpe(mv_excess) - annualized_sharpe(one_n_excess),
+                    **jobson_korkie_memmel_test(mv_excess, one_n_excess),
                     "mv_annualized_mean_excess": float(mv_excess.mean() * MONTHS_PER_YEAR),
                     "one_n_annualized_mean_excess": float(one_n_excess.mean() * MONTHS_PER_YEAR),
                     "mv_cagr": float((1.0 + returns["MV_total"]).prod() ** (MONTHS_PER_YEAR / len(returns)) - 1.0)
