@@ -3,7 +3,7 @@
 Source: `docs/literature/zakamulin/zakamulin_ssrn_5618712.pdf`  
 Author/date: Valeriy Zakamulin, February 19, 2026  
 Review status: full 51-page PDF text reviewed on 2026-11-30.  
-Implementation status: selected as the next unimplemented strategy; paper-faithful research implementation in progress.
+Implementation status: initial paper-faithful AR(12) research implementation and 12-universe backtest completed; paper Sharpe parity remains unresolved, especially for OCA.
 
 ## Duplicate check
 
@@ -66,3 +66,31 @@ The paper's theoretical AR(10) illustration uses annualized mean 10%, volatility
 5. Implement the paper's synchronous stationary-bootstrap joint test only after strategy returns and table parity are established.
 
 No production promotion until the source-to-code review, exact data vintage, no-look-ahead tests, and table comparisons are complete.
+
+
+## First 12-universe validation — 2026-11-30
+
+Main-branch workflow [46555918344](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46555918344) completed: compilation, focused AR/causality tests, monthly French panel build/reuse, 22-portfolio OOS simulation, and result artifact upload.
+
+| Universe | Strategy | Mean Sharpe (ours) | Paper mean Sharpe | Difference |
+|---|---|---:|---:|---:|
+| 12 industries | B&H | 0.4063 | 0.413 | −0.0067 |
+| 12 industries | TF | 0.4260 | 0.465 | −0.0390 |
+| 12 industries | OCA | 0.2485 | 0.407 | −0.1585 |
+| 10 size portfolios | B&H | 0.4396 | 0.445 | −0.0054 |
+| 10 size portfolios | TF | 0.4841 | 0.543 | −0.0589 |
+| 10 size portfolios | OCA | 0.3254 | 0.505 | −0.1796 |
+
+Buy-and-hold parity is close, which is evidence that the monthly French data, OOS window, and broad Sharpe calculation are aligned. TF is below the paper's mean by 0.04–0.06. OCA is materially below the paper's mean and has extreme unconstrained weights: average risky weight about 1.93 across industries and 1.66 across size portfolios, with individual weights extending below −17 and above +20. At theta=1, no industry OCA stream and only 3/10 size OCA streams remain solvent under compounding. These results are not acceptable as final paper parity.
+
+The AlgoResult engine clips portfolio returns at zero after a period return falls below −100%, so it cannot represent the raw unconstrained OCA wealth path exactly. The implementation therefore separately calculates raw OCA strategy returns from the unmodified decision weights and price relatives for Sharpe diagnostics. The base engine remains the required execution/alignment path, but its clipped wealth statistics must not be mistaken for the paper's unconstrained OCA path.
+
+### Required next audit
+
+The paper does not fully specify how the five OCA moments are estimated in the expanding training window, and its empirical text does not state whether the TF threshold is the current monthly RF or a training-window constant. Do not tune parameters to the reported table. Test and label only defensible alternatives:
+1. in-sample fitted AR forecasts versus strictly one-step-ahead cross-fitted training forecasts for estimating rho, mean forecast, and forecast standard deviation;
+2. current known month-end RF versus the expanding-window mean RF for the TF decision threshold;
+3. standard deviation of total returns versus excess returns for sigma_r, noting that they coincide only under constant RF;
+4. an explicit raw-return path audit for OCA that distinguishes mathematical returns from the wealth clipping in AlgoResult.
+
+Keep the exact paper rule as the default candidate until source evidence justifies a change. Add the paper's synchronous stationary-bootstrap joint test only after individual-asset Sharpe parity is substantially closer. No production promotion.
