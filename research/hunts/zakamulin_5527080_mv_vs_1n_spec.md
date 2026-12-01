@@ -139,7 +139,7 @@ The 1/N Sharpe ratios match the paper to 0.001 in 17/18 datasets; the only mater
 
 The 60-, 90-, and 120-month median Sharpe levels closely reproduce the paper; the 90-month global p-value is almost exact. The 40- and 50-month MV medians and the global p-values at 40–60 months remain discrepant and require a focused estimator/bootstrap convention audit. Do not tune the model to these table values.
 
-The current code now includes the one-sided Jobson–Korkie/Memmel test for the paper's alternative that MV Sharpe exceeds 1/N Sharpe. The next workflow will report those dataset-specific p-values.
+The current code includes the paper's one-sided Jobson–Korkie/Memmel test for the alternative that MV Sharpe exceeds 1/N Sharpe; the final dataset-level run reports 12/18 significant at 5%, matching the paper. A 5–20 month expected-block-length sensitivity was also run for T=120: p-values range from 0.0030 to 0.0060 (block length 9 gives 0.0050), so the global p-value gap versus the paper's 0.001 is not explained by the block-length choice.
 
 ## Remaining scope after the first U.S. run
 
