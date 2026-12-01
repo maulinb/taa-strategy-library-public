@@ -46,5 +46,6 @@ jobs:
           path: |
             research/sandbox/results/zakamulin_5527080_dataset_results.csv
             research/sandbox/results/zakamulin_5527080_global_tests.csv
+            research/sandbox/results/zakamulin_5527080_block_sensitivity.csv
           if-no-files-found: error
           retention-days: 90
