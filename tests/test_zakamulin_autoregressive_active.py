@@ -161,3 +161,35 @@ def test_trend_following_current_rf_threshold_is_supported_without_changing_defa
     assert current_rf_algo.risky_weight(0.002, fit, rf_threshold=0.003) == 0.0
     with pytest.raises(ValueError, match="rf_threshold_mode"):
         ZakamulinAR12TrendFollowing(rf_threshold_mode="unknown")
+
+
+def test_expanding_oos_forecast_moments_are_explicit_and_causal():
+    risky, rf = _ar_series(n=420, seed=5618712)
+    in_sample = fit_ar_ols(risky, rf, order=12)
+    cross_fitted = fit_ar_ols(
+        risky, rf, order=12, forecast_moment_mode="expanding_oos_annual"
+    )
+    assert cross_fitted.observations == in_sample.observations
+    assert np.isfinite(cross_fitted.rho)
+    assert np.isfinite(cross_fitted.mu_hat)
+    assert np.isfinite(cross_fitted.sigma_hat)
+    assert cross_fitted.sigma_hat > 0.0
+    # The alternate estimator must actually use a different forecast sample.
+    assert not np.isclose(cross_fitted.rho, in_sample.rho, atol=1e-8)
+    with pytest.raises(ValueError, match="forecast_moment_mode"):
+        fit_ar_ols(risky, rf, order=12, forecast_moment_mode="future_data")
+
+
+def test_expanding_oos_moment_mode_is_threaded_through_oca_algo():
+    risky, rf = _ar_series(n=180, seed=20261130)
+    prices = monthly_returns_to_prices(risky, rf, "RISKY")
+    algo = ZakamulinAR12OptimalCapitalAllocation(
+        theta=1.0,
+        order=12,
+        first_train_end="1935-12-31",
+        forecast_moment_mode="expanding_oos_annual",
+    )
+    result = algo.run(prices, log_progress=False)
+    assert algo.forecast_moment_mode == "expanding_oos_annual"
+    assert len(algo.fit_by_year) > 0
+    assert np.isfinite(result.B.to_numpy()).all()
