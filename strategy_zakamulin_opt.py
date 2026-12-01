@@ -413,7 +413,8 @@ class ZakamulinOptimalRegime(Algo):
 
     def __init__(self, mode="zakamulin_opt_2regime_longonly", config=None, **kwargs):
         super().__init__(**kwargs)
-        self.config = config if config is not None else {}
+        self.config = dict(config or {})
+        self.config.update(kwargs)
         self.mode = mode
         self.n_regimes = int(self.config.get("n_regimes", 2))
         self.long_only = bool(self.config.get("long_only", True))
