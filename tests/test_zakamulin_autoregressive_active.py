@@ -265,3 +265,26 @@ def test_expanding_oos_excess_target_mode_uses_excess_returns_for_rho():
     assert np.isclose(fit.rho, np.corrcoef(excess_targets, forecasts)[0, 1])
     assert np.isclose(fit.mu_hat, np.mean(forecasts))
     assert np.isclose(fit.sigma_hat, np.std(forecasts, ddof=1))
+
+
+def test_oca_weight_matches_paper_equation_2_15_exactly():
+    fit = ARForecastFit(
+        intercept=0.001,
+        coefficients=np.array([0.25, -0.10]),
+        mu_delta=0.006,
+        sigma_r=0.045,
+        rho=0.32,
+        mu_hat=0.004,
+        sigma_hat=0.012,
+        rf_mean=0.002,
+        observations=500,
+        train_start=pd.Timestamp("1926-07-31"),
+        train_end=pd.Timestamp("1960-12-31"),
+    )
+    forecast = 0.009
+    theta = 1.7
+    expected = (
+        fit.mu_delta
+        + fit.rho * fit.sigma_r / fit.sigma_hat * (forecast - fit.mu_hat)
+    ) / (theta * fit.sigma_r**2 * (1.0 - fit.rho**2))
+    assert np.isclose(optimal_capital_weight(forecast, fit, theta), expected)
