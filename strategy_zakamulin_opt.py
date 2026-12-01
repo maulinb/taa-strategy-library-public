@@ -256,7 +256,7 @@ FF5_PATH = os.path.join(HERE, "data", "french_ff5_monthly.parquet")
 LOOKBACK_12M = 12  # slow momentum speed (months)
 BURNIN_MONTHS = 60  # no weights before this much history
 MIN_REGIME_OBS = 12  # in-regime obs before per-regime estimates are used
-DEFAULT_DEFAULT_COST_BPS = 0.0  # No transaction costs by default; pass cost_bps for sensitivity.
+DEFAULT_COST_BPS = 0.0  # No transaction costs by default; pass cost_bps for sensitivity.
 
 TAA_UNIVERSE = ["SPY", "EFA", "IEF", "VNQ", "GLD", "DBC"]
 
