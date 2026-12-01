@@ -58,8 +58,10 @@ The strategy inherits repository `Algo.run()`. Its `weights()` override writes t
 
 ## Remaining work
 
-1. Review monthly diagnostics for posterior concentration, view activation, and any infeasible-view months.
-2. Review the mean-CVaR risk-aversion frontier and interpret the new COVID selloff and 2022 inflation/rates-shock attribution output.
-3. Monte Carlo convergence comparison between the discrete dual solver and analytical Gaussian-prior mean-view formulas is now covered by a deterministic 50,000-scenario test; extend this to covariance views and sample-size convergence.
-4. Stress extreme/infeasible views and large J, including runtime and numerical conditioning.
-5. Default all strategy evaluation to zero transaction costs unless explicitly requested otherwise; use `--include-cost-sensitivity` for the optional 10-bp stress test. Only consider promotion if view improvements persist out of sample and under separately reported cost assumptions. No claim is made that entropy pooling itself predicts returns or protects against crashes.
+- The core six-ETF historical comparison has been rerun with drift-aware monthly holdings, realized-trade turnover, and zero-cost base assumptions. The corrected metrics and caveats are in `research/sandbox/results/entropy_pooling_backtest.md`.
+- Gaussian-prior Monte Carlo benchmarks now cover both mean and covariance views with deterministic 50,000-scenario samples.
+- Numerical stress checks cover 60, 250, 1,000, and 5,000 scenarios with near-collinear views, plus explicit infeasibility rejection.
+- The multi-universe walk-forward runner now evaluates 6-, 13-, and 17-ETF samples over four chronological folds against daily and monthly equal-weight controls. Its drift-aware results are being rerun in CI before being accepted into the report.
+- Keep the strategy in research/sandbox. Do not promote the illustrative momentum view or claim general crash protection unless it demonstrates stable out-of-sample improvement across universes and separately reported transaction-cost assumptions.
+
+All base-case evaluations use zero transaction costs unless explicitly requested otherwise. The optional 10-bp stress is separate from the base results.
