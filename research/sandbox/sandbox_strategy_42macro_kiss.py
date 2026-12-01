@@ -67,8 +67,9 @@ PAPER-UNIQUE ITEMS:
   - Optional PIT validation: run_42macro_kiss_backtest.py --macro-source
     alfred reconstructs each month-end regime from ALFRED real-time periods.
     It requires FRED_API_KEY and data/42macro_alfred_vintages.parquet.
-    The PIT panel removes revision look-ahead but retains INDPRO as an
-    explicit activity proxy for unavailable GDP input.
+    The PIT panel uses quarterly real GDP (GDPC1) and monthly CPIAUCSL,
+    selecting each value by its ALFRED real-time validity interval. It
+    therefore removes current-vintage revision look-ahead for these inputs.
 
 DRAWDOWN ANATOMY:
   Not yet measured. No CAGR, Sharpe, or drawdown claim is made until the
