@@ -1,5 +1,6 @@
 import numpy as np
 import pytest
+from scipy.special import gammaln
 
 from research.sandbox.zakamulin_optimal_trend_following import (
     ar_coefficients_from_autocorrelations,
@@ -17,12 +18,14 @@ from research.sandbox.zakamulin_optimal_trend_following import (
 
 def test_expanded_state_matrix_has_paper_topology_and_stochastic_rows():
     matrix = expanded_state_transition_matrix(q=2, s=2, alpha=0.1, beta=0.15)
-    expected = np.array([
-        [0.8, 0.2, 0.0, 0.0],
-        [0.0, 0.8, 0.2, 0.0],
-        [0.0, 0.0, 0.7, 0.3],
-        [0.3, 0.0, 0.0, 0.7],
-    ])
+    expected = np.array(
+        [
+            [0.8, 0.2, 0.0, 0.0],
+            [0.0, 0.8, 0.2, 0.0],
+            [0.0, 0.0, 0.7, 0.3],
+            [0.3, 0.0, 0.0, 0.7],
+        ]
+    )
     np.testing.assert_allclose(matrix, expected)
     np.testing.assert_allclose(matrix.sum(axis=1), 1.0)
 
@@ -43,10 +46,11 @@ def test_nb_duration_fit_uses_paper_total_duration_likelihood_and_mle():
     assert np.isclose(fit.markov_mean_duration, durations.mean())
 
     # Paper Eq. (11): f(d;q,p)=C(d-1,q-1)*p**q*(1-p)**(d-q).
-    from scipy.special import gammaln
     failures = durations - fit.q
     expected_ll = np.sum(
-        gammaln(durations) - gammaln(fit.q) - gammaln(failures + 1)
+        gammaln(durations)
+        - gammaln(fit.q)
+        - gammaln(failures + 1)
         + fit.q * np.log(fit.p)
         + failures * np.log1p(-fit.p)
     )
@@ -65,9 +69,14 @@ def test_regime_autocorrelation_and_yule_walker_are_finite():
     matrix = expanded_state_transition_matrix(q=4, s=4, alpha=1 / 28, beta=1 / 14)
     p_ab, p_ba = macro_transition_probabilities(matrix, q=4, s=4, max_lag=100)
     rho = regime_return_autocorrelations(
-        p_ab, p_ba, alpha=1 / 28, beta=1 / 14,
-        bull_mean=0.25 / 12, bear_mean=-0.24 / 12,
-        bull_std=0.1627 / np.sqrt(12), bear_std=0.1786 / np.sqrt(12),
+        p_ab,
+        p_ba,
+        alpha=1 / 28,
+        beta=1 / 14,
+        bull_mean=0.25 / 12,
+        bear_mean=-0.24 / 12,
+        bull_std=0.1627 / np.sqrt(12),
+        bear_std=0.1786 / np.sqrt(12),
     )
     phi = ar_coefficients_from_autocorrelations(rho, order=100)
     weights = normalized_ar_return_weights(phi, n_weights=30)
@@ -79,9 +88,12 @@ def test_regime_autocorrelation_and_yule_walker_are_finite():
 
 def test_markov_case_has_valid_ema_decay_and_average_lag():
     params = markov_ema_parameters(
-        alpha=1 / 24, beta=1 / 16,
-        bull_mean=0.25 / 12, bear_mean=-0.24 / 12,
-        bull_std=0.1627 / np.sqrt(12), bear_std=0.1786 / np.sqrt(12),
+        alpha=1 / 24,
+        beta=1 / 16,
+        bull_mean=0.25 / 12,
+        bear_mean=-0.24 / 12,
+        bull_std=0.1627 / np.sqrt(12),
+        bear_std=0.1786 / np.sqrt(12),
     )
     assert 0.0 < params["ema_decay"] < 1.0
     assert params["ema_equivalent_window"] > 0.0
@@ -125,10 +137,14 @@ def test_end_to_end_semi_markov_weight_builder_returns_30_finite_weights():
         result["bull_duration_fit"].q + result["bear_duration_fit"].q,
     ) * 2
 
+
 def test_markov_ema_rejects_nonpersistent_transition_process():
     with pytest.raises(ValueError):
         markov_ema_parameters(
-            alpha=0.7, beta=0.4,
-            bull_mean=0.02, bear_mean=-0.02,
-            bull_std=0.05, bear_std=0.05,
+            alpha=0.7,
+            beta=0.4,
+            bull_mean=0.02,
+            bear_mean=-0.02,
+            bull_std=0.05,
+            bear_std=0.05,
         )
