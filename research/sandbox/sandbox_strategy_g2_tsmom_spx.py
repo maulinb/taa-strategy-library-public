@@ -104,7 +104,6 @@ if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
 from algo import Algo  # noqa: E402
-from data.ensure_cache import ensure_cache  # noqa: E402
 from research.sandbox.g2_trend_common import (  # noqa: E402
     canonical_stats,
     drawdown_episodes,
