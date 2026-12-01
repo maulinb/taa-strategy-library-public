@@ -272,7 +272,6 @@ def pull_snb_swiss_m3():
     _save(output, "snb_swiss_m3.csv")
 
 
-
 def pull_china_m2():
     url = "https://www.safe.gov.cn/safe/2026/0115/27062.html"
     payload = _request(url, timeout=120)
