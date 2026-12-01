@@ -7,12 +7,14 @@ import pandas as pd
 
 from research.sandbox.prepare_zhou_zhu_qiang_2012_data import (
     _month_key,
+    build_panel,
     build_live_spy_panel,
     load_cached_shiller_dividends,
     load_cached_sp500_close,
     parse_french_text,
     parse_schwert_text,
 )
+from research.sandbox.sandbox_strategy_zhou_zhu_qiang_2012 import arithmetic_ma_signal
 
 
 class TestZhou2012DataSources(unittest.TestCase):
@@ -55,6 +57,45 @@ class TestZhou2012DataSources(unittest.TestCase):
             close = load_cached_sp500_close(Path(tmp))
             self.assertEqual(len(close), 2)
             self.assertAlmostEqual(close.iloc[0], 16.66)
+
+    def test_historical_panel_tags_dow_splice_and_restarts_ma_warmup(self):
+        dates = pd.bdate_range("1926-07-01", "1962-07-05")
+        sch_dates = dates[dates <= pd.Timestamp("1962-07-02")]
+        schwert = pd.DataFrame(
+            {
+                "total_return": np.full(len(sch_dates), 0.0004),
+                "capital_gain_return": np.full(len(sch_dates), 0.0003),
+                "dividend_yield": np.full(len(sch_dates), 0.0001),
+            },
+            index=sch_dates,
+        )
+        french = pd.DataFrame(
+            {
+                "market_return": np.full(len(dates), 0.0004),
+                "rf_return": np.full(len(dates), 0.00001),
+            },
+            index=dates,
+        )
+        close_dates = dates[dates >= pd.Timestamp("1962-07-02")]
+        close = pd.Series(np.linspace(100.0, 101.0, len(close_dates)), index=close_dates)
+        dividends = pd.Series({"1962-07": 1.0})
+        panel = build_panel(
+            schwert,
+            french,
+            dividends,
+            close,
+            sample_end=pd.Timestamp("1962-07-05"),
+        )
+
+        switch = pd.Timestamp("1928-01-04")
+        self.assertEqual(panel.loc[switch - pd.offsets.BDay(1), "PRICE_SEGMENT"], "dow")
+        self.assertEqual(panel.loc[switch, "PRICE_SEGMENT"], "sp")
+        self.assertTrue(np.isfinite(panel.loc[switch, "PRICE"]))
+
+        sp_prices = panel.loc[switch:, "PRICE"]
+        sp_segment = panel.loc[switch:, "PRICE_SEGMENT"]
+        signal = arithmetic_ma_signal(sp_prices, lookback=20, segment=sp_segment)
+        self.assertEqual(signal.first_valid_index(), sp_prices.index[19])
 
     def test_cached_shiller_dividend_loader(self):
         with tempfile.TemporaryDirectory() as tmp:
