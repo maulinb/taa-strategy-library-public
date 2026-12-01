@@ -337,7 +337,7 @@ def run_paper_replication(
     risk_free: pd.Series,
     windows: tuple[int, ...] = WINDOWS,
     n_bootstrap: int = 5000,
-) -> tuple[pd.DataFrame, pd.DataFrame]:
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Run the 18-dataset OOS replication and synchronous global tests."""
     dataset_rows = []
     bootstrap_rows = []
