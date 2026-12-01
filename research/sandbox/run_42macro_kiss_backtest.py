@@ -233,7 +233,7 @@ def main():
     # macro vintage; vary only the independent VAMS proxy lookbacks.
     print(
         "ROBUSTNESS_GRID=momentum_months[3,6,9,12] "
-        "x trend_months[6,8,10,12]; fee_bps=10"
+        f"x trend_months[6,8,10,12]; fee_bps={args.fee_bps:g}"
     )
     for momentum_months in (3, 6, 9, 12):
         for trend_months in (6, 8, 10, 12):
