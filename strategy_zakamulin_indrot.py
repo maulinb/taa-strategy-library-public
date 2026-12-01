@@ -337,6 +337,13 @@ class ZakamulinIndustryRotation(Algo):
         return W.loc[held.idxmax() :]
 
     def run_monthly_direct(self, initial_wealth=1.0, prices_daily=None):
+        if prices_daily is not None:
+            if isinstance(prices_daily.index, pd.PeriodIndex):
+                month_index = prices_daily.index.asfreq("M")
+            else:
+                month_index = pd.DatetimeIndex(prices_daily.index).to_period("M")
+            if month_index.duplicated().any():
+                raise ValueError("Zakamulin industry rotation requires one monthly observation per calendar month.")
         ind, mktrf, rf = self._load(prices_daily=prices_daily)
         W = self._monthly_weights(ind, mktrf)
         r = ind.loc[W.index]
