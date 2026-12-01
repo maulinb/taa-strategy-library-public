@@ -365,7 +365,10 @@ class ZakamulinIndustryRotation(Algo):
             B_out["RF"] = 1.0 - W.sum(axis=1)
             X["RF"] = 1.0 + rf_m
         res = AlgoResult(X, B_out, initial_wealth=initial_wealth)
+        res.fee = self.cost_bps / 10000.0
         res.mode = self.mode
+        net = res.r - 1.0
+        equity = initial_wealth * res.equity
         res._port_net = net
         res._equity = equity
         return res
