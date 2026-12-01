@@ -36,6 +36,10 @@ class TestZhou2012Table2Diagnostics(unittest.TestCase):
             result.loc["buy", "mean_ann_pct"],
             np.mean([-0.01, -0.02]) * 252 * 100,
         )
+        self.assertAlmostEqual(
+            result.loc["sell", "mean_ann_pct"],
+            np.mean([0.02, 0.03, 0.01]) * 252 * 100,
+        )
 
     def test_annualization_and_ordinary_kurtosis(self):
         dates = pd.bdate_range("2025-01-02", periods=8)
