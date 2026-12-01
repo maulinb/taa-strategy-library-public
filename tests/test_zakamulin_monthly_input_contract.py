@@ -21,6 +21,8 @@ def test_monthly_strategies_reject_daily_price_panels(factory):
     strategy = factory()
     with pytest.raises(ValueError, match="monthly"):
         strategy.run_daily_direct(prices_daily=daily)
+    with pytest.raises(ValueError, match="monthly"):
+        strategy.run_monthly_direct(prices_daily=daily)
 
 
 def test_zakamulin_transaction_costs_are_zero_by_default_and_overrideable():
