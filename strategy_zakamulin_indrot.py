@@ -394,7 +394,19 @@ class ZakamulinIndustryRotation(Algo):
         return self.run_monthly_direct()
 
     def run_daily_direct(self, prices_daily=None, initial_wealth=1.0):
-        return self.run_monthly_direct(initial_wealth=initial_wealth, prices_daily=prices_daily)
+        """Reject daily panels: this strategy's signal and returns are monthly.
+
+        The Algo.run() adapter already calls run_monthly_direct() with the
+        French monthly panels. Passing a daily price panel here would silently
+        treat daily observations as months and invalidate the 120/480/36-month
+        paper windows.
+        """
+        if prices_daily is not None:
+            raise ValueError(
+                "Zakamulin industry rotation requires monthly French panels; "
+                "run_daily_direct does not accept daily prices."
+            )
+        return self.run_monthly_direct(initial_wealth=initial_wealth)
 
 
 __all__ = ["ZakamulinIndustryRotation", "ZAKAMULIN_INDROT_MODE_REGISTRY"]
