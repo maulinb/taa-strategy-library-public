@@ -16,7 +16,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(ROOT, "data", "global_liquidity")
 BIS_CBTA_URL = "https://data.bis.org/static/bulk/WS_CBTA_csv_flat.zip"
 G6_BIS = {"US", "XM", "GB", "JP", "CN", "CH"}
-G6_WB = {"USA", "EMU", "GBR", "JPN", "CHN", "CHE"}
+EURO_AREA_MEMBERS = {
+    "AUT", "BEL", "HRV", "CYP", "EST", "FIN", "FRA", "DEU", "GRC", "IRL",
+    "ITA", "LVA", "LTU", "LUX", "MLT", "NLD", "PRT", "SVK", "SVN", "ESP",
+}
+G6_WB = {"USA", "EMU", "GBR", "JPN", "CHN", "CHE"} | EURO_AREA_MEMBERS
 WORLD_BANK_INDICATORS = (
     "FM.LBL.BMNY.GD.ZS",
     "NY.GDP.MKTP.CD",

@@ -12,6 +12,10 @@ import pandas as pd
 
 G6_BIS = ("US", "XM", "GB", "JP", "CN", "CH")
 G6_WB = ("USA", "EMU", "GBR", "JPN", "CHN", "CHE")
+EURO_AREA_MEMBERS = (
+    "AUT", "BEL", "HRV", "CYP", "EST", "FIN", "FRA", "DEU", "GRC", "IRL",
+    "ITA", "LVA", "LTU", "LUX", "MLT", "NLD", "PRT", "SVK", "SVN", "ESP",
+)
 WB_INDICATORS = {
     "FM.LBL.BMNY.GD.ZS": "broad_money_pct_gdp",
     "NY.GDP.MKTP.CD": "gdp_current_usd",
@@ -33,7 +37,7 @@ def _g6_world_bank_annual(world_bank):
     data["year"] = pd.to_numeric(data["year"], errors="coerce")
     data["value"] = pd.to_numeric(data["value"], errors="coerce")
     data = data[
-        data["iso3"].isin(G6_WB)
+        data["iso3"].isin((*G6_WB, *EURO_AREA_MEMBERS))
         & data["indicator"].isin(WB_INDICATORS)
     ].dropna(subset=["year", "value"])
     panel = data.pivot_table(
@@ -55,162 +59,61 @@ def _g6_world_bank_annual(world_bank):
 
 def _annual_world_bank_components(world_bank):
     panel = _g6_world_bank_annual(world_bank)
+    direct_codes = set(G6_WB) - {"EMU"}
     rows = []
     for year, group in panel.groupby("year"):
-        valid = group.dropna(
+        direct = group[group["iso3"].isin(direct_codes)].dropna(
             subset=["broad_money_usd_bn", "fx_reserves_ex_gold_usd_bn"]
         )
-        coverage = int(valid["iso3"].nunique())
-        complete = set(valid["iso3"]) == set(G6_WB)
+        direct_complete = set(direct["iso3"]) == direct_codes
+        emu = group[group["iso3"] == "EMU"]
+        emu_broad = (
+            float(emu["broad_money_usd_bn"].iloc[-1])
+            if not emu.empty and pd.notna(emu["broad_money_usd_bn"].iloc[-1])
+            else np.nan
+        )
+        emu_fx = (
+            float(emu["fx_reserves_ex_gold_usd_bn"].iloc[-1])
+            if not emu.empty and pd.notna(emu["fx_reserves_ex_gold_usd_bn"].iloc[-1])
+            else np.nan
+        )
+        euro_members = group[group["iso3"].isin(EURO_AREA_MEMBERS)]
+        euro_money = euro_members.dropna(subset=["broad_money_usd_bn"])
+        euro_fx = euro_members.dropna(subset=["fx_reserves_ex_gold_usd_bn"])
+        euro_money_count = int(euro_money["iso3"].nunique())
+        euro_fx_count = int(euro_fx["iso3"].nunique())
+        if pd.isna(emu_broad) and euro_money_count >= 15:
+            emu_broad = float(euro_money["broad_money_usd_bn"].sum())
+            emu_broad_source = f"member_sum_{euro_money_count}"
+        else:
+            emu_broad_source = "EMU_aggregate" if pd.notna(emu_broad) else "missing"
+        if pd.isna(emu_fx) and euro_fx_count >= 15:
+            emu_fx = float(euro_fx["fx_reserves_ex_gold_usd_bn"].sum())
+            emu_fx_source = f"member_sum_{euro_fx_count}"
+        else:
+            emu_fx_source = "EMU_aggregate" if pd.notna(emu_fx) else "missing"
+        euro_complete = pd.notna(emu_broad) and pd.notna(emu_fx)
+        coverage = int(direct["iso3"].nunique()) + int(euro_complete)
+        complete = direct_complete and euro_complete
         rows.append(
             {
                 "year": int(year),
                 "global_broad_money_usd_bn": (
-                    float(valid["broad_money_usd_bn"].sum())
+                    float(direct["broad_money_usd_bn"].sum()) + emu_broad
                     if complete
                     else np.nan
                 ),
                 "global_fx_reserves_ex_gold_usd_bn": (
-                    float(valid["fx_reserves_ex_gold_usd_bn"].sum())
+                    float(direct["fx_reserves_ex_gold_usd_bn"].sum()) + emu_fx
                     if complete
                     else np.nan
                 ),
                 "wdi_g6_coverage": coverage,
+                "euro_area_broad_money_member_count": euro_money_count,
+                "euro_area_fx_reserves_member_count": euro_fx_count,
+                "euro_area_broad_money_source": emu_broad_source,
+                "euro_area_fx_reserves_source": emu_fx_source,
             }
         )
     return pd.DataFrame(rows)
 
-
-def _annual_cbta_components(cbta):
-    _require_columns(cbta, ["iso2", "period", "value_usd_bn"], "BIS CBTA data")
-    data = cbta.copy()
-    data["value_usd_bn"] = pd.to_numeric(data["value_usd_bn"], errors="coerce")
-    data = data[data["iso2"].isin(G6_BIS)].dropna(
-        subset=["period", "value_usd_bn"]
-    )
-    data["year"] = pd.to_numeric(data["period"].astype(str).str[:4], errors="coerce")
-    data = data.dropna(subset=["year"])
-    data["year"] = data["year"].astype(int)
-    data = data.sort_values(["iso2", "period"]).drop_duplicates(
-        ["iso2", "year"], keep="last"
-    )
-    rows = []
-    for year, group in data.groupby("year"):
-        coverage = int(group["iso2"].nunique())
-        rows.append(
-            {
-                "year": int(year),
-                "global_central_bank_assets_usd_bn": (
-                    float(group["value_usd_bn"].sum())
-                    if set(group["iso2"]) == set(G6_BIS)
-                    else np.nan
-                ),
-                "cbta_g6_coverage": coverage,
-            }
-        )
-    return pd.DataFrame(rows)
-
-
-def _annual_move(move):
-    if move is None or len(move) == 0:
-        return pd.DataFrame(columns=["year", "move_annual_average"])
-    _require_columns(move, ["date", "value"], "MOVE data")
-    data = move.copy()
-    data["date"] = pd.to_datetime(data["date"], errors="coerce")
-    data["value"] = pd.to_numeric(data["value"], errors="coerce")
-    data = data.dropna(subset=["date", "value"])
-    data["year"] = data["date"].dt.year
-    return (
-        data.groupby("year")["value"]
-        .mean()
-        .rename("move_annual_average")
-        .reset_index()
-    )
-
-
-def build_global_liquidity_proxy(cbta, world_bank, move=None, zscore_years=10):
-    """Build the annual G6 global liquidity proxy and MOVE sensitivity.
-
-    The main proxy is the sum of G6 central-bank assets, G6 broad money, and
-    G6 FX reserves excluding gold, all expressed in USD billions. G6 is the
-    US, euro area, UK, Japan, China, and Switzerland. World Bank broad money
-    is converted to USD using broad money as a share of GDP times current-USD
-    GDP. A complete six-economy observation is required for every component.
-    """
-    if int(zscore_years) < 3:
-        raise ValueError("zscore_years must be at least three")
-    cbta_annual = _annual_cbta_components(cbta)
-    wb_annual = _annual_world_bank_components(world_bank)
-    result = cbta_annual.merge(wb_annual, on="year", how="outer")
-    result = result.sort_values("year").reset_index(drop=True)
-    result = result.merge(_annual_move(move), on="year", how="left")
-    component_columns = [
-        "global_central_bank_assets_usd_bn",
-        "global_broad_money_usd_bn",
-        "global_fx_reserves_ex_gold_usd_bn",
-    ]
-    result["global_liquidity_proxy_usd_bn"] = result[component_columns].sum(
-        axis=1, min_count=3
-    )
-    result["global_liquidity_yoy_pct"] = (
-        result["global_liquidity_proxy_usd_bn"].pct_change(fill_method=None) * 100.0
-    )
-    result["global_liquidity_impulse_pp"] = result[
-        "global_liquidity_yoy_pct"
-    ].diff()
-    prior_growth = result["global_liquidity_yoy_pct"].shift(1)
-    prior_mean = prior_growth.rolling(
-        int(zscore_years), min_periods=int(zscore_years)
-    ).mean()
-    prior_std = prior_growth.rolling(
-        int(zscore_years), min_periods=int(zscore_years)
-    ).std(ddof=1)
-    zscore_column = f"global_liquidity_growth_z{int(zscore_years)}y"
-    result[zscore_column] = (
-        result["global_liquidity_yoy_pct"] - prior_mean
-    ) / prior_std.where(prior_std > 0)
-    log_volatility = np.log10(
-        result["move_annual_average"].where(result["move_annual_average"] > 1.0)
-    )
-    result["volatility_adjusted_proxy_usd_bn"] = (
-        result["global_liquidity_proxy_usd_bn"] / log_volatility
-    )
-    return result
-
-
-def latest_global_liquidity_snapshot(panel):
-    """Return the latest complete proxy observation and component shares."""
-    if panel.empty:
-        raise ValueError("Global liquidity panel is empty")
-    complete = panel.dropna(
-        subset=[
-            "global_central_bank_assets_usd_bn",
-            "global_broad_money_usd_bn",
-            "global_fx_reserves_ex_gold_usd_bn",
-            "global_liquidity_proxy_usd_bn",
-        ]
-    )
-    if complete.empty:
-        raise ValueError("No year has complete G6 global liquidity components")
-    row = complete.iloc[-1]
-    total = float(row["global_liquidity_proxy_usd_bn"])
-    return {
-        "year": int(row["year"]),
-        "global_liquidity_proxy_usd_bn": total,
-        "central_bank_assets_share": float(
-            row["global_central_bank_assets_usd_bn"] / total
-        ),
-        "broad_money_share": float(row["global_broad_money_usd_bn"] / total),
-        "fx_reserves_share": float(row["global_fx_reserves_ex_gold_usd_bn"] / total),
-        "global_liquidity_yoy_pct": float(row["global_liquidity_yoy_pct"]),
-        "global_liquidity_impulse_pp": float(row["global_liquidity_impulse_pp"]),
-        "growth_z10y": float(row["global_liquidity_growth_z10y"]),
-        "move_annual_average": float(row["move_annual_average"])
-        if pd.notna(row["move_annual_average"])
-        else np.nan,
-        "volatility_adjusted_proxy_usd_bn": float(
-            row["volatility_adjusted_proxy_usd_bn"]
-        )
-        if pd.notna(row["volatility_adjusted_proxy_usd_bn"])
-        else np.nan,
-    }

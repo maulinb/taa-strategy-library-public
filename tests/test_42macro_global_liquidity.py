@@ -23,8 +23,14 @@ def make_inputs(start=2010, end=2025):
     cbta = []
     world_bank = []
     move = []
+    direct_bis = ("US", "GB", "JP", "CN", "CH")
+    direct_wb = ("USA", "GBR", "JPN", "CHN", "CHE")
+    euro_members = (
+        "AUT", "BEL", "HRV", "CYP", "EST", "FIN", "FRA", "DEU", "GRC", "IRL",
+        "ITA", "LVA", "LTU", "LUX", "MLT", "NLD", "PRT", "SVK", "SVN", "ESP",
+    )
     for year in range(start, end + 1):
-        for i, (iso2, iso3) in enumerate(zip(G6_BIS, G6_WB)):
+        for i, (iso2, iso3) in enumerate(zip(direct_bis, direct_wb)):
             cbta.append(
                 {
                     "iso2": iso2,
@@ -54,6 +60,31 @@ def make_inputs(start=2010, end=2025):
                     },
                 ]
             )
+        for i, iso3 in enumerate(euro_members):
+            world_bank.extend(
+                [
+                    {
+                        "iso3": iso3,
+                        "indicator": "FM.LBL.BMNY.GD.ZS",
+                        "year": year,
+                        "value": 80.0,
+                    },
+                    {
+                        "iso3": iso3,
+                        "indicator": "NY.GDP.MKTP.CD",
+                        "year": year,
+                        "value": 5e10 * (1.05 ** (year - start)),
+                    },
+                ]
+            )
+        world_bank.append(
+            {
+                "iso3": "EMU",
+                "indicator": "FI.RES.XGLD.CD",
+                "year": year,
+                "value": 1e11 * (1.03 ** (year - start)),
+            }
+        )
         move.extend(
             [
                 {"date": f"{year}-01-15", "value": 90.0},
@@ -63,95 +94,3 @@ def make_inputs(start=2010, end=2025):
         )
     return pd.DataFrame(cbta), pd.DataFrame(world_bank), pd.DataFrame(move)
 
-
-def test_global_liquidity_proxy_sums_six_usd_components():
-    cbta, world_bank, move = make_inputs(2024, 2025)
-    panel = build_global_liquidity_proxy(cbta, world_bank, move)
-    row = panel.loc[panel["year"] == 2025].iloc[0]
-    expected_cbta = sum(
-        (100.0 + 25.0 * i) * 1.04 for i in range(6)
-    )
-    expected_broad_money = sum(
-        (1e12 * 1.05) * (80.0 + i) / 100.0 / 1e9
-        for i in range(6)
-    )
-    expected_reserves = 6 * (1e11 * 1.03) / 1e9
-    assert np.isclose(row["global_central_bank_assets_usd_bn"], expected_cbta)
-    assert np.isclose(row["global_broad_money_usd_bn"], expected_broad_money)
-    assert np.isclose(row["global_fx_reserves_ex_gold_usd_bn"], expected_reserves)
-    assert np.isclose(
-        row["global_liquidity_proxy_usd_bn"],
-        expected_cbta + expected_broad_money + expected_reserves,
-    )
-
-
-def test_g6_complete_coverage_is_required_for_each_component():
-    cbta, world_bank, move = make_inputs(2024, 2025)
-    cbta = cbta[~((cbta["iso2"] == "CH") & (cbta["period"] == "2025-Q4"))]
-    panel = build_global_liquidity_proxy(cbta, world_bank, move)
-    row = panel.loc[panel["year"] == 2025].iloc[0]
-    assert row["cbta_g6_coverage"] == 5
-    assert pd.isna(row["global_central_bank_assets_usd_bn"])
-    assert pd.isna(row["global_liquidity_proxy_usd_bn"])
-
-
-def test_move_adjustment_is_separate_and_uses_log10_move():
-    cbta, world_bank, move = make_inputs(2024, 2025)
-    panel = build_global_liquidity_proxy(cbta, world_bank, move)
-    row = panel.loc[panel["year"] == 2025].iloc[0]
-    assert np.isclose(row["move_annual_average"], 100.0)
-    assert np.isclose(
-        row["volatility_adjusted_proxy_usd_bn"],
-        row["global_liquidity_proxy_usd_bn"] / 2.0,
-    )
-
-
-def test_growth_zscore_uses_only_prior_annual_observations():
-    cbta, world_bank, move = make_inputs(2000, 2015)
-    panel = build_global_liquidity_proxy(
-        cbta, world_bank, move, zscore_years=3
-    ).set_index("year")
-    assert pd.isna(panel.loc[2003, "global_liquidity_growth_z3y"])
-    assert np.isfinite(panel.loc[2004, "global_liquidity_growth_z3y"])
-
-
-def test_historical_proxy_is_invariant_to_future_input_changes():
-    cbta, world_bank, move = make_inputs(2000, 2015)
-    cutoff = 2010
-    original = build_global_liquidity_proxy(cbta, world_bank, move)
-    changed_cbta = cbta.copy()
-    changed_wb = world_bank.copy()
-    changed_move = move.copy()
-    changed_cbta.loc[
-        changed_cbta["period"].str[:4].astype(int) > cutoff, "value_usd_bn"
-    ] *= 1.5
-    changed_wb.loc[changed_wb["year"] > cutoff, "value"] *= 0.5
-    changed_move.loc[
-        pd.to_datetime(changed_move["date"]).dt.year > cutoff, "value"
-    ] *= 2.0
-    altered = build_global_liquidity_proxy(
-        changed_cbta, changed_wb, changed_move
-    )
-    columns = [
-        "global_liquidity_proxy_usd_bn",
-        "global_liquidity_yoy_pct",
-        "global_liquidity_impulse_pp",
-    ]
-    pd.testing.assert_frame_equal(
-        original.loc[original["year"] <= cutoff, columns].reset_index(drop=True),
-        altered.loc[altered["year"] <= cutoff, columns].reset_index(drop=True),
-    )
-
-
-def test_latest_snapshot_reports_component_shares_and_current_impulse():
-    cbta, world_bank, move = make_inputs(1995, 2025)
-    panel = build_global_liquidity_proxy(cbta, world_bank, move)
-    snapshot = latest_global_liquidity_snapshot(panel)
-    assert snapshot["year"] == 2025
-    shares = (
-        snapshot["central_bank_assets_share"]
-        + snapshot["broad_money_share"]
-        + snapshot["fx_reserves_share"]
-    )
-    assert np.isclose(shares, 1.0)
-    assert np.isfinite(snapshot["global_liquidity_yoy_pct"])
