@@ -151,3 +151,61 @@ def risk_contribution_error(returns, weights, risk="fourth", lam=0.5):
     if total <= _EPS:
         raise ValueError("total risk contribution is not positive")
     return float(np.sqrt(np.mean((rc/total - 1.0/len(rc))**2)))
+
+def standard_pgp_weights(returns, lam=0.5, n_random_starts=11,
+                         seed=1729, maxiter=2000):
+    """Standard Braga-Riso-Zoia PGP using ideal volatility and fourth moment.
+
+    The ideal targets are obtained from separate long-only minimum-volatility
+    and minimum-fourth-moment problems. The joint objective is
+      (|sigma(w)-sigma_0|/sigma_0)**lam
+      + (|m4(w)-m4_0|/m4_0)**(1-lam).
+    This is the paper's standard PGP construction; it is not the paper's
+    separate modified risk-contribution PGP.
+    """
+    if not 0.0 <= lam <= 1.0:
+        raise ValueError("lam must be in [0, 1]")
+    x = _prepare_returns(returns)
+    n = x.shape[1]
+    w_sigma = minimum_risk_weights(
+        x, risk="volatility", n_random_starts=n_random_starts,
+        seed=seed, maxiter=maxiter
+    )
+    w_fourth = minimum_risk_weights(
+        x, risk="fourth", n_random_starts=n_random_starts,
+        seed=seed, maxiter=maxiter
+    )
+    ideal_sigma = portfolio_risk(x, w_sigma)["volatility"]
+    ideal_m4 = portfolio_risk(x, w_fourth)["fourth_root_moment"] ** 4
+    ideal_sigma = max(float(ideal_sigma), _EPS)
+    ideal_m4 = max(float(ideal_m4), _EPS)
+
+    def objective(w):
+        measures = portfolio_risk(x, w)
+        sigma = measures["volatility"]
+        m4 = measures["fourth_root_moment"] ** 4
+        d_sigma = max(0.0, (sigma - ideal_sigma) / ideal_sigma)
+        d_m4 = max(0.0, (m4 - ideal_m4) / ideal_m4)
+        # Define endpoint preferences continuously and without 0**0.
+        vol_term = 0.0 if lam == 0.0 else d_sigma ** lam
+        fourth_term = 0.0 if lam == 1.0 else d_m4 ** (1.0 - lam)
+        return float(vol_term + fourth_term)
+
+    starts = [w_sigma, w_fourth, np.full(n, 1.0 / n)]
+    starts.extend(_starts(n, n_random_starts, seed + 1))
+    best = None
+    for x0 in starts:
+        res = minimize(
+            objective, x0, method="SLSQP",
+            bounds=[(0.0, 1.0)] * n,
+            constraints=_constraints(n),
+            options={"maxiter": maxiter, "ftol": 1e-12},
+        )
+        if res.success and np.isfinite(res.fun) and (
+            best is None or res.fun < best.fun
+        ):
+            best = res
+    if best is None:
+        raise RuntimeError("standard PGP optimizer failed from all starts")
+    weights = np.clip(best.x, 0.0, 1.0)
+    return weights / weights.sum()
