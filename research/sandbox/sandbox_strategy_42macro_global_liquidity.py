@@ -88,16 +88,20 @@ def _annual_world_bank_components(world_bank, euro_area_m3=None):
         }
     rows = []
     for year, group in panel.groupby("year"):
-        direct = group[group["iso3"].isin(direct_codes)].dropna(
-            subset=["broad_money_usd_bn", "fx_reserves_ex_gold_usd_bn"]
-        )
-        direct_complete = set(direct["iso3"]) == direct_codes
+        direct = group[group["iso3"].isin(direct_codes)]
+        direct_broad = direct.dropna(subset=["broad_money_usd_bn"])
+        direct_fx = direct.dropna(subset=["fx_reserves_ex_gold_usd_bn"])
+        broad_codes = set(direct_broad["iso3"])
+        fx_codes = set(direct_fx["iso3"])
+        direct_broad_complete = broad_codes == direct_codes
+        direct_fx_complete = fx_codes == direct_codes
         emu = group[group["iso3"] == "EMU"]
-        emu_broad = (
+        emu_broad_wb = (
             float(emu["broad_money_usd_bn"].iloc[-1])
             if not emu.empty and pd.notna(emu["broad_money_usd_bn"].iloc[-1])
-            else ecb_annual.get(int(year), np.nan)
+            else np.nan
         )
+        emu_broad = emu_broad_wb if pd.notna(emu_broad_wb) else ecb_annual.get(int(year), np.nan)
         emu_fx = (
             float(emu["fx_reserves_ex_gold_usd_bn"].iloc[-1])
             if not emu.empty and pd.notna(emu["fx_reserves_ex_gold_usd_bn"].iloc[-1])
@@ -112,13 +116,7 @@ def _annual_world_bank_components(world_bank, euro_area_m3=None):
             emu_broad = float(euro_money["broad_money_usd_bn"].sum())
             emu_broad_source = f"member_sum_{euro_money_count}"
         elif pd.notna(emu_broad):
-            emu_broad_source = (
-                "ECB_M3_USD"
-                if int(year) in ecb_annual and (emu.empty or pd.isna(emu["broad_money_usd_bn"].iloc[-1]))
-                else (
-                    "EMU_aggregate" if not emu.empty and pd.notna(emu["broad_money_usd_bn"].iloc[-1]) else "ECB_M3_USD"
-                )
-            )
+            emu_broad_source = "ECB_M3_USD" if pd.isna(emu_broad_wb) else "EMU_aggregate"
         else:
             emu_broad_source = "missing"
         if pd.isna(emu_fx) and euro_fx_count >= 15:
@@ -126,19 +124,28 @@ def _annual_world_bank_components(world_bank, euro_area_m3=None):
             emu_fx_source = f"member_sum_{euro_fx_count}"
         else:
             emu_fx_source = "EMU_aggregate" if pd.notna(emu_fx) else "missing"
-        euro_complete = pd.notna(emu_broad) and pd.notna(emu_fx)
-        coverage = int(direct["iso3"].nunique()) + int(euro_complete)
-        complete = direct_complete and euro_complete
+        euro_broad_complete = pd.notna(emu_broad)
+        euro_fx_complete = pd.notna(emu_fx)
+        broad_coverage = int(direct_broad["iso3"].nunique()) + int(euro_broad_complete)
+        fx_coverage = int(direct_fx["iso3"].nunique()) + int(euro_fx_complete)
         rows.append(
             {
                 "year": int(year),
                 "global_broad_money_usd_bn": (
-                    float(direct["broad_money_usd_bn"].sum()) + emu_broad if complete else np.nan
+                    float(direct_broad["broad_money_usd_bn"].sum()) + emu_broad
+                    if direct_broad_complete and euro_broad_complete
+                    else np.nan
                 ),
                 "global_fx_reserves_ex_gold_usd_bn": (
-                    float(direct["fx_reserves_ex_gold_usd_bn"].sum()) + emu_fx if complete else np.nan
+                    float(direct_fx["fx_reserves_ex_gold_usd_bn"].sum()) + emu_fx
+                    if direct_fx_complete and euro_fx_complete
+                    else np.nan
                 ),
-                "wdi_g6_coverage": coverage,
+                "wdi_g6_coverage": min(broad_coverage, fx_coverage),
+                "wdi_broad_money_coverage": broad_coverage,
+                "wdi_fx_reserves_coverage": fx_coverage,
+                "direct_broad_money_missing": ";".join(sorted(direct_codes - broad_codes)),
+                "direct_fx_reserves_missing": ";".join(sorted(direct_codes - fx_codes)),
                 "euro_area_broad_money_member_count": euro_money_count,
                 "euro_area_fx_reserves_member_count": euro_fx_count,
                 "euro_area_broad_money_source": emu_broad_source,
