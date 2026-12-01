@@ -84,16 +84,16 @@ def walk_forward() -> pd.DataFrame:
             f"{prices.index[0].date()} to {prices.index[-1].date()}"
         )
         factories = {
-            "EW_daily": lambda: EqualWeight(tickers, monthly=False),
-            "EW_monthly": lambda: EqualWeight(tickers, monthly=True),
-            "EP_prior_max_sharpe": lambda: EntropyPooling(
+            "EW_daily": lambda tickers=tickers: EqualWeight(tickers, monthly=False),
+            "EW_monthly": lambda tickers=tickers: EqualWeight(tickers, monthly=True),
+            "EP_prior_max_sharpe": lambda tickers=tickers: EntropyPooling(
                 mode="ep_prior", tickers=tickers, lookback=60, max_weight=0.60
             ),
-            "EP_momentum_max_sharpe": lambda: EntropyPooling(
+            "EP_momentum_max_sharpe": lambda tickers=tickers: EntropyPooling(
                 mode="ep_mom", tickers=tickers, lookback=60, max_weight=0.60,
                 view_strength=0.10, view_confidence=1.0
             ),
-            "EP_prior_mean_cvar": lambda: EntropyPooling(
+            "EP_prior_mean_cvar": lambda tickers=tickers: EntropyPooling(
                 mode="ep_prior", tickers=tickers, lookback=60, max_weight=0.60,
                 allocator="mean_cvar", risk_aversion=1.0
             ),
