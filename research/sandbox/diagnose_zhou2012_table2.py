@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Reproduce Zhou, Zhu & Qiang (2012) Table 2 conditional return diagnostics.
 
-Table 2 reports simple market total returns (not the log excess returns used
-in the GMA estimation equations). Returns include dividends; the binary MA
-signal uses ex-dividend prices. The close-t signal is paired with return t+1.
-This is a proxy-data audit, not an exact replication of the authors' source.
+Table 2 reports market-return moments. The paper defines its market return in
+log terms; this diagnostic therefore uses daily log changes in the dividend-
+inclusive total-return index. The MA signal uses ex-dividend prices, and the
+close-t signal is paired with return t+1. The unconditional row uses the full
+available return sample, independent of MA warm-up. This is a proxy-data audit,
+not an exact replication of the authors' source.
 """
 from __future__ import annotations
 
@@ -41,18 +43,21 @@ PAPER_TABLE_2 = {
 }
 
 
-def simple_total_returns(total_return_index: pd.Series) -> pd.Series:
-    """Convert a dividend-inclusive total-return index to simple daily returns."""
+def log_total_returns(total_return_index: pd.Series) -> pd.Series:
+    """Convert a dividend-inclusive total-return index to daily log returns."""
     values = pd.to_numeric(total_return_index, errors="coerce").astype(float)
     if (values.dropna() <= 0.0).any():
         raise ValueError("Total-return index values must be positive.")
-    return values.pct_change(fill_method=None).rename("market_return")
+    return np.log(values).diff().rename("market_return")
 
 
 def conditional_return_statistics(
     market_returns: pd.Series, signal: pd.Series
 ) -> pd.DataFrame:
-    """Return annualized simple-return mean/volatility and daily skew/kurtosis."""
+    """Return annualized log-return mean/volatility and daily skew/kurtosis."""
+    returns = pd.to_numeric(market_returns, errors="coerce").replace(
+        [np.inf, -np.inf], np.nan
+    ).dropna()
     paired = pd.concat(
         {
             "market_return": pd.to_numeric(market_returns, errors="coerce"),
@@ -60,14 +65,14 @@ def conditional_return_statistics(
         },
         axis=1,
     ).replace([np.inf, -np.inf], np.nan).dropna()
-    if paired.empty or not paired["signal"].isin([0.0, 1.0]).all():
-        raise ValueError("Need paired daily returns and a binary lagged MA signal.")
+    if returns.empty or paired.empty or not paired["signal"].isin([0.0, 1.0]).all():
+        raise ValueError("Need market returns and paired binary lagged MA signals.")
 
     rows = []
     for label, sample in (
         ("buy", paired.loc[paired["signal"] == 1.0, "market_return"]),
         ("sell", paired.loc[paired["signal"] == 0.0, "market_return"]),
-        ("all", paired["market_return"]),
+        ("all", returns),
     ):
         if len(sample) < 2:
             raise ValueError(f"Insufficient observations for {label} state.")
@@ -75,7 +80,9 @@ def conditional_return_statistics(
             {
                 "state": label,
                 "observations": int(len(sample)),
-                "fraction": float(len(sample) / len(paired)),
+                "fraction": float(
+                    len(sample) / (len(paired) if label != "all" else len(returns))
+                ),
                 "mean_ann_pct": float(sample.mean() * 252.0 * 100.0),
                 "std_ann_pct": float(sample.std(ddof=1) * np.sqrt(252.0) * 100.0),
                 "skew": float(sample.skew()),
@@ -106,7 +113,7 @@ def main() -> None:
     if missing:
         raise ValueError(f"Missing panel columns: {sorted(missing)}")
 
-    market_returns = simple_total_returns(panel["ASSET_TR"])
+    market_returns = log_total_returns(panel["ASSET_TR"])
     frames = []
     for lookback in (20, 200, 250):
         signal = arithmetic_ma_signal(panel["PRICE"], lookback=lookback)
