@@ -46,6 +46,16 @@ class TestZhouZhuQiang2012(unittest.TestCase):
         self.assertEqual(signal.iloc[3], 0.0)
         self.assertEqual(signal.iloc[4], 1.0)
 
+    def test_arithmetic_ma_restarts_at_price_source_boundary(self):
+        prices = pd.Series([10.0, 11.0, 12.0, 100.0, 90.0, 110.0, 120.0])
+        segment = pd.Series(["dow", "dow", "dow", "sp", "sp", "sp", "sp"])
+        signal = arithmetic_ma_signal(prices, lookback=2, segment=segment)
+        self.assertTrue(signal.iloc[[0, 3]].isna().all())
+        self.assertEqual(signal.iloc[1], 1.0)
+        self.assertEqual(signal.iloc[2], 1.0)
+        self.assertEqual(signal.iloc[4], 0.0)
+        self.assertEqual(signal.iloc[5], 1.0)
+
     def test_log_excess_returns_follow_paper_definition(self):
         asset = pd.Series([100.0, 101.0, 102.01])
         rf = pd.Series([100.0, 100.01, 100.02])
