@@ -403,6 +403,7 @@ def test_monte_carlo_mean_view_converges_to_normal_closed_form():
     assert np.allclose(monte_carlo_mean, analytical_mean, atol=0.012)
     assert monte_carlo_mean[0] == pytest.approx(target[0], abs=2e-6)
 
+
 def test_monte_carlo_covariance_view_converges_and_scales_with_sample_size():
     """Discrete EP covariance views approach Meucci's Gaussian closed form."""
     from research.sandbox.sandbox_strategy_entropy_pooling import (
@@ -428,17 +429,11 @@ def test_monte_carlo_covariance_view_converges_and_scales_with_sample_size():
             upper=np.array([target_covariance[0, 0]]),
         )
         posterior_mean, posterior_covariance = posterior_moments(sample, posterior)
-        analytical_covariance = normal_linear_covariance_posterior(
-            sample_covariance, view, target_covariance
-        )
-        errors[sample_size] = np.linalg.norm(
-            posterior_covariance - analytical_covariance, ord="fro"
-        )
+        analytical_covariance = normal_linear_covariance_posterior(sample_covariance, view, target_covariance)
+        errors[sample_size] = np.linalg.norm(posterior_covariance - analytical_covariance, ord="fro")
         assert diagnostics["success"]
         assert posterior_mean.shape == (2,)
-        assert view @ posterior_covariance @ view.T == pytest.approx(
-            target_covariance, abs=2e-6
-        )
+        assert view @ posterior_covariance @ view.T == pytest.approx(target_covariance, abs=2e-6)
 
     # The larger Monte Carlo panel must be close to the Gaussian result;
     # the smaller panel has a looser bound because of finite-sample skewness.
