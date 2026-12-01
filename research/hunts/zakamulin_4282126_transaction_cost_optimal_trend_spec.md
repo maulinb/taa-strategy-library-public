@@ -97,3 +97,27 @@ The combined workflow produced a 1952-01-02 to 2021-12-31 sample (17,641 daily o
 Chronological robustness: choose the fast SMA window on 1952–1986 and freeze it for 1987–2021 (8,822 daily OOS observations). The selected fast window was 1 day for costs 0–0.4%, 2 days at 0.5–0.8%, and 3 days at 0.9–1.0%. At zero cost, CAGR 18.56%, excess Sharpe 1.233, MaxDD -36.62%; at 0.1% one-way cost, CAGR 16.22%, Sharpe 1.068, MaxDD -40.44%; at 0.25%, CAGR 12.79%, Sharpe 0.819, MaxDD -46.08%; at 0.5%, CAGR 9.11%, Sharpe 0.541, MaxDD -52.40%; at 1.0%, CAGR 2.46%, Sharpe 0.034, MaxDD -82.70%. This is a useful cost-sensitivity diagnostic, but the input distribution mismatch dominates interpretation.
 
 Next: identify the exact small-stock series/vintage used in the paper and reproduce Table 1 moments before interpreting or optimizing the SMA crossover. Preserve the current French VW and EW variants as diagnostics only; do not silently substitute EW for VW. Keep the strategy in the sandbox.
+
+
+## FIZ-vintage validation — 2026-11-30
+
+A separate parser/cache now downloads the official December-2024 historical French archives (CRSP FIZ) and retains VW, EW, and RF series separately. The runner compares the pinned FIZ vintage with the current library series. Workflow [46556421845](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46556421845) passed: 16 focused tests, FIZ source build, both-vintage backtest, and result-artifact upload.
+
+**The FIZ comparison did not resolve the Table 1 mismatch.** Over 1952-01-02 through 2021-12-31 (17,641 daily observations):
+
+| Series / vintage | Annualized mean | Annualized vol | Skew | Excess kurtosis |
+|---|---:|---:|---:|---:|
+| FIZ value-weighted Lo 20 | 12.75% | 15.95% | −0.763 | 13.85 |
+| Current value-weighted Lo 20 | 12.86% | 15.97% | −0.764 | 13.84 |
+| FIZ equal-weighted Lo 20 | 22.86% | 13.64% | −0.753 | 14.74 |
+| Paper Table 1 | 15.46% | 27.12% | +0.79 | 1.54 |
+
+The FIZ and current value-weighted series are nearly identical, so the discrepancy is not explained by the 2025 FIZ-to-CIZ transition. The equal-weighted series also does not match and is not the paper's stated value-weighted portfolio. Do not relabel one as the paper series or tune the strategy to force a match. The paper's data description and stated French source are not sufficient to explain these moments; the original authors' precise file/series selection or data-processing convention remains an open replication blocker.
+
+The chronological holdout (fast SMA window selected only on 1952–1986, held fixed for 1987–2021) using the FIZ series reports:
+- zero one-way cost: CAGR 18.37%, excess Sharpe 1.223, MaxDD −38.45%;
+- 10 bp one-way: CAGR 16.04%, Sharpe 1.058, MaxDD −42.28%;
+- 50 bp one-way: CAGR 7.15%, Sharpe 0.393, MaxDD −68.74%;
+- 100 bp one-way: CAGR 2.27%, Sharpe 0.017, MaxDD −83.26%.
+
+These are implementation diagnostics on the available French series, not paper-replication performance claims. The full-sample parameter search remains in-sample and must not be interpreted as an OOS result. Keep the implementation in the research sandbox until the source-series discrepancy is resolved.
