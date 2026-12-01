@@ -106,18 +106,28 @@ def paper_turnover(total_returns, excess_returns, weights, rf):
     return turnover
 
 
+def _align_monthly_decisions_to_holding_months(values, return_index):
+    """Map month-end decisions to the immediately following month-end."""
+    holding_index = values.index + pd.offsets.MonthEnd(1)
+    aligned = pd.Series(values.to_numpy(dtype=float), index=holding_index, name=values.name)
+    return aligned.reindex(return_index).fillna(0.0)
+
+
 def _apply_costs(gross_returns, turnover, cost_bps):
     if cost_bps < 0 or not np.isfinite(cost_bps):
         raise ValueError("cost_bps must be finite and non-negative")
     costs = turnover * (cost_bps / 10000.0)
-    # Rebalance at decision month-end t; charge the cost to the next holding month.
-    net = gross_returns - costs.shift(1).reindex(gross_returns.index).fillna(0.0)
+    # Rebalance at decision month-end t; charge that cost to t+1's holding month.
+    applied_costs = _align_monthly_decisions_to_holding_months(costs, gross_returns.index)
+    net = gross_returns - applied_costs
     return net, costs
 
 
 def turnover_for_holding_returns(turnover, return_index):
     """Align decision-month L1 turnover with the following holding-month return."""
-    return turnover.shift(1).reindex(return_index).fillna(0.0).rename("applied_turnover")
+    return _align_monthly_decisions_to_holding_months(
+        turnover.rename("applied_turnover"), return_index
+    ).rename("applied_turnover")
 
 
 class OuyangUnifiedShrinkage2026(Algo):
