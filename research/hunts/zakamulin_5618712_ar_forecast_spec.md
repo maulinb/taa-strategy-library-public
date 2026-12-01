@@ -178,3 +178,14 @@ The result CSVs are retained in workflow artifact `zakamulin-5618712-ar-active-r
 #### Next OCA investigation
 
 Do not continue changing only the RF treatment: its impact on OCA is negligible. The next audit should trace the paper's exact definitions and empirical implementation of `mu_delta`, `sigma_r`, `rho`, `mu_hat`, and `sigma_hat`, with particular attention to whether the reported OCA forecast moments are estimated from fitted AR values, forecast errors, or a different forecast/return pairing. Also audit whether the reported OCA Sharpe uses the same excess-return convention as the paper's tables. Preserve the original Eq. (2.15) baseline, keep all alternatives explicitly labeled, and do not impose a leverage cap or tune parameters to force the published Sharpe.
+
+
+### OCA formula audit checkpoint — 2026-12-01
+
+The follow-up main-branch focused run [46565525129](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46565525129) completed successfully after adding a regression test for the excess-target correlation in the expanding-OOS moment estimator. The baseline and sensitivity performance results are unchanged from the preceding successful replication run; the added test validates the alternate estimator's causal forecast/target pairing.
+
+A further exact-equation regression test has now been committed to assert that `optimal_capital_weight` numerically implements Eq. (2.15), including the conditional-mean adjustment, conditional-variance term, and theta scaling. Commit: `db053d68258248853a63d63b57efdd80c2152b5b`. Its focused workflow validation is pending.
+
+The source-to-code review confirms the implementation's OCA algebra is directly coded as:
+`[mu_delta + rho * sigma_r / sigma_hat * (forecast - mu_hat)] / [theta * sigma_r^2 * (1-rho^2)]`.
+The large discrepancy is therefore not explained by a simple transcription error in the equation. The next investigation should focus on the empirical estimation/timing convention for the forecast moments and the exact portfolio excess-return construction used in the paper's Tables 1–2. In particular, test whether the paper's empirical OCA moments use the annual refit's in-sample fitted values or a historical sequence of forecasts generated at each annual refit, and verify how the empirical risk-free series enters both the cash sleeve and Sharpe calculation. Keep each candidate separately labeled; do not replace the baseline until the paper's text or a replicated table supports it.
