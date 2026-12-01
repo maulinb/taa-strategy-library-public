@@ -12,22 +12,23 @@ from data.pull_42macro_alfred_vintages import (
 
 
 def _vintage_fixture():
-    dates = pd.date_range("2017-01-01", "2019-06-01", freq="MS")
     rows = []
-    for series_id, base, slope in (
-        ("INDPRO", 100.0, 0.7),
-        ("CPIAUCSL", 200.0, 0.5),
+    gdp_dates = pd.date_range("2017-01-01", "2019-04-01", freq="QS")
+    cpi_dates = pd.date_range("2017-01-01", "2019-06-01", freq="MS")
+    for series_id, dates, base, slope, revised_date, first_release in (
+        ("GDPC1", gdp_dates, 18000.0, 150.0, pd.Timestamp("2019-04-01"), "2019-07-26"),
+        ("CPIAUCSL", cpi_dates, 240.0, 0.8, pd.Timestamp("2019-06-01"), "2019-07-15"),
     ):
         for i, date in enumerate(dates):
             value = base + slope * i + 0.025 * i * i
-            if date == pd.Timestamp("2019-06-01"):
+            if date == revised_date:
                 rows.extend(
                     [
                         {
                             "series_id": series_id,
                             "observation_date": date,
                             "value": value,
-                            "realtime_start": "2019-07-15",
+                            "realtime_start": first_release,
                             "realtime_end": "2019-08-14",
                         },
                         {
@@ -45,7 +46,7 @@ def _vintage_fixture():
                         "series_id": series_id,
                         "observation_date": date,
                         "value": value,
-                        "realtime_start": "2017-02-15",
+                        "realtime_start": "2017-05-01",
                         "realtime_end": "9999-12-31",
                     }
                 )
@@ -71,9 +72,9 @@ def test_parse_observations_keeps_real_time_period_and_skips_missing():
             ]
         }
     )
-    frame = parse_observations(payload, "INDPRO")
+    frame = parse_observations(payload, "GDPC1")
     assert len(frame) == 1
-    assert frame.loc[0, "series_id"] == "INDPRO"
+    assert frame.loc[0, "series_id"] == "GDPC1"
     assert frame.loc[0, "value"] == 100.5
     assert frame.loc[0, "realtime_start"] == "2020-02-14"
 
@@ -83,9 +84,11 @@ def test_asof_panel_never_uses_not_yet_released_observations():
         _vintage_fixture(),
         pd.to_datetime(["2019-06-30", "2019-07-31", "2019-08-31"]),
     )
-    assert panel.loc["2019-06-30", "activity_observation_date"] == pd.Timestamp("2019-05-01")
-    assert panel.loc["2019-07-31", "activity_observation_date"] == pd.Timestamp("2019-06-01")
-    assert panel.loc["2019-08-31", "activity_observation_date"] == pd.Timestamp("2019-06-01")
+    assert panel.loc["2019-06-30", "activity_observation_date"] == pd.Timestamp("2019-01-01")
+    assert panel.loc["2019-07-31", "activity_observation_date"] == pd.Timestamp("2019-04-01")
+    assert panel.loc["2019-08-31", "activity_observation_date"] == pd.Timestamp("2019-04-01")
+    assert panel.loc["2019-06-30", "inflation_observation_date"] == pd.Timestamp("2019-05-01")
+    assert panel.loc["2019-07-31", "inflation_observation_date"] == pd.Timestamp("2019-06-01")
     assert panel.loc["2019-06-30", "regime"] in {
         "GOLDILOCKS", "REFLATION", "INFLATION", "DEFLATION"
     }
