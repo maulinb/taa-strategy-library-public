@@ -125,9 +125,9 @@ def _apply_costs(gross_returns, turnover, cost_bps):
 
 def turnover_for_holding_returns(turnover, return_index):
     """Align decision-month L1 turnover with the following holding-month return."""
-    return _align_monthly_decisions_to_holding_months(
-        turnover.rename("applied_turnover"), return_index
-    ).rename("applied_turnover")
+    return _align_monthly_decisions_to_holding_months(turnover.rename("applied_turnover"), return_index).rename(
+        "applied_turnover"
+    )
 
 
 class OuyangUnifiedShrinkage2026(Algo):
