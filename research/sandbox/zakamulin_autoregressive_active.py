@@ -51,6 +51,7 @@ def fit_ar_ols(
     risk_free_returns: pd.Series,
     order: int = AR_ORDER,
     sigma_r_method: str = "total",
+    forecast_moment_mode: str = "in_sample",
 ) -> ARForecastFit:
     """Fit an AR(order) with an intercept by OLS and estimate in-sample moments.
 
@@ -63,6 +64,8 @@ def fit_ar_ols(
         raise ValueError("AR order must be a positive integer.")
     if sigma_r_method not in ("total", "excess"):
         raise ValueError("sigma_r_method must be 'total' or 'excess'.")
+    if forecast_moment_mode not in ("in_sample", "expanding_oos_annual"):
+        raise ValueError("forecast_moment_mode must be 'in_sample' or 'expanding_oos_annual'.")
     r = pd.Series(risky_returns, dtype=float).sort_index()
     rf = pd.Series(risk_free_returns, dtype=float).reindex(r.index)
     if not r.index.equals(rf.index):
@@ -85,10 +88,41 @@ def fit_ar_ols(
     target_rf = rf.to_numpy(dtype=float)[order:]
     sigma_source = target if sigma_r_method == "total" else target - target_rf
     sigma_r = float(np.std(sigma_source, ddof=1))
-    sigma_hat = float(np.std(fitted, ddof=1))
+
+    # Non-baseline sensitivity: estimate forecast moments from historical
+    # pseudo-OOS forecasts using annual expanding refits. Each block uses only
+    # information available at its start; realized block returns enter as lags.
+    if forecast_moment_mode == "expanding_oos_annual":
+        values_all = r.to_numpy(dtype=float)
+        pseudo_forecasts = []
+        pseudo_targets = []
+        block_start = max(60, order + 3)
+        while block_start < len(values_all):
+            train = values_all[:block_start]
+            train_target = train[order:]
+            train_lags = np.column_stack(
+                [train[order - lag : len(train) - lag] for lag in range(1, order + 1)]
+            )
+            train_design = np.column_stack([np.ones(len(train_target)), train_lags])
+            train_beta, _, train_rank, _ = np.linalg.lstsq(train_design, train_target, rcond=None)
+            if train_rank < train_design.shape[1]:
+                raise ValueError("Cross-fitted AR OLS design is rank deficient.")
+            block_end = min(block_start + 12, len(values_all))
+            for t in range(block_start, block_end):
+                lag_values = values_all[t - order : t][::-1]
+                pseudo_forecasts.append(float(train_beta[0] + train_beta[1:] @ lag_values))
+                pseudo_targets.append(float(values_all[t]))
+            block_start = block_end
+        fitted_for_moments = np.asarray(pseudo_forecasts, dtype=float)
+        targets_for_moments = np.asarray(pseudo_targets, dtype=float)
+    else:
+        fitted_for_moments = fitted
+        targets_for_moments = target
+
+    sigma_hat = float(np.std(fitted_for_moments, ddof=1))
     if sigma_r <= 0.0 or sigma_hat <= 0.0:
         raise ValueError("AR training returns and fitted forecasts must have positive variance.")
-    rho = float(np.corrcoef(target, fitted)[0, 1])
+    rho = float(np.corrcoef(targets_for_moments, fitted_for_moments)[0, 1])
     if not np.isfinite(rho) or abs(rho) >= 1.0:
         raise ValueError("Estimated forecast-return correlation must be finite and strictly inside (-1, 1).")
 
@@ -98,7 +132,7 @@ def fit_ar_ols(
         mu_delta=float(np.mean(target - target_rf)),
         sigma_r=sigma_r,
         rho=rho,
-        mu_hat=float(np.mean(fitted)),
+        mu_hat=float(np.mean(fitted_for_moments)),
         sigma_hat=sigma_hat,
         rf_mean=float(np.mean(target_rf)),
         observations=int(len(target)),
@@ -160,6 +194,7 @@ class _ZakamulinAR12Base(Algo):
         first_train_end: str | pd.Timestamp = INITIAL_TRAIN_END,
         rf_threshold_mode: str = "training_mean",
         sigma_r_method: str = "total",
+        forecast_moment_mode: str = "in_sample",
         **kwargs,
     ):
         if not isinstance(order, int) or order < 1:
@@ -168,6 +203,9 @@ class _ZakamulinAR12Base(Algo):
             raise ValueError("rf_threshold_mode must be 'training_mean' or 'current'.")
         if sigma_r_method not in ("total", "excess"):
             raise ValueError("sigma_r_method must be 'total' or 'excess'.")
+        if forecast_moment_mode not in ("in_sample", "expanding_oos_annual"):
+            raise ValueError("forecast_moment_mode must be 'in_sample' or 'expanding_oos_annual'.")
+        self.forecast_moment_mode = forecast_moment_mode
         self.order = order
         self.first_train_end = pd.Timestamp(first_train_end)
         self.rf_threshold_mode = rf_threshold_mode
@@ -215,6 +253,7 @@ class _ZakamulinAR12Base(Algo):
                     history_rf,
                     order=self.order,
                     sigma_r_method=self.sigma_r_method,
+                    forecast_moment_mode=self.forecast_moment_mode,
                 )
                 self.fit_by_year[date.year] = current_fit
 
@@ -380,10 +419,13 @@ def run_asset_backtest(
             rf_threshold_mode=mode
         ).run(prices, log_progress=False)
         weights = result.B
-    elif strategy in ("OCA", "OCA_excess_sigma"):
+    elif strategy in ("OCA", "OCA_excess_sigma", "OCA_expanding_oos_moments"):
         sigma_method = "excess" if strategy == "OCA_excess_sigma" else "total"
+        moment_mode = "expanding_oos_annual" if strategy == "OCA_expanding_oos_moments" else "in_sample"
         result = ZakamulinAR12OptimalCapitalAllocation(
-            theta=1.0, sigma_r_method=sigma_method
+            theta=1.0,
+            sigma_r_method=sigma_method,
+            forecast_moment_mode=moment_mode,
         ).run(prices, log_progress=False)
         weights = result.B
     else:
@@ -485,7 +527,7 @@ def run_estimator_sensitivity(
     rows: list[dict[str, object]] = []
     for universe, panel in (("industry_12", industry), ("size_10", size)):
         for asset in panel.columns:
-            for strategy in ("TF_current_rf", "OCA_excess_sigma"):
+            for strategy in ("TF_current_rf", "OCA_excess_sigma", "OCA_expanding_oos_moments"):
                 rows.append(
                     {
                         "universe": universe,
