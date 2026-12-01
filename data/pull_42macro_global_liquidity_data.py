@@ -253,7 +253,7 @@ def pull_ecb_euro_area_m3():
 def pull_snb_swiss_m3():
     url = "https://data.snb.ch/api/cube/snbmonagg/data/csv/en?dimSel=D0(B),D1(GM3)&fromDate=1990-01&toDate=2025-12"
     payload = _request(url, timeout=120)
-    frame = pd.read_csv(io.BytesIO(payload), sep=",", encoding="utf-8-sig", index_col=[0, 1])
+    frame = pd.read_csv(io.BytesIO(payload), sep=None, engine="python", encoding="utf-8-sig")
     frame = frame.reset_index()
     if len(frame.columns) < 4:
         raise ValueError(f"Unexpected SNB M3 CSV schema: {list(frame.columns)}")
