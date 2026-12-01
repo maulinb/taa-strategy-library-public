@@ -1,0 +1,138 @@
+import numpy as np
+import pandas as pd
+import pytest
+
+from research.sandbox.zakamulin_autoregressive_active import (
+    ARForecastFit,
+    ZakamulinAR12TrendFollowing,
+    fit_ar_ols,
+    forecast_next_return,
+    monthly_returns_to_prices,
+    optimal_capital_weight,
+    trend_following_weight,
+)
+
+
+def _ar_series(n=720, seed=5618712):
+    rng = np.random.default_rng(seed)
+    values = np.zeros(n, dtype=float)
+    values[:2] = [0.01, -0.005]
+    for t in range(2, n):
+        values[t] = 0.001 + 0.35 * values[t - 1] - 0.15 * values[t - 2] + rng.normal(0.0, 0.015)
+    index = pd.date_range("1926-07-31", periods=n, freq="ME")
+    risky = pd.Series(values, index=index)
+    rf = pd.Series(0.001, index=index)
+    return risky, rf
+
+
+def test_ar_ols_recovers_lag_order_and_produces_next_period_forecast():
+    risky, rf = _ar_series()
+    fit = fit_ar_ols(risky, rf, order=2)
+    assert fit.observations == len(risky) - 2
+    assert fit.train_start == risky.index[0]
+    assert fit.train_end == risky.index[-1]
+    assert np.isclose(fit.coefficients[0], 0.35, atol=0.06)
+    assert np.isclose(fit.coefficients[1], -0.15, atol=0.06)
+
+    trailing = np.array([0.01, -0.02, 0.03])
+    expected = fit.intercept + fit.coefficients[0] * 0.03 + fit.coefficients[1] * -0.02
+    assert np.isclose(forecast_next_return(fit, trailing), expected)
+
+
+def test_tf_is_exactly_binary_long_or_cash():
+    assert trend_following_weight(0.02, 0.01) == 1.0
+    assert trend_following_weight(0.01, 0.01) == 0.0
+    assert trend_following_weight(-0.02, 0.01) == 0.0
+
+
+def test_oca_equation_allows_short_and_leveraged_weights_and_theta_scales():
+    fit = ARForecastFit(
+        intercept=0.0,
+        coefficients=np.array([0.2, 0.1]),
+        mu_delta=0.02,
+        sigma_r=0.10,
+        rho=0.50,
+        mu_hat=0.0,
+        sigma_hat=0.02,
+        rf_mean=0.001,
+        observations=100,
+        train_start=pd.Timestamp("2000-01-31"),
+        train_end=pd.Timestamp("2008-04-30"),
+    )
+    long_weight = optimal_capital_weight(0.10, fit, theta=1.0)
+    short_weight = optimal_capital_weight(-0.10, fit, theta=1.0)
+    assert long_weight > 1.0
+    assert short_weight < 0.0
+    assert np.isclose(optimal_capital_weight(0.10, fit, theta=2.0), long_weight / 2.0)
+
+
+def test_monthly_return_price_builder_adds_prior_month_anchor():
+    index = pd.date_range("2000-01-31", periods=3, freq="ME")
+    risky = pd.Series([0.01, -0.02, 0.03], index=index)
+    rf = pd.Series([0.001, 0.001, 0.001], index=index)
+    prices = monthly_returns_to_prices(risky, rf, "RISKY")
+    assert prices.index[0] == pd.Timestamp("1999-12-31")
+    assert prices.iloc[0].eq(1.0).all()
+    assert np.isclose(prices.loc[index[0], "RISKY"], 1.01)
+    assert np.isclose(prices.loc[index[1], "CASH"], 1.001**2)
+
+
+def test_base_algo_run_uses_annual_expanding_refits_and_single_execution_lag():
+    risky, rf = _ar_series(n=60, seed=2026)
+    risky.index = pd.date_range("2000-01-31", periods=len(risky), freq="ME")
+    rf.index = risky.index
+    prices = monthly_returns_to_prices(risky, rf, "RISKY")
+    algo = ZakamulinAR12TrendFollowing(order=2, first_train_end="2001-12-31")
+    result = algo.run(prices, log_progress=False)
+
+    assert set(algo.fit_by_year) == {2001, 2002, 2003, 2004}
+    assert np.allclose(result.B.sum(axis=1).to_numpy(), 1.0)
+    assert result.B.loc["2001-12-31", "RISKY"] in (0.0, 1.0)
+
+    first_oos = pd.Timestamp("2002-01-31")
+    held = result.B.shift(1).loc[first_oos]
+    expected_total = (
+        held["RISKY"] * (result.X.loc[first_oos, "RISKY"] - 1.0)
+        + held["CASH"] * (result.X.loc[first_oos, "CASH"] - 1.0)
+    )
+    assert np.isclose(result.r.loc[first_oos] - 1.0, expected_total)
+
+
+def test_future_return_perturbation_cannot_change_prior_decision_weights():
+    risky, rf = _ar_series(n=60, seed=1234)
+    risky.index = pd.date_range("2000-01-31", periods=len(risky), freq="ME")
+    rf.index = risky.index
+    altered = risky.copy()
+    altered.loc["2002-01-31":] = altered.loc["2002-01-31":] + 0.20
+
+    first = ZakamulinAR12TrendFollowing(order=2, first_train_end="2001-12-31").run(
+        monthly_returns_to_prices(risky, rf, "RISKY"), log_progress=False
+    )
+    second = ZakamulinAR12TrendFollowing(order=2, first_train_end="2001-12-31").run(
+        monthly_returns_to_prices(altered, rf, "RISKY"), log_progress=False
+    )
+    cutoff = pd.Timestamp("2001-12-31")
+    pd.testing.assert_frame_equal(first.B.loc[:cutoff], second.B.loc[:cutoff])
+
+
+def test_ar_fit_rejects_missing_data_and_invalid_oca_risk_aversion():
+    risky, rf = _ar_series(n=100)
+    risky.iloc[20] = np.nan
+    with pytest.raises(ValueError, match="complete finite"):
+        fit_ar_ols(risky, rf, order=2)
+
+    fit = ARForecastFit(
+        intercept=0.0,
+        coefficients=np.array([0.1]),
+        mu_delta=0.01,
+        sigma_r=0.05,
+        rho=0.2,
+        mu_hat=0.0,
+        sigma_hat=0.01,
+        rf_mean=0.001,
+        observations=50,
+        train_start=pd.Timestamp("2000-01-31"),
+        train_end=pd.Timestamp("2004-02-29"),
+    )
+    with pytest.raises(ValueError, match="risk aversion"):
+        optimal_capital_weight(0.02, fit, theta=0.0)
