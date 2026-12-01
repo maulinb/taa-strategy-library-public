@@ -49,5 +49,9 @@ jobs:
             research/sandbox/results/zakamulin_5527080_dataset_results.csv
             research/sandbox/results/zakamulin_5527080_global_tests.csv
             research/sandbox/results/zakamulin_5527080_block_sensitivity.csv
+            research/sandbox/results/zakamulin_5527080_oos_returns.csv
+            research/sandbox/results/zakamulin_5527080_hhi_series.csv
+            research/sandbox/results/zakamulin_5527080_concentration_dataset_results.csv
+            research/sandbox/results/zakamulin_5527080_concentration_summary.csv
           if-no-files-found: error
           retention-days: 90
