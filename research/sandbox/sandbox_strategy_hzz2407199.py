@@ -89,7 +89,7 @@ WHERE TO FIND RESULTS:
 - Sandbox file: research/sandbox/sandbox_strategy_hzz2407199.py
 - Run: TAA_OFFLINE=1 python3 research/sandbox/sandbox_strategy_hzz2407199.py
 - Tests: tests/test_hzz2407199_sandbox.py
-- Decile cache: data/french_mom_deciles_monthly.parquet
+- Decile cache: data/french_10_mom_monthly.parquet
 - Not in data/paper_algorithm_map.csv. No promotion requested.
 
 MAINTENANCE NOTE FOR AI AGENTS: This file follows the TAA Strategy Library standard.
@@ -116,7 +116,7 @@ from algo import Algo  # noqa: E402
 from data.ensure_cache import ensure_cache  # noqa: E402
 from result import AlgoResult  # noqa: E402
 
-ensure_cache("french_mom_deciles_monthly.parquet")
+ensure_cache("french_10_mom_monthly.parquet")
 ensure_cache("french_ff3_monthly.parquet")
 
 # Headline stop. Also the levels the paper tabulates. Not fitted.
@@ -169,7 +169,7 @@ HZZ2407199_MODE_REGISTRY = {
 
 MODES = {"HanZhouZhuMomentum": list(HZZ2407199_MODE_REGISTRY)}
 
-DECILE_PATH = os.path.join(ROOT, "data", "french_mom_deciles_monthly.parquet")
+DECILE_PATH = os.path.join(ROOT, "data", "french_10_mom_monthly.parquet")
 FF3_PATH = os.path.join(ROOT, "data", "french_ff3_monthly.parquet")
 SENTINELS = (-99.99, -999.0, -99.9, -999)
 
