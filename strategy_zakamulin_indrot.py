@@ -185,7 +185,7 @@ Z_MONTHS = 120  # rolling window for market-state standardization
 SIM_WINDOW = 480  # rolling window for similarity search
 EXCLUDE_RECENT = 36  # exclude latest 36 months from similarity candidates
 SIM_FRAC = 0.20  # most-similar 20% of states
-COST_BPS = 0.0002  # 2 bps on traded value
+DEFAULT_COST_BPS = 0.0  # No transaction costs by default; pass cost_bps for sensitivity.
 
 ZAKAMULIN_INDROT_MODE_REGISTRY = {
     "zakamulin_indrot_longonly": {
@@ -237,6 +237,9 @@ class ZakamulinIndustryRotation(Algo):
         self.config = config if config is not None else {}
         self.mode = mode
         self.long_short = bool(self.config.get("long_short", False))
+        self.cost_bps = float(self.config.get("cost_bps", DEFAULT_COST_BPS))
+        if not np.isfinite(self.cost_bps) or self.cost_bps < 0:
+            raise ValueError("cost_bps must be finite and non-negative")
         self._ind = None
         self._mktrf = None
         self._rf = None
@@ -361,7 +364,7 @@ class ZakamulinIndustryRotation(Algo):
             w_cash = 1.0 - H.sum(axis=1)
             net = gross + w_cash * rf_m
             traded = H.diff().abs().sum(axis=1).fillna(H.abs().sum(axis=1))
-        net = net - COST_BPS * traded
+        net = net - (self.cost_bps / 10000.0) * traded
         # The first row is the first decision month (nothing held yet);
         # the validated equity starts at the first holding month,
         # exactly as before the recording fix.
