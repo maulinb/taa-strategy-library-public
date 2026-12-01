@@ -5,6 +5,7 @@ import pytest
 from research.sandbox.zakamulin_mv_vs_1n import (
     annualized_sharpe,
     global_median_sharpe_bootstrap,
+    industry_hhi_from_firm_size,
     jobson_korkie_memmel_test,
     kan_zhou_adjusted_theta2,
     mean_variance_weights,
@@ -114,3 +115,30 @@ def test_jobson_korkie_memmel_requires_paired_finite_returns():
         jobson_korkie_memmel_test(np.ones(20), np.ones(19))
     with pytest.raises(ValueError, match="positive volatility"):
         jobson_korkie_memmel_test(np.ones(20), np.arange(20.0))
+
+
+def test_global_bootstrap_supports_synchronous_regime_mask():
+    rng = np.random.default_rng(2026)
+    dates = pd.date_range("1973-07-31", periods=100, freq="ME")
+    mv = pd.DataFrame(rng.normal(0.02, 0.05, size=(100, 3)), index=dates, columns=list("ABC"))
+    one_n = pd.DataFrame(rng.normal(0.01, 0.05, size=(100, 3)), index=dates, columns=list("ABC"))
+    mask = np.arange(100) % 2 == 0
+    result = global_median_sharpe_bootstrap(
+        mv, one_n, n_bootstrap=30, expected_block_length=8.0, sample_mask=mask
+    )
+    assert result["observations"] == 100
+    assert result["selected_observations"] == 50
+    assert 0.0 <= result["one_sided_p_value"] <= 1.0
+
+
+def test_49_industry_hhi_uses_number_of_firms_times_average_firm_size():
+    columns = [f"I{i:02d}" for i in range(49)]
+    index = pd.date_range("2000-01-31", periods=2, freq="ME")
+    average_size = pd.DataFrame(1.0, index=index, columns=columns)
+    firms = pd.DataFrame(1.0, index=index, columns=columns)
+    firms.iloc[:, 0] = 2.0
+    hhi = industry_hhi_from_firm_size(average_size, firms)
+    expected = (2.0 / 50.0) ** 2 + 48.0 * (1.0 / 50.0) ** 2
+    assert np.allclose(hhi.to_numpy(), expected)
+    with pytest.raises(ValueError, match="49 canonical"):
+        industry_hhi_from_firm_size(average_size.iloc[:, :48], firms.iloc[:, :48])
