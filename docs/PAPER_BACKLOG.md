@@ -87,6 +87,25 @@ rule specificity, or engine fit. Updated as new candidates surface.
 - **Source:** [2026 article](https://doi.org/10.1016/j.irfa.2025.104728); [2023 kurtosis risk-parity paper](https://doi.org/10.1080/14697688.2022.2145988); [2023 empirical comparison](https://doi.org/10.1016/j.frl.2023.103797).
 - **Status:** QUEUED — research/spec extraction and duplicate audit first; no implementation or performance claim yet.
 
+### Tsang, Sit & Wong (2025), "Adaptive Robust Online Portfolio Selection"
+
+- **Publication:** European Journal of Operational Research, 321(1), 214–230 (16 February 2025). DOI: 10.1016/j.ejor.2024.09.002.
+- **Distinct contribution:** Sequential robust optimization for online portfolio selection, with an adaptive scheme that selects model parameters over time rather than fixing them from a benchmark calibration. The paper explicitly models transaction costs.
+- **Candidate implementation:** Reproduce the robust optimization model and adaptive parameter-selection/meta-scheme as separate, testable components. Preserve the paper's cost-aware experiment as a named research mode, but retain the repository's zero-cost default for standard comparisons.
+- **Research requirements:** Extract the uncertainty set, robust objective, constraints, parameter/expert grid, online update, and transaction-cost formulation from the full paper. Match the paper's datasets and cadence; compare against its OLPS benchmarks and the library's closest online/robust portfolio methods.
+- **Duplicate audit:** Not yet complete. Search existing robust/online portfolio-selection modules and registries before coding; do not assume that a similarly named robust optimizer is equivalent.
+- **Status:** QUEUED — full-method extraction and duplicate audit required.
+
+### Shi & Palomar (2024), "SAOFTRL: A Novel Adaptive Algorithmic Framework for Enhancing Online Portfolio Selection"
+
+- **Publication:** IEEE Transactions on Signal Processing, vol. 72, 5291–5305 (published 11 November 2024). DOI: 10.1109/TSP.2024.3495696.
+- **Distinct contribution:** Strongly Adaptive Optimistic Follow-the-Regularized-Leader combines interval-based strongly adaptive meta-learning with optimistic FTRL; the paper also develops an SCA implementation and a mean-variance interpretation with shrinkage estimators and adaptive rolling windows.
+- **Candidate implementation:** Treat the full SAOFTRL algorithm as the primary target, with the paper's MVP/shrinkage/adaptive-window interpretation as a separately validated formulation only if the equations establish a reproducible equivalence. Preserve the online, sequential update cadence; do not approximate it with a monthly batch optimizer.
+- **Research requirements:** Extract the active-interval construction, CBCE weighting/update equations, prediction term, feasible set, regularization, SCA solver details, and all hyperparameters. Verify portfolio weights at time t use only information available through t-1 before applying them to t returns.
+- **Validation:** Reproduce the paper's datasets and regret metrics as well as portfolio metrics (CAGR, volatility, Sharpe, MaxDD, turnover); include equal-weight, FTRL, OFTRL and other paper benchmarks. Test computational scaling and solver convergence.
+- **Duplicate audit:** Not yet complete. Search existing OLPS/FTRL/ONS/online-universal-portfolio implementations and registries; avoid duplicating a mathematically equivalent existing mode.
+- **Status:** QUEUED — full-method extraction and duplicate audit required.
+
 ## QUEUED TO BUILD (machinery ready)
 
 ### Grobys (2011), "The less likely the better" (JAFB) — BUILT
