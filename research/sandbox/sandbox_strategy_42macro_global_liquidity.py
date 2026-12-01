@@ -145,7 +145,7 @@ def _annual_world_bank_components(world_bank, euro_area_m3=None, swiss_m3=None, 
             if pd.notna(cny_per_usd) and cny_per_usd > 0:
                 direct_broad_total += china_annual[int(year)] * 1000.0 / cny_per_usd
                 broad_codes.add("CHN")
-                china_source = "PBOC_M2_USD"
+                china_source = "NBS_M2_USD"
         uk_source = "World_Bank"
         if "GBR" not in broad_codes and int(year) in uk_annual:
             uk_row = group[group["iso3"] == "GBR"]
