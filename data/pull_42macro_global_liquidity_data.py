@@ -75,6 +75,7 @@ def pull_bis_cbta():
     required = {"time_period", "obs_value"}
     if not required.issubset(frame.columns):
         raise ValueError(f"Unexpected BIS CBTA schema: {list(frame.columns)}")
+
     def key_parts(value):
         parts = str(value).split(":")
         return parts[1:] if parts and parts[0] == "WS_CBTA" else parts
@@ -160,7 +161,9 @@ def pull_bis_cbta():
 def pull_world_bank():
     rows = []
     for indicator in WORLD_BANK_INDICATORS:
-        url = f"https://api.worldbank.org/v2/country/all/indicator/{indicator}?format=json&date=1990:2025&per_page=20000"
+        url = (
+            f"https://api.worldbank.org/v2/country/all/indicator/{indicator}?format=json&date=1990:2025&per_page=20000"
+        )
         payload = json.loads(_request(url).decode("utf-8"))
         if len(payload) < 2 or payload[1] is None:
             continue
