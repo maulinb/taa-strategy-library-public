@@ -122,14 +122,27 @@ def parse_shiller_csv_mirror(content: bytes) -> pd.DataFrame:
 
 def _read_official_shiller_workbook(url: str, headers: dict[str, str]) -> pd.DataFrame:
     """Download and parse one official Shiller Excel workbook URL."""
-    response = requests.get(url, timeout=90, headers=headers)
+    request_headers = {
+        **headers,
+        "Accept": "application/vnd.ms-excel, application/octet-stream, */*",
+        "Referer": SHILLER_DATA_PAGE_URL,
+    }
+    response = requests.get(url, timeout=90, headers=request_headers)
     response.raise_for_status()
-    raw = pd.read_excel(
-        BytesIO(response.content),
-        sheet_name=0,
-        header=7,
-        engine="xlrd",
-    )
+    try:
+        raw = pd.read_excel(
+            BytesIO(response.content),
+            sheet_name=0,
+            header=7,
+            engine="xlrd",
+        )
+    except Exception as exc:  # noqa: BLE001 - include response diagnostics for source-data failures
+        prefix = response.content[:160].decode("utf-8", errors="replace")
+        raise ValueError(
+            "Official Shiller workbook response was not a readable Excel sheet "
+            f"(url={response.url!r}, content_type={response.headers.get('Content-Type')!r}, "
+            f"bytes={len(response.content)}, prefix={prefix!r})."
+        ) from exc
     return parse_shiller_monthly_frame(raw)
 
 
