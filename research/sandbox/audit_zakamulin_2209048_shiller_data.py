@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from io import StringIO
+from io import BytesIO, StringIO
 from pathlib import Path
 import re
 
@@ -24,7 +24,18 @@ OUTPUT_DIR = ROOT / "research" / "sandbox" / "results"
 AUDIT_PATH = OUTPUT_DIR / "zakamulin_2209048_shiller_data_audit.json"
 RETURNS_PATH = OUTPUT_DIR / "zakamulin_2209048_shiller_annual_returns.csv"
 CHAPTER26_PANEL_PATH = OUTPUT_DIR / "zakamulin_2209048_chapter26_annual_panel.csv"
-CHAPTER26_URL = "https://users.econ.umn.edu/~erm/data/qrf00/data/shiller/market.html"
+CHAPTER26_XLSX_URLS = (
+    "https://www.econ.yale.edu/~shiller/data/chapt26.xlsx",
+    "http://www.econ.yale.edu/~shiller/data/chapt26.xlsx",
+)
+CHAPTER26_CSV_URL = (
+    "https://raw.githubusercontent.com/atamalfuzi/econ_mini_projects/main/"
+    "long_horizon_portfolio/data/shiller_annual.csv"
+)
+CHAPTER26_SOURCE_CODE_URL = (
+    "https://github.com/atamalfuzi/econ_mini_projects/blob/main/"
+    "long_horizon_portfolio/data.py"
+)
 
 PAPER_MOMENTS = {
     "1871-2011": {"mean_pct": 6.28, "std_pct": 17.14, "skew": -0.57, "kurtosis": 3.41, "n": 141},
@@ -51,156 +62,100 @@ def find_real_total_return_column(columns: object) -> str | None:
     return None
 
 
-def find_chapter26_columns(frame: pd.DataFrame) -> dict[str, str]:
-    """Identify the annual Chapter 26 price, dividend, and January-PPI columns."""
+def _normalize_chapter26_return_frame(frame: pd.DataFrame) -> pd.DataFrame:
+    """Normalize Shiller's published simple real-return field by calendar year."""
     normalized = {normalize_column_name(column): str(column) for column in frame.columns}
-    year_col = next((name for key, name in normalized.items() if "year" in key), None)
-    price_col = next(
-        (name for key, name in normalized.items() if "series1" in key and "stock" in key and "price" in key),
+    year_col = next((name for key, name in normalized.items() if key in {"year", "yr"}), None)
+    return_col = next(
+        (name for key, name in normalized.items() if key in {"realreturn", "return", "shillerreturn"}),
         None,
     )
-    dividend_col = next(
-        (name for key, name in normalized.items() if "series2" in key and "dividend" in key),
-        None,
-    )
-    ppi_col = next(
-        (
-            name
-            for key, name in normalized.items()
-            if "series5" in key and "ppi" in key and "january" in key
-        ),
-        None,
-    )
-    selected = {"year": year_col, "price_january": price_col, "dividend_annual": dividend_col, "ppi_january": ppi_col}
-    missing = [name for name, column in selected.items() if column is None]
-    if missing:
+    if year_col is None or return_col is None:
         raise ValueError(
-            "Shiller Chapter 26 table is missing required series columns "
-            f"{missing}; available columns={list(frame.columns)!r}"
+            "Shiller Chapter 26 source must expose year and published Return fields; "
+            f"columns={list(frame.columns)!r}"
         )
-    return {name: str(column) for name, column in selected.items()}
-
-
-def parse_chapter26_annual_panel(tables: list[pd.DataFrame]) -> pd.DataFrame:
-    """Select and normalize the Shiller Chapter 26 annual basic-data table."""
-    errors: list[str] = []
-    for table_index, source_table in enumerate(tables):
-        table = source_table.copy()
-        if all(isinstance(column, int) for column in table.columns) and not table.empty:
-            # The mirrored HTML table uses <td> for its header row, so read_html
-            # initially assigns integer column labels. Promote that first row.
-            candidate_headers = [str(value).strip() for value in table.iloc[0].tolist()]
-            if any("year" in normalize_column_name(value) for value in candidate_headers):
-                table.columns = candidate_headers
-                table = table.iloc[1:].reset_index(drop=True)
-        try:
-            columns = find_chapter26_columns(table)
-            selected = {
-                "Year": table[columns["year"]],
-                "Price_January": table[columns["price_january"]],
-                "Dividend_Annual": table[columns["dividend_annual"]],
-                "PPI_January": table[columns["ppi_january"]],
-            }
-        except ValueError as exc:
-            # On the UMN mirror, the multi-line series headings are rendered in
-            # a separate one-column table and the 10-column data table has no
-            # header cells. Its documented order is Year, Series 1..Series 9;
-            # Series 1/2/5 are therefore columns 1/2/5 after the year column.
-            if table.shape[1] == 10:
-                years = pd.to_numeric(table.iloc[:, 0], errors="coerce")
-                valid_years = years.between(1800, 2100).sum()
-                if valid_years >= 100:
-                    selected = {
-                        "Year": table.iloc[:, 0],
-                        "Price_January": table.iloc[:, 1],
-                        "Dividend_Annual": table.iloc[:, 2],
-                        "PPI_January": table.iloc[:, 5],
-                    }
-                else:
-                    errors.append(str(exc))
-                    continue
-            else:
-                errors.append(str(exc))
-                continue
-        panel = pd.DataFrame(
-            {
-                name: pd.to_numeric(values, errors="coerce")
-                for name, values in selected.items()
-            }
-        ).dropna(subset=["Year", "Price_January", "Dividend_Annual", "PPI_January"])
-        panel["Year"] = panel["Year"].astype(int)
-        panel = panel.sort_values("Year").drop_duplicates("Year").reset_index(drop=True)
-        if len(panel) < 100 and table.shape[1] == 10:
-            positional_years = pd.to_numeric(table.iloc[:, 0], errors="coerce")
-            if positional_years.between(1800, 2100).sum() >= 100:
-                panel = pd.DataFrame(
-                    {
-                        "Year": positional_years,
-                        "Price_January": pd.to_numeric(table.iloc[:, 1], errors="coerce"),
-                        "Dividend_Annual": pd.to_numeric(table.iloc[:, 2], errors="coerce"),
-                        "PPI_January": pd.to_numeric(table.iloc[:, 5], errors="coerce"),
-                    }
-                ).dropna(subset=["Year", "Price_January", "Dividend_Annual", "PPI_January"])
-        if len(panel) < 100:
-            errors.append(
-                f"Candidate table {table_index} shape={table.shape} has only {len(panel)} "
-                f"complete annual rows; columns={list(table.columns)!r}; "
-                f"head={table.head(3).to_dict(orient='records')!r}"
-            )
-            continue
-        if (panel[["Price_January", "PPI_January"]] <= 0).any().any():
-            raise ValueError("Chapter 26 January prices and PPI values must be positive.")
-        return panel
-    raise ValueError("Could not identify the Shiller Chapter 26 annual table. " + " | ".join(errors[:3]))
+    panel = pd.DataFrame(
+        {
+            "Year": pd.to_numeric(frame[year_col], errors="coerce"),
+            "Real_Return": pd.to_numeric(frame[return_col], errors="coerce"),
+        }
+    ).dropna(subset=["Year", "Real_Return"])
+    panel["Year"] = panel["Year"].astype(int)
+    panel = panel.sort_values("Year").drop_duplicates("Year").reset_index(drop=True)
+    if len(panel) < 140 or panel["Year"].min() > 1871 or panel["Year"].max() < 2011:
+        raise ValueError(
+            "Shiller Chapter 26 return series must cover at least 1871–2011; "
+            f"rows={len(panel)}, years={panel['Year'].min()}–{panel['Year'].max()}"
+        )
+    if (panel["Real_Return"] <= -1.0).any():
+        raise ValueError("Shiller simple real returns must be greater than -100%.")
+    return panel
 
 
 def fetch_chapter26_annual_panel() -> tuple[pd.DataFrame, dict[str, object]]:
-    """Fetch Shiller's Chapter 26 annual data mirror and record its content hash."""
-    response = requests.get(
-        CHAPTER26_URL,
-        timeout=45,
-        headers={"User-Agent": "Mozilla/5.0 (compatible; TAA-research/1.0)"},
-    )
+    """Fetch the original Chapter 26 workbook, with a source-coded CSV mirror fallback."""
+    headers = {"User-Agent": "Mozilla/5.0 (compatible; TAA-research/1.0)"}
+    errors: list[str] = []
+    for url in CHAPTER26_XLSX_URLS:
+        try:
+            response = requests.get(url, timeout=60, headers=headers)
+            response.raise_for_status()
+            workbook = BytesIO(response.content)
+            header = pd.read_excel(
+                workbook,
+                sheet_name="Data",
+                header=None,
+                nrows=3,
+                engine="openpyxl",
+            )
+            if str(header.iat[2, 15]).strip() != "Return":
+                raise ValueError(
+                    f"Chapter 26 Data!P3 label is {header.iat[2, 15]!r}, expected 'Return'."
+                )
+            workbook.seek(0)
+            raw = pd.read_excel(
+                workbook,
+                sheet_name="Data",
+                header=None,
+                skiprows=8,
+                usecols=[0, 15],
+                engine="openpyxl",
+            )
+            raw.columns = ["Year", "Real_Return"]
+            panel = _normalize_chapter26_return_frame(raw)
+            return panel, {
+                "source": "official Shiller Chapter 26 workbook",
+                "url": url,
+                "sha256": hashlib.sha256(response.content).hexdigest(),
+                "bytes": len(response.content),
+                "worksheet": "Data",
+                "return_field": "column 15 / Return",
+            }
+        except Exception as exc:  # noqa: BLE001 - try next official URL, then documented mirror
+            errors.append(f"{url}: {type(exc).__name__}: {exc}")
+
+    response = requests.get(CHAPTER26_CSV_URL, timeout=45, headers=headers)
     response.raise_for_status()
-    tables = pd.read_html(StringIO(response.text))
-    panel = parse_chapter26_annual_panel(tables)
-    metadata = {
-        "url": CHAPTER26_URL,
+    mirror = pd.read_csv(StringIO(response.text))
+    panel = _normalize_chapter26_return_frame(mirror)
+    return panel, {
+        "source": "third-party CSV mirror of Shiller Chapter 26 workbook",
+        "url": CHAPTER26_CSV_URL,
         "sha256": hashlib.sha256(response.content).hexdigest(),
-        "html_bytes": len(response.content),
-        "tables_found": len(tables),
-        "selected_table_rows": len(panel),
+        "bytes": len(response.content),
+        "source_code_url": CHAPTER26_SOURCE_CODE_URL,
+        "source_code_mapping": "Data worksheet column 15, labelled Return",
+        "official_workbook_attempts": errors,
     }
-    return panel, metadata
 
 
 def annual_log_real_returns_from_chapter26(panel: pd.DataFrame) -> pd.Series:
-    """Compute Jan-to-Jan log real returns with annual dividends not reinvested.
-
-    Shiller's Chapter 26 notes explicitly state that returns are computed from
-    January to January and dividends are not reinvested during the year:
-    log((P[y+1] + D[y]) / P[y]) - log(PPI[y+1] / PPI[y]).
-    """
-    required = {"Year", "Price_January", "Dividend_Annual", "PPI_January"}
-    if not required.issubset(panel.columns):
-        raise ValueError(f"Chapter 26 panel must contain {sorted(required)}")
-    data = panel.set_index("Year").sort_index()
-    rows: dict[int, float] = {}
-    for year, current in data.iterrows():
-        next_year = int(year) + 1
-        if next_year not in data.index:
-            continue
-        following = data.loc[next_year]
-        gross_nominal = (float(following["Price_January"]) + float(current["Dividend_Annual"])) / float(
-            current["Price_January"]
-        )
-        inflation_gross = float(following["PPI_January"]) / float(current["PPI_January"])
-        gross_real = gross_nominal / inflation_gross
-        if not np.isfinite(gross_real) or gross_real <= 0.0:
-            raise ValueError(f"Invalid Chapter 26 gross real return for {year}: {gross_real}")
-        rows[int(year)] = float(np.log(gross_real))
-    result = pd.Series(rows, name="annual_log_real_total_return", dtype=float).sort_index()
-    return result
+    """Convert Shiller's published simple real total return to annual log return."""
+    normalized = _normalize_chapter26_return_frame(panel)
+    returns = np.log1p(normalized.set_index("Year")["Real_Return"])
+    returns.name = "annual_log_real_total_return"
+    return returns.sort_index()
 
 
 def prepare_shiller_monthly(frame: pd.DataFrame) -> pd.DataFrame:
@@ -293,23 +248,19 @@ def run_audit(source_path: Path = SOURCE_PATH) -> dict[str, object]:
         )
         return {
             "status": "SOURCE_MOMENTS_CLOSE" if windows_close else "SOURCE_MOMENTS_DISCREPANT",
-            "source_used": "Shiller Chapter 26 annual basic data (UMN-hosted mirror)",
+            "source_used": source_metadata["source"],
             "source_metadata": source_metadata,
-            "return_formula": (
-                "log((Price_January[y+1] + Dividend_Annual[y]) / Price_January[y]) "
-                "- log(PPI_January[y+1] / PPI_January[y]); dividends are not reinvested"
-            ),
+            "return_formula": "log1p(Shiller Chapter 26 Data worksheet Return column; simple real total return)",
             "annual_return_observations": int(len(annual_returns)),
             "first_year": int(panel["Year"].min()),
             "last_year": int(panel["Year"].max()),
             "moments": comparisons,
             "interpretation": (
-                "Chapter 26 annual returns match Table 1 within rounding tolerances; proceed to "
-                "the recursive forecast replication."
+                "Shiller's published Chapter 26 Return series matches Table 1 within rounding tolerances; "
+                "proceed to the recursive forecast replication."
                 if windows_close
-                else "Chapter 26 data are now parsed using Shiller's documented January-to-January, "
-                "non-reinvested-dividend convention, but Table 1 moments still differ. Audit the "
-                "source vintage or series construction before implementing forecasts."
+                else "Shiller's published Chapter 26 Return series is available, but Table 1 moments differ. "
+                "Audit the source vintage or moment convention before implementing forecasts."
             ),
         }
     except Exception as exc:  # noqa: BLE001 - preserve exact source blocker for the progress log
