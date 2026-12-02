@@ -6,6 +6,8 @@ on:
     branches: [main]
     paths:
       - "research/sandbox/audit_zakamulin_2209048_shiller_data.py"
+      - "data/pull_shiller_sp500_price_monthly.py"
+      - "tests/test_pull_shiller_sp500_price_monthly.py"
       - "tests/test_zakamulin_2209048_shiller_data.py"
       - "data/shiller_ie_monthly.parquet"
       - ".github/workflows/zakamulin-2209048-shiller-audit.yml"
@@ -23,11 +25,13 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install focused data dependencies
-        run: python -m pip install --disable-pip-version-check numpy pandas pyarrow pytest
+        run: python -m pip install --disable-pip-version-check numpy pandas pyarrow pytest requests xlrd
       - name: Compile source audit
         run: python -m py_compile research/sandbox/audit_zakamulin_2209048_shiller_data.py
       - name: Run focused data-contract tests
         run: python -m pytest -q tests/test_zakamulin_2209048_shiller_data.py
+      - name: Test official Shiller parser retains real total-return field
+        run: python -m pytest -q tests/test_pull_shiller_sp500_price_monthly.py
       - name: Inspect cached Shiller total-return source and paper moments
         run: python research/sandbox/audit_zakamulin_2209048_shiller_data.py
       - name: Upload source audit and annual returns when available
