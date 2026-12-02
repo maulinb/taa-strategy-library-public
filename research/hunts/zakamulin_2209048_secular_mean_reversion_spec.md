@@ -141,3 +141,18 @@ Do not create the strategy module until source data and annual return convention
 - The exact historical-mean volatility forecast used for Table 6 is not fully specified in the text inspected so far.
 - The paper's bootstrap horizon-sequence choice is unusual; it deliberately reports the highest p-values across four alternatives. The implementation must preserve all four and the conservative selection.
 - The original paper sample ends in 2011. Any later-data extension is separate and must not be mixed into the paper replication.
+
+
+## 9. Source-convention correction discovered during audit — 2026-12-02
+
+The monthly workbook's `Real Total Return Price` is **not** the paper's annual return series. The paper's footnote points to Shiller's annual `chapt26.xls` series, and the Chapter 26 notes reproduced on the [UMN-hosted annual data page](https://users.econ.umn.edu/~erm/data/qrf00/data/shiller/market.html) state that returns are calculated January-to-January with dividends not reinvested during the year. The notes also identify the relevant input series: January stock prices, annual dividends, and January PPI.
+
+The correct annual return construction from those Chapter 26 series is therefore:
+
+\[
+r_y=\log\left(\frac{P_{y+1}+D_y}{P_y}\right)-\log\left(\frac{PPI_{y+1}}{PPI_y}\right).
+\]
+
+This replaces the earlier candidate of January-to-January changes in the newer monthly `Real Total Return Price` index. That newer field reinvests dividends and was added to Shiller's monthly workbook in 2018; it produces slightly different Table 1 moments and is retained only as a diagnostic. The annual Chapter 26 table is the primary replication source. The parser selects Series 1 (January price), Series 2 (annual dividend), and Series 5 (January PPI) by their header labels; it must not use Series 6/7 annual-average PPI or the newer monthly total-return index.
+
+The source page is an academic mirror of Shiller's Chapter 26 annual appendix, not the original workbook file. Record the page URL and content SHA-256 in each audit artifact, preserve the normalized source panel, and treat a match to all three Table 1 windows as the gate before strategy coding.
