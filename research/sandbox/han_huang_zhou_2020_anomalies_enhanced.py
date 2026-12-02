@@ -248,11 +248,15 @@ def compute_annual_characteristics(
             validate="one_to_one",
         )
         pair["book_equity"] = compute_book_equity(pair)
-        pair["bm"] = pair["book_equity"] / pair["market_equity"]
+        valid_book_equity = pair["book_equity"] > 0
+        pair["bm"] = (pair["book_equity"] / pair["market_equity"]).where(
+            valid_book_equity & (pair["market_equity"] > 0)
+        )
         pair["gp"] = pair["gp"] / pair["at"]
         pair["op"] = (
-            pair["gp"] * pair["at"] - pair["xsga"].fillna(0.0) - pair["xint"].fillna(0.0)
-        ) / pair["book_equity"]
+            (pair["gp"] * pair["at"] - pair["xsga"].fillna(0.0) - pair["xint"].fillna(0.0))
+            / pair["book_equity"]
+        ).where(valid_book_equity)
 
         pair["ag"] = pair["at"] / pair["at_prior"].where(pair["at_prior"] > 0) - 1.0
         pair["ik"] = pair["capx"] / pair["capx_prior"].where(pair["capx_prior"] > 0) - 1.0
