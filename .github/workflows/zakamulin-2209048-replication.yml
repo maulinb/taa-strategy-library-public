@@ -53,5 +53,6 @@ jobs:
             research/sandbox/results/zakamulin_2209048_recursive_forecasts.csv
             research/sandbox/results/zakamulin_2209048_horizon_selection.csv
             research/sandbox/results/zakamulin_2209048_mspe_table.csv
+            research/sandbox/results/zakamulin_2209048_randomization_table.csv
           if-no-files-found: error
           retention-days: 90
