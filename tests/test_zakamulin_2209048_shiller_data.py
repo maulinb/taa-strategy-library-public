@@ -5,8 +5,8 @@ from research.sandbox.audit_zakamulin_2209048_shiller_data import (
     annual_log_real_returns_from_chapter26,
     annual_log_returns_from_january_levels,
     find_chapter26_columns,
-    parse_chapter26_annual_panel,
     find_real_total_return_column,
+    parse_chapter26_annual_panel,
     prepare_shiller_monthly,
     summarize_moments,
 )
