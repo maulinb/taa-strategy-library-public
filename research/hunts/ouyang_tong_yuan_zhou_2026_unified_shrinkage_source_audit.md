@@ -2,8 +2,8 @@
 
 **Paper:** Jialin Ouyang, Han Tong, Ming Yuan, Guofu Zhou, and Jason Zhou, “Unified Shrinkage for High-Dimensional Portfolio Choice,” SSRN 6959079, 94 pages. Primary user-supplied PDF: `ssrn-6959079.pdf` (June 20, 2026 cover date).
 
-**Audit date:** 2026-11-29  
-**Status:** Primary source recovered; paper equations extracted; first sandbox estimator, rolling Algo wrapper, French 100-portfolio data builder, tests, and focused workflow committed. The first focused workflow reached Ruff and failed because formatting was not clean; subsequent changes fixed formatting and the data-builder import path. Further commits corrected the Eq. (25) numerator, added direct equation tests for mean/weight and m/K, enforced the 240-month common warm-up, added FF3 cache building, built a 180-case U.S. rolling backtest grid, and added drift-aware turnover/next-month-cost timing tests. As of the latest check, focused run `46285328164` and Code Quality run `46285328158` were still queued; no passing pytest/CI result or empirical performance claim is confirmed.
+**Audit date:** 2026-12-02  
+**Status:** Primary source recovered; equations, estimators, U.S./international French panel builders, tests and rolling replication harness are committed. The latest sandbox run [46335775739](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46335775739) fails closed at source-panel validation because the U.S. Size/Investment panel has a missing BIG LoINV cell in July 1976 and the Asia-Pacific ex-Japan Size/BM/OP panel contains missing observations. No full U.S. or international portfolio grid results are confirmed; no empirical performance claim is made.
 
 ## Source recovery
 
@@ -102,3 +102,12 @@ The official Ken French Data Library page lists the exact four regional 32-portf
 The downloader resolves the TXT/ZIP URL by matching the named construction and region in the official library HTML table row. This deliberately avoids hard-coded or inferred archive filenames. It expects July 1990 as the first monthly observation, consistent with the paper's stated international OOS period; the CI data-build step will verify this assumption against the downloaded archive rather than silently shifting dates.
 
 Official source: Ken French Data Library, Developed Markets three-way sorts, regional panels: https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html (rows for 32 portfolios formed on Size/BM/OP and Size/OP/Investment).
+
+
+## 2026-12-02 data-grid failure follow-up
+
+- Inspected the full focused job log for [46335775739](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46335775739), job `141575658279`.
+- U.S. builder `data/pull_french_ouyang_2026.py` stopped in `_validate_and_trim_panel`: `size_investment` first incomplete month **1976-07-31**, missing column **BIG LoINV**. The validator permits trimming only leading incomplete Size/BM observations to preserve its 240-month pre-OOS warm-up; it refuses internal missing months because dropping them would make a rolling monthly window nonconsecutive.
+- The same job then stopped in `data/pull_french_ouyang_2026_international.py`: `asia_pacific_ex_japan_size_bm_op` contains missing values. The log does not expose the raw sentinel token or every affected row; do not claim that the latest log independently proves the exact raw value `-99.99`.
+- This is currently a **source-data completeness blocker**, not a demonstrated optimizer defect. Do not impute `-99.99`, fill missing returns, drop interior months, or shift the 240-month common warm-up to force a run.
+- Exact next action: inspect the downloaded official French archive rows and parser output around the first incomplete cells for the U.S. Size/Investment and Asia-Pacific ex-Japan panels; determine whether they are documented French missing-value sentinels or genuinely unavailable portfolios. Then choose only a paper-supported complete-case/sample rule or obtain a verified complete source vintage. Re-run the U.S. 180-case and international 168-case grids only after the data contract passes.
