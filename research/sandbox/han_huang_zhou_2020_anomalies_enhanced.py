@@ -11,13 +11,11 @@ already-linked PERMNO data and point-in-time annual availability dates.
 """
 from __future__ import annotations
 
-from collections.abc import Mapping
-
 import numpy as np
 import pandas as pd
 
 
-ANOMALIES: Mapping[str, bool] = {
+ANOMALIES: dict[str, bool] = {
     "BM": True,   # high book-to-market is long
     "GP": True,   # high gross profitability is long
     "OP": True,   # high operating profitability is long
