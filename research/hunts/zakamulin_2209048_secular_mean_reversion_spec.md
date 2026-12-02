@@ -1,6 +1,6 @@
 # Zakamulin (2015), SSRN 2209048 — Secular Mean Reversion and Long-Run Predictability
 
-Status: **FULL TEXT REVIEWED; SOURCE-DATA PARITY IN PROGRESS; NO STRATEGY IMPLEMENTED YET**
+Status: **FULL TEXT REVIEWED; ANNUAL RETURN SOURCE PARITY PASSED; RECURSIVE FORECAST ENGINE IMPLEMENTED; TABLE 5 BOOTSTRAP AND TABLE 6 ALLOCATION REMAIN OPEN**
 
 Primary source: `docs/literature/zakamulin/zakamulin_ssrn_2209048.pdf` (40 pages; December 18, 2015 revision). Extracted with the repository's Zakamulin PDF workflow (run [46179806811](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46179806811), artifact `zakamulin-pdf-text`). The extracted text was read through Sections 2–5, including the empirical forecasting and economic-significance methods.
 
@@ -143,16 +143,48 @@ Do not create the strategy module until source data and annual return convention
 - The original paper sample ends in 2011. Any later-data extension is separate and must not be mixed into the paper replication.
 
 
-## 9. Source-convention correction discovered during audit — 2026-12-02
+## 9. Source-convention correction — 2026-12-02 (supersedes the earlier PPI hypothesis)
 
-The monthly workbook's `Real Total Return Price` is **not** the paper's annual return series. The paper's footnote points to Shiller's annual `chapt26.xls` series, and the Chapter 26 notes reproduced on the [UMN-hosted annual data page](https://users.econ.umn.edu/~erm/data/qrf00/data/shiller/market.html) state that returns are calculated January-to-January with dividends not reinvested during the year. The notes also identify the relevant input series: January stock prices, annual dividends, and January PPI.
+The earlier interpretation of the UMN-hosted 1989 Chapter 26 HTML appendix as the exact deflator input for the paper's downloadable `chapt26.xlsx` Data worksheet was not supported. The paper-specific builder now uses the **official annual workbook's published `Return` field** (Data worksheet, column 15), converted from simple real returns to annual log returns with `log1p(Return)`. It does not use the newer monthly reinvested total-return-price series, nor does it reconstruct the paper's annual return from the older HTML appendix's PPI columns.
 
-The correct annual return construction from those Chapter 26 series is therefore:
+The official annual workbook source was fetched in the successful replication workflow and recorded in the artifact metadata: 108,566 bytes; SHA-256 `d255bb1230a9a94c450ee4738d914ec8c6c79ceae58f1cc89559c7f40fa7c9c0`; worksheet `Data`; column 15 `Return`; URL `http://www.econ.yale.edu/~shiller/data/chapt26.xlsx`. The 141 observations (1871–2011) reproduce all three Table 1 moment rows to rounding:
 
-\[
-r_y=\log\left(\frac{P_{y+1}+D_y}{P_y}\right)-\log\left(\frac{PPI_{y+1}}{PPI_y}\right).
-\]
+| Sample | N | Mean | SD | Skew | Pearson kurtosis |
+|---|---:|---:|---:|---:|---:|
+| 1871–2011 | 141 | 6.2759% | 17.1416% | -0.5718 | 3.4115 |
+| 1871–1956 | 86 | 6.9099% | 17.7624% | -0.4757 | 3.3235 |
+| 1926–2011 | 86 | 6.2373% | 18.7738% | -0.5866 | 3.2376 |
 
-This replaces the earlier candidate of January-to-January changes in the newer monthly `Real Total Return Price` index. That newer field reinvests dividends and was added to Shiller's monthly workbook in 2018; it produces slightly different Table 1 moments and is retained only as a diagnostic. The annual Chapter 26 table is the primary replication source. The parser selects Series 1 (January price), Series 2 (annual dividend), and Series 5 (January PPI) by their header labels; it must not use Series 6/7 annual-average PPI or the newer monthly total-return index.
+This is the source-data gate; it is now **passed**. The monthly Shiller `Real Total Return Price` remains a diagnostic only: its same-year annual log-return correlation with the Chapter 26 series is 0.9997, but RMSE is 0.00589, so the two series are not interchangeable. The earlier section-9 PPI formula is withdrawn; do not apply it to this workbook or claim it is the verified paper construction.
 
-The source page is an academic mirror of Shiller's Chapter 26 annual appendix, not the original workbook file. Record the page URL and content SHA-256 in each audit artifact, preserve the normalized source panel, and treat a match to all three Table 1 windows as the gate before strategy coding.
+## 10. Recursive forecast implementation and validation — 2026-12-02
+
+Dedicated workflow [46797819512](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46797819512) completed successfully on main. Compilation, all focused tests, the official annual-panel build, the 10,000-permutation recursive forecast, and artifact upload passed. The four focused test files contain 31 tests in total (9 source-audit, 5 data-panel, 10 forecast, 7 Shiller-parser tests). Artifact: `zakamulin-2209048-recursive-forecast-results`.
+
+The run generated 77 OOS forecasts (origins 1921–1997), 847 origin/horizon-selection rows, and 480 AC1/variance-ratio stratified-randomization rows. Selected horizon counts were k=10 (13 origins), 12 (29), 13 (8), 14 (12), and 15 (15); no horizon was hard-coded. For AC1 at k=15–17, one-tailed permutation p-values across 1–5 variance-stratification bins were 0.0135–0.0321 for 1871–2011, 0.4497–0.7556 for 1871–1956, and 0.0099–0.0387 for 1926–2011. This supports the full-sample/post-1926 long-horizon signal and the weaker pre-1957 subperiod.
+
+### Table 5 MSPE-R diagnostic (ratios only; bootstrap p-values not yet implemented)
+
+| OOS period | Model | Paper MSPE-R | Current MSPE-R |
+|---|---|---:|---:|
+| 1921–1997 | MR | 1.35 | 1.3526 |
+| 1921–1997 | PE10 | 1.44 | 1.5039 |
+| 1921–1997 | PD | 1.33 | 1.1250 |
+| 1921–1997 | LTY | 0.44 | 0.4678 |
+| 1921–1959 | MR | 0.86 | 0.8793 |
+| 1921–1959 | PE10 | 1.14 | 1.0378 |
+| 1921–1959 | PD | 1.38 | 1.1574 |
+| 1921–1959 | LTY | 0.37 | 0.4316 |
+| 1959–1997 | MR | 2.14 | 2.1649 |
+| 1959–1997 | PE10 | 1.78 | 2.2248 |
+| 1959–1997 | PD | 1.28 | 1.1003 |
+| 1959–1997 | LTY | 0.50 | 0.4983 |
+
+MR and LTY are close to the paper. PE10 and PD have material period-dependent discrepancies; do not tune coefficients or alter sample boundaries to force parity. Audit predictor vintage, exact January timing, and P/D construction from the source workbook before changing the definitions. The workflow does **not** yet reproduce Table 5 bootstrap p-values or the four conservative horizon-sequence bootstrap methods.
+
+### Remaining scope and next step
+
+- Implement the paper's four bootstrap horizon-sequence methods and conservative maximum-p-value rule (10,000 replications) before claiming Table 5 inference parity.
+- Resolve the exact historical-mean volatility estimator used in Section 4.4, then implement the q=1/q=15 allocation and compare Table 6. The current scalar mean-variance weight helper is not a completed allocation strategy.
+- Keep this paper research-only. It is a long-horizon forecast/allocation method, not a monthly tactical overlay. Do not register or promote it until the bootstrap, predictor, and allocation gates are closed.
+- After recording these blockers, continue with the next unimplemented Zhou paper, SSRN 2624650, *Anomalies Enhanced: A Portfolio Rebalancing Approach*, whose primary PDF is already present at `docs/literature/ssrn-2624650.pdf`. First extract and read that source; do not code from its inventory summary.
