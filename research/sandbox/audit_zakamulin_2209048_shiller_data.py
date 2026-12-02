@@ -95,15 +95,37 @@ def parse_chapter26_annual_panel(tables: list[pd.DataFrame]) -> pd.DataFrame:
                 table = table.iloc[1:].reset_index(drop=True)
         try:
             columns = find_chapter26_columns(table)
+            selected = {
+                "Year": table[columns["year"]],
+                "Price_January": table[columns["price_january"]],
+                "Dividend_Annual": table[columns["dividend_annual"]],
+                "PPI_January": table[columns["ppi_january"]],
+            }
         except ValueError as exc:
-            errors.append(str(exc))
-            continue
+            # On the UMN mirror, the multi-line series headings are rendered in
+            # a separate one-column table and the 10-column data table has no
+            # header cells. Its documented order is Year, Series 1..Series 9;
+            # Series 1/2/5 are therefore columns 1/2/5 after the year column.
+            if table.shape[1] == 10:
+                years = pd.to_numeric(table.iloc[:, 0], errors="coerce")
+                valid_years = years.between(1800, 2100).sum()
+                if valid_years >= 100:
+                    selected = {
+                        "Year": table.iloc[:, 0],
+                        "Price_January": table.iloc[:, 1],
+                        "Dividend_Annual": table.iloc[:, 2],
+                        "PPI_January": table.iloc[:, 5],
+                    }
+                else:
+                    errors.append(str(exc))
+                    continue
+            else:
+                errors.append(str(exc))
+                continue
         panel = pd.DataFrame(
             {
-                "Year": pd.to_numeric(table[columns["year"]], errors="coerce"),
-                "Price_January": pd.to_numeric(table[columns["price_january"]], errors="coerce"),
-                "Dividend_Annual": pd.to_numeric(table[columns["dividend_annual"]], errors="coerce"),
-                "PPI_January": pd.to_numeric(table[columns["ppi_january"]], errors="coerce"),
+                name: pd.to_numeric(values, errors="coerce")
+                for name, values in selected.items()
             }
         ).dropna(subset=["Year", "Price_January", "Dividend_Annual", "PPI_January"])
         panel["Year"] = panel["Year"].astype(int)
