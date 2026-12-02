@@ -98,3 +98,14 @@ For T=120, median MV Sharpe is **0.733** versus paper **0.733**, median sample-s
 
 The paper's one-sided Jobson–Korkie/Memmel test has been added and is in the latest validation workflow. Remaining scope: investigate the Net Share Issues panel and short-window estimator conventions without tuning; compare final individual p-values; add expected-block-length 5–20 sensitivity; reproduce the 20 developed-country and regional portfolios; and only then assess the 49-industry HHI extension if firm-level market-cap inputs can be sourced. No production promotion yet.
 
+
+
+## Latest continuation — 2026-12-02
+
+### SSRN 6376479
+
+The latest paper-faithful U.S. workflow [46789542433](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46789542433) passed on commit `9b709c75`: 23 focused tests passed, the eight fixed-training U.S. cutoffs ran, the cost grid completed, and the artifact was inspected. The arithmetic-sum 12-month excess-return regime convention reproduces the 1968 paper values to rounding: TSM 0.4128 vs 0.413; 2-state OPT 0.5583 vs 0.559; DSM 0.5035 vs 0.504; 4-state OPT 0.6242 vs 0.625. OPT weights also match the paper's 1968 values to rounding. The paper text specifies trailing 12-month cumulative excess return but does not explicitly state simple-compounding versus summation; arithmetic sum is retained as the operational convention because it reproduces both published tables and weights, while compound simple/log materially fails parity. This remaining wording ambiguity is documented in the 45-paper tracker. The 10 bp cost grid median across cutoffs gives 4-state OPT 9.26% CAGR / 0.6584 net excess Sharpe / -17.39% MaxDD, and 2-state OPT 11.10% / 0.6495 / -22.41%. Still research-only: realistic spreads, impact, borrow/financing and execution costs are not modeled, and the 18-dataset aggregate discrepancy remains open.
+
+### SSRN 2209048 — next distinct paper
+
+Full text reviewed; no existing exact implementation found. It is a long-horizon annual forecasting/allocation model, not a monthly signal. Before code, verify the cached Shiller parquet contains the official real dividend-adjusted total-return price series and reproduce the paper's annual 1871–2011 return moments. The next implementation gate is recorded in research/hunts/zakamulin_45_paper_review_tracker_20261128.md; do not substitute price-only SPY or tune to reported moments if the source series is unavailable.
