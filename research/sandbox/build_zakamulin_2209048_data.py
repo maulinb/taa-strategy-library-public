@@ -138,13 +138,10 @@ def build_annual_panel(
     january = annual_january_predictors(monthly)
     returns = annual_log_real_returns_from_chapter26(chapter26)
 
-    # Chapter 26 Return is indexed by the year in which the annual return is
-    # realized. The predictor is observed at the beginning of that return
-    # interval, i.e. January of the preceding calendar year.
+    # Chapter 26 Return is indexed by the start year of the annual return
+    # interval. The monthly Shiller total-return-price series confirms this:
+    # same-year January-to-January log returns match the published Return field.
     predictors = january.copy()
-    for column in ("log_pe10", "log_pd", "log_lty"):
-        predictors[column] = january[column].shift(1)
-
     panel = predictors.join(returns, how="inner")
     if "Real Total Return Price" in monthly.columns:
         jan_index_returns = annual_log_returns_from_january_levels(
@@ -208,8 +205,8 @@ def run_builder() -> tuple[pd.DataFrame, dict[str, object]]:
         },
         "missing_predictors_are_preserved": True,
         "predictor_timing": (
-            "January observation in the year immediately before the Chapter 26 "
-            "return-year label; the return is realized over the following year"
+            "January observation in the same start-year as the Chapter 26 annual "
+            "return; the return is realized from that January through the next January"
         ),
         "annual_return_alignment": _return_alignment_diagnostics(panel),
     }
