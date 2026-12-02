@@ -97,3 +97,23 @@ def test_official_workbook_loader_reads_named_data_sheet(monkeypatch):
 
     assert seen["sheet_name"] == "Data"
     assert parsed["Real Total Return Price"].tolist() == [116.82]
+
+
+def test_official_shiller_data_sheet_price1_is_real_total_return_price():
+    columns = [
+        "Date", "P", "D", "E", "CPI", "Fraction", "Rate GS10", "Price",
+        "Dividend", "Price.1", "Earnings", "Earnings.1", "CAPE", "Unnamed: 13",
+        "TR CAPE", "Unnamed: 15", "Yield", "Returns", "Returns.1", "Real Return",
+        "Real Return.1", "Returns.2",
+    ]
+    values = [
+        "1871.01", 4.44, 0.26, 0.40, 12.46, 1871.04, 5.32, 116.82,
+        6.84, 116.82, 10.52, 10.52, "NA", None, "NA", None, None, 1.0,
+        1.0, None, None, None,
+    ]
+    parsed = shiller.parse_shiller_monthly_frame(pd.DataFrame([values], columns=columns))
+
+    assert parsed["Real Total Return Price"].tolist() == [116.82]
+    assert parsed["Rate"].tolist() == [5.32]
+    assert pd.isna(parsed["CAPE"].iloc[0])
+    assert parsed.index.tolist() == [pd.Timestamp("1871-01-31")]
