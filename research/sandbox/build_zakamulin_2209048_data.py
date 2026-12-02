@@ -12,10 +12,15 @@ import hashlib
 import json
 from io import BytesIO
 from pathlib import Path
+import sys
 
 import numpy as np
 import pandas as pd
 import requests
+
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 from data.pull_shiller_sp500_price_monthly import (
     SHILLER_DATA_PAGE_URL,
@@ -27,7 +32,6 @@ from research.sandbox.audit_zakamulin_2209048_shiller_data import (
     fetch_chapter26_annual_panel,
 )
 
-ROOT = Path(__file__).resolve().parents[2]
 OUTPUT_DIR = ROOT / "research" / "sandbox" / "results"
 PANEL_PATH = OUTPUT_DIR / "zakamulin_2209048_annual_panel.csv"
 METADATA_PATH = OUTPUT_DIR / "zakamulin_2209048_data_metadata.json"
