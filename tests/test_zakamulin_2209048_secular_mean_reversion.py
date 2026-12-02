@@ -9,8 +9,8 @@ from research.sandbox.zakamulin_2209048_secular_mean_reversion import (
     overlapping_ac1,
     overlapping_variance_ratio,
     permutation_bias_table,
-    recursive_forecasts,
     randomization_diagnostics,
+    recursive_forecasts,
     select_mean_reversion_horizon,
 )
 
