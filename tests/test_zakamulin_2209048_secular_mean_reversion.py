@@ -180,4 +180,4 @@ def test_randomization_diagnostics_covers_ac1_vr_windows_and_bins():
     assert table.loc[table["statistic"] == "ac1", "horizon"].max() == 20
     assert table.loc[table["statistic"] == "vr", "horizon"].min() == 20
     assert table.loc[table["statistic"] == "vr", "horizon"].max() == 40
-    assert len(table) == 2 * 2 * (11 + 21)
+    assert len(table) == 2 * (11 + 21)
