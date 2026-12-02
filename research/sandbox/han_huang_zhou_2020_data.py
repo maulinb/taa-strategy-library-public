@@ -15,6 +15,7 @@ from pathlib import Path
 import pandas as pd
 
 from research.sandbox.han_huang_zhou_2020_anomalies_enhanced import (
+    build_formation_price_panels,
     build_monthly_total_return_panel,
 )
 
@@ -103,6 +104,9 @@ def _validate_manifest(manifest: object) -> dict:
     delistings = manifest["delistings"]
     _required_text(delistings.get("delist_date_field"), "delistings.delist_date_field")
     _required_text(delistings.get("delist_code_field"), "delistings.delist_code_field")
+    if delistings.get("cash_policy") != "delisting_month_total_return_then_cash_from_next_month":
+        raise ValueError("delistings.cash_policy must explicitly state the delisting-to-cash convention")
+    _required_text(delistings.get("cash_policy_status"), "delistings.cash_policy_status")
     return manifest
 
 
@@ -327,6 +331,7 @@ def load_hhz_wrds_bundle(bundle_dir: str | Path) -> dict:
         raise ValueError("Compustat annual input has no 1961–2015 fiscal-year records")
     annual["available_date"] = annual[availability_field]
     linked_annual = link_compustat_to_crsp(annual, links, manifest["ccm_links"])
+    december_market_equity, june_prices = build_formation_price_panels(monthly)
 
     delistings["permno"] = delistings["permno"].astype("string").str.strip()
     delistings["delisting_date"] = _parse_dates(delistings, delist_date_field)
@@ -360,8 +365,11 @@ def load_hhz_wrds_bundle(bundle_dir: str | Path) -> dict:
     )
     return {
         "daily_prices": daily_prices,
+        "monthly_crsp": monthly,
         "monthly_returns": monthly_returns,
         "sample_monthly_returns": monthly_returns.reindex(sample_months),
+        "december_market_equity": december_market_equity,
+        "june_prices": june_prices,
         "annual_fundamentals": linked_annual,
         "delisting_events": delisting_events,
         "sample_months": sample_months,
