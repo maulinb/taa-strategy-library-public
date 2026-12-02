@@ -154,7 +154,7 @@ def test_moving_average_signal_is_month_end_and_causal():
     idx = pd.bdate_range("2020-01-01", periods=320)
     prices = pd.DataFrame({"A": np.linspace(100.0, 180.0, len(idx))}, index=idx)
     original = moving_average_signal(prices)
-    cutoff = idx[260]
+    cutoff = idx[idx.month == 10][-1]
     changed = prices.copy()
     changed.loc[changed.index > cutoff, "A"] *= 1.5
     altered = moving_average_signal(changed)
