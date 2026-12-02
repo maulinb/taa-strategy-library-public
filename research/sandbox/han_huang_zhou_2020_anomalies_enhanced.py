@@ -268,7 +268,9 @@ def compute_annual_characteristics(
             valid_book_equity & (pair["market_equity"] > 0)
         )
         pair["gp"] = pair["gp"] / pair["at"]
-        pair["op"] = ((pair["gp"] * pair["at"] - pair["xsga"].fillna(0.0) - pair["xint"].fillna(0.0)) / pair["book_equity"]).where(valid_book_equity)
+        pair["op"] = (
+            (pair["gp"] * pair["at"] - pair["xsga"].fillna(0.0) - pair["xint"].fillna(0.0)) / pair["book_equity"]
+        ).where(valid_book_equity)
 
         pair["ag"] = pair["at"] / pair["at_prior"].where(pair["at_prior"] > 0) - 1.0
         pair["ik"] = pair["capx"] / pair["capx_prior"].where(pair["capx_prior"] > 0) - 1.0
@@ -281,10 +283,7 @@ def compute_annual_characteristics(
         owc_per_share = owc / shares
         owc_prior_per_share = owc_prior / shares_prior
         book_equity_per_share = pair["book_equity"] / shares
-        pair["ac"] = (
-            (owc_per_share - owc_prior_per_share)
-            / book_equity_per_share.where(book_equity_per_share > 0)
-        )
+        pair["ac"] = (owc_per_share - owc_prior_per_share) / book_equity_per_share.where(book_equity_per_share > 0)
 
         preferred = _first_available(pair, ("pstkrv", "pstkl", "pstk")).fillna(0.0)
         operating_assets = pair["at"] - pair["che"]
@@ -355,8 +354,7 @@ def form_decile_membership(
         for formation_year, group in eligible.groupby("formation_year", sort=True):
             if len(group) < n_deciles:
                 raise ValueError(
-                    f"{anomaly} formation {formation_year} has only {len(group)} "
-                    f"stocks after the $5 price filter"
+                    f"{anomaly} formation {formation_year} has only {len(group)} stocks after the $5 price filter"
                 )
             group["decile"] = (
                 pd.qcut(
