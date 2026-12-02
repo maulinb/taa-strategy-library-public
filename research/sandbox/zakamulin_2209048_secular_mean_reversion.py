@@ -418,6 +418,55 @@ def mean_variance_allocation_weight(
     )
 
 
+def randomization_diagnostics(
+    panel: pd.DataFrame,
+    n_permutations: int = 10_000,
+    random_state: int = 2209048,
+    windows: tuple[tuple[str, int, int], ...] = (
+        ("1871-2011", 1871, 2011),
+        ("1871-1956", 1871, 1956),
+        ("1926-2011", 1926, 2011),
+    ),
+    bins: tuple[int, ...] = (1, 2, 3, 4, 5),
+) -> pd.DataFrame:
+    """Reproduce the paper's AC1(k) and VR(k) stratified-randomization grids."""
+    if "annual_log_real_total_return" not in panel:
+        raise ValueError("Annual panel must contain annual_log_real_total_return.")
+    returns = _validate_annual_returns(panel["annual_log_real_total_return"])
+    rng = np.random.default_rng(random_state)
+    rows: list[pd.DataFrame] = []
+    for label, start, end in windows:
+        sample = returns.loc[start:end]
+        if sample.empty:
+            raise ValueError(f"No annual returns in diagnostic window {label}.")
+        for n_bins in bins:
+            ac1 = permutation_bias_table(
+                sample,
+                horizons=tuple(range(10, 21)),
+                n_permutations=n_permutations,
+                bins=n_bins,
+                random_state=rng,
+                statistic="ac1",
+            )
+            ac1.insert(0, "window", label)
+            ac1["window_start"] = int(start)
+            ac1["window_end"] = int(end)
+            rows.append(ac1)
+            vr = permutation_bias_table(
+                sample,
+                horizons=tuple(range(20, 41)),
+                n_permutations=n_permutations,
+                bins=n_bins,
+                random_state=rng,
+                statistic="vr",
+            )
+            vr.insert(0, "window", label)
+            vr["window_start"] = int(start)
+            vr["window_end"] = int(end)
+            rows.append(vr)
+    return pd.concat(rows, ignore_index=True)
+
+
 def run_paper_replication(
     panel: pd.DataFrame | None = None,
     n_permutations: int = 10_000,
@@ -437,10 +486,16 @@ def run_paper_replication(
 
 def main() -> None:
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    forecasts, horizons, mspe = run_paper_replication()
+    panel = pd.read_csv(PANEL_PATH, index_col="year")
+    panel.index = pd.Index(pd.to_numeric(panel.index, errors="raise").astype(int), name="year")
+    forecasts, horizons, mspe = run_paper_replication(panel=panel)
+    randomization = randomization_diagnostics(panel)
     forecasts.to_csv(RESULTS_DIR / "zakamulin_2209048_recursive_forecasts.csv", index=False)
     horizons.to_csv(RESULTS_DIR / "zakamulin_2209048_horizon_selection.csv", index=False)
     mspe.to_csv(RESULTS_DIR / "zakamulin_2209048_mspe_table.csv", index=False)
+    randomization.to_csv(
+        RESULTS_DIR / "zakamulin_2209048_randomization_table.csv", index=False
+    )
     print("Selected horizon counts:")
     print(forecasts["k"].value_counts().sort_index().to_string())
     print("\nPaper Table 5 MSPE-R (bootstrap p-values not yet implemented):")
