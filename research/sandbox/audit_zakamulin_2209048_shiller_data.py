@@ -120,8 +120,36 @@ def run_audit(source_path: Path = SOURCE_PATH) -> dict[str, object]:
 
     monthly = prepare_shiller_monthly(pd.read_parquet(source_path))
     total_return_column = find_real_total_return_column(monthly.columns)
+    source_used = str(source_path.relative_to(ROOT))
+
+    # The legacy cached parquet contains only P/D/E/CPI. Refresh from the
+    # official Shiller workbook, preserving its published Real Total Return
+    # Price field. The price-only CSV mirror is deliberately rejected here.
+    refresh_message = None
+    if total_return_column is None:
+        try:
+            import sys
+
+            if str(ROOT) not in sys.path:
+                sys.path.insert(0, str(ROOT))
+            from data.pull_shiller_sp500_price_monthly import fetch_shiller_monthly
+
+            refreshed = prepare_shiller_monthly(fetch_shiller_monthly())
+            refreshed_column = find_real_total_return_column(refreshed.columns)
+            if refreshed_column is not None:
+                monthly = refreshed
+                total_return_column = refreshed_column
+                source_used = "official Shiller workbook via data/pull_shiller_sp500_price_monthly.py"
+            else:
+                refresh_message = (
+                    "The official workbook was unavailable and the builder fell back to the "
+                    "price-only CSV mirror, which has no real total-return field."
+                )
+        except Exception as exc:  # noqa: BLE001 - preserve the precise data blocker in the report
+            refresh_message = f"Official Shiller refresh failed: {type(exc).__name__}: {exc}"
+
     report: dict[str, object] = {
-        "source_path": str(source_path.relative_to(ROOT)),
+        "source_used": source_used,
         "rows": int(len(monthly)),
         "first_date": str(monthly.index.min().date()),
         "last_date": str(monthly.index.max().date()),
@@ -133,8 +161,9 @@ def run_audit(source_path: Path = SOURCE_PATH) -> dict[str, object]:
             {
                 "status": "BLOCKED_NO_REAL_TOTAL_RETURN_FIELD",
                 "message": (
-                    "The cached Shiller panel does not expose an explicitly named real total-return "
-                    "price/index field. P/D/CPI-only reconstruction is not accepted at this gate."
+                    "Neither the cached Shiller panel nor a fresh official-workbook read exposes "
+                    "the required real dividend-adjusted total-return price field. "
+                    + (refresh_message or "No P/D/CPI-only reconstruction was attempted.")
                 ),
             }
         )
