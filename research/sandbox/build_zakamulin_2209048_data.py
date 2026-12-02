@@ -75,7 +75,17 @@ def fetch_official_shiller_monthly() -> tuple[pd.DataFrame, dict[str, object]]:
         "worksheet": "Data",
         "sha256": hashlib.sha256(response.content).hexdigest(),
         "bytes": len(response.content),
-        "columns_used": ["P", "D", "CAPE", "Rate"],
+        "columns_used": [
+            "P",
+            "D",
+            "CAPE",
+            "Rate",
+            *(
+                ["Real Total Return Price"]
+                if "Real Total Return Price" in monthly.columns
+                else []
+            ),
+        ],
         "first_month": str(monthly.index.min().date()),
         "last_month": str(monthly.index.max().date()),
         "rows": int(len(monthly)),
@@ -186,6 +196,15 @@ def run_builder() -> tuple[pd.DataFrame, dict[str, object]]:
     monthly, monthly_metadata = fetch_official_shiller_monthly()
     chapter26, annual_metadata = fetch_chapter26_annual_panel()
     panel = build_annual_panel(monthly, chapter26)
+    alignment = _return_alignment_diagnostics(panel)
+    if alignment.get("monthly_total_return_price_available"):
+        same_year_rmse = alignment["same_year"]["rmse"]
+        previous_year_rmse = alignment["previous_year"]["rmse"]
+        if same_year_rmse >= previous_year_rmse:
+            raise ValueError(
+                "Chapter 26 Return year labels do not align with same-year January "
+                "total-return observations; refusing an ambiguous predictor panel."
+            )
     metadata = {
         "paper": "Zakamulin (2015), SSRN 2209048",
         "annual_return_source": annual_metadata,
@@ -208,7 +227,7 @@ def run_builder() -> tuple[pd.DataFrame, dict[str, object]]:
             "January observation in the same start-year as the Chapter 26 annual "
             "return; the return is realized from that January through the next January"
         ),
-        "annual_return_alignment": _return_alignment_diagnostics(panel),
+        "annual_return_alignment": alignment,
     }
     return panel, metadata
 
