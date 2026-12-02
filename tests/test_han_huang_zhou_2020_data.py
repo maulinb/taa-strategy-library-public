@@ -7,7 +7,6 @@ import pytest
 
 from research.sandbox.han_huang_zhou_2020_anomalies_enhanced import simulate_anomaly_legs
 from research.sandbox.han_huang_zhou_2020_data import (
-    PAPER_SAMPLE_START,
     link_compustat_to_crsp,
     load_hhz_wrds_bundle,
     paper_sample_months,
@@ -21,7 +20,7 @@ def _write_csv(root, name, frame):
 
 
 def _make_bundle(root):
-    daily_dates = pd.bdate_range("1962-07-02", "2016-12-30")
+    daily_dates = pd.bdate_range("1962-07-02", "2017-02-28")
     delisting_date = pd.Timestamp("2000-08-15")
     daily = pd.concat(
         [
@@ -43,7 +42,7 @@ def _make_bundle(root):
         ignore_index=True,
     )
 
-    monthly_dates = pd.date_range("1958-07-31", "2016-12-31", freq="ME")
+    monthly_dates = pd.date_range("1958-07-31", "2017-02-28", freq="ME")
     monthly_rows = []
     for permno, last_month, price in (
         ("100", pd.Timestamp("2000-08-31"), 10.0),
@@ -147,6 +146,7 @@ def _make_bundle(root):
             "sha256": _write_csv(root, "delistings.csv", delistings),
             "delist_date_field": "dlstdt",
             "delist_code_field": "dlstcd",
+            "delisting_return_policy": "compound_ret_dlret_when_both; otherwise_use_available_component",
             "cash_policy": "delisting_month_total_return_then_cash_from_next_month",
             "cash_policy_status": "explicit reconstruction convention; not specified in the SSRN draft",
         },
@@ -176,7 +176,10 @@ def test_bundle_loader_validates_provenance_warmup_and_exact_sample(tmp_path):
     assert bundle["sample_months"][0] == pd.Timestamp("1963-07-31")
     assert bundle["sample_months"][-1] == pd.Timestamp("2016-12-31")
     assert len(bundle["sample_months"]) == 642
-    assert bundle["daily_prices"].index[bundle["daily_prices"].index < PAPER_SAMPLE_START].size >= 200
+    assert len(bundle["daily_prices"].index[bundle["daily_prices"].index <= bundle["sample_months"][0]]) >= 200
+    assert bundle["daily_prices"].index.max().to_period("M") == pd.Period("2016-12", freq="M")
+    assert bundle["monthly_returns"].index[-1] == pd.Timestamp("2016-12-31")
+    assert bundle["monthly_crsp"]["date"].max().to_period("M") == pd.Period("2016-12", freq="M")
     assert len(bundle["monthly_returns"].index[bundle["monthly_returns"].index < bundle["sample_months"][0]]) >= 60
     assert set(bundle["annual_fundamentals"]["permno"]) == {"100", "200"}
     assert np.allclose(bundle["annual_fundamentals"]["gp"], 50.0)
