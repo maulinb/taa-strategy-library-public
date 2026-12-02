@@ -1,12 +1,11 @@
 import numpy as np
 import pandas as pd
+import pytest
 
 from research.sandbox.audit_zakamulin_2209048_shiller_data import (
     annual_log_real_returns_from_chapter26,
     annual_log_returns_from_january_levels,
-    find_chapter26_columns,
     find_real_total_return_column,
-    parse_chapter26_annual_panel,
     prepare_shiller_monthly,
     summarize_moments,
 )
@@ -53,84 +52,22 @@ def test_nominal_total_return_price_is_not_accepted_as_real_series():
     assert find_real_total_return_column(["Date", "Total Return Price", "Real Price"]) is None
 
 
-def test_chapter26_column_mapping_uses_january_price_dividend_and_ppi_series():
-    columns = [
-        "Year",
-        "Series 1 Stock Prices January",
-        "Series 2 Dividends",
-        "Series 3 Earnings",
-        "Series 4 Interest",
-        "Series 5 PPI 1982=100 January",
-    ]
-    mapping = find_chapter26_columns(pd.DataFrame(columns=columns))
-    assert mapping == {
-        "year": "Year",
-        "price_january": "Series 1 Stock Prices January",
-        "dividend_annual": "Series 2 Dividends",
-        "ppi_january": "Series 5 PPI 1982=100 January",
-    }
 
-
-def test_chapter26_parser_selects_annual_table_and_keeps_full_rows():
-    years = np.arange(1871, 1972)
-    table = pd.DataFrame(
-        {
-            "Year": years,
-            "Series 1 Stock Prices January": 100.0 + years - 1871,
-            "Series 2 Dividends": np.full(len(years), 4.0),
-            "Series 3 Earnings": np.full(len(years), 5.0),
-            "Series 4 Interest": np.full(len(years), 3.0),
-            "Series 5 PPI 1982=100 January": 50.0 + years - 1871,
-        }
-    )
-    panel = parse_chapter26_annual_panel([pd.DataFrame({"not annual": [1]}), table])
-    assert panel["Year"].iloc[[0, -1]].tolist() == [1871, 1971]
-    assert panel.loc[0, "Price_January"] == 100.0
-
-
-def test_chapter26_annual_returns_use_january_to_january_and_non_reinvested_dividends():
-    panel = pd.DataFrame(
-        {
-            "Year": [1871, 1872, 1873],
-            "Price_January": [100.0, 110.0, 121.0],
-            "Dividend_Annual": [5.0, 6.0, 7.0],
-            "PPI_January": [50.0, 55.0, 60.5],
-        }
-    )
+def test_chapter26_published_simple_real_returns_are_converted_to_log_returns():
+    years = np.arange(1871, 2012)
+    simple_returns = np.linspace(-0.2, 0.25, len(years))
+    panel = pd.DataFrame({"year": years, "real_return": simple_returns})
     returns = annual_log_real_returns_from_chapter26(panel)
-    expected_1871 = np.log((110.0 + 5.0) / 100.0) - np.log(55.0 / 50.0)
-    expected_1872 = np.log((121.0 + 6.0) / 110.0) - np.log(60.5 / 55.0)
-    assert returns.index.tolist() == [1871, 1872]
-    assert np.allclose(returns.to_numpy(), [expected_1871, expected_1872])
+    assert returns.index.tolist() == years.tolist()
+    assert np.allclose(returns.to_numpy(), np.log1p(simple_returns))
 
 
-def test_chapter26_parser_promotes_html_td_header_row():
-    rows = [
-        [
-            "Year",
-            "Series 1 Stock Prices January",
-            "Series 2 Dividends",
-            "Series 3 Earnings",
-            "Series 4 Interest",
-            "Series 5 PPI 1982=100 January",
-        ]
-    ]
-    for year in range(1871, 1972):
-        rows.append([year, 100.0 + year - 1871, 4.0, 5.0, 3.0, 50.0 + year - 1871])
-    table = pd.DataFrame(rows)
-    panel = parse_chapter26_annual_panel([table])
-    assert len(panel) == 101
-    assert panel["Year"].iloc[0] == 1871
-    assert panel["Price_January"].iloc[-1] == 200.0
+def test_chapter26_return_normalizer_rejects_missing_published_return_field():
+    from research.sandbox.audit_zakamulin_2209048_shiller_data import (
+        _normalize_chapter26_return_frame,
+    )
 
-
-def test_chapter26_parser_uses_documented_positions_for_headerless_data_table():
-    rows = []
-    for year in range(1871, 1972):
-        offset = year - 1871
-        rows.append([year, 100.0 + offset, 4.0, 5.0, 3.0, 50.0 + offset, 60.0, 70.0, 80.0, 90.0])
-    panel = parse_chapter26_annual_panel([pd.DataFrame(rows)])
-    assert len(panel) == 101
-    assert panel.loc[0, "Price_January"] == 100.0
-    assert panel.loc[0, "Dividend_Annual"] == 4.0
-    assert panel.loc[0, "PPI_January"] == 50.0
+    with pytest.raises(ValueError, match="published Return"):
+        _normalize_chapter26_return_frame(
+            pd.DataFrame({"year": np.arange(1871, 2012), "price": 100.0})
+        )
