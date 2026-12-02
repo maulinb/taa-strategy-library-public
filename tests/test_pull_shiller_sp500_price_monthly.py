@@ -1,6 +1,7 @@
 import pandas as pd
 
 from data.pull_shiller_sp500_price_monthly import (
+    discover_shiller_workbook_url,
     parse_shiller_csv_mirror,
     parse_shiller_monthly_frame,
 )
@@ -45,3 +46,20 @@ def test_csv_mirror_remains_price_only_and_does_not_claim_real_total_return():
     ).encode()
     parsed = parse_shiller_csv_mirror(content)
     assert "Real Total Return Price" not in parsed.columns
+
+
+def test_shiller_page_discovery_uses_current_ie_data_workbook_link():
+    html = """
+    <a href="https://img1.wsimg.com/files/Fig3-1.xls">Other workbook</a>
+    <a href="https://img1.wsimg.com/blobby/go/rotating-id/ie_data.xls?ver=123">Download</a>
+    """
+    assert discover_shiller_workbook_url(html) == (
+        "https://img1.wsimg.com/blobby/go/rotating-id/ie_data.xls?ver=123"
+    )
+
+
+def test_shiller_page_discovery_fails_closed_when_workbook_link_is_missing():
+    import pytest
+
+    with pytest.raises(ValueError, match="ie_data.xls"):
+        discover_shiller_workbook_url('<a href="Fig3-1.xls">Other</a>')
