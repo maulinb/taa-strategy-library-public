@@ -11,7 +11,9 @@ from research.sandbox.build_zakamulin_2209048_data import (
 def _monthly_fixture():
     dates = []
     rows = []
+    total_return_level = 100.0
     for year in range(1871, 2013):
+        annual_log_return = 0.05 + 0.001 * np.sin(year - 1871)
         dates.extend(
             [
                 pd.Timestamp(year, 1, 31),
@@ -25,15 +27,18 @@ def _monthly_fixture():
                     "D": 2.0 + (year - 1871) / 100.0,
                     "CAPE": np.nan if year < 1881 else 15.0 + (year - 1881) / 100.0,
                     "Rate": 4.0 + (year - 1871) / 100.0,
+                    "Real Total Return Price": total_return_level,
                 },
                 {
                     "P": 9999.0,
                     "D": 1.0,
                     "CAPE": 99.0,
                     "Rate": 99.0,
+                    "Real Total Return Price": 9999.0,
                 },
             ]
         )
+        total_return_level *= np.exp(annual_log_return)
     return pd.DataFrame(rows, index=pd.DatetimeIndex(dates)).sort_index()
 
 
@@ -42,7 +47,7 @@ def _chapter26_fixture():
     return pd.DataFrame(
         {
             "Year": years,
-            "Real_Return": 0.05 + 0.001 * np.sin(np.arange(len(years))),
+            "Real_Return": np.expm1(0.05 + 0.001 * np.sin(np.arange(len(years)))),
         }
     )
 
@@ -85,6 +90,10 @@ def test_annual_panel_uses_chapter26_log_returns_and_exact_paper_window():
     assert panel.index.max() == 2011
     expected = np.log1p(_chapter26_fixture().set_index("Year").loc[1871:2011, "Real_Return"])
     assert np.allclose(panel["annual_log_real_total_return"], expected.to_numpy())
+    assert np.allclose(
+        panel["monthly_index_log_return_start_year"],
+        panel["annual_log_real_total_return"],
+    )
     assert panel.loc[1871:1880, "log_pe10"].isna().all()
 
 
