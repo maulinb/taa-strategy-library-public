@@ -60,7 +60,11 @@ def test_annual_predictors_use_january_values_not_other_months():
 
 def test_annual_predictors_preserve_missing_cape_and_never_fill_forward():
     panel = annual_january_predictors(_monthly_fixture())
-    assert panel.loc[1871:1880, "log_pe10"].isna().all()
+    assert panel.loc[1871:1881, "log_pe10"].isna().all()
+    assert panel.loc[1882, "log_pe10"] == pytest.approx(np.log(15.0))
+    # The return-year label is the year in which the annual return is realized;
+    # the predictor must be the January observation from the preceding year.
+    assert panel.loc[1882, "cape_january"] == pytest.approx(15.01)
     assert panel.loc[1881, "log_pe10"] == pytest.approx(np.log(15.0))
     assert panel.loc[1880, "log_pe10"] != panel.loc[1881, "log_pe10"]
 
