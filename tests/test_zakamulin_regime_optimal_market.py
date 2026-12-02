@@ -1,13 +1,13 @@
 import numpy as np
 import pandas as pd
 
+from research.sandbox.zakamulin_regime_optimal_fulltext import market_regimes
 from research.sandbox.zakamulin_regime_optimal_market import (
     _annualized_paper_sharpe,
     _dsm_weights_from_mixing,
     _oos_strategy,
     fit_dsm_weights,
 )
-from research.sandbox.zakamulin_regime_optimal_fulltext import market_regimes
 
 
 def test_four_state_dsm_weights_keep_bull_bear_fixed_and_transition_weights_bounded():
