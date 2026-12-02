@@ -228,3 +228,48 @@ def test_pit_builder_requires_publication_dates_and_missing_data_fails_closed():
         compute_annual_characteristics(annual, dec)
     with pytest.raises(ValueError, match="missing"):
         build_monthly_total_return_panel(pd.DataFrame({"permno": [1], "date": ["2000-01-31"]}))
+
+def test_bm_and_op_exclude_missing_or_nonpositive_book_equity():
+    rows = []
+    for permno, equity in ((1, 100.0), (2, -100.0)):
+        for year in (1999, 2000):
+            rows.append(
+                {
+                    "permno": permno,
+                    "datadate": f"{year}-12-31",
+                    "accepted_date": f"{year + 1}-03-31",
+                    "seq": equity,
+                    "ceq": equity,
+                    "at": 200.0,
+                    "lt": 100.0,
+                    "gp": 80.0,
+                    "xsga": 10.0,
+                    "xint": 2.0,
+                    "capx": 10.0,
+                    "csho": 100.0,
+                    "ajex": 1.0,
+                    "act": 80.0,
+                    "che": 10.0,
+                    "lct": 50.0,
+                    "dlc": 5.0,
+                    "dltt": 20.0,
+                    "mib": 0.0,
+                    "pstkrv": 0.0,
+                    "itcb": 0.0,
+                    "txdb": 0.0,
+                }
+            )
+    annual = pd.DataFrame(rows)
+    december = pd.DataFrame(
+        {
+            "formation_year": [2001, 2001],
+            "permno": [1, 2],
+            "market_equity": [1000.0, 1000.0],
+        }
+    )
+    result = compute_annual_characteristics(annual, december).set_index("permno")
+    assert np.isfinite(result.loc[1, "bm"])
+    assert np.isfinite(result.loc[1, "op"])
+    assert pd.isna(result.loc[2, "bm"])
+    assert pd.isna(result.loc[2, "op"])
+
