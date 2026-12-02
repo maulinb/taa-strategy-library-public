@@ -19,6 +19,7 @@ import requests
 DATA_DIR = Path(__file__).resolve().parent
 OUTPUT_PATH = DATA_DIR / "shiller_sp500_price_monthly.csv"
 SHILLER_DATA_PAGE_URL = "https://shillerdata.com/"
+SHILLER_DATA_SHEET_NAME = "Data"
 LEGACY_SHILLER_URL = "https://www.econ.yale.edu/~shiller/data/ie_data.xls"
 SHILLER_CSV_MIRROR_URL = "https://raw.githubusercontent.com/datasets/s-and-p-500/main/data/data.csv"
 SHILLER_CSV_MIRROR_LAST_FULL_MONTH = "2023-06-01"
@@ -128,7 +129,7 @@ def _read_official_shiller_workbook(url: str, headers: dict[str, str]) -> pd.Dat
     try:
         raw = pd.read_excel(
             BytesIO(response.content),
-            sheet_name=0,
+            sheet_name=SHILLER_DATA_SHEET_NAME,
             header=7,
             engine="xlrd",
         )
