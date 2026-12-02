@@ -137,9 +137,7 @@ def test_deciles_apply_paper_long_short_direction_and_five_dollar_filter():
             "noa": range(1, 11),
         }
     )
-    prices = pd.DataFrame(
-        {"formation_year": [2001] * 10, "permno": range(1, 11), "june_price": [5.0] * 10}
-    )
+    prices = pd.DataFrame({"formation_year": [2001] * 10, "permno": range(1, 11), "june_price": [5.0] * 10})
     membership = form_decile_membership(chars, prices)
     bm_long = membership.query("anomaly == 'BM' and leg == 'long'").iloc[0]
     bm_short = membership.query("anomaly == 'BM' and leg == 'short'").iloc[0]
@@ -160,8 +158,9 @@ def test_moving_average_signal_is_month_end_and_causal():
     changed = prices.copy()
     changed.loc[changed.index > cutoff, "A"] *= 1.5
     altered = moving_average_signal(changed)
-    pd.testing.assert_frame_equal(original.loc[:cutoff.to_period("M").to_timestamp("M")],
-                                  altered.loc[:cutoff.to_period("M").to_timestamp("M")])
+    pd.testing.assert_frame_equal(
+        original.loc[: cutoff.to_period("M").to_timestamp("M")], altered.loc[: cutoff.to_period("M").to_timestamp("M")]
+    )
     assert original.iloc[-1, 0] > 0
     assert original.index[-1].day in (28, 29, 30, 31)
 
