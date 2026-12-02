@@ -107,6 +107,8 @@ def _validate_manifest(manifest: object) -> dict:
     delistings = manifest["delistings"]
     _required_text(delistings.get("delist_date_field"), "delistings.delist_date_field")
     _required_text(delistings.get("delist_code_field"), "delistings.delist_code_field")
+    if delistings.get("delisting_return_policy") != "compound_ret_dlret_when_both; otherwise_use_available_component":
+        raise ValueError("delistings.delisting_return_policy must explicitly state the RET/DLRET combination rule")
     if delistings.get("cash_policy") != "delisting_month_total_return_then_cash_from_next_month":
         raise ValueError("delistings.cash_policy must explicitly state the delisting-to-cash convention")
     _required_text(delistings.get("cash_policy_status"), "delistings.cash_policy_status")
@@ -287,8 +289,10 @@ def load_hhz_wrds_bundle(bundle_dir: str | Path) -> dict:
         {"permno", delist_date_field, delist_code_field},
     )
 
+    sample_months = paper_sample_months()
     daily["permno"] = daily["permno"].astype("string").str.strip()
     daily["date"] = _parse_dates(daily, "date")
+    daily = daily.loc[daily["date"] <= PAPER_SAMPLE_END].copy()
     daily["split_adjusted_close"] = pd.to_numeric(daily["split_adjusted_close"], errors="coerce")
     if daily["permno"].isna().any() or daily["split_adjusted_close"].isna().any():
         raise ValueError("daily CRSP prices contain missing identifiers or prices")
@@ -302,18 +306,20 @@ def load_hhz_wrds_bundle(bundle_dir: str | Path) -> dict:
         values="split_adjusted_close",
     ).sort_index()
     daily_prices.index.name = "Date"
-    pre_sample_days = daily_prices.index[daily_prices.index < PAPER_SAMPLE_START]
-    if len(pre_sample_days) < 200:
-        raise ValueError("daily CRSP panel needs at least 200 pre-sample trading dates for MA(200)")
+    initial_signal_history = daily_prices.index[daily_prices.index <= sample_months[0]]
+    if len(initial_signal_history) < 200:
+        raise ValueError("daily CRSP panel needs at least 200 trading dates by the first sample month-end")
     if daily_prices.index.max().to_period("M") < PAPER_SAMPLE_END.to_period("M"):
         raise ValueError("daily CRSP panel does not reach December 2016")
 
     monthly["permno"] = monthly["permno"].astype("string").str.strip()
     monthly["date"] = _parse_dates(monthly, "date")
+    monthly = monthly.loc[
+        monthly["date"].dt.to_period("M") <= PAPER_SAMPLE_END.to_period("M")
+    ].copy()
     for column in ("ret", "dlret", "prc", "shrout"):
         monthly[column] = pd.to_numeric(monthly[column], errors="coerce")
     monthly_returns = build_monthly_total_return_panel(monthly)
-    sample_months = paper_sample_months()
     pre_sample_months = monthly_returns.index[monthly_returns.index < sample_months[0]]
     if len(pre_sample_months) < 60:
         raise ValueError("monthly CRSP panel needs at least 60 pre-sample months for rolling CAPM alpha")
