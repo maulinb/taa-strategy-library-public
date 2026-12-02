@@ -94,6 +94,7 @@ def build_monthly_total_return_panel(
     if missing:
         raise ValueError(f"monthly CRSP input missing columns: {missing}")
     frame = monthly_crsp.copy()
+    frame.columns = [str(column).strip().lower() for column in frame.columns]
     frame["date"] = pd.to_datetime(frame["date"], errors="coerce")
     if frame["date"].isna().any():
         raise ValueError("monthly CRSP input contains invalid dates")
@@ -136,7 +137,9 @@ def build_formation_price_panels(
     missing = sorted(required.difference(monthly_crsp.columns))
     if missing:
         raise ValueError(f"monthly CRSP input missing columns: {missing}")
-    frame = monthly_crsp[["permno", "date", "prc", "shrout"]].copy()
+    source = monthly_crsp.copy()
+    source.columns = [str(column).strip().lower() for column in source.columns]
+    frame = source[["permno", "date", "prc", "shrout"]].copy()
     frame["date"] = pd.to_datetime(frame["date"], errors="coerce")
     frame["prc"] = pd.to_numeric(frame["prc"], errors="coerce").abs()
     frame["shrout"] = pd.to_numeric(frame["shrout"], errors="coerce")
@@ -152,7 +155,7 @@ def build_formation_price_panels(
     june = frame.loc[frame["month"] == 6].copy()
     june["formation_year"] = june["year"]
     december_panel = december[["formation_year", "permno", "market_equity"]]
-    june_panel = june[["formation_year", "permno", "june_price"]].copy()
+    june_panel = june[["formation_year", "permno"]].copy()
     june_panel["june_price"] = june["prc"].values
     return december_panel.reset_index(drop=True), june_panel.reset_index(drop=True)
 
@@ -176,7 +179,7 @@ def compute_annual_characteristics(
     if missing:
         raise ValueError(f"annual fundamentals missing columns: {missing}")
     available_column = next(
-        (name for name in ("available_date", "accepted_date") if name in frame),
+        (name for name in ("available_date", "accepted_date", "accepteddate", "availabledate") if name in frame),
         None,
     )
     if available_column is None:
@@ -253,11 +256,11 @@ def compute_annual_characteristics(
             pair["gp"] * pair["at"] - pair["xsga"].fillna(0.0) - pair["xint"].fillna(0.0)
         ) / pair["book_equity"]
 
-        pair["ag"] = pair["at"] / pair["at_prior"] - 1.0
-        pair["ik"] = pair["capx"] / pair["capx_prior"] - 1.0
+        pair["ag"] = pair["at"] / pair["at_prior"].where(pair["at_prior"] > 0) - 1.0
+        pair["ik"] = pair["capx"] / pair["capx_prior"].where(pair["capx_prior"] > 0) - 1.0
         shares = pair["csho"] * pair["ajex"]
         shares_prior = pair["csho_prior"] * pair["ajex_prior"]
-        pair["ns"] = shares / shares_prior - 1.0
+        pair["ns"] = shares / shares_prior.where(shares_prior > 0) - 1.0
 
         owc = pair["act"] - pair["che"] - (pair["lct"] - pair["dlc"])
         owc_prior = (
@@ -266,7 +269,10 @@ def compute_annual_characteristics(
         owc_per_share = owc / shares
         owc_prior_per_share = owc_prior / shares_prior
         book_equity_per_share = pair["book_equity"] / shares
-        pair["ac"] = (owc_per_share - owc_prior_per_share) / book_equity_per_share
+        pair["ac"] = (
+            (owc_per_share - owc_prior_per_share)
+            / book_equity_per_share.where(book_equity_per_share > 0)
+        )
 
         preferred = _first_available(pair, ("pstkrv", "pstkl", "pstk")).fillna(0.0)
         operating_assets = pair["at"] - pair["che"]
@@ -274,7 +280,10 @@ def compute_annual_characteristics(
             pair["at"] - pair["dlc"] - pair["dltt"] - pair["mib"]
             - preferred - pair["ceq"]
         )
-        pair["noa"] = (operating_assets - operating_liabilities) / pair["at_prior"]
+        pair["noa"] = (
+            (operating_assets - operating_liabilities)
+            / pair["at_prior"].where(pair["at_prior"] > 0)
+        )
         pair["formation_year"] = formation_year
         results.append(
             pair[[
@@ -563,6 +572,9 @@ def volatility_manage_spread(
     variance = grouped.apply(lambda values: 21.0 * float(np.square(values).sum()) / len(values))
     variance.index = variance.index.to_timestamp("M")
     variance.name = "realized_monthly_variance"
+    expected = pd.date_range(variance.index.min(), variance.index.max(), freq="ME")
+    if not variance.index.equals(expected):
+        raise ValueError("daily spread returns have missing calendar months")
     monthly = pd.to_numeric(monthly_spread_return, errors="coerce").copy()
     monthly.index = _as_month_end(monthly.index)
     if monthly.index.has_duplicates:
