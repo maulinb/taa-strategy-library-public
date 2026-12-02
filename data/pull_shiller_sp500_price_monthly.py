@@ -7,8 +7,10 @@ in Zakamulin & Giner (2022), SSRN 4092437. It is not represented as CRSP data.
 
 from __future__ import annotations
 
+from html.parser import HTMLParser
 from io import BytesIO
 from pathlib import Path
+from urllib.parse import urljoin
 
 import numpy as np
 import pandas as pd
@@ -16,9 +18,34 @@ import requests
 
 DATA_DIR = Path(__file__).resolve().parent
 OUTPUT_PATH = DATA_DIR / "shiller_sp500_price_monthly.csv"
-SHILLER_URL = "https://www.econ.yale.edu/~shiller/data/ie_data.xls"
+SHILLER_DATA_PAGE_URL = "https://shillerdata.com/"
+LEGACY_SHILLER_URL = "https://www.econ.yale.edu/~shiller/data/ie_data.xls"
 SHILLER_CSV_MIRROR_URL = "https://raw.githubusercontent.com/datasets/s-and-p-500/main/data/data.csv"
 SHILLER_CSV_MIRROR_LAST_FULL_MONTH = "2023-06-01"
+
+
+class _ShillerWorkbookLinkParser(HTMLParser):
+    """Find the current official workbook link on Shiller's data page."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.workbook_href: str | None = None
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag.lower() != "a" or self.workbook_href is not None:
+            return
+        href = dict(attrs).get("href")
+        if href and "ie_data.xls" in href.lower():
+            self.workbook_href = href
+
+
+def discover_shiller_workbook_url(html: str, page_url: str = SHILLER_DATA_PAGE_URL) -> str:
+    """Resolve the official ie_data.xls link, whose hosted URL is periodically rotated."""
+    parser = _ShillerWorkbookLinkParser()
+    parser.feed(html)
+    if parser.workbook_href is None:
+        raise ValueError("Shiller data page did not expose an ie_data.xls download link.")
+    return urljoin(page_url, parser.workbook_href)
 
 
 def parse_shiller_monthly_frame(raw: pd.DataFrame) -> pd.DataFrame:
@@ -93,23 +120,38 @@ def parse_shiller_csv_mirror(content: bytes) -> pd.DataFrame:
     return parse_shiller_monthly_frame(raw)
 
 
+def _read_official_shiller_workbook(url: str, headers: dict[str, str]) -> pd.DataFrame:
+    """Download and parse one official Shiller Excel workbook URL."""
+    response = requests.get(url, timeout=90, headers=headers)
+    response.raise_for_status()
+    raw = pd.read_excel(
+        BytesIO(response.content),
+        sheet_name=0,
+        header=7,
+        engine="xlrd",
+    )
+    return parse_shiller_monthly_frame(raw)
+
+
 def fetch_shiller_monthly() -> pd.DataFrame:
+    """Prefer Shiller's current official workbook, then legacy URL, then price-only mirror."""
     headers = {"User-Agent": "Mozilla/5.0 (compatible; TAA-research/1.0)"}
     try:
-        response = requests.get(SHILLER_URL, timeout=90, headers=headers)
-        response.raise_for_status()
-        raw = pd.read_excel(
-            BytesIO(response.content),
-            sheet_name=0,
-            header=7,
-            engine="xlrd",
-        )
-        return parse_shiller_monthly_frame(raw)
-    except (requests.RequestException, ValueError, OSError) as primary_error:
+        page = requests.get(SHILLER_DATA_PAGE_URL, timeout=45, headers=headers)
+        page.raise_for_status()
+        workbook_url = discover_shiller_workbook_url(page.text)
+        return _read_official_shiller_workbook(workbook_url, headers)
+    except (requests.RequestException, ValueError, OSError) as current_error:
+        print(f"Current Shiller data page/workbook unavailable: {current_error}")
+
+    try:
+        return _read_official_shiller_workbook(LEGACY_SHILLER_URL, headers)
+    except (requests.RequestException, ValueError, OSError) as legacy_error:
         print(
-            "Official Yale Shiller workbook unavailable; falling back to the "
-            f"public Shiller-derived CSV mirror: {primary_error}"
+            "Legacy Yale Shiller workbook unavailable; falling back to the "
+            f"public Shiller-derived CSV mirror: {legacy_error}"
         )
+
     response = requests.get(SHILLER_CSV_MIRROR_URL, timeout=90, headers=headers)
     response.raise_for_status()
     return parse_shiller_csv_mirror(response.content)
