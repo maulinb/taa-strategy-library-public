@@ -78,7 +78,7 @@ def test_annual_characteristics_use_only_statements_available_by_june():
                     "seq": 100.0 + permno if current else 90.0 + permno,
                     "ceq": 90.0 if current else 80.0,
                     "at": (200.0 if current else 180.0) + permno,
-                    "lt": 100.0,
+                    "lt": 100.0 if np.isfinite(equity) else np.nan,
                     "gp": 80.0 + permno if current else 70.0 + permno,
                     "xsga": 10.0,
                     "xint": 2.0,
@@ -232,7 +232,7 @@ def test_pit_builder_requires_publication_dates_and_missing_data_fails_closed():
 
 def test_bm_and_op_exclude_missing_or_nonpositive_book_equity():
     rows = []
-    for permno, equity in ((1, 100.0), (2, -100.0)):
+    for permno, equity in ((1, 100.0), (2, -100.0), (3, np.nan)):
         for year in (1999, 2000):
             rows.append(
                 {
@@ -241,9 +241,9 @@ def test_bm_and_op_exclude_missing_or_nonpositive_book_equity():
                     "accepted_date": f"{year + 1}-03-31",
                     "seq": equity,
                     "ceq": equity,
-                    "at": 200.0,
+                    "at": 200.0 if np.isfinite(equity) else np.nan,
                     "lt": 100.0,
-                    "gp": 80.0,
+                    "gp": 80.0 if np.isfinite(equity) else np.nan,
                     "xsga": 10.0,
                     "xint": 2.0,
                     "capx": 10.0,
@@ -263,9 +263,9 @@ def test_bm_and_op_exclude_missing_or_nonpositive_book_equity():
     annual = pd.DataFrame(rows)
     december = pd.DataFrame(
         {
-            "formation_year": [2001, 2001],
-            "permno": [1, 2],
-            "market_equity": [1000.0, 1000.0],
+            "formation_year": [2001, 2001, 2001],
+            "permno": [1, 2, 3],
+            "market_equity": [1000.0, 1000.0, 1000.0],
         }
     )
     result = compute_annual_characteristics(annual, december).set_index("permno")
@@ -273,4 +273,6 @@ def test_bm_and_op_exclude_missing_or_nonpositive_book_equity():
     assert np.isfinite(result.loc[1, "op"])
     assert pd.isna(result.loc[2, "bm"])
     assert pd.isna(result.loc[2, "op"])
+    assert pd.isna(result.loc[3, "bm"])
+    assert pd.isna(result.loc[3, "op"])
 
