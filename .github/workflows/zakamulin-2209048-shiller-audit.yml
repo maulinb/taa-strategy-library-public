@@ -25,7 +25,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install focused data dependencies
-        run: python -m pip install --disable-pip-version-check numpy pandas pyarrow pytest requests xlrd lxml
+        run: python -m pip install --disable-pip-version-check numpy pandas pyarrow pytest requests openpyxl
       - name: Compile source audit
         run: python -m py_compile research/sandbox/audit_zakamulin_2209048_shiller_data.py
       - name: Run focused data-contract tests
