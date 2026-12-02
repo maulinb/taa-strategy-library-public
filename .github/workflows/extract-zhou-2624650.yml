@@ -1,0 +1,49 @@
+name: Extract Zhou SSRN 2624650 full text
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/extract-zhou-2624650.yml"
+      - "docs/literature/ssrn-2624650.pdf"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: true
+      - name: Install Poppler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils
+      - name: Inspect and extract primary PDF
+        run: |
+          pdfinfo docs/literature/ssrn-2624650.pdf | tee /tmp/pdfinfo.txt
+          mkdir -p research/paper_text
+          pdftotext -layout docs/literature/ssrn-2624650.pdf research/paper_text/ssrn-2624650.txt
+          test -s research/paper_text/ssrn-2624650.txt
+          wc -l -w -c research/paper_text/ssrn-2624650.txt
+      - name: Upload extracted text and PDF metadata
+        uses: actions/upload-artifact@v4
+        with:
+          name: zhou-2624650-full-text
+          path: |
+            research/paper_text/ssrn-2624650.txt
+            /tmp/pdfinfo.txt
+          if-no-files-found: error
+          retention-days: 30
+      - name: Commit extracted text to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add research/paper_text/ssrn-2624650.txt
+          git commit -m "Extract full text of Zhou SSRN 2624650"
+          git push origin main
