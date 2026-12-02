@@ -194,7 +194,7 @@ BUILDERS = {
     "french_48_industry_ew_daily.parquet": "pull_french_industry_daily.py",
     "french_rf_daily.parquet": "pull_french_industry_daily.py",
     "french_mkt_rf_daily.parquet": "pull_french_industry_daily.py",
-    # --- Shiller monthly S&P price index (capital-gain returns; not total returns) ---
+    # --- Shiller monthly P/D/CPI; official workbook also carries real total-return price ---
     "shiller_sp500_price_monthly.csv": "pull_shiller_sp500_price_monthly.py",
     # --- SSRN 4217513: local-only Schwert/NBER/Shiller P&S price chronology ---
     "zakamulin_4217513_price_index_private.parquet": "pull_zakamulin_4217513_price_index.py",
