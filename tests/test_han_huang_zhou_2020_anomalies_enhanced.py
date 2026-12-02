@@ -229,6 +229,7 @@ def test_pit_builder_requires_publication_dates_and_missing_data_fails_closed():
     with pytest.raises(ValueError, match="missing"):
         build_monthly_total_return_panel(pd.DataFrame({"permno": [1], "date": ["2000-01-31"]}))
 
+
 def test_bm_and_op_exclude_missing_or_nonpositive_book_equity():
     rows = []
     for permno, equity in ((1, 100.0), (2, -100.0)):
