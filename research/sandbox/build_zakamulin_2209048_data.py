@@ -29,6 +29,7 @@ from data.pull_shiller_sp500_price_monthly import (
 )
 from research.sandbox.audit_zakamulin_2209048_shiller_data import (
     annual_log_real_returns_from_chapter26,
+    annual_log_returns_from_january_levels,
     fetch_chapter26_annual_panel,
 )
 
@@ -92,7 +93,10 @@ def annual_january_predictors(monthly: pd.DataFrame) -> pd.DataFrame:
     if missing:
         raise ValueError(f"Monthly Shiller data missing required columns: {sorted(missing)}")
 
-    january = frame.loc[frame.index.month == 1, ["P", "D", "CAPE", "Rate"]].copy()
+    january_columns = ["P", "D", "CAPE", "Rate"]
+    if "Real Total Return Price" in frame.columns:
+        january_columns.append("Real Total Return Price")
+    january = frame.loc[frame.index.month == 1, january_columns].copy()
     january["year"] = january.index.year.astype(int)
     if january["year"].duplicated().any():
         raise ValueError("More than one January observation exists for a calendar year.")
@@ -111,6 +115,11 @@ def annual_january_predictors(monthly: pd.DataFrame) -> pd.DataFrame:
             "cape_january": cape,
             "pd_ratio_january": pd_ratio,
             "long_rate_january": long_rate,
+            "real_total_return_price_january": (
+                pd.to_numeric(january["Real Total Return Price"], errors="coerce")
+                if "Real Total Return Price" in january.columns
+                else np.nan
+            ),
             "log_pe10": np.log(cape.where(cape > 0.0)),
             "log_pd": np.log(pd_ratio.where(pd_ratio > 0.0)),
             "log_lty": np.log(long_rate.where(long_rate > 0.0)),
@@ -126,9 +135,22 @@ def build_annual_panel(
     chapter26: pd.DataFrame,
 ) -> pd.DataFrame:
     """Join published annual log real returns to January Shiller predictors."""
-    predictors = annual_january_predictors(monthly)
+    january = annual_january_predictors(monthly)
     returns = annual_log_real_returns_from_chapter26(chapter26)
+
+    # Chapter 26 Return is indexed by the year in which the annual return is
+    # realized. The predictor is observed at the beginning of that return
+    # interval, i.e. January of the preceding calendar year.
+    predictors = january.copy()
+    for column in ("log_pe10", "log_pd", "log_lty"):
+        predictors[column] = january[column].shift(1)
+
     panel = predictors.join(returns, how="inner")
+    if "Real Total Return Price" in monthly.columns:
+        jan_index_returns = annual_log_returns_from_january_levels(
+            monthly["Real Total Return Price"]
+        )
+        panel["monthly_index_log_return_start_year"] = jan_index_returns
     panel = panel.loc[1871:2011].copy()
     if len(panel) != 141 or panel.index.min() != 1871 or panel.index.max() != 2011:
         raise ValueError(
@@ -138,6 +160,28 @@ def build_annual_panel(
     if not np.isfinite(panel["annual_log_real_total_return"]).all():
         raise ValueError("Annual Chapter 26 log real returns contain missing/non-finite values.")
     return panel
+
+
+def _return_alignment_diagnostics(panel: pd.DataFrame) -> dict[str, object]:
+    """Compare the Chapter 26 return-year label with Jan-to-Jan index changes."""
+    if "monthly_index_log_return_start_year" not in panel.columns:
+        return {"monthly_total_return_price_available": False}
+    target = panel["annual_log_real_total_return"]
+    index_returns = panel["monthly_index_log_return_start_year"]
+    diagnostics: dict[str, object] = {"monthly_total_return_price_available": True}
+    for label, candidate in (
+        ("same_year", index_returns),
+        ("previous_year", index_returns.shift(1)),
+        ("next_year", index_returns.shift(-1)),
+    ):
+        joined = pd.concat([target, candidate], axis=1).dropna()
+        difference = joined.iloc[:, 0] - joined.iloc[:, 1]
+        diagnostics[label] = {
+            "n": int(len(joined)),
+            "rmse": float(np.sqrt(np.mean(difference.to_numpy() ** 2))),
+            "correlation": float(joined.corr().iloc[0, 1]),
+        }
+    return diagnostics
 
 
 def run_builder() -> tuple[pd.DataFrame, dict[str, object]]:
@@ -163,7 +207,11 @@ def run_builder() -> tuple[pd.DataFrame, dict[str, object]]:
             for column in ("log_pe10", "log_pd", "log_lty")
         },
         "missing_predictors_are_preserved": True,
-        "predictor_timing": "January observation in forecast-origin year",
+        "predictor_timing": (
+            "January observation in the year immediately before the Chapter 26 "
+            "return-year label; the return is realized over the following year"
+        ),
+        "annual_return_alignment": _return_alignment_diagnostics(panel),
     }
     return panel, metadata
 
