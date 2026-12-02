@@ -60,7 +60,11 @@ def parse_shiller_monthly_frame(raw: pd.DataFrame) -> pd.DataFrame:
     # This positional mapping is guarded by the identifying first columns and
     # the duplicate Price.1 label, matching the workbook's documented schema.
     normalized = [
-        "".join(character for character in str(column).lower() if character.isalnum())
+        "".join(
+            character
+            for character in str(column).lower()
+            if character.isalnum()
+        )
         for column in frame.columns
     ]
     if (
