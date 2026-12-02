@@ -9,6 +9,7 @@ strategies; this module deliberately targets the cited SSRN draft.
 Licensed CRSP/Compustat inputs are not bundled.  The functions below require
 already-linked PERMNO data and point-in-time annual availability dates.
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -457,14 +458,17 @@ def simulate_anomaly_legs(
     risk_free_return: pd.Series,
     *,
     signal: pd.DataFrame | None = None,
+    delisting_events: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
-    """Simulate fixed-share decile legs with cash after monthly signal exits.
+    """Simulate fixed-share decile legs with signal exits and delisting-to-cash.
 
     Each June formation equal-weights the new extreme decile.  Between June
     formations, weights drift with returns; a removed long stock (signal < 0)
     or covered short-leg stock (signal > 0) is liquidated at that month-end
     and its proceeds earn the supplied money-market return from the next
-    month.  Survivors are not reweighted.  Signals dated m affect m+1 only.
+    month. Explicit delisting events also liquidate a holding after its valid
+    delisting-month return; proceeds earn cash from the following month.
+    Survivors are not reweighted. Signals dated m affect m+1 only.
     """
     required = {"formation_year", "permno", "anomaly", "leg"}
     missing = sorted(required.difference(membership.columns))
@@ -489,6 +493,35 @@ def simulate_anomaly_legs(
         if sig.index.has_duplicates:
             raise ValueError("signal panel contains duplicate months")
     months = stocks.index
+    delisting_lookup: dict[str, set[pd.Timestamp]] = {}
+    if delisting_events is not None:
+        events = delisting_events.copy()
+        events.columns = [str(column).strip().lower() for column in events.columns]
+        event_required = {"permno", "delisting_month"}
+        missing = sorted(event_required.difference(events.columns))
+        if missing:
+            raise ValueError(f"delisting events missing columns: {missing}")
+        events["permno"] = events["permno"].astype(str)
+        event_dates = pd.to_datetime(events["delisting_month"], errors="coerce")
+        if event_dates.isna().any():
+            raise ValueError("delisting events contain invalid dates")
+        events["delisting_month"] = _as_month_end(event_dates)
+        if events.duplicated(["permno", "delisting_month"]).any():
+            raise ValueError("delisting events contain duplicate PERMNO/month rows")
+        for row in events.itertuples(index=False):
+            delisting_lookup.setdefault(str(row.permno), set()).add(
+                pd.Timestamp(row.delisting_month)
+            )
+        for event_months in delisting_lookup.values():
+            for event_month in event_months:
+                if event_month >= months[0] and event_month not in months:
+                    raise ValueError(
+                        f"delisting month {event_month:%Y-%m} is absent from monthly returns"
+                    )
+                if event_month > months[-1]:
+                    raise ValueError(
+                        f"delisting month {event_month:%Y-%m} is after the return sample"
+                    )
     results: dict[str, pd.Series] = {}
 
     for anomaly in sorted(membership["anomaly"].unique()):
@@ -500,12 +533,21 @@ def simulate_anomaly_legs(
                 raise ValueError(f"{anomaly} has no {leg} membership")
             values: dict[str, float] = {}
             cash = 0.0
+            delisted = {
+                name
+                for name, event_months in delisting_lookup.items()
+                if any(event_month < months[0] for event_month in event_months)
+            }
             side_returns = []
             for month in months:
                 formation_year = month.year if month.month >= 7 else month.year - 1
                 if month.month == 7:
                     new_members = side.loc[side["formation_year"] == formation_year, "permno"]
                     names = [str(value) for value in new_members]
+                    if set(names).intersection(delisted):
+                        raise ValueError(
+                            f"{anomaly} {leg} formation {formation_year} includes a delisted PERMNO"
+                        )
                     if not names:
                         raise ValueError(
                             f"{anomaly} {leg} has no membership for formation {formation_year}"
@@ -533,6 +575,13 @@ def simulate_anomaly_legs(
                     if not np.isfinite(cash_return):
                         raise ValueError(f"missing money-market return in {month:%Y-%m}")
                     cash *= 1.0 + float(cash_return)
+                # Apply the delisting-month return above, then liquidate at
+                # month-end so proceeds earn cash only from the next month.
+                for name, event_months in delisting_lookup.items():
+                    if month in event_months:
+                        if name in values:
+                            cash += values.pop(name)
+                        delisted.add(name)
                 end_value = sum(values.values()) + cash
                 side_returns.append(end_value / start_value - 1.0)
 
