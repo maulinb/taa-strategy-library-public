@@ -10,6 +10,7 @@ from research.sandbox.zakamulin_2209048_secular_mean_reversion import (
     overlapping_variance_ratio,
     permutation_bias_table,
     recursive_forecasts,
+    randomization_diagnostics,
     select_mean_reversion_horizon,
 )
 
@@ -162,3 +163,21 @@ def test_mspe_table_uses_same_restricted_sample_and_paper_subperiods():
     assert table["period"].unique().tolist() == ["1921-1997", "1921-1959", "1959-1997"]
     assert set(table["model"]) == {"MR", "PE10", "PD", "LTY"}
     assert (table["observations"] > 0).all()
+
+
+def test_randomization_diagnostics_covers_ac1_vr_windows_and_bins():
+    panel = _panel(1871, 1950)
+    table = randomization_diagnostics(
+        panel,
+        n_permutations=40,
+        windows=(("test-window", 1871, 1950),),
+        bins=(1, 2),
+        random_state=2209048,
+    )
+    assert set(table["statistic"]) == {"ac1", "vr"}
+    assert set(table["bins"]) == {1, 2}
+    assert table.loc[table["statistic"] == "ac1", "horizon"].min() == 10
+    assert table.loc[table["statistic"] == "ac1", "horizon"].max() == 20
+    assert table.loc[table["statistic"] == "vr", "horizon"].min() == 20
+    assert table.loc[table["statistic"] == "vr", "horizon"].max() == 40
+    assert len(table) == 2 * 2 * (11 + 21)
