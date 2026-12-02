@@ -53,9 +53,7 @@ def test_shiller_page_discovery_uses_current_ie_data_workbook_link():
     <a href="https://img1.wsimg.com/files/Fig3-1.xls">Other workbook</a>
     <a href="https://img1.wsimg.com/blobby/go/rotating-id/ie_data.xls?ver=123">Download</a>
     """
-    assert discover_shiller_workbook_url(html) == (
-        "https://img1.wsimg.com/blobby/go/rotating-id/ie_data.xls?ver=123"
-    )
+    assert discover_shiller_workbook_url(html) == "https://img1.wsimg.com/blobby/go/rotating-id/ie_data.xls?ver=123"
 
 
 def test_shiller_page_discovery_fails_closed_when_workbook_link_is_missing():
