@@ -8,18 +8,23 @@ reconstructed dividend series is not silently substituted.
 """
 from __future__ import annotations
 
+import hashlib
 import json
+from io import StringIO
 from pathlib import Path
 import re
 
 import numpy as np
 import pandas as pd
+import requests
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE_PATH = ROOT / "data" / "shiller_ie_monthly.parquet"
 OUTPUT_DIR = ROOT / "research" / "sandbox" / "results"
 AUDIT_PATH = OUTPUT_DIR / "zakamulin_2209048_shiller_data_audit.json"
 RETURNS_PATH = OUTPUT_DIR / "zakamulin_2209048_shiller_annual_returns.csv"
+CHAPTER26_PANEL_PATH = OUTPUT_DIR / "zakamulin_2209048_chapter26_annual_panel.csv"
+CHAPTER26_URL = "https://users.econ.umn.edu/~erm/data/qrf00/data/shiller/market.html"
 
 PAPER_MOMENTS = {
     "1871-2011": {"mean_pct": 6.28, "std_pct": 17.14, "skew": -0.57, "kurtosis": 3.41, "n": 141},
@@ -44,6 +49,113 @@ def find_real_total_return_column(columns: object) -> str | None:
         if candidate in normalized:
             return normalized[candidate]
     return None
+
+
+def find_chapter26_columns(frame: pd.DataFrame) -> dict[str, str]:
+    """Identify the annual Chapter 26 price, dividend, and January-PPI columns."""
+    normalized = {normalize_column_name(column): str(column) for column in frame.columns}
+    year_col = next((name for key, name in normalized.items() if "year" in key), None)
+    price_col = next(
+        (name for key, name in normalized.items() if "series1" in key and "stock" in key and "price" in key),
+        None,
+    )
+    dividend_col = next(
+        (name for key, name in normalized.items() if "series2" in key and "dividend" in key),
+        None,
+    )
+    ppi_col = next(
+        (
+            name
+            for key, name in normalized.items()
+            if "series5" in key and "ppi" in key and "january" in key
+        ),
+        None,
+    )
+    selected = {"year": year_col, "price_january": price_col, "dividend_annual": dividend_col, "ppi_january": ppi_col}
+    missing = [name for name, column in selected.items() if column is None]
+    if missing:
+        raise ValueError(
+            "Shiller Chapter 26 table is missing required series columns "
+            f"{missing}; available columns={list(frame.columns)!r}"
+        )
+    return {name: str(column) for name, column in selected.items()}
+
+
+def parse_chapter26_annual_panel(tables: list[pd.DataFrame]) -> pd.DataFrame:
+    """Select and normalize the Shiller Chapter 26 annual basic-data table."""
+    errors: list[str] = []
+    for table in tables:
+        try:
+            columns = find_chapter26_columns(table)
+        except ValueError as exc:
+            errors.append(str(exc))
+            continue
+        panel = pd.DataFrame(
+            {
+                "Year": pd.to_numeric(table[columns["year"]], errors="coerce"),
+                "Price_January": pd.to_numeric(table[columns["price_january"]], errors="coerce"),
+                "Dividend_Annual": pd.to_numeric(table[columns["dividend_annual"]], errors="coerce"),
+                "PPI_January": pd.to_numeric(table[columns["ppi_january"]], errors="coerce"),
+            }
+        ).dropna(subset=["Year", "Price_January", "Dividend_Annual", "PPI_January"])
+        panel["Year"] = panel["Year"].astype(int)
+        panel = panel.sort_values("Year").drop_duplicates("Year").reset_index(drop=True)
+        if len(panel) < 100:
+            errors.append(f"Candidate Chapter 26 table has only {len(panel)} complete annual rows.")
+            continue
+        if (panel[["Price_January", "PPI_January"]] <= 0).any().any():
+            raise ValueError("Chapter 26 January prices and PPI values must be positive.")
+        return panel
+    raise ValueError("Could not identify the Shiller Chapter 26 annual table. " + " | ".join(errors[:3]))
+
+
+def fetch_chapter26_annual_panel() -> tuple[pd.DataFrame, dict[str, object]]:
+    """Fetch Shiller's Chapter 26 annual data mirror and record its content hash."""
+    response = requests.get(
+        CHAPTER26_URL,
+        timeout=45,
+        headers={"User-Agent": "Mozilla/5.0 (compatible; TAA-research/1.0)"},
+    )
+    response.raise_for_status()
+    tables = pd.read_html(StringIO(response.text))
+    panel = parse_chapter26_annual_panel(tables)
+    metadata = {
+        "url": CHAPTER26_URL,
+        "sha256": hashlib.sha256(response.content).hexdigest(),
+        "html_bytes": len(response.content),
+        "tables_found": len(tables),
+        "selected_table_rows": len(panel),
+    }
+    return panel, metadata
+
+
+def annual_log_real_returns_from_chapter26(panel: pd.DataFrame) -> pd.Series:
+    """Compute Jan-to-Jan log real returns with annual dividends not reinvested.
+
+    Shiller's Chapter 26 notes explicitly state that returns are computed from
+    January to January and dividends are not reinvested during the year:
+    log((P[y+1] + D[y]) / P[y]) - log(PPI[y+1] / PPI[y]).
+    """
+    required = {"Year", "Price_January", "Dividend_Annual", "PPI_January"}
+    if not required.issubset(panel.columns):
+        raise ValueError(f"Chapter 26 panel must contain {sorted(required)}")
+    data = panel.set_index("Year").sort_index()
+    rows: dict[int, float] = {}
+    for year, current in data.iterrows():
+        next_year = int(year) + 1
+        if next_year not in data.index:
+            continue
+        following = data.loc[next_year]
+        gross_nominal = (float(following["Price_January"]) + float(current["Dividend_Annual"])) / float(
+            current["Price_January"]
+        )
+        inflation_gross = float(following["PPI_January"]) / float(current["PPI_January"])
+        gross_real = gross_nominal / inflation_gross
+        if not np.isfinite(gross_real) or gross_real <= 0.0:
+            raise ValueError(f"Invalid Chapter 26 gross real return for {year}: {gross_real}")
+        rows[int(year)] = float(np.log(gross_real))
+    result = pd.Series(rows, name="annual_log_real_total_return", dtype=float).sort_index()
+    return result
 
 
 def prepare_shiller_monthly(frame: pd.DataFrame) -> pd.DataFrame:
@@ -110,21 +222,65 @@ def compare_paper_moments(returns: pd.Series) -> dict[str, object]:
 
 
 def run_audit(source_path: Path = SOURCE_PATH) -> dict[str, object]:
-    """Inspect the cached Shiller data and validate the paper's annual moments."""
+    """Validate the paper's annual moments from the cited Chapter 26 data first."""
+    chapter26_error = None
+    try:
+        panel, source_metadata = fetch_chapter26_annual_panel()
+        annual_returns = annual_log_real_returns_from_chapter26(panel).loc[1871:2011]
+        comparisons = compare_paper_moments(annual_returns)
+        tolerances = {
+            "mean_pct": 0.05,
+            "std_pct": 0.05,
+            "skew": 0.02,
+            "kurtosis": 0.05,
+        }
+        windows_close = all(
+            comparisons[window]["actual"]["n"] == comparisons[window]["paper"]["n"]
+            and all(
+                abs(comparisons[window]["delta"][metric]) <= tolerance
+                for metric, tolerance in tolerances.items()
+            )
+            for window in PAPER_MOMENTS
+        )
+        panel.to_csv(CHAPTER26_PANEL_PATH, index=False)
+        annual_returns.rename("annual_log_real_total_return").to_csv(
+            RETURNS_PATH, index_label="start_year"
+        )
+        return {
+            "status": "SOURCE_MOMENTS_CLOSE" if windows_close else "SOURCE_MOMENTS_DISCREPANT",
+            "source_used": "Shiller Chapter 26 annual basic data (UMN-hosted mirror)",
+            "source_metadata": source_metadata,
+            "return_formula": (
+                "log((Price_January[y+1] + Dividend_Annual[y]) / Price_January[y]) "
+                "- log(PPI_January[y+1] / PPI_January[y]); dividends are not reinvested"
+            ),
+            "annual_return_observations": int(len(annual_returns)),
+            "first_year": int(panel["Year"].min()),
+            "last_year": int(panel["Year"].max()),
+            "moments": comparisons,
+            "interpretation": (
+                "Chapter 26 annual returns match Table 1 within rounding tolerances; proceed to "
+                "the recursive forecast replication."
+                if windows_close
+                else "Chapter 26 data are now parsed using Shiller's documented January-to-January, "
+                "non-reinvested-dividend convention, but Table 1 moments still differ. Audit the "
+                "source vintage or series construction before implementing forecasts."
+            ),
+        }
+    except Exception as exc:  # noqa: BLE001 - preserve exact source blocker for the progress log
+        chapter26_error = f"{type(exc).__name__}: {exc}"
+
     if not source_path.exists():
         return {
-            "status": "BLOCKED_MISSING_CACHE",
+            "status": "BLOCKED_CHAPTER26_SOURCE_UNAVAILABLE",
+            "chapter26_error": chapter26_error,
             "source_path": str(source_path),
-            "message": "No Shiller monthly parquet is present; do not substitute price-only returns.",
+            "message": "Chapter 26 annual source could not be fetched/parsed and no cached Shiller panel is present.",
         }
 
     monthly = prepare_shiller_monthly(pd.read_parquet(source_path))
     total_return_column = find_real_total_return_column(monthly.columns)
     source_used = str(source_path.relative_to(ROOT))
-
-    # The legacy cached parquet contains only P/D/E/CPI. Refresh from the
-    # official Shiller workbook, preserving its published Real Total Return
-    # Price field. The price-only CSV mirror is deliberately rejected here.
     refresh_message = None
     if total_return_column is None:
         try:
@@ -139,64 +295,27 @@ def run_audit(source_path: Path = SOURCE_PATH) -> dict[str, object]:
             if refreshed_column is not None:
                 monthly = refreshed
                 total_return_column = refreshed_column
-                source_used = "official Shiller workbook via data/pull_shiller_sp500_price_monthly.py"
+                source_used = "official Shiller monthly workbook (diagnostic only)"
             else:
-                refresh_message = (
-                    "The official workbook was unavailable and the builder fell back to the "
-                    "price-only CSV mirror, which has no real total-return field."
-                )
-        except Exception as exc:  # noqa: BLE001 - preserve the precise data blocker in the report
-            refresh_message = f"Official Shiller refresh failed: {type(exc).__name__}: {exc}"
+                refresh_message = "Official monthly workbook refresh returned no recognized real total-return field."
+        except Exception as exc:  # noqa: BLE001 - preserve precise fallback error
+            refresh_message = f"Official monthly Shiller refresh failed: {type(exc).__name__}: {exc}"
 
     report: dict[str, object] = {
-        "source_used": source_used,
-        "rows": int(len(monthly)),
-        "first_date": str(monthly.index.min().date()),
-        "last_date": str(monthly.index.max().date()),
-        "columns": [str(column) for column in monthly.columns],
-        "real_total_return_column": total_return_column,
+        "status": "BLOCKED_CHAPTER26_SOURCE_UNAVAILABLE",
+        "chapter26_error": chapter26_error,
+        "monthly_diagnostic_source": source_used,
+        "monthly_rows": int(len(monthly)),
+        "monthly_first_date": str(monthly.index.min().date()),
+        "monthly_last_date": str(monthly.index.max().date()),
+        "monthly_columns": [str(column) for column in monthly.columns],
+        "monthly_real_total_return_column": total_return_column,
+        "monthly_refresh_message": refresh_message,
+        "message": "The cited annual Chapter 26 source is required for paper parity; the monthly workbook is diagnostic only.",
     }
-    if total_return_column is None:
-        report.update(
-            {
-                "status": "BLOCKED_NO_REAL_TOTAL_RETURN_FIELD",
-                "message": (
-                    "Neither the cached Shiller panel nor a fresh official-workbook read exposes "
-                    "the required real dividend-adjusted total-return price field. "
-                    + (refresh_message or "No P/D/CPI-only reconstruction was attempted.")
-                ),
-            }
-        )
-        return report
-
-    levels = pd.to_numeric(monthly[total_return_column], errors="coerce")
-    annual_returns = annual_log_returns_from_january_levels(levels)
-    annual_returns = annual_returns.loc[1871:2011]
-    comparisons = compare_paper_moments(annual_returns)
-    full = comparisons["1871-2011"]
-    actual = full["actual"]
-    expected = full["paper"]
-    close = (
-        actual["n"] == expected["n"]
-        and abs(full["delta"]["mean_pct"]) <= 0.15
-        and abs(full["delta"]["std_pct"]) <= 0.15
-        and abs(full["delta"]["skew"]) <= 0.05
-        and abs(full["delta"]["kurtosis"]) <= 0.10
-    )
-    report.update(
-        {
-            "status": "SOURCE_MOMENTS_CLOSE" if close else "SOURCE_MOMENTS_DISCREPANT",
-            "annual_return_observations": int(len(annual_returns)),
-            "moments": comparisons,
-            "interpretation": (
-                "Source field and annual-return construction are close to the paper's Table 1; "
-                "proceed to forecast replication." if close else
-                "The cached source series or annual sampling convention does not yet reproduce Table 1; "
-                "audit source vintage/date alignment before model implementation."
-            ),
-        }
-    )
-    annual_returns.rename("annual_log_real_total_return").to_csv(RETURNS_PATH, index_label="start_year")
+    if total_return_column is not None:
+        diagnostic = annual_log_returns_from_january_levels(monthly[total_return_column]).loc[1871:2011]
+        report["monthly_january_to_january_diagnostic_moments"] = compare_paper_moments(diagnostic)
     return report
 
 
