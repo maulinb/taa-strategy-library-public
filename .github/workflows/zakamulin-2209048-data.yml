@@ -1,0 +1,42 @@
+name: Zakamulin 2209048 annual source panel
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "research/sandbox/build_zakamulin_2209048_data.py"
+      - "research/sandbox/audit_zakamulin_2209048_shiller_data.py"
+      - "data/pull_shiller_sp500_price_monthly.py"
+      - "tests/test_zakamulin_2209048_data.py"
+      - ".github/workflows/zakamulin-2209048-data.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  annual-source-panel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install focused data dependencies
+        run: python -m pip install --disable-pip-version-check numpy pandas pyarrow pytest requests xlrd openpyxl
+      - name: Compile paper data builder
+        run: python -m py_compile research/sandbox/build_zakamulin_2209048_data.py
+      - name: Run focused data-contract tests
+        run: python -m pytest -q tests/test_zakamulin_2209048_data.py tests/test_zakamulin_2209048_shiller_data.py tests/test_pull_shiller_sp500_price_monthly.py
+      - name: Build annual Shiller return and predictor panel
+        run: python research/sandbox/build_zakamulin_2209048_data.py
+      - name: Upload source panel and provenance
+        uses: actions/upload-artifact@v4
+        with:
+          name: zakamulin-2209048-annual-source-panel
+          path: |
+            research/sandbox/results/zakamulin_2209048_annual_panel.csv
+            research/sandbox/results/zakamulin_2209048_data_metadata.json
+          if-no-files-found: error
+          retention-days: 90
