@@ -84,7 +84,7 @@ def find_chapter26_columns(frame: pd.DataFrame) -> dict[str, str]:
 def parse_chapter26_annual_panel(tables: list[pd.DataFrame]) -> pd.DataFrame:
     """Select and normalize the Shiller Chapter 26 annual basic-data table."""
     errors: list[str] = []
-    for source_table in tables:
+    for table_index, source_table in enumerate(tables):
         table = source_table.copy()
         if all(isinstance(column, int) for column in table.columns) and not table.empty:
             # The mirrored HTML table uses <td> for its header row, so read_html
@@ -130,8 +130,23 @@ def parse_chapter26_annual_panel(tables: list[pd.DataFrame]) -> pd.DataFrame:
         ).dropna(subset=["Year", "Price_January", "Dividend_Annual", "PPI_January"])
         panel["Year"] = panel["Year"].astype(int)
         panel = panel.sort_values("Year").drop_duplicates("Year").reset_index(drop=True)
+        if len(panel) < 100 and table.shape[1] == 10:
+            positional_years = pd.to_numeric(table.iloc[:, 0], errors="coerce")
+            if positional_years.between(1800, 2100).sum() >= 100:
+                panel = pd.DataFrame(
+                    {
+                        "Year": positional_years,
+                        "Price_January": pd.to_numeric(table.iloc[:, 1], errors="coerce"),
+                        "Dividend_Annual": pd.to_numeric(table.iloc[:, 2], errors="coerce"),
+                        "PPI_January": pd.to_numeric(table.iloc[:, 5], errors="coerce"),
+                    }
+                ).dropna(subset=["Year", "Price_January", "Dividend_Annual", "PPI_January"])
         if len(panel) < 100:
-            errors.append(f"Candidate Chapter 26 table has only {len(panel)} complete annual rows.")
+            errors.append(
+                f"Candidate table {table_index} shape={table.shape} has only {len(panel)} "
+                f"complete annual rows; columns={list(table.columns)!r}; "
+                f"head={table.head(3).to_dict(orient='records')!r}"
+            )
             continue
         if (panel[["Price_January", "PPI_January"]] <= 0).any().any():
             raise ValueError("Chapter 26 January prices and PPI values must be positive.")
