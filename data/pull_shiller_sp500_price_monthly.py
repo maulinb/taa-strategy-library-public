@@ -53,14 +53,54 @@ def parse_shiller_monthly_frame(raw: pd.DataFrame) -> pd.DataFrame:
     """Extract Shiller monthly date, S&P price/dividend, CPI, and long rate."""
     frame = raw.copy()
     frame.columns = [str(column).strip() for column in frame.columns]
-    date_column = next((column for column in frame.columns if column.startswith("Date")), None)
+
+    # Shiller's official Data worksheet has a two-level header. Pandas' row-8
+    # labels duplicate generic names (for example, Price.1); the published
+    # worksheet layout maps column J / Price.1 to the real total-return price.
+    # This positional mapping is guarded by the identifying first columns and
+    # the duplicate Price.1 label, matching the workbook's documented schema.
+    normalized = [
+        "".join(character for character in str(column).lower() if character.isalnum())
+        for column in frame.columns
+    ]
+    if (
+        len(frame.columns) >= 17
+        and normalized[:5] == ["date", "p", "d", "e", "cpi"]
+        and normalized[6] in {"rategs10", "longinterestrategs10"}
+        and normalized[9] == "price1"
+    ):
+        aliases = {
+            frame.columns[6]: "Rate",
+            frame.columns[7]: "Real Price",
+            frame.columns[8]: "Real Dividend",
+            frame.columns[9]: "Real Total Return Price",
+            frame.columns[10]: "Real Earnings",
+            frame.columns[11]: "Real TR Scaled Earnings",
+            frame.columns[14]: "TR CAPE",
+            frame.columns[16]: "Excess CAPE Yield",
+        }
+        frame = frame.rename(columns=aliases)
+
+    date_column = next((column for column in frame.columns if str(column).startswith("Date")), None)
     if date_column is None or "P" not in frame.columns or "D" not in frame.columns:
         raise ValueError("Shiller workbook must contain Date, P, and D columns.")
-    optional = [column for column in ("CPI", "Rate") if column in frame.columns]
+    optional_names = (
+        "E",
+        "CPI",
+        "Rate",
+        "Real Price",
+        "Real Dividend",
+        "Real Earnings",
+        "Real TR Scaled Earnings",
+        "CAPE",
+        "TR CAPE",
+        "Excess CAPE Yield",
+    )
+    optional = [column for column in optional_names if column in frame.columns]
     # Preserve Shiller's published, already real and dividend-reinvested index
     # when the official workbook provides it. The CSV mirror has no such field.
     normalized_columns = {
-        "".join(character for character in column.lower() if character.isalnum()): column
+        "".join(character for character in str(column).lower() if character.isalnum()): column
         for column in frame.columns
     }
     real_total_return = normalized_columns.get("realtotalreturnprice")
@@ -77,9 +117,9 @@ def parse_shiller_monthly_frame(raw: pd.DataFrame) -> pd.DataFrame:
         try:
             year = int(year_text)
             month = int(round(float("0." + fraction) * 100.0))
-            values = [float(row[column]) for column in columns]
         except (TypeError, ValueError):
             continue
+        values = [pd.to_numeric(row[column], errors="coerce") for column in columns]
         if not (1 <= month <= 12) or not np.isfinite(values[0]) or values[0] <= 0.0:
             continue
         date = pd.Timestamp(year, month, 1) + pd.offsets.MonthEnd(0)
