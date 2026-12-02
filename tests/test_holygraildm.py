@@ -43,7 +43,7 @@ def test_gold_chain_link_preserves_returns_and_no_preinception_fill():
     idx = pd.date_range("2004-11-17", periods=4, freq="D")
     prices = pd.DataFrame(
         {
-            "GC=F": [100.0, 110.0, 121.0, 133.1],
+            "GC=F": [np.nan, 110.0, 121.0, 133.1],
             "GLD": [np.nan, np.nan, 200.0, 220.0],
         },
         index=idx,
