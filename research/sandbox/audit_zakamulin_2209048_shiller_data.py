@@ -196,14 +196,30 @@ def annual_log_returns_from_january_levels(levels: pd.Series) -> pd.Series:
 
 
 def summarize_moments(returns: pd.Series) -> dict[str, float | int]:
-    """Compute paper-style annual log-return moments; kurtosis is Pearson."""
-    sample = pd.to_numeric(returns, errors="coerce").dropna()
+    """Compute the paper's raw-moment skew/kurtosis and sample standard deviation.
+
+    The paper's Table 1 matches the uncorrected central-moment estimators
+    m3 / m2**1.5 and m4 / m2**2 (Pearson kurtosis), while its standard
+    deviation uses the usual n-1 denominator. Pandas' bias-corrected skew and
+    kurtosis differ by finite-sample adjustments and do not reproduce Table 1.
+    """
+    values = pd.to_numeric(returns, errors="coerce").dropna().to_numpy(dtype=float)
+    if values.size < 2:
+        raise ValueError("At least two finite annual returns are required.")
+    centered = values - float(np.mean(values))
+    second = float(np.mean(centered**2))
+    if second <= 0.0:
+        skew_value = float("nan")
+        kurtosis_value = float("nan")
+    else:
+        skew_value = float(np.mean(centered**3) / second**1.5)
+        kurtosis_value = float(np.mean(centered**4) / second**2)
     return {
-        "n": int(sample.size),
-        "mean_pct": float(sample.mean() * 100.0),
-        "std_pct": float(sample.std(ddof=1) * 100.0),
-        "skew": float(sample.skew()),
-        "kurtosis": float(sample.kurt() + 3.0),
+        "n": int(values.size),
+        "mean_pct": float(np.mean(values) * 100.0),
+        "std_pct": float(np.std(values, ddof=1) * 100.0),
+        "skew": skew_value,
+        "kurtosis": kurtosis_value,
     }
 
 
