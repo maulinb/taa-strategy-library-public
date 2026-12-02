@@ -102,3 +102,23 @@ def test_chapter26_annual_returns_use_january_to_january_and_non_reinvested_divi
     expected_1872 = np.log((121.0 + 6.0) / 110.0) - np.log(60.5 / 55.0)
     assert returns.index.tolist() == [1871, 1872]
     assert np.allclose(returns.to_numpy(), [expected_1871, expected_1872])
+
+
+def test_chapter26_parser_promotes_html_td_header_row():
+    rows = [
+        [
+            "Year",
+            "Series 1 Stock Prices January",
+            "Series 2 Dividends",
+            "Series 3 Earnings",
+            "Series 4 Interest",
+            "Series 5 PPI 1982=100 January",
+        ]
+    ]
+    for year in range(1871, 1972):
+        rows.append([year, 100.0 + year - 1871, 4.0, 5.0, 3.0, 50.0 + year - 1871])
+    table = pd.DataFrame(rows)
+    panel = parse_chapter26_annual_panel([table])
+    assert len(panel) == 101
+    assert panel["Year"].iloc[0] == 1871
+    assert panel["Price_January"].iloc[-1] == 200.0
