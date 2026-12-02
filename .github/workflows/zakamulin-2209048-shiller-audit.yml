@@ -1,0 +1,39 @@
+name: Zakamulin 2209048 Shiller source-data audit
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "research/sandbox/audit_zakamulin_2209048_shiller_data.py"
+      - "tests/test_zakamulin_2209048_shiller_data.py"
+      - "data/shiller_ie_monthly.parquet"
+      - ".github/workflows/zakamulin-2209048-shiller-audit.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  shiller-source-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install focused data dependencies
+        run: python -m pip install --disable-pip-version-check numpy pandas pyarrow pytest
+      - name: Compile source audit
+        run: python -m py_compile research/sandbox/audit_zakamulin_2209048_shiller_data.py
+      - name: Run focused data-contract tests
+        run: python -m pytest -q tests/test_zakamulin_2209048_shiller_data.py
+      - name: Inspect cached Shiller total-return source and paper moments
+        run: python research/sandbox/audit_zakamulin_2209048_shiller_data.py
+      - name: Upload source audit and annual returns when available
+        uses: actions/upload-artifact@v4
+        with:
+          name: zakamulin-2209048-shiller-source-audit
+          path: research/sandbox/results/zakamulin_2209048_shiller_data_*
+          if-no-files-found: error
+          retention-days: 90
