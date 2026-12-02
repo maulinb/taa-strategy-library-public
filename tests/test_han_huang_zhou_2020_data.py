@@ -7,7 +7,6 @@ import pytest
 
 from research.sandbox.han_huang_zhou_2020_anomalies_enhanced import simulate_anomaly_legs
 from research.sandbox.han_huang_zhou_2020_data import (
-    PAPER_SAMPLE_END,
     PAPER_SAMPLE_START,
     link_compustat_to_crsp,
     load_hhz_wrds_bundle,
