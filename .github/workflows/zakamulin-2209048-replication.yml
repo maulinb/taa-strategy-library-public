@@ -1,0 +1,57 @@
+name: Zakamulin 2209048 recursive forecast replication
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "research/sandbox/audit_zakamulin_2209048_shiller_data.py"
+      - "research/sandbox/build_zakamulin_2209048_data.py"
+      - "research/sandbox/zakamulin_2209048_secular_mean_reversion.py"
+      - "data/pull_shiller_sp500_price_monthly.py"
+      - "tests/test_zakamulin_2209048_shiller_data.py"
+      - "tests/test_zakamulin_2209048_data.py"
+      - "tests/test_zakamulin_2209048_secular_mean_reversion.py"
+      - ".github/workflows/zakamulin-2209048-replication.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  recursive-forecast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install focused research dependencies
+        run: python -m pip install --disable-pip-version-check numpy pandas pyarrow pytest requests xlrd openpyxl
+      - name: Compile paper data and forecast modules
+        run: |
+          python -m py_compile research/sandbox/audit_zakamulin_2209048_shiller_data.py
+          python -m py_compile research/sandbox/build_zakamulin_2209048_data.py
+          python -m py_compile research/sandbox/zakamulin_2209048_secular_mean_reversion.py
+      - name: Run focused paper tests
+        run: |
+          python -m pytest -q tests/test_zakamulin_2209048_shiller_data.py
+          python -m pytest -q tests/test_zakamulin_2209048_data.py
+          python -m pytest -q tests/test_zakamulin_2209048_secular_mean_reversion.py
+          python -m pytest -q tests/test_pull_shiller_sp500_price_monthly.py
+      - name: Build official annual Shiller panel
+        run: python research/sandbox/build_zakamulin_2209048_data.py
+      - name: Run 10,000-permutation recursive OOS forecast
+        run: python research/sandbox/zakamulin_2209048_secular_mean_reversion.py
+      - name: Upload paper replication outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: zakamulin-2209048-recursive-forecast-results
+          path: |
+            research/sandbox/results/zakamulin_2209048_annual_panel.csv
+            research/sandbox/results/zakamulin_2209048_data_metadata.json
+            research/sandbox/results/zakamulin_2209048_recursive_forecasts.csv
+            research/sandbox/results/zakamulin_2209048_horizon_selection.csv
+            research/sandbox/results/zakamulin_2209048_mspe_table.csv
+          if-no-files-found: error
+          retention-days: 90
