@@ -83,16 +83,17 @@ def build_monthly_total_return_panel(
 ) -> pd.DataFrame:
     """Create a month-end PERMNO return panel, combining RET and DLRET.
 
-    Input columns: permno, date, ret, and optional dlret.  CRSP missing-value
-    sentinels below -100% are treated as missing, never as real returns.
+    Column names are normalized case-insensitively; required fields are
+    PERMNO, date and RET, with optional DLRET. CRSP missing-value sentinels
+    below -100% are treated as missing, never as real returns.
     Duplicate PERMNO/month observations fail closed.
     """
-    required = {"permno", "date", "ret"}
-    missing = sorted(required.difference(monthly_crsp.columns))
-    if missing:
-        raise ValueError(f"monthly CRSP input missing columns: {missing}")
     frame = monthly_crsp.copy()
     frame.columns = [str(column).strip().lower() for column in frame.columns]
+    required = {"permno", "date", "ret"}
+    missing = sorted(required.difference(frame.columns))
+    if missing:
+        raise ValueError(f"monthly CRSP input missing columns: {missing}")
     frame["date"] = pd.to_datetime(frame["date"], errors="coerce")
     if frame["date"].isna().any():
         raise ValueError("monthly CRSP input contains invalid dates")
@@ -127,12 +128,12 @@ def build_formation_price_panels(
     converted to absolute price; market equity uses the December price times
     SHROUT (whose scale cancels in book-to-market ratios).
     """
-    required = {"permno", "date", "prc", "shrout"}
-    missing = sorted(required.difference(monthly_crsp.columns))
-    if missing:
-        raise ValueError(f"monthly CRSP input missing columns: {missing}")
     source = monthly_crsp.copy()
     source.columns = [str(column).strip().lower() for column in source.columns]
+    required = {"permno", "date", "prc", "shrout"}
+    missing = sorted(required.difference(source.columns))
+    if missing:
+        raise ValueError(f"monthly CRSP input missing columns: {missing}")
     frame = source[["permno", "date", "prc", "shrout"]].copy()
     frame["date"] = pd.to_datetime(frame["date"], errors="coerce")
     frame["prc"] = pd.to_numeric(frame["prc"], errors="coerce").abs()
@@ -226,7 +227,11 @@ def compute_annual_characteristics(
         frame[column] = pd.to_numeric(frame[column], errors="coerce").fillna(0.0)
 
     results = []
-    formation_years = sorted(int(y) + 1 for y in frame["calendar_year"].dropna().unique())
+    dec["formation_year"] = pd.to_numeric(dec["formation_year"], errors="coerce")
+    if dec["formation_year"].isna().any():
+        raise ValueError("December market-equity input contains invalid formation years")
+    dec["formation_year"] = dec["formation_year"].astype(int)
+    formation_years = sorted(int(y) for y in dec["formation_year"].unique())
     for formation_year in formation_years:
         asof = pd.Timestamp(year=formation_year, month=6, day=30)
         current = frame.loc[
