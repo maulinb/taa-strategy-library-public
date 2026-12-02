@@ -1,5 +1,6 @@
 import pandas as pd
 
+import data.pull_shiller_sp500_price_monthly as shiller
 from data.pull_shiller_sp500_price_monthly import (
     discover_shiller_workbook_url,
     parse_shiller_csv_mirror,
@@ -61,3 +62,38 @@ def test_shiller_page_discovery_fails_closed_when_workbook_link_is_missing():
 
     with pytest.raises(ValueError, match="ie_data.xls"):
         discover_shiller_workbook_url('<a href="Fig3-1.xls">Other</a>')
+
+
+def test_official_workbook_loader_reads_named_data_sheet(monkeypatch):
+    class FakeResponse:
+        content = b"workbook-bytes"
+        url = "https://example.test/ie_data.xls"
+        headers = {"Content-Type": "application/vnd.ms-excel"}
+
+        @staticmethod
+        def raise_for_status():
+            return None
+
+    seen = {}
+
+    def fake_read_excel(*args, **kwargs):
+        seen["sheet_name"] = kwargs["sheet_name"]
+        return pd.DataFrame(
+            {
+                "Date": ["1871.01"],
+                "P": [4.44],
+                "D": [0.26],
+                "Real Total Return Price": [116.82],
+            }
+        )
+
+    monkeypatch.setattr(shiller.requests, "get", lambda *args, **kwargs: FakeResponse())
+    monkeypatch.setattr(shiller.pd, "read_excel", fake_read_excel)
+
+    parsed = shiller._read_official_shiller_workbook(
+        FakeResponse.url,
+        {"User-Agent": "test"},
+    )
+
+    assert seen["sheet_name"] == "Data"
+    assert parsed["Real Total Return Price"].tolist() == [116.82]
