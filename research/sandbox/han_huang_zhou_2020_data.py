@@ -27,7 +27,8 @@ ANNUAL_FUNDAMENTAL_COLUMNS = (
     "ceq",
     "at",
     "lt",
-    "gp",
+    "revt",
+    "cogs",
     "xsga",
     "xint",
     "capx",
@@ -87,6 +88,8 @@ def _validate_manifest(manifest: object) -> dict:
         manifest["annual_fundamentals"].get("availability_date_field"),
         "annual_fundamentals.availability_date_field",
     )
+    if manifest["annual_fundamentals"].get("gross_profit_formula") != "revt - cogs":
+        raise ValueError("annual_fundamentals.gross_profit_formula must be explicitly set to revt - cogs")
 
     links = manifest["ccm_links"]
     _required_text(links.get("link_date_field"), "ccm_links.link_date_field")
@@ -326,6 +329,9 @@ def load_hhz_wrds_bundle(bundle_dir: str | Path) -> dict:
 
     annual["datadate"] = _parse_dates(annual, "datadate")
     annual[availability_field] = _parse_dates(annual, availability_field)
+    annual["revt"] = pd.to_numeric(annual["revt"], errors="coerce")
+    annual["cogs"] = pd.to_numeric(annual["cogs"], errors="coerce")
+    annual["gp"] = annual["revt"] - annual["cogs"]
     annual = annual.loc[annual["datadate"].dt.year.between(1961, 2015)].copy()
     if annual.empty:
         raise ValueError("Compustat annual input has no 1961–2015 fiscal-year records")
