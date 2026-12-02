@@ -6,7 +6,9 @@ on:
     branches: [main]
     paths:
       - "research/sandbox/han_huang_zhou_2020_anomalies_enhanced.py"
+      - "research/sandbox/han_huang_zhou_2020_data.py"
       - "tests/test_han_huang_zhou_2020_anomalies_enhanced.py"
+      - "tests/test_han_huang_zhou_2020_data.py"
       - "docs/research/han_huang_zhou_2020_anomalies_enhanced_rule_sheet.md"
       - ".github/workflows/test-han-huang-zhou-2020.yml"
 
@@ -26,8 +28,8 @@ jobs:
       - name: Install focused test dependencies
         run: python -m pip install numpy pandas pytest ruff
       - name: Ruff lint
-        run: ruff check research/sandbox/han_huang_zhou_2020_anomalies_enhanced.py tests/test_han_huang_zhou_2020_anomalies_enhanced.py
+        run: ruff check research/sandbox/han_huang_zhou_2020_anomalies_enhanced.py research/sandbox/han_huang_zhou_2020_data.py tests/test_han_huang_zhou_2020_anomalies_enhanced.py tests/test_han_huang_zhou_2020_data.py
       - name: Ruff format
-        run: ruff format --check research/sandbox/han_huang_zhou_2020_anomalies_enhanced.py tests/test_han_huang_zhou_2020_anomalies_enhanced.py
+        run: ruff format --check research/sandbox/han_huang_zhou_2020_anomalies_enhanced.py research/sandbox/han_huang_zhou_2020_data.py tests/test_han_huang_zhou_2020_anomalies_enhanced.py tests/test_han_huang_zhou_2020_data.py
       - name: Run focused tests
-        run: python -m pytest tests/test_han_huang_zhou_2020_anomalies_enhanced.py -v
+        run: python -m pytest tests/test_han_huang_zhou_2020_anomalies_enhanced.py tests/test_han_huang_zhou_2020_data.py -v
