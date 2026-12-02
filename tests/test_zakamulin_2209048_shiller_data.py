@@ -40,12 +40,16 @@ def test_prepare_shiller_monthly_parses_date_column_and_rejects_duplicates():
     assert prepared.index.is_monotonic_increasing
 
 
-def test_moment_summary_reports_pearson_kurtosis():
+def test_moment_summary_uses_paper_raw_moment_skew_and_pearson_kurtosis():
     returns = pd.Series([-0.2, -0.1, 0.0, 0.1, 0.2, 0.3])
+    values = returns.to_numpy()
+    centered = values - values.mean()
+    second = np.mean(centered**2)
     summary = summarize_moments(returns)
     assert summary["n"] == 6
     assert np.isclose(summary["std_pct"], returns.std(ddof=1) * 100.0)
-    assert np.isclose(summary["kurtosis"], returns.kurt() + 3.0)
+    assert np.isclose(summary["skew"], np.mean(centered**3) / second**1.5)
+    assert np.isclose(summary["kurtosis"], np.mean(centered**4) / second**2)
 
 
 def test_nominal_total_return_price_is_not_accepted_as_real_series():
@@ -71,3 +75,17 @@ def test_chapter26_return_normalizer_rejects_missing_published_return_field():
         _normalize_chapter26_return_frame(
             pd.DataFrame({"year": np.arange(1871, 2012), "price": 100.0})
         )
+
+
+def test_chapter26_returns_match_table1_with_raw_moment_convention():
+    years = np.arange(1871, 2012)
+    # Deterministic non-normal sample exercises the population central moments.
+    values = 0.06 + 0.17 * np.sin(np.arange(len(years)) * 0.37)
+    values[::17] -= 0.45
+    panel = pd.DataFrame({"Year": years, "Real_Return": np.expm1(values)})
+    returns = annual_log_real_returns_from_chapter26(panel)
+    summary = summarize_moments(returns)
+    assert summary["n"] == 141
+    assert np.isclose(summary["mean_pct"], returns.mean() * 100.0)
+    assert np.isclose(summary["skew"], np.mean((returns - returns.mean()) ** 3) / returns.var(ddof=0) ** 1.5)
+    assert np.isclose(summary["kurtosis"], np.mean((returns - returns.mean()) ** 4) / returns.var(ddof=0) ** 2)
