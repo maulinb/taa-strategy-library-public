@@ -105,9 +105,7 @@ def _make_bundle(root):
             "linkprim": ["P", "P"],
         }
     )
-    delistings = pd.DataFrame(
-        {"permno": ["100"], "dlstdt": [delisting_date], "dlstcd": [500]}
-    )
+    delistings = pd.DataFrame({"permno": ["100"], "dlstdt": [delisting_date], "dlstcd": [500]})
 
     manifest = {
         "paper_id": "SSRN 2624650",
@@ -191,9 +189,7 @@ def test_bundle_loader_rejects_sample_window_drift(tmp_path):
 
 
 def test_ccm_link_dates_are_manifest_controlled_and_overlaps_fail_closed():
-    annual = pd.DataFrame(
-        {"gvkey": ["000001"], "datadate": ["2000-12-31"], "accepted_date": ["2001-03-31"]}
-    )
+    annual = pd.DataFrame({"gvkey": ["000001"], "datadate": ["2000-12-31"], "accepted_date": ["2001-03-31"]})
     links = pd.DataFrame(
         {
             "gvkey": ["000001"],
@@ -262,14 +258,8 @@ def test_delisted_holding_cannot_reenter_at_next_annual_formation():
     stock_one[2:] = [np.nan] * (len(months) - 2)
     returns = pd.DataFrame({"1": stock_one, "2": [0.0] * len(months)}, index=months)
     membership = pd.DataFrame(
-        [
-            {"formation_year": year, "permno": "1", "anomaly": "BM", "leg": "long"}
-            for year in (2000, 2001)
-        ]
-        + [
-            {"formation_year": year, "permno": "2", "anomaly": "BM", "leg": "short"}
-            for year in (2000, 2001)
-        ]
+        [{"formation_year": year, "permno": "1", "anomaly": "BM", "leg": "long"} for year in (2000, 2001)]
+        + [{"formation_year": year, "permno": "2", "anomaly": "BM", "leg": "short"} for year in (2000, 2001)]
     )
     events = pd.DataFrame({"permno": ["1"], "delisting_month": ["2000-08-31"]})
     cash = pd.Series(0.0, index=months)
