@@ -84,7 +84,15 @@ def find_chapter26_columns(frame: pd.DataFrame) -> dict[str, str]:
 def parse_chapter26_annual_panel(tables: list[pd.DataFrame]) -> pd.DataFrame:
     """Select and normalize the Shiller Chapter 26 annual basic-data table."""
     errors: list[str] = []
-    for table in tables:
+    for source_table in tables:
+        table = source_table.copy()
+        if all(isinstance(column, int) for column in table.columns) and not table.empty:
+            # The mirrored HTML table uses <td> for its header row, so read_html
+            # initially assigns integer column labels. Promote that first row.
+            candidate_headers = [str(value).strip() for value in table.iloc[0].tolist()]
+            if any("year" in normalize_column_name(value) for value in candidate_headers):
+                table.columns = candidate_headers
+                table = table.iloc[1:].reset_index(drop=True)
         try:
             columns = find_chapter26_columns(table)
         except ValueError as exc:
