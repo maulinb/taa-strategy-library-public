@@ -185,9 +185,7 @@ def link_compustat_to_crsp(
     accepted_primaries = {str(value).strip() for value in link_config["accepted_linkprim"]}
     links["linktype"] = links["linktype"].astype("string").str.strip()
     links["linkprim"] = links["linkprim"].astype("string").str.strip()
-    links = links.loc[
-        links["linktype"].isin(accepted_types) & links["linkprim"].isin(accepted_primaries)
-    ].copy()
+    links = links.loc[links["linktype"].isin(accepted_types) & links["linkprim"].isin(accepted_primaries)].copy()
     if links.empty:
         raise ValueError("CCM link filters leave no accepted link rows")
 
@@ -334,12 +332,8 @@ def load_hhz_wrds_bundle(bundle_dir: str | Path) -> dict:
     delistings["delisting_date"] = _parse_dates(delistings, delist_date_field)
     if delistings["permno"].isna().any() or delistings[delist_code_field].isna().any():
         raise ValueError("delisting status requires PERMNO and a non-missing delisting code")
-    delistings = delistings.loc[
-        delistings["delisting_date"] <= PAPER_SAMPLE_END
-    ].copy()
-    delistings["delisting_month"] = (
-        delistings["delisting_date"].dt.to_period("M").dt.to_timestamp("M")
-    )
+    delistings = delistings.loc[delistings["delisting_date"] <= PAPER_SAMPLE_END].copy()
+    delistings["delisting_month"] = delistings["delisting_date"].dt.to_period("M").dt.to_timestamp("M")
     if delistings.duplicated(["permno", "delisting_month"]).any():
         raise ValueError("delisting status has duplicate PERMNO/month events")
 
@@ -351,20 +345,19 @@ def load_hhz_wrds_bundle(bundle_dir: str | Path) -> dict:
             raise ValueError(f"delisting event for PERMNO {permno} lacks a monthly CRSP row")
         if not pd.notna(monthly_returns.at[event_month, permno]):
             raise ValueError(f"delisting event for PERMNO {permno} lacks a valid RET/DLRET total return")
-        if (
-            (daily["permno"] == permno) & (daily["date"] > event_date)
-        ).any():
+        if ((daily["permno"] == permno) & (daily["date"] > event_date)).any():
             raise ValueError(f"daily CRSP prices continue after PERMNO {permno} delisting")
         monthly_after = monthly.loc[
-            (monthly["permno"] == permno)
-            & (monthly["date"].dt.to_period("M") > event_month.to_period("M"))
+            (monthly["permno"] == permno) & (monthly["date"].dt.to_period("M") > event_month.to_period("M"))
         ]
         if not monthly_after.empty:
             raise ValueError(f"monthly CRSP returns continue after PERMNO {permno} delisting")
 
-    delisting_events = delistings[
-        ["permno", "delisting_month", delist_code_field]
-    ].rename(columns={delist_code_field: "dlstcd"}).reset_index(drop=True)
+    delisting_events = (
+        delistings[["permno", "delisting_month", delist_code_field]]
+        .rename(columns={delist_code_field: "dlstcd"})
+        .reset_index(drop=True)
+    )
     return {
         "daily_prices": daily_prices,
         "monthly_returns": monthly_returns,
