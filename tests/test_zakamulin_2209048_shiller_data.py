@@ -122,3 +122,15 @@ def test_chapter26_parser_promotes_html_td_header_row():
     assert len(panel) == 101
     assert panel["Year"].iloc[0] == 1871
     assert panel["Price_January"].iloc[-1] == 200.0
+
+
+def test_chapter26_parser_uses_documented_positions_for_headerless_data_table():
+    rows = []
+    for year in range(1871, 1972):
+        offset = year - 1871
+        rows.append([year, 100.0 + offset, 4.0, 5.0, 3.0, 50.0 + offset, 60.0, 70.0, 80.0, 90.0])
+    panel = parse_chapter26_annual_panel([pd.DataFrame(rows)])
+    assert len(panel) == 101
+    assert panel.loc[0, "Price_January"] == 100.0
+    assert panel.loc[0, "Dividend_Annual"] == 4.0
+    assert panel.loc[0, "PPI_January"] == 50.0
