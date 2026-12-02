@@ -91,3 +91,19 @@ def test_dsm_mixing_coefficients_reject_values_outside_paper_bounds():
         _dsm_weights_from_mixing(-0.01, 0.5)
     with pytest.raises(ValueError, match=r"\[0, 1\]"):
         _dsm_weights_from_mixing(0.5, 1.01)
+
+
+def test_market_regime_zero_boundary_is_nonpositive_bear():
+    index = pd.date_range("2000-01-31", periods=12, freq="ME")
+    # Eleven +1% months and one -11% month produce an exact zero arithmetic sum.
+    excess = pd.Series([0.01] * 11 + [-0.11], index=index)
+    assert np.isclose(excess.sum(), 0.0)
+    assert market_regimes(excess, n_regimes=2).iloc[-1] == 1.0
+    assert market_regimes(excess, n_regimes=4).iloc[-1] == 2.0
+
+
+def test_four_state_zero_fast_return_is_negative_fast_signal():
+    index = pd.date_range("2000-01-31", periods=12, freq="ME")
+    excess = pd.Series([0.02] * 11 + [0.0], index=index)
+    # Positive slow momentum with a zero (non-positive) final month is Correction.
+    assert market_regimes(excess, n_regimes=4).iloc[-1] == 1.0
