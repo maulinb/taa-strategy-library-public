@@ -44,3 +44,7 @@ def test_moment_summary_reports_pearson_kurtosis():
     assert summary["n"] == 6
     assert np.isclose(summary["std_pct"], returns.std(ddof=1) * 100.0)
     assert np.isclose(summary["kurtosis"], returns.kurt() + 3.0)
+
+
+def test_nominal_total_return_price_is_not_accepted_as_real_series():
+    assert find_real_total_return_column(["Date", "Total Return Price", "Real Price"]) is None
