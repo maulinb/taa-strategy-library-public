@@ -75,7 +75,8 @@ def _make_bundle(root):
                     "ceq": 100.0,
                     "at": 200.0,
                     "lt": 100.0,
-                    "gp": 50.0,
+                    "revt": 150.0,
+                    "cogs": 100.0,
                     "xsga": 10.0,
                     "xint": 2.0,
                     "capx": 5.0,
@@ -128,6 +129,7 @@ def _make_bundle(root):
             "file": "annual.csv",
             "sha256": _write_csv(root, "annual.csv", annual),
             "availability_date_field": "accepted_date",
+            "gross_profit_formula": "revt - cogs",
         },
         "ccm_links": {
             "file": "links.csv",
@@ -145,6 +147,8 @@ def _make_bundle(root):
             "sha256": _write_csv(root, "delistings.csv", delistings),
             "delist_date_field": "dlstdt",
             "delist_code_field": "dlstcd",
+            "cash_policy": "delisting_month_total_return_then_cash_from_next_month",
+            "cash_policy_status": "explicit reconstruction convention; not specified in the SSRN draft",
         },
     }
     (root / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
@@ -175,6 +179,10 @@ def test_bundle_loader_validates_provenance_warmup_and_exact_sample(tmp_path):
     assert bundle["daily_prices"].index[bundle["daily_prices"].index < PAPER_SAMPLE_START].size >= 200
     assert len(bundle["monthly_returns"].index[bundle["monthly_returns"].index < bundle["sample_months"][0]]) >= 60
     assert set(bundle["annual_fundamentals"]["permno"]) == {"100", "200"}
+    assert np.allclose(bundle["annual_fundamentals"]["gp"], 50.0)
+    assert not bundle["december_market_equity"].empty
+    assert not bundle["june_prices"].empty
+    assert not bundle["monthly_crsp"].empty
     assert bundle["delisting_events"].loc[0, "permno"] == "100"
     assert bundle["delisting_events"].loc[0, "delisting_month"] == pd.Timestamp("2000-08-31")
 
