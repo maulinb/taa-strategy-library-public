@@ -29,7 +29,20 @@ def parse_shiller_monthly_frame(raw: pd.DataFrame) -> pd.DataFrame:
     if date_column is None or "P" not in frame.columns or "D" not in frame.columns:
         raise ValueError("Shiller workbook must contain Date, P, and D columns.")
     optional = [column for column in ("CPI", "Rate") if column in frame.columns]
+    # Preserve Shiller's published, already real and dividend-reinvested index
+    # when the official workbook provides it. The CSV mirror has no such field.
+    real_total_return = next(
+        (
+            column
+            for column in frame.columns
+            if "".join(character for character in column.lower() if character.isalnum())
+            == "realtotalreturnprice"
+        ),
+        None,
+    )
     columns = ["P", "D", *optional]
+    if real_total_return is not None:
+        columns.append(real_total_return)
 
     rows: list[tuple[object, ...]] = []
     for _, row in frame.iterrows():
