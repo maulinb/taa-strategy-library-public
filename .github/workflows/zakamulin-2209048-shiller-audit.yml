@@ -25,19 +25,19 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install focused data dependencies
-        run: python -m pip install --disable-pip-version-check numpy pandas pyarrow pytest requests xlrd
+        run: python -m pip install --disable-pip-version-check numpy pandas pyarrow pytest requests xlrd lxml
       - name: Compile source audit
         run: python -m py_compile research/sandbox/audit_zakamulin_2209048_shiller_data.py
       - name: Run focused data-contract tests
         run: python -m pytest -q tests/test_zakamulin_2209048_shiller_data.py
       - name: Test official Shiller parser retains real total-return field
         run: python -m pytest -q tests/test_pull_shiller_sp500_price_monthly.py
-      - name: Inspect cached Shiller total-return source and paper moments
+      - name: Audit Chapter 26 annual series and paper moments
         run: python research/sandbox/audit_zakamulin_2209048_shiller_data.py
       - name: Upload source audit and annual returns when available
         uses: actions/upload-artifact@v4
         with:
           name: zakamulin-2209048-shiller-source-audit
-          path: research/sandbox/results/zakamulin_2209048_shiller_data_*
+          path: research/sandbox/results/zakamulin_2209048_*
           if-no-files-found: error
           retention-days: 90
