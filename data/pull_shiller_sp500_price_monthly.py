@@ -140,7 +140,11 @@ def _read_official_shiller_workbook(url: str, headers: dict[str, str]) -> pd.Dat
             f"(url={response.url!r}, content_type={response.headers.get('Content-Type')!r}, "
             f"bytes={len(response.content)}, prefix={prefix!r})."
         ) from exc
-    return parse_shiller_monthly_frame(raw)
+    parsed = parse_shiller_monthly_frame(raw)
+    if "Real Total Return Price" not in parsed.columns:
+        print(f"Official Shiller Data sheet raw columns: {list(raw.columns)!r}")
+        print(f"Official Shiller parsed columns: {list(parsed.columns)!r}")
+    return parsed
 
 
 def fetch_shiller_monthly() -> pd.DataFrame:
