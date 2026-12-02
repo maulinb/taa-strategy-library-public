@@ -274,4 +274,3 @@ def test_bm_and_op_exclude_missing_or_nonpositive_book_equity():
     assert pd.isna(result.loc[2, "op"])
     assert pd.isna(result.loc[3, "bm"])
     assert pd.isna(result.loc[3, "op"])
-
