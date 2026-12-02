@@ -534,7 +534,9 @@ def simulate_anomaly_legs(
             raise ValueError("delisting events contain duplicate PERMNO/month rows")
         for row in events.itertuples(index=False):
             delisting_lookup.setdefault(str(row.permno), set()).add(pd.Timestamp(row.delisting_month))
-        for event_months in delisting_lookup.values():
+        for name, event_months in delisting_lookup.items():
+            if name not in stocks.columns:
+                raise ValueError(f"monthly stock-return panel missing delisted PERMNO {name}")
             for event_month in event_months:
                 if event_month >= months[0] and event_month not in months:
                     raise ValueError(f"delisting month {event_month:%Y-%m} is absent from monthly returns")
