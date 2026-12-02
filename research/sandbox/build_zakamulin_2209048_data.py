@@ -144,7 +144,13 @@ def run_builder() -> tuple[pd.DataFrame, dict[str, object]]:
     metadata = {
         "paper": "Zakamulin (2015), SSRN 2209048",
         "annual_return_source": annual_metadata,
+        "annual_return_definition": "log1p(Shiller Chapter 26 Data worksheet Return field)",
         "predictor_source": monthly_metadata,
+        "predictor_definitions": {
+            "log_pe10": "natural log of Shiller CAPE",
+            "log_pd": "natural log of January price divided by annualized dividend",
+            "log_lty": "natural log of Shiller long-term government bond yield (GS10)",
+        },
         "annual_rows": int(len(panel)),
         "year_start": int(panel.index.min()),
         "year_end": int(panel.index.max()),
