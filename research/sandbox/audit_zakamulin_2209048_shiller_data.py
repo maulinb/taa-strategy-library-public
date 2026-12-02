@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Audit the Shiller source series required by Zakamulin (2015), SSRN 2209048.
+"""Audit the annual Shiller return series required by Zakamulin (2015), SSRN 2209048.
 
-This is a data-provenance gate, not a strategy approximation. The paper uses
-annual log real dividend-adjusted S&P Composite returns. We only accept the
-official Shiller Real Total Return Price field; a price-only index or a
-reconstructed dividend series is not silently substituted.
+This is a data-provenance gate, not a strategy approximation. The paper points
+to Shiller's Chapter 26 annual workbook. Use its published simple real Return
+field and convert it to log returns; do not substitute the newer monthly total-
+return-price index or a reconstructed price/dividend series.
 """
 from __future__ import annotations
 
