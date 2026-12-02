@@ -109,3 +109,17 @@ The latest paper-faithful U.S. workflow [46789542433](https://github.com/maulinb
 ### SSRN 2209048 — next distinct paper
 
 Full text reviewed; no existing exact implementation found. It is a long-horizon annual forecasting/allocation model, not a monthly signal. Before code, verify the cached Shiller parquet contains the official real dividend-adjusted total-return price series and reproduce the paper's annual 1871–2011 return moments. The next implementation gate is recorded in research/hunts/zakamulin_45_paper_review_tracker_20261128.md; do not substitute price-only SPY or tune to reported moments if the source series is unavailable.
+
+
+## 2026-12-02 continuation — SSRN 2209048 annual source and forecast validation
+
+The paper-specific workflow [46797819512](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46797819512) completed successfully. It passed compilation, all 31 focused tests, the official annual Shiller panel build, 10,000-permutation recursive OOS forecasts, and artifact upload.
+
+- The annual Chapter 26 `Return` field (official `Data` worksheet, column 15) yields 141 annual log real total returns from 1871–2011 and reproduces all Table 1 moments to rounding. This supersedes the earlier monthly real-total-return-index source audit and the incorrect PPI-construction hypothesis recorded in the initial spec.
+- Recursive forecast output: 77 OOS origins, 847 horizon-selection rows, and 480 stratified AC1/VR rows. Selected k counts: 10 (13), 12 (29), 13 (8), 14 (12), 15 (15). Long-horizon AC1 p-values at k=15–17 are significant in the full and post-1926 samples across 1–5 bins, but not in 1871–1956.
+- Table 5 ratios are close for MR and LTY but not PE10/PD. Full-period current vs paper: MR 1.3526 vs 1.35; PE10 1.5039 vs 1.44; PD 1.1250 vs 1.33; LTY 0.4678 vs 0.44. The first and second subperiods show the same pattern: do not tune to the paper; audit predictor vintage/timing.
+- Remaining: implement all four horizon-sequence bootstrap methods and conservative 10,000-replication p-values; resolve PE10/PD predictor definitions; identify the historical-mean volatility estimator and implement q=1/q=15 Table 6 allocation. Until then this is a partial forecast-model implementation, not a complete investable strategy.
+
+### Next unimplemented paper — Zhou et al. (2020), SSRN 2624650
+
+The primary PDF is already present at `docs/literature/ssrn-2624650.pdf`; the inventory records no dedicated implementation. Extract and read the PDF, transcribe the dynamic anomaly-portfolio rebalancing rule, verify exact French anomaly datasets and point-in-time timing, and compare with existing static anomaly and rebalancing modules before coding. Do not begin from the inventory summary alone.
