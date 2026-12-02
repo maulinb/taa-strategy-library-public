@@ -29,6 +29,8 @@ class TestBestFolioWeirdPortfolio(unittest.TestCase):
         algo = LazyPortfolioAlgo({"IJS": 0.20, "SCZ": 0.20, "VNQ": 0.10,
                                   "VNQI": 0.10, "TLT": 0.20, "GLDM": 0.20},
                                  rebalance_period=252)
+        # Direct step() calls must mirror Algo.run() initialization.
+        algo.init_step(None)
         last = portfolios["Weird Portfolio (Value Stock Geek)"]["weights"]
         import pandas as pd
 
