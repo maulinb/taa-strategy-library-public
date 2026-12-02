@@ -15,16 +15,15 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-
 ANOMALIES: dict[str, bool] = {
-    "BM": True,   # high book-to-market is long
-    "GP": True,   # high gross profitability is long
-    "OP": True,   # high operating profitability is long
+    "BM": True,  # high book-to-market is long
+    "GP": True,  # high gross profitability is long
+    "OP": True,  # high operating profitability is long
     "AG": False,  # low asset growth is long
     "IK": False,  # low investment growth is long
     "NS": False,  # low net stock issue is long
     "AC": False,  # low accrual is long
-    "NOA": False, # low net operating assets is long
+    "NOA": False,  # low net operating assets is long
 }
 
 CHARACTERISTIC_COLUMNS = {
@@ -106,11 +105,7 @@ def build_monthly_total_return_panel(
         both = frame["ret"].notna() & frame["dlret"].notna()
         only_dlret = frame["ret"].isna() & frame["dlret"].notna()
         frame["total_ret"] = frame["ret"]
-        frame.loc[both, "total_ret"] = (
-            (1.0 + frame.loc[both, "ret"])
-            * (1.0 + frame.loc[both, "dlret"])
-            - 1.0
-        )
+        frame.loc[both, "total_ret"] = (1.0 + frame.loc[both, "ret"]) * (1.0 + frame.loc[both, "dlret"]) - 1.0
         frame.loc[only_dlret, "total_ret"] = frame.loc[only_dlret, "dlret"]
     else:
         frame["total_ret"] = frame["ret"]
@@ -183,8 +178,7 @@ def compute_annual_characteristics(
     )
     if available_column is None:
         raise ValueError(
-            "annual fundamentals require accepted_date/available_date; "
-            "no publication-time proxy is silently assumed"
+            "annual fundamentals require accepted_date/available_date; no publication-time proxy is silently assumed"
         )
     frame["datadate"] = pd.to_datetime(frame["datadate"], errors="coerce")
     frame["available_date"] = pd.to_datetime(frame[available_column], errors="coerce")
@@ -208,8 +202,22 @@ def compute_annual_characteristics(
         if column not in frame:
             frame[column] = 0.0
     for column in (
-        "seq", "ceq", "at", "lt", "gp", "xsga", "xint", "capx",
-        "csho", "ajex", "act", "che", "lct", "pstk", "pstkl", "pstkrv",
+        "seq",
+        "ceq",
+        "at",
+        "lt",
+        "gp",
+        "xsga",
+        "xint",
+        "capx",
+        "csho",
+        "ajex",
+        "act",
+        "che",
+        "lct",
+        "pstk",
+        "pstkl",
+        "pstkrv",
     ):
         if column not in frame:
             frame[column] = np.nan
@@ -222,25 +230,31 @@ def compute_annual_characteristics(
     for formation_year in formation_years:
         asof = pd.Timestamp(year=formation_year, month=6, day=30)
         current = frame.loc[
-            (frame["calendar_year"] == formation_year - 1)
-            & (frame["available_date"] <= asof)
+            (frame["calendar_year"] == formation_year - 1) & (frame["available_date"] <= asof)
         ].sort_values(["permno", "available_date", "datadate"])
         prior = frame.loc[
-            (frame["calendar_year"] == formation_year - 2)
-            & (frame["available_date"] <= asof)
+            (frame["calendar_year"] == formation_year - 2) & (frame["available_date"] <= asof)
         ].sort_values(["permno", "available_date", "datadate"])
         current = current.drop_duplicates("permno", keep="last")
         prior = prior.drop_duplicates("permno", keep="last")
         if current.empty:
             continue
         keep_fields = [
-            "permno", "at", "capx", "csho", "ajex", "act", "che", "lct",
-            "dlc", "dltt", "mib", "ceq",
+            "permno",
+            "at",
+            "capx",
+            "csho",
+            "ajex",
+            "act",
+            "che",
+            "lct",
+            "dlc",
+            "dltt",
+            "mib",
+            "ceq",
         ]
         prior_fields = prior[["permno", *keep_fields[1:]]].copy()
-        prior_fields = prior_fields.rename(
-            columns={column: f"{column}_prior" for column in keep_fields[1:]}
-        )
+        prior_fields = prior_fields.rename(columns={column: f"{column}_prior" for column in keep_fields[1:]})
         pair = current.merge(prior_fields, on="permno", how="left", validate="one_to_one")
         pair = pair.merge(
             dec.loc[dec["formation_year"] == formation_year, ["permno", "market_equity"]],
@@ -254,10 +268,7 @@ def compute_annual_characteristics(
             valid_book_equity & (pair["market_equity"] > 0)
         )
         pair["gp"] = pair["gp"] / pair["at"]
-        pair["op"] = (
-            (pair["gp"] * pair["at"] - pair["xsga"].fillna(0.0) - pair["xint"].fillna(0.0))
-            / pair["book_equity"]
-        ).where(valid_book_equity)
+        pair["op"] = ((pair["gp"] * pair["at"] - pair["xsga"].fillna(0.0) - pair["xint"].fillna(0.0)) / pair["book_equity"]).where(valid_book_equity)
 
         pair["ag"] = pair["at"] / pair["at_prior"].where(pair["at_prior"] > 0) - 1.0
         pair["ik"] = pair["capx"] / pair["capx_prior"].where(pair["capx_prior"] > 0) - 1.0
@@ -266,9 +277,7 @@ def compute_annual_characteristics(
         pair["ns"] = shares / shares_prior.where(shares_prior > 0) - 1.0
 
         owc = pair["act"] - pair["che"] - (pair["lct"] - pair["dlc"])
-        owc_prior = (
-            pair["act_prior"] - pair["che_prior"] - (pair["lct_prior"] - pair["dlc_prior"])
-        )
+        owc_prior = pair["act_prior"] - pair["che_prior"] - (pair["lct_prior"] - pair["dlc_prior"])
         owc_per_share = owc / shares
         owc_prior_per_share = owc_prior / shares_prior
         book_equity_per_share = pair["book_equity"] / shares
@@ -279,20 +288,26 @@ def compute_annual_characteristics(
 
         preferred = _first_available(pair, ("pstkrv", "pstkl", "pstk")).fillna(0.0)
         operating_assets = pair["at"] - pair["che"]
-        operating_liabilities = (
-            pair["at"] - pair["dlc"] - pair["dltt"] - pair["mib"]
-            - preferred - pair["ceq"]
-        )
-        pair["noa"] = (
-            (operating_assets - operating_liabilities)
-            / pair["at_prior"].where(pair["at_prior"] > 0)
-        )
+        operating_liabilities = pair["at"] - pair["dlc"] - pair["dltt"] - pair["mib"] - preferred - pair["ceq"]
+        pair["noa"] = (operating_assets - operating_liabilities) / pair["at_prior"].where(pair["at_prior"] > 0)
         pair["formation_year"] = formation_year
         results.append(
-            pair[[
-                "formation_year", "permno", "book_equity", "market_equity",
-                "bm", "gp", "op", "ag", "ik", "ns", "ac", "noa",
-            ]]
+            pair[
+                [
+                    "formation_year",
+                    "permno",
+                    "book_equity",
+                    "market_equity",
+                    "bm",
+                    "gp",
+                    "op",
+                    "ag",
+                    "ik",
+                    "ns",
+                    "ac",
+                    "noa",
+                ]
+            ]
         )
     if not results:
         raise ValueError("no annual characteristics could be built for any June formation")
@@ -348,7 +363,8 @@ def form_decile_membership(
                     group[column].rank(method="first"),
                     q=n_deciles,
                     labels=False,
-                ).astype(int) + 1
+                ).astype(int)
+                + 1
             )
             long_decile = n_deciles if long_high else 1
             short_decile = 1 if long_high else n_deciles
@@ -360,16 +376,26 @@ def form_decile_membership(
                 side["leg"] = leg
                 side["weight_at_formation"] = 1.0 / len(side)
                 outputs.append(
-                    side[[
-                        "formation_year", "permno", "anomaly", "leg", "decile",
-                        "weight_at_formation", column, "june_price",
-                    ]].rename(columns={column: "characteristic"})
+                    side[
+                        [
+                            "formation_year",
+                            "permno",
+                            "anomaly",
+                            "leg",
+                            "decile",
+                            "weight_at_formation",
+                            column,
+                            "june_price",
+                        ]
+                    ].rename(columns={column: "characteristic"})
                 )
     if not outputs:
         raise ValueError("no anomaly memberships were formed")
-    return pd.concat(outputs, ignore_index=True).sort_values(
-        ["formation_year", "anomaly", "leg", "permno"]
-    ).reset_index(drop=True)
+    return (
+        pd.concat(outputs, ignore_index=True)
+        .sort_values(["formation_year", "anomaly", "leg", "permno"])
+        .reset_index(drop=True)
+    )
 
 
 def moving_average_signal(
@@ -509,26 +535,18 @@ def simulate_anomaly_legs(
         if events.duplicated(["permno", "delisting_month"]).any():
             raise ValueError("delisting events contain duplicate PERMNO/month rows")
         for row in events.itertuples(index=False):
-            delisting_lookup.setdefault(str(row.permno), set()).add(
-                pd.Timestamp(row.delisting_month)
-            )
+            delisting_lookup.setdefault(str(row.permno), set()).add(pd.Timestamp(row.delisting_month))
         for event_months in delisting_lookup.values():
             for event_month in event_months:
                 if event_month >= months[0] and event_month not in months:
-                    raise ValueError(
-                        f"delisting month {event_month:%Y-%m} is absent from monthly returns"
-                    )
+                    raise ValueError(f"delisting month {event_month:%Y-%m} is absent from monthly returns")
                 if event_month > months[-1]:
-                    raise ValueError(
-                        f"delisting month {event_month:%Y-%m} is after the return sample"
-                    )
+                    raise ValueError(f"delisting month {event_month:%Y-%m} is after the return sample")
     results: dict[str, pd.Series] = {}
 
     for anomaly in sorted(membership["anomaly"].unique()):
         for leg in ("long", "short"):
-            side = membership.loc[
-                (membership["anomaly"] == anomaly) & (membership["leg"] == leg)
-            ]
+            side = membership.loc[(membership["anomaly"] == anomaly) & (membership["leg"] == leg)]
             if side.empty:
                 raise ValueError(f"{anomaly} has no {leg} membership")
             values: dict[str, float] = {}
@@ -545,13 +563,9 @@ def simulate_anomaly_legs(
                     new_members = side.loc[side["formation_year"] == formation_year, "permno"]
                     names = [str(value) for value in new_members]
                     if set(names).intersection(delisted):
-                        raise ValueError(
-                            f"{anomaly} {leg} formation {formation_year} includes a delisted PERMNO"
-                        )
+                        raise ValueError(f"{anomaly} {leg} formation {formation_year} includes a delisted PERMNO")
                     if not names:
-                        raise ValueError(
-                            f"{anomaly} {leg} has no membership for formation {formation_year}"
-                        )
+                        raise ValueError(f"{anomaly} {leg} has no membership for formation {formation_year}")
                     wealth = sum(values.values()) + cash if values or cash else 1.0
                     values = {name: wealth / len(names) for name in names}
                     cash = 0.0
@@ -566,9 +580,7 @@ def simulate_anomaly_legs(
                         raise ValueError(f"monthly stock-return panel missing PERMNO {name}")
                     ret = stocks.at[month, name]
                     if not np.isfinite(ret) or ret < -1.0:
-                        raise ValueError(
-                            f"missing/invalid held-stock return for {name} in {month:%Y-%m}"
-                        )
+                        raise ValueError(f"missing/invalid held-stock return for {name} in {month:%Y-%m}")
                     values[name] *= 1.0 + float(ret)
                 cash_return = rf.get(month, np.nan)
                 if cash > 0:
@@ -591,16 +603,13 @@ def simulate_anomaly_legs(
                 if sig is not None and month.month != 6 and month in sig.index:
                     for name in list(values):
                         value = sig.at[month, name] if name in sig.columns else np.nan
-                        exit_position = (
-                            np.isfinite(value)
-                            and ((leg == "long" and value < 0) or (leg == "short" and value > 0))
+                        exit_position = np.isfinite(value) and (
+                            (leg == "long" and value < 0) or (leg == "short" and value > 0)
                         )
                         if exit_position:
                             cash += values.pop(name)
             results[f"{anomaly}_{leg}"] = pd.Series(side_returns, index=months)
-        results[f"{anomaly}_spread"] = (
-            results[f"{anomaly}_long"] - results[f"{anomaly}_short"]
-        )
+        results[f"{anomaly}_spread"] = results[f"{anomaly}_long"] - results[f"{anomaly}_short"]
     return pd.DataFrame(results, index=months)
 
 
