@@ -41,7 +41,7 @@ def test_csv_mirror_remains_price_only_and_does_not_claim_real_total_return():
     content = (
         "Date,SP500,Dividend,Consumer Price Index,Long Interest Rate\n"
         "1871-01-01,4.44,0.26,12.46,5.32\n"
-        "1871-02-01,4.50,0.26,12.84,5.32\n"
+        "2015-01-01,2028.18,42.12,234.75,2.00\n"
     ).encode()
     parsed = parse_shiller_csv_mirror(content)
     assert "Real Total Return Price" not in parsed.columns
