@@ -123,6 +123,40 @@ def build_monthly_total_return_panel(
     return panel.sort_index()
 
 
+def build_formation_price_panels(
+    monthly_crsp: pd.DataFrame,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Return December market equity and June absolute prices by formation year.
+
+    monthly_crsp must contain PERMNO, date, PRC and SHROUT.  CRSP PRC is
+    converted to absolute price; market equity uses the December price times
+    SHROUT (whose scale cancels in book-to-market ratios).
+    """
+    required = {"permno", "date", "prc", "shrout"}
+    missing = sorted(required.difference(monthly_crsp.columns))
+    if missing:
+        raise ValueError(f"monthly CRSP input missing columns: {missing}")
+    frame = monthly_crsp[["permno", "date", "prc", "shrout"]].copy()
+    frame["date"] = pd.to_datetime(frame["date"], errors="coerce")
+    frame["prc"] = pd.to_numeric(frame["prc"], errors="coerce").abs()
+    frame["shrout"] = pd.to_numeric(frame["shrout"], errors="coerce")
+    if frame["date"].isna().any():
+        raise ValueError("monthly CRSP price input contains invalid dates")
+    frame["month"] = frame["date"].dt.month
+    frame["year"] = frame["date"].dt.year
+    if frame.duplicated(["permno", "year", "month"]).any():
+        raise ValueError("monthly CRSP price input has duplicate PERMNO/month rows")
+    december = frame.loc[frame["month"] == 12].copy()
+    december["formation_year"] = december["year"] + 1
+    december["market_equity"] = december["prc"] * december["shrout"]
+    june = frame.loc[frame["month"] == 6].copy()
+    june["formation_year"] = june["year"]
+    december_panel = december[["formation_year", "permno", "market_equity"]]
+    june_panel = june[["formation_year", "permno", "june_price"]].copy()
+    june_panel["june_price"] = june["prc"].values
+    return december_panel.reset_index(drop=True), june_panel.reset_index(drop=True)
+
+
 def compute_annual_characteristics(
     annual_fundamentals: pd.DataFrame,
     december_market_equity: pd.DataFrame,
@@ -504,9 +538,9 @@ def simulate_anomaly_legs(
                         if exit_position:
                             cash += values.pop(name)
             results[f"{anomaly}_{leg}"] = pd.Series(side_returns, index=months)
-            results[f"{anomaly}_spread"] = (
-                results[f"{anomaly}_long"] - results[f"{anomaly}_short"]
-            )
+        results[f"{anomaly}_spread"] = (
+            results[f"{anomaly}_long"] - results[f"{anomaly}_short"]
+        )
     return pd.DataFrame(results, index=months)
 
 
