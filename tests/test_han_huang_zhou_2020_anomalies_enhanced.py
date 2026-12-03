@@ -68,7 +68,7 @@ def test_crsp_formation_snapshots_use_december_market_cap_and_june_absolute_pric
 def test_annual_characteristics_use_only_statements_available_by_june():
     rows = []
     for permno in range(1, 11):
-        for year in (1999, 2000):
+        for year in (2000, 2001):
             current = year == 2000
             rows.append(
                 {
@@ -99,7 +99,7 @@ def test_annual_characteristics_use_only_statements_available_by_june():
     annual = pd.DataFrame(rows)
     dec = pd.DataFrame(
         {
-            "formation_year": 2001,
+            "formation_year": 2002,
             "permno": range(1, 11),
             "market_equity": [10000.0 + i for i in range(1, 11)],
         }
@@ -117,7 +117,7 @@ def test_annual_characteristics_use_only_statements_available_by_june():
     assert np.isclose(row["noa"], 105.0 / 181.0)
 
     late = annual.copy()
-    late.loc[late["datadate"] == "2000-12-31", "accepted_date"] = "2001-07-01"
+    late.loc[late["datadate"] == "2001-12-31", "accepted_date"] = "2002-07-01"
     blocked = compute_annual_characteristics(late, dec)
     assert blocked.empty or blocked["formation_year"].ne(2001).all()
 
