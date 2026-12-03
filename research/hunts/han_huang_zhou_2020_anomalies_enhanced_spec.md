@@ -68,3 +68,13 @@ The current engine consumes pre-linked PERMNO data and requires an explicit `acc
 ## 6. Exact next action
 
 **Do not run a proxy backtest.** First build a fail-closed input adapter for a verified author/WRDS export, with explicit schemas and provenance for CRSP daily/monthly data, Compustat annual data, CCM link history and delisting status. Add tests for link-date boundaries, delisting-to-cash handling, and the source's sample start/end. If no licensed or author data is available, stop at the validated pure-logic layer and keep the paper marked partial/data-blocked.
+
+
+## 7. 2026-12-02 continuation — CCM unmatched-link fail-closed correction
+
+- Re-audited the existing adapter and tests rather than creating a duplicate module. Found a real edge case in `link_compustat_to_crsp`: when a GVKEY had no candidate CCM rows and both manifest open-boundary policies were `unbounded`, the left-merge's all-NA row could satisfy the open-start/open-end predicates and be counted as a match. It could therefore return a null PERMNO despite the documented exactly-one-link guarantee.
+- Corrected the adapter to reject null or blank PERMNO after resolving link candidates. Added a regression where the annual record's GVKEY has no corresponding CCM link. Commits: `33787a0` (adapter) and `be2aeaf` (test).
+- The dedicated focused workflow exposed an unrelated formatting gate failure in the adapter's existing monthly-date filter. Ruff lint passed; Ruff format did not. Corrected formatting in `d71fab6`.
+- Focused workflow runs before the formatting correction: [46959489609](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46959489609) and [46959466599](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46959466599); both failed only at `ruff format --check`. The newest formatting-fix run must be checked before claiming tests passed.
+- The adapter remains a schema/provenance gate, not an empirical replication. Its only bundle fixture is synthetic; no licensed WRDS/CRSP/Compustat/CCM source bundle has been supplied or found in the repository. No empirical performance metrics are available and none are claimed.
+- Exact next step: inspect the latest dedicated workflow after `d71fab6`; fix any focused test failures. If it passes, record the pure-logic/data-contract layer as validated but keep SSRN 2624650 **DATA_BLOCKED** until an author/WRDS bundle with source manifest is available. Then move to the next not-yet-implemented paper in the Zhou inventory, beginning with the earliest priority entry that has a readable primary PDF and no existing implementation.
