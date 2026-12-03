@@ -230,6 +230,8 @@ def link_compustat_to_crsp(
     linked = valid.sort_values("_row_id").drop(columns="_row_id")
     linked = linked.rename(columns={"lpermno": "permno"})
     linked["permno"] = linked["permno"].astype("string").str.strip()
+    if linked["permno"].isna().any() or linked["permno"].eq("").any():
+        raise ValueError("CCM link history produced an unmatched or blank PERMNO")
     return linked.reset_index(drop=True)
 
 
