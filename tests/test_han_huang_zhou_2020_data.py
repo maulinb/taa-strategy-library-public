@@ -219,6 +219,10 @@ def test_ccm_link_dates_are_manifest_controlled_and_overlaps_fail_closed():
     with pytest.raises(ValueError, match="unmatched"):
         link_compustat_to_crsp(annual, after_start, _link_config())
 
+    absent_gvkey = annual.assign(gvkey="999999")
+    with pytest.raises(ValueError, match="unmatched|PERMNO"):
+        link_compustat_to_crsp(absent_gvkey, links, _link_config())
+
     overlapping = pd.concat([links, links.assign(lpermno="101")], ignore_index=True)
     with pytest.raises(ValueError, match="overlapping"):
         link_compustat_to_crsp(annual, overlapping, _link_config())
