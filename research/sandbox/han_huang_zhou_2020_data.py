@@ -316,9 +316,7 @@ def load_hhz_wrds_bundle(bundle_dir: str | Path) -> dict:
 
     monthly["permno"] = monthly["permno"].astype("string").str.strip()
     monthly["date"] = _parse_dates(monthly, "date")
-    monthly = monthly.loc[
-        monthly["date"].dt.to_period("M") <= PAPER_SAMPLE_END.to_period("M")
-    ].copy()
+    monthly = monthly.loc[monthly["date"].dt.to_period("M") <= PAPER_SAMPLE_END.to_period("M")].copy()
     for column in ("ret", "dlret", "prc", "shrout"):
         monthly[column] = pd.to_numeric(monthly[column], errors="coerce")
     monthly_returns = build_monthly_total_return_panel(monthly)
