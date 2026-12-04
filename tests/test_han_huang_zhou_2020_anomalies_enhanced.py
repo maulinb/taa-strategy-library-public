@@ -118,8 +118,8 @@ def test_annual_characteristics_use_only_statements_available_by_june():
 
     late = annual.copy()
     late.loc[late["datadate"] == "2001-12-31", "accepted_date"] = "2002-07-01"
-    blocked = compute_annual_characteristics(late, dec)
-    assert blocked.empty or blocked["formation_year"].ne(2001).all()
+    with pytest.raises(ValueError, match="no annual characteristics"):
+        compute_annual_characteristics(late, dec)
 
 
 def test_deciles_apply_paper_long_short_direction_and_five_dollar_filter():
