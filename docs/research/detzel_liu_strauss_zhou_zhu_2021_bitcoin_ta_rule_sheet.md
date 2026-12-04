@@ -18,7 +18,8 @@ The theoretical model has a risky asset with observable convenience yield whose 
 ## Data and unresolved parity requirements
 
 - The current repository's data/crypto_spot_cache.csv contains BTC daily closes beginning 2014-09-17, not the paper's 2010-12-06 start. It can support a clearly labeled later-period diagnostic only; it cannot reproduce the paper's full-sample or first-half results.
-- The paper's cash leg requires a documented daily risk-free return series aligned to UTC daily Bitcoin closes. Do not silently set cash to zero or forward-fill an unidentified rate.
+- The paper explicitly obtains daily risk-free rates from the Kenneth French data library. For Bitcoin weekend observations it carries forward the most recently available one-day risk-free rate. A repository candidate is data/french_rf_daily.parquet; its actual date coverage/schema still needs inspection before use. Do not silently set cash to zero or forward-fill an unidentified rate.
+- The paper's Bitcoin source is CoinDesk: from July 1, 2013 it reports an average price from large, high-volume, high-liquidity exchanges; before then it reports Mt. Gox. A generic Yahoo BTC-USD series is not source-equivalent.
 - Exact daily close timestamp, source/vintage and treatment of missing calendar days must be checked against the paper's original Bitcoin data. No synthetic extension before 2014 is permitted.
 - The paper also tests small/young/low-analyst portfolios and NASDAQ dot-com windows. Those require point-in-time CRSP/Compustat/analyst coverage data and are not interchangeable with French decile proxies.
 
