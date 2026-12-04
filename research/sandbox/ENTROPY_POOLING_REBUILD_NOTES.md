@@ -46,7 +46,7 @@ Full parametric copula fitting and marginal/joint-distribution fitting are not i
 
 `ep_prior` is the no-view control. `ep_mom` is an illustrative researcher-specified cross-sectional 12-minus-1 momentum view; Meucci does not prescribe momentum. The paper does not prescribe max-Sharpe ETF allocation. These are separable research choices.
 
-The strategy inherits repository `Algo.run()`. Its `weights()` override writes the close-t decision into B[t], so the repository `AlgoResult.B.shift(1)` return path applies the target on the next trading session. A dedicated integration test checks the next-session return explicitly.
+The strategy inherits repository `Algo.run()`. Its `weights()` override writes the close-t decision into B[t], so the repository `AlgoResult.B.shift(1)` return path applies the target on the next trading session. Between scheduled month-end decisions, B[t] stores actual post-close holdings after close-to-close price drift rather than repeating a static target and inadvertently rebalancing daily. At a rebalance, the new target uses history through that close and takes effect on the next session. Dedicated tests cover next-session execution, portfolio drift, and turnover excluding passive drift.
 
 ## Validation
 
@@ -58,8 +58,10 @@ The strategy inherits repository `Algo.run()`. Its `weights()` override writes t
 
 ## Remaining work
 
-1. Review monthly diagnostics for posterior concentration, view activation, and any infeasible-view months.
-2. Review the mean-CVaR risk-aversion frontier and interpret the new COVID selloff and 2022 inflation/rates-shock attribution output.
-3. Gaussian-prior convergence is covered for both mean and covariance views. Deterministic 10,000- and 50,000-scenario covariance-view tests compare the discrete dual solution with Meucci's analytical Gaussian covariance update.
-4. Numerical stress covers 60, 250, 1,000, and 5,000 scenarios, near-collinear view features, posterior normalization, view violations, runtime, and explicit rejection of an infeasible view. Broader dimensions and more pathological conditioning remain future extensions, not blockers for this research sign-off.
-5. Default all strategy evaluation to zero transaction costs unless explicitly requested otherwise; use `--include-cost-sensitivity` for the optional 10-bp stress test. Only consider promotion if view improvements persist out of sample and under separately reported cost assumptions. No claim is made that entropy pooling itself predicts returns or protects against crashes.
+- The core six-ETF historical comparison has been rerun with drift-aware monthly holdings, realized-trade turnover, and zero-cost base assumptions. Corrected metrics and caveats are in `research/sandbox/results/entropy_pooling_backtest.md`.
+- Gaussian-prior convergence is covered for both mean and covariance views, including deterministic 10,000- and 50,000-scenario covariance-view tests.
+- Numerical stress checks cover 60, 250, 1,000, and 5,000 scenarios with near-collinear views, posterior normalization, view violations, runtime, and explicit infeasibility rejection.
+- The multi-universe walk-forward runner evaluates 6-, 13-, and 17-ETF samples over four chronological folds against daily and monthly equal-weight controls. The drift-aware run and focused tests passed; summarized results are in `research/sandbox/results/entropy_pooling_robustness.md`, and machine-readable CSVs are retained as workflow artifacts.
+- Keep the strategy in research/sandbox. Do not promote the illustrative momentum view or claim general crash protection unless improvements persist out of sample across universes and separately reported transaction-cost assumptions.
+
+All base-case evaluations use zero transaction costs unless explicitly requested otherwise. The optional 10-bp stress is separate from the base results.
