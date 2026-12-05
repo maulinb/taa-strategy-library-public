@@ -21,7 +21,7 @@ requests==2.34.2
 SciPy==1.18.1
 tqdm==4.70.1
 yfinance==1.7.0
-pyarrow==26.0.0
+pyarrow==26.0.1
 # xlrd reads Shiller's .xls for the RTRC cache (data/build_rtrc_cache.py).
 # Required for full runs — without it the prebuild crashes on a fresh clone.
 xlrd==2.0.2
