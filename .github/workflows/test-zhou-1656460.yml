@@ -87,7 +87,7 @@ jobs:
       - name: Install public predictor dependencies
         run: python -m pip install --disable-pip-version-check numpy pandas openpyxl pyarrow requests
       - name: Cache public predictor source files
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: research/sandbox/data/conditional_source_cache
           key: zhou-1656460-public-predictors-v1
