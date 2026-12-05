@@ -69,7 +69,7 @@ def test_annual_characteristics_use_only_statements_available_by_june():
     rows = []
     for permno in range(1, 11):
         for year in (2000, 2001):
-            current = year == 2000
+            current = year == 2001
             rows.append(
                 {
                     "permno": permno,
