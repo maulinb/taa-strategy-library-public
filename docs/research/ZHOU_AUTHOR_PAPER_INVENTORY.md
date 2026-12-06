@@ -164,3 +164,10 @@ The current Zakamulin SSRN 2209048 annual source/recursive forecast gate is now 
 - Audited the complete recursive `main` Git tree. No verified MOP daily futures/forward contract panel, nearest/next-nearest mapping, or roll metadata is present. Existing daily ETF, FX spot, commodity ETF and French equity datasets are not substitutes for the paper's excess-return futures/forward series.
 - Latest `main` is `df4cd4b75001856d1330909a49172f1e63c4d3a4`. General CI run `47594545549` passed all seven jobs. Code quality `47594545373`: strict changed-file Ruff and full Ruff report passed; non-blocking `prices_daily scan` failed on existing `ZweigThrust.run_daily_direct` override (`y_zweig.py:232`), not on this research change. No paper-specific test or empirical result exists.
 - **Next exact action:** obtain the licensed/author 55-instrument daily excess-return panel plus instrument/contract-roll metadata; only then implement the regression/bootstrap/TSH harness. Do not synthesize from ETF or French data. Continue the downloaded-paper inventory after recording this source-data gate.
+
+
+### 2026-12-06 — public MOP dataset availability check
+
+- AQR's official [MOP original-paper data page](https://www.aqr.com/Insights/Datasets/Time-Series-Momentum-Original-Paper-Data) exposes monthly TSMOM factor returns for 1985-01–2009-12, not the 55 instrument-level daily excess-return series or contract-roll records required by Huang et al. (2020). It is useful only as a later portfolio-factor benchmark, not as the missing regression/bootstrap input.
+- The open-access [Moskowitz, Ooi & Pedersen (2012) article](https://doi.org/10.1016/J.JFINECO.2011.11.003) confirms that daily excess returns are computed from the most liquid (typically nearest/next-nearest) futures contract and compounded into cumulative return indices. This reinforces why monthly AQR factor returns cannot reconstruct the asset-level regressions or daily volatility-scaled pooled bootstrap.
+- No data implementation was started: the public dataset does not satisfy the paper's input contract. Continue to require licensed/author instrument-level daily data and roll metadata.
