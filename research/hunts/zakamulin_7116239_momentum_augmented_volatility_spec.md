@@ -140,3 +140,14 @@ Arithmetic averages across the 21 series:
 | D-MARV | 0.493913 | 0.535174 | 16 | 17 |
 
 The nonlinear D-MARV is best on average and wins most series. MSFE selection matches the paper's 16/5 split; MAFE differs by one series (17/4), with a narrow margin on Value Hi20. All series have full OOS coverage. This is a forecasting result, not a standalone trading strategy; it does not justify a position-sizing rule without a separate economic-value test. The epsilon-squared floor remains a numerical convention and the French FIZ/CIZ data-vintage transition is disclosed.
+
+
+## 2026-12-08 — archived OOS artifact audit of MAFE discrepancy
+
+Downloaded and independently inspected the archived artifact from workflow [46267537903](https://github.com/maulinb/taa-strategy-library-public/actions/runs/46267537903), artifact `zakamulin-7116239-volatility-forecast-results` (artifact ID 15312034056). The CSV contains 21 series × 4 models × 942 common OOS origins, including all forecast-level observations. This is a re-analysis of the archived result, not a fresh forecast run.
+
+The MAFE winner-count difference (local D-MARV 17 / MARV 4 versus paper D-MARV 16 / MARV 5) is entirely attributable to the Value Hi20 series. On that series, D-MARV MAFE is 0.5339018794 and MARV MAFE is 0.5339521847, a difference of only 0.0000503053 (about 0.0094% of the MAFE level). D-MARV also has lower MSFE on Value Hi20 (0.4843211 vs 0.4851706). The four models use the same 942 forecast origins, from 1947-06-30 through 2025-11-30; this is not a sample-count or date-alignment difference between the two specifications.
+
+Across the full 21-series panel, D-MARV is lower-MAFE than MARV on 17 series and higher on four. The other three MARV MAFE wins are Size Lo20 (difference D-MARV minus MARV +0.001414), Size Qnt2 (+0.000399), and Industry Telcm (+0.001362). Value Hi20 is the only additional D-MARV win needed to produce the 17/4 count. Its advantage is extremely narrow, so the paper's 16/5 and local 17/4 counts should be interpreted as a fragile rank-count discrepancy rather than meaningful evidence of a different economic forecast result.
+
+No metric, date, or predictor was altered to force the published count. The archived forecast file does not contain source-vintage metadata at the individual observation level, so this audit cannot resolve whether the tiny Value Hi20 ordering difference comes from French data vintage, sample construction, or numerical/estimation conventions. Preserve the 17/4 local result and the published 16/5 target as separate facts. Next source-level check, if pursuing exact tie parity: verify the exact French vintage and Value Hi20 series construction used in the paper, then rerun the full 21-series forecast on that pinned vintage. Do not alter model equations or floor based solely on this near-tie.
