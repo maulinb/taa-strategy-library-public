@@ -49,10 +49,10 @@ def parse_schwert_monthly_archive(payload: bytes) -> pd.DataFrame:
     frame = frame.drop(columns=["yyyymm"])
     frame = frame.apply(pd.to_numeric, errors="coerce")
     frame = frame.replace([-99.99, -999.0, -99.9], float("nan"))
-    frame = frame.loc["1875-01-31":"1925-12-31"]
-    if len(frame) != 612:
+    frame = frame.loc["1857-01-31":"1925-12-31"]
+    if len(frame) != 828:
         raise ValueError(
-            f"Expected 612 monthly observations from 1875-01 to 1925-12; got {len(frame)}"
+            f"Expected 828 monthly observations from 1857-01 to 1925-12; got {len(frame)}"
         )
     if frame.index.has_duplicates or not frame.index.is_monotonic_increasing:
         raise ValueError("Schwert monthly dates are duplicated or unsorted.")
