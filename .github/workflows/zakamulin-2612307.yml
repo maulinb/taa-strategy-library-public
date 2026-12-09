@@ -9,6 +9,8 @@ on:
       - "research/sandbox/run_zakamulin_2612307_robust_selection.py"
       - "tests/test_zakamulin_robust_moving_average.py"
       - "data/pull_historical_us_rf.py"
+      - "data/pull_schwert_monthly.py"
+      - "tests/test_schwert_historical_data.py"
       - "data/pull_shiller_sp500_price_monthly.py"
       - "data/ensure_cache.py"
       - ".github/workflows/zakamulin-2612307.yml"
@@ -36,8 +38,9 @@ jobs:
           python -m py_compile research/sandbox/run_zakamulin_2612307_robust_selection.py
           python -m py_compile data/pull_shiller_sp500_price_monthly.py
           python -m py_compile data/pull_historical_us_rf.py
+          python -m py_compile data/pull_schwert_monthly.py
       - name: Run focused rule, timing, data-source, and cost tests
-        run: python -m pytest -q tests/test_zakamulin_robust_moving_average.py
+        run: python -m pytest -q tests/test_zakamulin_robust_moving_average.py tests/test_schwert_historical_data.py
       - name: Run all 4-18 month variants with 0-0.5% one-way costs
         run: python research/sandbox/zakamulin_robust_moving_average.py
       - name: Run 300-shape median-rank robustness selection
