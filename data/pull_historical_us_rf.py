@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Build the historical monthly U.S. risk-free return series for SSRN 4217513.
+"""Build the historical monthly U.S. risk-free return series.
 
-Pre-1920 risk-free returns follow Welch & Goyal (2008):
-    annual T-bill rate = -0.004 + 0.886 * New York commercial-paper rate
-where rates are decimals. The CP input is available from NBER Macrohistory
-through FRED. From 1920-1933 use the NBER short-term Treasury yield; from
-1934 onward use FRED's monthly 3-month Treasury bill rate.
+For 1857-1919, use the paper's fitted Treasury-bill / New York commercial-
+paper relationship: annual T-bill yield = -0.00039 + 0.9156 * CP yield,
+with both yields expressed as decimals. The coefficients are reported in
+Zakamulin's historical-data source specification (1920-1971 fit; R-squared
+0.957). From 1920-1933 use the NBER short-term Treasury yield; from 1934
+onward use FRED's monthly 3-month Treasury bill rate.
 
-This is a research replication proxy. The series source and conversion are
-retained in columns for auditability.
+The output retains source and annual-yield columns for auditability. Monthly
+returns are the annual yield divided by 12, matching the repository's
+historical monthly cash-return convention.
 """
 
 from __future__ import annotations
@@ -49,7 +51,7 @@ def build_historical_rf() -> pd.DataFrame:
     treasury_1920 = load_fred_series(SERIES["treasury_1920_1933"], "treasury_percent")
     treasury_1934 = load_fred_series(SERIES["treasury_1934_onward"], "treasury_percent")
 
-    idx = pd.date_range("1875-01-31", "2020-12-31", freq="ME")
+    idx = pd.date_range("1857-01-31", "2020-12-31", freq="ME")
     output = pd.DataFrame(index=idx)
     output.index.name = "date"
     output["annual_yield_decimal"] = pd.Series(index=idx, dtype=float)
@@ -60,9 +62,9 @@ def build_historical_rf() -> pd.DataFrame:
     if cp.loc[pre_1920].isna().any():
         missing = cp.loc[pre_1920].index[cp.loc[pre_1920].isna()]
         raise ValueError(f"Commercial-paper series has missing pre-1920 months: {missing[:5].tolist()}")
-    # Welch-Goyal regression is expressed in decimal annual yields.
+    # Zakamulin's reported 1920-1971 regression coefficients; CP is in percent.
     output.loc[pre_1920, "annual_yield_decimal"] = (
-        -0.004 + 0.886 * cp.loc[pre_1920] / 100.0
+        -0.00039 + 0.9156 * cp.loc[pre_1920] / 100.0
     )
     output.loc[pre_1920, "source"] = "Welch-Goyal instrumented New York commercial paper"
 
