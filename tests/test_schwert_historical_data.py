@@ -10,7 +10,7 @@ from data.pull_schwert_monthly import parse_schwert_monthly_archive
 
 def make_schwert_zip():
     rows = []
-    dates = pd.date_range("1875-01-31", "1925-12-31", freq="ME")
+    dates = pd.date_range("1857-01-31", "1925-12-31", freq="ME")
     missing_dates = set(pd.date_range("1914-08-31", "1914-11-30", freq="ME"))
     for date in dates:
         yyyymm = date.strftime("%Y%m")
@@ -27,18 +27,18 @@ def make_schwert_zip():
     return buffer.getvalue()
 
 
-def test_schwert_fixed_width_parser_extracts_exact_1875_to_1925_sample():
+def test_schwert_fixed_width_parser_extracts_exact_1857_to_1925_sample():
     frame = parse_schwert_monthly_archive(make_schwert_zip())
-    assert frame.shape == (612, 4)
-    assert frame.index[0] == pd.Timestamp("1875-01-31")
+    assert frame.shape == (828, 4)
+    assert frame.index[0] == pd.Timestamp("1857-01-31")
     assert frame.index[-1] == pd.Timestamp("1925-12-31")
     assert np.isclose(frame["market_return"].iloc[0], 0.01)
     expected_missing = pd.date_range("1914-08-31", "1914-11-30", freq="ME")
     assert frame.index[frame["market_return"].isna()].equals(expected_missing)
 
 
-def test_historical_rf_uses_welch_goyal_and_observed_treasury_rates(monkeypatch):
-    cp_index = pd.date_range("1875-01-31", "1919-12-31", freq="ME")
+def test_historical_rf_uses_paper_regression_and_observed_treasury_rates(monkeypatch):
+    cp_index = pd.date_range("1857-01-31", "1919-12-31", freq="ME")
     middle_index = pd.date_range("1920-01-31", "1933-12-31", freq="ME")
     post_index = pd.date_range("1934-01-31", "2020-12-31", freq="ME")
     series = {
@@ -57,10 +57,10 @@ def test_historical_rf_uses_welch_goyal_and_observed_treasury_rates(monkeypatch)
 
     monkeypatch.setattr("data.pull_historical_us_rf.load_fred_series", fake_loader)
     frame = build_historical_rf()
-    assert len(frame) == 1752
+    assert len(frame) == 1968
     assert np.isclose(
         frame.loc[pd.Timestamp("1875-01-31"), "risk_free_return"],
-        (-0.004 + 0.886 * 0.05) / 12.0,
+        (-0.00039 + 0.9156 * 0.05) / 12.0,
     )
     assert np.isclose(frame.loc[pd.Timestamp("1920-01-31"), "risk_free_return"], 0.04 / 12.0)
     assert np.isclose(frame.loc[pd.Timestamp("1934-01-31"), "risk_free_return"], 0.03 / 12.0)
