@@ -94,10 +94,7 @@ def main() -> None:
     frame = build_historical_rf()
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     frame.to_parquet(OUTPUT)
-    print(
-        f"Wrote {OUTPUT.name}: {frame.shape}, "
-        f"{frame.index[0].date()} -> {frame.index[-1].date()}"
-    )
+    print(f"Wrote {OUTPUT.name}: {frame.shape}, {frame.index[0].date()} -> {frame.index[-1].date()}")
     print(frame.groupby("source")["risk_free_return"].agg(["count", "mean", "std"]).to_string())
 
 
