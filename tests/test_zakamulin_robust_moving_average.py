@@ -3,6 +3,7 @@ import pandas as pd
 import pytest
 
 import research.sandbox.zakamulin_robust_moving_average as module
+from data import pull_historical_us_rf as historical_rf_module
 
 from research.sandbox.zakamulin_robust_moving_average import (
     ROBUST_DECAY,
@@ -88,6 +89,44 @@ def test_historical_rf_alignment_requires_complete_short_term_bill_series():
     np.testing.assert_allclose(got.to_numpy(), [0.001, 0.002, 0.003])
     with pytest.raises(ValueError, match="risk_free_return"):
         align_historical_risk_free(idx, pd.DataFrame({"Rate": [3.0] * 3}, index=idx))
+
+
+def test_historical_rf_builder_matches_paper_pre1920_regression_and_starts_1857(monkeypatch):
+    cp_index = pd.date_range("1857-01-31", "1971-12-31", freq="ME")
+    middle_index = pd.date_range("1920-01-31", "1933-12-31", freq="ME")
+    post_index = pd.date_range("1934-01-31", "2020-12-31", freq="ME")
+    cp = pd.Series(8.81, index=cp_index)
+    middle = pd.Series(3.0, index=middle_index)
+    post = pd.Series(4.0, index=post_index)
+
+    def fake_load_fred_series(series_id, column):
+        if column == "commercial_paper_percent":
+            return cp.copy()
+        if series_id == historical_rf_module.SERIES["treasury_1920_1933"]:
+            return middle.copy()
+        if series_id == historical_rf_module.SERIES["treasury_1934_onward"]:
+            return post.copy()
+        raise AssertionError(f"Unexpected FRED source: {series_id}, {column}")
+
+    monkeypatch.setattr(historical_rf_module, "load_fred_series", fake_load_fred_series)
+    panel = historical_rf_module.build_historical_rf()
+
+    assert panel.index.min() == pd.Timestamp("1857-01-31")
+    assert panel.index.max() == pd.Timestamp("2020-12-31")
+    assert len(panel) == 164 * 12
+    expected_pre1920_yield = -0.00039 + 0.9156 * 8.81 / 100.0
+    assert panel.loc["1857-01-31", "annual_yield_decimal"] == pytest.approx(
+        expected_pre1920_yield
+    )
+    assert panel.loc["1857-01-31", "risk_free_return"] == pytest.approx(
+        expected_pre1920_yield / 12.0
+    )
+    assert panel.loc["1920-01-31", "risk_free_return"] == pytest.approx(0.03 / 12.0)
+    assert panel.loc["1934-01-31", "risk_free_return"] == pytest.approx(0.04 / 12.0)
+    assert panel.loc["1857-01-31", "source"] == (
+        "Paper-regression estimate from New York commercial paper"
+    )
+    assert panel.notna().all().all()
 
 
 def test_monthly_loader_uses_historical_tbill_not_shiller_long_rate_and_stops_2014(monkeypatch):
