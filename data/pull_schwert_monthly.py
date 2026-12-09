@@ -19,6 +19,9 @@ import requests
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "data" / "schwert_monthly_private.parquet"
 SOURCE_URL = "https://www.billschwert.com/stkdatm.zip"
+PAPER_SAMPLE_START = "1857-01-31"
+PAPER_SAMPLE_END = "1925-12-31"
+PAPER_SAMPLE_MONTHS = 828
 
 
 def parse_schwert_monthly_archive(payload: bytes) -> pd.DataFrame:
@@ -49,10 +52,11 @@ def parse_schwert_monthly_archive(payload: bytes) -> pd.DataFrame:
     frame = frame.drop(columns=["yyyymm"])
     frame = frame.apply(pd.to_numeric, errors="coerce")
     frame = frame.replace([-99.99, -999.0, -99.9], float("nan"))
-    frame = frame.loc["1857-01-31":"1925-12-31"]
-    if len(frame) != 828:
+    frame = frame.loc[PAPER_SAMPLE_START:PAPER_SAMPLE_END]
+    if len(frame) != PAPER_SAMPLE_MONTHS:
         raise ValueError(
-            f"Expected 828 monthly observations from 1857-01 to 1925-12; got {len(frame)}"
+            f"Expected {PAPER_SAMPLE_MONTHS} monthly observations from "
+            f"{PAPER_SAMPLE_START} to {PAPER_SAMPLE_END}; got {len(frame)}"
         )
     if frame.index.has_duplicates or not frame.index.is_monotonic_increasing:
         raise ValueError("Schwert monthly dates are duplicated or unsorted.")
