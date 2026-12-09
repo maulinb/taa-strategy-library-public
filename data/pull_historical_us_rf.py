@@ -21,6 +21,8 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "data" / "historical_us_rf_monthly.parquet"
+HISTORICAL_RF_START = "1857-01-31"
+HISTORICAL_RF_END = "2020-12-31"
 FRED_CSV = "https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}"
 
 SERIES = {
@@ -51,7 +53,7 @@ def build_historical_rf() -> pd.DataFrame:
     treasury_1920 = load_fred_series(SERIES["treasury_1920_1933"], "treasury_percent")
     treasury_1934 = load_fred_series(SERIES["treasury_1934_onward"], "treasury_percent")
 
-    idx = pd.date_range("1857-01-31", "2020-12-31", freq="ME")
+    idx = pd.date_range(HISTORICAL_RF_START, HISTORICAL_RF_END, freq="ME")
     output = pd.DataFrame(index=idx)
     output.index.name = "date"
     output["annual_yield_decimal"] = pd.Series(index=idx, dtype=float)
