@@ -66,7 +66,7 @@ def build_historical_rf() -> pd.DataFrame:
     output.loc[pre_1920, "annual_yield_decimal"] = (
         -0.00039 + 0.9156 * cp.loc[pre_1920] / 100.0
     )
-    output.loc[pre_1920, "source"] = "Welch-Goyal instrumented New York commercial paper"
+    output.loc[pre_1920, "source"] = "Paper-regression estimate from New York commercial paper"
 
     middle = (idx >= pd.Timestamp("1920-01-31")) & (idx < pd.Timestamp("1934-01-31"))
     treasury_middle = treasury_1920.reindex(idx)
