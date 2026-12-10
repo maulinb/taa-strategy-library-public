@@ -42,7 +42,7 @@ jobs:
           python-version: "3.12"
       - run: python -m pip install --disable-pip-version-check numpy pandas pyarrow
       - name: Restore prior monthly French panel cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: data/french_softmax_*_vw_monthly.parquet
           key: french-softmax-monthly-v1-${{ runner.os }}
