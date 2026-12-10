@@ -121,3 +121,12 @@ The chronological holdout (fast SMA window selected only on 1952–1986, held fi
 - 100 bp one-way: CAGR 2.27%, Sharpe 0.017, MaxDD −83.26%.
 
 These are implementation diagnostics on the available French series, not paper-replication performance claims. The full-sample parameter search remains in-sample and must not be interpreted as an OOS result. Keep the implementation in the research sandbox until the source-series discrepancy is resolved.
+
+
+### Universe-definition lead from source cross-check — 2026-12-09
+
+A fresh cross-check of the published article confirms the wording: the authors describe a value-weighted portfolio of the bottom quintile of *all firms in the aggregate U.S. stock market*, sorted by market capitalization. The standard Ken French five-size-portfolio construction uses NYSE market-equity breakpoints, even though the resulting portfolios include NYSE, AMEX and NASDAQ stocks. That is not necessarily the same universe as recomputing the 20th-percentile breakpoint over all eligible U.S. firms. This is now the leading, testable explanation for why the French Lo20 daily moments (negative skew and very high excess kurtosis) do not resemble Table 1 (positive skew and modest excess kurtosis).
+
+This remains a hypothesis, not a solved replication. Do not simply substitute an EW series or infer that an all-exchange breakpoint will match. Next source-level work is to inspect the raw December-2024 FIZ daily archive's other size-sorted sections and documentation, identify whether it offers a portfolio using all-stock breakpoints or only NYSE breakpoints, and if not, determine whether the paper's authors used a CRSP-defined all-stock quintile. Rebuild the bottom quintile only from an authorized CRSP panel with the paper's value-weighting and membership rules; compare the four Table 1 moments and dates before rerunning strategy results. The archived workflow artifact confirms the current French VW Lo20 moments are 12.75% mean / 15.95% vol / -0.763 skew / 13.85 excess kurtosis; no source series has been selected by closeness.
+
+Primary-source links: SSRN full text https://ssrn.com/abstract=4282126; French portfolio construction notes https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/Data_Library/det_port_form_sz.html. The French notes describe NYSE breakpoints, while the paper's wording does not explicitly say whether its quintile cutpoints are NYSE-only or all-market. Thus the precise breakpoint convention remains unresolved.
