@@ -76,7 +76,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Download reconstructed proxy panel
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: zhou-zhu-qiang-2012-daily-proxy
           path: research/sandbox/data

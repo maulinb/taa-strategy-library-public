@@ -80,7 +80,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Download daily size-proxy calendar
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: zhou-1656460-french-size-proxy
           path: research/sandbox/data
@@ -114,12 +114,12 @@ jobs:
         with:
           python-version: "3.12"
       - name: Download size-decile proxy
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: zhou-1656460-french-size-proxy
           path: research/sandbox/data
       - name: Download conditional predictor panel
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: zhou-1656460-conditional-predictors
           path: research/sandbox/data
